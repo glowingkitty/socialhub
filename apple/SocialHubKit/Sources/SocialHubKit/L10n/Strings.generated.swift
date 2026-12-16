@@ -1254,10 +1254,10 @@ extension L10n {
         public static var statusRinging: String { L10n.string("calls.statusRinging", "Ringing…") }
         /// Stop sharing
         public static var stopSharing: String { L10n.string("calls.stopSharing", "Stop sharing") }
-        /// Made on device by the browser’s built-in model
-        public static var summaryNoteBrowser: String { L10n.string("calls.summaryNoteBrowser", "Made on device by the browser’s built-in model") }
-        /// Made on device with an offline model
-        public static var summaryNoteOffline: String { L10n.string("calls.summaryNoteOffline", "Made on device with an offline model") }
+        /// Processed on device with the browser’s built-in model
+        public static var summaryNoteBrowser: String { L10n.string("calls.summaryNoteBrowser", "Processed on device with the browser’s built-in model") }
+        /// Processed on device with an offline model
+        public static var summaryNoteOffline: String { L10n.string("calls.summaryNoteOffline", "Processed on device with an offline model") }
         /// AI summary of the call
         public static var summaryTitle: String { L10n.string("calls.summaryTitle", "AI summary of the call") }
         /// Summarizing the call on this device…
@@ -11793,6 +11793,8 @@ extension L10n {
         public static var summaryModelMissing: String { L10n.string("voice.summaryModelMissing", "The downloaded model is missing or incomplete. Download it again in AI settings.") }
         /// The model stopped before it finished the summary. Try again or choose another model.
         public static var summaryOutputLimit: String { L10n.string("voice.summaryOutputLimit", "The model stopped before it finished the summary. Try again or choose another model.") }
+        /// Processed on device with {model}
+        public static func summaryProcessed(model: String) -> String { L10n.format("voice.summaryProcessed", "Processed on device with %1$@", [L10n.Arg.string(model)]) }
         /// Summarising… {percent}
         public static func summaryProgress(percent: String) -> String { L10n.format("voice.summaryProgress", "Summarising… %1$@", [L10n.Arg.string(percent)]) }
         /// Reading document…
@@ -11809,8 +11811,8 @@ extension L10n {
         public static var summaryShowFull: String { L10n.string("voice.summaryShowFull", "Show full message") }
         /// The document could not be read for summarising.
         public static var summarySourceFailed: String { L10n.string("voice.summarySourceFailed", "The document could not be read for summarising.") }
-        /// AI summary
-        public static var summaryTitle: String { L10n.string("voice.summaryTitle", "AI summary") }
+        /// Local AI summary
+        public static var summaryTitle: String { L10n.string("voice.summaryTitle", "Local AI summary") }
         /// The summary model is unavailable. Check your AI settings.
         public static var summaryUnavailable: String { L10n.string("voice.summaryUnavailable", "The summary model is unavailable. Check your AI settings.") }
         /// Summarizing on this device…

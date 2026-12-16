@@ -10973,13 +10973,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Made on device by the browser’s built-in model"
+            "value": "Processed on device with the browser’s built-in model"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dem Gerät mit dem eingebauten Modell des Browsers erstellt"
+            "value": "Auf dem Gerät mit dem eingebauten Modell des Browsers verarbeitet"
           }
         }
       }
@@ -10990,13 +10990,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Made on device with an offline model"
+            "value": "Processed on device with an offline model"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auf dem Gerät mit einem Offline-Modell erstellt"
+            "value": "Auf dem Gerät mit einem Offline-Modell verarbeitet"
           }
         }
       }
@@ -103641,6 +103641,23 @@
         }
       }
     },
+    "voice.summaryProcessed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processed on device with %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf dem Gerät mit %1$@ verarbeitet"
+          }
+        }
+      }
+    },
     "voice.summaryProgress": {
       "extractionState": "manual",
       "localizations": {
@@ -103783,13 +103800,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI summary"
+            "value": "Local AI summary"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "KI-Zusammenfassung"
+            "value": "Lokale KI-Zusammenfassung"
           }
         }
       }

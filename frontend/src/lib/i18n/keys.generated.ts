@@ -5964,6 +5964,7 @@ export interface MessageParams {
   "voice.summaryMemory": undefined;
   "voice.summaryModelMissing": undefined;
   "voice.summaryOutputLimit": undefined;
+  "voice.summaryProcessed": { "model": string | number };
   "voice.summaryProgress": { "percent": string | number };
   "voice.summaryReading": undefined;
   "voice.summaryRejected": undefined;
