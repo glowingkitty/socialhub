@@ -266,3 +266,11 @@ Not covered: reading on **another** device does not clear this one. Read positio
 forward. Doing it needs a new signal that tells the server when a chat was read (chat id and
 message id only), sent on as a background push to the account's other devices. That is a privacy
 trade-off and needs the owner's decision; iOS also delivers background pushes only best-effort.
+
+## Taps always open the chat (bug report, 16 Dec 2026)
+
+The app has **one** `UNUserNotificationCenterDelegate` (`AlertPushes`); moderation links go through
+it. A second delegate installed after launch dropped every push tap and quick action. A tap closes
+every sheet, dialog and menu (`dismissPresentations`), opens the chat on the Chats tab and shows the
+first unread message under its divider (the pushed message only when nothing is unread). A tap
+before the app model exists is held until `AlertPushes.start`.

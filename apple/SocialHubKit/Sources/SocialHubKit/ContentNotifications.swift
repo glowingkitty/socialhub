@@ -163,6 +163,13 @@ public struct NotificationChatDestination: Equatable, Sendable {
         self.chat = chat
         messageId = payload.messageId.flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
     }
+
+    /// A tap that names only the chat (missed call, join request).
+    public init?(chat: String) {
+        guard UUID(uuidString: chat) != nil else { return nil }
+        self.chat = chat
+        messageId = nil
+    }
 }
 
 /// The inputs for the Apple system's incoming message presentation. Use only a successfully

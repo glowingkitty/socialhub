@@ -4320,6 +4320,8 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Notification taps (16 Dec 2026): Apple closes open sheets and dialogs before opening the chat. Check that a web notification click does the same.
+
 - Share Extension system coverage still needs a TestFlight check with a synthetic PDF from a
   separate host app, the network interrupted after enqueue, and the Retry action. Record the
   extension's peak footprint and available margin. The matching fixture states are

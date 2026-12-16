@@ -375,7 +375,7 @@ extension AppModel {
 
 /// A local notification for a hidden post while the app is in the background (the native stand-in
 /// for the web push, root AGENTS.md allowed difference 3): ids only in the payload, the same words
-/// as the banner; tapping it opens the link (`ModerationNotifications.delegate`).
+/// as the banner; tapping it opens the link (`AlertPushes`, the notification delegate).
 @MainActor
 enum ModerationNotifications {
     static let linkKey = "moderation-link"
@@ -391,29 +391,6 @@ enum ModerationNotifications {
         Task { try? await UNUserNotificationCenter.current().add(request) }
     }
 
-    /// Opens a tapped moderation notification's link (other notifications are left alone).
-    final class Delegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
-        weak var model: AppModel?
-
-        func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                    withCompletionHandler completionHandler: @escaping () -> Void) {
-            let info = response.notification.request.content.userInfo
-            if let link = info[ModerationNotifications.linkKey] as? String {
-                let notice = info[ModerationNotifications.noticeKey] as? String
-                Task { @MainActor [weak self] in self?.model?.openModerationLink(link, notice: notice) }
-            }
-            completionHandler()
-        }
-
-        // No `willPresent`: as before, notifications are not shown while the app is open (the
-        // in-app banner and the chat reminders' own UI cover that).
-    }
-
-    static let delegate = Delegate()
-
-    /// Installed once at launch.
-    static func install(_ model: AppModel) {
-        delegate.model = model
-        UNUserNotificationCenter.current().delegate = delegate
-    }
+    // Taps arrive at the app's one notification delegate (AlertPushes); a second delegate here
+    // silently dropped every push tap, quick reply and thumbs-up.
 }

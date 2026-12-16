@@ -8,6 +8,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Notification taps (fixed): tap a message push with the app closed, in the background, on the lock screen, and with another chat or a sheet open. That chat opens at the first unread message.
 New group: Next, Skip and Create stay at the bottom of the sheet, above the tab bar and keyboard. Invite people: Copy says "Link copied" with a tap; change who can join, expiry and max people; Reset and Turn off. Open a group link while already a member: you land in the chat.
 
 - Read chats clear (fixed): get a few pushes from two chats, then open one (or tap, reply or 👍 from a notification). Only that chat's notifications leave Notification Center and the lock screen, and the app badge shows what is still unread.

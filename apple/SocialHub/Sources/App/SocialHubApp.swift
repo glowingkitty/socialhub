@@ -371,7 +371,6 @@ struct RootView: View {
             // notification when one is found while the app goes to the background (web
             // moderation-notices.ts and the service worker's push; AppModel+Moderation.swift).
             .task {
-                ModerationNotifications.install(model)
                 await model.checkModerationNotices()
             }
             .onChange(of: model.livePostsActive) { _, active in

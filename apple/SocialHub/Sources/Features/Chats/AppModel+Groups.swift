@@ -176,14 +176,36 @@ extension AppModel {
     /// Opens a new group's chat.
     /// A group link for a group you're already in (docs/specs/group-invite-links.md): close
     /// whatever is presented and show the group's chat on the Chats tab.
-    func showGroupChat(_ id: String) {
+    /// Closes every sheet, dialog and menu, so the page opened next is the one on screen.
+    func dismissPresentations() {
         groupInvite = nil
         groupInviteSheet = nil
         communitySheet = nil
         itemSheet = nil
         overlay = .none
+        postMenu = nil
+        postDialog = nil
+        commentMenu = nil
+        peopleSetupField = nil
+        inviteLink = nil
+        connectionScan = nil
+        contactInvitePreview = nil
+        profileLinkSheet = nil
+        profileLinkMetChat = nil
+        deviceApprovalCode = nil
+        securitySheet = nil
+        inAppShare = nil
+        pendingAdd = nil
+        guest.signupOpen = false
+        guest.closeProfileLogin()
+        PlanStore.shared.upgrade = nil
+        calls?.minimize()
         dismissRequests += 1
         SystemSheets.dismissAll()
+    }
+
+    func showGroupChat(_ id: String) {
+        dismissPresentations()
         if section != .chats { select(.chats) }
         show(.chat(id))
     }

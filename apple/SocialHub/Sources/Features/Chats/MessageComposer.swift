@@ -161,6 +161,20 @@ struct MessageComposer: View {
     private static let slot = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.2)
 
     var body: some View {
+        content
+            // A notification tap closes the composer's panels too (`dismissPresentations`).
+            .onChange(of: model.dismissRequests) {
+                toolsOpen = false
+                panelOpen = false
+                secondaryPanel = nil
+                schedule = nil
+                sketch = false
+                fullScreenMedia = nil
+                cameraRequest = nil
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         VStack(spacing: 0) {
             if let query = mentionQuery, let results = mentionResults {
                 MentionPicker(query: query.query, spaces: results.spaces, events: results.events,

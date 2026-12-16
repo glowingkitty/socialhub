@@ -52,6 +52,8 @@ final class AlertPushes: NSObject {
     private(set) var test: PushTestView = .idle
     /// A tap on a push that arrived before the model was attached.
     @ObservationIgnored private var pendingTap: (payload: NotificationPayload, action: String)?
+    /// The same for a tapped moderation notice.
+    @ObservationIgnored private var pendingModeration: (link: String, notice: String?)?
     /// UI tests never trigger the system permission alert.
     @ObservationIgnored private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest")
     /// Follows the UI language (docs/i18n.md): the call actions' titles and the language the
@@ -84,13 +86,24 @@ final class AlertPushes: NSObject {
             pendingTap = nil
             route(tap.payload, action: tap.action)
         }
+        if let pending = pendingModeration {
+            pendingModeration = nil
+            openModeration(pending.link, notice: pending.notice)
+        }
+    }
+
+    fileprivate func openModeration(_ link: String, notice: String?) {
+        guard let model else { pendingModeration = (link, notice); return }
+        model.dismissPresentations()
+        model.openModerationLink(link, notice: notice)
     }
 
     static let fixturePayload = NotificationPayload(kind: "message", chat: "10000000-0000-4000-8000-000000000001",
                                                       group: true, messageId: "10000000-0000-4000-8000-000000000002")
 
     func tapNotificationFixture() {
-        guard !enabled, notificationFixtureReady else { return }
+        // Like a real tap, it only arrives while this object is the notification delegate.
+        guard !enabled, notificationFixtureReady, UNUserNotificationCenter.current().delegate === self else { return }
         route(Self.fixturePayload)
     }
 
@@ -270,6 +283,8 @@ final class AlertPushes: NSObject {
             model.takePendingShares(retry: id)
             return
         }
+        // The tapped page must be on top: no sheet or dialog stays over it.
+        model.dismissPresentations()
         if payload.kind == "profile_photo_confirmation", let person = payload.person, UUID(uuidString: person) != nil {
             if model.section != .people { model.select(.people) }
             let profile = Route.person(LiveMirror.personPrefix + person)
@@ -293,8 +308,12 @@ final class AlertPushes: NSObject {
         // Group join requests and missed calls open the relevant chat on the Chats tab.
         case .groupJoinRequest, .missedCall:
             if let chat = payload.chat {
-                if model.section != .chats { model.select(.chats) }
-                model.openChat(chat)
+                if let destination = NotificationChatDestination(chat: chat) {
+                    model.openNotificationChat(destination, preview: nil)
+                } else {
+                    if model.section != .chats { model.select(.chats) }
+                    model.show(.chat(chat))
+                }
             }
         // A like or a comment on your post: open the post.
         case .like, .comment:
@@ -373,8 +392,15 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let payload = NotificationPayload(userInfo: response.notification.request.content.userInfo)
         let action = response.actionIdentifier
+        let info = response.notification.request.content.userInfo
+        let link = info[ModerationNotifications.linkKey] as? String
+        let notice = info[ModerationNotifications.noticeKey] as? String
         let text = (response as? UNTextInputNotificationResponse)?.userText
         NotificationResponseCompletion.run({
+            if let link {
+                AlertPushes.shared.openModeration(link, notice: notice)
+                return
+            }
             switch action {
             case MessageNotificationActions.reply, MessageNotificationActions.thumbsUp:
                 if let item = NotificationQuickAction(payload: payload, action: action, input: text) {

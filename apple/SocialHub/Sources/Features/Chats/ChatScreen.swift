@@ -48,6 +48,7 @@ struct ChatScreen: View {
         viewer = nil
         textSelection = nil
         selection = nil
+        disappearingOpen = false
         showControls(nil)
     }
 
@@ -71,6 +72,14 @@ struct ChatScreen: View {
         guard let notification = model.notificationChat, notification.destination.chat == conversationId else { return nil }
         return notification
     }
+
+    private var chatLoaded: Bool {
+        model.conversation(conversationId).map { $0.previewOnly != true } ?? false
+    }
+
+    private struct UnreadLookup: Equatable { let open: String?; let loaded: Bool; let tap: UUID? }
+    private struct UnreadBoundary: Equatable { let through: Int?; let loaded: Bool }
+    private struct OpenRequest: Equatable { let chat: String; let tap: UUID? }
 
     private var notificationMessage: String? {
         guard let id = notification?.destination.messageId,
@@ -360,9 +369,10 @@ struct ChatScreen: View {
         .onAppear(perform: openConversation)
         // A call transcript still without its AI summary: this device writes it when it can
         // (docs/specs/voice-transcription.md "Summaries"; web: the first capable app that opens it).
-        .task(id: model.guest.live?.openChatId) {
+        // Again once a cold start has loaded the chat, and for each notification tap.
+        .task(id: UnreadLookup(open: model.guest.live?.openChatId, loaded: chatLoaded, tap: notification?.id)) {
             guard let live = model.guest.live, live.openChatId == conversationId else { return }
-            if notificationMessage == nil, live.openingReadThrough == nil,
+            if live.openingReadThrough == nil,
                let unread = try? await live.historyPage(conversationId, unreadFromDevice: true, limit: 1),
                !Task.isCancelled, live.openChatId == conversationId, live.openingReadThrough == nil {
                 firstUnread = unread.first?.id
@@ -371,15 +381,22 @@ struct ChatScreen: View {
             _ = try? await live.historyPage(conversationId, pinned: true)
         }
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
-        .onChange(of: conversationId) { previous, next in
-            showControls(nil)
-            textSelection = nil
-            // Another chat in the same pane: what plays goes on (the mini-player shows it).
-            VoicePlaybackModel.shared.hiding(previous)
-            VoicePlaybackModel.shared.showing(next)
+        // Another chat in the same pane, or a notification tap (also for the chat on screen).
+        .onChange(of: OpenRequest(chat: conversationId, tap: notification?.id)) { previous, next in
+            if previous.chat != next.chat {
+                showControls(nil)
+                textSelection = nil
+                // What plays goes on (the mini-player shows it).
+                VoicePlaybackModel.shared.hiding(previous.chat)
+                VoicePlaybackModel.shared.showing(next.chat)
+            } else if next.tap == nil {
+                return
+            } else {
+                closeDialogs()
+            }
             openConversation()
         }
-        .task(id: model.guest.live?.openingReadThrough) {
+        .task(id: UnreadBoundary(through: model.guest.live?.openingReadThrough, loaded: chatLoaded)) {
             let through = model.guest.live?.openingReadThrough
             guard let through, model.guest.live?.openChatId == conversationId,
                   let chat = model.conversation(conversationId) else { return }
@@ -396,10 +413,6 @@ struct ChatScreen: View {
         }
         .onChange(of: readAloud.requestingChat) { _, chat in
             if chat == nil && readAloud.currentChat != conversationId { unreadRequested = false }
-        }
-        .onChange(of: notification?.id) { _, id in
-            guard id != nil else { return }
-            closeDialogs()
         }
         .onChange(of: model.dismissRequests) { closeDialogs() }
         // Voice messages and read-aloud keep playing when the chat closes, its info opens or you
@@ -1286,13 +1299,13 @@ struct ChatMessageLog: View {
                 guard !Task.isCancelled else { return }
                 handledNotificationTap = tap
                 highlighted = id
-                reveal(id)
+                if let firstUnread { reveal(firstUnread, anchor: .top) } else { reveal(id) }
                 try? await Task.sleep(for: .seconds(2))
                 if !Task.isCancelled && highlighted == id { withAnimation { highlighted = nil } }
             }
             .onChange(of: firstUnread) { _, id in
-                // A tapped message takes priority over the receipt's unread divider.
-                if let id, !resumedTabScroll && notificationTap == nil {
+                // The unread boundary can arrive after a notification tap: it wins.
+                if let id, !resumedTabScroll || notificationTap != nil {
                     reveal(id, anchor: .top)
                 }
             }
@@ -1322,7 +1335,7 @@ struct ChatMessageLog: View {
             .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear {
                 if let notificationMessage {
-                    reveal(notificationMessage)
+                    if let firstUnread { reveal(firstUnread, anchor: .top) } else { reveal(notificationMessage) }
                 } else if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
                     resumedTabScroll = true
                     if saved.atBottom { scrollPosition.scrollTo(edge: .bottom) }

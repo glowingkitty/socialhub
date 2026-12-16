@@ -55,11 +55,13 @@ extension AppModel {
     func openNotificationChat(_ destination: NotificationChatDestination, preview: NotificationPreview?) {
         let live = guest.live
         let presentation = NotificationChatPresentation(destination: destination, preview: preview, loading: live != nil)
+        dismissPresentations()
         notificationChat = presentation
-        communitySheet = nil
         if section != .chats { select(.chats) }
         show(.chat(destination.chat))
         guard let live else { return }
+        // Also for the chat already on screen: its read boundary is taken again.
+        live.openChatId = nil
         live.openChatId = destination.chat
         Task {
             defer {
@@ -85,11 +87,13 @@ extension AppModel {
         chat.title = "Notification test channel" // i18n-ignore: UI test fixture
         chat.community = ChatCommunity(id: chat.id, title: "Notification test community") // i18n-ignore: UI test fixture
         let author = chat.personIds.first ?? ""
+        // Unread from message 6 on; the push is about a later one.
         chat.messages = (0..<40).map { index in
-            Message(id: index == 6 ? messageId : "notification-fixture-\(index)",
-                    authorId: author, text: index == 6 ? "The message from the push" : "Message \(index)", // i18n-ignore: UI test fixture
+            Message(id: index == 30 ? messageId : "notification-fixture-\(index)",
+                    authorId: author, text: index == 6 ? "The first unread message" : "Message \(index)", // i18n-ignore: UI test fixture
                     time: "")
         }
+        chat.unread = 34
         state.conversations.append(chat)
     }
 

@@ -28,14 +28,38 @@ final class ChatsUITests: SocialHubUITestCase {
         checkNotificationDestination(app)
     }
 
+    func testNotificationTapClosesAnOpenSheet() {
+        let app = launch(section: "people", extra: ["-SHNotificationTapFixture", "-SHWarmNotificationTap"])
+        waitFor(app.buttons["open-menu"])
+        app.buttons["open-menu"].tap()
+        let menu = app.descendants(matching: .any)["demo-menu"].firstMatch
+        waitFor(menu)
+        app.buttons["test-notification-tap"].tap()
+        checkNotificationDestination(app)
+        XCTAssertFalse(menu.exists)
+    }
+
+    func testNotificationTapLeavesAnotherChatAndRepeatsOnTheSameChat() {
+        let app = launch(section: "chats", extra: ["-SHNotificationTapFixture", "-SHWarmNotificationTap"])
+        waitFor(app.buttons["chat-christopher"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["view-profile"])
+        app.buttons["test-notification-tap"].tap()
+        checkNotificationDestination(app)
+        app.buttons["test-notification-tap"].tap()
+        checkNotificationDestination(app)
+    }
+
     private func checkNotificationDestination(_ app: XCUIApplication) {
         waitFor(app.descendants(matching: .any)["chat-screen"].firstMatch)
         waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Notification test channel")).firstMatch)
-        let message = app.staticTexts["The message from the push"].firstMatch
+        // At the first unread message, under its divider (not at the newest or the pushed one).
+        let message = app.staticTexts["The first unread message"].firstMatch
         waitFor(message)
         let visible = NSPredicate(format: "hittable == true")
         expectation(for: visible, evaluatedWith: message)
         waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.descendants(matching: .any)["chat-unread-divider"].firstMatch.exists)
     }
 
     func testOpenSendEmojiStickerAndBack() {

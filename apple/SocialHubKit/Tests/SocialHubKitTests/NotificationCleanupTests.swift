@@ -8,6 +8,13 @@ final class NotificationCleanupTests: XCTestCase {
         return DeliveredNotice(id: id, thread: thread, userInfo: info)
     }
 
+    func testAChatOnlyTapHasADestination() {
+        let chat = "10000000-0000-4000-8000-000000000001"
+        XCTAssertEqual(NotificationChatDestination(chat: chat)?.chat, chat)
+        XCTAssertNil(NotificationChatDestination(chat: chat)?.messageId)
+        XCTAssertNil(NotificationChatDestination(chat: "not-a-chat"))
+    }
+
     func testMatchesOnlyThatChatsPushes() {
         let delivered = [
             notice("a", "message", chat: "C1"),
