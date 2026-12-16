@@ -1,0 +1,319 @@
+//! History consistency across two people and several devices each (docs/specs/chat-history.md
+//! "Consistency"), through the bridge ops the Apple and web apps call: mixed history, a device
+//! that stayed online, one that was offline, one added later and a cold restart must all hold the
+//! same messages in the same order, reachable page by page down to the first one, with media.
+//! All content is generated here.
+mod common;
+use common::*;
+use serde_json::{json, Value};
+use socialhub_apple_core::AppleCore;
+use std::collections::BTreeMap;
+
+fn ok(core: &mut AppleCore, op: &str, args: Value) -> Value {
+    core.call(op, &args, None)
+        .unwrap_or_else(|e| panic!("{op}: {e:#}"))
+}
+
+/// A core that reports itself as the iPhone app, like the app does at launch (without it a
+/// device counts as unknown, which is treated like a browser).
+fn iphone(s: &System) -> AppleCore {
+    let mut core = AppleCore::new(&s.base).unwrap();
+    ok(&mut core, "device_platform", json!({"platform":"iphone"}));
+    core
+}
+
+fn account(s: &System, name: &str) -> AppleCore {
+    let mut core = iphone(s);
+    let address = email(s, name);
+    let sent = ok(&mut core, "email_code", json!({"email":address}));
+    let id = sent["verification_id"].as_str().unwrap().to_owned();
+    let code = mailbox_code(&id);
+    ok(
+        &mut core,
+        "signup",
+        json!({"email":address,"username":name,"password":PASSWORD,"verification_id":id,"code":code}),
+    );
+    core
+}
+
+fn account_id(core: &mut AppleCore) -> String {
+    ok(core, "status", json!({}))["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// `peer` scans `owner`'s code, `owner` accepts; returns `peer`'s account id.
+fn connect(owner: &mut AppleCore, peer: &mut AppleCore) -> String {
+    let code = ok(owner, "connection_code", json!({}));
+    ok(peer, "connection_scan", json!({"token":code["token"]}));
+    let requests = ok(owner, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(owner, "connection_accept", json!({"id":request["id"]}));
+    ok(peer, "peer_cards_sync", json!({}));
+    account_id(peer)
+}
+
+/// A new device of `phone`'s account, paired by QR.
+fn pair(s: &System, phone: &mut AppleCore) -> AppleCore {
+    let mut device = iphone(s);
+    let started = ok(&mut device, "pairing_start", json!({}));
+    let url = started["url"].as_str().unwrap();
+    let fragment = url.split_once('#').unwrap().1;
+    let field = |name: &str| -> String {
+        fragment
+            .split('&')
+            .find_map(|kv| kv.strip_prefix(&format!("{name}=")))
+            .unwrap()
+            .replace("%3A", ":")
+    };
+    let link =
+        json!({"pair_id":field("pair_id"),"receiving_public_key":field("receiving_public_key")});
+    ok(phone, "pairing_approve", link);
+    assert_eq!(ok(&mut device, "pairing_poll", json!({}))["approved"], true);
+    ok(
+        &mut device,
+        "pairing_finish",
+        json!({"password":"second device password 2026 long enough"}),
+    );
+    device
+}
+
+/// Ari and Bo with a 1:1 chat; returns (ari, bo, chat).
+fn pair_of_friends(s: &System, tag: &str) -> (AppleCore, AppleCore, String) {
+    let mut ari = account(s, &format!("ari_{tag}"));
+    let mut bo = account(s, &format!("bo_{tag}"));
+    let bo_id = connect(&mut ari, &mut bo);
+    let chat = ok(&mut ari, "chat_create", json!({"peer_id":bo_id}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (ari, bo, chat)
+}
+
+const PAGE: usize = 40;
+
+/// One chat refresh as the open chat does it: newest page, one server page at a time.
+fn refresh(core: &mut AppleCore, chat: &str) {
+    ok(core, "chat_messages", json!({"id":chat,"limit":PAGE}));
+}
+
+/// Refresh until the device stops learning anything; returns how many refreshes it took.
+fn catch_up(core: &mut AppleCore, chat: &str) -> usize {
+    let (mut last, mut still, mut rounds) = (Vec::new(), 0, 0);
+    while still < 3 {
+        refresh(core, chat);
+        let now = paged(core, chat);
+        still = if now == last { still + 1 } else { 0 };
+        last = now;
+        rounds += 1;
+        assert!(rounds < 400, "never settled");
+    }
+    rounds - 3
+}
+
+/// What a row shows, for comparing devices.
+fn shown(row: &Value) -> String {
+    let media: Vec<&str> = row["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["kind"].as_str())
+        .collect();
+    format!(
+        "{} {} {:?} {:?} {} edited={} {}",
+        row["id"].as_str().unwrap(),
+        row["sender_id"].as_str().unwrap_or(""),
+        row["text"].as_str().unwrap_or(""),
+        media,
+        row["call"]["outcome"].as_str().unwrap_or(""),
+        !row["edited_at"].is_null(),
+        row["message_summary"]["text"].as_str().unwrap_or(""),
+    )
+}
+
+/// The whole local history, read as the chat scrolls up: pages of 40, each before the last.
+fn paged(core: &mut AppleCore, chat: &str) -> Vec<String> {
+    let mut all: Vec<Value> = Vec::new();
+    let mut before = Value::Null;
+    loop {
+        let mut args = json!({"id":chat,"local":true,"limit":PAGE});
+        if !before.is_null() {
+            args["before"] = before.clone();
+        }
+        let page = ok(core, "chat_messages", args);
+        let page = page.as_array().unwrap();
+        if page.is_empty() {
+            break;
+        }
+        before = page[0]["id"].clone();
+        all.splice(0..0, page.iter().cloned());
+        assert!(all.len() < 5_000, "paging does not end");
+    }
+    all.iter().map(shown).collect()
+}
+
+/// Kill the app: a new core opened from the last committed journal record.
+fn cold_start(s: &System, core: AppleCore) -> AppleCore {
+    let mut record = None;
+    while let Some(next) = core.take_journal() {
+        record = Some(next);
+    }
+    let master = core.master().unwrap();
+    let record = record.expect("journal record");
+    drop(core);
+    let mut again = AppleCore::new(&s.base).unwrap();
+    again.restore(&record, &master).unwrap();
+    again
+}
+
+fn upload(core: &mut AppleCore, chat: &str, bytes: &[u8], file: bool, mut item: Value) -> String {
+    let mut args = json!({"chat":chat});
+    if file {
+        args["file"] = json!(true);
+    }
+    let begun = core
+        .call("media_begin", &args, Some(bytes))
+        .unwrap_or_else(|e| panic!("media_begin: {e:#}"));
+    let handle = begun["handle"].as_str().unwrap().to_owned();
+    let mut done = 0;
+    loop {
+        let part = ok(core, "media_upload_part", json!({"handle":handle,"first":done,"count":2}));
+        done = part["done"].as_u64().unwrap();
+        if part["complete"] == true {
+            break;
+        }
+    }
+    item["handle"] = json!(handle);
+    ok(core, "chat_send_media", json!({"id":chat,"text":"","reply_to":null,"media":[item]}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn call_line(core: &mut AppleCore, chat: &str, n: usize, outcome: &str) {
+    ok(
+        core,
+        "call_record",
+        json!({"chat_id":chat,"call_id":uuid::Uuid::from_u128(n as u128 + 1).to_string(),
+            "media":"audio","outcome":outcome,"seconds":if outcome == "completed" { 45 } else { 0 }}),
+    );
+}
+
+/// Several days of both people writing: text, photos, a PDF, voice, calls (cancelled ones too),
+/// edits and AI summaries. Returns the media messages.
+fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<String> {
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(96, 64, image::Rgb([54, 129, 122]))
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let png = png.into_inner();
+    let mut audio = b"\x00\x00\x00\x1cftypM4A \x00\x00\x00\x00M4A mp42isom".to_vec();
+    audio.extend((0..20_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8));
+    let pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n".to_vec();
+    let mut media = Vec::new();
+    let mut n = 0;
+    for day in 0..4 {
+        for turn in 0..30 {
+            let core: &mut AppleCore = if turn % 2 == 0 { a } else { b };
+            // Each sender reads what arrived before answering, as an open chat does.
+            refresh(core, chat);
+            n += 1;
+            match turn {
+                3 => media.push(upload(core, chat, &png, false, json!({"kind":"image"}))),
+                7 => media.push(upload(core, chat, &pdf, true,
+                    json!({"kind":"file","mime":"application/pdf","filename":"Plan.pdf"}))),
+                11 => {
+                    let voice = upload(core, chat, &audio, true, json!({"kind":"audio","duration":4.0,
+                        "waveform":vec![64; 64],"mime":"audio/mp4","filename":"Voice message.m4a"}));
+                    ok(core, "message_summary_record", json!({"chat_id":chat,"target":voice,
+                        "part":"transcript","text":format!("Summary of day {day}"),"model":"gemma-4-e2b"}));
+                    media.push(voice);
+                }
+                13 | 14 | 15 => call_line(core, chat, n, "cancelled"),
+                17 => call_line(core, chat, n, "started"),
+                18 => call_line(core, chat, n, "completed"),
+                21 => {
+                    let id = send(core, chat, &format!("day {day} typo"));
+                    ok(core, "chat_message_action", json!({"id":chat,"action":
+                        {"kind":"edit","message":id,"text":format!("day {day} fixed")}}));
+                }
+                _ => {
+                    send(core, chat, &format!("day {day} message {turn}"));
+                }
+            }
+        }
+        s.sql("UPDATE chat_messages SET created_at=created_at-interval '1 day'");
+    }
+    media
+}
+
+#[test]
+fn every_device_of_both_people_holds_the_same_history() {
+    let s = system(false);
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, "sync");
+    send(&mut ari, &chat, "the very first message");
+    refresh(&mut bo, &chat);
+    // Second devices of both, added before the history: one stays online, one stays offline.
+    let mut ari_mac = pair(&s, &mut ari);
+    let mut bo_web = pair(&s, &mut bo);
+    for core in [&mut ari, &mut bo] {
+        ok(core, "chats_enrol", json!({}));
+    }
+    refresh(&mut ari_mac, &chat);
+    refresh(&mut bo_web, &chat);
+
+    let media = seed(&s, &mut ari, &mut bo, &chat);
+    // A device added after all of it (the history comes from the account's archive or a phone).
+    let mut ari_late = pair(&s, &mut ari);
+    for core in [&mut ari, &mut bo] {
+        ok(core, "chats_enrol", json!({}));
+    }
+
+    let mut devices: BTreeMap<&str, AppleCore> = BTreeMap::from([
+        ("ari phone", ari), ("ari mac (was offline)", ari_mac), ("ari new device", ari_late),
+        ("bo phone", bo), ("bo web (was offline)", bo_web),
+    ]);
+    for (name, core) in &mut devices {
+        println!("{name}: {} refreshes to settle", catch_up(core, &chat));
+    }
+    let expected = paged(devices.get_mut("ari phone").unwrap(), &chat);
+    assert!(expected.len() > 110, "seeded {}", expected.len());
+    assert!(expected[0].contains("the very first message"), "{}", expected[0]);
+
+    let mut failures = Vec::new();
+    let names: Vec<&str> = devices.keys().copied().collect();
+    for name in names {
+        let core = devices.remove(name).unwrap();
+        {
+            let (state, mut core) = ("cold start", cold_start(&s, core));
+            refresh(&mut core, &chat);
+            // Switching away and back reads the newest page again: nothing may disappear.
+            let got = paged(&mut core, &chat);
+            let again = paged(&mut core, &chat);
+            assert_eq!(got, again, "{name}: a second read differs");
+            if got != expected {
+                let missing: Vec<&String> = expected.iter().filter(|r| !got.contains(r)).collect();
+                let extra: Vec<&String> = got.iter().filter(|r| !expected.contains(r)).collect();
+                failures.push(format!(
+                    "{name} ({state}): {} of {} rows; {} missing (first {:?}), {} unexpected (first {:?})",
+                    got.len(), expected.len(), missing.len(), missing.first(), extra.len(), extra.first()
+                ));
+            }
+            let lost = media
+                .iter()
+                .filter(|id| core.chat_media(&chat, id, 0, "full").is_err())
+                .count();
+            if lost > 0 {
+                failures.push(format!("{name}: {lost} of {} media do not load", media.len()));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+}

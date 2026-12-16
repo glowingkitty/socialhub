@@ -242,6 +242,11 @@ run_suite() {
         export_web_proof
       fi
       return "$result" ;;
+    sync)
+      # History consistency across accounts and devices (crates/socialhub-server/tests/chat_sync.rs).
+      rust_toolchain
+      services
+      cargo test --locked -p socialhub-server --test chat_sync -- --nocapture ;;
     cli)
       # CLI end to end: the real `socialhub` binary against a real server (Postgres, Dragonfly,
       # Garage S3): accounts, contacts, connections, posts, chat files, pairing, password change,
