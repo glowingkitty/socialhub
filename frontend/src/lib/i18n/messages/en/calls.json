@@ -206,12 +206,12 @@
   "transcribeNoDevice": "Nobody in this call can transcribe yet. It needs the SocialHub app with its speech model, or a browser on a computer.",
   "transcriptRough": "Rough transcript · made in a browser",
   "summaryTitle": "AI summary of the call",
-  "summaryNoteOffline": "Made on device with an offline model",
+  "summaryNoteOffline": "Processed on device with an offline model",
   "summaryWorking": "Summarizing the call on this device…",
   "leaveVoiceMessage": "Leave a voice message",
   "recordVideoMessage": "Leave a video message",
   "retakeVideoMessage": "Retake",
   "useVideoMessage": "Use video",
   "videoMessageLimit": "Video message · up to {seconds, number} seconds",
-  "summaryNoteBrowser": "Made on device by the browser’s built-in model"
+  "summaryNoteBrowser": "Processed on device with the browser’s built-in model"
 }

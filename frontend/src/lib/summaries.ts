@@ -249,7 +249,7 @@ export function runSummary(key: string, kind: SummaryKind, lang: string | undefi
   const token = Symbol();
   const previous = states.get(key);
   if (previous?.status !== "working") before.set(key, previous?.status === "done" ? previous : IDLE);
-  const first: SummaryPhase = kind === "document" ? "reading" : "loading";
+  const first = (kind === "document" ? "reading" : "loading") as SummaryPhase;
   wanted.set(key, token);
   // A requested one shows at once that it is coming; an automatic one only when its turn comes.
   if (manual) set(key, { status: "working", phase: first, progress: null });

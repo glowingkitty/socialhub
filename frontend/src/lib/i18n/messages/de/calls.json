@@ -206,12 +206,12 @@
   "transcribeNoDevice": "Noch kann niemand in diesem Anruf transkribieren. Dafür braucht es die SocialHub-App mit ihrem Sprachmodell oder einen Browser auf einem Computer.",
   "transcriptRough": "Grobes Transkript · im Browser erstellt",
   "summaryTitle": "KI-Zusammenfassung des Anrufs",
-  "summaryNoteOffline": "Auf dem Gerät mit einem Offline-Modell erstellt",
+  "summaryNoteOffline": "Auf dem Gerät mit einem Offline-Modell verarbeitet",
   "summaryWorking": "Der Anruf wird auf diesem Gerät zusammengefasst…",
   "leaveVoiceMessage": "Sprachnachricht hinterlassen",
   "recordVideoMessage": "Videonachricht hinterlassen",
   "retakeVideoMessage": "Erneut aufnehmen",
   "useVideoMessage": "Video verwenden",
   "videoMessageLimit": "Videonachricht · bis zu {seconds, number} Sekunden",
-  "summaryNoteBrowser": "Auf dem Gerät mit dem eingebauten Modell des Browsers erstellt"
+  "summaryNoteBrowser": "Auf dem Gerät mit dem eingebauten Modell des Browsers verarbeitet"
 }

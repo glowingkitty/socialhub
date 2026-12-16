@@ -151,7 +151,7 @@ final class CallTranscribeTests: XCTestCase {
         let json: JSONValue = ["call": "c1", "bullets": ["One", "Two"], "model": "offline"]
         let summary = CallSummaryRecord.received(json)
         XCTAssertEqual(summary?.bullets, ["One", "Two"])
-        XCTAssertEqual(summary?.note, "Made on device with an offline model")
+        XCTAssertEqual(summary?.note, "Processed on device with an offline model")
         XCTAssertNil(CallSummaryRecord.received(["call": "c1", "bullets": []]))
         let line = CallTranscriptSection(startedAt: 0, seconds: 5, lines: [CallTranscriptLine(speaker: "me", at: 0, text: "Hi")])
         let other = CallTranscriptSection(startedAt: 0, seconds: 5, lines: [CallTranscriptLine(speaker: "acct:lena", at: 0, text: "Hi")])

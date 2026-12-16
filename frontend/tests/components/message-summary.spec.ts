@@ -43,7 +43,7 @@ test('a long voice message shows Summarising… and then one paragraph; a list i
   await release(page);
   await expect(page.locator('html')).toHaveAttribute('data-summary-calls', '1');
   await release(page);
-  await expect(page.getByRole('heading', { name: 'AI summary' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Local AI summary' })).toBeVisible();
   const paragraph = page.locator('.message-summary-text');
   await expect(paragraph).toHaveText(/^The workshop on Friday moves to the big room; .* caretaker\.$/);
   await expect(page.locator('.message-summary li')).toHaveCount(0);
@@ -64,7 +64,7 @@ test('output cut off twice ("…") shows no summary, only the full text', async 
   await release(page);
   await expect(page.locator('html')).toHaveAttribute('data-summary-session', 'closed');
   await expect(page.getByText(LAST_LINE, { exact: false })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'AI summary' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Local AI summary' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Show (full message|summary)/ })).toHaveCount(0);
 });
 
@@ -74,7 +74,7 @@ test('a long text message is not summarised by itself (only through Summarize)',
   await expect(page.getByText('Please leave the key with the caretaker.', { exact: false })).toBeVisible();
   await page.waitForTimeout(500); // nothing happens: no automatic summary of text
   await expect(page.locator('html')).not.toHaveAttribute('data-summary-input', /.+/);
-  await expect(page.getByRole('heading', { name: 'AI summary' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Local AI summary' })).toHaveCount(0);
 });
 
 test('a downloadable model is left untouched and the full text stays visible', async ({ page }) => {

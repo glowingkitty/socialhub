@@ -49,7 +49,7 @@ test('a text message is summarised only on request, with progress, and can be su
   await model(page);
   const { log, row } = await send(page);
   await page.waitForTimeout(400); // nothing happens by itself for text
-  await expect(log.getByRole('heading', { name: 'AI summary' })).toHaveCount(0);
+  await expect(log.getByRole('heading', { name: 'Local AI summary' })).toHaveCount(0);
 
   await row.click({ button: 'right' });
   const menu = page.locator('.chat-message-menu');
@@ -80,7 +80,7 @@ test('Summarize can be cancelled while it works', async ({ page }) => {
   await expect(progress).toBeVisible();
   await progress.getByRole('button', { name: 'Cancel' }).click();
   await expect(progress).toHaveCount(0);
-  await expect(row.getByRole('heading', { name: 'AI summary' })).toHaveCount(0);
+  await expect(row.getByRole('heading', { name: 'Local AI summary' })).toHaveCount(0);
   await expect(row.getByText(MESSAGE[5], { exact: false })).toBeVisible();
 });
 

@@ -82,8 +82,8 @@ test('a summary made on one device shows on the other participant and on a secon
     // Pin the row by its id: "Show full message" hides the summary it was found by.
     const bobRow = log(bob).locator(`.chat-message-row[data-message-id="${await shown.getAttribute('data-message-id')}"]`);
     await expect(bobRow.locator('.message-summary-text')).toHaveText(SUMMARY, { timeout: 60_000 });
-    await expect(bobRow.getByText('Made on device by the browser’s built-in model')).toBeVisible();
-    await expect(log(bob).getByText('AI summary', { exact: true })).toHaveCount(1);
+    await expect(bobRow.getByText('Processed on device with the browser’s built-in model')).toBeVisible();
+    await expect(log(bob).getByText('Local AI summary', { exact: true })).toHaveCount(1);
     await bobRow.getByRole('button', { name: 'Show full message' }).click();
     await expect(bobRow.getByText('soldering station', { exact: false })).toBeVisible();
 

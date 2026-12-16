@@ -116,7 +116,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         let full = app.descendants(matching: .any).matching(identifier: "message-text")
             .matching(NSPredicate(format: "label CONTAINS %@", "twelve fifteen")).firstMatch
         waitFor(full)
-        XCTAssertFalse(app.staticTexts["AI summary"].exists, "no automatic summary for a text message")
+        XCTAssertFalse(app.staticTexts["Local AI summary"].exists, "no automatic summary for a text message")
         let row = app.descendants(matching: .any)["chat-message-row-summary-fixture-text"]
         func openMenu() {
             row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 32, dy: 0)).press(forDuration: 0.65)
@@ -127,7 +127,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertEqual(summarize.label, "Summarize")
         summarize.tap()
         waitFor(app.descendants(matching: .any)["summary-progress"])
-        let summary = app.staticTexts["AI summary"]
+        let summary = app.staticTexts["Local AI summary"]
         waitFor(summary)
         XCTAssertFalse(full.exists)
         XCTAssertTrue(app.staticTexts["Gemma 4 E2B"].exists)
@@ -187,7 +187,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
     private func assertSummarySwitch(fixture: String, textID: String, state: String) {
         let app = launch(section: "chats", extra: ["-SHTestTranscriber", fixture])
         app.buttons["chat-christopher"].tap()
-        let summary = app.staticTexts["AI summary"]
+        let summary = app.staticTexts["Local AI summary"]
         let full = app.descendants(matching: .any).matching(identifier: textID)
             .matching(NSPredicate(format: "label CONTAINS %@", "twelve fifteen")).firstMatch
         let toggle = app.buttons["summary-full-message"]
@@ -213,7 +213,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         let full = app.descendants(matching: .any).matching(identifier: textID)
             .matching(NSPredicate(format: "label CONTAINS %@", "twelve fifteen")).firstMatch
         waitFor(full)
-        XCTAssertFalse(app.staticTexts["AI summary"].exists)
+        XCTAssertFalse(app.staticTexts["Local AI summary"].exists)
         XCTAssertFalse(app.buttons["summary-full-message"].exists)
         XCTAssertFalse(app.buttons["Show more"].exists)
         snapshot(app, "\(device)-light-\(state)-no-summary")

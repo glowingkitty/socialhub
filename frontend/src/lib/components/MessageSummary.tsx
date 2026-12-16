@@ -56,11 +56,14 @@ export function SummaryErrorNote({ reason }: { reason: SummaryFailure }) {
   return <p className="message-summary-note" role="status">{t(messages[reason])}</p>;
 }
 
+const MODEL_NAMES: Partial<Record<SummaryModel, string>> = {
+  "gemma-4-e2b": "Gemma 4 E2B", "qwen3.5-2b": "Qwen3.5 2B", "qwen3.5-0.8b": "Qwen3.5 0.8B",
+};
+
 export function summaryNote(model: SummaryModel) {
+  const name = MODEL_NAMES[model];
+  if (name) return t("voice.summaryProcessed", { model: name });
   switch (model) {
-    case "gemma-4-e2b": return "Gemma 4 E2B";
-    case "qwen3.5-2b": return "Qwen3.5 2B";
-    case "qwen3.5-0.8b": return "Qwen3.5 0.8B";
     case "browser": return t("calls.summaryNoteBrowser");
     case "offline": return t("calls.summaryNoteOffline");
     default: return null;

@@ -118,7 +118,7 @@ test('a build without the transcriber says to open the app; a rough transcript i
 
 test('the sparkle summary toggles to the full transcript and back with the keyboard', async ({ page }) => {
   await preview(page, 'ChatFiles', 'summary');
-  const label = page.getByRole('heading', { name: 'AI summary' });
+  const label = page.getByRole('heading', { name: 'Local AI summary' });
   await expect(label.locator('svg')).toBeVisible();
   await expect(label.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(page.getByText('Setup starts at five.')).toBeVisible();

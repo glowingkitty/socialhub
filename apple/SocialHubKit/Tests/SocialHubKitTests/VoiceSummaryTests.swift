@@ -56,6 +56,11 @@ final class VoiceSummaryTests: XCTestCase {
         XCTAssertEqual(State(summaryReady: false, prefersFull: true, followingPlayback: true), .full)
     }
 
+    func testTheFooterNamesTheModelThatMadeTheSummary() {
+        XCTAssertEqual(MessageSummaries.note("qwen3.5-2b"), "Processed on device with Qwen3.5 2B")
+        XCTAssertEqual(MessageSummaries.note("browser"), "Processed on device with the browser’s built-in model")
+    }
+
     func testChunksPreserveLateTopicsAndUnicode() {
         let text = String(repeating: "Der Treffpunkt ist neben der großen Tür. ", count: 100)
             + String(repeating: "🎙️", count: 450) + " Letzter Punkt: Mittwoch."

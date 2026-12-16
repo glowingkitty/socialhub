@@ -51,9 +51,9 @@ public enum MessageSummaries {
     /// Model attribution for supported summaries.
     public static func note(_ model: String) -> String {
         switch model {
-        case "gemma-4-e2b": "Gemma 4 E2B" // i18n-ignore: model name
-        case "qwen3.5-2b": "Qwen3.5 2B" // i18n-ignore: model name
-        case "qwen3.5-0.8b": "Qwen3.5 0.8B" // i18n-ignore: model name
+        case "gemma-4-e2b": L10n.Voice.summaryProcessed(model: "Gemma 4 E2B") // i18n-ignore: model name
+        case "qwen3.5-2b": L10n.Voice.summaryProcessed(model: "Qwen3.5 2B") // i18n-ignore: model name
+        case "qwen3.5-0.8b": L10n.Voice.summaryProcessed(model: "Qwen3.5 0.8B") // i18n-ignore: model name
         case "browser": L10n.Calls.summaryNoteBrowser
         default: L10n.Calls.summaryNoteOffline
         }
