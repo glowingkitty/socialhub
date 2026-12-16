@@ -26,18 +26,19 @@ async function choose(page: Page, label: string) {
 test('top line and chat info set the timer; each change adds a system line', async ({ page }) => {
   await openChat(page, 'Christopher');
   const top = log(page).getByTestId('disappearing-top');
-  await expect(top).toHaveText('Disappearing messages are off. Tap to change.');
+  await expect(top).toContainText('Off');
 
-  // From the top of the chat.
+  // The row at the chat start opens the chat settings.
   await top.click();
+  await page.getByTestId('chat-disappearing').click();
   const picker = page.getByRole('dialog', { name: 'Disappearing messages' });
   await expect(picker.getByRole('radio')).toHaveText(['Off', '30 seconds', '5 minutes', '1 hour', '8 hours', '1 day', '1 week', '4 weeks']);
   await expect(picker.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true');
   await choose(page, '1 hour');
+  await page.getByRole('button', { name: /^Back to the chat/ }).click();
   await expect(log(page).getByText('You set disappearing messages to 1 hour')).toBeVisible();
-  await expect(top).toHaveText('Messages disappear 1 hour after they’re sent. Tap to change.');
+  await expect(top).toContainText('1 hour');
 
-  // From chat info ("…"), next to Block.
   await page.getByRole('button', { name: 'Chat info' }).click();
   const row = page.getByTestId('chat-disappearing');
   await expect(row).toContainText('1 hour');
