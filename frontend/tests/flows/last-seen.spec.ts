@@ -10,6 +10,7 @@ test('last seen shows for people met in person, never in groups, and the switch 
   await page.getByRole('log', { name: 'Messages' }).waitFor();
   const header = page.locator('.chat-header').last();
   await expect(header.getByTestId('chat-last-seen')).toHaveText('Active today');
+  await expect(header.getByTestId('chat-last-seen')).toBeVisible(); // on wide screens too
   await expect(header.locator('.partner')).toHaveAccessibleName('Christopher');
   await expect(header.locator('.partner')).toHaveAccessibleDescription('Active today');
 

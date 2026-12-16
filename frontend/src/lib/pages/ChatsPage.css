@@ -517,11 +517,6 @@ dialog.sc-chatspage::backdrop {
     width: 2.475rem;
     height: 2.475rem;
   }
-  .has-selection.sc-chatspage
-    .partner:where(.sc-chatspage)
-    small:where(.sc-chatspage) {
-    display: none;
-  }
   .has-selection.sc-chatspage .messages:where(.sc-chatspage) {
     padding: 0.25rem 13% 1rem;
   }
