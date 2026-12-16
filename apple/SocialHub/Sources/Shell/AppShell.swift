@@ -343,7 +343,7 @@ struct AppShell: View {
                 if let field = model.peopleSetupField {
                     PeopleFilterSetupSheet(field: field)
                         .id(field)
-                        .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        .transition(.opacity)
                 }
             }
             .overlay {
@@ -810,7 +810,6 @@ private struct ShellLinkLayers: View {
             }
             if model.section == .people && model.overlay == .filter {
                 PeopleFilterPanel()
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                     .zIndex(11)
             }
             InAppBannerStack()

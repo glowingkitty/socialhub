@@ -47,9 +47,6 @@ struct ReportSheet: View {
     @State private var confirmBlock = false
     @State private var review: Review = .none
     @State private var busy = false
-    @State private var shown = false
-    @State private var drag: CGFloat = 0
-    @AccessibilityFocusState private var headingFocused: Bool
 
     private enum Review { case none, sending, sent, failed }
 
@@ -60,33 +57,13 @@ struct ReportSheet: View {
     private var gone: Bool { ReportSheetCopy.gone(answer: answer, hidden: hidden, blocked: blocked) }
 
     var body: some View {
-        GeometryReader { proxy in
-            let wide = proxy.size.width >= 900
-            ZStack(alignment: wide ? .center : .bottom) {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .overlay(Color.hex(0x17231f, alpha: 0x66))
-                    .ignoresSafeArea()
-                    .opacity(shown ? 1 : 0)
-                    .onTapGesture(perform: dismiss)
-                    .accessibilityHidden(true)
-                sheet(wide: wide, maxHeight: proxy.size.height - (wide ? 48 : max(16, proxy.safeAreaInsets.top)))
-                    .frame(maxWidth: wide ? min(560, proxy.size.width - 48) : .infinity)
-                    .offset(y: shown ? drag : (wide ? 0 : proxy.size.height))
-                    .opacity(wide && !shown ? 0 : 1)
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .ignoresSafeArea(edges: wide ? [] : .bottom)
-        }
+        BottomSheet(title: ReportSheetCopy.title(answer, noun: noun), closeIdentifier: "report-sheet-close",
+                    closeLabel: ReportSheetCopy.close, identifier: "report-sheet", titleIdentifier: "report-sheet-title",
+                    close: dismiss) { content }
         .tint(theme.accent)
         .environment(\.openURL, LegalLinkRun.action(model))
-        .onKeyPress(.escape) {
-            dismiss()
-            return .handled
-        }
         .onAppear {
             if let initial { step = .answer(initial) }
-            withAnimation(reduced ? nil : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.2)) { shown = true }
         }
         .holdsSectionModal()
         .task(id: lookupAttempt) {
@@ -102,58 +79,8 @@ struct ReportSheet: View {
         }
     }
 
-    private func sheet(wide: Bool, maxHeight: CGFloat) -> some View {
-        let shape = wide
-            ? AnyShape(RoundedRectangle(cornerRadius: DesignTokens.sheetRadius, style: .continuous))
-            : AnyShape(UnevenRoundedRectangle(topLeadingRadius: DesignTokens.sheetRadius, topTrailingRadius: DesignTokens.sheetRadius, style: .continuous))
-        return ViewThatFits(in: .vertical) {
-            content(wide: wide)
-            ScrollView { content(wide: wide) }.scrollIndicators(.hidden)
-        }
-        .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: .top)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(theme.page)
-        .clipShape(shape)
-        .overlay(shape.stroke(theme.line, lineWidth: 1))
-        .overlay(alignment: .top) {
-            ZStack(alignment: .topTrailing) {
-                if !wide {
-                    Capsule().fill(theme.line).frame(width: 40, height: 5).padding(.top, 8)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityHidden(true)
-                }
-                Button(action: dismiss) {
-                    Text("×").font(.lexend(22)).foregroundStyle(theme.ink)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(theme.surfaceSoft))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.pressable)
-                .padding(.trailing, 6).padding(.top, 4)
-                .accessibilityLabel(ReportSheetCopy.close)
-                .accessibilityIdentifier("report-sheet-close")
-            }
-        }
-        .shadow(color: Color.black.opacity(0.2), radius: 30, x: 0, y: wide ? 12 : -12)
-        .gesture(swipeDown, including: wide ? .subviews : .all)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(ReportSheetCopy.label(noun))
-        .accessibilityIdentifier("report-sheet")
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, dismiss)
-    }
-
-    private func content(wide: Bool) -> some View {
+    private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(ReportSheetCopy.title(answer, noun: noun))
-                .font(.lexend(18.4, .bold))
-                .foregroundStyle(theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, 40)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($headingFocused)
-                .accessibilityIdentifier("report-sheet-title")
             if let answer {
                 answerPart(answer)
             } else if step == .lookupError {
@@ -169,12 +96,7 @@ struct ReportSheet: View {
             }
         }
         .font(.lexend(14.4))
-        .padding(.horizontal, 16)
-        .padding(.top, wide ? 20 : 30)
-        .padding(.bottom, 18)
-        .frame(maxWidth: 520, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .safeAreaPadding(wide ? [] : .bottom)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Choose
@@ -256,7 +178,6 @@ struct ReportSheet: View {
             } catch {
                 step = .error(category, ReportSheetCopy.failure(error))
             }
-            headingFocused = true
         }
     }
 
@@ -369,23 +290,9 @@ struct ReportSheet: View {
 
     // MARK: Closing
 
-    private var swipeDown: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in drag = max(0, value.translation.height) }
-            .onEnded { value in
-                let speed = value.predictedEndTranslation.height - value.translation.height
-                if value.translation.height > 90 || (value.translation.height > 24 && speed * 4 > 600) {
-                    dismiss()
-                } else {
-                    withAnimation(reduced ? nil : Motion.chrome) { drag = 0 }
-                }
-            }
-    }
-
     private func dismiss() {
         let gone = self.gone, block = blocked
-        withAnimation(reduced ? nil : .easeIn(duration: 0.16)) { shown = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (reduced ? 0.05 : 0.18)) { onClose(gone, block) }
+        onClose(gone, block)
     }
 }
 

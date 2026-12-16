@@ -45,7 +45,7 @@ struct CommunityCreateView: View {
     }
 
     var body: some View {
-        BottomSheet(title: L10n.Groups.newCommunity, dragToDismiss: true, closeDisabled: busy,
+        BottomSheet(title: L10n.Groups.newCommunity, closeDisabled: busy,
                     closeIdentifier: "community-create-close", close: dismiss) {
             form
         }

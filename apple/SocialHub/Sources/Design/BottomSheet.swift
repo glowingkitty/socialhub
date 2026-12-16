@@ -35,44 +35,57 @@ struct OverlayBackdrop: View {
     }
 }
 
+/// The one sheet that slides up from the bottom. Every menu, chooser, filter and form uses it:
+/// blurred backdrop, drag handle, close button, a height that fits the content (scrolling only when
+/// the content is taller than the screen) and the primary buttons pinned at the bottom.
 struct BottomSheet<Content: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var visible = false
-    @State private var large = false
+    @State private var drag: CGFloat = 0
+    @State private var contentHeight: CGFloat?
+    @AccessibilityFocusState private var closeFocused: Bool
 
     var maxWidth: CGFloat = 560
     var title: String? = nil
-    var detents = false
-    var dragToDismiss = false
     var closeDisabled = false
     var closeIdentifier = "bottom-sheet-close"
     var closeLabel = L10n.Common.close
-    /// Multi-step sheets: a back button before the title.
     var back: (() -> Void)? = nil
     var backLabel = ""
     var backIdentifier = "bottom-sheet-back"
-    /// Accessibility identifier of the titled sheet itself.
     var identifier: String? = nil
-    /// False when the content brings its own scrolling list.
     var scrolls = true
+    var scrollIdentifier: String? = nil
     var titleIdentifier = "bottom-sheet-title"
+    /// An extra control beside Close.
+    var accessory: AnyView? = nil
+    var swipeUp: (() -> Void)? = nil
+    /// The global y of the keyboard, for hosts that ignore the keyboard safe area.
+    var keyboardTop: CGFloat? = nil
     var footer: AnyView? = nil
     let close: () -> Void
     @ViewBuilder let content: () -> Content
 
+    private var shape: UnevenRoundedRectangle {
+        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous)
+    }
+
     var body: some View {
         GeometryReader { proxy in
+            let keyboard = keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
             ZStack(alignment: .bottom) {
                 OverlayBackdrop(close: dismiss)
-                sheet(height: proxy.size.height)
-                    .frame(maxWidth: maxWidth, maxHeight: proxy.size.height * 0.92)
-                    .background(theme.page)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
-                    .shadow(color: theme.shadow, radius: 16, y: -4)
-                    .offset(y: visible || reduced ? 0 : proxy.size.height)
+                sheet
+                    .frame(maxWidth: maxWidth)
+                    .background(shape.fill(theme.page).shadow(color: theme.shadow, radius: 16, y: -4)
+                        .ignoresSafeArea(.container, edges: .bottom))
+                    .offset(y: visible || reduced ? drag : proxy.size.height)
                     .opacity(visible ? 1 : 0)
                     .accessibilityAddTraits(.isModal)
+                    // Only limits the height: no background here, or short sheets would fill it.
+                    .frame(maxHeight: max(0, proxy.size.height - keyboard - 12), alignment: .bottom)
+                    .padding(.bottom, keyboard)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
@@ -80,6 +93,7 @@ struct BottomSheet<Content: View>: View {
             withAnimation(reduced ? .easeOut(duration: 0.14) : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.26)) {
                 visible = true
             }
+            closeFocused = true
         }
         .onKeyPress(.escape) {
             dismiss()
@@ -89,78 +103,96 @@ struct BottomSheet<Content: View>: View {
         .holdsShellControls()
     }
 
-    @ViewBuilder private func sheet(height: CGFloat) -> some View {
+    @ViewBuilder private var sheet: some View {
         if let title {
             VStack(spacing: 0) {
-                if detents || dragToDismiss {
-                    Button {
-                        if detents { resize(large: !large) }
-                        else { dismiss() }
-                    } label: {
-                        Capsule().fill(theme.muted).frame(width: 44, height: 4)
-                            .frame(width: 80, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityLabel(detents ? (large ? L10n.A11y.collapseSheet : L10n.A11y.expandSheet) : L10n.Common.close)
-                    .accessibilityIdentifier("bottom-sheet-detent")
-                    .accessibilityHidden(!detents)
-                    .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
-                        if dragToDismiss && !large && value.translation.height > 40 { dismiss() }
-                        else if detents && abs(value.translation.height) >= 28 { resize(large: value.translation.height < 0) }
-                    })
+                VStack(spacing: 0) {
+                    handle
+                    header(title)
                 }
-                HStack {
-                    if let back {
-                        Button(action: back) {
-                            Image(systemName: "chevron.left").font(.system(size: 18, weight: .medium))
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(theme.surfaceStrong))
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(backLabel)
-                        .accessibilityIdentifier(backIdentifier)
-                    }
-                    Text(title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier(titleIdentifier)
-                    Spacer(minLength: 8)
-                    Button(action: dismiss) {
-                        Image(systemName: "xmark").font(.system(size: 18, weight: .medium))
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(theme.surfaceStrong))
-                    }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(closeLabel)
-                        .accessibilityIdentifier(closeIdentifier)
-                        .disabled(closeDisabled)
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+                .contentShape(Rectangle())
+                .gesture(swipe)
                 Divider()
                 if scrolls {
-                    ScrollView { content().frame(maxWidth: .infinity, alignment: .leading).padding(16) }
-                        .scrollBounceBehavior(.basedOnSize)
-                        .scrollDismissesKeyboard(.interactively)
+                    // One scroll view whatever the height, so a focused field is never rebuilt
+                    // when the keyboard shrinks the sheet.
+                    ScrollView {
+                        padded.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    }
+                    .frame(maxHeight: contentHeight)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.interactively)
+                    .accessibilityIdentifier(scrollIdentifier ?? "")
                 } else {
-                    content().frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                        .scrollDismissesKeyboard(.interactively)
+                    padded.scrollDismissesKeyboard(.interactively)
                 }
                 if let footer {
                     Divider()
-                    footer.frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 16).padding(.vertical, 8)
+                    footer.frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 10)
                 }
             }
-            .frame(height: detents ? (large ? height * 0.9 : min(height * 0.55, 512)) : nil)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
             .accessibilityIdentifier(identifier ?? "")
         } else {
             content()
+                .clipShape(shape)
+                .overlay(alignment: .top) { handle.gesture(swipe) }
         }
     }
 
-    private func resize(large: Bool) {
-        withAnimation(Motion.small(reduced: reduced)) { self.large = large }
+    private var padded: some View {
+        content().frame(maxWidth: .infinity, alignment: .leading).padding(16)
+    }
+
+    private var handle: some View {
+        Capsule().fill(theme.muted.opacity(0.6)).frame(width: 44, height: 4)
+            .frame(width: 80, height: 20)
+            .contentShape(Rectangle())
+            .accessibilityElement()
+            .accessibilityIdentifier("bottom-sheet-handle")
+    }
+
+    private func header(_ title: String) -> some View {
+        HStack(spacing: 10) {
+            if let back {
+                round("chevron.left", action: back)
+                    .accessibilityLabel(backLabel)
+                    .accessibilityIdentifier(backIdentifier)
+            }
+            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(titleIdentifier)
+            Spacer(minLength: 8)
+            accessory
+            round("xmark", action: dismiss)
+                .accessibilityLabel(closeLabel)
+                .accessibilityIdentifier(closeIdentifier)
+                .accessibilityFocused($closeFocused)
+                .disabled(closeDisabled)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
+    }
+
+    private func round(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(theme.surfaceStrong))
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+            .onChanged { drag = closeDisabled ? 0 : max(0, $0.translation.height) }
+            .onEnded { value in
+                if value.translation.height > 80 || value.predictedEndTranslation.height > 220 { dismiss() }
+                else if let swipeUp, value.translation.height < -80 { swipeUp() }
+                withAnimation(Motion.small(reduced: reduced)) { drag = 0 }
+            }
     }
 
     private func dismiss() {

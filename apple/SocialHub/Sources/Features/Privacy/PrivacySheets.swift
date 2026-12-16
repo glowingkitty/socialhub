@@ -34,8 +34,6 @@ struct ExportSheet: View {
 
     var body: some View {
         CompactSheet(label: L10n.Privacy.exportTitle, maxWidth: 520, onClose: { if !busy { close() } }) {
-            Text(L10n.Privacy.exportTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
             Text(online ? L10n.Privacy.exportIntroServer : L10n.Privacy.exportIntroDevice)
                 .font(.lexend(14.4)).foregroundStyle(theme.ink).lineSpacing(3)
             RichText(L10n.Privacy.exportContents)

@@ -1,9 +1,6 @@
 // Web counterparts: ComposerActionRow.tsx and ComposerActionRow.css.
 import SocialHubKit
 import SwiftUI
-#if os(iOS)
-import UIKit
-#endif
 
 struct ComposerAction: Identifiable {
     let id: String
@@ -22,41 +19,6 @@ struct ComposerMenuAction: Identifiable {
     var id: String { icon }
 }
 
-#if os(iOS)
-/// The attachment circle opens UIKit's menu on a normal tap.
-private struct ComposerMenuButton: UIViewRepresentable {
-    @Environment(\.theme) private var theme
-    let item: ComposerAction
-    let select: @MainActor (ComposerMenuAction) -> Void
-
-    func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .system)
-        button.showsMenuAsPrimaryAction = true
-        button.layer.cornerRadius = 22
-        return button
-    }
-
-    func updateUIView(_ button: UIButton, context: Context) {
-        let symbol = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
-        button.setImage(UIImage(systemName: item.icon, withConfiguration: symbol), for: .normal)
-        button.tintColor = UIColor(theme.ink)
-        button.backgroundColor = UIColor(theme.surfaceStrong)
-        let elevation = DesignTokens.buttonShadow
-        button.layer.shadowColor = UIColor(theme.ink).cgColor
-        button.layer.shadowOpacity = Float(elevation.opacity)
-        button.layer.shadowRadius = elevation.blur / 2
-        button.layer.shadowOffset = CGSize(width: elevation.x, height: elevation.y)
-        button.isEnabled = !item.disabled
-        button.accessibilityIdentifier = item.id
-        button.accessibilityLabel = item.label
-        button.menu = UIMenu(children: item.menu.map { action in
-            UIAction(title: action.label, image: UIImage(systemName: action.icon)) { _ in
-                Task { @MainActor in select(action) }
-            }
-        })
-    }
-}
-#endif
 
 struct ComposerCircle<Content: View>: View {
     @Environment(\.theme) private var theme
@@ -98,6 +60,10 @@ struct ComposerFieldSurface: ViewModifier {
 }
 
 struct ComposerActionRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @State private var menu: ComposerAction?
+    @State private var chosen: ComposerMenuAction?
     @Environment(\.reducedMotion) private var reduced
     @Binding var open: Bool
     let identifier: String
@@ -179,33 +145,47 @@ struct ComposerActionRow: View {
         .padding(.horizontal, 2)
         .padding(.vertical, 4)
     }
-    @ViewBuilder
+    /// The attachment circle opens its choices in the shared bottom sheet.
     private func attachmentMenu(_ item: ComposerAction) -> some View {
-        #if os(iOS)
-        ComposerMenuButton(item: item) { action in
-            open = false
-            action.perform()
-        }
-        .frame(width: 44, height: 44)
-        #else
-        Menu {
-            ForEach(item.menu) { action in
-                Button {
-                    open = false
-                    action.perform()
-                } label: {
-                    Label(action.label, systemImage: action.icon)
-                }
-            }
-        } label: {
+        Button { menu = item } label: {
             ComposerCircle { Image(systemName: item.icon) }
         }
         .buttonStyle(.pressable)
-        .menuIndicator(.hidden)
         .disabled(item.disabled)
         .accessibilityLabel(item.label)
         .accessibilityIdentifier(item.id)
-        #endif
+        .help(item.label)
+        .postViewerPresentation(isPresented: Binding(get: { menu?.id == item.id }, set: { if !$0 { menu = nil } }),
+                                onDismiss: {
+                                    // Pickers present only once the sheet is gone.
+                                    let action = chosen
+                                    chosen = nil
+                                    action?.perform()
+                                }) {
+            BottomSheet(title: item.label, identifier: "composer-menu-sheet", close: { menu = nil }) {
+                VStack(spacing: 8) {
+                    ForEach(item.menu) { action in
+                        Button {
+                            chosen = action
+                            open = false
+                            menu = nil
+                        } label: {
+                            Label(action.label, systemImage: action.icon)
+                                .font(.lexend(15.2))
+                                .foregroundStyle(theme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.horizontal, 12)
+                                .background(RoundedRectangle(cornerRadius: 12).fill(theme.surfaceSoft))
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(action.label)
+                    }
+                }
+            }
+            .presentationBackground(.clear)
+            .environment(model)
+            .environment(\.theme, theme)
+        }
     }
 
 }

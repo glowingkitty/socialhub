@@ -100,9 +100,6 @@ struct LinkChatMetSheet: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(ProfileLinks.ChatTop.metTitle(first))
-                .font(.lexend(18.4, .bold)).foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
             Text(ProfileLinks.ChatTop.metBody(first))
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)

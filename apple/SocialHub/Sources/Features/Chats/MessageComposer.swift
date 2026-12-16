@@ -540,7 +540,7 @@ struct MessageComposer: View {
                 closeSecondarySheet()
             }
         case .project:
-            BottomSheet(title: L10n.Composer.yourProjects, detents: true, close: closeSecondarySheet) {
+            BottomSheet(title: L10n.Composer.yourProjects, close: closeSecondarySheet) {
                 let projects = model.projects(of: "me")
                 VStack(alignment: .leading, spacing: 8) {
                     if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }

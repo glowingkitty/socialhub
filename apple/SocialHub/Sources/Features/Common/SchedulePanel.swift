@@ -119,7 +119,7 @@ struct SchedulePanel: View {
     }
 
     var body: some View {
-        BottomSheet(title: title, detents: true, closeDisabled: busy,
+        BottomSheet(title: title, closeDisabled: busy,
                     closeIdentifier: "schedule-close", titleIdentifier: "schedule-title", close: close) {
             VStack(alignment: .leading, spacing: 12) { content }
         }

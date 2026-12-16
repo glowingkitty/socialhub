@@ -97,7 +97,7 @@ struct ChatsScreen: View {
                 FilterPanel(section: .chats, onReset: clearFilter) {
                     ChatsFilterOptions(count: entries.count)
                 }
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                    .holdsSectionModal()
                     .zIndex(1)
             }
             if chooserOpen {

@@ -20,7 +20,6 @@ struct SecuritySheetLayer: View {
         case .changePassword: ChangePasswordSheet(close: close)
         case .authenticatorReset(let email):
             CompactSheet(label: L10n.Onboarding.resetWithAuthenticator, maxWidth: 480, onClose: close) {
-                Text(L10n.Onboarding.resetWithAuthenticator).accessibilityAddTraits(.isHeader)
                 LiveRecoverForm(initialEmail: email, done: close, back: close, authenticatorOnly: true)
             }
         case .backupReplace: BackupCodesSheet(codes: nil, close: close)
@@ -50,7 +49,6 @@ struct BackupCodesSheet: View {
     var body: some View {
         let title = codes == nil ? L10n.Settings.backupCodesReplace : L10n.Settings.backupCodesSave
         CompactSheet(label: title, maxWidth: 480, onClose: close) {
-            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             if let codes {
                 Text(L10n.Settings.backupCodesShownOnce)
                 ForEach(codes, id: \.self) { code in
@@ -102,7 +100,6 @@ struct ManagePasskeySheet: View {
         let title = rename ? L10n.Settings.passkeyRename : L10n.Settings.passkeyRemove
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         CompactSheet(label: title, maxWidth: 480, onClose: close) {
-            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             if rename {
                 TextField(L10n.Settings.passkeyName, text: $name)
                     .accessibilityIdentifier("passkey-name")
@@ -143,7 +140,6 @@ struct SignOutDeviceSheet: View {
 
     var body: some View {
         CompactSheet(label: title, maxWidth: 480, onClose: { if !working { close() } }) {
-            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(SecurityCopy.signOutExplain).font(.lexend(14.4)).foregroundStyle(theme.ink).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(SecurityCopy.signOutSmallPrint).font(.lexend(13.6)).foregroundStyle(theme.muted)
@@ -192,7 +188,6 @@ struct ChangePasswordSheet: View {
 
     var body: some View {
         CompactSheet(label: SecurityCopy.changePassword, maxWidth: 480, onClose: { if !working { close() } }) {
-            Text(SecurityCopy.changePassword).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             SecurityField(title: SecurityCopy.newPassword, text: $password, secure: true, identifier: "security-new-password")
             NewPasswordStrength(password: password)
             SecurityField(title: L10n.Onboarding.confirmPassword, text: $repeated, secure: true, identifier: "security-repeat-password")
@@ -250,7 +245,6 @@ struct ReauthSheet: View {
 
     var body: some View {
         CompactSheet(label: SecurityCopy.reauthTitle, maxWidth: 480, onClose: { if !working { close() } }) {
-            Text(SecurityCopy.reauthTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(SecurityCopy.reauthNote).font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let options {
@@ -349,7 +343,6 @@ struct RecoveryKeySheet: View {
 
     var body: some View {
         CompactSheet(label: SecurityCopy.recoveryNewTitle, maxWidth: 480, onClose: close) {
-            Text(SecurityCopy.recoveryNewTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             RecoveryKeySaveView(key: key, email: email, onDone: close)
         }
         .accessibilityIdentifier("security-recovery-sheet")

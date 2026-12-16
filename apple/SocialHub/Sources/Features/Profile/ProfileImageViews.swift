@@ -452,11 +452,6 @@ struct ProfilePhotosStepView<PickerContent: View>: View {
                 .kerning(0.25)
                 .foregroundStyle(theme.muted)
                 .accessibilityIdentifier("profile-photos-progress")
-            Text(ProfileImageCopy.stepTitle(kind))
-                .font(.lexend(21.6, .semibold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("profile-photos-title")
             Text(ProfileImageCopy.stepLead(kind))
                 .font(.lexend(14.7))
                 .foregroundStyle(theme.ink)
@@ -557,7 +552,7 @@ struct SignupPhotosSheet: View {
     let step: ProfileImageKind
 
     var body: some View {
-        CompactSheet(label: ProfileImageCopy.stepTitle(step), maxWidth: 480, onClose: { if step != .private { live.signupPhotoStep = nil } }) {
+        CompactSheet(label: ProfileImageCopy.stepTitle(step), maxWidth: 480, closeDisabled: step == .private, titleIdentifier: "profile-photos-title", onClose: { if step != .private { live.signupPhotoStep = nil } }) {
             LiveSignupPhotoStep(kind: step, live: live, onNext: {
                 withAnimation(Motion.fade) { live.nextSignupPhotoStep() }
             })
@@ -577,24 +572,7 @@ struct ProfileImagesSheet: View {
     let close: () -> Void
 
     var body: some View {
-        CompactSheet(label: ProfileImageCopy.editTitle, maxWidth: 520, onClose: close) {
-            HStack(alignment: .top) {
-                Text(ProfileImageCopy.editTitle)
-                    .font(.lexend(20, .bold))
-                    .foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Button(action: close) {
-                    Text("×")
-                        .font(.lexend(20.8))
-                        .foregroundStyle(theme.ink)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(theme.surfaceSoft))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(ProfileImageCopy.editClose)
-                .accessibilityIdentifier("profile-images-close")
-            }
+        CompactSheet(label: ProfileImageCopy.editTitle, maxWidth: 520, closeIdentifier: "profile-images-close", closeLabel: ProfileImageCopy.editClose, onClose: close) {
             Text(ProfileImageCopy.editLead)
                 .font(.lexend(14.4))
                 .foregroundStyle(theme.muted)

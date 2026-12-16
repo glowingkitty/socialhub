@@ -9,55 +9,30 @@ import SwiftUI
 import SocialHubKit
 
 /// `.local-profile-sheet`: 420pt card, 24pt corners, 20/18/16 padding.
+/// A titled form or confirmation in the shared `BottomSheet`.
 struct CompactSheet<Content: View>: View {
-    @Environment(\.theme) private var theme
     let label: String
-    var maxWidth: CGFloat = 420
-    var connection = false
+    var maxWidth: CGFloat = 560
     var keyboardTop: CGFloat? = nil
-    @State private var contentHeight: CGFloat?
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
+    var closeDisabled = false
+    var closeIdentifier = "bottom-sheet-close"
+    var closeLabel = L10n.Common.close
+    var titleIdentifier = "bottom-sheet-title"
+    var identifier: String? = nil
+    var footer: AnyView? = nil
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        GeometryReader { proxy in
-            let centred = !connection && proxy.size.width >= 700
-            // The shell can retain its full height while a docked keyboard covers the bottom.
-            let keyboardOverlap = keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? 0
-            let bottomPadding = keyboardOverlap + (centred ? 0 : 12)
-            let availableHeight = max(0, proxy.size.height - bottomPadding - 12)
-            ZStack(alignment: centred ? .center : .bottom) {
-                Color.black.opacity(0.4)
-                    .background(.ultraThinMaterial)
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: onClose)
-                    .accessibilityHidden(true)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10, content: content)
-                        .padding(.top, 20).padding(.horizontal, 18).padding(.bottom, 16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollIndicators(.hidden)
-                .frame(height: contentHeight.map { min($0, availableHeight) })
-                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(theme.page))
-                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                .frame(maxWidth: min(maxWidth, proxy.size.width - 24))
-                .padding(.bottom, bottomPadding)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(label)
-                .accessibilityAddTraits(.isModal)
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
+        BottomSheet(maxWidth: max(maxWidth, 440), title: label, closeDisabled: closeDisabled,
+                    closeIdentifier: closeIdentifier, closeLabel: closeLabel, identifier: identifier, titleIdentifier: titleIdentifier, keyboardTop: keyboardTop,
+                    footer: footer, close: onClose) {
+            VStack(alignment: .leading, spacing: 10, content: content)
         }
-        .transition(connection && !reducedMotion ? .move(edge: .bottom).combined(with: .opacity) : .opacity)
+        .transition(.opacity)
     }
 }
 
-/// The labelled text field of the local profile forms (`.local-profile-field`).
 struct LocalUsernameField: View {
     @Environment(\.theme) private var theme
     @Binding var text: String
@@ -138,12 +113,7 @@ struct LocalProfileSheet: View {
     private var problem: String { PrivateName.problem(name, required: true) }
 
     var body: some View {
-        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, connection: prompt.reason == .connect, keyboardTop: keyboardTop, onClose: model.guest.dismissPrompt) {
-            Text(prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle)
-                .font(.lexend(20, .bold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("local-profile-title")
+        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, titleIdentifier: "local-profile-title", keyboardTop: keyboardTop, onClose: model.guest.dismissPrompt) {
             Text((prompt.renewal ? L10n.Profile.localRenewalNote
                   : prompt.reason.note) + (prompt.reason == .connect ? "" : " " + L10n.Profile.localStaysOnDevice))
                 .font(.lexend(13.6))

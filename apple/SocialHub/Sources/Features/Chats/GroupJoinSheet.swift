@@ -204,11 +204,11 @@ struct GroupJoinSheet: View {
     var body: some View {
         ZStack {
             GroupJoinBackdrop(preview: preview)
-            CompactSheet(label: preview?.name ?? L10n.Groups.inviteLink, onClose: dismiss) {
+            CompactSheet(label: L10n.Groups.inviteLink, onClose: dismiss) {
                 GroupJoinPanel(preview: preview, stage: stage, waiting: waiting, error: error, needsProfile: model.groupJoinNeedsProfile,
                                initialName: model.guest.name, onJoin: join, onClose: dismiss)
             }
-            .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            .transition(.opacity)
         }
         .accessibilityIdentifier("group-join-sheet")
         .task(id: invite) { await inspect() }
@@ -279,7 +279,7 @@ struct GroupJoinPreviewState: View {
     var body: some View {
         ZStack {
             GroupJoinBackdrop(preview: variant == "expired" ? nil : preview)
-            CompactSheet(label: variant == "expired" ? L10n.Groups.inviteLink : preview.name, onClose: { model.groupJoinPreview = nil }) {
+            CompactSheet(label: L10n.Groups.inviteLink, onClose: { model.groupJoinPreview = nil }) {
                 GroupJoinPanel(preview: variant == "expired" ? nil : preview,
                                stage: variant.hasPrefix("waiting") ? .waiting : variant == "expired" ? .error : .ready,
                                waiting: variant == "waitingRoom" ? .room : .approval,

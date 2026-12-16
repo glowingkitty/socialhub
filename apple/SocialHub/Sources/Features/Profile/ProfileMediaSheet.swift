@@ -155,7 +155,8 @@ struct ProfileMediaSheetFrame<Slots: View>: View {
     var body: some View {
         Group {
             if compact {
-                PostSheet(label: kind.title, closeLabel: kind.closeLabel, identifier: "profile-media-sheet", close: close) { content }
+                PostSheet(label: kind.title, closeLabel: kind.closeLabel, identifier: "profile-media-sheet",
+                          titleIdentifier: "profile-media-title", close: close) { content }
             } else {
                 PostsDialog(label: kind.title, closeLabel: kind.closeLabel, identifier: "profile-media-sheet", padding: 18,
                             maxWidth: kind == .background ? 820 : 520, close: close) { content }
@@ -169,12 +170,15 @@ struct ProfileMediaSheetFrame<Slots: View>: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(kind.title)
-                .font(.lexend(18.4, .bold))
-                .foregroundStyle(theme.ink)
-                .padding(.trailing, 40)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("profile-media-title")
+            // On iPhone the sheet's own header carries the title.
+            if !compact {
+                Text(kind.title)
+                    .font(.lexend(18.4, .bold))
+                    .foregroundStyle(theme.ink)
+                    .padding(.trailing, 40)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("profile-media-title")
+            }
             if kind == .background && compact {
                 // Backgrounds stack on phones (web: one column below 760 px).
                 VStack(spacing: 12) { slots() }

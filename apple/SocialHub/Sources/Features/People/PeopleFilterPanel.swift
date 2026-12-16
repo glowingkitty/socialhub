@@ -128,29 +128,24 @@ struct PeopleFilterSetupSheet: View {
 
     private var readOnly: Bool { audience == .public && !model.interestsPublicAllowed }
 
+    private var saveButton: some View {
+        Button {
+            Task { await save() }
+        } label: {
+            Text(L10n.People.setupSave).font(.lexend(14.4, .semibold)).foregroundStyle(theme.inverse)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().fill(theme.accent))
+        }
+        .buttonStyle(.pressable)
+        .disabled(busy)
+        .accessibilityIdentifier("people-setup-save")
+    }
+
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                Color.black.opacity(0.28)
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text(field.label).font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button(action: close) {
-                            Text("×").font(.lexend(24)).foregroundStyle(theme.accent)
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(theme.surfaceSoft))
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(L10n.Shell.closeFilters)
-                        .accessibilityIdentifier("people-setup-close")
-                        .disabled(busy)
-                    }
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
+        BottomSheet(title: field.label, closeDisabled: busy, closeIdentifier: "people-setup-close",
+                    closeLabel: L10n.Shell.closeFilters, identifier: "people-setup-sheet",
+                    footer: AnyView(saveButton), close: close) {
+            VStack(alignment: .leading, spacing: 12) {
                             if field == .birthYear {
                                 hint(L10n.People.setupOnlyFiltering)
                             } else {
@@ -172,35 +167,7 @@ struct PeopleFilterSetupSheet: View {
                                 Text(error).font(.lexend(13)).foregroundStyle(theme.accent)
                                     .accessibilityIdentifier("people-setup-error")
                             }
-                        }
-                        .padding(3)
-                    }
-                    .padding(-3)
-                    .scrollIndicators(.visible)
-                    Rectangle().fill(theme.line).frame(height: 1)
-                    HStack {
-                        Spacer()
-                        Button {
-                            Task { await save() }
-                        } label: {
-                            Text(L10n.People.setupSave).font(.lexend(13, .semibold)).foregroundStyle(theme.inverse)
-                                .padding(.horizontal, 18)
-                                .frame(minHeight: 44)
-                                .background(Capsule().fill(theme.accent))
-                        }
-                        .buttonStyle(.pressable)
-                        .disabled(busy)
-                        .accessibilityIdentifier("people-setup-save")
-                    }
-                }
-                .padding(16)
-                .frame(maxWidth: 520, maxHeight: max(0, min(proxy.size.height - 16, field == .interests ? 650 : 380)))
-                .background(theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
-                .padding(.horizontal, 1)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("people-setup-sheet")
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .onAppear {
             audience = field == .birthYear ? .private : .public

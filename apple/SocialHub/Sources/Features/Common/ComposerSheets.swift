@@ -8,14 +8,14 @@ struct ComposerPlaceShareSheet: View {
     let share: (MeetingPlace) -> Void
 
     var body: some View {
-        BottomSheet(title: L10n.Chats.sharePlace, detents: true, footer: AnyView(shareButton), close: close) {
+        BottomSheet(title: L10n.Chats.sharePlace, footer: AnyView(shareButton), close: close) {
             PlacePicker(value: $place, purpose: .chat, startLocating: true, inSheet: true)
         }
         .accessibilityIdentifier("chat-location-sheet")
     }
 
     private var shareButton: some View {
-        ItemButton(title: L10n.Common.share, kind: .primary, identifier: "chat-place-share") {
+        ItemButton(title: L10n.Common.share, kind: .primary, identifier: "chat-place-share", fill: true) {
             guard let place else { return }
             share(place)
         }
@@ -40,15 +40,18 @@ struct ComposerPollSheet: View {
     }
 
     var body: some View {
-        BottomSheet(title: L10n.Posts.pollPoll, detents: true, close: close) {
+        BottomSheet(title: L10n.Posts.pollPoll, footer: AnyView(saveButton), close: close) {
             VStack(alignment: .leading, spacing: 12) {
                 PostPollEditor(definition: poll, requiresPublic: requiresPublic) { updated in
                     if let updated { poll = updated } else { save(nil) }
                 }
-                ItemButton(title: action, kind: .primary, identifier: "composer-poll-save") { save(poll) }
-                    .disabled(!poll.normalized.complete)
             }
         }
         .accessibilityIdentifier("composer-poll-sheet")
+    }
+
+    private var saveButton: some View {
+        ItemButton(title: action, kind: .primary, identifier: "composer-poll-save", fill: true) { save(poll) }
+            .disabled(!poll.normalized.complete)
     }
 }

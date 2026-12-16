@@ -326,7 +326,6 @@ struct BackupKeySheet: View {
 
     var body: some View {
         CompactSheet(label: HistoryCopy.keyTitle, maxWidth: 480, onClose: close) {
-            Text(HistoryCopy.keyTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(HistoryCopy.keyNote).font(.lexend(14.4)).foregroundStyle(theme.ink).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
             Text(key)
@@ -425,7 +424,6 @@ struct RestoreHistorySheet: View {
 
     var body: some View {
         CompactSheet(label: title, maxWidth: 480, onClose: { if !busy { close() } }) {
-            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(HistoryCopy.restoreNote).font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if from == .file {

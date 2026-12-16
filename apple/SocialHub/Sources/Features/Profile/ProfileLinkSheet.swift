@@ -69,11 +69,6 @@ struct ProfileLinkPanel: View {
     }
 
     private var title: some View {
-        Text(ProfileLinks.Sheet.title(name)).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("profile-link-title")
     }
 
     private var consent: some View {
@@ -125,7 +120,7 @@ struct ProfileLinkSheet: View {
     }
 
     var body: some View {
-        CompactSheet(label: ProfileLinks.Sheet.title(name), connection: true, onClose: close) {
+        CompactSheet(label: ProfileLinks.Sheet.title(name), titleIdentifier: "profile-link-title", onClose: close) {
             ProfileLinkPanel(name: name, personId: personId, avatar: model.person(personId)?.avatar ?? "", stage: stage, error: error, initialName: model.guest.name,
                              onStart: start, onClose: close)
         }

@@ -519,11 +519,6 @@ struct SignupBackgroundStepView<Editor: View>: View {
                 .kerning(0.25)
                 .foregroundStyle(theme.muted)
                 .accessibilityIdentifier("profile-photos-progress")
-            Text(ProfileBackgroundCopy.stepTitle)
-                .font(.lexend(21.6, .semibold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("profile-photos-title")
             Text(ProfileBackgroundCopy.stepLead)
                 .font(.lexend(14.7))
                 .foregroundStyle(theme.ink)
@@ -550,7 +545,7 @@ struct SignupBackgroundSheet: View {
     let live: LiveSession
 
     var body: some View {
-        CompactSheet(label: ProfileBackgroundCopy.stepTitle, maxWidth: 560, onClose: { live.signupBackgroundStep = false }) {
+        CompactSheet(label: ProfileBackgroundCopy.stepTitle, maxWidth: 560, titleIdentifier: "profile-photos-title", onClose: { live.signupBackgroundStep = false }) {
             SignupBackgroundStepView(any: !live.ownBackgrounds.isEmpty, onNext: {
                 withAnimation(Motion.fade) { live.nextSignupPhotoStep() }
             }) {

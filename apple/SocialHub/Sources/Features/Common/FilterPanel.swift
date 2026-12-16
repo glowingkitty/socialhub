@@ -95,90 +95,27 @@ struct FilterPanel<Options: View>: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            // Above the floating controls: nav (59) + 12 + 60, plus the nav's own bottom gap.
-            let bottom: CGFloat = section == .people && proxy.size.height < 440 ? 10 :
-                max(0, 10 - proxy.safeAreaInsets.bottom) + BottomNav.height + 12 + 60
-            let maxHeight: CGFloat = max(0, min(620, proxy.size.height - bottom - 16))
-            ZStack(alignment: .bottomLeading) {
-                Rectangle().fill(.ultraThinMaterial)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: close)
-                    .accessibilityHidden(true)
-                panel
-                    .frame(width: min(360, proxy.size.width - 22))
-                    .frame(maxHeight: maxHeight, alignment: .bottom)
-                    .padding(.leading, 10)
-                    .padding(.bottom, bottom)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-        }
-    }
-
-    private var panel: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            header
-            if section == .people {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        search
-                        if let sort {
-                            FilterMenu(title: L10n.Shell.sort, identifier: "people-filter-sort",
-                                       choices: Sorts.options(for: .people).map { ($0.id, $0.label) }, selection: sort)
-                        }
-                        optionStack
-                    }
-                    .padding(3)
-                }
-                .padding(-3)
-                .scrollIndicators(.visible)
-                .accessibilityIdentifier("people-filter-scroll")
-            } else {
+        BottomSheet(title: filterLabel, closeIdentifier: "filter-close", closeLabel: L10n.Shell.closeFilters,
+                    identifier: "filter-panel", scrollIdentifier: "\(section.rawValue)-filter-scroll",
+                    footer: AnyView(footer), close: close) {
+            VStack(alignment: .leading, spacing: 20) {
                 search
-                if let sort, let list = section.listSection {
-                    sortOptions(Sorts.options(for: list), selection: sort)
+                if let sort {
+                    if section == .people {
+                        FilterMenu(title: L10n.Shell.sort, identifier: "people-filter-sort",
+                                   choices: Sorts.options(for: .people).map { ($0.id, $0.label) }, selection: sort)
+                    } else if let list = section.listSection {
+                        sortOptions(Sorts.options(for: list), selection: sort)
+                    }
                 }
-                ViewThatFits(in: .vertical) {
-                    optionStack
-                    ScrollView { optionStack.padding(3) }
-                        .padding(-3)
-                        .scrollIndicators(.automatic)
-                }
+                optionStack
             }
-            footer
         }
-        .padding(20)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(filterLabel)
-        .accessibilityIdentifier("filter-panel")
     }
 
     private var optionStack: some View {
         VStack(alignment: .leading, spacing: 20) { options }
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text(filterLabel)
-                .font(.lexend(17.6, .bold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            Button(action: close) {
-                Text("×")
-                    .font(.lexend(24))
-                    .foregroundStyle(theme.accent)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(theme.surfaceSoft))
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(L10n.Shell.closeFilters)
-            .accessibilityIdentifier("filter-close")
-        }
     }
 
     private var search: some View {
@@ -219,8 +156,7 @@ struct FilterPanel<Options: View>: View {
     }
 
     private var footer: some View {
-        VStack(spacing: 16) {
-            Rectangle().fill(theme.line).frame(height: 1)
+        VStack {
             HStack(spacing: 10) {
                 Button(action: reset) {
                     Text(L10n.Shell.resetFilters)
