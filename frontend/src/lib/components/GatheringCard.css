@@ -234,3 +234,8 @@ strong[data-component="GatheringCard"] {
 .gathering-slot > .gathering { width: 100%; }
 .gathering-slot > .join-button { position: absolute; right: .75rem; bottom: .6rem; }
 .gathering-slot:has(> .join-button) .familiar { padding-inline-end: 5.5rem; }
+/* Narrow cards (large text, small screens): the button gets its own row instead of covering the text. */
+@media (max-width: 300px) {
+  .gathering-slot > .join-button { position: static; justify-self: end; margin-block-start: .25rem; }
+  .gathering-slot:has(> .join-button) .familiar { padding-inline-end: 0; }
+}

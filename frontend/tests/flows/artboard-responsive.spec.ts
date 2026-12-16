@@ -57,7 +57,9 @@ for(const size of sizes){
    await page.goto('/events?palette=terracotta');
    const first=page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true});await expect(first).toBeVisible();
    const map=await box(page.locator('.map-wrap'));near(map.x,0);near(map.y,0);near(map.height,compact?103:desktop?410:249);
-   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);if(compact)await listRow(first);else near(card.height,desktop?194:130);
+   // The fixture's joined events come first ("My upcoming events"), the other cards below.
+   const mine=await box(page.getByRole('heading',{name:'My upcoming events',exact:true}));expect(mine.y).toBeGreaterThan(map.height);
+   const card=await box(first);expect(card.y).toBeGreaterThan(mine.y);if(compact)await listRow(first);else near(card.height,desktop?194:130);
    if(size.width===390){near(card.x,14);near(card.width,362);}if(compact){near(card.x,5);near(card.width,152);}
    await expect(page.getByRole('heading',{name:'Events near you',exact:true})).toHaveCount(0);
    await screenshot(page,'events-list',size.width);await first.click();
