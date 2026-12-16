@@ -457,8 +457,7 @@ export default function MessageComposer(props: Props) {
       await sendVoice(voice);
       return;
     }
-    // Locked (hands-free): Send stops and sends in one step. Long pauses are shortened on the way
-    // (no choice; Marco, 15 Dec 2026), and the bubble says "Pauses removed".
+    // Locked (hands-free): Send stops, shortens long pauses and sends in one step.
     if (voice && (voice.phase === "recording" || voice.phase === "paused") && onSendVoice) {
       previewAudio.current?.pause();
       const preview = await stopRecording();
