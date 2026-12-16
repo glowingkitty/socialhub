@@ -2403,10 +2403,6 @@ extension L10n {
         public static var voicePaused: String { L10n.string("chats.voicePaused", "Paused") }
         /// Paused: microphone interrupted
         public static var voicePausedInterrupted: String { L10n.string("chats.voicePausedInterrupted", "Paused: microphone interrupted") }
-        /// Pauses removed
-        public static var voicePausesRemoved: String { L10n.string("chats.voicePausesRemoved", "Pauses removed") }
-        /// Long silences were shortened on the sender's device before sending.
-        public static var voicePausesRemovedHint: String { L10n.string("chats.voicePausesRemovedHint", "Long silences were shortened on the sender's device before sending.") }
         /// {time} of {duration}
         public static func voicePositionValue(time: String, duration: String) -> String { L10n.format("chats.voicePositionValue", "%1$@ of %2$@", [L10n.Arg.string(time), L10n.Arg.string(duration)]) }
         /// Recovered

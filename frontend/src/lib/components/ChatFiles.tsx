@@ -177,8 +177,6 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
       <button type="button" className="cf-speed" aria-label={t("chats.a11yPlaybackSpeed", { speed: formatNumber(speed) })} onClick={() => setVoiceSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
         {formatNumber(speed)}×
       </button>
-      {/* Long pauses were shortened on the sender's device before sending (chat-files.md "Pauses"). */}
-
       {transcript && !requireOpen ? (
         <div className="cf-voice-message" data-component="ChatFiles">
           <MessageSummary key={JSON.stringify([transcript.text, transcript.lang])} text={transcript.text} lang={transcript.lang}

@@ -21182,42 +21182,6 @@
         }
       }
     },
-    "chats.voicePausesRemoved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pauses removed"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausen entfernt"
-          }
-        }
-      },
-      "comment": "Small grey note under a voice message bubble: the sender’s device automatically shortened long silences before sending. Keep very short."
-    },
-    "chats.voicePausesRemovedHint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Long silences were shortened on the sender's device before sending."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lange Pausen wurden vor dem Senden auf dem Gerät gekürzt."
-          }
-        }
-      },
-      "comment": "Tooltip / accessibility hint for “Pauses removed”."
-    },
     "chats.voicePositionValue": {
       "extractionState": "manual",
       "localizations": {

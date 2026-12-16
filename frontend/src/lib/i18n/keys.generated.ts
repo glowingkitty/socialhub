@@ -1194,8 +1194,6 @@ export interface MessageParams {
   "chats.voiceNotHere": undefined;
   "chats.voicePaused": undefined;
   "chats.voicePausedInterrupted": undefined;
-  "chats.voicePausesRemoved": undefined;
-  "chats.voicePausesRemovedHint": undefined;
   "chats.voicePositionValue": { "time": string | number; "duration": string | number };
   "chats.voiceRecovered": undefined;
   "chats.voiceRequested": undefined;

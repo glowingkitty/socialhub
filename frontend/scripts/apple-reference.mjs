@@ -347,7 +347,7 @@ export const STATES = [
   { id: "chat-voice-processing", path: "/dev/preview/MessageComposer", query: { chrome: "0", variant: "voice" },
     devices: composerDevices, explicit: true,
     prepare: async (page) => {
-      await recordHandsFree(page);
+      await page.getByRole("button", { name: "Record a voice message" }).press("Enter");
       await page.getByRole("timer", { name: "Recording time" }).waitFor();
       // Keep audio preparation pending for the transient state capture.
       await page.evaluate(() => { AudioContext.prototype.decodeAudioData = () => new Promise(() => {}); });
@@ -659,7 +659,7 @@ export const STATES = [
     { click: 'role=button[name="Accept Anna"]', waitFor: 'role=button[name="Open Anna’s profile"]' },
     { click: 'role=button[name="Open Anna’s profile"]', waitFor: "[data-guest-card]" },
   ], measure: [".profile-header h1", "[data-profile-tag]", "[data-guest-card]", ".profile-safety"] },
-  { id: "contact-invite-messengers", path: "/dev/preview/ProfilePage", query: { chrome: "0", variant: "contactInvite" } },
+  { id: "contact-invite-messengers", path: "/dev/preview/ProfilePage", query: { chrome: "0", variant: "contactInvite" },
     measure: ["dialog.invite-sheet", ".invite-channel"] },
   { id: "contact-invite-consent", path: "/dev/preview/InvitePrompt", query: { chrome: "0" },
     measure: ["dialog.invite-sheet", ".invite-avatar", "dialog.invite-sheet .button"] },
