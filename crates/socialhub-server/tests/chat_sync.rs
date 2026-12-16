@@ -241,7 +241,7 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
             refresh(core, chat);
             n += 1;
             match turn {
-                3 => media.push(upload(core, chat, &png, false, json!({"kind":"image"}))),
+                3 => media.push(upload(core, chat, &png, false, json!({"kind":"image","width":96,"height":64}))),
                 7 => media.push(upload(core, chat, &pdf, true,
                     json!({"kind":"file","mime":"application/pdf","filename":"Plan.pdf"}))),
                 11 => {
@@ -389,6 +389,8 @@ fn reading_on_one_device_reads_it_on_the_others() {
     ok(&mut bo, "chat_mark_read", json!({"id":chat,"through":through}));
     assert_ne!(own_receipt_at(&mut bo_mac, &chat), before, "the list must show it");
     refresh(&mut bo_mac, &chat);
+    println!("DBG bo {}", ok(&mut bo, "chat_receipts", json!({"id":chat})));
+    println!("DBG mac {}", ok(&mut bo_mac, "chat_receipts", json!({"id":chat})));
     assert_eq!(unread(&mut bo_mac, &chat), 0, "online device");
     catch_up(&mut bo_offline, &chat);
     assert_eq!(unread(&mut bo_offline, &chat), 0, "device that was offline");

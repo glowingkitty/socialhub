@@ -96,7 +96,9 @@ impl<T: Transport> Client<T> {
         let me = self.account["id"].clone();
         let context = self.own_read_context(chat);
         let mut through = self.state["receipts_read"][chat].clone();
+        eprintln!("DBG merge raw={:?}", self.receipts.get(chat).map(|c| c["raw"].as_array().map(|a| a.iter().map(|i| (i["account_id"].clone(), i["device_id"].clone(), i["epoch_id"].clone())).collect::<Vec<_>>())));
         for body in self.opened_receipts(chat) {
+            eprintln!("DBG opened {} {} own={}", body["account_id"], body["device_id"], !body["own_read"].is_null());
             if body["account_id"] != me || body["device_id"] == self.device_id.as_str() {
                 continue;
             }
