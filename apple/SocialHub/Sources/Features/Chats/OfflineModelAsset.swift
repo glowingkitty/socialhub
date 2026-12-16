@@ -1,5 +1,5 @@
-import CryptoKit
 import Foundation
+import SocialHubKit
 
 private final class OfflineModelAssetTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private static let hosts: Set<String> = [
@@ -148,14 +148,5 @@ struct OfflineModelAsset: Decodable, Sendable {
         try Task.checkCancellation()
     }
 
-    static func digest(_ url: URL) throws -> String {
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        var hash = SHA256()
-        while let chunk = try file.read(upToCount: 1 << 20), !chunk.isEmpty {
-            try Task.checkCancellation()
-            hash.update(data: chunk)
-        }
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
-    }
+    static func digest(_ url: URL) throws -> String { try FileDigest.sha256(url) }
 }

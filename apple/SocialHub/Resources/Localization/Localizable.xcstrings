@@ -91926,6 +91926,23 @@
         }
       }
     },
+    "settings.summaryCheckStopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app closed while checking this download. Close other apps and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App wurde beim Prüfen des Downloads geschlossen. Schließ andere Apps und versuch es noch mal."
+          }
+        }
+      }
+    },
     "settings.summaryCompact": {
       "extractionState": "manual",
       "localizations": {

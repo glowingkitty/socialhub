@@ -334,5 +334,6 @@
   "downloadVerifying": "Datei wird geprüft",
   "downloadDone": "Geladen",
   "downloadFailed": "Download fehlgeschlagen",
-  "downloadSizes": "{done} von {total}"
+  "downloadSizes": "{done} von {total}",
+  "summaryCheckStopped": "Die App wurde beim Prüfen des Downloads geschlossen. Schließ andere Apps und versuch es noch mal."
 }

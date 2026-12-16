@@ -8,6 +8,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Gemma 4 download crash (fixed): Settings > AI, tap Download on Gemma 4 again. It should check the file and finish without closing the app.
 - Background model download (new): Settings > AI, download a summary model on Wi-Fi, lock the iPhone and switch Wi-Fi off and on. It keeps going; the Lock Screen and Dynamic Island show it, and tapping opens Settings.
 - Voice recording (new): record, lock the iPhone. Try Send and Cancel on the Lock Screen.
 - Notification taps (fixed): tap a message push with the app closed, in the background, on the lock screen, and with another chat or a sheet open. That chat opens at the first unread message.
@@ -30,5 +31,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Chat media: Settings > Storage & data sets auto-download and a 10 GB cap; oldest files leave first. Unknown senders' media waits for Tap to download.
 - Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
 - Meeting by QR (update both phones): name and photo while connecting, then the private profile and met posts. Either side can edit Where we met.
-- Ways to reach me stays at the top of About me. Add Signal by link, username or number, or choose another messenger, phone, email or link. Invalid values say why.
 <!-- what-to-test:end -->

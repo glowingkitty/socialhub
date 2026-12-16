@@ -5304,6 +5304,7 @@ export interface MessageParams {
   "settings.storageWebTitle": undefined;
   "settings.summaryBalanced": undefined;
   "settings.summaryBrowser": undefined;
+  "settings.summaryCheckStopped": undefined;
   "settings.summaryCompact": undefined;
   "settings.summaryDownload": undefined;
   "settings.summaryDownloadConfirm": { "model": string | number; "size": string | number };

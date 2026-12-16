@@ -39,6 +39,9 @@ final class SummaryModelStore {
     private(set) var installed: Set<String> = []
     private(set) var progress: [String: Progress] = [:]
     private(set) var failed: Set<String> = []
+    /// The check after the download closed the app last time (shown instead of trying again by itself).
+    private(set) var interrupted: Set<String> = []
+    private let checkingKey = "chatSummaryModelChecking"
     @ObservationIgnored private var verifications: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var unmetered = true
@@ -75,6 +78,15 @@ final class SummaryModelStore {
         if let saved = UserDefaults.standard.string(forKey: preference), installed.contains(saved) {
             selected = saved
         }
+        // A check that never came back took the app with it: don't run it again on every launch.
+        if let id = UserDefaults.standard.string(forKey: checkingKey) {
+            UserDefaults.standard.removeObject(forKey: checkingKey)
+            if !installed.contains(id) {
+                if pending == id { pending = nil }
+                failed.insert(id)
+                interrupted.insert(id)
+            }
+        }
         downloads.connect { [weak self] event in self?.handle(event) }
         recover()
     }
@@ -107,6 +119,7 @@ final class SummaryModelStore {
         if confirmed { UserDefaults.standard.set(true, forKey: consentKey(candidate)) }
         progress[id] = Progress(fraction: 0, waitingForWiFi: false)
         failed.remove(id)
+        interrupted.remove(id)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload") {
             show(candidate, bytes: candidate.asset.sizeBytes * 2 / 5)
@@ -117,7 +130,12 @@ final class SummaryModelStore {
         if let old = pending, old != id { downloads.cancel(candidates.first { $0.id == old }?.asset.path ?? "") }
         pending = id
         retries = 0
-        begin(candidate)
+        // Everything already arrived (a check that was cut off): only check it, no second download.
+        if OfflineModelAsset.fileSize(downloads.partial(candidate.asset.path)) == candidate.asset.sizeBytes {
+            verify(candidate)
+        } else {
+            begin(candidate)
+        }
     }
 
     func cancel(_ candidate: Candidate) {
@@ -140,6 +158,7 @@ final class SummaryModelStore {
         guard progress[id] == nil else { return }
         let file = destination(candidate)
         failed.remove(id)
+        interrupted.remove(id)
         do {
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         } catch { failed.insert(id) }
@@ -220,8 +239,12 @@ final class SummaryModelStore {
         let partial = downloads.partial(candidate.asset.path)
         let file = destination(candidate)
         let asset = candidate.asset
+        UserDefaults.standard.set(id, forKey: checkingKey)
         verifications[id] = Task {
-            defer { verifications[id] = nil }
+            defer {
+                verifications[id] = nil
+                UserDefaults.standard.removeObject(forKey: checkingKey)
+            }
             do {
                 try await Self.install(asset, from: partial, to: file)
                 guard pending == id else { return }

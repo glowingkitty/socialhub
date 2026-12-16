@@ -10449,6 +10449,8 @@ extension L10n {
         public static var summaryBalanced: String { L10n.string("settings.summaryBalanced", "Mid-sized multilingual model.") }
         /// Browser model
         public static var summaryBrowser: String { L10n.string("settings.summaryBrowser", "Browser model") }
+        /// The app closed while checking this download. Close other apps and try again.
+        public static var summaryCheckStopped: String { L10n.string("settings.summaryCheckStopped", "The app closed while checking this download. Close other apps and try again.") }
         /// Small download for a first comparison.
         public static var summaryCompact: String { L10n.string("settings.summaryCompact", "Small download for a first comparison.") }
         /// Download

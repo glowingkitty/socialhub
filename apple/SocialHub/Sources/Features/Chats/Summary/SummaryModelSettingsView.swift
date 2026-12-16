@@ -98,7 +98,7 @@ struct SummaryModelSettingsView: View {
                 }
             }
             if store.failed.contains(id) {
-                Text(L10n.Settings.summaryTransferFailed).font(.lexend(12)).foregroundStyle(theme.muted)
+                Text(store.interrupted.contains(id) ? L10n.Settings.summaryCheckStopped : L10n.Settings.summaryTransferFailed).font(.lexend(12)).foregroundStyle(theme.muted)
             }
         }
     }
