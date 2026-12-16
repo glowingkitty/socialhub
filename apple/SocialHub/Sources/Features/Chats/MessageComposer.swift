@@ -834,11 +834,12 @@ struct MessageComposer: View {
                     Text(L10n.Chats.voiceRecovered).font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
                         .accessibilityIdentifier("voice-recovered")
                 }
+            } else if live?.phase == .finishing {
+                Text(L10n.Chats.voiceShortening)
+                    .font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("voice-shortening")
             } else if let live {
-                if live.phase == .finishing {
-                    Text(L10n.Chats.voiceShortening).font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
-                        .accessibilityIdentifier("voice-shortening")
-                }
                 let paused = live.phase == .paused
                 Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).opacity(paused ? 0.45 : 1).accessibilityHidden(true)
                 if paused { previewPlayButton }

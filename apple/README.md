@@ -188,6 +188,11 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Voice processing status. `VoicePlaybackUITests` checks the temporary “Removing pauses…”
+  composer status and one-step send from a tap or hold-and-release. `TranscriptionUITests`
+  checks a received voice message carrying the legacy marker. Reference states match
+  `chat-voice-processing`, `chat-voice-shortened`, and `chat-voice-transcript-label`.
+
 - Private summary regression. `VoiceSummaryTests` covers long transcripts, repeated reduction,
   late corrections, output-cap retries and the grounding guard. `TranscriptionUITests` and
   `WideShellControlsUITests` cover loading, generation, cancellation and specific error copy.
@@ -5182,20 +5187,21 @@ noise; Marco's test). Now the sender's device finds where nobody speaks with Sil
 shared Rust core (`crates/socialhub-vad`, C entry `sh_voice_pause_cuts`, model compiled in by
 `apple/scripts/build-core.sh`), shortens gaps over 1.5 s to 0.5 s, re-encodes AAC with AVFoundation
 (`VoicePauseShortener.swift`, kit `VoicePauses`) and sends the shorter file at once: no preview
-step or "Send original" (Marco, 15 Dec 2026). The upload carries `pausesRemoved`
-(`pauses_removed` in the message), and the bubble shows a small grey "Pauses removed"
-(`voice-pauses-removed`, web `.cf-pauses-removed`) for sender and recipients. Receivers play the
-file as it arrived (no pause map in `VoicePlaybackModel` or the read-aloud queue). Voice transcripts start with the grey
+step or "Send original" (Marco, 15 Dec 2026). While processing, both composers show the
+localized “Removing pauses…” status (Apple `voice-shortening`, web status in the finishing
+voice strip). The status clears when preparation finishes. Sent and received bubbles and
+transcripts omit pause-removal text, including messages carrying the encrypted marker.
+Receivers play the file as it arrived. Voice transcripts start with the grey
 label "Transcribed on device:" (`voice-transcript-label`). Web: `voice-pauses.ts`,
 `MessageComposer.tsx`, `ChatFiles.tsx` `.cf-transcript-label`.
 
 Parity differences (allowed): model delivery (web downloads 1.25 MB once and lists it in Settings →
 Storage, browser storage; Apple ships it inside the app); encoder (web WebCodecs keeps the
 recording's AAC/MP4 or Opus/WebM and sends the original where the browser can't encode AAC; Apple
-AVFoundation AAC). Kit tests `VoicePausesTests`; UI tests
-`VoicePlaybackUITests.testSendWhileRecordingSendsTheShortenedRecordingMarkedPausesRemoved`,
-`testReleaseSendsTheShortenedRecording` (screenshot `voice-pauses-removed`, web reference
-`chat-voice-pauses-removed`) and the label check in
+AVFoundation AAC). The status and bubble content match between web and Apple. Kit tests
+`VoicePausesTests`; UI tests `VoicePlaybackUITests.testSendWhileRecordingShowsProcessingUntilTheShortenedRecordingIsSent`,
+`testReleaseSendsTheShortenedRecording` (screenshots and web references `chat-voice-processing`
+and `chat-voice-shortened`) and the received bubble and transcript check in
 `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically`
 (screenshot `chat-voice-transcript-label`, web reference `chat-voice-transcript-label`).
 

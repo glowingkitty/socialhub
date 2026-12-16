@@ -103,6 +103,12 @@ enum VoicePauseShortener {
     private static func testShorten(_ original: ChatFileUpload) async -> Shortened? {
         let duration = original.duration ?? 0
         guard duration >= 8 else { return nil }
+        // Keep the synthetic processing state observable while XCUITest takes its screenshot.
+        do {
+            try await Task.sleep(for: .seconds(4))
+        } catch {
+            return nil
+        }
         let pauses = VoicePauses(duration: duration, cuts: [.init(start: 1.25, end: 6.75)])
         // The synthetic WAV (VoiceRecorder's test source): 8 kHz, 16 bit, mono, 44-byte header.
         let body = Data(original.data.dropFirst(44).prefix(Int(pauses.shortened * 16_000)))

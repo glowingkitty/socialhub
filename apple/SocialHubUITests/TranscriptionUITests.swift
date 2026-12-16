@@ -48,6 +48,7 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertTrue(label.exists)
         XCTAssertEqual(label.label, "Transcribed on device:")
         XCTAssertLessThanOrEqual(label.frame.maxY, received.frame.minY + 1)
+        XCTAssertFalse(app.staticTexts["Pauses removed"].exists)
         snapshot(app, "\(device)-light-chat-voice-transcript-label")
         XCTAssertFalse(app.buttons["voice-transcribe"].exists)
         XCTAssertFalse(app.buttons["summary-full-message"].exists)

@@ -102,6 +102,7 @@ extension AppModel {
                 """, lang: "en")
         }
         #endif
+        item.pausesRemoved = true
         item.waveform = (0..<64).map { ($0 * 53) % 256 }
         item.size = 4000
         let now = Date()

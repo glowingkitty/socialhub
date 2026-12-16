@@ -267,7 +267,7 @@ final class VoiceSession {
             group.cancelAll()
             return first
         }
-        // Owner, 15 Dec 2026: no choice; the shortened recording is what gets sent ("Pauses removed").
+        // Use the original when pause shortening returns no result.
         return Preview(upload: shortened?.upload ?? upload, recovered: recovered)
     }
 

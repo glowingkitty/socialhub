@@ -204,16 +204,6 @@ struct VoiceMessageView: View {
                     .accessibilityLabel(L10n.Chats.a11yPlaybackSpeed(speed: L10nFormat.number(Double(speed))))
                     .accessibilityIdentifier("voice-speed")
                 }
-                // Long pauses were shortened on the sender's device before sending (chat-files.md
-                // "Pauses"; web `.cf-pauses-removed`).
-                if item.pausesRemoved == true {
-                    Text(L10n.Chats.voicePausesRemoved)
-                        .font(.lexend(10)).foregroundStyle(theme.muted)
-                        .padding(.leading, 46).padding(.top, -4)
-                        .accessibilityHint(L10n.Chats.voicePausesRemovedHint)
-                        .help(L10n.Chats.voicePausesRemovedHint)
-                        .accessibilityIdentifier("voice-pauses-removed")
-                }
                 if !requireOpen { transcript }
             }
         }

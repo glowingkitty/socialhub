@@ -68,23 +68,27 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
     /// Long pauses are shortened on the sender's device before sending, with no preview or choice
     /// (docs/specs/chat-files.md "Pauses"; Marco, 15 Dec 2026). `-SHTestVoicePauses`: the
     /// synthetic 10 s recording loses 5.5 s of quiet.
-    func testSendWhileRecordingSendsTheShortenedRecordingMarkedPausesRemoved() {
+    func testSendWhileRecordingShowsProcessingUntilTheShortenedRecordingIsSent() {
         let app = launch(section: "chats", extra: ["-SHTestVoice", "-SHTestVoicePauses"])
         app.buttons["chat-christopher"].tap()
         waitFor(app.buttons["voice-record"])
         let count = app.buttons.matching(identifier: "voice-play").count
         app.buttons["voice-record"].tap()
         waitFor(app.buttons["voice-pause"])
+        let status = app.staticTexts["voice-shortening"]
+        XCTAssertFalse(status.exists)
         app.buttons["send-message"].tap()
+        waitFor(status)
+        XCTAssertEqual(status.label, "Removing pauses…")
+        snapshot(app, "\(device)-light-chat-voice-processing")
         let waveform = app.descendants(matching: .any).matching(identifier: "voice-waveform").element(boundBy: count)
         waitFor(waveform, timeout: 30)
         let value = waveform.value as? String ?? ""
         XCTAssertTrue(value.hasSuffix("of 0:04") || value.hasSuffix("of 0:05"), value)
         XCTAssertFalse(app.buttons["voice-send-original"].exists)
-        let note = app.staticTexts.matching(identifier: "voice-pauses-removed").firstMatch
-        waitFor(note)
-        XCTAssertEqual(note.label, "Pauses removed")
-        snapshot(app, "\(device)-light-voice-pauses-removed")
+        XCTAssertFalse(status.exists)
+        XCTAssertFalse(app.staticTexts["Pauses removed"].exists)
+        snapshot(app, "\(device)-light-chat-voice-shortened")
     }
 
     func testReleaseSendsTheShortenedRecording() {
@@ -97,7 +101,8 @@ final class VoicePlaybackUITests: SocialHubUITestCase {
         waitFor(waveform, timeout: 30)
         let value = waveform.value as? String ?? ""
         XCTAssertTrue(value.hasSuffix("of 0:04") || value.hasSuffix("of 0:05"), value)
-        XCTAssertTrue(app.staticTexts.matching(identifier: "voice-pauses-removed").firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["voice-shortening"].exists)
+        XCTAssertFalse(app.staticTexts["Pauses removed"].exists)
     }
 
     #if os(iOS)
