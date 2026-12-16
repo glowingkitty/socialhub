@@ -352,8 +352,8 @@ export const STATES = [
       // Keep audio preparation pending for the transient state capture.
       await page.evaluate(() => { AudioContext.prototype.decodeAudioData = () => new Promise(() => {}); });
       await page.getByRole("button", { name: "Send", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: "Removing pauses…" }).waitFor();
     },
-    steps: [{ waitFor: '.voice-strip[data-phase="finishing"] [role="status"]' }],
     measure: ['.voice-strip', '.voice-strip [role="status"]'] },
   { id: "chat-voice-shortened", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pausesRemoved" },
     devices: composerDevices, explicit: true, measure: [".cf-voice", ".cf-transcript-label"] },
