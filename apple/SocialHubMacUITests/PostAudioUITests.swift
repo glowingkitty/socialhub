@@ -10,9 +10,9 @@ final class PostAudioUITests: XCTestCase {
         let record = app.buttons["post-record-audio"]
         XCTAssertTrue(record.waitForExistence(timeout: 10))
         record.click()
-        let stop = app.buttons["post-audio-record"]
+        let stop = app.buttons["post-audio-done"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["post-audio-elapsed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["voice-timer"].waitForExistence(timeout: 5))
         snapshot(app, "mac-light-post-audio-recorder")
         stop.click()
 
