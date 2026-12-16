@@ -54,7 +54,7 @@ test('a text message is summarised only on request, with progress, and can be su
   await row.click({ button: 'right' });
   const menu = page.locator('.chat-message-menu');
   await expect(menu.locator('[data-action]')).toHaveText(
-    ['Reply', 'Copy', 'Edit', 'Pin', 'Forward', 'Delete', 'Select text', 'Summarize', 'Select messages']);
+    ['Reply', 'Copy', 'Edit', 'Pin', 'Forward', 'Delete', 'Select text', 'Speak message', 'Summarize', 'Select messages']);
   await menu.getByRole('button', { name: 'Summarize' }).click();
   await expect(row.getByRole('status').filter({ hasText: 'Summarising…' })).toBeVisible();
   await page.evaluate(() => document.dispatchEvent(new Event('finish-local-summary')));
