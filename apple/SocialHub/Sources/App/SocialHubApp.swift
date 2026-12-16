@@ -410,6 +410,7 @@ struct RootView: View {
                     MediaSyncBackground.shared.schedule()
                     MessageSummaryStore.shared.interruptForBackground()
                 }
+                if phase == .active { MessageSummaryStore.shared.resumeFromBackground() }
                 if phase == .active { model.scheduleMediaPass() }
                 // Post media that failed while the device was locked (a call or a push started
                 // the app in the background) or for a passing reason loads again.

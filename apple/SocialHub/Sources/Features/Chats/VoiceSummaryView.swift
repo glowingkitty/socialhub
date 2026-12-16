@@ -25,6 +25,7 @@ struct VoiceSummaryView<FullText: View>: View {
     /// Long voice messages: made without asking when nobody in the chat has shared one yet.
     var automatic = false
     var followingPlayback = false
+    var sentAt: Date? = nil
     @ViewBuilder let fullText: () -> FullText
 
     @State private var fullPreference: Bool?
@@ -77,7 +78,8 @@ struct VoiceSummaryView<FullText: View>: View {
             guard chatId != nil, automatic, scenePhase == .active, OnDeviceSummary.model != nil, shared == nil,
                   store.state(key) == .idle, VoiceSummary.isEligible(text: text) else { return }
             let messageId = messageId, part = part
-            store.run(key, kind: kind, source: { [text] _ in text }, share: share(), stillWanted: { [model] in
+            store.run(key, kind: kind, source: { [text] _ in text }, share: share(), manual: false,
+                      sentAt: sentAt ?? .distantPast, stillWanted: { [model] in
                 guard let chat = model.conversation(chatId ?? "") else { return true }
                 return MessageSummaries.shared(chat.messages)["\(messageId)/\(part)"] == nil
             })

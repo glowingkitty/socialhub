@@ -279,7 +279,7 @@ struct VoiceMessageView: View {
                 if textSelection == message.id {
                     transcriptText(trimmed, spoken: nil, rough: found.isRough, selecting: true)
                 } else {
-                    VoiceSummaryView(messageId: message.id, part: "voice-\(index)", text: trimmed, automatic: true, followingPlayback: follows) {
+                    VoiceSummaryView(messageId: message.id, part: "voice-\(index)", text: trimmed, automatic: true, followingPlayback: follows, sentAt: message.sentAt) {
                         transcriptText(trimmed, spoken: spoken, rough: found.isRough, selecting: false)
                     }
                 }

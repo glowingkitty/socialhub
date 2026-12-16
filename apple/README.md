@@ -5200,3 +5200,9 @@ state. The profile-link chat and profile read the active connection and live req
 private-photo and attachment pickers use the Apple system picker. A browser-generated transcription
 is marked rough on Apple as well. Coverage is in `GuestSocialUITests`, `SecuritySettingsUITests`,
 `ProfileLinksUITests`, `ProfileImagesUITests` and `OnDeviceTranscriptionTests`. Native execution and side-by-side proof are tracked in the GitHub Apple queue for the integrated revision.
+
+- On-device summary queue (16 Dec 2026; kit `SummaryQueue.swift`, web `lib/summary-queue.ts`): one
+  summary at a time (requested, then the open chat newest first, then other chats), a cancelled message
+  never starts by itself again, a new model context per generation. Apple also queues the voice
+  messages that are not on screen; the web queues the ones its open chats have shown (difference:
+  the web list mounts the chat's messages, Apple's loads rows lazily).

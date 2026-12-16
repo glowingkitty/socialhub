@@ -34,8 +34,12 @@ final class MessageSummaryStore {
     private(set) var states: [String: State] = [:]
     /// "Summarize" taps per part: the view holding its text starts the work.
     private(set) var requests: [String: Int] = [:]
-    @ObservationIgnored private var running: [String: (id: UUID, task: Task<Void, Never>)] = [:]
+    /// The job now wanted for a part (queued or running); a late answer of an older one is dropped.
+    @ObservationIgnored private var wanted: [String: UUID] = [:]
     @ObservationIgnored private var before: [String: State] = [:]
+    @ObservationIgnored let queue = SummaryQueue(
+        cancelled: UserDefaults.standard.stringArray(forKey: "socialhub-summaries-cancelled") ?? [],
+        remember: { UserDefaults.standard.set($0, forKey: "socialhub-summaries-cancelled") })
 
     static func key(_ chat: String, _ message: String, _ part: String) -> String { "\(chat)/\(message)/\(part)" }
 
@@ -47,23 +51,22 @@ final class MessageSummaryStore {
 
     /// Stops at once: the earlier summary (if any) shows again; a late answer is dropped.
     func cancel(_ key: String) {
-        guard let run = running.removeValue(forKey: key) else { return }
-        run.task.cancel()
+        queue.cancel(key, id: Self.digest(key))
+        guard wanted.removeValue(forKey: key) != nil else { return }
         states[key] = before[key] ?? .idle
     }
 
     func interruptForBackground() {
-        for key in Array(running.keys) where isWorking(key) {
-            cancel(key)
-            states[key] = .failed(.interrupted)
-            OnDeviceSummary.record(.interrupted)
-        }
+        guard let key = queue.pause() else { return }
+        wanted[key] = nil
+        states[key] = .failed(.interrupted)
+        OnDeviceSummary.record(.interrupted)
     }
 
-    /// A summary made earlier on this device for exactly this source. One that could not be shared yet
-    /// (offline) shows here and is shared now; a shared one shows from the chat instead.
+    func resumeFromBackground() { queue.resume() }
+
     func load(_ key: String, context: String, share: Share?, sharedExists: Bool) async {
-        guard running[key] == nil, !isWorking(key) else { return }
+        guard wanted[key] == nil, !isWorking(key) else { return }
         let bound = Self.digest(context)
         guard let note = Self.vault(key, bound: bound).load().flatMap({ try? JSONDecoder().decode(Note.self, from: $0) }),
               !note.shared, note.again || !sharedExists else { return }
@@ -71,24 +74,31 @@ final class MessageSummaryStore {
         if let share { await publish(key, bound: bound, note: note, share: share) }
     }
 
-    /// Makes (or remakes, replacing the old one) the summary of a part and shares it with the chat.
-    /// `source` gives the text and may take a while (a PDF's pages), reporting its share of the progress.
-    /// `stillWanted`: checked again before sharing, so a device does not resend when another one's
-    /// automatic summary arrived meanwhile.
+    /// Queues a summary. `manual`: the reader asked for it (goes first, and lifts an earlier cancel);
+    /// else it is automatic and never restarts a cancelled one.
     func run(_ key: String, kind: VoiceSummary.Kind, context: String? = nil,
              source: @escaping @MainActor (@escaping @MainActor (Double) -> Void) async throws -> String,
-             share: Share?, again: Bool = false, stillWanted: (@MainActor () -> Bool)? = nil) {
-        guard let model = OnDeviceSummary.model else { return }
-        running[key]?.task.cancel()
+             share: Share?, again: Bool = false, manual: Bool = true, sentAt: Date = .distantPast,
+             stillWanted: (@MainActor () -> Bool)? = nil) {
+        guard OnDeviceSummary.model != nil else { return }
+        if !manual, state(key) != .idle || queue.contains(key) || queue.wasCancelled(Self.digest(key)) { return }
         let id = UUID()
         let previous = state(key)
         if case .working = previous {} else { before[key] = { if case .done = previous { return previous }; return .idle }() }
-        states[key] = .working(kind == .document ? .reading(nil) : .loading)
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return }
-            defer { if self.running[key]?.id == id { self.running[key] = nil } }
+        wanted[key] = id
+        let first: OnDeviceSummary.Phase = kind == .document ? .reading(nil) : .loading
+        // A requested one shows at once that it is coming; an automatic one only when its turn comes.
+        if manual { states[key] = .working(first) }
+        let work: SummaryQueue.Work = { [weak self] in
+            guard let self, self.wanted[key] == id else { return }
+            guard let model = OnDeviceSummary.model, stillWanted?() ?? true else {
+                self.wanted[key] = nil
+                self.states[key] = self.before[key] ?? .idle
+                return
+            }
+            self.states[key] = .working(first)
             let progress: @MainActor @Sendable (OnDeviceSummary.Phase) -> Void = { phase in
-                guard self.running[key]?.id == id, case .working(let current) = self.state(key) else { return }
+                guard self.wanted[key] == id, case .working(let current) = self.state(key) else { return }
                 if case .generating(let old?) = current, case .generating(let next) = phase, (next ?? 0) < old { return }
                 self.states[key] = .working(phase)
             }
@@ -97,22 +107,29 @@ final class MessageSummaryStore {
                 try Task.checkCancellation()
                 let summary = try await OnDeviceSummary.summarize(text, kind: kind, model: model, progress: progress)
                 try Task.checkCancellation()
+                guard self.wanted[key] == id else { return }
+                self.wanted[key] = nil
                 if let stillWanted, !stillWanted() { self.states[key] = .idle; return }
                 self.states[key] = .done(summary)
                 let bound = Self.digest(context ?? text)
                 let note = Note(output: summary, shared: false, again: again)
                 try? Self.vault(key, bound: bound).save(JSONEncoder().encode(note))
                 if let share { await self.publish(key, bound: bound, note: note, share: share) }
-            } catch is CancellationError {
-                if self.running[key]?.id == id { self.states[key] = self.before[key] ?? .idle }
             } catch {
-                guard self.running[key]?.id == id, !Task.isCancelled else { return }
+                guard self.wanted[key] == id else { return }
+                // Stopped to wait its turn again (a requested one goes first, or the app went away).
+                if Task.isCancelled || error is CancellationError {
+                    self.states[key] = self.before[key] ?? .idle
+                    return
+                }
+                self.wanted[key] = nil
                 let failure = error as? VoiceSummary.Failure ?? .source
                 if !(error is VoiceSummary.Failure) { OnDeviceSummary.record(failure) }
                 self.states[key] = .failed(failure)
             }
         }
-        running[key] = (id, task)
+        queue.submit(SummaryQueue.Item(key: key, chat: String(key.prefix { $0 != "/" }), sentAt: sentAt, manual: manual),
+                     id: Self.digest(key), work: work)
     }
 
     @ObservationIgnored private var publishing = Set<String>()
@@ -135,8 +152,8 @@ final class MessageSummaryStore {
 
     /// Forgets everything (sign-out).
     func clear() {
-        for run in running.values { run.task.cancel() }
-        running = [:]; states = [:]; requests = [:]; before = [:]
+        queue.clear()
+        wanted = [:]; states = [:]; requests = [:]; before = [:]
         SealedChatListVault(file: Self.folder, service: Self.service).clear()
     }
 
@@ -160,6 +177,38 @@ final class MessageSummaryStore {
 }
 
 extension AppModel {
+    /// The open chat goes first; its voice messages without a summary are queued, shown or not,
+    /// then those of the other chats (the queue orders them newest first).
+    func queueVoiceSummaries(open chatId: String) {
+        let store = MessageSummaryStore.shared
+        store.queue.openChat = chatId
+        guard OnDeviceSummary.model != nil else { return }
+        for chat in state.conversations {
+            let shared = MessageSummaries.shared(chat.messages)
+            for message in chat.messages where !message.isUnsent && message.details?.deleted != true
+                && message.details?.expiry == nil {
+                for index in (message.media ?? []).indices {
+                    let part = "voice-\(index)"
+                    let key = MessageSummaryStore.key(chat.id, message.id, part)
+                    guard shared["\(message.id)/\(part)"] == nil, store.state(key) == .idle,
+                          let text = transcript(for: message, index: index)?.text
+                            .trimmingCharacters(in: .whitespacesAndNewlines),
+                          VoiceSummary.isEligible(text: text) else { continue }
+                    let share = summaryShare(chatId: chat.id, target: message.id, part: part)
+                    Task { @MainActor [weak self] in
+                        // One made earlier and not sent yet is loaded instead of made again.
+                        await store.load(key, context: text, share: share, sharedExists: false)
+                        store.run(key, kind: .voice, source: { _ in text }, share: share, manual: false,
+                                  sentAt: message.sentAt ?? .distantPast, stillWanted: {
+                            guard let current = self?.conversation(chat.id) else { return true }
+                            return MessageSummaries.shared(current.messages)["\(message.id)/\(part)"] == nil
+                        })
+                    }
+                }
+            }
+        }
+    }
+
     /// How a summary made here reaches the chat: a message's part, or a call. `again` ("Summarize again")
     /// replaces the shown one for everyone. Nil without a server (the demo).
     func summaryShare(chatId: String, target: String, part: String) -> MessageSummaryStore.Share? {

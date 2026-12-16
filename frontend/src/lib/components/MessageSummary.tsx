@@ -22,6 +22,8 @@ type Props = {
   forceFull?: boolean;
   /** Fixture summaries (demo and tests). */
   suppliedSummary?: readonly string[];
+  /** When the message was sent: newer ones are summarised first. */
+  sentAt?: number;
   children: ReactNode;
 };
 
@@ -65,7 +67,7 @@ export function summaryNote(model: SummaryModel) {
   }
 }
 
-export default function MessageSummary({ chatId, messageId, part, shared, text, lang, kind = "voice", auto, followingPlayback, forceFull, suppliedSummary, children }: Props) {
+export default function MessageSummary({ chatId, messageId, part, shared, text, lang, kind = "voice", auto, followingPlayback, forceFull, suppliedSummary, sentAt, children }: Props) {
   const key = summaryKey(chatId, messageId, part);
   const state = useSummary(key);
   const request = useSummaryRequest(key);
@@ -88,7 +90,7 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
     // Automatic only when nobody in the chat has shared one yet; checked again before sharing.
     if (!auto || !model || suppliedSummary || shared || !isSummaryEligible(text) || state.status !== "idle") return;
     void runSummary(key, kind, lang, async () => text,
-      { share: shareTo(chatId, { target: messageId, part }), stillWanted: () => !hasShared.current });
+      { share: shareTo(chatId, { target: messageId, part }), stillWanted: () => !hasShared.current, manual: false, sentAt });
     // Only a new text or a newly available model starts an automatic summary.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, model, key, text]);

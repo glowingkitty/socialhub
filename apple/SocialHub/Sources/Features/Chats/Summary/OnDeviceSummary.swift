@@ -90,6 +90,10 @@ private final class SummaryCancellation: Sendable {
 private actor SummaryInference {
     static let shared = SummaryInference()
 
+    /// Its own serial thread: loading and decoding block for seconds and run one message at a time.
+    private nonisolated let thread = DispatchSerialQueue(label: "dev.socialhub.summary", qos: .userInitiated)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
+
     func run(_ text: String, kind: VoiceSummary.Kind, selection: SummaryModelStore.Selection,
              cancellation: SummaryCancellation, progress: @escaping @MainActor @Sendable (OnDeviceSummary.Phase) -> Void) throws -> String {
         try Task.checkCancellation()

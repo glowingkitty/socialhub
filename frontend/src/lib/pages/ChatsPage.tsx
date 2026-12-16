@@ -37,7 +37,7 @@ import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
 import CallCard from "#lib/components/CallCard";
 import { useChatPresentation } from "./chat-window-presentation";
-import { messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries";
+import { focusSummaries, messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries";
 
 import ReadAloudApp from "#lib/components/ReadAloudApp";
 import SpeakNewMessages from "#lib/components/SpeakNewMessages";
@@ -241,6 +241,7 @@ export default function ChatsPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedChat)),
   );
+  useEffect(() => { focusSummaries(selected?.id); }, [selected?.id]);
   const draft = useMemo(() => {
     if (!selected || !panel) return undefined;
     const existing = chatDrafts.get(selected.id);

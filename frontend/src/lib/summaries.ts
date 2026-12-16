@@ -8,6 +8,7 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import { acceptSummary, isSummaryEligible, type SummaryKind } from "./message-summary";
 import { getSealedNote, putSealedNote } from "./media-store";
 import type { Message, MessageSummaryRecord } from "./types";
+import { SummaryQueue } from "./summary-queue";
 import { events, record } from "./diagnostics/log";
 import { backend } from "./backend";
 
@@ -33,7 +34,17 @@ export const summaryKey = (chat: string, message: string, part: string) => `${ch
 const IDLE: SummaryState = { status: "idle" };
 const states = new Map<string, SummaryState>();
 const requests = new Map<string, number>();
-const running = new Map<string, AbortController>();
+const cancelledKey = "socialhub-summaries-cancelled";
+const cancelled = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(cancelledKey) ?? "[]") as string[]; } catch { return []; }
+};
+const queue = new SummaryQueue(cancelled(), (keys) => {
+  try { localStorage.setItem(cancelledKey, JSON.stringify(keys)); } catch { /* memory-only */ }
+});
+/** The job now wanted for a part (queued or running); a late answer of an older one is dropped. */
+const wanted = new Map<string, symbol>();
+/** The chat on screen: its messages are summarised first. */
+export function focusSummaries(chat: string | undefined) { queue.openChat = chat; }
 const listeners = new Set<() => void>();
 const emit = () => { for (const listener of listeners) listener(); };
 function set(key: string, state: SummaryState) {
@@ -57,13 +68,13 @@ export function requestSummary(key: string) {
   emit();
 }
 const before = new Map<string, SummaryState>();
-/** Stops at once: the earlier summary (if any) shows again; a late answer from the model is dropped. */
+/**
+ * Stops at once: the earlier summary (if any) shows again; a late answer from the model is dropped.
+ * The message is remembered and not summarised automatically again.
+ */
 export function cancelSummary(key: string) {
-  const controller = running.get(key);
-  if (!controller) return;
-  controller.abort();
-  running.delete(key);
-  set(key, before.get(key) ?? IDLE);
+  queue.cancel(key);
+  if (wanted.delete(key)) set(key, before.get(key) ?? IDLE);
 }
 
 // The browser's on-device model (Chrome's Summarizer). Checked once; the menu offers Summarize only with it.
@@ -84,7 +95,10 @@ let browserEnabled = preference();
 export function setBrowserSummaryEnabled(enabled: boolean) {
   browserEnabled = enabled;
   try { localStorage.setItem(summaryPreference, enabled ? "on" : "off"); } catch { /* memory-only preference */ }
-  if (!enabled) for (const key of running.keys()) cancelSummary(key);
+  if (!enabled) for (const key of queue.keys()) {
+    queue.drop(key);
+    if (wanted.delete(key)) set(key, before.get(key) ?? IDLE);
+  }
   emit();
 }
 export function useBrowserSummaryEnabled() {
@@ -195,10 +209,10 @@ const readNote = async (key: string, bound: string): Promise<Note | undefined> =
  * here and is shared now; a shared one shows from the chat instead.
  */
 export async function loadSummary(key: string, context: string | { id: string }, share: Share = null, sharedExists = false) {
-  if (running.has(key) || publishing.has(key)) return;
+  if (wanted.has(key) || publishing.has(key)) return;
   const bound = typeof context === "string" ? await digest(context) : context.id;
   const note = await readNote(key, bound);
-  if (!note || note.shared || (sharedExists && !note.again) || running.has(key) || publishing.has(key)) return;
+  if (!note || note.shared || (sharedExists && !note.again) || wanted.has(key) || publishing.has(key)) return;
   set(key, { status: "done", text: note.text });
   if (share) await publish(key, bound, note, share);
 }
@@ -221,50 +235,62 @@ async function publish(key: string, bound: string, note: Note, share: NonNullabl
 }
 
 /**
- * Makes (or remakes, replacing the old one) the summary of a part and shares it with the chat.
+ * Queues a summary of a part (made, then shared with the chat). `manual` (the default): the reader asked
+ * for it, so it goes first and lifts an earlier cancel; an automatic one never restarts a cancelled one.
  * `source` gives the text, which may take a while (a PDF's pages) and reports its share of the progress.
  * `stillWanted`: checked again before sharing, so a device does not resend when another one's
  * automatic summary arrived meanwhile.
  */
-export async function runSummary(key: string, kind: SummaryKind, lang: string | undefined,
+export function runSummary(key: string, kind: SummaryKind, lang: string | undefined,
   source: (signal: AbortSignal, progress: (done: number) => void) => Promise<string>,
-  options: { context?: { id: string }; share?: Share; again?: boolean; stillWanted?: () => boolean } = {}) {
-  running.get(key)?.abort();
-  const controller = new AbortController();
-  running.set(key, controller);
+  options: { context?: { id: string }; share?: Share; again?: boolean; stillWanted?: () => boolean; manual?: boolean; sentAt?: number } = {}) {
+  const manual = options.manual ?? true;
+  if (!manual && (queue.has(key) || queue.wasCancelled(key))) return;
+  const token = Symbol();
   const previous = states.get(key);
   if (previous?.status !== "working") before.set(key, previous?.status === "done" ? previous : IDLE);
-  let phase: SummaryPhase = kind === "document" ? "reading" : "loading";
-  set(key, { status: "working", phase, progress: null });
-  try {
-    const progress = (next: SummaryPhase, value: number | null) => {
-      controller.signal.throwIfAborted();
-      phase = next;
-      set(key, { status: "working", phase, progress: value });
-    };
-    const text = await source(controller.signal, (done) => {
-      if (kind === "document") progress("reading", done);
-    });
-    progress("loading", null);
-    const summary = await makeSummary(text, kind, lang, controller.signal, progress);
-    if (controller.signal.aborted) return;
-    if (options.stillWanted && !options.stillWanted()) { set(key, IDLE); return; }
-    const bound = options.context?.id ?? await digest(text);
-    if (controller.signal.aborted) return;
-    set(key, { status: "done", text: summary });
-    const note: Note = { text: summary, shared: false, again: options.again };
-    await putSealedNote(noteId(key), bound, JSON.stringify(note)).catch(() => undefined);
-    if (!controller.signal.aborted && options.share) await publish(key, bound, note, options.share);
-  } catch (error) {
-    if (controller.signal.aborted) return;
-    const reason = error instanceof SummaryError ? error.reason
-      : phase === "reading" ? "source" : phase === "loading" ? "load"
-      : error instanceof DOMException && error.name === "QuotaExceededError" ? "context" : "runtime";
-    record(events.console, failureCodes[reason]);
-    set(key, { status: "failed", reason });
-  } finally {
-    if (running.get(key) === controller) running.delete(key);
-  }
+  const first: SummaryPhase = kind === "document" ? "reading" : "loading";
+  wanted.set(key, token);
+  // A requested one shows at once that it is coming; an automatic one only when its turn comes.
+  if (manual) set(key, { status: "working", phase: first, progress: null });
+  queue.submit({ key, chat: key.split("/")[0], sentAt: options.sentAt ?? 0, manual }, async (signal) => {
+    const current = () => wanted.get(key) === token && !signal.aborted;
+    if (!current()) return;
+    let phase = first;
+    set(key, { status: "working", phase, progress: null });
+    try {
+      const progress = (next: SummaryPhase, value: number | null) => {
+        signal.throwIfAborted();
+        phase = next;
+        set(key, { status: "working", phase, progress: value });
+      };
+      const text = await source(signal, (done) => {
+        if (kind === "document") progress("reading", done);
+      });
+      progress("loading", null);
+      const summary = await makeSummary(text, kind, lang, signal, progress);
+      if (!current()) return;
+      if (options.stillWanted && !options.stillWanted()) { wanted.delete(key); set(key, IDLE); return; }
+      const bound = options.context?.id ?? await digest(text);
+      if (!current()) return;
+      wanted.delete(key);
+      set(key, { status: "done", text: summary });
+      const note: Note = { text: summary, shared: false, again: options.again };
+      await putSealedNote(noteId(key), bound, JSON.stringify(note)).catch(() => undefined);
+      if (options.share) await publish(key, bound, note, options.share);
+    } catch (error) {
+      if (!current()) return;
+      wanted.delete(key);
+      const reason = error instanceof SummaryError ? error.reason
+        : phase === "reading" ? "source" : phase === "loading" ? "load"
+        : error instanceof DOMException && error.name === "QuotaExceededError" ? "context" : "runtime";
+      record(events.console, failureCodes[reason]);
+      set(key, { status: "failed", reason });
+    } finally {
+      // Stopped to wait its turn again (a requested one goes first).
+      if (signal.aborted && wanted.get(key) === token) set(key, before.get(key) ?? IDLE);
+    }
+  });
 }
 
 /** The part "Summarize" works on: the voice message, else the PDF, else the text. */

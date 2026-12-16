@@ -381,6 +381,10 @@ struct ChatScreen: View {
             _ = try? await live.historyPage(conversationId, pinned: true)
         }
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
+        // On-device voice summaries: this chat first; again when messages arrive or the chat changes.
+        .task(id: "\(conversationId)/\(model.conversation(conversationId)?.messages.count ?? 0)") {
+            model.queueVoiceSummaries(open: conversationId)
+        }
         // Another chat in the same pane, or a notification tap (also for the chat on screen).
         .onChange(of: OpenRequest(chat: conversationId, tap: notification?.id)) { previous, next in
             if previous.chat != next.chat {

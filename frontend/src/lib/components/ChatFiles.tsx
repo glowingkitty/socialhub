@@ -181,6 +181,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
         <div className="cf-voice-message" data-component="ChatFiles">
           <MessageSummary key={JSON.stringify([transcript.text, transcript.lang])} text={transcript.text} lang={transcript.lang}
             chatId={chat.id} messageId={message.id} part={`voice-${index}`} shared={sharedVoice} auto suppliedSummary={summary}
+            sentAt={message.sentAt ? Date.parse(message.sentAt) : undefined}
             followingPlayback={playing} forceFull={selectingText}>
             <Transcript text={transcript.text} lang={transcript.lang} rough={transcript.rough} timings={timings}
               time={selectingText ? undefined : playing ? time : transcriptTime} duration={duration} full messageSelectable labelled />
