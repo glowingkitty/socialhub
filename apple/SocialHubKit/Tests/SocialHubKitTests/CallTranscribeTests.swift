@@ -349,6 +349,6 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertEqual(transcripts.first?.sections.count, 1)
         XCTAssertEqual(transcripts.first?.title, "Call transcript")
         XCTAssertEqual(transcripts.first?.call, summaries.first?.call, "the summary belongs to the call")
-        XCTAssertEqual(summaries.first?.model, "apple")
+        XCTAssertEqual(summaries.first?.model, "gemma-4-e2b")
     }
 }
