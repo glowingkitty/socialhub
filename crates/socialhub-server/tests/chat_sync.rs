@@ -9,6 +9,14 @@ use serde_json::{json, Value};
 use socialhub_apple_core::AppleCore;
 use std::collections::BTreeMap;
 
+fn system(early: bool) -> System {
+    System::configured(|s| {
+        s.anonymous_pow_bits = 0;
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.chat_relay_early_delete = early;
+    })
+}
+
 fn ok(core: &mut AppleCore, op: &str, args: Value) -> Value {
     core.call(op, &args, None)
         .unwrap_or_else(|e| panic!("{op}: {e:#}"))
@@ -95,6 +103,13 @@ fn pair_of_friends(s: &System, tag: &str) -> (AppleCore, AppleCore, String) {
         .unwrap()
         .to_owned();
     (ari, bo, chat)
+}
+
+fn send(core: &mut AppleCore, chat: &str, text: &str) -> String {
+    ok(core, "chat_send", json!({"id":chat,"text":text}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 const PAGE: usize = 40;
