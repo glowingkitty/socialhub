@@ -6,7 +6,7 @@ async function recordClip(page: Page) {
   await composer.getByRole("button", { name: "Record audio clip" }).click();
   const dialog = page.getByRole("region", { name: "Record audio clip" });
   await expect(dialog).toContainText("0:02");
-  await dialog.getByRole("button", { name: "Stop recording" }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(composer.getByRole("textbox", { name: "Transcript" })).toHaveValue("A garden update.");
   return composer;
 }

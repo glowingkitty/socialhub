@@ -17,7 +17,7 @@ async function recordClip(page: Page) {
   await composer.getByRole("button", { name: "Record audio clip" }).click();
   const recorder = page.getByRole("region", { name: "Record audio clip" });
   await expect(recorder).toContainText("0:02");
-  await recorder.getByRole("button", { name: "Stop recording" }).click();
+  await recorder.getByRole("button", { name: "Done", exact: true }).click();
   await expect(composer.getByRole("textbox", { name: "Transcript" })).toHaveValue(spoken, { timeout: 90_000 });
 }
 

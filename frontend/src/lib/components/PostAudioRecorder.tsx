@@ -1,98 +1,85 @@
+/**
+ * Recording for a post: the chat's recorder (VoiceStrip over voice-session.ts), then the clip is
+ * converted and transcribed on this device. Native: PostAudioRecorder.swift.
+ */
 import { useEffect, useRef, useState } from "react";
-import { startVoice, type VoiceRecording } from "#lib/chat-files";
-import { mediaDuration } from "#lib/demo-post-media";
+import VoiceStrip from "./VoiceStrip";
+import { cancelRecording, clearPreview, showingChat, startRecording, stopRecording, useVoice, voiceState } from "#lib/voice-session";
 import { MAX_POST_AUDIO_SECONDS, encodePostAudio, type PreparedPostAudio } from "#lib/post-audio";
 import { POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import { roughTranscript } from "#lib/whistle/engine";
 import { t } from "#lib/i18n";
 import "./PostAudioRecorder.css";
 
+const DRAFT = "post-draft";
+
 interface Props {
-  autoStart?: boolean;
   onClose: () => void;
   onRecorded: (clip: PreparedPostAudio, transcriptionFailed: boolean) => void;
 }
 
-export default function PostAudioRecorder({ autoStart = false, onClose, onRecorded }: Props) {
-  const [phase, setPhase] = useState<"ready" | "permission" | "recording" | "transcribing">("ready");
+function discard() {
+  if (voiceState().live?.chatId === DRAFT) cancelRecording();
+  void clearPreview(DRAFT);
+}
+
+export default function PostAudioRecorder({ onClose, onRecorded }: Props) {
+  const voices = useVoice();
+  const live = voices.live?.chatId === DRAFT ? voices.live : null;
+  const preview = voices.previews[DRAFT];
+  const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState("");
-  const [seconds, setSeconds] = useState(0);
-  const recording = useRef<VoiceRecording | null>(null);
   const active = useRef(true);
-  const generation = useRef(0);
+  const finishing = useRef(false);
 
   useEffect(() => {
     active.current = true;
-    if (autoStart) void begin();
+    const hide = showingChat(DRAFT);
+    void startRecording(DRAFT, t("composer.recordAudio")).then((started) => {
+      if (!started && active.current && voiceState().live?.chatId !== DRAFT) setError(t("composer.audioMicrophoneError"));
+    });
     return () => {
       active.current = false;
-      generation.current++;
-      recording.current?.cancel();
-      recording.current = null;
+      discard();
+      hide();
     };
-  }, [autoStart]);
+  }, []);
 
-  async function stop() {
-    const voice = recording.current;
-    if (!voice) return;
-    recording.current = null;
-    setPhase("transcribing");
-    const request = generation.current;
+  async function finish() {
+    if (finishing.current) return;
+    finishing.current = true;
     try {
-      const { id, file: original } = await voice.stop();
-      const clip = await encodePostAudio(original);
-      if (!active.current || request !== generation.current) return;
+      const recorded = voiceState().previews[DRAFT] ?? await stopRecording();
+      if (!recorded || !active.current) return;
+      setTranscribing(true);
+      const { id, file } = recorded.prepared;
+      const clip = await encodePostAudio(file);
+      if (!active.current) return;
       const result = await roughTranscript(clip.file, navigator.language).catch(() => undefined);
-      if (!active.current || request !== generation.current) return;
+      if (!active.current) return;
       const text = [...(result?.text.trim() ?? "")].slice(0, POST_TEXT_LIMIT).join("");
       const words = result?.text.trim() === text ? result?.words : undefined;
       onRecorded({ ...clip, id, kind: "audio", transcript: { text, lang: result?.language, words } }, !text);
     } catch {
-      if (!active.current || request !== generation.current) return;
-      setPhase("ready");
-      setError(t("composer.audioRecordingError"));
+      if (active.current) setError(t("composer.audioRecordingError"));
+    } finally {
+      finishing.current = false;
+      if (active.current) setTranscribing(false);
     }
   }
 
   useEffect(() => {
-    if (phase !== "recording") return;
-    const timer = window.setInterval(() => {
-      const voice = recording.current;
-      if (!voice) return;
-      setSeconds(voice.elapsed());
-      if (voice.paused() || voice.elapsed() >= MAX_POST_AUDIO_SECONDS) void stop();
-    }, 100);
-    return () => clearInterval(timer);
-  }, [phase]);
-
-  async function begin() {
-    setError("");
-    setSeconds(0);
-    setPhase("permission");
-    const request = ++generation.current;
-    try {
-      const voice = await startVoice();
-      if (!active.current || request !== generation.current) { voice.cancel(); return; }
-      recording.current = voice;
-      setPhase("recording");
-    } catch {
-      if (!active.current || request !== generation.current) return;
-      setPhase("ready");
-      setError(t("composer.audioMicrophoneError"));
-    }
-  }
+    if (live && live.elapsed >= MAX_POST_AUDIO_SECONDS) void finish();
+  }, [live?.elapsed]);
 
   return <section aria-label={t("composer.recordAudio")} className="composer-record-audio">
-    <h2>{t("composer.recordAudio")}</h2>
-    {phase === "recording" && <p>{mediaDuration(seconds)} / {mediaDuration(MAX_POST_AUDIO_SECONDS)}</p>}
-    {phase === "transcribing" && <p role="status">{t("composer.audioTranscribing")}</p>}
-    {error && <p role="alert">{error}</p>}
-    <div className="composer-picker">
-      <button type="button" className="button outline" onClick={onClose}>{t("common.cancel")}</button>
-      {(phase === "ready" || phase === "recording") && <button type="button" className="button primary"
-        onClick={() => void (phase === "recording" ? stop() : begin())}>
-        {t(phase === "recording" ? "composer.stopAudio" : "composer.startAudio")}
-      </button>}
+    <div className="composer-record-row">
+      <VoiceStrip chatId={DRAFT} busy={transcribing ? t("composer.audioTranscribing") : undefined}
+        onDiscard={() => { discard(); onClose(); }} />
+      <button type="button" className="button primary" data-post-audio-done
+        disabled={transcribing || !(preview || live?.phase === "recording" || live?.phase === "paused")}
+        onClick={() => void finish()}>{t("common.done")}</button>
     </div>
+    {error && <p role="alert">{error}</p>}
   </section>;
 }

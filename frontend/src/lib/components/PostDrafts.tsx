@@ -51,7 +51,7 @@ export default function PostDrafts({ load, synced, current, busy, canStartNew, o
 
   const locked = !!working;
   return (
-    <BottomSheet className="message-schedule post-drafts" heading={t("composer.draftsTitle")} detents
+    <BottomSheet className="message-schedule post-drafts" heading={t("composer.draftsTitle")}
       data-component="PostDrafts" closeDisabled={locked} onClose={onClose}>
       <p className="post-drafts-note">{t(synced ? "composer.draftsSynced" : "composer.draftsLocal")}</p>
       {drafts === null && !error && <p role="status">{t("composer.draftsLoading")}</p>}

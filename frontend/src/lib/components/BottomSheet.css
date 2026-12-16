@@ -27,9 +27,6 @@ dialog.bottom-sheet[data-sheet-heading]:modal {
   padding: 0;
   overflow: hidden;
 }
-dialog.bottom-sheet[data-detent]:modal { transition: height 180ms ease-out; }
-dialog.bottom-sheet[data-detent="medium"]:modal { height: min(55dvh, 32rem); }
-dialog.bottom-sheet[data-detent="large"]:modal { height: min(90dvh, calc(100dvh - env(safe-area-inset-top))); }
 .bottom-sheet-header {
   flex: none;
   display: grid;
@@ -70,11 +67,12 @@ dialog.bottom-sheet[data-detent="large"]:modal { height: min(90dvh, calc(100dvh 
   display: flex;
   justify-content: flex-end;
 }
+/* The primary buttons share the full width. */
+.bottom-sheet-footer > * { flex: 1; }
 @keyframes bottom-sheet-open {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   dialog.bottom-sheet:modal { animation: none; }
-  dialog.bottom-sheet[data-detent]:modal { transition: none; }
-}
+  }

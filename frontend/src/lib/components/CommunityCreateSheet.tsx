@@ -109,7 +109,7 @@ function CommunityCreateForm({ spaces, initialSpace, onCreate, onCreated, onClos
 
   return (
     <BottomSheet className="community-create-sheet" heading={t("groups.newCommunity")}
-      dragToDismiss closeDisabled={busy} onClose={onClose}>
+      closeDisabled={busy} onClose={onClose}>
       <form ref={form} onSubmit={submit}>
         <label>{t("groups.communityName")}<input autoComplete="off" required maxLength={60} value={title} onChange={event => setTitle(event.target.value)} /></label>
         <div className="community-create-photo">

@@ -40,7 +40,7 @@ test("post tools swap inline and the CTA appears in the design-system accent", a
   await add.click();
   await tools.getByRole("button", { name: "Scheduled posts" }).click();
   const schedule = composer.getByRole("dialog", { name: "Scheduled posts" });
-  await expect(schedule).toHaveAttribute("data-detent", "medium");
+  await expect(schedule).toHaveAttribute("data-bottom-sheet", "");
   await schedule.getByRole("button", { name: "Close", exact: true }).click();
   await add.click();
   await tools.getByRole("button", { name: "Add poll" }).click();

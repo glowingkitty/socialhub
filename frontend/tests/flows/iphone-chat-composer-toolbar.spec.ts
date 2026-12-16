@@ -27,7 +27,7 @@ test("chat tools scroll beside one toggle and Send replaces the microphone", asy
   expect(await strip.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   await composer.getByRole("button", { name: "Scheduled messages" }).click();
   const scheduled = composer.getByRole("dialog", { name: "Scheduled messages" });
-  await expect(scheduled).toHaveAttribute("data-detent", "medium");
+  await expect(scheduled).toHaveAttribute("data-bottom-sheet", "");
   await scheduled.getByRole("button", { name: "Close", exact: true }).click();
   await add.click();
   await expect(composer.getByRole("dialog", { name: "Scheduled messages" })).toHaveCount(0);

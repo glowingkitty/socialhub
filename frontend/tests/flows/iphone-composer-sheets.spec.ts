@@ -2,7 +2,8 @@ import { expect, test, type Locator } from "@playwright/test";
 import { HERE, mockPlaces } from "../contact-helpers";
 
 async function checkSheet(sheet: Locator) {
-  await expect(sheet).toHaveAttribute("data-detent", "medium");
+  // As tall as its content: nothing empty above the heading.
+  expect(await sheet.evaluate((dialog) => dialog.querySelector(".bottom-sheet-header")!.getBoundingClientRect().top - dialog.getBoundingClientRect().top)).toBeLessThan(2);
   expect(await sheet.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backdropFilter)).toContain("blur(");
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
 }
@@ -23,9 +24,6 @@ test("Location opens the map sheet and Share sends only the selected place", asy
   await expect(sheet.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
   // The sheet opens focused on itself, not with a focus ring on the drag handle.
   await expect(sheet).toBeFocused();
-  await expect(sheet.getByRole("button", { name: "Expand sheet" })).not.toBeFocused();
-  await sheet.getByRole("button", { name: "Expand sheet" }).click();
-  await expect(sheet).toHaveAttribute("data-detent", "large");
   const venue = sheet.getByRole("radio", { name: /xHain Hack & Makespace/ });
   await expect(venue).toBeVisible();
   await venue.click();

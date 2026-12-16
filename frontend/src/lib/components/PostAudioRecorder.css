@@ -4,3 +4,5 @@
   background: var(--surface-soft);
 }
 .composer-record-audio h2 { margin: 0; font-size: 1rem; }
+.composer-record-row { display: flex; align-items: center; gap: 8px; }
+.composer-record-row > .voice-strip { flex: 1; min-width: 0; }
