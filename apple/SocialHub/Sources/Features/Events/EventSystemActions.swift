@@ -25,10 +25,14 @@ enum CalendarAdded {
 final class CalendarEditor: NSObject, EKEventEditViewDelegate {
     private static var active: CalendarEditor?
     private let saved: () -> Void
+    private let closed: () -> Void
 
-    private init(saved: @escaping () -> Void) { self.saved = saved }
+    private init(saved: @escaping () -> Void, closed: @escaping () -> Void) {
+        self.saved = saved
+        self.closed = closed
+    }
 
-    static func present(_ prefill: CalendarPrefill, saved: @escaping () -> Void) {
+    static func present(_ prefill: CalendarPrefill, saved: @escaping () -> Void, closed: @escaping () -> Void = {}) {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController ?? scene?.windows.first?.rootViewController else { return }
@@ -53,7 +57,7 @@ final class CalendarEditor: NSObject, EKEventEditViewDelegate {
         let editor = EKEventEditViewController()
         editor.eventStore = store
         editor.event = event
-        let delegate = CalendarEditor(saved: saved)
+        let delegate = CalendarEditor(saved: saved, closed: closed)
         editor.editViewDelegate = delegate
         active = delegate
         top.present(editor, animated: true)
@@ -62,7 +66,7 @@ final class CalendarEditor: NSObject, EKEventEditViewDelegate {
     nonisolated func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
         MainActor.assumeIsolated {
             if action == .saved { saved() }
-            controller.dismiss(animated: true)
+            controller.dismiss(animated: true, completion: closed)
             Self.active = nil
         }
     }

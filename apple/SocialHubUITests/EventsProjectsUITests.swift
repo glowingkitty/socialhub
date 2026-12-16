@@ -150,10 +150,9 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         XCTAssertTrue(interested.isSelected)
         interested.tap()
         waitFor(app.staticTexts["You’re no longer marked as going."])
+        app.buttons["bottom-sheet-close"].tap()
         app.buttons["event-going"].tap()
         XCTAssertTrue(app.buttons["Going · Leave event"].waitForExistence(timeout: 5))
-
-        app.buttons["bottom-sheet-close"].tap()
         let calendar = app.buttons["event-calendar"]
         reveal(app, calendar, in: any(app, "event-detail"))
         calendar.tap()

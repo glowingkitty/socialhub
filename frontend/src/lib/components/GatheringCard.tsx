@@ -13,6 +13,7 @@ import { avatarSrc, catalogPhotosOff, picturePlaceholder, pictureSrc } from "#li
 import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
+import JoinButton from "./JoinButton";
 import type { Post } from "#lib/types";
 import { t } from "#lib/i18n";
 import { spacePhotoUrl } from "./SpacePhotos";
@@ -49,7 +50,7 @@ export default function GatheringCard(props: Props) {
     item.host, item.hostId ? personById(item.hostId).name : undefined, item.listingSource?.name])]
     .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
   return (
-    <>
+    <div className="gathering-slot" data-component="GatheringCard">
       <button
         data-pinch-open
         onClick={onOpen}
@@ -176,6 +177,7 @@ export default function GatheringCard(props: Props) {
           </span>
         </span>
       </button>
-    </>
+      {isEvent(item) && !props.dummy && !compact ? <JoinButton key={item.id} event={item} compact /> : null}
+    </div>
   );
 }

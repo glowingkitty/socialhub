@@ -286,5 +286,14 @@
   "openUpdatePhoto": "Foto des Projekt-Updates öffnen",
   "loadingOlder": "Ältere Beiträge werden geladen …",
   "olderUnavailable": "Ältere Beiträge konnten nicht geladen werden. Versuch es noch einmal.",
-  "olderUpdates": "Nach älteren Updates suchen"
+  "olderUpdates": "Nach älteren Updates suchen",
+  "join": "Teilnehmen",
+  "leave": "Absagen",
+  "myUpcoming": "Meine nächsten Events",
+  "showAll": "Alle anzeigen ({count, number})",
+  "showFewer": "Weniger anzeigen",
+  "joinNeedsAccount": "Erstelle ein Konto, um an Events teilzunehmen.",
+  "reminderToday": "Heute: {title} um {time}",
+  "reminderSoon": "In 1 Stunde: {title} um {time}",
+  "reminderPrivate": "Ein Event, an dem du teilnimmst"
 }

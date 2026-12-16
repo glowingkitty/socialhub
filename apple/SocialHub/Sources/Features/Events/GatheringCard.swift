@@ -70,6 +70,12 @@ struct GatheringCard: View {
     private var height: CGFloat { large ? 194 : 130 }
     private var pictureKey: String { "\(card.kind.rawValue)/\(card.id)" } // i18n-ignore: no words (ids, values or translated parts)
     private var faceSize: CGFloat { large ? 30 : 20 }
+    /// The event this card shows, when it carries a Join button (not your own, not over).
+    private var joinable: EventItem? {
+        guard card.kind == .event, let event = model.event(card.id), !model.isFiller(event: event),
+              event.own != true, !ItemDates.isOver(event.endsAt) else { return nil }
+        return event
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -114,6 +120,11 @@ struct GatheringCard: View {
         .onHover { hovered = $0 }
         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .overlay(alignment: .bottomTrailing) {
+            if let joinable {
+                JoinButton(event: joinable, compact: true).padding(.trailing, 12).padding(.bottom, 9)
+            }
+        }
     }
 
     @ViewBuilder
@@ -186,5 +197,6 @@ struct GatheringCard: View {
                 .truncationMode(.tail)
         }
         .frame(minHeight: large ? 30 : 20, alignment: .leading)
+        .padding(.trailing, joinable == nil ? 0 : 76)
     }
 }

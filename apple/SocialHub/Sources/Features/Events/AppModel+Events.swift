@@ -19,7 +19,11 @@ extension AppModel {
 
     var catalogEvents: [EventItem] {
         let events = !guest.isLive ? state.events : guest.active ? publicEvents : state.events.filter { $0.live == true }
-        return events + Self.congressEvents
+        return events + Self.congressEvents.map { event in
+            var event = event
+            event.going = joinedListings.contains(event.id)
+            return event
+        }
     }
 
     func gatheringMention(kind: String, id: String) -> ChatMention? {
@@ -131,7 +135,7 @@ extension AppModel {
     }
 
     func mapPlaces(_ spaces: [SpaceItem]) -> [MapPlace] {
-        spaces.map { MapPlace(id: $0.id, title: $0.title, point: point(of: $0), locationName: $0.address) }
+        spaces.map { MapPlace(id: $0.id, title: $0.title, point: point(of: $0), locationName: $0.address, saved: $0.saved) }
     }
 
     func names(_ ids: [String]) -> [String] { ids.map { person($0)?.name ?? $0 } }

@@ -11,7 +11,7 @@ import { t } from "#lib/i18n";
 import type { PlainKey } from "#lib/gatherings";
 import {
   APPROVAL_TEXT, AUDIENCE_BADGE, MAX_ANSWER, RSVP_LABELS,
-  checkAnswers, demoIcs, downloadIcs, externalLabel, fileName, itemError, needsApproval, needsSignupForm, questionsOf,
+  checkAnswers, demoIcs, downloadIcs, externalLabel, fileName, itemError, needsApproval, questionsOf,
 } from "#lib/gatherings";
 import EventComposer from "./EventComposer";
 import ReportDialog from "./ReportDialog";
@@ -28,20 +28,14 @@ const RSVP_NOTICE: Record<RsvpStatus | "leave", PlainKey> = {
 };
 
 /**
- * Join (going), Interested and Not going; pressing the current answer again leaves. An event
- * with a sign-up form opens it first; with approval, joining asks the host ("Waiting for the
- * host" until they decide). Apple: EventDetailView.swift (EventRsvpBar, SignupSheet).
+ * Interested and Not going, behind the round "RSVP" action; Join is JoinButton on the page.
+ * Pressing the current answer again leaves. Apple: EventDetailScreen.swift (rsvp).
  */
-export function EventRsvp({ event, disabled, round = false }: { event: EventItem; disabled?: boolean; round?: boolean }) {
+export function EventRsvp({ event, disabled }: { event: EventItem; disabled?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState(false);
-  const [form, setForm] = useState(false);
   const mine = mineOf(event);
-  const approval = event.rsvp?.approval ?? null;
-  const pending = approval === "pending";
-  const declined = approval === "declined";
   const over = !!event.endsAt && new Date(event.endsAt).getTime() < Date.now();
-  const own = !!event.own || event.hostId === "me";
   async function answer(status: RsvpStatus | null) {
     if (busy) return;
     setBusy(true);
@@ -54,55 +48,34 @@ export function EventRsvp({ event, disabled, round = false }: { event: EventItem
       setBusy(false);
     }
   }
-  async function signUp(answers: Record<string, string>) {
-    await backend().events!.signup(event.id, answers);
-    notify(needsApproval(event) ? t("events.askedHost") : t(RSVP_NOTICE.going));
-  }
-  function join() {
-    if (!own && (needsSignupForm(event) || needsApproval(event))) {
-      if (needsSignupForm(event)) setForm(true);
-      else void (async () => {
-        setBusy(true);
-        try { await signUp({}); } catch (error) { notify(itemError(error)); } finally { setBusy(false); }
-      })();
-    } else void answer("going");
-  }
   const off = disabled || busy || over;
-  const going = mine === "going" && !pending && !declined;
-  const controls = (
-    <div className="event-rsvp" role="group" aria-label={t("events.yourAnswer")} data-component="EventDetailParts">
-      <button aria-pressed={going || pending} disabled={off || declined}
-        onClick={() => (going || pending ? void answer(null) : join())}
-        className={["sc-eventspage", "join", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}>
-        {t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : needsApproval(event) && !own ? RSVP_LABELS.ask : RSVP_LABELS.join)}
-      </button>
-      {declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}
-      {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}
-      <div className="event-rsvp-more">
-        <button className="button outline" aria-pressed={mine === "interested"} disabled={off}
-          onClick={() => void answer(mine === "interested" ? null : "interested")}>{t(RSVP_LABELS.interested)}</button>
-        <button className="button outline" aria-pressed={mine === "not_going"} disabled={off}
-          onClick={() => void answer(mine === "not_going" ? null : "not_going")}>{t(RSVP_LABELS.notGoing)}</button>
-      </div>
-      {over ? <small className="event-muted">{t("events.eventOver")}</small> : null}
-    </div>
-  );
-  if (!round) return controls;
   return <>
     <GatheringAction icon="select" label={t("events.rsvpControl")} onClick={() => setOptions(true)} />
-    {options && <BottomSheet heading={t("events.yourAnswer")} onClose={() => setOptions(false)}>{controls}</BottomSheet>}
+    {options && <BottomSheet heading={t("events.yourAnswer")} onClose={() => setOptions(false)}>
+      <div className="event-rsvp" role="group" aria-label={t("events.yourAnswer")} data-component="EventDetailParts">
+        <div className="event-rsvp-more">
+          <button className="button outline" aria-pressed={mine === "interested"} disabled={off}
+            onClick={() => void answer(mine === "interested" ? null : "interested")}>{t(RSVP_LABELS.interested)}</button>
+          <button className="button outline" aria-pressed={mine === "not_going"} disabled={off}
+            onClick={() => void answer(mine === "not_going" ? null : "not_going")}>{t(RSVP_LABELS.notGoing)}</button>
+        </div>
+        {over ? <small className="event-muted">{t("events.eventOver")}</small> : null}
+      </div>
+    </BottomSheet>}
   </>;
 }
 
-export function EventCalendar({ event, sample }: { event: EventItem; sample: boolean }) {
-  function addToCalendar() {
-    if (sample || event.listingSource) {
-      downloadIcs({ ics: demoIcs(event), filename: fileName(event.title) });
-      return;
-    }
-    void backend().events!.ics(event.id).then(downloadIcs).catch(error => notify(itemError(error)));
+/** Downloads the calendar file, which the system calendar opens prefilled. */
+export function addEventToCalendar(event: EventItem, sample: boolean) {
+  if (sample || event.listingSource || !backend().events) {
+    downloadIcs({ ics: demoIcs(event), filename: fileName(event.title) });
+    return;
   }
-  return <GatheringAction icon="calendar" label={t("events.addToCalendar")} onClick={addToCalendar} />;
+  void backend().events!.ics(event.id).then(downloadIcs).catch(error => notify(itemError(error)));
+}
+
+export function EventCalendar({ event, sample }: { event: EventItem; sample: boolean }) {
+  return <GatheringAction icon="calendar" label={t("events.addToCalendar")} onClick={() => addEventToCalendar(event, sample)} />;
 }
 
 /** The sign-up form: the host's questions (required ones marked), answers sealed to the host. */

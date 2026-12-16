@@ -5,11 +5,14 @@
 //! keys) and, for events, `invited` (the content key sealed to each invited connection).
 //! External events only carry the link the person pasted: nothing here ever fetches it.
 use crate::{canonical, crypto, digest, encoded, media, purpose, text, uid, Client, Transport};
+use crate::preferences::{joined_ids, JOINED_LISTINGS};
 use anyhow::{bail, ensure, Context, Result};
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
+/// Joined listings fetched one by one when the list's page doesn't hold them.
+const MAX_JOINED_FETCH: usize = 20;
 pub const ITEM_KINDS: [&str; 2] = ["event", "project"];
 pub const RSVP: [&str; 3] = ["going", "interested", "not_going"];
 
@@ -632,6 +635,8 @@ impl<T: Transport> Client<T> {
                 });
             }
         }
+        // Joined listings carry `joined`; those beyond the list's page are fetched by id.
+        self.mark_joined(&mut views, space.is_none() && interests.is_none());
         let now =
             DateTime::<Utc>::from_timestamp_millis((self.wall_clock)() as i64).unwrap_or_default();
         Ok(json!(views
@@ -664,9 +669,44 @@ impl<T: Transport> Client<T> {
         Ok(json!(self.item_views(&response["events"].take())?))
     }
 
+    /// This account's joined listings; empty for guests or when the record can't be read.
+    fn joined_listings(&mut self) -> Vec<String> {
+        self.preferences()
+            .map(|p| joined_ids(&p[JOINED_LISTINGS]))
+            .unwrap_or_default()
+    }
+
+    fn mark_joined(&mut self, views: &mut Vec<Value>, fetch_missing: bool) {
+        let mut missing = self.joined_listings();
+        for view in views.iter_mut() {
+            if let Some(at) = view["id"]
+                .as_str()
+                .and_then(|id| missing.iter().position(|joined| joined == id))
+            {
+                view["joined"] = json!(true);
+                missing.remove(at);
+            }
+        }
+        if !fetch_missing {
+            return;
+        }
+        // Newest joins first; a removed listing answers 404 and is left out.
+        for id in missing.iter().rev().take(MAX_JOINED_FETCH) {
+            if let Ok(mut record) = self.get(&format!("/events/{id}")) {
+                if record["listing_source"].is_object() {
+                    record["joined"] = json!(true);
+                    views.push(record);
+                }
+            }
+        }
+    }
+
     pub fn event_get(&mut self, id: &str) -> Result<Value> {
-        let record = self.get(&format!("/events/{id}"))?;
+        let mut record = self.get(&format!("/events/{id}"))?;
         if record["listing_source"].is_object() {
+            if self.joined_listings().iter().any(|joined| joined == id) {
+                record["joined"] = json!(true);
+            }
             return Ok(record);
         }
         Ok(self.item_views(&json!([record]))?.remove(0))

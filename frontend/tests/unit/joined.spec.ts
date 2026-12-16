@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { joinedFirst, planReminders, savedFirst, upcomingJoined } from "../../src/lib/joined";
+import { distanceKm } from "../../src/lib/list-groups";
+import type { EventItem, SpaceItem } from "../../src/lib/types";
+
+const now = new Date("2026-12-16T07:00:00").getTime();
+const event = (id: string, startsAt: string, going = true, extra: Partial<EventItem> = {}) =>
+  ({ id, title: id, venue: "Hall", startsAt, going, ...extra }) as EventItem;
+
+test("upcoming keeps joined future events, soonest first; nearby pins joined ones", () => {
+  const events = [event("later", "2026-12-20T18:00:00"), event("over", "2026-12-10T18:00:00"),
+    event("not", "2026-12-17T18:00:00", false), event("soon", "2026-12-17T18:00:00")];
+  expect(upcomingJoined(events, now).map((e) => e.id)).toEqual(["soon", "later"]);
+  expect(joinedFirst(events).map((e) => e.id)).toEqual(["over", "soon", "later", "not"]);
+});
+
+test("saved spaces come first, then the nearest", () => {
+  const space = (id: string, saved: boolean, latitude: number) => ({ id, saved, latitude, longitude: 13.4 }) as SpaceItem;
+  const spaces = [space("far", false, 52.6), space("near", false, 52.51), space("saved-far", true, 52.7)];
+  const sorted = savedFirst(spaces, { latitude: 52.5, longitude: 13.4 },
+    (s) => ({ latitude: s.latitude!, longitude: s.longitude! }), distanceKm);
+  expect(sorted.map((s) => s.id)).toEqual(["saved-far", "near", "far"]);
+});
+
+test("reminders: the morning and an hour before, moved by a change and gone after leaving", () => {
+  const time = (at: number) => new Date(at).toTimeString().slice(0, 5);
+  const joined = event("a", "2026-12-16T18:00:00");
+  expect(planReminders([joined], now, time).map((r) => [r.kind, time(r.at), r.place])).toEqual([["morning", "08:00", "Hall"], ["soon", "17:00", "Hall"]]);
+  expect(planReminders([{ ...joined, startsAt: "2026-12-16T20:00:00" }], now, time).map((r) => time(r.at))).toEqual(["08:00", "19:00"]);
+  expect(planReminders([{ ...joined, going: false }], now, time)).toEqual([]);
+  expect(planReminders([event("early", "2026-12-17T09:00:00")], now, time).map((r) => r.kind)).toEqual(["soon"]);
+  expect(planReminders([{ ...joined, audience: "met" }], now, time)[0].place).toBe("");
+});

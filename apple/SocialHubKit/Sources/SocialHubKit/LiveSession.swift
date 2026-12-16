@@ -333,6 +333,8 @@ public final class LiveSession {
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
     /// Upcoming events this account may see (LiveItems.swift); nil until loaded and for guests.
     public internal(set) var events: [EventItem]?
+    /// Community listings this account joined (the private, synced list).
+    public internal(set) var joinedListings: Set<String> = []
     /// Projects per person id ("me" for one's own), loaded with the profile Projects tab.
     public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).

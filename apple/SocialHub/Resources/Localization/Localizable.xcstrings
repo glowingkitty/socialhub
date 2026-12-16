@@ -34467,6 +34467,40 @@
         }
       }
     },
+    "events.join": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilnehmen"
+          }
+        }
+      }
+    },
+    "events.joinNeedsAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create an account to join events."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstelle ein Konto, um an Events teilzunehmen."
+          }
+        }
+      }
+    },
     "events.joinOnline": {
       "extractionState": "manual",
       "localizations": {
@@ -34514,6 +34548,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leute, die du kennst und die dabei sind"
+          }
+        }
+      }
+    },
+    "events.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absagen"
           }
         }
       }
@@ -34634,6 +34685,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lieber persönlich treffen"
+          }
+        }
+      }
+    },
+    "events.myUpcoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My upcoming events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine nächsten Events"
           }
         }
       }
@@ -35921,6 +35989,57 @@
         }
       }
     },
+    "events.reminderPrivate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An event you joined"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Event, an dem du teilnimmst"
+          }
+        }
+      }
+    },
+    "events.reminderSoon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 hour: %1$@ at %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 Stunde: %1$@ um %2$@"
+          }
+        }
+      }
+    },
+    "events.reminderToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today: %1$@ at %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute: %1$@ um %2$@"
+          }
+        }
+      }
+    },
     "events.removeLink": {
       "extractionState": "manual",
       "localizations": {
@@ -36562,6 +36681,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space teilen"
+          }
+        }
+      }
+    },
+    "events.showAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all (%1$lld)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle anzeigen (%1$lld)"
+          }
+        }
+      }
+    },
+    "events.showFewer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger anzeigen"
           }
         }
       }

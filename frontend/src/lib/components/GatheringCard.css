@@ -228,3 +228,9 @@ strong[data-component="GatheringCard"] {
   overflow: hidden;
   font-size: var(--font-small);
 }
+
+/* The card with its Join button, which can't sit inside the card's own button. */
+.gathering-slot { display: grid; position: relative; min-width: 0; }
+.gathering-slot > .gathering { width: 100%; }
+.gathering-slot > .join-button { position: absolute; right: .75rem; bottom: .6rem; }
+.gathering-slot:has(> .join-button) .familiar { padding-inline-end: 5.5rem; }

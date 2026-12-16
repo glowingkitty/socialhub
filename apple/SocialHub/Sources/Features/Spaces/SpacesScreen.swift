@@ -49,7 +49,10 @@ struct SpacesScreen: View {
             // Demo filler after every real group (web SpacesPage `fillerGroups`).
             let listSpaces = inputs.locationFilter.map { filter in spaces.filter { filter.ids.contains($0.id) } } ?? spaces
             let groups = DemoFiller.trailing(listSpaces, isFiller: { model.isFiller(space: $0) }) { list, _ in
-                Gatherings.spaceGroups(list, sort: inputs.sort, grouper: model.grouper, here: inputs.here,
+                // By distance by default, with saved spaces pinned on top of their city.
+                Gatherings.spaceGroups(inputs.sort == .name ? list
+                                           : Joined.savedFirst(list, from: model.hereCenter) { model.point(of: $0) },
+                                       sort: inputs.sort, grouper: model.grouper, here: inputs.here,
                                        pointOf: { model.point(of: $0) })
             }
             return Derived(groups: groups, places: model.mapPlaces(spaces),

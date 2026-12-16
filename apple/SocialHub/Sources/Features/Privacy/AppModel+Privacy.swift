@@ -130,6 +130,9 @@ extension AppModel {
         URLCache.shared.removeAllCachedResponses()
         shareLinks.forgetAll()
         ChatReminders.shared.withdrawAll()
+        EventReminders.shared.forget()
+        joinedListings = []
+        UserDefaults.standard.removeObject(forKey: "joinedListings") // i18n-ignore: defaults key
         forgetLivePosts()
         guest.forgetLocalProfile()
         state = repository.loadState()

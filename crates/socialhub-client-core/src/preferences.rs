@@ -9,11 +9,13 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 9] = [
+const KEYS: [&str; 10] = [
     // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
     "buffer_connect_card_dismissed",
     "hide_ai_media",
     "blocked_people",
+    // Joined community listings (docs/specs/events-projects.md "Joining").
+    JOINED_LISTINGS,
     "post_composer_audience",
     "public_post_audio",
     crate::crosspost::SETTING,
@@ -24,6 +26,50 @@ const KEYS: [&str; 9] = [
 /// At most this many blocked people, each an app person id of bounded length.
 const MAX_BLOCKED: usize = 500;
 const MAX_ID: usize = 80;
+/// Community listings have no RSVP on the server: the ones this account joined are a list of
+/// event ids in the encrypted record, so the server never learns which.
+pub const JOINED_LISTINGS: &str = "joined_listings";
+/// At most this many joined listings; joining one more drops the oldest.
+pub const MAX_JOINED: usize = 200;
+
+fn id_list(value: &Value, max: usize) -> bool {
+    value.is_null()
+        || value.as_array().is_some_and(|ids| {
+            ids.len() <= max
+                && ids.iter().all(|id| {
+                    id.as_str()
+                        .is_some_and(|id| !id.is_empty() && id.len() <= MAX_ID)
+                })
+        })
+}
+
+/// The joined ids in the order they were joined.
+pub fn joined_ids(value: &Value) -> Vec<String> {
+    value
+        .as_array()
+        .map(|ids| {
+            ids.iter()
+                .filter_map(|id| id.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The list after joining or leaving `id`; null when nothing is left.
+fn with_joined(value: &Value, id: &str, joined: bool) -> Value {
+    let mut ids = joined_ids(value);
+    ids.retain(|known| known != id);
+    if joined {
+        ids.push(id.to_owned());
+        let extra = ids.len().saturating_sub(MAX_JOINED);
+        ids.drain(..extra);
+    }
+    if ids.is_empty() {
+        Value::Null
+    } else {
+        Value::from(ids)
+    }
+}
 
 fn valid(key: &str, value: &Value) -> bool {
     match key {
@@ -37,16 +83,8 @@ fn valid(key: &str, value: &Value) -> bool {
         "post_composer_audience" => {
             value.is_null() || matches!(value.as_str(), Some("met" | "close" | "public"))
         }
-        "blocked_people" => {
-            value.is_null()
-                || value.as_array().is_some_and(|ids| {
-                    ids.len() <= MAX_BLOCKED
-                        && ids.iter().all(|id| {
-                            id.as_str()
-                                .is_some_and(|id| !id.is_empty() && id.len() <= MAX_ID)
-                        })
-                })
-        }
+        "blocked_people" => id_list(value, MAX_BLOCKED),
+        JOINED_LISTINGS => id_list(value, MAX_JOINED),
         _ => value.is_boolean() || value.is_null(),
     }
 }
@@ -80,6 +118,14 @@ impl<T: Transport> Client<T> {
     /// Set one private setting on every device (merged with other devices' changes).
     pub fn set_preference(&mut self, key: &str, value: Value) -> Result<Value> {
         self.update_preference(key, |_| Ok(value.clone()))
+    }
+
+    /// Join or leave a community listing on every device of this account.
+    pub fn join_listing(&mut self, id: &str, joined: bool) -> Result<Value> {
+        ensure!(!id.is_empty() && id.len() <= MAX_ID, "invalid_preference");
+        self.update_preference(JOINED_LISTINGS, |current| {
+            Ok(with_joined(current, id, joined))
+        })
     }
 
     pub(crate) fn update_preference(
@@ -127,5 +173,32 @@ mod connect_card_tests {
         assert!(KEYS.contains(&key));
         assert!(valid(key, &json!(true)));
         assert!(!valid(key, &json!("yes")));
+    }
+}
+
+#[cfg(test)]
+mod joined_listing_tests {
+    use super::*;
+
+    #[test]
+    fn joining_and_leaving_keeps_each_id_once() {
+        let one = with_joined(&Value::Null, "a", true);
+        let two = with_joined(&with_joined(&one, "b", true), "a", true);
+        assert_eq!(joined_ids(&two), ["b", "a"]);
+        assert_eq!(joined_ids(&with_joined(&two, "b", false)), ["a"]);
+        assert!(with_joined(&one, "a", false).is_null());
+        assert!(valid(JOINED_LISTINGS, &two));
+        assert!(!valid(JOINED_LISTINGS, &json!([1])));
+    }
+
+    #[test]
+    fn the_oldest_join_is_dropped_at_the_limit() {
+        let mut list = Value::Null;
+        for n in 0..=MAX_JOINED {
+            list = with_joined(&list, &n.to_string(), true);
+        }
+        let ids = joined_ids(&list);
+        assert_eq!(ids.len(), MAX_JOINED);
+        assert_eq!(ids[0], "1");
     }
 }

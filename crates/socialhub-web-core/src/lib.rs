@@ -2050,6 +2050,12 @@ impl<T: Transport + Clone> Session<T> {
                 let value = args["value"].clone();
                 self.authed(|c| c.set_preference(&key, value.clone()))?
             }
+            // `{id, joined}`: join or leave a community listing (private, synced).
+            "listing_join" => {
+                let id = arg(args, "id")?.to_owned();
+                let joined = args["joined"].as_bool().unwrap_or(false);
+                self.authed(|c| c.join_listing(&id, joined))?
+            }
             // Cross-posting public posts through the author's Buffer (crosspost.rs in the
             // client core). The key goes in once and never comes back out of the core.
             "buffer" => self.authed(|c| c.buffer())?,

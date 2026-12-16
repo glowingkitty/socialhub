@@ -1,4 +1,4 @@
-import { openEventRsvp } from "../event-rsvp";
+import { closeEventRsvp } from "../event-rsvp";
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -65,13 +65,13 @@ for(const size of sizes){
    await detailShell(page,size.width);if(compact){const hero=await box(detail.locator('.hero'));near(hero.x,5);near(hero.y,113);near(hero.width,152);near(hero.height,152);}
    if(desktop){await expect(page.locator('#main-content').getByRole('button',{name:'View An Afternoon in the Garden',exact:true})).toBeVisible();near((await box(page.locator('#main-content .gathering').first())).height,130);}
    await screenshot(page,'events-detail',size.width);
-   await (await openEventRsvp(page, detail)).getByRole('button',{name:'Join event',exact:true}).click();await expect((await openEventRsvp(page, detail)).getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
-   await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
+   await detail.getByRole('button',{name:'Join event',exact:true}).click();await expect(detail.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+   await closeEventRsvp(page);
    if(compact){await detail.locator('.attending a').first().click();await expect(page.locator('#context-pane .profile-page')).toBeVisible();await page.goBack();}
    else if(desktop){await section(page,'People',size.width);await section(page,'Events',size.width);}
    else {await detail.getByRole('button',{name:'Back to Events',exact:true}).click();await section(page,'People',size.width);await section(page,'Events',size.width);await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).click();}
-   await expect(page.locator('article.detail').getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect((await openEventRsvp(page, detail)).getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
-   await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
+   await expect(page.locator('article.detail').getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(detail.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+   await closeEventRsvp(page);
    await page.locator('article.detail').getByRole('button',{name:'Back to Events',exact:true}).click();await expect(page.locator('article.detail')).toHaveCount(0);await expect(page.locator('.map-wrap')).toBeVisible();
   });
 

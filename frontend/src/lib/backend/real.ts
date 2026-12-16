@@ -1,4 +1,5 @@
 import { events, record } from "#lib/diagnostics/log";
+import { applyJoined } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
 import { applyPublicProfile, forgetDirectory, ownPublic, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
@@ -2725,6 +2726,11 @@ const realBackend: Backend = {
         items = [...catalog.events, ...(catalog.community_events ?? [])];
       }
       demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
+      // The built-in conference schedule isn't in the server's list: mark it from the same list.
+      if (session.phase === "signed_in") {
+        const settings = await core<{ joined_listings?: string[] }>("preferences").catch(() => null);
+        if (settings) applyJoined(settings.joined_listings ?? []);
+      } else applyJoined([]);
       if (session.phase === "signed_in" && !tags) {
         eventRows = items;
         saveFeedSoon();
@@ -2773,6 +2779,13 @@ const realBackend: Backend = {
       await core("item_delete", { id });
       forgetRemoteMedia(id);
       demo.events = demo.events.filter((event) => event.id !== id);
+    },
+    async join(id, joined) {
+      const settings = await core<{ joined_listings?: string[] }>("listing_join", { id, joined });
+      applyJoined(settings.joined_listings ?? []);
+      const row = eventRows.find((item) => item.id === id);
+      if (row) row.joined = joined;
+      saveFeedSoon();
     },
     async rsvp(id, status) {
       const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });

@@ -434,7 +434,7 @@ public enum ItemViews {
                              date: ItemDates.dateLabel(body.startsAt, timeZone: timeZone),
                              time: ItemDates.timeLabel(body.startsAt, body.endsAt, timeZone: timeZone),
                              image: "", description: body.text, category: "", attendees: [],
-                             going: view["rsvp"]["mine"].string == "going", address: body.place?.address ?? "", x: 0, y: 0,
+                             going: view["rsvp"]["mine"].string == "going" || view["joined"].bool == true, address: body.place?.address ?? "", x: 0, y: 0,
                              latitude: body.place?.latE6.map { Double($0) / 1e6 }, longitude: body.place?.lonE6.map { Double($0) / 1e6 })
         // A place only attendees see: everyone else gets the area circle instead of the address.
         if body.place?.visibility == .attendees && (body.place?.address ?? "").isEmpty {

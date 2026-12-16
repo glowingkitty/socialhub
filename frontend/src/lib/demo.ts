@@ -43,6 +43,8 @@ interface DemoData {
   spaces: SpaceItem[];
   conversations: Conversation[];
   selectedEvent: string;
+  /** Joined community listings (the account's private, synced list). */
+  joinedListings?: string[];
   selectedSpace: string;
   selectedChat: string;
   selectedPerson: string;

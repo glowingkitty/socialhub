@@ -3906,12 +3906,18 @@ extension L10n {
         public static var interestsOptional: String { L10n.string("events.interestsOptional", "Interests (optional)") }
         /// Invite
         public static var invite: String { L10n.string("events.invite", "Invite") }
+        /// Join
+        public static var join: String { L10n.string("events.join", "Join") }
+        /// Create an account to join events.
+        public static var joinNeedsAccount: String { L10n.string("events.joinNeedsAccount", "Create an account to join events.") }
         /// Join online
         public static var joinOnline: String { L10n.string("events.joinOnline", "Join online") }
         /// Keep it
         public static var keepIt: String { L10n.string("events.keepIt", "Keep it") }
         /// People you know who are going
         public static var knownGoing: String { L10n.string("events.knownGoing", "People you know who are going") }
+        /// Leave
+        public static var leave: String { L10n.string("events.leave", "Leave") }
         /// Label
         public static var linkLabel: String { L10n.string("events.linkLabel", "Label") }
         /// Link {number}
@@ -3926,6 +3932,8 @@ extension L10n {
         public static var loadingOlder: String { L10n.string("events.loadingOlder", "Loading older posts…") }
         /// Meet in person instead
         public static var meetInPerson: String { L10n.string("events.meetInPerson", "Meet in person instead") }
+        /// My upcoming events
+        public static var myUpcoming: String { L10n.string("events.myUpcoming", "My upcoming events") }
         /// Events nearby
         public static var nearby: String { L10n.string("events.nearby", "Events nearby") }
         /// None of your connections are going yet.
@@ -4074,6 +4082,12 @@ extension L10n {
         public static var relatedEvents: String { L10n.string("events.relatedEvents", "Related events") }
         /// Related posts
         public static var relatedPosts: String { L10n.string("events.relatedPosts", "Related posts") }
+        /// An event you joined
+        public static var reminderPrivate: String { L10n.string("events.reminderPrivate", "An event you joined") }
+        /// In 1 hour: {title} at {time}
+        public static func reminderSoon(title: String, time: String) -> String { L10n.format("events.reminderSoon", "In 1 hour: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
+        /// Today: {title} at {time}
+        public static func reminderToday(title: String, time: String) -> String { L10n.format("events.reminderToday", "Today: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
         /// Remove link {number}
         public static func removeLink(number: String) -> String { L10n.format("events.removeLink", "Remove link %1$@", [L10n.Arg.string(number)]) }
         /// Remove question {number}
@@ -4148,6 +4162,10 @@ extension L10n {
         public static var shareProject: String { L10n.string("events.shareProject", "Share project") }
         /// Share space
         public static var shareSpace: String { L10n.string("events.shareSpace", "Share space") }
+        /// Show all ({count, number})
+        public static func showAll(count: Int) -> String { L10n.format("events.showAll", "Show all (%1$lld)", [L10n.Arg.int(count)]) }
+        /// Show fewer
+        public static var showFewer: String { L10n.string("events.showFewer", "Show fewer") }
         /// Sign up
         public static var signUp: String { L10n.string("events.signUp", "Sign up") }
         /// Sign up for {title}

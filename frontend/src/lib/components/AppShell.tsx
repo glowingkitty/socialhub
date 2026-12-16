@@ -1,4 +1,5 @@
 import SummaryModelSettings from "./SummaryModelSettings";
+import { startEventReminders } from "#lib/event-reminders";
 import { reducedMotion } from "#lib/motion";
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
 import SpaceComposer from "./SpaceComposer";
@@ -245,6 +246,7 @@ export default function AppShell({
 
   // Chat reminders fire wherever you are in the app.
   useEffect(() => startChatReminders(), []);
+  useEffect(() => startEventReminders(), []);
   // Hidden-post notices (a confirmed report): an in-app banner once, also when a push arrives.
   useEffect(() => startModerationNotices(), []);
   // A shared profile link (/u/…): open that public profile, or say it isn't available.

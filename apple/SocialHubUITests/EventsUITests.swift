@@ -18,7 +18,6 @@ final class EventsUITests: SocialHubUITestCase {
         card.tap()
         XCTAssertFalse(app.buttons["share-profile"].exists)
         XCTAssertTrue(app.buttons["event-calendar"].exists)
-        app.buttons["event-rsvp-open"].tap()
         let join = app.buttons["event-going"]
         waitFor(join)
         XCTAssertEqual(join.label, "Join event")
@@ -28,7 +27,6 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["You’re going! Added to your events."])
         app.buttons["event-going"].tap()
         XCTAssertTrue(app.buttons["Join event"].waitForExistence(timeout: 5))
-        app.buttons["bottom-sheet-close"].tap()
         app.buttons["breadcrumb"].tap()
         XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
     }

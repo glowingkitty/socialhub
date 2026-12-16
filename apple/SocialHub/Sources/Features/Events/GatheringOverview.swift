@@ -20,6 +20,8 @@ struct GatheringGroup: Identifiable {
     let id: String
     let heading: ListHeading?
     let cards: [GatheringEntry]
+    /// A button under the group ("Show all").
+    var more: (title: String, action: () -> Void)? = nil
 }
 
 /// Kit groups → view groups (cards built by the screen).
@@ -214,10 +216,11 @@ private struct GatheringGroupList: View {
     private enum Row: Identifiable {
         case heading(String, ListHeading, index: Int)
         case cards(String, [GatheringEntry], last: Bool)
+        case more(String, title: String, action: () -> Void)
 
         var id: String {
             switch self {
-            case .heading(let id, _, _), .cards(let id, _, _): id
+            case .heading(let id, _, _), .cards(let id, _, _), .more(let id, _, _): id
             }
         }
     }
@@ -231,6 +234,7 @@ private struct GatheringGroupList: View {
                 let slice = Array(group.cards[start..<min(start + size, group.cards.count)])
                 rows.append(.cards("row:\(group.id):\(slice[0].id)", slice, last: start + size >= group.cards.count)) // i18n-ignore: no words (ids, values or translated parts)
             }
+            if let more = group.more { rows.append(.more("more:\(group.id)", title: more.title, action: more.action)) } // i18n-ignore: id
         }
         return rows
     }
@@ -253,6 +257,10 @@ private struct GatheringGroupList: View {
                         .padding(.bottom, large ? 24 : 18)
                 case .cards(_, let entries, let last):
                     cardRow(entries).padding(.bottom, last ? 0 : CollectionLayout.gap)
+                case .more(_, let title, let action):
+                    ItemButton(title: title, identifier: "events-show-all", action: action)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, CollectionLayout.gap)
                 }
             }
         }

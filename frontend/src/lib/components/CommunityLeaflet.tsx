@@ -18,6 +18,7 @@ watchMapTheme();
 
 export type { MapGestures };
 
+const isSaved = (item: object) => "saved" in item && !!item.saved;
 interface Props {
   kind: "event" | "space";
   items: (EventItem | SpaceItem)[];
@@ -119,13 +120,16 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
   }, [gestures, fullscreen]);
 
   const key = items.map((item) => item.id).join("|");
+  const savedKey = items.filter(isSaved).map((item) => item.id).join("|");
   useEffect(() => {
     const instance = map.current;
     if (!instance || !layer.current) return;
     const points = items.map((item) => ({ item, point: gatheringPoint(item) }));
     const clusters = new Supercluster<PinProps>({ radius: 32, extent: 256, maxZoom: MAX_MAP_ZOOM });
     clusters.load(
+      // Saved spaces are never folded into a cluster: their pin stays on the map.
       points
+        .filter(({ item }) => !isSaved(item))
         .map(({ item, point }) => ({ type: "Feature", geometry: { type: "Point", coordinates: [point.longitude, point.latitude] }, properties: { item } })),
     );
     // An event whose address only attendees see: a circle around its randomly offset centre
@@ -136,16 +140,17 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     };
     const marker = (item: Item, latitude: number, longitude: number) => {
       const selected = item.id === handlers.current.selectedId;
+      const saved = isSaved(item);
       const pin = L.marker([latitude, longitude], {
         icon: L.divIcon({
           className: "community-marker",
           iconSize: null as unknown as L.PointExpression,
           // The shared teardrop place pin, anchored at its tip; the name sits beside its head.
           iconAnchor: [PLACE_PIN_TIP.x, PLACE_PIN_TIP.y],
-          html: `<span class="community-pin${selected ? " selected" : ""}" data-kind="${kind}"><span class="place-pin">${placePinSvg()}</span><span class="community-pin-label">${escape(item.title)}</span></span>`,
+          html: `<span class="community-pin${selected ? " selected" : ""}${saved ? " saved" : ""}" data-kind="${kind}"><span class="place-pin">${placePinSvg(saved)}</span><span class="community-pin-label">${escape(item.title)}</span></span>`,
         }),
         keyboard: true,
-        zIndexOffset: selected ? 1000 : 0,
+        zIndexOffset: selected ? 1000 : saved ? 500 : 0,
       });
       pin.on("click", () => handlers.current.onSelect(item.id));
       pin.on("add", () => {
@@ -166,6 +171,9 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       for (const { item } of points) {
         const area = circle(item);
         if (area) group.addLayer(area);
+      }
+      for (const { item, point } of points) {
+        if (isSaved(item)) group.addLayer(marker(item, point.latitude, point.longitude));
       }
       for (const feature of clusters.getClusters([bounds.getWest() - 1, bounds.getSouth() - 1, bounds.getEast() + 1, bounds.getNorth() + 1], zoom)) {
         const [longitude, latitude] = feature.geometry.coordinates;
@@ -252,7 +260,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
     fit.current();
     render.current();
     reveal.current(true);
-  }, [key, selectedId, kind, center?.latitude, center?.longitude]);
+  }, [key, savedKey, selectedId, kind, center?.latitude, center?.longitude]);
 
   // Leaflet owns the inner element's classes; React only styles the outer one.
   return (

@@ -1,4 +1,4 @@
-import { openEventRsvp } from "../event-rsvp";
+import { openEventRsvp, closeEventRsvp } from "../event-rsvp";
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { healthy } from '../helpers';
@@ -52,8 +52,8 @@ test('create an external event: address required, online nudge, link never fetch
   await expect(pane.getByText('Spreeufer, Berlin')).toBeVisible();
 
   // RSVP: going, interested, not going and leave, with plain counts.
-  await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Join event', exact: true }).click();
-  await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await pane.getByRole('button', { name: 'Join event', exact: true }).click();
+  await expect(pane.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(pane.getByText('1 going · 0 interested')).toBeVisible();
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -61,9 +61,9 @@ test('create an external event: address required, online nudge, link never fetch
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true }).click();
-  await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Join event', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(pane.getByRole('button', { name: 'Join event', exact: true })).toHaveAttribute('aria-pressed', 'false');
 
-  await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
+  await closeEventRsvp(page);
 
   // Add to calendar: an .ics file with the event.
   const download = page.waitForEvent('download');
@@ -172,10 +172,10 @@ test('creating an event suggests existing ones: picking opens it to join, or cre
   await expect(composer).toHaveCount(0);
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
   await expect(pane.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
-  await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Join event', exact: true }).click();
-  await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await pane.getByRole('button', { name: 'Join event', exact: true }).click();
+  await expect(pane.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
+  await closeEventRsvp(page);
 
   // Create anyway: dismiss the suggestions and keep going.
   composer = await openComposer(page);

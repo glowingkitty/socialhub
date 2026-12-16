@@ -281,6 +281,9 @@ final class AppModel: DemoStateHolder {
     var sharedPostStates: [String: SharedPostState] = [:]
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
+    /// Joined community listings: the account's synced list, mirrored from the live session
+    /// (the demo keeps its own in the defaults).
+    var joinedListings = Set(UserDefaults.standard.stringArray(forKey: "joinedListings") ?? []) // i18n-ignore: defaults key
     var liveSpaces: [SpaceItem] = []
     var spaceCatalogRevision = 0
     var publicPreviewFailed = false
@@ -341,6 +344,9 @@ final class AppModel: DemoStateHolder {
     var itemProjects: [String: [Project]] = [:]
     var itemNotices: [ItemNotice] = []
     var itemSheet: ItemSheet?
+    /// Calendar entries saved in this run, and what the editor was last given (UI tests).
+    var calendarAddedNow: Set<String> = []
+    var calendarEntry = ""
     /// Live post media decrypted on this device for this launch, by post id.
     @ObservationIgnored var liveMedia: [String: [PostAttachment]] = [:]
     @ObservationIgnored var liveMediaLoading: Set<String> = []
@@ -576,6 +582,7 @@ final class AppModel: DemoStateHolder {
                          media: liveMedia, to: &next)
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil,
                          fixtures: repository.loadState().events, to: &next)
+        if live.isSignedIn, joinedListings != live.joinedListings { joinedListings = live.joinedListings }
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)

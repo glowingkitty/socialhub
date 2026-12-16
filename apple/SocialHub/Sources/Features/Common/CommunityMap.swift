@@ -24,6 +24,8 @@ struct MapPlace: Identifiable, Hashable {
     /// randomly offset centre). No "open in Maps" for it (web CommunityLeaflet `event-area-circle`).
     var radiusM: Double? = nil
     var locationName: String? = nil
+    /// A saved space: its own pin, never folded into a cluster.
+    var saved = false
 }
 
 enum CommunityMapMode {
@@ -135,7 +137,7 @@ struct CommunityMap: View {
         }
     }
 
-    private var clusterPoints: [ClusterPoint] { places.map { ClusterPoint(id: $0.id, point: $0.point) } }
+    private var clusterPoints: [ClusterPoint] { places.filter { !$0.saved }.map { ClusterPoint(id: $0.id, point: $0.point) } }
 
     /// Markers in and around the visible area only: hundreds of annotations off screen stall
     /// the main thread.
@@ -145,7 +147,8 @@ struct CommunityMap: View {
             // Before the first fit there is no area to show markers in.
             guard let viewport else { return (places.count > 50 ? [] : places.map { PointCluster(memberIds: [$0.id], center: $0.point) }, titles) }
             let all = MapClustering.clusters(clusterPoints, viewport: viewport)
-            return (MapClustering.visible(all, in: viewport), titles)
+            let pinned = places.filter(\.saved).map { PointCluster(memberIds: [$0.id], center: $0.point) }
+            return (MapClustering.visible(all, in: viewport) + pinned, titles)
         }
     }
 
@@ -154,7 +157,7 @@ struct CommunityMap: View {
         return Button {
             if mode == .still { openInMaps() } else { onSelect(id) }
         } label: {
-            PlacePinMarker(title: name, selected: id == selectedId)
+            PlacePinMarker(title: name, selected: id == selectedId, saved: places.contains { $0.id == id && $0.saved })
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(mode == .still ? L10n.Places.openInMapsTitle(title: name)

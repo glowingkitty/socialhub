@@ -35,6 +35,9 @@ import { panels, openPanel, closePanel } from "#lib/panels";
 import { goto } from "#lib/router";
 import { demo, ui, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
+import JoinButton from "#lib/components/JoinButton";
+import { joinedFirst, upcomingJoined, UPCOMING_SHOWN } from "#lib/joined";
+import { applyJoined } from "#lib/join-state";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
@@ -80,7 +83,10 @@ export default function EventsPage({
     if (!panel && (!sample || REAL_BACKEND)) void backend().events?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, inProfile, sample]);
 
+  applyJoined(demo.joinedListings ?? []);
+
   const state = useMutableState(() => ({
+    allUpcoming: false,
     locationFilter: undefined as MapLocationFilter | undefined,
     selectionOverride: null as string | null,
     filter: "all",
@@ -147,9 +153,18 @@ export default function EventsPage({
         : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here);
   const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
   const byDate = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
+  // "My upcoming events" tops the unfiltered Events tab, whatever city they are in.
+  const startOf = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
+  const now = (REAL_BACKEND ? new Date() : DEMO_TODAY).getTime();
+  const upcoming = !profile && !state.locationFilter && !query.trim() && filters.filter === "all" && !state.interests.length
+    ? upcomingJoined(items, now, startOf) : [];
+  const shownMine = state.allUpcoming ? upcoming : upcoming.slice(0, UPCOMING_SHOWN);
+  const mineGroup: ListGroup<EventItem>[] = shownMine.length ? [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }] : [];
+  const mineIds = new Set(shownMine.map((item) => item.id));
+  const nearbyItems = items.filter((item) => !mineIds.has(item.id));
   const groups = state.locationFilter
     ? flatList(listItems, (a, b) => byDate(a) - byDate(b) || a.title.localeCompare(b.title))
-    : [...group(items.filter(item => !item.dummy), false), ...fillerGroups(group(items.filter(item => item.dummy), true))];
+    : [...mineGroup, ...group(joinedFirst(nearbyItems.filter(item => !item.dummy), startOf), false), ...fillerGroups(group(nearbyItems.filter(item => item.dummy), true))];
   // The event open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
@@ -331,8 +346,9 @@ export default function EventsPage({
                     </span>
                   </div>
                   </> : null}
+                  <div className="event-join"><JoinButton key={selected.id} event={selected} /></div>
                   <div className="gathering-action-row">
-                    {!selected.listingSource && <EventRsvp key={selected.id} event={selected} disabled={sample || fillerSelected} round />}
+                    {!selected.listingSource && <EventRsvp key={selected.id} event={selected} disabled={sample || fillerSelected} />}
                     {!fillerSelected && <GatheringShare kind="event" id={selected.id} audience={selected.audience}
                       authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} round />}
                     {!selected.addressHidden && !selected.body?.online && !selected.parentEventId && selected.address && (
@@ -591,6 +607,12 @@ export default function EventsPage({
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}
+                    {group.key === "mine" && upcoming.length > UPCOMING_SHOWN && (
+                      <button type="button" className="button outline show-all-upcoming" aria-expanded={state.allUpcoming}
+                        onClick={() => (state.allUpcoming = !state.allUpcoming)}>
+                        {state.allUpcoming ? t("events.showFewer") : t("events.showAll", { count: upcoming.length })}
+                      </button>
+                    )}
                   </div>
                 )}
               </SectionList>

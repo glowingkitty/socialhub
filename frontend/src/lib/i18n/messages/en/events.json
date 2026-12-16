@@ -286,5 +286,14 @@
   "openUpdatePhoto": "Open project update photo",
   "loadingOlder": "Loading older posts…",
   "olderUnavailable": "Couldn’t load older posts. Try again.",
-  "olderUpdates": "Look for older updates"
+  "olderUpdates": "Look for older updates",
+  "join": "Join",
+  "leave": "Leave",
+  "myUpcoming": "My upcoming events",
+  "showAll": "Show all ({count, number})",
+  "showFewer": "Show fewer",
+  "joinNeedsAccount": "Create an account to join events.",
+  "reminderToday": "Today: {title} at {time}",
+  "reminderSoon": "In 1 hour: {title} at {time}",
+  "reminderPrivate": "An event you joined"
 }

@@ -42,6 +42,21 @@ extension LiveSession {
         let result = try await call("events", args)
         events = mapEvents(result["items"].array ?? [])
         onChange?()
+        // The built-in conference schedule isn't in the server's list: it needs the same ids.
+        if let preferences = try? await loadPreferences() { joinedListings = Self.joinedIds(preferences) }
+        onChange?()
+    }
+
+    static func joinedIds(_ preferences: JSONValue) -> Set<String> {
+        Set(preferences["joined_listings"].array?.compactMap(\.text) ?? [])
+    }
+
+    /// Join or leave a community listing: private to the account, synced, unknown to the server.
+    public func joinListing(_ id: String, joined: Bool) async throws {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        joinedListings = Self.joinedIds(try await call("listing_join", ["id": .string(id), "joined": .bool(joined)]))
+        if let index = events?.firstIndex(where: { $0.id == id }) { events?[index].going = joined }
+        onChange?()
     }
 
     public func events(at space: String) async throws -> [EventItem] {

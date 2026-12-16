@@ -18,6 +18,7 @@ struct EventsScreen: View {
     /// Going only and the selected interests live in the model (the filter button counts them).
     private var goingOnly: Bool { model.onlyMine.contains(.events) }
     @State private var interestedOnly = false
+    @State private var allUpcoming = false
     private var sort: ListSort { model.listSort(for: .events) }
 
     /// Everything the list is computed from.
@@ -31,10 +32,13 @@ struct EventsScreen: View {
         let here: String
         let mine: Set<String>
         let locationFilter: MapLocationFilter?
+        let allUpcoming: Bool
     }
 
     private struct Derived {
         let groups: [ListGroup<EventItem>]
+        /// Joined upcoming events in total (the section shows the next three until "Show all").
+        let upcoming: Int
         let places: [MapPlace]
         let interestOptions: [String]
     }
@@ -48,7 +52,8 @@ struct EventsScreen: View {
         let topLevel = events.filter { item in item.parentEventId.map { !parents.contains($0) } ?? true }
         let inputs = Inputs(events: topLevel, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                             interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
-                            here: model.here, mine: model.myInterestKeys, locationFilter: locationFilter)
+                            here: model.here, mine: model.myInterestKeys, locationFilter: locationFilter,
+                            allUpcoming: allUpcoming)
         return cache.value(for: inputs) {
             let events = Gatherings.filterEvents(inputs.events, search: inputs.search, goingOnly: goingOnly,
                                                  interests: inputs.interests, hostName: { model.person($0)?.name })
@@ -56,11 +61,22 @@ struct EventsScreen: View {
                 // Demo filler has no answers of yours: only under All events (web EventsPage).
                 .filter { !(goingOnly || interestedOnly) || !model.isFiller(event: $0) }
             // Demo filler after every real group (web EventsPage `fillerGroups`).
-            let groups = inputs.locationFilter?.eventGroups(events) ?? DemoFiller.trailing(events, isFiller: { model.isFiller(event: $0) }) { list, _ in
-                Gatherings.eventGroups(list, sort: inputs.sort, grouper: model.grouper, here: inputs.here,
-                                       pointOf: { model.point(of: $0) })
+            // "My upcoming events" tops the unfiltered tab, whatever city they are in.
+            let unfiltered = inputs.locationFilter == nil && inputs.search.isEmpty && !inputs.goingOnly
+                && !inputs.interestedOnly && inputs.interests.isEmpty
+            let upcoming = unfiltered ? Joined.upcoming(events.filter { !model.isFiller(event: $0) }) : []
+            let shown = inputs.allUpcoming ? upcoming : Array(upcoming.prefix(Joined.upcomingShown))
+            let mine = Set(shown.map(\.id))
+            let nearby = events.filter { !mine.contains($0.id) }
+            var groups = inputs.locationFilter?.eventGroups(events) ?? DemoFiller.trailing(nearby, isFiller: { model.isFiller(event: $0) }) { list, _ in
+                // Nearby keeps this order inside each city: joined first, then by date.
+                Gatherings.eventGroups(inputs.sort == .nearby ? Joined.joinedFirst(list) : list, sort: inputs.sort,
+                                       grouper: model.grouper, here: inputs.here, pointOf: { model.point(of: $0) })
             }
-            return Derived(groups: groups, places: model.mapPlaces(events),
+            if !shown.isEmpty {
+                groups.insert(ListGroup(key: "mine", heading: ListHeading(title: L10n.Events.myUpcoming), items: shown), at: 0)
+            }
+            return Derived(groups: groups, upcoming: upcoming.count, places: model.mapPlaces(events),
                            interestOptions: Interests.options(inputs.events.map(\.interests), mine: inputs.mine))
         }
     }
@@ -68,7 +84,13 @@ struct EventsScreen: View {
     var body: some View {
         let list = derived
         GatheringOverview(section: .events, kind: .event, places: list.places,
-                          groups: makeGatheringGroups(list.groups, card: { model.gatheringCard($0) }),
+                          groups: makeGatheringGroups(list.groups, card: { model.gatheringCard($0) }).map { group in
+                              guard group.id == "mine", list.upcoming > Joined.upcomingShown else { return group }
+                              var group = group
+                              group.more = (allUpcoming ? L10n.Events.showFewer : L10n.Events.showAll(count: list.upcoming),
+                                            { allUpcoming.toggle() })
+                              return group
+                          },
                           emptyText: GatheringEmpty.text(.event, search: model.searches[.events] ?? "",
                                                          filter: goingOnly ? .going : interestedOnly ? .interested : .all,
                                                          interests: model.sectionInterests[.events] ?? []),

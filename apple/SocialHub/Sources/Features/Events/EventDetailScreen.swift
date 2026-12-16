@@ -29,9 +29,7 @@ struct EventDetailScreen: View {
     @State private var confirming = false
     @State private var attendees: [ItemAttendee]?
     /// The last calendar file made (UI tests read its name; the share sheet shows it).
-    @State private var calendarEntry = ""
     /// Added while this page is open (the stored set doesn't publish changes).
-    @State private var justAdded: Set<String> = []
 
     private var query: String {
         if case .person(let id)? = model.currentRoutes.dropLast().last {
@@ -97,6 +95,9 @@ struct EventDetailScreen: View {
                     .padding(.top, 8)
                     .accessibilityIdentifier("event-attending")
             }
+            JoinButton(event: event)
+                .padding(.top, 16)
+                .disabled(model.isFiller(event: event))
             FlowLayout(spacing: 12, alignCenter: true) {
                 if event.listingSource == nil {
                     GatheringRoundAction(title: L10n.Events.rsvpControl, symbol: "checkmark.circle", identifier: "event-rsvp-open") {
@@ -119,13 +120,13 @@ struct EventDetailScreen: View {
                     GatheringRoundAction(title: L10n.Events.addToCalendar,
                                          symbol: isAdded(event) ? "calendar.badge.checkmark" : "calendar",
                                          identifier: "event-calendar", selected: isAdded(event)) {
-                        addToCalendar(event)
+                        model.addToCalendar(event)
                     }
                 }
             }
             .padding(.vertical, 16)
-            if !calendarEntry.isEmpty {
-                Text(calendarEntry).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-entry")
+            if !model.calendarEntry.isEmpty {
+                Text(model.calendarEntry).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-entry")
             }
             if model.isFiller(event: event) { DummyHint(DemoFiller.Hint.event).padding(.bottom, 20) }
             if event.listingSource == nil {
@@ -177,29 +178,7 @@ struct EventDetailScreen: View {
     private func rsvp(_ event: EventItem) -> some View {
         let mine = event.rsvp?.mine ?? (event.going ? .going : nil)
         let over = ItemDates.isOver(event.endsAt)
-        let pending = event.rsvp?.approval == .pending
-        let declined = event.rsvp?.approval == .declined
-        let going = mine == .going && !pending && !declined
-        let label = pending ? ItemCopy.pending : going ? ItemCopy.leave
-            : needsApproval(event) && !isOwn(event) ? ItemCopy.ask : ItemCopy.join
         return VStack(spacing: 12) {
-            Button { going || pending ? answer(event, nil) : join(event) } label: {
-                Text(label)
-                    .font(.lexend(16, .bold))
-                    .foregroundStyle(going ? theme.inverse : theme.accent)
-                    .frame(maxWidth: 250, minHeight: 60)
-                    .background(Capsule().fill(going ? theme.accent : theme.accentSoft))
-                    .overlay(Capsule().strokeBorder(pending ? theme.accent : .clear, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-                    .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-            }
-            .buttonStyle(.pressable)
-            .disabled(declined)
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(going || pending ? .isSelected : [])
-            .accessibilityIdentifier("event-going")
-            if declined {
-                Text(ItemCopy.declined).font(.lexend(13)).foregroundStyle(theme.muted).accessibilityIdentifier("event-declined")
-            }
             HStack(spacing: 10) {
                 toggle(ItemCopy.interested, on: mine == .interested, identifier: "event-interested") {
                     answer(event, mine == .interested ? nil : .interested)
@@ -214,23 +193,6 @@ struct EventDetailScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Events.yourAnswer)
         .accessibilityIdentifier("event-rsvp")
-    }
-
-    /// "Join": the form first when the host asked questions; with approval it asks the host.
-    private func join(_ event: EventItem) {
-        guard !isOwn(event), needsForm(event) || needsApproval(event) else { answer(event, .going); return }
-        if needsForm(event) { withAnimation(Motion.fade) { model.itemSheet = .signup(event) }; return }
-        guard !answering else { return }
-        answering = true
-        Task {
-            do { try await signUp(event, [:]) } catch { model.notify(ItemCopy.error(error)) }
-            answering = false
-        }
-    }
-
-    private func signUp(_ event: EventItem, _ answers: [String: String]) async throws {
-        try await model.signup(event.id, answers: answers)
-        model.notify(needsApproval(event) ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
     }
 
     private func toggle(_ title: String, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {
@@ -472,32 +434,7 @@ struct EventDetailScreen: View {
     }
 
     private func isAdded(_ event: EventItem) -> Bool {
-        justAdded.contains(CalendarAdded.id(event)) || CalendarAdded.contains(event)
-    }
-
-    private func addToCalendar(_ event: EventItem) {
-        let prefill = CalendarPrefill(event: event, link: SharedPostLink.gathering(kind: "event", id: event.id))
-        // UI tests read what the editor was given (the editor is system UI).
-        if ProcessInfo.processInfo.arguments.contains("-SHUITest") {
-            calendarEntry = "\(prefill.title) | \(prefill.timeZone.identifier) | \(prefill.location)" // i18n-ignore: test marker
-        }
-        #if os(iOS)
-        CalendarEditor.present(prefill) {
-            CalendarAdded.insert(event)
-            justAdded.insert(CalendarAdded.id(event))
-            Haptics.like()
-            model.notify(L10n.Events.addedToCalendar)
-        }
-        #else
-        // Calendar asks which calendar to add it to; whether it was added is not reported back.
-        do {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent(ItemFixtures.fileName(event.title))
-            try Data(prefill.ics(uid: event.id).utf8).write(to: url, options: .atomic)
-            if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { NSWorkspace.shared.open(url) }
-        } catch {
-            model.notify(ItemCopy.error(error))
-        }
-        #endif
+        model.calendarAddedNow.contains(CalendarAdded.id(event)) || CalendarAdded.contains(event)
     }
 
     private func decide(_ event: EventItem, _ person: ItemAttendee, accepted: Bool) {

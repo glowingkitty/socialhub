@@ -876,6 +876,8 @@ export interface EventsBackend {
   atSpace?(id: string): Promise<import("../types").EventItem[]>;
   save(save: ItemSave<import("../types").EventBody>, progress?: (progress: PublishProgress) => void): Promise<PublishResult>;
   remove(id: string): Promise<void>;
+  /** Join or leave a community listing: private to the account, synced, unknown to the server. */
+  join?(id: string, joined: boolean): Promise<void>;
   /** `null`: leave (remove the answer). */
   rsvp(id: string, status: import("../types").RsvpStatus | null): Promise<void>;
   /** Sign up ("going") with the event's sign-up form; the answers are sealed to the host. */

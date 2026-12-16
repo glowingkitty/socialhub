@@ -109,8 +109,8 @@ test('three people: public and private events, RSVP and connections going, notic
     captions.endStep('Alice creates a public event that lives on an external platform; the link is shown, never fetched.');
 
     let event = await openEvent(b, bob, walk);
-    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Join event', exact: true }).click();
-    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await event.getByRole('button', { name: 'Join event', exact: true }).click();
+    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     event = await openEvent(c, carol, walk);
     await expect(event.getByText('1 going · 0 interested')).toBeVisible();
     // Carol sees Bob (her connection) going; never a list of strangers.
@@ -238,8 +238,8 @@ test('creating an event suggests the same public event of someone else: open it 
     await expect(composer).toHaveCount(0);
     const event = pane(b);
     await expect(event.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Join event', exact: true }).click();
-    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await event.getByRole('button', { name: 'Join event', exact: true }).click();
+    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     captions.endStep('Bob opens it instead of creating a duplicate and joins: he is going.');
 
     // Alice never gets her own event suggested back. Only the run's unique word: "walk" alone
@@ -357,7 +357,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`You’re in! The host accepted your sign-up for ${title}.`);
     event = await openEvent(b, bob, title);
     await expect(event.getByText('Kastanienallee 12, Berlin')).toBeVisible();
-    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Going · Leave event', exact: true })).toBeVisible();
+    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toBeVisible();
     await settled(b);
     await b.screenshot({ path: info.outputPath('accepted-address.png'), scale: 'css' });
     captions.endStep('Bob is in: he gets a notice and sees the exact address.');

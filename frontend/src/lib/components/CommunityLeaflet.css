@@ -41,3 +41,6 @@
 .community-leaflet.fullscreen .leaflet-bottom.leaflet-right {
   bottom: calc(var(--bottom-nav-bottom, 0px) + var(--bottom-nav-height, 0px) + .5rem);
 }
+.community-pin.saved .place-pin{transform:scale(1.15)}
+.community-pin.saved.selected .place-pin{transform:scale(1.3)}
+.community-pin.saved .community-pin-label{border:1.5px solid var(--accent)}

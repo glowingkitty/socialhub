@@ -136,6 +136,8 @@ export function toRfc3339(date: string, time: string): string {
   const sign = offset >= 0 ? "+" : "-";
   return `${date}T${time}:00${sign}${pad(Math.trunc(offset / 60))}:${pad(offset % 60)}`;
 }
+/** The time of day of an instant, as reminders show it. */
+export const eventTimeText = (at: number) => new Date(at).toLocaleTimeString(language() === "en" ? "en-GB" : locale(), { hour: "2-digit", minute: "2-digit" });
 /** RFC 3339 → the local `YYYY-MM-DD` and `HH:MM` the date/time inputs show. */
 export function fromRfc3339(value: string | undefined): { date: string; time: string } {
   const d = value ? new Date(value) : new Date(NaN);
@@ -185,6 +187,8 @@ export interface CoreItemView {
   card_cover?: "thumb" | "poster" | "full" | null;
   media?: { index: number; mime: string; size: number; preview: boolean; feed?: boolean; poster?: boolean }[] | null;
   labels?: { index: number; ai: boolean }[] | null;
+  /** A community listing this account joined (its private, synced list). */
+  joined?: boolean;
   rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number } | null;
   /** Signed-out catalog: the area circle of a hidden address (signed in, the core puts it into `item.place.area`). */
   area?: EventArea | null;
@@ -234,7 +238,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     image: "",
     category: "",
     attendees: [],
-    going: view.rsvp?.mine === "going",
+    going: view.rsvp?.mine === "going" || view.joined === true,
     x: 0,
     y: 0,
     body: body as EventBody,

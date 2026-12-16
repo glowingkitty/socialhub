@@ -396,7 +396,12 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let link = info[ModerationNotifications.linkKey] as? String
         let notice = info[ModerationNotifications.noticeKey] as? String
         let text = (response as? UNTextInputNotificationResponse)?.userText
+        let event = info[EventReminders.eventKey] as? String
         NotificationResponseCompletion.run({
+            if let event {
+                EventReminders.shared.open(event)
+                return
+            }
             if let link {
                 AlertPushes.shared.openModeration(link, notice: notice)
                 return

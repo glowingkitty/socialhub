@@ -1,0 +1,93 @@
+import Foundation
+
+/// Joined events and saved spaces (docs/specs/events-projects.md "Joining"): what is upcoming,
+/// how the Events and Spaces lists order and pin, and when reminders fire.
+/// Web counterpart: frontend/src/lib/joined.ts.
+public enum Joined {
+    /// "My upcoming events" shows this many before "Show all".
+    public static let upcomingShown = 3
+
+    static func start(_ event: EventItem) -> Date? { ItemDates.date(event.startsAt) }
+    static func end(_ event: EventItem, start: Date?) -> Date? {
+        ItemDates.date(event.endsAt) ?? start?.addingTimeInterval(3 * 3600)
+    }
+
+    private static func soonest(_ a: EventItem, _ b: EventItem, _ startOf: (EventItem) -> Date?) -> Bool {
+        let left = startOf(a) ?? .distantFuture, right = startOf(b) ?? .distantFuture
+        return left != right ? left < right : a.title.localizedCompare(b.title) == .orderedAscending
+    }
+
+    /// Joined events that aren't over, soonest first.
+    public static func upcoming(_ events: [EventItem], now: Date = Date(),
+                                startOf: (EventItem) -> Date? = { Joined.start($0) }) -> [EventItem] {
+        events.filter { event in
+            guard event.going else { return false }
+            guard let end = end(event, start: startOf(event)) else { return true }
+            return end > now
+        }.sorted { soonest($0, $1, startOf) }
+    }
+
+    /// "Events nearby": joined ones first, the rest by date. Place grouping keeps this order.
+    public static func joinedFirst(_ events: [EventItem], startOf: (EventItem) -> Date? = { Joined.start($0) }) -> [EventItem] {
+        events.sorted { a, b in a.going != b.going ? a.going : soonest(a, b, startOf) }
+    }
+
+    /// "Spaces nearby": saved ones first, then by distance from `from` (unknown last).
+    public static func savedFirst(_ spaces: [SpaceItem], from: GeoPoint?, pointOf: (SpaceItem) -> GeoPoint?) -> [SpaceItem] {
+        let ranked = spaces.enumerated().map { index, space -> (space: SpaceItem, distance: Double, index: Int) in
+            var distance = Double.infinity
+            if let from, let point = pointOf(space) { distance = Geo.distanceKm(from, point) }
+            return (space, distance, index)
+        }
+        return ranked.sorted { a, b in
+            if a.space.saved != b.space.saved { return a.space.saved }
+            return a.distance != b.distance ? a.distance < b.distance : a.index < b.index
+        }.map(\.space)
+    }
+
+    public struct Reminder: Equatable, Sendable {
+        public enum Kind: String, Sendable { case morning, soon }
+        public var id: String
+        public var eventId: String
+        public var kind: Kind
+        public var date: Date
+        public var title: String
+        public var body: String
+    }
+
+    /// Every reminder id starts with this, so left events can be withdrawn after a relaunch.
+    public static let reminderPrefix = "event-reminder:"
+    /// iOS keeps 64 pending notifications per app; the rest belong to chats.
+    public static let reminderLimit = 40
+
+    /// The venue's name, and only for what is public anyway: a lock screen shows it.
+    public static func reminderPlace(_ event: EventItem) -> String {
+        let open = event.audience == nil || event.audience == .everyone
+        return open && event.addressHidden != true && event.body?.online == nil ? event.venue : ""
+    }
+
+    /// Two reminders per joined event: at 08:00 local on its day (left out when the event starts
+    /// before 09:30, where the hour-before one says enough) and an hour before. Past ones are
+    /// left out. `locked` (app lock on): no title or place.
+    public static func reminders(_ events: [EventItem], now: Date, calendar: Calendar = .current,
+                                 locked: Bool = false, time: (Date) -> String) -> [Reminder] {
+        upcoming(events, now: now).flatMap { event -> [Reminder] in
+            guard let start = start(event) else { return [] }
+            let place = locked ? "" : reminderPlace(event)
+            let title = locked ? L10n.Events.reminderPrivate : event.title
+            func make(_ kind: Reminder.Kind, _ date: Date) -> Reminder {
+                let text = kind == .morning ? L10n.Events.reminderToday(title: title, time: time(start))
+                    : L10n.Events.reminderSoon(title: title, time: time(start))
+                return Reminder(id: "\(reminderPrefix)\(event.id):\(kind.rawValue)", eventId: event.id, kind: kind, // i18n-ignore: id
+                                date: date, title: text, body: place)
+            }
+            var out: [Reminder] = []
+            if let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: start),
+               start.timeIntervalSince(morning) >= 5400 { out.append(make(.morning, morning)) }
+            out.append(make(.soon, start.addingTimeInterval(-3600)))
+            return out.filter { $0.date > now }
+        }
+        .sorted { $0.date < $1.date }
+        .prefix(reminderLimit).map { $0 }
+    }
+}

@@ -1,4 +1,4 @@
-import { openEventRsvp } from "../event-rsvp";
+import { closeEventRsvp } from "../event-rsvp";
 import {test,expect} from '@playwright/test';
 import {healthy} from '../helpers';
 import {openLatestOwnPost} from '../latest-own-post';
@@ -8,9 +8,9 @@ test('event RSVP, section selection and venue saving persist',async({page})=>{
  const desktop=page.viewportSize()!.width>=900;
  await page.goto('/#events');await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).click();
  const eventPane=page.getByRole('region',{name:'Event details',exact:true});
- await (await openEventRsvp(page, eventPane)).getByRole('button',{name:'Join event',exact:true}).click();
- await expect((await openEventRsvp(page, eventPane)).getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
- await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
+ await eventPane.getByRole('button',{name:'Join event',exact:true}).click();
+ await expect(eventPane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
+ await closeEventRsvp(page);
  if(!desktop){await eventPane.getByRole('button',{name:'Back to Events',exact:true}).click();await expect(eventPane).toHaveCount(0);}
  const nav=page.getByRole('navigation',{name:'Main navigation'});
  await nav.getByRole('link',{name:'People',exact:true}).click();
@@ -20,8 +20,8 @@ test('event RSVP, section selection and venue saving persist',async({page})=>{
  await expect(page.locator('.section-stack')).toHaveAttribute('data-section','events');
  if(!desktop)await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).click();
  await expect(eventPane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
- await expect((await openEventRsvp(page, eventPane)).getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
- await page.getByRole("dialog", { name: "Your answer" }).getByRole("button", { name: "Close", exact: true }).click();
+ await expect(eventPane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
+ await closeEventRsvp(page);
  await eventPane.getByRole('button',{name:'xHain Hack & Makespace ↗',exact:true}).click();
  const spacePane=page.getByRole('region',{name:'Space details',exact:true});
  await expect(spacePane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();

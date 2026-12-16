@@ -53,19 +53,26 @@ struct PlacePinShape: Shape {
     }
 }
 
-/// Teardrop pin in the accent colour with a white dot and white outline.
+/// Teardrop pin in the accent colour with a white dot and white outline. A saved space: white
+/// with an accent outline and a bookmark, a little larger (web `placePinSvg(true)`).
 struct PlacePin: View {
     @Environment(\.theme) private var theme
     var selected = false
+    var saved = false
     var body: some View {
         ZStack(alignment: .topLeading) {
-            PlacePinShape().fill(theme.accent)
-            PlacePinShape().stroke(Color.white, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-            Circle().fill(Color.white).frame(width: 10.4, height: 10.4).offset(x: 10.8, y: 10.8)
+            PlacePinShape().fill(saved ? Color.white : theme.accent)
+            PlacePinShape().stroke(saved ? theme.accent : Color.white, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+            if saved {
+                Image(systemName: "bookmark.fill").font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(theme.accent).frame(width: 32, height: 32)
+            } else {
+                Circle().fill(Color.white).frame(width: 10.4, height: 10.4).offset(x: 10.8, y: 10.8)
+            }
         }
         .frame(width: 32, height: 44)
         .shadow(color: .black.opacity(0.33), radius: 1.5, x: 0, y: 2)
-        .scaleEffect(selected ? 1.2 : 1, anchor: UnitPoint(x: 0.5, y: 43.0 / 44.0))
+        .scaleEffect((selected ? 1.2 : 1) * (saved ? 1.15 : 1), anchor: UnitPoint(x: 0.5, y: 43.0 / 44.0))
         .accessibilityHidden(true)
     }
 }
@@ -77,11 +84,12 @@ struct PlacePinMarker: View {
     let title: String
     var selected = false
     var showsLabel = true
+    var saved = false
 
     static let anchor = UnitPoint(x: 0.5, y: 43.0 / 44.0)
 
     var body: some View {
-        PlacePin(selected: selected)
+        PlacePin(selected: selected, saved: saved)
             .overlay(alignment: .topLeading) {
                 if showsLabel {
                     Text(title)

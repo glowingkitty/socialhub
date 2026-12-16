@@ -1969,9 +1969,12 @@ export interface MessageParams {
   "events.hostOnlyList": undefined;
   "events.interestsOptional": undefined;
   "events.invite": undefined;
+  "events.join": undefined;
+  "events.joinNeedsAccount": undefined;
   "events.joinOnline": undefined;
   "events.keepIt": undefined;
   "events.knownGoing": undefined;
+  "events.leave": undefined;
   "events.linkLabel": undefined;
   "events.linkNumber": { "number": string | number };
   "events.links": undefined;
@@ -1979,6 +1982,7 @@ export interface MessageParams {
   "events.loadingEvent": undefined;
   "events.loadingOlder": undefined;
   "events.meetInPerson": undefined;
+  "events.myUpcoming": undefined;
   "events.nearby": undefined;
   "events.noConnectionsGoing": undefined;
   "events.noFamiliarFaces": undefined;
@@ -2053,6 +2057,9 @@ export interface MessageParams {
   "events.questionsLabel": undefined;
   "events.relatedEvents": undefined;
   "events.relatedPosts": undefined;
+  "events.reminderPrivate": undefined;
+  "events.reminderSoon": { "title": string | number; "time": string | number };
+  "events.reminderToday": { "title": string | number; "time": string | number };
   "events.removeLink": { "number": string | number };
   "events.removeQuestion": { "number": string | number };
   "events.reportEvent": undefined;
@@ -2090,6 +2097,8 @@ export interface MessageParams {
   "events.shareNoChats": undefined;
   "events.shareProject": undefined;
   "events.shareSpace": undefined;
+  "events.showAll": { "count": number };
+  "events.showFewer": undefined;
   "events.signUp": undefined;
   "events.signupFor": { "title": string | number };
   "events.signupFormHint": undefined;

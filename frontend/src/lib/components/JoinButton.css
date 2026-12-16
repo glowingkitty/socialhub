@@ -1,0 +1,5 @@
+.join-button{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:56px;width:100%;max-width:18rem;border:1.5px solid transparent;border-radius:999px;background:var(--accent);color:var(--inverse);font:700 1rem/1.2 inherit;font-family:inherit;cursor:pointer;box-shadow:0 5px 18px var(--shadow,#0002)}
+.join-button.going{background:var(--accent-soft);color:var(--accent)}
+.join-button.pending{background:var(--accent-soft);color:var(--accent);border:1.5px dashed var(--accent)}
+.join-button:disabled{opacity:.55;cursor:default}
+.join-button.compact{width:auto;min-height:32px;padding:0 .9rem;font-size:.8rem;box-shadow:none}

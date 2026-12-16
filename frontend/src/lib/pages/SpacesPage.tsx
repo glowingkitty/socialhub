@@ -49,7 +49,9 @@ import CommunityMap from "#lib/components/CommunityMap";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
-import { flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
+import { distanceKm, flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
+import { knownCity } from "#lib/places";
+import { savedFirst } from "#lib/joined";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem, SpaceItem } from "#lib/types";
@@ -145,7 +147,10 @@ export default function SpacesPage({
       ? flatList(list, (a, b) => a.title.localeCompare(b.title))
       : groupByPlace("spaces", list, (item) => (REAL_BACKEND && !filler ? { city: item.city } : { point: gatheringPoint(item) }), here);
   const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
-  const groups = [...group(listItems.filter(item => !item.dummy), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
+  // By distance by default, with saved spaces pinned on top of their city.
+  const nearest = (list: SpaceItem[]) => sortOf("spaces") === "name" ? list
+    : savedFirst(list, knownCity(here), gatheringPoint, distanceKm);
+  const groups = [...group(nearest(listItems.filter(item => !item.dummy)), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
   // The space open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
