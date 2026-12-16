@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 
 export default async function (page, { checkpoint, caption }) {
+  // The recorder runs Linux Chromium; show the Apple-device behaviour.
+  await page.evaluate(() => Object.defineProperty(navigator, "platform", { get: () => "iPhone" }));
   await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
   const space = page.getByRole("region", { name: "Space details" });
   const navigate = space.locator(".gathering-action-row").getByText("Navigate", { exact: true });
