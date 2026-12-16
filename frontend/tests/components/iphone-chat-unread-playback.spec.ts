@@ -10,7 +10,7 @@ test("opens at the first unread message and plays consecutive voice messages onl
   const first = log.locator('[data-message-id="first-unread-voice"]');
   const second = log.locator('[data-message-id="second-unread-voice"]');
   const third = log.locator('[data-message-id="third-unread-voice"]');
-  const divider = log.getByText("Unread", { exact: true });
+  const divider = log.getByText("14 new messages", { exact: true });
   await expect(divider).toBeInViewport();
   await expect(first).toBeInViewport();
   await expect(first.getByRole("button", { name: "Read aloud", exact: true })).toHaveCount(0);

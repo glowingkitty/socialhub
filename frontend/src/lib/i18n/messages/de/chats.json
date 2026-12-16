@@ -546,5 +546,6 @@
   "transcribedOnDeviceHint": "Automatisch auf dem Gerät erstellt. Kann Fehler enthalten.",
   "voiceShortening": "Lange Pausen werden gesucht…",
   "voicePausesRemoved": "Pausen entfernt",
-  "voicePausesRemovedHint": "Lange Pausen wurden vor dem Senden auf dem Gerät gekürzt."
+  "voicePausesRemovedHint": "Lange Pausen wurden vor dem Senden auf dem Gerät gekürzt.",
+  "unreadMessages": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}"
 }

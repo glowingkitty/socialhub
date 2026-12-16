@@ -12,7 +12,7 @@ import { openPanel } from "#lib/panels";
 import {
   pauseHeld, requestVoiceJump, resumeHeld, stopVoicePlayback, useVoicePlace, useVoicePlayback, useVoiceTime,
 } from "#lib/voice-playback";
-import { pauseChatSpeech, resumeChatSpeech, stopChatSpeech, useAnyChatSpeech } from "#lib/chat-speech";
+import { pauseChatSpeech, resumeChatSpeech, skipChatSpeech, stopChatSpeech, useAnyChatSpeech } from "#lib/chat-speech";
 import { t } from "#lib/i18n";
 import "./VoiceMiniPlayer.css";
 
@@ -22,13 +22,12 @@ export default function VoiceMiniPlayer() {
   const { shown } = useVoicePlace();
   const time = useVoiceTime(voice.held);
 
-  const speechAt = speech?.playing ? speech.owner.split("/") : undefined;
-  const target = voice.held
-    ? { chatId: voice.held.chatId, messageId: voice.held.messageId, kind: "voice" as const }
-    : speechAt && speechAt[0] ? { chatId: speechAt[0], messageId: speechAt.slice(1).join("/"), kind: "speech" as const } : undefined;
+  const target = speech
+    ? { chatId: speech.chatId, messageId: speech.message.id, kind: "speech" as const }
+    : voice.held ? { chatId: voice.held.chatId, messageId: voice.held.messageId, kind: "voice" as const } : undefined;
   const chat = target && demo.conversations.find((c) => c.id === target.chatId);
-  const message = chat?.messages.find((m) => m.id === target!.messageId);
-  const visible = !!target && !!message && !shown.includes(target.chatId);
+  const message = speech?.message ?? chat?.messages.find((m) => m.id === target?.messageId);
+  const visible = !!target && !!message && (target.kind === "speech" || !shown.includes(target.chatId));
   useEffect(() => {
     document.documentElement.toggleAttribute("data-voice-mini", visible);
     return () => document.documentElement.removeAttribute("data-voice-mini");
@@ -39,7 +38,7 @@ export default function VoiceMiniPlayer() {
   const name = message.authorId === "me" ? person.name : person.id === message.authorId ? person.name : t("chats.someone");
   const picture = avatarSrc(person);
   const playing = target.kind === "voice" ? !!voice.current : !speech?.paused;
-  const share = target.kind === "voice"
+  const share = target.kind === "voice" || speech?.audio !== undefined
     ? (voice.duration ? Math.min(1, time / voice.duration) : 0)
     : (speech?.text.length ? Math.min(1, speech.offset / speech.text.length) : 0);
 
@@ -67,12 +66,20 @@ export default function VoiceMiniPlayer() {
           <small data-component="VoiceMiniPlayer">{target.kind === "voice" ? t("voice.miniVoice") : t("voice.miniReadAloud")}</small>
         </span>
       </button>
+      {speech && <button type="button" className="voice-mini-button" onClick={() => skipChatSpeech(false)}
+        aria-label={t("voice.miniPrevious")} disabled={!speech.previous} data-component="VoiceMiniPlayer">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M5 6h2v12H5zm14 0v12L8 12z" /></svg>
+      </button>}
       <button type="button" className="voice-mini-button" onClick={toggle}
         aria-label={playing ? t("voice.miniPause") : t("voice.miniPlay")} data-component="VoiceMiniPlayer">
         {playing
           ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
           : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
       </button>
+      {speech && <button type="button" className="voice-mini-button" onClick={() => skipChatSpeech(true)}
+        aria-label={t("voice.miniNext")} disabled={!speech.next} data-component="VoiceMiniPlayer">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M17 6h2v12h-2zM5 6l11 6-11 6z" /></svg>
+      </button>}
       <button type="button" className="voice-mini-button" onClick={stop} aria-label={t("voice.miniStop")} data-component="VoiceMiniPlayer">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
       </button>

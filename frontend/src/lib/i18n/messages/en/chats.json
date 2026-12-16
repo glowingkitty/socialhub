@@ -546,5 +546,6 @@
   "transcribedOnDeviceHint": "Made automatically on the device. It may contain mistakes.",
   "voiceShortening": "Checking for long pauses…",
   "voicePausesRemoved": "Pauses removed",
-  "voicePausesRemovedHint": "Long silences were shortened on the sender's device before sending."
+  "voicePausesRemovedHint": "Long silences were shortened on the sender's device before sending.",
+  "unreadMessages": "{count, plural, one {# new message} other {# new messages}}"
 }

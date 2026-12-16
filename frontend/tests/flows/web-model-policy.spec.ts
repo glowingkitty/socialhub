@@ -12,7 +12,8 @@ test("web chat plays recorded voice without requesting the native speech model",
   await preview(page, "pages/ChatsPage", "unreadPlayback");
   const chat = page.locator('[data-message-id="voice-boundary"]');
   await expect(chat).toContainText("That’s everything for the workshop.");
-  await chat.getByRole("button", { name: "Read aloud", exact: true }).click();
+  await chat.locator(".bubble").click({ button: "right" });
+  await page.getByRole("button", { name: "Speak message", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Read aloud", exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("iPhone, iPad and Mac");

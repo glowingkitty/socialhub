@@ -39,6 +39,9 @@ import CallCard from "#lib/components/CallCard";
 import { useChatPresentation } from "./chat-window-presentation";
 import { messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries";
 
+import ReadAloudApp from "#lib/components/ReadAloudApp";
+import SpeakNewMessages from "#lib/components/SpeakNewMessages";
+import { canSpeakMessage, speakChatMessages, useAnyChatSpeech } from "#lib/chat-speech";
 import { callInChat, callRunningIn, calls, joinCall, joinableCall, startCall } from "#lib/calls/state";
 import { callLockedReason } from "#lib/calls/met";
 import JoinCallButton from "#lib/components/JoinCallButton";
@@ -677,10 +680,23 @@ export default function ChatsPage({
 
   const chatId = selected?.id;
   const openingChat = useRef<string | undefined>(undefined);
-  const [unread, setUnread] = useState<{ chatId: string; first: string }>();
+  const [unread, setUnread] = useState<{ chatId: string; first: string; through: string; count: number }>();
   const firstUnread = unread?.chatId === chatId ? unread?.first : undefined;
+  const [unreadSpoken, setUnreadSpoken] = useState<typeof unread>();
+  const [speechUnavailable, setSpeechUnavailable] = useState(false);
+  const speech = useAnyChatSpeech();
   const playback = useVoicePlayback();
-  const playingMessage = playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
+  const playingMessage = speech?.chatId === chatId ? speech?.message.id
+    : playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
+
+  function speak(chat: Conversation, first: Message, through?: string) {
+    const page = !chat.request && remoteChats?.page;
+    const start = chat.messages.findIndex(({ id }) => id === first.id);
+    // For a paged chat, the displayed window can have gaps. Follow the journal from this row.
+    const rows = page || start < 0 ? [first] : chat.messages.slice(start);
+    speakChatMessages(chat, rows, () => setSpeechUnavailable(true),
+      page ? (after) => page(chat.id, { after, limit: 40 }) : undefined, through);
+  }
 
   async function captureUnread(chat: Conversation) {
     if (openingChat.current === chat.id) return;
@@ -698,7 +714,9 @@ export default function ChatsPage({
       if (openingChat.current !== chat.id) return;
       if (match) first = match[0];
     }
-    setUnread(first ? { chatId: chat.id, first: first.id } : undefined);
+    const last = incoming.at(-1);
+    const count = chat.unread || (cursor === undefined ? 0 : incoming.filter((row) => (row.sequence ?? 0) > cursor).length);
+    setUnread(first && last ? { chatId: chat.id, first: first.id, through: last.id, count } : undefined);
     if (chat.unread) {
       chat.unread = 0;
       if (!window.location.pathname.startsWith("/dev/preview/")) saveDemo();
@@ -1654,7 +1672,14 @@ export default function ChatsPage({
                     </p>
                   ) : (
                     <Fragment key={message.id}>
-                    {firstUnread === message.id && <div className="chat-unread-divider">{t("chats.actionUnread")}</div>}
+                    {firstUnread === message.id && unread && <>
+                      <div className="chat-unread-divider">{unread.count > 0
+                        ? t("chats.unreadMessages", { count: unread.count }) : t("chats.actionUnread")}</div>
+                      {!selected.request && unreadSpoken !== unread && <SpeakNewMessages onSpeak={() => {
+                        setUnreadSpoken(unread);
+                        speak(selected, message, unread.through);
+                      }} />}
+                    </>}
                     <ChatMessageActions message={message} playing={playingMessage === message.id} checked={state.checked ? state.checked.some(row => row.id === message.id) : undefined}
                       selectingText={state.textSelection === message.id}
                       summaryPart={messageSummaryPart(selected.id, message)}
@@ -1664,6 +1689,7 @@ export default function ChatsPage({
                       onSelect={() => toggleSelected(message)}
                       onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]")?.focus(); }}
                       onCopy={() => void copyMessages([message])}
+                      onSpeak={!selected.request && canSpeakMessage(message) ? () => speak(selected, message) : undefined}
                       onPin={() => messageAction({ kind: "pin", message: message.id, pinned: !message.pinnedAt })}
                       onReact={(emoji) => messageAction({ kind: "react", message: message.id, emoji, active: !message.reactions?.some((reaction) => reaction.emoji === emoji && reaction.mine) })}
                       onDialog={(kind, emoji) => (state.messageDialog = { kind, messages: [message], emoji })}>
@@ -2074,6 +2100,7 @@ export default function ChatsPage({
             }
           }} />
       ) : null}
+      {speechUnavailable && <ReadAloudApp onClose={() => setSpeechUnavailable(false)} />}
       {selected && state.groupInvite && isGroup(selected) ? (
         <GroupInviteDialog groupName={selected.title} members={selected.personIds.length + 1} onNotice={notify}
           onClose={() => { state.groupInvite = false; }}

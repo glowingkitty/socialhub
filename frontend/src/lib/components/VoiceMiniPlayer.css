@@ -77,3 +77,5 @@
 }
 /* Buttons and controls that float above the tab bar make room for it. */
 html[data-voice-mini] { --mini-player-space: 60px; }
+
+.voice-mini-button[data-component]:disabled { opacity: 0.4; cursor: default; }
