@@ -24,11 +24,17 @@ public enum ConnectAccountsCard {
     @MainActor
     public static func loadDismissed(session: LiveSession) async -> Bool? {
         guard let account = session.status?.accountId else { return nil }
-        if UserDefaults.standard.bool(forKey: storageKey(account)) { return true }
-        guard let preferences = try? await session.loadPreferences(), case .object(let settings) = preferences else { return nil }
-        let dismissed = settings[preferenceKey] == .bool(true)
-        if dismissed { UserDefaults.standard.set(true, forKey: storageKey(account)) }
-        return dismissed
+        let here = UserDefaults.standard.bool(forKey: storageKey(account))
+        guard let preferences = try? await session.loadPreferences(), case .object(let settings) = preferences else {
+            return here ? true : nil
+        }
+        if settings[preferenceKey] == .bool(true) {
+            UserDefaults.standard.set(true, forKey: storageKey(account))
+            return true
+        }
+        // Closed here but never saved for the account (offline): save it now.
+        if here { await dismiss(session: session) }
+        return here
     }
 
     @MainActor

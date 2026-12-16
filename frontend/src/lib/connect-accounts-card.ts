@@ -29,11 +29,17 @@ export async function loadConnectCard(account: string) {
     connectCard.account = account;
     connectCard.dismissed = cached(account) ? true : null;
   }
-  if (connectCard.dismissed) return;
   const settings = await backend().preferences?.get().catch(() => null);
-  if (!settings || connectCard.account !== account || connectCard.dismissed) return;
-  connectCard.dismissed = settings[CONNECT_CARD_PREFERENCE] === true;
-  if (connectCard.dismissed) remember(account);
+  if (!settings || connectCard.account !== account) return;
+  if (settings[CONNECT_CARD_PREFERENCE] === true) {
+    connectCard.dismissed = true;
+    remember(account);
+  } else if (connectCard.dismissed || cached(account)) {
+    // Closed here but never saved for the account (offline): save it now.
+    await dismissConnectCard(account);
+  } else {
+    connectCard.dismissed = false;
+  }
 }
 
 /** Close, or Buffer got connected: hidden for good on every device of the account. */

@@ -9,7 +9,9 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 9] = [
+    // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
+    "buffer_connect_card_dismissed",
     "hide_ai_media",
     "blocked_people",
     "post_composer_audience",
@@ -112,5 +114,18 @@ impl<T: Transport> Client<T> {
             }
         }
         Err(last.unwrap_or_else(|| anyhow::anyhow!("409: preferences_conflict")))
+    }
+}
+
+#[cfg(test)]
+mod connect_card_tests {
+    use super::*;
+
+    #[test]
+    fn the_connect_card_choice_is_an_allowed_boolean() {
+        let key = "buffer_connect_card_dismissed";
+        assert!(KEYS.contains(&key));
+        assert!(valid(key, &json!(true)));
+        assert!(!valid(key, &json!("yes")));
     }
 }
