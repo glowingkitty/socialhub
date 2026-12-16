@@ -43,10 +43,9 @@ struct ItemComposerCard<Content: View>: View {
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
         .onAppear {
-            model.sectionModalOpen = true
             withAnimation(reduced ? nil : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.14)) { shown = true }
         }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
     }
 
     private var fields: some View {

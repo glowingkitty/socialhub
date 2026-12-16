@@ -149,16 +149,26 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
   }
 
   return (
-    <BottomSheet aria-labelledby="new-group-title" onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog">
-      <div className="ng-heading" data-component="NewGroupDialog">
-        {step === "people" ? (
-          <button type="button" className="ng-back" aria-label={t("groups.a11yBackToName")} onClick={() => setStep("details")} disabled={!!busy} data-component="NewGroupDialog">‹</button>
-        ) : null}
-        <h2 id="new-group-title" data-component="NewGroupDialog">{step === "details" ? t("groups.newGroup") : t("groups.invitePeople")}</h2>
-        <button type="button" className="ng-close" aria-label={t("groups.a11yCloseNewGroup")} onClick={onClose} data-component="NewGroupDialog">×</button>
-      </div>
+    <BottomSheet heading={step === "details" ? t("groups.newGroup") : t("groups.invitePeople")}
+      closeLabel={t("groups.a11yCloseNewGroup")} backLabel={t("groups.a11yBackToName")} backDisabled={!!busy}
+      onBack={step === "people" ? () => setStep("details") : undefined}
+      onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog"
+      footer={<div className="ng-actions" data-component="NewGroupDialog">
+        {step === "details" ? (
+          <button type="submit" form="ng-details-form" className="button primary" data-incomplete={!name.trim() || undefined} data-component="NewGroupDialog">{t("common.next")}</button>
+        ) : (
+          <>
+            <button type="button" className="button outline" disabled={!!busy} onClick={() => void create([])} data-component="NewGroupDialog">
+              {t("groups.skip")}
+            </button>
+            <button type="button" className="button primary" disabled={!!busy} onClick={() => void create(selected)} data-component="NewGroupDialog">
+              {busy === "create" ? t("groups.creating") : t("groups.createGroup")}
+            </button>
+          </>
+        )}
+      </div>}>
       {step === "details" ? (
-        <form className="ng-details" onSubmit={next} noValidate data-component="NewGroupDialog">
+        <form id="ng-details-form" className="ng-details" onSubmit={next} noValidate data-component="NewGroupDialog">
           <label data-component="NewGroupDialog">
             {t("groups.nameLabel")}
             <input value={name} maxLength={GROUP_NAME_MAX} required autoFocus placeholder={t("groups.namePlaceholder")} aria-invalid={nameMissing && !name.trim()}
@@ -183,9 +193,6 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
             {t("groups.nameNote")}
           </p>
           {error ? <p className="error" role="alert" data-component="NewGroupDialog">{error}</p> : null}
-          <div className="ng-actions" data-component="NewGroupDialog">
-            <button type="submit" className="button primary" data-incomplete={!name.trim() || undefined} data-component="NewGroupDialog">{t("common.next")}</button>
-          </div>
         </form>
       ) : (
         <div className="ng-invite" data-component="NewGroupDialog">
@@ -194,14 +201,6 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
           </p>
           <GroupMemberPicker people={shown} recent={recent} selected={selected} onToggle={toggle} search={search} onSearch={setSearch} />
           {error ? <p className="error" role="alert" data-component="NewGroupDialog">{error}</p> : null}
-          <div className="ng-actions" data-component="NewGroupDialog">
-            <button type="button" className="button outline" disabled={!!busy} onClick={() => void create([])} data-component="NewGroupDialog">
-              {t("groups.skip")}
-            </button>
-            <button type="button" className="button primary" disabled={!!busy} onClick={() => void create(selected)} data-component="NewGroupDialog">
-              {busy === "create" ? t("groups.creating") : t("groups.createGroup")}
-            </button>
-          </div>
         </div>
       )}
       {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label={t("groups.cropPhoto")}

@@ -85,14 +85,14 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // "Invite people" at the top of the chat: the link with its QR code; approval is the default.
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
     const view = page.getByRole('dialog', { name: 'Invite people' });
-    const who = view.getByRole('radiogroup', { name: 'Who can join' });
+    const who = view.getByRole('combobox', { name: 'Who can join' });
     const urlText = view.getByTestId('group-invite-url');
-    await expect(urlText).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/, { timeout: 30_000 });
+    await expect(urlText).toHaveAttribute('data-url', /\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/, { timeout: 30_000 });
     await expect(view.getByRole('img', { name: `QR code to join ${NAME}` })).toBeVisible();
     // Links default to 30 days (d96a98a1, owner 6 Dec 2026).
     await expect(view.getByText(/Expires in (29|30) days/)).toBeVisible();
-    await expect(who.getByRole('radio', { name: 'Approve each person who joins' })).toHaveAttribute('aria-checked', 'true');
-    const link = new URL((await urlText.textContent())!);
+    await expect(who).toHaveValue('1');
+    const link = new URL((await urlText.getAttribute('data-url'))!);
     const secret = new URLSearchParams(link.hash.slice(1)).get('k')!;
     await page.screenshot({ path: info.outputPath('invite-link.png'), scale: 'css' });
     await view.getByRole('button', { name: 'Close invite people' }).click();
@@ -133,8 +133,8 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // "Anyone with the link can join": Carol (an account, connected to nobody here) just taps
     // Join, and a member's device adds her without a request.
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
-    await who.getByRole('radio', { name: 'Anyone with the link can join' }).click();
-    await expect(who.getByRole('radio', { name: 'Anyone with the link can join' })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
+    await who.selectOption({ label: 'Anyone with the link can join' });
+    await expect(who).toHaveValue('0', { timeout: 30_000 });
     await view.getByRole('button', { name: 'Close invite people' }).click();
     await carolPage.goto(link.pathname + link.hash);
     const carolSheet = carolPage.getByRole('dialog', { name: NAME });

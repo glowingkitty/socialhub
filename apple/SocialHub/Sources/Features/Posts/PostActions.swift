@@ -822,8 +822,7 @@ struct PostDialogCard<Content: View, Actions: View>: View {
             close()
             return .handled
         }
-        .onAppear { model.sectionModalOpen = true }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
     }
 }
 

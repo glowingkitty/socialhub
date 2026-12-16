@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import Modal from "#lib/Modal";
+import BottomSheet from "./BottomSheet";
 import { friendlyError } from "#lib/backend/errors";
 import { GROUP_MEMBER_MAX } from "#lib/group-chats";
 import { DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, MAX_JOIN_CHOICES, expiryText, groupInviteUrl, type GroupInviteLink } from "#lib/group-invite";
@@ -29,34 +29,51 @@ interface Props {
   members?: number;
 }
 
-/** "Invite people" from the top of a group chat: the same link view in its own dialog. */
+/** "Invite people" from the top of a group chat: the same link view in its own bottom sheet. */
 export function GroupInviteDialog({ onClose, ...props }: Props & { onClose: () => void }) {
   useLanguage();
   return (
-    <Modal aria-labelledby="group-invite-title" onClose={onClose} className="new-group-dialog group-invite-dialog" data-component="GroupInviteLink">
-      <div className="ng-heading" data-component="GroupInviteLink">
-        <h2 id="group-invite-title" data-component="GroupInviteLink">{t("groups.invitePeople")}</h2>
-        <button type="button" className="ng-close" aria-label={t("groups.a11yCloseInvite")} onClick={onClose} data-component="GroupInviteLink">×</button>
-      </div>
+    <BottomSheet heading={t("groups.invitePeople")} closeLabel={t("groups.a11yCloseInvite")} onClose={onClose}
+      className="new-group-dialog group-invite-dialog" data-component="GroupInviteLink">
       <GroupInviteLink {...props} />
-    </Modal>
+    </BottomSheet>
   );
 }
 
-/** A row of chips, one chosen (Apple: the same chips in `GroupInviteLinkView.swift`). */
-function Choices({ title, items, selected, disabled, pick }: {
-  title: string; items: readonly (readonly [number, string])[]; selected: number; disabled: boolean; pick: (value: number) => void;
+const ICONS = {
+  share: "M12 3v12M7 8l5-5 5 5M5 13v6h14v-6",
+  link: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",
+  check: "M5 13l4 4L19 7",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
+  people: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5.5a3 3 0 0 1 0 5.5M17 14c2.5.5 4 2.5 4 6",
+  shield: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  reset: "M20 12a8 8 0 1 1-3-6.2M20 3v5h-5",
+  off: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6",
+} as const;
+
+function Glyph({ name }: { name: keyof typeof ICONS }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" data-component="GroupInviteLink">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+/** One setting of the grouped list: icon, title and a select (Apple: a menu row). */
+function Choices({ icon, title, items, selected, disabled, pick }: {
+  icon: keyof typeof ICONS; title: string; items: readonly (readonly [number, string])[]; selected: number; disabled: boolean; pick: (value: number) => void;
 }) {
   return (
-    <div className="gl-choice" data-component="GroupInviteLink">
-      <span className="gl-choice-title" data-component="GroupInviteLink">{title}</span>
-      <div className="gl-chips" role="radiogroup" aria-label={title} data-component="GroupInviteLink">
-        {items.map(([value, label]) => (
-          <button key={value} type="button" role="radio" aria-checked={value === selected} disabled={disabled}
-            onClick={() => value !== selected && pick(value)} data-component="GroupInviteLink">{label}</button>
-        ))}
-      </div>
-    </div>
+    <label className="gl-row" data-component="GroupInviteLink">
+      <Glyph name={icon} />
+      <span data-component="GroupInviteLink">
+        <span className="gl-row-title" data-component="GroupInviteLink">{title}</span>
+        <select aria-label={title} value={selected} disabled={disabled} onChange={(event) => pick(Number(event.currentTarget.value))} data-component="GroupInviteLink">
+          {items.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </span>
+    </label>
   );
 }
 
@@ -76,6 +93,13 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice,
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<"" | "reset" | "revoke">("");
   const url = link ? groupInviteUrl(link) : "";
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   useEffect(() => {
     if (initial !== undefined) return;
@@ -112,6 +136,7 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice,
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
+      setCopied(true);
       onNotice?.(t("groups.linkCopied"));
     } catch {
       setError(t("groups.linkCopyError"));
@@ -142,28 +167,32 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice,
     <div className="gl" data-component="GroupInviteLink">
       <p className="gl-lead" data-component="GroupInviteLink">{t("groups.linkLead", { name: groupName })}</p>
       <div className="gl-qr" data-component="GroupInviteLink">
-        {qr ? <img src={qr} alt={t("groups.qrAlt", { name: groupName })} data-component="GroupInviteLink" /> : <span data-component="GroupInviteLink">{t("groups.qrPreparing")}</span>}
+        {qr ? <img src={qr} alt={t("groups.qrAlt", { name: groupName })} data-testid="group-invite-url" data-url={url} data-component="GroupInviteLink" /> : <span data-component="GroupInviteLink">{t("groups.qrPreparing")}</span>}
       </div>
-      <p className="gl-url" data-testid="group-invite-url" data-component="GroupInviteLink">{url}</p>
       <div className="gl-actions" data-component="GroupInviteLink">
         <button type="button" className="button primary" onClick={() => void share()} data-component="GroupInviteLink">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6h14v-6" /></svg>
+          <Glyph name="share" />
           {t("groups.shareLink")}
         </button>
-        <button type="button" className="button outline" onClick={() => void copy()} data-component="GroupInviteLink">{t("groups.copyLink")}</button>
+        <button type="button" className="button outline" onClick={() => void copy()} data-component="GroupInviteLink">
+          <Glyph name={copied ? "check" : "link"} />
+          {copied ? t("groups.linkCopied") : t("groups.copyLink")}
+        </button>
       </div>
       {members !== undefined && members >= GROUP_MEMBER_MAX ? (
         <p className="gl-full" role="status" data-component="GroupInviteLink">{t("groups.fullLinkWaits", { count: members, max: GROUP_MEMBER_MAX })}</p>
       ) : null}
       <p className="gl-meta" data-component="GroupInviteLink">
-        {link.active ? expiryText(link.expiresAt) : t("groups.linkStopped")} · {link.maxJoins ? t("groups.joinedCountOf", { count: link.joins, max: link.maxJoins }) : t("groups.joinedCount", { count: link.joins })}
+        <span data-component="GroupInviteLink"><Glyph name="calendar" />{link.active ? expiryText(link.expiresAt) : t("groups.linkStopped")}</span>
+        <span data-component="GroupInviteLink"><Glyph name="people" />{link.maxJoins ? t("groups.joinedCountOf", { count: link.joins, max: link.maxJoins }) : t("groups.joinedCount", { count: link.joins })}</span>
       </p>
       <div className="gl-settings" data-component="GroupInviteLink">
-        <Choices title={t("groups.linkWorksFor")} items={EXPIRY_CHOICES.map((c) => [c.days, t(c.labelKey)] as const)} selected={expiryChoice(link)} disabled={!!busy}
-          pick={(days) => void run("expiry", () => actions.update({ expiresInDays: days }), t("groups.settingError"))} />
-        <Choices title={t("groups.whoCanJoin")} items={[[1, t("groups.approveEach")], [0, t("groups.anyoneCanJoin")]] as const} selected={link.approval ? 1 : 0} disabled={!!busy}
+        <h3 data-component="GroupInviteLink">{t("groups.linkSettings")}</h3>
+        <Choices icon="shield" title={t("groups.whoCanJoin")} items={[[1, t("groups.approveEach")], [0, t("groups.anyoneCanJoin")]] as const} selected={link.approval ? 1 : 0} disabled={!!busy}
           pick={(value) => void run("approval", () => actions.update({ approval: value === 1 }), t("groups.settingError"))} />
-        <Choices title={t("groups.peopleWhoCanJoin")} items={MAX_JOIN_CHOICES.map((n) => [n, n ? t("groups.upTo", { count: n }) : t("groups.noLimit")] as const)} selected={link.maxJoins ?? 0} disabled={!!busy}
+        <Choices icon="clock" title={t("groups.linkExpires")} items={EXPIRY_CHOICES.map((c) => [c.days, t(c.labelKey)] as const)} selected={expiryChoice(link)} disabled={!!busy}
+          pick={(days) => void run("expiry", () => actions.update({ expiresInDays: days }), t("groups.settingError"))} />
+        <Choices icon="people" title={t("groups.maxPeople")} items={MAX_JOIN_CHOICES.map((n) => [n, n ? t("groups.upTo", { count: n }) : t("groups.noLimit")] as const)} selected={link.maxJoins ?? 0} disabled={!!busy}
           pick={(most) => void run("max", () => actions.update({ maxJoins: most }), t("groups.settingError"))} />
       </div>
       {error ? <p className="error" role="alert" data-component="GroupInviteLink">{error}</p> : null}
@@ -180,9 +209,10 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice,
           </div>
         </div>
       ) : (
-        <div className="gl-actions" data-component="GroupInviteLink">
-          <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm("reset")} data-component="GroupInviteLink">{t("groups.resetLink")}</button>
-          <button type="button" className="button outline danger-text" disabled={!!busy} onClick={() => setConfirm("revoke")} data-component="GroupInviteLink">{t("groups.turnOffLink")}</button>
+        <div className="gl-settings" data-component="GroupInviteLink">
+          <h3 data-component="GroupInviteLink">{t("groups.manageLink")}</h3>
+          <button type="button" className="gl-row" disabled={!!busy} onClick={() => setConfirm("reset")} data-component="GroupInviteLink"><Glyph name="reset" />{t("groups.resetLink")}</button>
+          <button type="button" className="gl-row danger-text" disabled={!!busy} onClick={() => setConfirm("revoke")} data-component="GroupInviteLink"><Glyph name="off" />{t("groups.turnOffLink")}</button>
         </div>
       )}
       <p className="gl-privacy" data-component="GroupInviteLink">

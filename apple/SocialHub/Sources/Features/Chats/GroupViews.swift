@@ -39,17 +39,12 @@ struct GroupDialog<Content: View>: View {
     let close: () -> Void
     let identifier: String
     var closeLabel = L10n.Groups.a11yCloseInfo
-    var bottomSheet = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if bottomSheet {
-            BottomSheet(maxWidth: 448, close: close) { card }
-        } else {
-            ZStack {
-                OverlayBackdrop(tint: theme.scrim, close: close)
-                card.padding(.horizontal, 16).padding(.vertical, 60)
-            }
+        ZStack {
+            OverlayBackdrop(tint: theme.scrim, close: close)
+            card.padding(.horizontal, 16).padding(.vertical, 60)
         }
     }
 
@@ -226,16 +221,17 @@ struct NewGroupView: View {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        GroupDialog(title: step == 0 ? L10n.Groups.newGroup : L10n.Groups.invitePeople, back: backAction, backLabel: L10n.Groups.a11yBackToName,
-                    close: close, identifier: "new-group", closeLabel: "Close new group", bottomSheet: true) {
+        BottomSheet(maxWidth: 448, title: step == 0 ? L10n.Groups.newGroup : L10n.Groups.invitePeople,
+                    closeIdentifier: "new-group-close", closeLabel: L10n.Groups.a11yCloseNewGroup,
+                    back: backAction, backLabel: L10n.Groups.a11yBackToName, backIdentifier: "new-group-back",
+                    identifier: "new-group", scrolls: step == 0, footer: AnyView(actions), close: close) {
             if step == 0 { details } else { invite }
         }
         .onAppear {
-            model.sectionModalOpen = true
             step = initialStep
             if name.isEmpty { name = initialName }
         }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
         .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: L10n.Groups.cropPhoto) { cropped in
             photo = try await ProfileImageProcessing.prepare(cropped)
             error = ""
@@ -294,13 +290,6 @@ struct NewGroupView: View {
             }
             Text(GroupChats.detailsNote).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
             errorLine
-            HStack {
-                Spacer()
-                Button(action: next) { GroupButtonLabel(title: L10n.Common.next, primary: true) }
-                    .buttonStyle(.pressable)
-                    .opacity(trimmed.isEmpty ? 0.6 : 1)
-                    .accessibilityIdentifier("new-group-next")
-            }
         }
     }
 
@@ -311,8 +300,17 @@ struct NewGroupView: View {
             GroupMemberPicker(people: model.groupCandidates(), selected: $selected, search: $search,
                               recent: model.recentGroupCandidates())
             errorLine
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if step == 0 {
+            Button(action: next) { GroupButtonLabel(title: L10n.Common.next, primary: true) }
+                .buttonStyle(.pressable)
+                .opacity(trimmed.isEmpty ? 0.6 : 1)
+                .accessibilityIdentifier("new-group-next")
+        } else {
             HStack(spacing: 8) {
-                Spacer()
                 Button { create([]) } label: { GroupButtonLabel(title: L10n.Groups.skip) }
                     .buttonStyle(.pressable)
                     .disabled(busy)
@@ -322,7 +320,6 @@ struct NewGroupView: View {
                     .disabled(busy)
                     .accessibilityIdentifier("new-group-create")
             }
-            .padding(.top, 4)
         }
     }
 
@@ -386,20 +383,29 @@ struct GroupInfoView: View {
     private var chat: Conversation? { model.conversation(conversationId) }
 
     var body: some View {
-        GroupDialog(title: title, back: backAction, close: close, identifier: "group-info") {
-            if let chat {
-                switch view {
-                case "add": add(chat)
-                case "leave": leave(chat)
-                case "mute": mute(chat)
-                case "link": GroupInviteLinkView(conversationId: chat.id, groupName: chat.title, members: chat.personIds.count + 1,
-                                                 initial: initialLink)
-                default: info(chat)
+        Group {
+            if view == "link", let chat {
+                BottomSheet(maxWidth: 520, title: title, closeIdentifier: "group-info-close", closeLabel: L10n.Groups.a11yCloseInfo,
+                            back: backAction, backLabel: L10n.Groups.a11yBackToInfo, backIdentifier: "group-info-back",
+                            identifier: "group-info", scrolls: false, close: close) {
+                    GroupInviteLinkView(conversationId: chat.id, groupName: chat.title, members: chat.personIds.count + 1,
+                                        initial: initialLink)
+                }
+            } else {
+                GroupDialog(title: title, back: backAction, close: close, identifier: "group-info") {
+                    if let chat {
+                        switch view {
+                        case "add": add(chat)
+                        case "leave": leave(chat)
+                        case "mute": mute(chat)
+                        default: info(chat)
+                        }
+                    }
                 }
             }
         }
-        .onAppear { model.sectionModalOpen = true; view = initialView }
-        .onDisappear { model.sectionModalOpen = false }
+        .onAppear { view = initialView }
+        .holdsSectionModal()
         .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: L10n.Groups.cropPhoto) { cropped in
             guard let chat else { return }
             let prepared = try await ProfileImageProcessing.prepare(cropped)

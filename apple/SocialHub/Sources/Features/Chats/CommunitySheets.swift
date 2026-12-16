@@ -264,8 +264,7 @@ struct CommunityDetailView: View {
             if canJoin { joinForm }
             if member { memberActions }
         }
-        .onAppear { model.sectionModalOpen = true }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
         .task(id: id) {
             do {
                 try await refresh()

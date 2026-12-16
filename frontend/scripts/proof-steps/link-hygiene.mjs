@@ -30,12 +30,12 @@ export default async function steps(page, { caption, checkpoint }) {
   await log.getByRole("button", { name: /Invite people/ }).click();
   const view = page.getByRole("dialog", { name: "Invite people" });
   await view.getByTestId("group-invite-url").waitFor();
-  const expiry = view.getByRole("radiogroup", { name: "Link works for" });
+  const expiry = view.getByRole("combobox", { name: "Link expires" });
   await expiry.scrollIntoViewIfNeeded();
   await pause(page, 2400);
   await checkpoint?.("group-link-30-days");
   caption("“Never” is still a choice");
-  await expiry.getByRole("radio", { name: "Never" }).click();
+  await expiry.selectOption({ label: "Never" });
   await pause(page, 1800);
   await checkpoint?.("group-link-never");
 }

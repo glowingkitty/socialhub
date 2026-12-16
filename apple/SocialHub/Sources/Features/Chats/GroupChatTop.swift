@@ -15,8 +15,6 @@ struct GroupChatTop: View {
     let conversation: Conversation
     /// Screenshot and UI-test state: open "Invite people" at once.
     var inviteOpen = false
-
-    @State private var inviting = false
     @State private var busy = ""
     @State private var error = ""
 
@@ -25,7 +23,7 @@ struct GroupChatTop: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Button { inviting = true } label: { entry }
+            Button { model.groupInviteSheet = conversation.id } label: { entry }
                 .buttonStyle(.pressable)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(L10n.Groups.invitePeople)
@@ -44,15 +42,7 @@ struct GroupChatTop: View {
                 Text(error).font(.lexend(13.6)).foregroundStyle(theme.accent).accessibilityIdentifier("group-join-request-error")
             }
         }
-        .onAppear { if inviteOpen { inviting = true } }
-        .sheet(isPresented: $inviting) {
-            GroupInviteSheet(conversationId: conversation.id, groupName: conversation.title, members: members,
-                             close: { inviting = false })
-                .environment(model)
-                .environment(\.theme, theme)
-                .presentationBackground(theme.page)
-                .preferredColorScheme(theme.isDark ? .dark : .light)
-        }
+        .onAppear { if inviteOpen { model.groupInviteSheet = conversation.id } }
     }
 
     private var entry: some View {
@@ -134,33 +124,16 @@ struct GroupChatTop: View {
 /// "Invite people" from the top of a group chat: the invite link view (copy, share sheet, QR code,
 /// who can join, reset, turn off) under its own title (web `GroupInviteDialog`).
 struct GroupInviteSheet: View {
-    @Environment(\.theme) private var theme
     let conversationId: String
     let groupName: String
     let members: Int
     let close: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(L10n.Groups.invitePeople).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Button(action: close) {
-                    Text("×").font(.lexend(24)).foregroundStyle(theme.ink)
-                        .frame(width: 36, height: 36).background(Circle().fill(theme.surfaceSoft))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(L10n.Groups.a11yCloseInvite)
-                .accessibilityIdentifier("group-invite-close")
-            }
-            .padding(.bottom, 16)
+        BottomSheet(maxWidth: 520, title: L10n.Groups.invitePeople, closeIdentifier: "group-invite-close",
+                    closeLabel: L10n.Groups.a11yCloseInvite, identifier: "group-invite", scrolls: false, close: close) {
             GroupInviteLinkView(conversationId: conversationId, groupName: groupName, members: members)
         }
-        .padding(20)
-        .frame(maxWidth: 520, maxHeight: .infinity, alignment: .top)
-        .frame(maxWidth: .infinity)
-        .background(theme.page.ignoresSafeArea())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("group-invite")
+        .holdsSectionModal()
     }
 }

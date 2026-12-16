@@ -394,8 +394,7 @@ struct PostsScreen: View {
             .accessibilityLabel(L10n.A11y.createPost)
             .accessibilityIdentifier("post-create-sheet")
         }
-        .onAppear { model.sectionModalOpen = true }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
     }
 
     private func closeCreatePostSheet() {

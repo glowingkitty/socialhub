@@ -4463,6 +4463,8 @@ extension L10n {
         public static var linkCopyError: String { L10n.string("groups.linkCopyError", "Couldn’t copy. Select the link and copy it.") }
         /// The link couldn’t be made. Try again.
         public static var linkCreateError: String { L10n.string("groups.linkCreateError", "The link couldn’t be made. Try again.") }
+        /// Link expires
+        public static var linkExpires: String { L10n.string("groups.linkExpires", "Link expires") }
         /// Anyone with this link can ask to join “{name}”, also without an account. They see messages from when they join.
         public static func linkLead(name: String) -> String { L10n.format("groups.linkLead", "Anyone with this link can ask to join “%1$@”, also without an account. They see messages from when they join.", [L10n.Arg.string(name)]) }
         /// The invite link couldn’t be loaded. Try again.
@@ -4477,12 +4479,18 @@ extension L10n {
         public static var linkPreparing: String { L10n.string("groups.linkPreparing", "Preparing the invite link…") }
         /// The link’s key stays in the link and on members’ devices, so the server can’t read the group’s name or let anyone in by itself. A member’s device checks each person who joins and adds them. Guests can send text and stickers and join calls; photos, videos, voice messages and files need a free account.
         public static var linkPrivacy: String { L10n.string("groups.linkPrivacy", "The link’s key stays in the link and on members’ devices, so the server can’t read the group’s name or let anyone in by itself. A member’s device checks each person who joins and adds them. Guests can send text and stickers and join calls; photos, videos, voice messages and files need a free account.") }
+        /// Link settings
+        public static var linkSettings: String { L10n.string("groups.linkSettings", "Link settings") }
         /// This link has stopped working
         public static var linkStopped: String { L10n.string("groups.linkStopped", "This link has stopped working") }
         /// Link works for
         public static var linkWorksFor: String { L10n.string("groups.linkWorksFor", "Link works for") }
         /// Make admin
         public static var makeAdmin: String { L10n.string("groups.makeAdmin", "Make admin") }
+        /// Manage link
+        public static var manageLink: String { L10n.string("groups.manageLink", "Manage link") }
+        /// Max people
+        public static var maxPeople: String { L10n.string("groups.maxPeople", "Max people") }
         /// {count, plural, one {# member} other {# members}}
         public static func memberCount(count: Int) -> String { L10n.plural("groups.memberCount", count: count, english: L10n.Forms(one: "%1$lld member", other: "%1$lld members"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# member · end-to-end encrypted} other {# members · end-to-end encrypted}}

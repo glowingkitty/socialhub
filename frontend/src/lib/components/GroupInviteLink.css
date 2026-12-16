@@ -39,16 +39,6 @@
   color: #555;
   font-size: 0.8rem;
 }
-.gl-url[data-component] {
-  max-width: 100%;
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  border-radius: 0.6rem;
-  background: var(--surface-soft);
-  font-size: 0.72rem;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
 .gl-actions[data-component] {
   display: flex;
   flex-wrap: wrap;
@@ -63,49 +53,65 @@
   padding: 8px 16px;
   font-size: 0.85rem;
 }
-.gl-actions[data-component] .danger-text {
-  color: #a52a2a;
+.gl-meta[data-component] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+}
+.gl-meta[data-component] > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 .gl-settings[data-component] {
   display: grid;
-  gap: 0.5rem;
   width: 100%;
   text-align: start;
 }
-.gl-choice[data-component] {
+.gl-settings[data-component] h3 {
+  margin: 0.5rem 0 0.4rem;
+  padding-bottom: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.gl-row[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.25rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+.gl-row[data-component]:last-child { border-bottom: 1px solid var(--line); }
+.gl-row[data-component] > svg { flex: none; }
+.gl-row[data-component] > span {
   display: grid;
-  gap: 0.25rem;
+  flex: 1;
   min-width: 0;
 }
-.gl-choice-title[data-component] {
-  font-size: 0.8rem;
+.gl-row-title[data-component] {
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
 }
-.gl-chips[data-component] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.gl-chips[data-component] button {
-  flex: none;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--page);
+.gl-row[data-component] select {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.85rem;
-  cursor: pointer;
+  font-size: 0.95rem;
 }
-.gl-chips[data-component] button[aria-checked="true"] {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--inverse, #fff);
-  font-weight: 600;
-}
-.gl-chips[data-component] button:disabled { cursor: default; opacity: 0.7; }
+button.gl-row[data-component].danger-text { color: #a52a2a; }
 .gl-confirm[data-component] {
   display: grid;
   gap: 0.5rem;

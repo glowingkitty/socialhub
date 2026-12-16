@@ -271,7 +271,7 @@ struct AppShell: View {
                                 }
                             }
                             .offset(y: hidden && !reduced ? -TopBar.height - proxy.safeAreaInsets.top : 0)
-                            .opacity(hidden ? 0 : 1)
+                            .opacity(hidden || model.sectionModalOpen ? 0 : 1)
                             .allowsHitTesting(!hidden)
                             .accessibilityHidden(hidden || addContactOpen)
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
@@ -290,6 +290,8 @@ struct AppShell: View {
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen || hideNavForKeyboard)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
+                        // Dialogs and sheets hide the tab bar and floating buttons.
+                        .opacity(model.sectionModalOpen ? 0 : 1)
                         // The bar stays at the bottom when the keyboard opens (screens that type,
                         // like chats, place their own field above the keyboard).
                         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -359,6 +361,12 @@ struct AppShell: View {
                 }
             }
             .animation(Motion.small(reduced: reduced), value: model.peopleSetupField != nil)
+            .overlay {
+                if let id = model.groupInviteSheet, let chat = model.conversation(id) {
+                    GroupInviteSheet(conversationId: id, groupName: chat.title, members: chat.personIds.count + 1,
+                                     close: { model.groupInviteSheet = nil })
+                }
+            }
             .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
             .background(alignment: .topLeading) {
                 if let scope = model.searchScope, model.overlay == .none, !model.sectionModalOpen, model.chromeHolds.isEmpty {

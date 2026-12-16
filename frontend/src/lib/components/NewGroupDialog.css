@@ -1,5 +1,4 @@
 /* New group dialog and member picker (NewGroupDialog.tsx). */
-dialog.new-group-dialog,
 dialog.group-info-dialog {
   width: min(calc(100% - 2rem), 28rem);
   max-height: 86dvh;
@@ -11,7 +10,6 @@ dialog.group-info-dialog {
   padding: 1.25rem 1.25rem 1.5rem;
   box-shadow: var(--shadow);
 }
-dialog.new-group-dialog::backdrop,
 dialog.group-info-dialog::backdrop {
   background: color-mix(in srgb, var(--ink) 35%, transparent);
   backdrop-filter: blur(4px);
@@ -110,11 +108,6 @@ dialog.group-info-dialog::backdrop {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 1.25rem;
-  position: sticky;
-  bottom: -1.5rem;
-  padding: 0.75rem 0 0;
-  background: var(--page);
 }
 .ng-details[data-component] {
   display: grid;
@@ -149,3 +142,9 @@ dialog.group-info-dialog::backdrop {
 }
 
 .new-group-dialog.bottom-sheet { --bottom-sheet-width: 28rem; }
+.group-invite-dialog.bottom-sheet .bottom-sheet-content { display: block; }
+/* "Invite people": the search stays put and only the list scrolls, above the pinned actions. */
+.new-group-dialog .bottom-sheet-content { display: flex; flex-direction: column; min-height: 0; }
+.new-group-dialog .ng-invite,
+.new-group-dialog .group-picker { display: flex; flex-direction: column; min-height: 0; }
+.new-group-dialog .group-people { min-height: 4rem; overflow: auto; align-content: start; }

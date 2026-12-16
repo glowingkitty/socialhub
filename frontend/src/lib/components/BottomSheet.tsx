@@ -10,9 +10,14 @@ type Props = Omit<ComponentProps<typeof Modal>, "animateOpening" | "onClose"> & 
   dragToDismiss?: boolean;
   closeDisabled?: boolean;
   footer?: ReactNode;
+  /** Multi-step sheets: a back button before the heading. */
+  onBack?: () => void;
+  backLabel?: string;
+  backDisabled?: boolean;
+  closeLabel?: string;
 };
 
-export default function BottomSheet({ className, heading, detents, dragToDismiss, closeDisabled, footer, children, onClose, onClick, ...props }: Props) {
+export default function BottomSheet({ className, heading, detents, dragToDismiss, closeDisabled, footer, onBack, backLabel, backDisabled, closeLabel, children, onClose, onClick, ...props }: Props) {
   const headingId = useId();
   const [large, setLarge] = useState(false);
   const drag = useRef<number | null>(null);
@@ -54,8 +59,11 @@ export default function BottomSheet({ className, heading, detents, dragToDismiss
           drag.current = null;
         }} onPointerCancel={() => { drag.current = null; }}
       />}
-      <h2 id={headingId}>{heading}</h2>
-      <button type="button" className="bottom-sheet-close" disabled={closeDisabled} aria-label={t("common.close")}
+      <div className="bottom-sheet-title">
+        {onBack && <button type="button" className="bottom-sheet-close" disabled={backDisabled} aria-label={backLabel} onClick={onBack}>‹</button>}
+        <h2 id={headingId}>{heading}</h2>
+      </div>
+      <button type="button" className="bottom-sheet-close" disabled={closeDisabled} aria-label={closeLabel ?? t("common.close")}
         onClick={onClose}>×</button>
     </header>}
     {heading ? <div className="bottom-sheet-content">{children}</div> : children}

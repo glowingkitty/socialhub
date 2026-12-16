@@ -39344,6 +39344,23 @@
         }
       }
     },
+    "groups.linkExpires": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link expires"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link läuft ab"
+          }
+        }
+      }
+    },
     "groups.linkLead": {
       "extractionState": "manual",
       "localizations": {
@@ -39463,6 +39480,23 @@
         }
       }
     },
+    "groups.linkSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link-Einstellungen"
+          }
+        }
+      }
+    },
     "groups.linkStopped": {
       "extractionState": "manual",
       "localizations": {
@@ -39510,6 +39544,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zum Admin machen"
+          }
+        }
+      }
+    },
+    "groups.manageLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link verwalten"
+          }
+        }
+      }
+    },
+    "groups.maxPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximale Personen"
           }
         }
       }

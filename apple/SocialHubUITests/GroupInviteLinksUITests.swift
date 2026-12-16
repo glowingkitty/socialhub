@@ -25,6 +25,13 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    private func choose(_ app: XCUIApplication, _ row: String, _ option: String) {
+        any(app, row).tap()
+        let item = app.buttons[option].firstMatch
+        waitFor(item)
+        item.tap()
+    }
+
     private func openLinkView(_ app: XCUIApplication) {
         waitFor(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Friday Makers")).firstMatch)
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Friday Makers")).firstMatch.tap()
@@ -32,32 +39,34 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
         app.buttons["group-info-open"].tap()
         waitFor(app.buttons["group-invite-link"])
         app.buttons["group-invite-link"].tap()
-        waitFor(any(app, "group-invite-url"))
+        waitFor(any(app, "group-link-qr"))
     }
 
     func testAdminMakesLimitsResetsAndTurnsOffTheLink() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats")
             openLinkView(app)
-            let url = any(app, "group-invite-url")
-            XCTAssertTrue(url.label.contains("/g/"), "the link names its token")
-            XCTAssertTrue(url.label.contains("#k="), "the key is in the fragment")
+            let url = any(app, "group-link-qr")
+            waitFor(url)
+            let link = { url.value as? String ?? "" }
+            XCTAssertTrue(link().contains("/g/"), "the link names its token")
+            XCTAssertTrue(link().contains("#k="), "the key is in the fragment")
             waitFor(any(app, "group-link-qr"))
             XCTAssertTrue(any(app, "group-link-meta").label.hasPrefix("Expires in"))
             snapshot(app, "\(device)-\(appearance)-group-invite-link")
             guard appearance == "light" else { app.terminate(); continue }
 
-            app.buttons["group-link-max-10"].tap()
-            waitFor(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "of 10")).firstMatch)
-            app.buttons["group-link-expiry-0"].tap()
-            waitFor(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Never expires")).firstMatch)
+            choose(app, "group-link-max", "Up to 10")
+            waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label ENDSWITH %@", "group-link-meta", "of 10")).firstMatch)
+            choose(app, "group-link-expiry", "Never")
+            waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "group-link-meta", "Never expires")).firstMatch)
 
-            let first = url.label
+            let first = link()
             app.buttons["group-link-reset"].tap()
             waitFor(app.buttons["group-link-reset-confirm"])
             app.buttons["group-link-reset-confirm"].tap()
             waitFor(app.buttons["group-link-reset"])
-            XCTAssertNotEqual(any(app, "group-invite-url").label, first, "Reset makes a new link")
+            XCTAssertNotEqual(link(), first, "Reset makes a new link")
 
             app.buttons["group-link-copy"].tap()
             waitFor(app.staticTexts["Invite link copied"])
@@ -161,7 +170,7 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
     func testApprovalByDefaultThenOpenJoining() {
         let app = launch(section: "chats")
         openLinkView(app)
-        XCTAssertTrue(app.buttons["group-link-approval-1"].isSelected, "Approve each person who joins is the default")
+        XCTAssertEqual(any(app, "group-link-approval").value as? String, "Approve each person who joins", "the default")
         app.buttons["group-info-close"].tap()
         // The demo sends one request a moment after the link is made.
         let accept = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-join-accept-")).firstMatch
@@ -174,10 +183,10 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
 
         // "Anyone with the link can join": the next person is added without a request.
         app.buttons["group-chat-invite"].tap()
-        waitFor(app.buttons["group-link-approval-0"])
-        app.buttons["group-link-approval-0"].tap()
+        waitFor(any(app, "group-link-approval"))
+        choose(app, "group-link-approval", "Anyone with the link can join")
         waitFor(app.buttons["group-link-reset"])
-        XCTAssertTrue(app.buttons["group-link-approval-0"].isSelected)
+        XCTAssertEqual(any(app, "group-link-approval").value as? String, "Anyone with the link can join")
         app.buttons["group-link-reset"].tap()
         app.buttons["group-link-reset-confirm"].tap()
         app.buttons["group-invite-close"].tap()

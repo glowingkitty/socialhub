@@ -47,6 +47,7 @@ struct GroupInviteLinkView: View {
     @State private var busy = ""
     @State private var error = ""
     @State private var confirm = ""
+    @State private var copied = false
 
     private var url: String { link.map { GroupInvites.url($0.invite, origin: origin) } ?? "" }
     private var origin: String { model.guest.isLive ? ShareLinks.liveOrigin : ShareLinks.demoOrigin }
@@ -58,7 +59,14 @@ struct GroupInviteLinkView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
                     .accessibilityIdentifier("group-link-loading")
             } else if let link {
-                ScrollView { content(link) }.scrollIndicators(.hidden)
+                ScrollViewReader { scroller in
+                    ScrollView { content(link) }
+                        .scrollIndicators(.hidden)
+                        // The confirmation is taller than the two rows it replaces: keep it on screen.
+                        .onChange(of: confirm) { _, next in
+                            if !next.isEmpty { withAnimation { scroller.scrollTo("group-link-confirm", anchor: .bottom) } }
+                        }
+                }
             } else {
                 off
             }
@@ -96,93 +104,156 @@ struct GroupInviteLinkView: View {
             .padding(10)
             .frame(width: 200, height: 200)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
-            Text(url).font(.lexend(12)).foregroundStyle(theme.ink)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surfaceSoft))
-                .accessibilityIdentifier("group-invite-url")
+            // The link itself is not printed; tests read it from the code.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L10n.Groups.qrAlt(name: groupName))
+            .accessibilityValue(url)
+            .accessibilityIdentifier("group-link-qr")
             HStack(spacing: 8) {
                 if let shareURL = URL(string: url) {
                     ShareLink(item: shareURL, subject: Text(groupName), message: Text(GroupInvites.shareText(groupName))) {
-                        label(L10n.Groups.shareLink, primary: true)
+                        label(L10n.Groups.shareLink, symbol: "square.and.arrow.up", primary: true)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("group-link-share")
                 }
-                Button(action: copy) { label("Copy link") }.buttonStyle(.pressable).accessibilityIdentifier("group-link-copy")
+                Button(action: copy) {
+                    label(copied ? L10n.Groups.linkCopied : L10n.Groups.copyLink, symbol: copied ? "checkmark" : "link")
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("group-link-copy")
             }
             if let members, members >= GroupChats.memberMax {
                 Text(GroupInvites.linkFull(members)).font(.lexend(14.4, .semibold)).foregroundStyle(theme.accent)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("group-link-full")
             }
-            Text(GroupInvites.metaLine(link)).font(.lexend(13.6)).foregroundStyle(theme.muted)
-                .accessibilityIdentifier("group-link-meta")
-            choices(link)
+            status(link)
+            settings(link)
             errorLine
-            if confirm.isEmpty {
-                HStack(spacing: 8) {
-                    Button { confirm = "reset" } label: { label(L10n.Groups.resetLink) }
-                        .buttonStyle(.pressable).disabled(!busy.isEmpty).accessibilityIdentifier("group-link-reset")
-                    Button { confirm = "revoke" } label: { label(L10n.Groups.turnOffLink, dangerText: true) }
-                        .buttonStyle(.pressable).disabled(!busy.isEmpty).accessibilityIdentifier("group-link-revoke")
-                }
-            } else {
-                confirmation
-            }
+            manage
             Text(GroupInvites.privacy).font(.lexend(11.2)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
     }
 
-    /// "Link works for" and "People who can join" (the same chips as web `GroupInviteLink.tsx`).
-    @ViewBuilder private func choices(_ link: GroupInviteLink) -> some View {
-        let expiry = GroupInvites.expiryChoice(link)
-        VStack(alignment: .leading, spacing: 8) {
-            // "Approve each person who joins" is the default (owner, 5 Dec 2026).
-            choiceRow("Who can join", id: "group-link-approval", items: GroupInvites.approvalChoices,
-                      selected: link.approval ? 1 : 0) { value in
+    private func status(_ link: GroupInviteLink) -> some View {
+        let state = link.active ? GroupInvites.expiryText(link.expiresAt) : L10n.Groups.linkStopped
+        let most = link.maxJoins ?? 0
+        let joined = most > 0 ? L10n.Groups.joinedCountOf(count: link.joins, max: most) : L10n.Groups.joinedCount(count: link.joins)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { fact("calendar", state); fact("person.2", joined) }
+            VStack(spacing: 4) { fact("calendar", state); fact("person.2", joined) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(GroupInvites.metaLine(link))
+        .accessibilityIdentifier("group-link-meta")
+    }
+
+    private func fact(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).font(.system(size: 13))
+            Text(text).font(.lexend(13.6))
+        }
+        .foregroundStyle(theme.muted)
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.lexend(12, .semibold)).foregroundStyle(theme.muted)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// A grouped list between thin lines, like the profile's About rows.
+    private func settings(_ link: GroupInviteLink) -> some View {
+        VStack(spacing: 0) {
+            heading(L10n.Groups.linkSettings).padding(.bottom, 6)
+            line
+            menuRow("person.badge.shield.checkmark", L10n.Groups.whoCanJoin, id: "group-link-approval", items: GroupInvites.approvalChoices,
+                    selected: link.approval ? 1 : 0) { value in
                 run("approval", fallback: L10n.Chats.tryAgainError) {
                     try await model.updateGroupLink(conversationId, approval: value == 1)
                 }
             }
-            choiceRow("Link works for", id: "group-link-expiry",
-                      items: GroupInvites.expiryChoices.map { ($0.days, $0.label) }, selected: expiry) { days in
+            menuRow("clock", L10n.Groups.linkExpires, id: "group-link-expiry",
+                    items: GroupInvites.expiryChoices.map { ($0.days, $0.label) }, selected: GroupInvites.expiryChoice(link)) { days in
                 run("expiry", fallback: L10n.Chats.tryAgainError) { try await model.updateGroupLink(conversationId, expiresInDays: days) }
             }
-            choiceRow("People who can join", id: "group-link-max",
-                      items: GroupInvites.maxJoinChoices.map { ($0, GroupInvites.maxJoinLabel($0)) }, selected: link.maxJoins ?? 0) { most in
+            menuRow("person.2", L10n.Groups.maxPeople, id: "group-link-max",
+                    items: GroupInvites.maxJoinChoices.map { ($0, GroupInvites.maxJoinLabel($0)) }, selected: link.maxJoins ?? 0) { most in
                 run("max", fallback: L10n.Chats.tryAgainError) { try await model.updateGroupLink(conversationId, maxJoins: most) }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func choiceRow(_ title: String, id: String, items: [(Int, String)], selected: Int, pick: @escaping (Int) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.lexend(12.8, .semibold)).foregroundStyle(theme.muted)
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    ForEach(items.indices, id: \.self) { index in
-                        let (value, text) = items[index]
-                        Button { if value != selected { pick(value) } } label: {
-                            Text(text).font(.lexend(13.6, value == selected ? .semibold : .regular))
-                                .foregroundStyle(value == selected ? theme.inverse : theme.ink)
-                                .padding(.horizontal, 12).frame(minHeight: 34)
-                                .background(Capsule().fill(value == selected ? theme.accent : theme.page))
-                                .overlay(Capsule().strokeBorder(value == selected ? Color.clear : theme.line, lineWidth: 1))
-                        }
-                        .buttonStyle(.pressable)
-                        .disabled(!busy.isEmpty)
-                        .accessibilityAddTraits(value == selected ? .isSelected : [])
-                        .accessibilityIdentifier("\(id)-\(value)")
+    private var line: some View { Rectangle().fill(theme.line).frame(height: 1).accessibilityHidden(true) }
+
+    private func menuRow(_ symbol: String, _ title: String, id: String, items: [(Int, String)], selected: Int,
+                         pick: @escaping (Int) -> Void) -> some View {
+        let value = items.first { $0.0 == selected }?.1 ?? ""
+        return VStack(spacing: 0) {
+            Menu {
+                Picker(title, selection: Binding(get: { selected }, set: { if $0 != selected { pick($0) } })) {
+                    ForEach(items.indices, id: \.self) { Text(items[$0].1).tag(items[$0].0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                row(symbol) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.lexend(12, .semibold)).foregroundStyle(theme.muted)
+                        Text(value).font(.lexend(15)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)
                     }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 13)).foregroundStyle(theme.muted)
                 }
             }
-            .scrollIndicators(.hidden)
-            .accessibilityElement(children: .contain)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .disabled(!busy.isEmpty)
             .accessibilityLabel(title)
+            .accessibilityValue(value)
+            .accessibilityIdentifier(id)
+            line
+        }
+    }
+
+    private func row(_ symbol: String, @ViewBuilder content: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 17)).frame(width: 26)
+            content()
+        }
+        .padding(.vertical, 12).padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var manage: some View {
+        if confirm.isEmpty {
+            VStack(spacing: 0) {
+                heading(L10n.Groups.manageLink).padding(.bottom, 6)
+                line
+                manageRow("arrow.clockwise", L10n.Groups.resetLink, color: theme.ink, id: "group-link-reset") { confirm = "reset" }
+                manageRow("xmark.circle", L10n.Groups.turnOffLink, color: Color.hex(0xa52a2a), id: "group-link-revoke") { confirm = "revoke" }
+            }
+        } else {
+            confirmation.id("group-link-confirm")
+        }
+    }
+
+    private func manageRow(_ symbol: String, _ title: String, color: Color, id: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 0) {
+            Button(action: action) {
+                row(symbol) {
+                    Text(title).font(.lexend(15, .medium))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(color)
+            }
+            .buttonStyle(.pressableFlat)
+            .disabled(!busy.isEmpty)
+            .accessibilityIdentifier(id)
+            line
         }
     }
 
@@ -221,9 +292,13 @@ struct GroupInviteLinkView: View {
         }
     }
 
-    private func label(_ title: String, primary: Bool = false, danger: Bool = false, dangerText: Bool = false) -> some View {
-        Text(title).font(.lexend(14.4, .medium))
-            .foregroundStyle(primary || danger ? theme.inverse : dangerText ? Color.hex(0xa52a2a) : theme.ink)
+    private func label(_ title: String, symbol: String? = nil, primary: Bool = false, danger: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol) }
+            Text(title)
+        }
+            .font(.lexend(14.4, .medium))
+            .foregroundStyle(primary || danger ? theme.inverse : theme.ink)
             .padding(.horizontal, 18).frame(minHeight: 42)
             .background(Capsule().fill(danger ? Color.hex(0xa52a2a) : primary ? theme.accent : theme.page))
             .overlay(Capsule().strokeBorder(primary || danger ? Color.clear : theme.line, lineWidth: 1))
@@ -267,6 +342,13 @@ struct GroupInviteLinkView: View {
     }
 
     private func copy() {
-        if Pasteboard.copy(url) { model.notify(L10n.Groups.linkCopied) } else { error = L10n.Groups.linkCopyError }
+        guard Pasteboard.copy(url) else { error = L10n.Groups.linkCopyError; return }
+        Haptics.success()
+        copied = true
+        model.notify(L10n.Groups.linkCopied)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
     }
 }

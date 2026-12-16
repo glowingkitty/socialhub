@@ -46,6 +46,15 @@ struct BottomSheet<Content: View>: View {
     var detents = false
     var dragToDismiss = false
     var closeDisabled = false
+    var closeLabel = L10n.Common.close
+    /// Multi-step sheets: a back button before the title.
+    var back: (() -> Void)? = nil
+    var backLabel = ""
+    var backIdentifier = "bottom-sheet-back"
+    /// Accessibility identifier of the titled sheet itself.
+    var identifier: String? = nil
+    /// False when the content brings its own scrolling list.
+    var scrolls = true
     var closeIdentifier = "bottom-sheet-close"
     var titleIdentifier = "bottom-sheet-title"
     var footer: AnyView? = nil
@@ -102,6 +111,16 @@ struct BottomSheet<Content: View>: View {
                     })
                 }
                 HStack {
+                    if let back {
+                        Button(action: back) {
+                            Image(systemName: "chevron.left").font(.system(size: 18, weight: .medium))
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(theme.surfaceStrong))
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(backLabel)
+                        .accessibilityIdentifier(backIdentifier)
+                    }
                     Text(title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier(titleIdentifier)
                     Spacer(minLength: 8)
@@ -111,16 +130,21 @@ struct BottomSheet<Content: View>: View {
                             .background(Circle().fill(theme.surfaceStrong))
                     }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel(L10n.Common.close)
+                        .accessibilityLabel(closeLabel)
                         .accessibilityIdentifier(closeIdentifier)
                         .disabled(closeDisabled)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 10)
                 Divider()
-                ScrollView { content().frame(maxWidth: .infinity, alignment: .leading).padding(16) }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .scrollDismissesKeyboard(.interactively)
+                if scrolls {
+                    ScrollView { content().frame(maxWidth: .infinity, alignment: .leading).padding(16) }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollDismissesKeyboard(.interactively)
+                } else {
+                    content().frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                        .scrollDismissesKeyboard(.interactively)
+                }
                 if let footer {
                     Divider()
                     footer.frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 16).padding(.vertical, 8)
@@ -129,6 +153,7 @@ struct BottomSheet<Content: View>: View {
             .frame(height: detents ? (large ? height * 0.9 : min(height * 0.55, 512)) : nil)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
+            .accessibilityIdentifier(identifier ?? "")
         } else {
             content()
         }

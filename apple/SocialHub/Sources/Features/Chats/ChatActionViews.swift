@@ -114,8 +114,7 @@ struct ChatDialogCard<Content: View>: View {
             .accessibilityIdentifier("chat-dialog")
             .accessibilityAddTraits(.isModal)
         }
-        .onAppear { model.sectionModalOpen = true }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
     }
 }
 

@@ -208,6 +208,30 @@ final class GroupChatsUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-dark-chat-new-group-dark")
     }
 
+    /// Bug 16 Dec 2026: the tab bar and floating buttons covered the sheet's actions.
+    func testNewGroupActionsStayHittable() {
+        let app = launch(section: "chats")
+        openNewGroup(app)
+        XCTAssertTrue(app.buttons["new-group-next"].isHittable)
+        let field = app.textFields["new-group-name"]
+        field.tap()
+        typeText(into: field, "Picnic")
+        XCTAssertTrue(app.buttons["new-group-next"].isHittable, "Next stays above the keyboard")
+        app.buttons["new-group-next"].tap()
+        waitFor(app.buttons["new-group-create"])
+        // The chooser has finished closing: the sheet must still be above the bars.
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertFalse(app.buttons["add-fab"].isHittable)
+        for id in ["new-group-create", "new-group-skip", "new-group-back", "new-group-close"] {
+            XCTAssertTrue(app.buttons[id].isHittable, "\(id) is not covered")
+        }
+        app.textFields["group-search"].tap()
+        XCTAssertTrue(app.buttons["new-group-create"].isHittable, "Create stays above the keyboard")
+        snapshot(app, "\(device)-new-group-invite-keyboard")
+        app.buttons["new-group-back"].tap()
+        waitFor(app.buttons["new-group-next"])
+    }
+
     func testTheNameIsRequired() {
         let app = launch(section: "chats")
         openNewGroup(app)
@@ -245,8 +269,11 @@ final class GroupChatsUITests: SocialHubUITestCase {
         XCTAssertLessThan(entry.frame.minY, line(app, "You created the group").frame.minY, "the entry sits above the history")
         entry.tap()
         waitFor(app.descendants(matching: .any)["group-invite"])
-        waitFor(app.descendants(matching: .any)["group-invite-url"])
-        XCTAssertTrue(app.buttons["group-link-approval-1"].isSelected, "Approve each person who joins is the default")
+        waitFor(app.descendants(matching: .any)["group-link-qr"])
+        let approval = app.descendants(matching: .any)["group-link-approval"]
+        XCTAssertEqual(approval.value as? String, "Approve each person who joins", "the default")
+        XCTAssertTrue(app.buttons["group-link-copy"].isHittable)
+        XCTAssertFalse(app.buttons["add-fab"].isHittable, "the sheet covers the floating button")
         snapshot(app, "\(device)-light-group-chat-invite")
     }
 }

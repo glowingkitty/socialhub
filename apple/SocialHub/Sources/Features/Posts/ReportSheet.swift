@@ -87,9 +87,8 @@ struct ReportSheet: View {
         .onAppear {
             if let initial { step = .answer(initial) }
             withAnimation(reduced ? nil : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.2)) { shown = true }
-            model.sectionModalOpen = true
         }
-        .onDisappear { model.sectionModalOpen = false }
+        .holdsSectionModal()
         .task(id: lookupAttempt) {
             guard initial == nil, let lookup else { return }
             do {

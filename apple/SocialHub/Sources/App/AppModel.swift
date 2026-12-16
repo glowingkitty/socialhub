@@ -160,7 +160,10 @@ final class AppModel: DemoStateHolder {
     var toastAction: ToastAction?
     /// A section shows a dialog (add event/space, new chat): its section rises above the top bar
     /// and bottom bar so the dialog's backdrop covers them, like the web modal.
-    var sectionModalOpen = false
+    /// One entry per open dialog (`holdsSectionModal`): a dialog that closes while its successor
+    /// opens (chooser → New group) must not drop the successor behind the bars.
+    var sectionModals: Set<UUID> = []
+    var sectionModalOpen: Bool { !sectionModals.isEmpty }
     var chromeHolds: Set<UUID> = []
     /// Non-default sort per section (filter panel).
     var sorts: [AppSection: ListSort] = [:]
@@ -778,6 +781,8 @@ final class AppModel: DemoStateHolder {
     }
 
     var communitySheet: CommunitySheet?
+    /// "Invite people" for this group chat, over the whole shell.
+    var groupInviteSheet: String?
     var communityRevision = 0
 
     func clearOwnPostTarget() {

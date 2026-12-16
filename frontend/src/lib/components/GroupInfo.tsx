@@ -14,6 +14,7 @@ import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar, groupFullText } from "#lib/group-chats";
 import { GroupMemberPicker } from "./NewGroupDialog";
+import BottomSheet from "./BottomSheet";
 import GroupInviteLink, { type InviteLinkActions } from "./GroupInviteLink";
 import type { GroupInviteLink as InviteLinkValue } from "#lib/group-invite";
 import { MUTE_CHOICES, type MuteChoice } from "#lib/chat-actions";
@@ -94,13 +95,24 @@ export default function GroupInfo(props: Props) {
   const query = search.trim().toLocaleLowerCase();
   const addable = candidates.filter((p) => !query || `${p.name} ${p.privateName ?? ""} ${p.handle}`.toLocaleLowerCase().includes(query));
 
+  if (view === "link" && props.inviteLink) {
+    return (
+      <BottomSheet heading={t("groups.inviteViaLink")} closeLabel={t("groups.a11yCloseInfo")} onClose={onClose}
+        backLabel={t("groups.a11yBackToInfo")} onBack={() => setView("info")}
+        className="new-group-dialog group-invite-dialog" data-component="GroupInfo">
+        <GroupInviteLink members={members.length} groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
+          {...(props.initial?.view === "link" && props.initial.link !== undefined ? { initial: props.initial.link } : {})} />
+      </BottomSheet>
+    );
+  }
+
   return (
     <Modal aria-labelledby="group-info-title" onClose={onClose} className="group-info-dialog" data-component="GroupInfo">
       <div className="ng-heading" data-component="GroupInfo">
         {view !== "info" ? (
           <button type="button" className="ng-back" aria-label={t("groups.a11yBackToInfo")} onClick={() => setView("info")} disabled={!!busy} data-component="GroupInfo">‹</button>
         ) : null}
-        <h2 id="group-info-title" data-component="GroupInfo">{view === "add" ? t("groups.addPeople") : view === "leave" ? t("groups.leaveTitle") : view === "mute" ? t("groups.muteNotifications") : view === "link" ? t("groups.inviteViaLink") : t("groups.info")}</h2>
+        <h2 id="group-info-title" data-component="GroupInfo">{view === "add" ? t("groups.addPeople") : view === "leave" ? t("groups.leaveTitle") : view === "mute" ? t("groups.muteNotifications") : t("groups.info")}</h2>
         <button type="button" className="ng-close" aria-label={t("groups.a11yCloseInfo")} onClick={onClose} data-component="GroupInfo">×</button>
       </div>
 
@@ -227,10 +239,6 @@ export default function GroupInfo(props: Props) {
         </>
       ) : null}
 
-      {view === "link" ? (
-        <GroupInviteLink members={members.length} groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
-          {...(props.initial?.view === "link" && props.initial.link !== undefined ? { initial: props.initial.link } : {})} />
-      ) : null}
 
       {view === "mute" ? (
         <div className="gi-choices" data-component="GroupInfo">

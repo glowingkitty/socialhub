@@ -73,6 +73,20 @@ extension View {
     func holdsShellControls(when active: Bool = true) -> some View {
         modifier(ShellControlsHold(active: active))
     }
+
+    /// This dialog covers the top bar, tab bar and floating buttons while it is on screen.
+    func holdsSectionModal() -> some View { modifier(SectionModalHold()) }
+}
+
+private struct SectionModalHold: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model.sectionModals.insert(id) }
+            .onDisappear { model.sectionModals.remove(id) }
+    }
 }
 
 private struct ShellControlsHold: ViewModifier {

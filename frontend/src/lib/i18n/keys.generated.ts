@@ -2246,6 +2246,7 @@ export interface MessageParams {
   "groups.linkCopied": undefined;
   "groups.linkCopyError": undefined;
   "groups.linkCreateError": undefined;
+  "groups.linkExpires": undefined;
   "groups.linkLead": { "name": string | number };
   "groups.linkLoadError": undefined;
   "groups.linkMake": undefined;
@@ -2253,9 +2254,12 @@ export interface MessageParams {
   "groups.linkOff": undefined;
   "groups.linkPreparing": undefined;
   "groups.linkPrivacy": undefined;
+  "groups.linkSettings": undefined;
   "groups.linkStopped": undefined;
   "groups.linkWorksFor": undefined;
   "groups.makeAdmin": undefined;
+  "groups.manageLink": undefined;
+  "groups.maxPeople": undefined;
   "groups.memberCount": { "count": number };
   "groups.membersEncrypted": { "count": number };
   "groups.membersOfMax": { "count": number; "max": number };

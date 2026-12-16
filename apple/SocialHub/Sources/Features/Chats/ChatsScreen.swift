@@ -809,8 +809,7 @@ struct NewChatChooser: View {
 
     var body: some View {
         chooser
-            .onAppear { model.sectionModalOpen = true }
-            .onDisappear { model.sectionModalOpen = false }
+            .holdsSectionModal()
     }
 
     private func communityChooserEntry(_ title: String, icon: ShIcon, action: @escaping () -> Void) -> some View {

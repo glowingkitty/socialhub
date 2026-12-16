@@ -28,20 +28,20 @@ test('an admin makes, limits, resets and turns off the invite link', async ({ pa
   await info(page).getByRole('button', { name: /Invite via link/ }).click();
   const view = linkView(page);
   const url = view.getByTestId('group-invite-url');
-  await expect(url).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/);
+  await expect(url).toHaveAttribute('data-url', /\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/);
   await expect(view.getByRole('img', { name: 'QR code to join Board games' })).toBeVisible();
   await expect(view.getByText(/Expires in (29|30) days/)).toBeVisible();
-  await expect(view.getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: '30 days', exact: true })).toBeChecked();
-  const first = await url.textContent();
+  await expect(view.getByRole('combobox', { name: 'Link expires' })).toHaveValue('30');
+  const first = await url.getAttribute('data-url');
 
-  await view.getByRole('radiogroup', { name: 'People who can join' }).getByRole('radio', { name: 'Up to 10', exact: true }).click();
+  await view.getByRole('combobox', { name: 'Max people' }).selectOption({ label: 'Up to 10' });
   await expect(view.getByText(/0 people joined of 10/)).toBeVisible();
-  await view.getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: 'Never', exact: true }).click();
+  await view.getByRole('combobox', { name: 'Link expires' }).selectOption({ label: 'Never' });
   await expect(view.getByText(/Never expires/)).toBeVisible();
 
   await view.getByRole('button', { name: 'Reset link' }).click();
   await view.getByRole('group', { name: 'Reset the link' }).getByRole('button', { name: 'Reset link' }).click();
-  await expect(url).not.toHaveText(first!);
+  await expect(url).not.toHaveAttribute('data-url', first!);
 
   await view.getByRole('button', { name: 'Turn off link' }).click();
   await view.getByRole('group', { name: 'Turn off the link' }).getByRole('button', { name: 'Turn off link' }).click();
@@ -75,8 +75,8 @@ test('opening a link: name and terms in the sheet, then the group opens with the
 test('a turned-off link shows a clear message', async ({ page }) => {
   await createGroup(page, 'Book club');
   await info(page).getByRole('button', { name: /Invite via link/ }).click();
-  const url = (await linkView(page).getByTestId('group-invite-url').textContent())!;
-  await linkView(page).getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: '1 day', exact: true }).click();
+  const url = (await linkView(page).getByTestId('group-invite-url').getAttribute('data-url'))!;
+  await linkView(page).getByRole('combobox', { name: 'Link expires' }).selectOption({ label: '1 day' });
   // The change is saved before the sheet shows it; editing storage earlier raced the save.
   await expect(linkView(page).getByText(/Expires today|Expires tomorrow/)).toBeVisible();
   // The demo's guest asks to join a new link after a moment and saves the demo from memory,
@@ -111,11 +111,11 @@ test('invite people from the top of the chat; approval by default, then open joi
   expect(above).toBe(true);
   await entry.click();
   const view = page.getByRole('dialog', { name: 'Invite people' });
-  await expect(view.getByTestId('group-invite-url')).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=/);
+  await expect(view.getByTestId('group-invite-url')).toHaveAttribute('data-url', /\/g\/[A-Za-z0-9_-]{43}#k=/);
   await expect(view.getByRole('img', { name: 'QR code to join Garden club' })).toBeVisible();
   await expect(view.getByRole('button', { name: /Copy/ }).first()).toBeVisible();
-  const who = view.getByRole('radiogroup', { name: 'Who can join' });
-  await expect(who.getByRole('radio', { name: 'Approve each person who joins' })).toHaveAttribute('aria-checked', 'true');
+  const who = view.getByRole('combobox', { name: 'Who can join' });
+  await expect(who).toHaveValue('1');
   await view.getByRole('button', { name: 'Close invite people' }).click();
 
   // Someone asks (the demo sends one request): Accept / Decline in the chat, for admins.
@@ -129,8 +129,8 @@ test('invite people from the top of the chat; approval by default, then open joi
 
   // "Anyone with the link can join": the next person is added without a request.
   await entry.click();
-  await who.getByRole('radio', { name: 'Anyone with the link can join' }).click();
-  await expect(who.getByRole('radio', { name: 'Anyone with the link can join' })).toHaveAttribute('aria-checked', 'true');
+  await who.selectOption({ label: 'Anyone with the link can join' });
+  await expect(who).toHaveValue('0');
   await view.getByRole('button', { name: 'Reset link' }).click();
   await view.getByRole('group', { name: 'Reset the link' }).getByRole('button', { name: 'Reset link' }).click();
   await view.getByRole('button', { name: 'Close invite people' }).click();
