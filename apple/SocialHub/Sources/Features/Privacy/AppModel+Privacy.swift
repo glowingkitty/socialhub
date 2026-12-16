@@ -90,6 +90,7 @@ extension AppModel {
             .appendingPathComponent("SocialHubVoicePauses", isDirectory: true), service: "dev.socialhub.voice-pause-map").clear()
         MessageSummaryStore.shared.clear()
         TranscriptStore.shared.clearNotices()
+        NameCorrections.shared.clear()
         clearChatListCache()
         guest.live?.clearOwnPhotoCache()
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }

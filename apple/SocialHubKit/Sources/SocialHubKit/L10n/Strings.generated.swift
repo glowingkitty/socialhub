@@ -11757,6 +11757,8 @@ extension L10n {
         public static func readyToSend(name: String) -> String { L10n.format("voice.readyToSend", "Your voice message for %1$@ is ready to send in the chat.", [L10n.Arg.string(name)]) }
         /// A voice message that was being recorded here couldn’t be recovered.
         public static var recoverFailed: String { L10n.string("voice.recoverFailed", "A voice message that was being recorded here couldn’t be recovered.") }
+        /// Restore original transcript
+        public static var restoreOriginal: String { L10n.string("voice.restoreOriginal", "Restore original transcript") }
         /// Resume recording
         public static var resumeRecording: String { L10n.string("voice.resumeRecording", "Resume recording") }
         /// Show summary

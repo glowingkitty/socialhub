@@ -103341,6 +103341,23 @@
         }
       }
     },
+    "voice.restoreOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore original transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ursprüngliches Transkript wiederherstellen"
+          }
+        }
+      }
+    },
     "voice.resumeRecording": {
       "extractionState": "manual",
       "localizations": {

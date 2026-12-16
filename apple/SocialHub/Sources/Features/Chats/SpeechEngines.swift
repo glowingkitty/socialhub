@@ -105,7 +105,7 @@ struct VozSpeech: SpeechModel {
     let folder: URL
     func transcribe(audio: URL) async throws -> SpeechResult {
         let voz = try await VozEngine.shared.load(folder)
-        let result = try await voz.transcribe(audio)
+        let result = try await voz.transcribe(audio, vocabulary: LocalNames.shared)
         let words = result.words.map { SpokenWord(text: $0.text, start: Double($0.start), end: Double($0.end)) }
         return SpeechResult(text: result.text, language: SpeechLanguage.detect(result.text), words: words)
     }
@@ -121,8 +121,10 @@ struct WhisperSpeech: SpeechModel {
         let before = Diagnostics.residentBytes()
         let pipe = try await WhisperKit(config)
         Diagnostics.modelLoaded(id: 4, version: 1, bytes: UInt64(TranscriptionLogic.modelBytes), backend: 3, start: start, residentBefore: before)
-        let results = try await pipe.transcribe(audioPath: audio.path,
-                                                decodeOptions: DecodingOptions(task: .transcribe, language: nil, detectLanguage: true, wordTimestamps: true))
+        var options = DecodingOptions(task: .transcribe, language: nil, detectLanguage: true, wordTimestamps: true)
+        let names = LocalNames.shared
+        if !names.isEmpty { options.promptTokens = pipe.tokenizer?.encode(text: " " + names.joined(separator: ", ")) }
+        let results = try await pipe.transcribe(audioPath: audio.path, decodeOptions: options)
         let text = results.map(\.text).joined(separator: " ")
         let words = results.flatMap(\.allWords).map {
             SpokenWord(text: $0.word, start: Double($0.start), end: Double($0.end))

@@ -107,5 +107,6 @@
   "summaryOfferTitle": "Turn on local AI summaries?",
   "summaryOfferDetail": "About {size} · downloads over Wi-Fi in a few minutes",
   "summaryOfferOn": "Turn on",
-  "summaryOfferLater": "Not now"
+  "summaryOfferLater": "Not now",
+  "restoreOriginal": "Restore original transcript"
 }

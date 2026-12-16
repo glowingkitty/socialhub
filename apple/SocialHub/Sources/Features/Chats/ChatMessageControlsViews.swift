@@ -356,6 +356,19 @@ struct ChatMessageControlSheet: View {
         .disabled(store.isWorking(key)))
     }
 
+    /// Only when a name in its transcript was corrected on this device; above "Summarize again".
+    private func restoreRow(_ message: Message) -> AnyView? {
+        let keys = (message.media ?? []).indices.filter { index in
+            let original = model.transcript(for: message, index: index)?.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return original.map { NameCorrections.shared.corrected(TranscriptStore.key(message.id, index), original: $0) != nil } ?? false
+        }.map { TranscriptStore.key(message.id, $0) }
+        guard !keys.isEmpty else { return nil }
+        return AnyView(actionRow(L10n.Voice.restoreOriginal, icon: .history) {
+            keys.forEach(NameCorrections.shared.restore)
+            close()
+        })
+    }
+
     @ViewBuilder private func messageActions(_ message: Message) -> some View {
         if !message.isUnsent && message.details?.deleted != true {
             HStack(spacing: 4) {
@@ -420,6 +433,7 @@ struct ChatMessageControlSheet: View {
                     }
                     .disabled(ReadAloudPlayer.shared.blocked)
                 }
+                if let restore = restoreRow(message) { restore }
                 if let summarize = summarizeRow(message) { summarize }
                 actionRow(L10n.Chats.actionSelectMessages, icon: .select) { select(message); close() }
             }
