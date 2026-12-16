@@ -172,6 +172,10 @@ struct SocialHubApp: App {
         // Siri, Shortcuts and Spotlight's contact actions (ContactIntents.swift), also when the
         // system starts the app in the background before a window exists.
         ContactActions.shared.attach(model)
+        // The voice recording's Live Activity and its Send and Cancel buttons.
+        #if os(iOS)
+        VoiceRecordingActivity.shared.attach(model)
+        #endif
         if testing, arguments.contains(MediaSyncDemo.previewArgument) { model.applyMediaSyncPreview() }
         if testing, arguments.contains(MediaSyncDemo.transferArgument) {
             model.mediaSync.transfer = MediaTransferStatus(active: true, total: 49, received: 16, history: "transfer")
@@ -441,6 +445,10 @@ struct RootView: View {
                     model.openWidgetLink(link)
                 } else if let action = ContactShortcuts.action(from: url) {
                     model.performContactAction(action)
+                } else if url.scheme == "socialhub", url.host == "models" {
+                    // The model download's Live Activity: Settings → the summary models.
+                    model.settingsGroup = .ai
+                    model.overlay = .menu
                 } else if url.scheme == "socialhub", url.host == "design", url.path.isEmpty || url.path == "/" {
                     showsDesign = true
                 } else {

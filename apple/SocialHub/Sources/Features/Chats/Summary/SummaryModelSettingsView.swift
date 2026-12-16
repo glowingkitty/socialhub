@@ -74,7 +74,8 @@ struct SummaryModelSettingsView: View {
                     }
                     .frame(width: 20, height: 20)
                     .accessibilityHidden(true)
-                    Text(progress.waitingForWiFi ? L10n.Settings.summaryWaiting
+                    Text(progress.verifying ? L10n.Settings.downloadVerifying
+                         : progress.waitingForWiFi ? L10n.Settings.summaryWaiting
                          : progress.fraction.formatted(.percent.precision(.fractionLength(0)).locale(L10n.locale)))
                         .font(.lexend(12)).foregroundStyle(theme.muted)
                     action(L10n.Common.cancel, "cancel", id) { store.cancel(candidate) }

@@ -34,7 +34,9 @@ final class VoiceSession {
         var recovered: Bool
     }
 
-    private(set) var live: Live?
+    private(set) var live: Live? { didSet { onLiveChange(live) } }
+    /// The recording's Live Activity (iOS).
+    @ObservationIgnored var onLiveChange: (Live?) -> Void = { _ in }
     private(set) var pausedPlayback: ChatFileUpload?
     private(set) var previews: [String: Preview] = [:]
     /// The "finish your voice message first" dialog.

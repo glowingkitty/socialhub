@@ -328,5 +328,11 @@
   "summaryDownload": "Herunterladen",
   "summaryUse": "Verwenden",
   "summaryWaiting": "Warten auf WLAN",
-  "summaryTransferFailed": "Die Modelldatei konnte nicht aktualisiert werden."
+  "summaryTransferFailed": "Die Modelldatei konnte nicht aktualisiert werden.",
+  "downloadRunning": "Wird geladen",
+  "downloadBackground": "Wird im Hintergrund geladen",
+  "downloadVerifying": "Datei wird geprüft",
+  "downloadDone": "Geladen",
+  "downloadFailed": "Download fehlgeschlagen",
+  "downloadSizes": "{done} von {total}"
 }

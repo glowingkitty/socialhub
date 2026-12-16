@@ -5080,6 +5080,12 @@ export interface MessageParams {
   "settings.diagnosticsSend": undefined;
   "settings.diagnosticsStorageFailed": undefined;
   "settings.diagnosticsView": undefined;
+  "settings.downloadBackground": undefined;
+  "settings.downloadDone": undefined;
+  "settings.downloadFailed": undefined;
+  "settings.downloadRunning": undefined;
+  "settings.downloadSizes": { "done": string | number; "total": string | number };
+  "settings.downloadVerifying": undefined;
   "settings.downloadedModelSize": { "size": string | number };
   "settings.downloadedModels": undefined;
   "settings.earlierChat": undefined;
@@ -5886,6 +5892,9 @@ export interface MessageParams {
   "voice.intelligenceOff": undefined;
   "voice.intelligencePreparing": undefined;
   "voice.limitNote": { "minutes": number };
+  "voice.liveMessage": undefined;
+  "voice.livePaused": undefined;
+  "voice.liveRecording": undefined;
   "voice.micGone": undefined;
   "voice.micNeeded": undefined;
   "voice.micNeededApp": undefined;

@@ -17,6 +17,10 @@ struct SocialHubWidgetBundle: WidgetBundle {
         RecentChatsWidget()
         FeedPostsWidget()
         NextEventsWidget()
+        #if os(iOS)
+        ModelDownloadLiveActivity()
+        VoiceRecordingLiveActivity()
+        #endif
     }
 }
 

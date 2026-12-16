@@ -10001,6 +10001,18 @@ extension L10n {
         public static var diagnosticsStorageFailed: String { L10n.string("settings.diagnosticsStorageFailed", "Couldn’t update local diagnostics storage.") }
         /// View logs
         public static var diagnosticsView: String { L10n.string("settings.diagnosticsView", "View logs") }
+        /// Downloading in the background
+        public static var downloadBackground: String { L10n.string("settings.downloadBackground", "Downloading in the background") }
+        /// Downloaded
+        public static var downloadDone: String { L10n.string("settings.downloadDone", "Downloaded") }
+        /// Download failed
+        public static var downloadFailed: String { L10n.string("settings.downloadFailed", "Download failed") }
+        /// Downloading
+        public static var downloadRunning: String { L10n.string("settings.downloadRunning", "Downloading") }
+        /// {done} of {total}
+        public static func downloadSizes(done: String, total: String) -> String { L10n.format("settings.downloadSizes", "%1$@ of %2$@", [L10n.Arg.string(done), L10n.Arg.string(total)]) }
+        /// Checking the file
+        public static var downloadVerifying: String { L10n.string("settings.downloadVerifying", "Checking the file") }
         /// {size} MB
         public static func downloadedModelSize(size: String) -> String { L10n.format("settings.downloadedModelSize", "%1$@ MB", [L10n.Arg.string(size)]) }
         /// On-device models
@@ -11637,6 +11649,12 @@ extension L10n {
         public static var intelligencePreparing: String { L10n.string("voice.intelligencePreparing", "Apple Intelligence is getting ready") }
         /// {minutes, plural, one {Voice messages can be up to # minute. Yours is ready to send.} other {Voice messages can be up to # minutes. Yours is ready to send.}}
         public static func limitNote(minutes: Int) -> String { L10n.plural("voice.limitNote", count: minutes, english: L10n.Forms(one: "Voice messages can be up to %1$lld minute. Yours is ready to send.", other: "Voice messages can be up to %1$lld minutes. Yours is ready to send."), [L10n.Arg.int(minutes)], countIndex: 0) }
+        /// Voice message
+        public static var liveMessage: String { L10n.string("voice.liveMessage", "Voice message") }
+        /// Paused
+        public static var livePaused: String { L10n.string("voice.livePaused", "Paused") }
+        /// Recording
+        public static var liveRecording: String { L10n.string("voice.liveRecording", "Recording") }
         /// The microphone was turned off. Send what was recorded, or start again.
         public static var micGone: String { L10n.string("voice.micGone", "The microphone was turned off. Send what was recorded, or start again.") }
         /// Allow the microphone for this site to record a voice message.

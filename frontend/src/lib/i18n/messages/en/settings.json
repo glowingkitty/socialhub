@@ -328,5 +328,11 @@
   "summaryDownload": "Download",
   "summaryUse": "Use",
   "summaryWaiting": "Waiting for Wi-Fi",
-  "summaryTransferFailed": "The model file could not be updated."
+  "summaryTransferFailed": "The model file could not be updated.",
+  "downloadRunning": "Downloading",
+  "downloadBackground": "Downloading in the background",
+  "downloadVerifying": "Checking the file",
+  "downloadDone": "Downloaded",
+  "downloadFailed": "Download failed",
+  "downloadSizes": "{done} of {total}"
 }

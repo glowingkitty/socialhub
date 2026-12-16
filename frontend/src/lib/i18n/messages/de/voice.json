@@ -99,5 +99,8 @@
   "a11yMiniProgress": "Wiedergabeposition",
   "speakNewMessages": "Neue Nachrichten vorlesen",
   "miniPrevious": "Vorherige Nachricht",
-  "miniNext": "Nächste Nachricht"
+  "miniNext": "Nächste Nachricht",
+  "liveMessage": "Sprachnachricht",
+  "liveRecording": "Aufnahme läuft",
+  "livePaused": "Pausiert"
 }

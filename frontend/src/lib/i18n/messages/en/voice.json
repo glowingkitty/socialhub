@@ -99,5 +99,8 @@
   "a11yMiniProgress": "Playback position",
   "speakNewMessages": "Speak new messages",
   "miniPrevious": "Previous message",
-  "miniNext": "Next message"
+  "miniNext": "Next message",
+  "liveMessage": "Voice message",
+  "liveRecording": "Recording",
+  "livePaused": "Paused"
 }

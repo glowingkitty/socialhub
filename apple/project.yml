@@ -139,6 +139,8 @@ targets:
           - INSendMessageIntent
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # Model download and voice recording on the Lock Screen and in the Dynamic Island.
+        NSSupportsLiveActivities: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         UIBackgroundModes:
@@ -720,6 +722,7 @@ targets:
       - path: SocialHubWidgets
         excludes: ["Info*.plist", "*.entitlements"]
       - path: SocialHub/Sources/Features/Widgets/WidgetIntents.swift
+      - path: SocialHub/Sources/Features/LiveActivities/LiveActivityAttributes.swift
       - path: SocialHub/Sources/Core/WidgetKeychain.swift
       - path: SocialHub/Sources/Core/NotificationKeychain.swift
       - path: SocialHub/Sources/Design/Theme.swift

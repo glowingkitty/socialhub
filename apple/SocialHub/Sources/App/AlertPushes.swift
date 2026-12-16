@@ -476,6 +476,8 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
         UNUserNotificationCenter.current().delegate = AlertPushes.shared
         // Media sync's background app refresh: registered before launching finishes.
         MediaSyncBackground.shared.register()
+        // A model download goes on where it was (nothing to do unless one was asked for).
+        _ = SummaryModelStore.shared
         return true
     }
 
@@ -488,6 +490,12 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
+        if identifier == ModelBackgroundDownload.identifier {
+            let completion = ShareUploadCompletion(completionHandler)
+            ModelBackgroundDownload.shared.setCompletion { completion.finish() }
+            _ = SummaryModelStore.shared
+            return
+        }
         let runner = ShareDeliveryRunner.shared
         let completion = ShareUploadCompletion(completionHandler)
         guard let session = ShareBackgroundTransfer.reconnect(identifier, completion: {
@@ -515,6 +523,7 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
 final class SocialHubAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = AlertPushes.shared
+        _ = SummaryModelStore.shared
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
