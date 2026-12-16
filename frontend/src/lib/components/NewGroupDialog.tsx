@@ -155,13 +155,13 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
       onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog"
       footer={<div className="ng-actions" data-component="NewGroupDialog">
         {step === "details" ? (
-          <button type="submit" form="ng-details-form" className="button primary" data-incomplete={!name.trim() || undefined} data-component="NewGroupDialog">{t("common.next")}</button>
+          <button key="next" type="submit" form="ng-details-form" className="button primary" data-incomplete={!name.trim() || undefined} data-component="NewGroupDialog">{t("common.next")}</button>
         ) : (
           <>
-            <button type="button" className="button outline" disabled={!!busy} onClick={() => void create([])} data-component="NewGroupDialog">
+            <button key="skip" type="button" className="button outline" disabled={!!busy} onClick={() => void create([])} data-component="NewGroupDialog">
               {t("groups.skip")}
             </button>
-            <button type="button" className="button primary" disabled={!!busy} onClick={() => void create(selected)} data-component="NewGroupDialog">
+            <button key="create" type="button" className="button primary" disabled={!!busy} onClick={() => void create(selected)} data-component="NewGroupDialog">
               {busy === "create" ? t("groups.creating") : t("groups.createGroup")}
             </button>
           </>
