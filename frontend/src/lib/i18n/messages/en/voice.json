@@ -96,5 +96,8 @@
   "miniPause": "Pause",
   "miniPlay": "Play",
   "miniStop": "Stop playback",
-  "a11yMiniProgress": "Playback position"
+  "a11yMiniProgress": "Playback position",
+  "speakNewMessages": "Speak new messages",
+  "miniPrevious": "Previous message",
+  "miniNext": "Next message"
 }

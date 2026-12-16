@@ -224,7 +224,7 @@ final class LocalCallSummarizer: CallSummarizer {
     var model: String? { OnDeviceSummary.model }
 
     func summarize(_ text: String) async throws -> [String] {
-        guard let model else { throw OnDeviceSummary.Failure.unavailable }
+        guard let model else { throw VoiceSummary.Failure.unavailable }
         return [try await OnDeviceSummary.summarize(text, kind: .call, model: model).text]
     }
 }

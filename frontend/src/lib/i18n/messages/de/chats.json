@@ -544,5 +544,6 @@
   "actionSummarizeAgain": "Neu zusammenfassen",
   "transcribedOnDevice": "Auf dem Gerät transkribiert:",
   "transcribedOnDeviceHint": "Automatisch auf dem Gerät erstellt. Kann Fehler enthalten.",
-  "voiceShortening": "Pausen werden entfernt…"
+  "voiceShortening": "Pausen werden entfernt…",
+  "unreadMessages": "{count, plural, one {# neue Nachricht} other {# neue Nachrichten}}"
 }

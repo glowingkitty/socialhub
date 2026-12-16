@@ -22,12 +22,20 @@ final class LongChatUITests: SocialHubUITestCase {
         let pin = app.buttons["chat-message-pin"]
         waitFor(pin)
         pin.tap()
-        let first = app.descendants(matching: .any)["chat-message-row-benchmark-row-9957"].buttons["read-aloud-message"]
+        let first = app.descendants(matching: .any)["chat-message-row-benchmark-row-9957"]
         waitFor(first)
-        first.tap()
-        XCTAssertTrue(first.wait(for: \.label, toEqual: "Stop speaking", timeout: 4))
-        let last = app.descendants(matching: .any)["chat-message-row-benchmark-row-9999"].buttons["read-aloud-message"]
-        XCTAssertTrue(last.wait(for: \.label, toEqual: "Stop speaking", timeout: 12))
+        let point = first.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+        #if os(macOS)
+        point.rightClick()
+        #else
+        point.press(forDuration: 0.62)
+        #endif
+        let speak = app.buttons["message-action-speak"]
+        waitFor(speak)
+        speak.tap()
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 4))
+        let last = app.descendants(matching: .any)["chat-message-row-benchmark-row-9999"]
+        XCTAssertTrue(last.wait(for: \.isSelected, toEqual: true, timeout: 12))
         XCTAssertTrue(last.isHittable)
     }
 

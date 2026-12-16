@@ -1182,6 +1182,7 @@ export interface MessageParams {
   "chats.unblockName": { "name": string | number };
   "chats.unblocked": { "name": string | number };
   "chats.undo": undefined;
+  "chats.unreadMessages": { "count": number };
   "chats.unreadableFileDevice": undefined;
   "chats.uploading": { "percent": string | number };
   "chats.videoCount": { "count": number };
@@ -5884,9 +5885,11 @@ export interface MessageParams {
   "voice.micGone": undefined;
   "voice.micNeeded": undefined;
   "voice.micNeededApp": undefined;
+  "voice.miniNext": undefined;
   "voice.miniPause": undefined;
   "voice.miniPlay": undefined;
   "voice.miniPlayer": { "name": string | number };
+  "voice.miniPrevious": undefined;
   "voice.miniReadAloud": undefined;
   "voice.miniStop": undefined;
   "voice.miniVoice": undefined;
@@ -5918,6 +5921,7 @@ export interface MessageParams {
   "voice.showSummary": undefined;
   "voice.speakMessage": undefined;
   "voice.speakMessageFailed": undefined;
+  "voice.speakNewMessages": undefined;
   "voice.speechDownloadAction": undefined;
   "voice.speechDownloadAmount": { "received": string | number; "total": string | number };
   "voice.speechDownloadAsk": undefined;

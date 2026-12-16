@@ -45,6 +45,7 @@ interface WrapperProps {
   onSelect: () => void;
   onReply: () => void;
   onCopy: () => void;
+  onSpeak?: () => void;
   onPin: () => void;
   /** Picking your current emoji removes it; another one replaces it (one reaction per person). */
   onReact: (emoji: string) => void;
@@ -61,7 +62,7 @@ interface WrapperProps {
 /**
  * Touch long press, secondary click and the desktop hover button open the message menu.
  */
-export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onPin, onReact, onDialog, summaryPart, summaryShown, summaryOnly, children }: WrapperProps) {
+export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onSpeak, onPin, onReact, onDialog, summaryPart, summaryShown, summaryOnly, children }: WrapperProps) {
   const summaryModel = useSummaryModel();
   const summary = useSummary(summaryPart);
   const sharedSummary = useSharedSummary(message.id, summaryPart ? summaryPartOf(summaryPart) : "");
@@ -127,6 +128,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
     { id: "delete", label: t("common.delete"), run: () => onDialog("delete"), danger: true },
     { id: "select-text", label: t("chats.actionSelectText"), run: onSelectText, disabled: !visible ||
       (!voiceText && (!message.text.trim() || !!message.sticker || !!message.callTranscript || !!message.callSummary)) },
+    ...(onSpeak ? [{ id: "speak" as const, label: t("voice.speakMessage"), run: onSpeak }] : []),
     ...summarize,
     { id: "select", label: t("chats.actionSelectMessages"), run: onSelect },
   ];

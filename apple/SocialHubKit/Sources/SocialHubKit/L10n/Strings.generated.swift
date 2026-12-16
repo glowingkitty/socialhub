@@ -2379,6 +2379,8 @@ extension L10n {
         public static func unblocked(name: String) -> String { L10n.format("chats.unblocked", "%1$@ is unblocked.", [L10n.Arg.string(name)]) }
         /// Undo
         public static var undo: String { L10n.string("chats.undo", "Undo") }
+        /// {count, plural, one {# new message} other {# new messages}}
+        public static func unreadMessages(count: Int) -> String { L10n.plural("chats.unreadMessages", count: count, english: L10n.Forms(one: "%1$lld new message", other: "%1$lld new messages"), [L10n.Arg.int(count)], countIndex: 0) }
         /// This file couldn’t be read.
         public static var unreadableFileDevice: String { L10n.string("chats.unreadableFileDevice", "This file couldn’t be read.") }
         /// Uploading {percent}%
@@ -11633,12 +11635,16 @@ extension L10n {
         public static var micNeeded: String { L10n.string("voice.micNeeded", "Allow the microphone for this site to record a voice message.") }
         /// Allow the microphone for SocialHub in Settings to record a voice message.
         public static var micNeededApp: String { L10n.string("voice.micNeededApp", "Allow the microphone for SocialHub in Settings to record a voice message.") }
+        /// Next message
+        public static var miniNext: String { L10n.string("voice.miniNext", "Next message") }
         /// Pause
         public static var miniPause: String { L10n.string("voice.miniPause", "Pause") }
         /// Play
         public static var miniPlay: String { L10n.string("voice.miniPlay", "Play") }
         /// Playing {name}
         public static func miniPlayer(name: String) -> String { L10n.format("voice.miniPlayer", "Playing %1$@", [L10n.Arg.string(name)]) }
+        /// Previous message
+        public static var miniPrevious: String { L10n.string("voice.miniPrevious", "Previous message") }
         /// Reading aloud
         public static var miniReadAloud: String { L10n.string("voice.miniReadAloud", "Reading aloud") }
         /// Stop playback
@@ -11701,6 +11707,8 @@ extension L10n {
         public static var speakMessage: String { L10n.string("voice.speakMessage", "Speak message") }
         /// Couldn’t speak this message.
         public static var speakMessageFailed: String { L10n.string("voice.speakMessageFailed", "Couldn’t speak this message.") }
+        /// Speak new messages
+        public static var speakNewMessages: String { L10n.string("voice.speakNewMessages", "Speak new messages") }
         /// Download speech model
         public static var speechDownloadAction: String { L10n.string("voice.speechDownloadAction", "Download speech model") }
         /// {received} MB of {total} MB downloaded

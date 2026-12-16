@@ -1,0 +1,31 @@
+.speak-new-messages[data-component] {
+  display: flex;
+  justify-content: center;
+  margin-block: 0.1rem 0.45rem;
+}
+
+.speak-new-messages button[data-component] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: var(--button-shadow);
+  cursor: pointer;
+  transition: filter 160ms ease, transform 160ms ease;
+}
+
+.speak-new-messages button[data-component]:hover { filter: brightness(1.09); }
+.speak-new-messages button[data-component]:active { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .speak-new-messages button[data-component] { transition: none; }
+}

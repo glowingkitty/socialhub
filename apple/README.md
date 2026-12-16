@@ -542,7 +542,7 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ### Chat timestamps and playback progress
 
-- Incoming text bubbles place the 28-point read-aloud play or stop circle on the leading side of the bottom row. The 44-point target and right-aligned timestamp match the web. The Apple read-aloud UI test checks the target size and relative position in light and dark screenshots.
+- Text bubbles keep their timestamp and use the message menu for read-aloud. The unread divider offers a centered accent pill with a play icon. The mini-player provides transport inside and outside the chat.
 
 
 - Read-aloud and voice transcripts keep the normal bubble and row styling. The spoken words fade from muted grey to theme ink, with an immediate color update under Reduce Motion. The existing Apple playback tests capture progress and completion and now check the read-aloud layout in both appearances. Web uses local browser voices when available and native read-aloud uses its existing on-device model. Availability and timing events depend on the browser's system voice, an OS speech capability. The build remains pending for native visual confirmation.
@@ -655,20 +655,9 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ### Background read-aloud
 
-- Apple read-aloud starts on a received message and plays the conversation,
-  including outgoing messages, with distinct Supertonic voices as available. An original voice message starts only the consecutive run from its sender.
-  Recorded voice messages use their original audio. Web uses its local browser
-  voice. Mixed conversation playback and Supertonic voice selection are
-  Apple-only by owner request.
-- iOS/iPadOS use native background audio, including when locked. The system media
-  controls show the current sender and offer transport controls. See
-  [Background read-aloud](../docs/specs/read-aloud.md).
-- `ReadAloudTests` checks mixed queue order, voice selection, overflow, and
-  interruptions. `ReadAloudUITests` checks both sides of the conversation, the
-  received-message Stop control, continuation in the background, and the
-  outgoing bubble with no Play button. `VoicePlaybackUITests` adds a test that lets the first recording finish and checks the next recording advanced on the Home screen. The new native screenshot state is
-  `chat-read-aloud-own-progress`. Native UI tests are written and await an
-  Apple run. The web and Apple outgoing bubbles both omit Play.
+- Web and Apple offer **Speak message** in the message menu and **Speak new messages** below the unread divider. Both play mixed speech and original voice recordings. The unread queue includes only incoming messages in the opening snapshot. The mini-player stays available across screens, and the active text changes color while it plays.
+- Apple uses downloaded Supertonic voices selected by sender. The web uses installed local browser voices and their word boundaries. Voice availability, timing and the model download UI differ because the browser uses the OS speech capability. iPhone and iPad also provide system playback controls at lock. See [Background read-aloud](../docs/specs/read-aloud.md).
+- `ReadAloudTests` checks mixed queue order, the unread cutoff across pages, voice selection and interruptions. `ReadAloudUITests` checks the message menu, unread pill, transport, download and background continuation, with matching web reference states `chat-speak-message-menu`, `chat-speak-new-messages` and `chat-read-aloud-progress`.
 - `DetailNavigationUITests` checks equal tab sizes and keeps the existing event/profile
   screenshots. The full-width and split tab bars use five equal tabs on web and Apple.
   The web People header links to TestFlight as an installation entry point.
@@ -678,10 +667,7 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 - `DrawingTests.testStrokeTraceAccuracy` replays the web's 34 hand-authored,
   device-like traces. The Foundation kit builds. The Swift XCTest remains written
   but unrun; the focused simulator check exercises the normal sketch editor.
-- `ReadAloudUITests` covers consent, the owning play button, disabled read-aloud
-  controls, details and cancellation. Its fixed-byte progress fixture matches
-  the web component previews. The browser's live download and local inference
-  were also exercised using the same pinned Supertonic pack.
+- `ReadAloudUITests` covers consent for the native speech model, download progress, details and cancellation.
 - The web and Apple views use the same English and German place labels, shape fit
   thresholds and download details. Allowed differences are browser-private
   model storage versus Apple application support and platform sheet presentation.
@@ -698,8 +684,7 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   the mixed queue and original voice selection. `VoicePlaybackTests` checks sender boundaries,
   intervening messages and pause. `ReadAloudUITests` and `VoicePlaybackUITests` cover
   `chat-first-unread` and `chat-playing-voice` against the matching web reference.
-  Starting mixed read-aloud from a text message and managing the speech model are native-only
-  by owner decision. Voice autoplay, its highlight and the unread divider have web counterparts.
+  Both platforms have mixed read-aloud and unread playback. Speech model management remains native.
 
 - Post audio clips. `PostAudioTests` checks the canonical PCM bytes, the restored draft and
   the core media descriptor. `PostComposerUITests.testAudioClipDraft` and

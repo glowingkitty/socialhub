@@ -65,6 +65,23 @@ function withUnreadPlayback() {
   return { initialSelectedId: "christopher" };
 }
 
+function withReadAloud() {
+  const chat = demo.conversations.find(({ id }) => id === "christopher");
+  if (chat && !chat.messages.some(({ id }) => id === "speak-first")) {
+    chat.messages = [
+      { id: "speak-read", authorId: "christopher", text: "The workshop is this weekend.", time: "10:40" },
+      { id: "speak-first", authorId: "christopher", text: "Bring the soldering iron.", time: "10:41" },
+      { id: "speak-audio", authorId: "christopher", text: "", time: "10:42",
+        media: [{ ...voice(2), mime: "audio/wav", local: { full: clip(440) } }] },
+      { id: "speak-own", authorId: "me", text: "I’ll bring a spare.", time: "10:43" },
+      { id: "speak-last", authorId: "lena", text: "I’ll set up the tables.", time: "10:44" },
+      { id: "speak-after", authorId: "me", text: "See you there.", time: "10:45" },
+    ];
+    chat.unread = 3;
+  }
+  return { initialSelectedId: "christopher" };
+}
+
 export default { initialSelectedId: "" };
 export const variants = {
   list: { initialSelectedId: "" },
@@ -73,5 +90,6 @@ export const variants = {
   compactDetail: { initialSelectedId: "christopher" },
   get voiceList() { return withVoiceMessages(); },
   get unreadPlayback() { return withUnreadPlayback(); },
+  get readAloud() { return withReadAloud(); },
 };
 export const layout = "fill";

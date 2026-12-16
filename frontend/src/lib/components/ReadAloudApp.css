@@ -1,29 +1,3 @@
-.read-aloud-app-play[data-component] {
-  display: grid;
-  place-items: center;
-  inline-size: max(44px, 2.75rem);
-  block-size: max(44px, 2.75rem);
-  padding: 0;
-  flex: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  box-shadow: none;
-  color: var(--control-ink, var(--accent));
-}
-.read-aloud-app-icon[data-component] {
-  display: grid;
-  place-items: center;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
-  border-radius: var(--radius-pill);
-  background: var(--surface-strong);
-  box-shadow: var(--button-shadow);
-  transition: filter 150ms ease, transform 150ms ease;
-}
-.read-aloud-app-play svg { width: .875rem; height: .875rem; }
-.read-aloud-app-play:hover .read-aloud-app-icon { filter: brightness(1.12); }
-.read-aloud-app-play:active .read-aloud-app-icon { transform: scale(.95); }
-
 .read-aloud-app-sheet[data-component] {
   width: min(22rem, calc(100vw - 2rem));
   padding: 1.25rem;
@@ -34,7 +8,4 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.625rem;
-}
-@media (prefers-reduced-motion: reduce) {
-  .read-aloud-app-icon[data-component] { transition: none; }
 }

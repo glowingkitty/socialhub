@@ -20952,6 +20952,47 @@
       },
       "comment": "Toast action that reverts the last action"
     },
+    "chats.unreadMessages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new message"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new messages"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld neue Nachricht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld neue Nachrichten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "chats.unreadableFileDevice": {
       "extractionState": "manual",
       "localizations": {
@@ -102254,6 +102295,23 @@
         }
       }
     },
+    "voice.miniNext": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Nachricht"
+          }
+        }
+      }
+    },
     "voice.miniPause": {
       "extractionState": "manual",
       "localizations": {
@@ -102301,6 +102359,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ wird abgespielt"
+          }
+        }
+      }
+    },
+    "voice.miniPrevious": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous message"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Nachricht"
           }
         }
       }
@@ -102831,6 +102906,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Nachricht konnte nicht vorgelesen werden."
+          }
+        }
+      }
+    },
+    "voice.speakNewMessages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speak new messages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Nachrichten vorlesen"
           }
         }
       }

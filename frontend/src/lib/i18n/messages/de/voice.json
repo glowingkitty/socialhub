@@ -96,5 +96,8 @@
   "miniPause": "Pausieren",
   "miniPlay": "Abspielen",
   "miniStop": "Wiedergabe beenden",
-  "a11yMiniProgress": "Wiedergabeposition"
+  "a11yMiniProgress": "Wiedergabeposition",
+  "speakNewMessages": "Neue Nachrichten vorlesen",
+  "miniPrevious": "Vorherige Nachricht",
+  "miniNext": "Nächste Nachricht"
 }

@@ -544,5 +544,6 @@
   "actionSummarizeAgain": "Summarize again",
   "transcribedOnDevice": "Transcribed on device:",
   "transcribedOnDeviceHint": "Made automatically on the device. It may contain mistakes.",
-  "voiceShortening": "Removing pauses…"
+  "voiceShortening": "Removing pauses…",
+  "unreadMessages": "{count, plural, one {# new message} other {# new messages}}"
 }

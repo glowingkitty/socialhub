@@ -20,6 +20,7 @@ const paths = {
   forward: <path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6v1" />,
   select: <><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
   "select-text": <path d="M5 5h14M5 5v3m14-3v3M5 19h14M5 19v-3m14 3v-3M8 9h8m-4 0v6" />,
+  speak: <path d="M11 5 6 9H3v6h3l5 4zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />,
   summarize: <path d="M10 4.5 11.6 9.4 16.5 11l-4.9 1.6L10 17.5l-1.6-4.9L3.5 11l4.9-1.6L10 4.5Zm8-2 .8 2.2L21 5.5l-2.2.8L18 8.5l-.8-2.2L15 5.5l2.2-.8L18 2.5Z" />,
   more: <path d="M4.5 12h1m6 0h1m6 0h1" />,
   photo: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 8" /></>,

@@ -2,7 +2,7 @@ import XCTest
 @testable import SocialHubKit
 
 final class ReadAloudTests: XCTestCase {
-    func testReceivedTextStartsTheFullConversationIncludingOriginalVoice() {
+    func testTextStartsTheFullConversationIncludingOriginalVoice() {
         let start = Message(id: "start", authorId: "a", text: "Start here", time: "")
         let voice = Message(id: "voice", authorId: "b", text: "A voice transcript must not be spoken", time: "",
                             media: [ChatMedia(kind: .audio, width: 1, height: 1)])
@@ -14,13 +14,12 @@ final class ReadAloudTests: XCTestCase {
                                 messages: [start, own, voice, ownVoice, end])
         XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "start"), ["start", "own", "voice", "own-voice", "end"])
         XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "voice").isEmpty)
-        XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own").isEmpty)
+        XCTAssertEqual(ReadAloud.messageIDs(in: chat, startingAt: "own"), ["own", "voice", "own-voice", "end"])
         XCTAssertTrue(ReadAloud.messageIDs(in: chat, startingAt: "own-voice").isEmpty)
         let clips = chat.messages.flatMap(ReadAloud.clips)
         XCTAssertEqual(clips.map(\.messageID), ["start", "own", "voice", "own-voice", "end"])
         XCTAssertEqual(clips.map(\.source), [.speech("Start here"), .speech("I’ll be there"), .voice(0), .voice(0), .speech("See you soon")])
-        XCTAssertEqual(clips.map { $0.controlMessage(startingAt: "start") }, ["start", "start", "voice", "start", "end"])
-        XCTAssertFalse(ReadAloud.canStart(own))
+        XCTAssertTrue(ReadAloud.canStart(own))
         XCTAssertFalse(ReadAloud.canStart(ownVoice))
         XCTAssertEqual(ReadAloud.content(voice), .voice([0]))
         XCTAssertNil(ReadAloud.text(voice))
@@ -63,6 +62,32 @@ final class ReadAloudTests: XCTestCase {
         XCTAssertEqual(ChatUnread.first(in: history, count: 2), "first-unread")
         XCTAssertEqual(ChatUnread.first(in: history, count: 0, through: 3), "first-unread")
         XCTAssertNil(ChatUnread.first(in: history, count: 0, through: 6))
+    }
+
+    func testUnreadQueueStopsAtItsCapturedEndAcrossPages() {
+        func row(_ id: String, _ author: String, _ sequence: Int, voice: Bool = false) -> Message {
+            var message = Message(id: id, authorId: author, text: id, time: "",
+                                  media: voice ? [ChatMedia(kind: .audio, width: 1, height: 1)] : nil)
+            var details = ChatMessageDetails()
+            details.sequence = sequence
+            message.details = details
+            return message
+        }
+        let first = row("first", "a", 5)
+        let own = row("own", "me", 6)
+        let voice = row("voice", "b", 7, voice: true)
+        let last = row("last", "a", 8)
+        let later = row("later", "a", 9)
+        let end = ReadAloud.UnreadEnd(last)
+        let page1 = end.clips(in: [first, own, voice])
+        let page2 = end.clips(in: [last, later])
+        XCTAssertFalse(page1.reachedEnd)
+        XCTAssertTrue(page2.reachedEnd)
+        XCTAssertEqual((page1.clips + page2.clips).map(\.messageID), ["first", "voice", "last"])
+        XCTAssertEqual(page1.clips.map(\.source), [.speech("first"), .voice(0)])
+        let deletedEnd = end.clips(in: [later])
+        XCTAssertTrue(deletedEnd.reachedEnd)
+        XCTAssertTrue(deletedEnd.clips.isEmpty)
     }
 
     func testLongMessagesAreSpokenInOrderWithoutTruncation() {

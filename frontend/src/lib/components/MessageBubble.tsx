@@ -8,9 +8,8 @@ import { messageTime, messageTextParts } from "#lib/message-presentation";
 import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
-import ReadAloudApp from "./ReadAloudApp";
 import SpokenText from "./SpokenText";
-import { speakChatText, speechOwner as speechOwnerOf, stopChatSpeech, useChatSpeech } from "#lib/chat-speech";
+import { canSpeakMessage, speechOwner as speechOwnerOf, useChatSpeech } from "#lib/chat-speech";
 import { useSharedSummary } from "#lib/summaries";
 import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
@@ -68,12 +67,10 @@ export default function MessageBubble(props: Props) {
   // (docs/specs/chat-shared-items.md).
   const shared = media ? undefined : messageShared(message);
   const place = media ? undefined : messagePlace(message);
-  const readAloud = !place && !own && !props.request && !message.deleted && !message.expiry && !message.sticker
-    && !message.callTranscript && !message.callSummary && !!message.text.trim()
-    && !message.media?.some(({ kind }) => kind === "audio");
   // Read-aloud belongs to the message, not this bubble: leaving the chat keeps it reading.
   const speechOwner = speechOwnerOf(chatId, message.id);
   const playback = useChatSpeech(speechOwner);
+  const spokenText = !props.request && canSpeakMessage(message);
   const sharedText = useSharedSummary(message.id, "text");
 
   function messageBody() {
@@ -88,10 +85,10 @@ export default function MessageBubble(props: Props) {
       <p data-component="MessageBubble" data-message-selectable className={playback ? "speech-progress" : undefined}>{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
         props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
           aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
-          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{readAloud ? speechText(run.text) : run.text}</button>
-          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{readAloud ? speechText(run.text) : run.text}</strong>
+          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{spokenText ? speechText(run.text) : run.text}</button>
+          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{spokenText ? speechText(run.text) : run.text}</strong>
       ) : messageTextParts(run.text).map((part, index) => {
-        const text = readAloud ? speechText(part.text) : part.text;
+        const text = spokenText ? speechText(part.text) : part.text;
         if (!part.href) return text;
         const external = new URL(part.href).origin !== location.origin;
         return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
@@ -142,7 +139,7 @@ export default function MessageBubble(props: Props) {
           ) : (
             chatId && !message.callTranscript && !message.callSummary && !message.expiry ? (
               <MessageSummary key={message.text} chatId={chatId} messageId={message.id} part="text" shared={sharedText} text={message.text}
-                suppliedSummary={props.suppliedSummary} followingPlayback={playback?.playing}>
+                suppliedSummary={props.suppliedSummary} followingPlayback={!!playback}>
                 {messageBody()}
               </MessageSummary>
             ) : messageBody()
@@ -153,8 +150,6 @@ export default function MessageBubble(props: Props) {
             </div>
           )}
           <div className="bubble-footer" data-component="MessageBubble">
-          {readAloud && <ReadAloudApp onRead={(unavailable) => speakChatText(speechOwner, message.text, unavailable)}
-            onStop={playback?.playing ? () => stopChatSpeech(speechOwner) : undefined} />}
           <time data-component="MessageBubble" dateTime={message.sentAt}
             title={edit?.toLocaleString()}>{message.expiresAt ? (
               // Disappearing messages (docs/specs/disappearing-messages.md): a small timer glyph.

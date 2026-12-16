@@ -53,6 +53,9 @@ struct ChatScreen: View {
     @State private var jumpCount = 0
     @State private var firstUnread: String?
     @State private var openingUnreadCount = 0
+    @State private var openingUnreadEnd: ReadAloud.UnreadEnd?
+    @State private var unreadRequested = false
+    @State private var unreadSpoken = false
     private let readAloud = ReadAloudPlayer.shared
 
     private var notification: NotificationChatPresentation? {
@@ -200,7 +203,8 @@ struct ChatScreen: View {
     private var chatBody: some View {
         GeometryReader { proxy in
             // The shell can retain its full height while a docked keyboard covers the bottom.
-            let navPadding: CGFloat = chrome.keyboardOpen ? 0 : (inPane || !chrome.navShown ? 8 : BottomNav.height + 8)
+            let miniPadding = VoiceMiniPlayer.visible() ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0
+            let navPadding: CGFloat = chrome.keyboardOpen ? 0 : (inPane || !chrome.navShown ? 8 : BottomNav.height + 8 + miniPadding)
             let bottomPadding = chrome.keyboardTop.map { max(0, proxy.frame(in: .global).maxY - $0) } ?? navPadding
             VStack(spacing: 0) {
                 if infoOpen, let chat = model.conversation(conversationId) {
@@ -228,6 +232,12 @@ struct ChatScreen: View {
                         selectionBar(chat, selection)
                     }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
+                    if readAloud.requestingChat == chat.id, let progress = readAloud.download {
+                        ReadAloudDownloadButton(progress: progress, action: readAloud.showDownloadDetails)
+                    }
+                    if let error = readAloud.errorFor(chat: chat.id) {
+                        Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink)
+                    }
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
                                    playInlineVideo: viewer == nil, openMedia: openMedia,
                                    // A request chat is not on the server: nothing to reply to, edit or react.
@@ -235,6 +245,7 @@ struct ChatScreen: View {
                                    showReaction: showReaction, expireMedia: expireMedia,
                                    selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
                                    jumpId: jumpId, jumpCount: jumpCount, jump: jump, firstUnread: firstUnread,
+                                   unreadCount: openingUnreadCount, speakUnread: unreadAction(chat),
                                    notificationMessage: notificationMessage,
                                    notificationTap: notificationMessage == nil ? nil : notification?.id,
                                    openDisappearing: { disappearingOpen = true })
@@ -346,6 +357,7 @@ struct ChatScreen: View {
                let unread = try? await live.historyPage(conversationId, unreadFromDevice: true, limit: 1),
                !Task.isCancelled, live.openChatId == conversationId, live.openingReadThrough == nil {
                 firstUnread = unread.first?.id
+                updateUnreadEnd()
             }
             _ = try? await live.historyPage(conversationId, pinned: true)
         }
@@ -365,9 +377,16 @@ struct ChatScreen: View {
             if let live = model.guest.live,
                let rows = try? await live.historyPage(conversationId, unreadAfter: through, limit: 1), !Task.isCancelled {
                 firstUnread = rows.first?.id
+                updateUnreadEnd()
             } else if !Task.isCancelled {
                 firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount, through: through)
             }
+        }
+        .onChange(of: readAloud.currentChat) { _, chat in
+            if unreadRequested && chat == conversationId { unreadSpoken = true }
+        }
+        .onChange(of: readAloud.requestingChat) { _, chat in
+            if chat == nil && readAloud.currentChat != conversationId { unreadRequested = false }
         }
         .onChange(of: notification?.id) { _, id in
             guard id != nil else { return }
@@ -410,17 +429,41 @@ struct ChatScreen: View {
     private func openConversation() {
         firstUnread = nil
         openingUnreadCount = 0
+        openingUnreadEnd = nil
+        unreadRequested = false
+        unreadSpoken = false
         if let chat = model.conversation(conversationId) {
             openingUnreadCount = chat.unread
             if chat.previewOnly != true && openingUnreadCount > 0 {
                 firstUnread = ChatUnread.first(in: chat.messages, count: openingUnreadCount)
             }
         }
+        updateUnreadEnd()
         model.markChatRead(conversationId)
         if !RequestChats.isRequestChat(conversationId) {
             model.setOpenLiveChat(conversationId, load: notification == nil)
         }
         askOnOpen()
+    }
+
+    private func updateUnreadEnd() {
+        guard firstUnread != nil, let chat = model.conversation(conversationId) else { return }
+        if openingUnreadEnd == nil {
+            openingUnreadEnd = chat.messages.last(where: ChatUnread.isIncoming).map(ReadAloud.UnreadEnd.init)
+        }
+        if openingUnreadCount == 0, let firstUnread, let start = chat.messages.firstIndex(where: { $0.id == firstUnread }) {
+            openingUnreadCount = chat.messages[start...].filter(ChatUnread.isIncoming).count
+        }
+    }
+
+    private func unreadAction(_ chat: Conversation) -> (() -> Void)? {
+        guard chat.request == nil, let firstUnread, let openingUnreadEnd, !unreadSpoken else { return nil }
+        return {
+            guard !readAloud.blocked else { return }
+            unreadRequested = true
+            model.speak(startingAt: firstUnread, in: chat.id, unreadEnd: openingUnreadEnd)
+            if readAloud.currentChat == chat.id { unreadSpoken = true }
+        }
     }
 
     @ViewBuilder private func notificationPreview(_ notification: NotificationChatPresentation) -> some View {
@@ -871,6 +914,8 @@ struct ChatMessageLog: View {
     var jumpCount = 0
     var jump: (String) -> Void = { _ in }
     var firstUnread: String? = nil
+    var unreadCount = 0
+    var speakUnread: (() -> Void)? = nil
     var notificationMessage: String? = nil
     var notificationTap: UUID? = nil
     /// Disappearing messages: the line at the top of the history opens the picker.
@@ -1002,7 +1047,8 @@ struct ChatMessageLog: View {
     private var unreadDivider: some View {
         HStack(spacing: 10) {
             Rectangle().fill(theme.line).frame(height: 1)
-            Text(L10n.Chats.actionUnread).font(.lexend(11.5)).foregroundStyle(theme.muted)
+            Text(unreadCount > 0 ? L10n.Chats.unreadMessages(count: unreadCount) : L10n.Chats.actionUnread)
+                .font(.lexend(11.5)).foregroundStyle(theme.muted)
             Rectangle().fill(theme.line).frame(height: 1)
         }
         .padding(.top, 7).padding(.bottom, 5)
@@ -1091,7 +1137,14 @@ struct ChatMessageLog: View {
                     // One card per connected call (Marco, 13 Dec 2026; SocialHubKit `CallCards`).
                     ForEach(CallCards.entries(entries)) { entry in
                       VStack(spacing: 0) {
-                      if entry.id == unreadRow { unreadDivider.id(Self.unreadDivider) }
+                      if entry.id == unreadRow {
+                          unreadDivider.id(Self.unreadDivider)
+                          if let speakUnread {
+                              SpeakNewMessagesButton(action: speakUnread)
+                                  .disabled(ReadAloudPlayer.shared.blocked || ReadAloudPlayer.shared.confirmation)
+                                  .padding(.top, 2).padding(.bottom, 7)
+                          }
+                      }
                       switch entry {
                       case .call(let card):
                         // A card with a transcript opens the message menu with only "Summarize" (web `summaryOnly`),
@@ -1612,22 +1665,8 @@ struct MessageBubble: View {
     var onSharedPost: ((String) -> Void)? = nil
     private var selectingText: Bool { textSelection == message.id }
 
-    private var canSpeak: Bool {
-        chat?.request == nil && chat != nil && ReadAloud.canStart(message)
-    }
-    private var speechDownload: ReadAloudPlayer.Download? {
-        let player = ReadAloudPlayer.shared
-        guard player.requestingChat == chat?.id, player.requestingMessage == message.id else { return nil }
-        return player.download
-    }
-
     private var speaking: Bool {
         ReadAloudPlayer.shared.currentChat == chat?.id && ReadAloudPlayer.shared.currentMessage == message.id
-    }
-
-    private var controlsPlayback: Bool {
-        let player = ReadAloudPlayer.shared
-        return player.currentChat == chat?.id && player.controlMessage == message.id
     }
 
     private var spokenOffset: Int? {
@@ -1662,7 +1701,7 @@ struct MessageBubble: View {
         })
         // Keep links and media controls independently reachable.
         .accessibilityElement(children: message.sticker == nil && linkAddress == nil && sharedItem == nil && message.callTranscript == nil && message.callSummary == nil
-                              && onAuthor == nil && !canSpeak && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
+                              && onAuthor == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -1701,8 +1740,7 @@ struct MessageBubble: View {
     }
 
     private var bubble: some View {
-        let leftReadAloud = canSpeak && ReadAloud.text(message) != nil
-        return Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             if let authorName, !own {
                 GridRow {
                     authorLabel(authorName)
@@ -1806,28 +1844,14 @@ struct MessageBubble: View {
                     }
                 }
             }
-            if leftReadAloud, let chat,
-               let error = ReadAloudPlayer.shared.errorFor(chat: chat.id, message: message.id) {
-                GridRow { Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink) }
-            }
             GridRow {
-                HStack(alignment: leftReadAloud ? .bottom : .center, spacing: 4) {
-                    if leftReadAloud {
-                        // Reserve the leading tap target plus a clear gap before the time, even in a one-word bubble
-                        // (web `.bubble-footer > .read-aloud-app-play` margin).
-                        Color.clear.frame(width: ReadAloudMessageButton.minimumTapSize + ReadAloudMessageButton.timeGap,
-                                          height: ReadAloudMessageButton.minimumTapSize)
-                            .accessibilityHidden(true)
-                    }
+                HStack(spacing: 4) {
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         Text(ChatMessages.editLabel(message, now: context.date))
                             .accessibilityIdentifier("message-sent-time")
                             .help(ChatMessages.editDate(message)?.formatted(date: .abbreviated, time: .shortened) ?? "")
-                    }
-                    if !leftReadAloud, canSpeak, let chat {
-                        readAloudButton(in: chat.id, compact: false)
                     }
                 }
                     .font(.lexend(11.2))
@@ -1836,30 +1860,11 @@ struct MessageBubble: View {
                     .gridCellAnchor(.trailing)
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            if leftReadAloud, let chat {
-                readAloudButton(in: chat.id, compact: true)
-            }
-        }
         .padding(.top, 10.4)
         .padding(.horizontal, DesignTokens.bubblePaddingInline)
         .padding(.bottom, 5.6)
         .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
         .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
-    }
-
-    private func readAloudButton(in chatID: String, compact: Bool) -> some View {
-        let player = ReadAloudPlayer.shared
-        return ReadAloudMessageButton(speaking: controlsPlayback && !player.isPaused, progress: speechDownload, blocked: player.blocked,
-                                      error: compact ? nil : player.errorFor(chat: chatID, message: message.id), compact: compact) {
-            // The finger that long-pressed this bubble to open its menu lifts here: not a press.
-            guard menuMessage == nil else { return }
-            if speechDownload != nil { player.showDownloadDetails() }
-            else if controlsPlayback {
-                if player.isPaused { player.resume() } else { player.stop() }
-            }
-            else { model.speak(startingAt: message.id, in: chatID) }
-        }
     }
 
     /// The author's name; in a group a button to their profile (web `.message-author-name`).

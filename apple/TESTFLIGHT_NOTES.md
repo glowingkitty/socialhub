@@ -30,5 +30,5 @@ Update the text for every new version.
 - Camera in chats: a camera button between the emoji button and the microphone (hidden while you type). iPhone and iPad: the system camera (photo or video, front/back, flash), then caption and send. Mac: an in-app camera (click for a photo, hold or choose Video). Denied access says where to turn it on.
 - Mention spaces and events in chats: type @ and pick one (yours first: saved, going, been there); typing filters. The message shows a card; tap it to open the page. A private event you can't see says "not available". Watch: tap the chip.
 - Disappearing messages: chat info or the line at the top of a chat, Off to 4 weeks. New messages show a timer and vanish everywhere on time. Groups: admins only.
-- Read aloud: press play on a text message and approve the 401 MB download (tap the ring for details); it starts when ready.
+- Read aloud: hold or right-click a text message and choose Speak message, or tap Speak new messages below the unread divider. Approve the 401 MB speech download on first use.
 <!-- what-to-test:end -->

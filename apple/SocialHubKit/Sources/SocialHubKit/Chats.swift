@@ -235,10 +235,12 @@ public extension DemoState {
 
 /// The unread boundary is frozen when the chat opens, before the device advances its read position.
 public enum ChatUnread {
+    public static func isIncoming(_ message: Message) -> Bool {
+        message.authorId != "me" && message.system == nil && message.call == nil && message.details?.deleted != true
+    }
+
     public static func first(in messages: [Message], count: Int, through: Int? = nil) -> String? {
-        let incoming = messages.filter {
-            $0.authorId != "me" && $0.system == nil && $0.call == nil && $0.details?.deleted != true
-        }
+        let incoming = messages.filter(isIncoming)
         if let through, let first = incoming.first(where: { ($0.details?.sequence ?? 0) > through }) {
             return first.id
         }

@@ -126,7 +126,7 @@ export function Voice({ chat, message, index, item, summary, selectingText }: {
 
   function toggle() {
     if (requireOpen) setAcceptedUnchecked(true);
-    if (current) { pausedNow(slot); return; }
+    if (current) { stopChatSpeech(); pausedNow(slot); return; }
     stopChatSpeech();
     allowMedia(chat, message, index);
     setWanted(true);

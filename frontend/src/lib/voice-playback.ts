@@ -78,6 +78,16 @@ let audio: HTMLAudioElement | null = null;
 let audioSlot: VoiceSlot | null = null;
 /** A new message is being loaded: the old one's pause is not a hand pause. */
 let switching = false;
+let reading: { slot: VoiceSlot; complete: () => void } | undefined;
+
+function finishReading(slot: VoiceSlot) {
+  if (!reading || !sameSlot(reading.slot, slot)) return false;
+  const { complete } = reading;
+  reading = undefined;
+  stopVoicePlayback();
+  complete();
+  return true;
+}
 function element() {
   if (audio || typeof Audio === "undefined") return audio;
   audio = new Audio();
@@ -114,7 +124,7 @@ function element() {
   });
   audio.addEventListener("error", () => {
     const slot = audioSlot;
-    if (slot && audio?.getAttribute("src")) paused(slot);
+    if (slot && audio?.getAttribute("src") && !finishReading(slot)) paused(slot);
   });
   return audio;
 }
@@ -138,18 +148,18 @@ function load() {
   const player = element();
   if (!slot || !player) return;
   const found = messageOf(slot);
-  if (!found) { set({ current: null, held: null, auto: false, loading: false }); return; }
+  if (!found) { if (finishReading(slot)) return; set({ current: null, held: null, auto: false, loading: false }); return; }
   const { chat, message } = found;
   // A message that waits for a tap (unknown sender, the auto-download settings) or a protected
   // community voice message isn't started by the one before it.
   if (state.auto && (mediaPolicy(chat, message, slot.index) === "tap"
       || (!!chat.community && chat.community.moderation?.tier !== "off" && message.authorId !== "me"))) {
-    set({ current: null, auto: false, held: null, loading: false });
+    if (!finishReading(slot)) set({ current: null, auto: false, held: null, loading: false });
     return;
   }
   const source = chatMediaUrl(chat, message, slot.index, "full");
   if (source.state === "loading") { if (!state.loading) set({ loading: true }); return; }
-  if (!source.url) { set({ current: null, auto: false, held: null, loading: false }); return; }
+  if (!source.url) { if (finishReading(slot)) return; set({ current: null, auto: false, held: null, loading: false }); return; }
   if (!audioSlot || !sameSlot(audioSlot, slot) || player.getAttribute("src") !== source.url) {
     if (audioSlot && !player.ended) positions.set(slotKey(audioSlot), player.currentTime);
     audioSlot = slot;
@@ -163,19 +173,28 @@ function load() {
   player.playbackRate = state.speed;
   if (!player.paused) { if (state.loading) set({ loading: false }); return; }
   if (state.loading) set({ loading: false });
-  void player.play().catch(() => { switching = false; if (sameSlot(state.current, slot)) paused(slot); });
+  void player.play().catch(() => { switching = false; if (sameSlot(state.current, slot) && !finishReading(slot)) paused(slot); });
 }
 // Decryption finishing (or any other change) may let the waiting voice message start.
 subscribeStore(() => { if (state.current && state.loading) load(); });
 
 /** This voice message starts (a tap): every other one pauses. */
 export function playing(slot: VoiceSlot, chat?: Conversation, message?: Message) {
+  for (const pause of others) pause();
   if (chat) chats.set(chat.id, chat);
   if (message) started.set(`${slot.chatId}/${slot.messageId}`, message);
   if (!sameSlot(state.current, slot) || state.auto) set({ current: slot, held: slot, auto: false });
-  for (const pause of others) pause();
   load();
 }
+/** Use the same audio element for a recording in a mixed read-aloud queue. */
+export function playReadAloudVoice(slot: VoiceSlot, chat: Conversation, message: Message, complete: () => void) {
+  chats.set(chat.id, chat);
+  started.set(`${chat.id}/${message.id}`, message);
+  reading = { slot, complete };
+  set({ current: slot, held: slot, auto: true });
+  load();
+}
+
 /** It was paused by hand in its chat: nothing follows (and the mini-player has nothing to hold). */
 export function paused(slot: VoiceSlot, keepHeld = false) {
   if (audio && audioSlot && sameSlot(audioSlot, slot) && !audio.paused) audio.pause();
@@ -200,7 +219,7 @@ export function nextVoice(chat: Conversation, slot: VoiceSlot): VoiceSlot | null
 
 /** It played to the end: the next voice message from the same sender starts by itself. */
 export function ended(chat: Conversation | undefined, slot: VoiceSlot) {
-  if (!sameSlot(state.current, slot)) return;
+  if (!sameSlot(state.current, slot) || finishReading(slot)) return;
   function continueWith(next: VoiceSlot | null) {
     if (!sameSlot(state.current, slot)) return;
     set(next ? { current: next, held: next, auto: true } : { current: null, held: null, auto: false, loading: false });
@@ -236,10 +255,15 @@ export function pauseHeld() {
   if (state.current) paused(state.current, true);
 }
 export function resumeHeld() {
-  if (state.held) playing(state.held);
+  if (!state.held) return;
+  if (reading && sameSlot(state.held, reading.slot)) {
+    set({ current: state.held, auto: false });
+    load();
+  } else playing(state.held);
 }
 /** Stop: nothing plays and the mini-player goes away. */
 export function stopVoicePlayback() {
+  reading = undefined;
   if (state.current) paused(state.current);
   if (state.held) set({ held: null });
 }

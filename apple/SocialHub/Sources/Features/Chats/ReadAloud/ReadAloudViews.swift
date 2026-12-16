@@ -1,4 +1,4 @@
-// Web counterpart for the text bubble control: ReadAloudApp.tsx.
+// Web counterparts: ReadAloudApp.tsx and SpeakNewMessages.tsx.
 import SocialHubKit
 import SwiftUI
 
@@ -16,54 +16,52 @@ struct ReadAloudDownloadDialog: View {
     }
 }
 
-struct ReadAloudMessageButton: View {
+struct SpeakNewMessagesButton: View {
     @Environment(\.theme) private var theme
-    let speaking: Bool
-    let progress: ReadAloudPlayer.Download?
-    let blocked: Bool
-    let error: String?
-    var compact = false
     let action: () -> Void
 
-    static let minimumTapSize: CGFloat = 44
-    /// Space between the leading control and the sent time (web: 1rem).
-    static let timeGap: CGFloat = 16
-
-    private var label: String {
-        if let progress { return L10n.Voice.speechDownloadProgress(percent: Int((progress.fraction * 100).rounded())) }
-        return speaking ? L10n.Voice.stopSpeaking : L10n.Voice.speakMessage
+    var body: some View {
+        Button(action: action) {
+            Label(L10n.Voice.speakNewMessages, systemImage: "play.fill")
+                .font(.lexend(12, .semibold))
+                .foregroundStyle(theme.accent)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .background(theme.accentSoft, in: Capsule())
+                .overlay(Capsule().strokeBorder(theme.line))
+                .shadow(color: theme.buttonShadow, radius: 2, y: 1)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier("read-aloud-new")
     }
+}
+
+struct ReadAloudDownloadButton: View {
+    @Environment(\.theme) private var theme
+    let progress: ReadAloudPlayer.Download
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 5) {
-            Button(action: action) {
-                Image(systemName: speaking ? "stop.fill" : "play.fill")
-                    .font(.system(size: compact ? 11 : 12, weight: .semibold))
-                    .foregroundStyle(theme.ink)
-                    .frame(width: compact ? 28 : 32, height: compact ? 28 : 32)
-                    .background(theme.surfaceStrong, in: Circle())
-                    .overlay {
-                        if let progress {
-                            Circle().strokeBorder(theme.ink.opacity(0.18), lineWidth: 2.5)
-                            Circle().inset(by: 1.25)
-                                .trim(from: 0, to: progress.fraction)
-                                .stroke(theme.accent, lineWidth: 2.5)
-                                .rotationEffect(.degrees(-90))
-                        }
-                    }
-                    .shadow(color: theme.ink.opacity(0.12), radius: 2, y: 1)
-                    .frame(width: compact ? Self.minimumTapSize : 32, height: compact ? Self.minimumTapSize : 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressableFlat)
-            .disabled(blocked && progress == nil)
-            .opacity(blocked && progress == nil ? 0.38 : 1)
-            .accessibilityLabel(label)
-            .accessibilityIdentifier(progress == nil ? "read-aloud-message" : "read-aloud-download-ring")
-            if let error {
-                Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink)
-            }
+        Button(action: action) {
+            Image(systemName: "arrow.down")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(theme.accent)
+                .frame(width: 28, height: 28)
+                .background(theme.accentSoft, in: Circle())
+                .overlay {
+                    Circle().strokeBorder(theme.line, lineWidth: 2.5)
+                    Circle().inset(by: 1.25)
+                        .trim(from: 0, to: progress.fraction)
+                        .stroke(theme.accent, lineWidth: 2.5)
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(L10n.Voice.speechDownloadProgress(percent: Int((progress.fraction * 100).rounded())))
+        .accessibilityIdentifier("read-aloud-download-ring")
     }
 }
 
@@ -162,13 +160,13 @@ struct ReadAloudStorage: View {
 }
 
 extension AppModel {
-    func speak(startingAt id: String, in chat: String) {
+    func speak(startingAt id: String, in chat: String, unreadEnd: ReadAloud.UnreadEnd? = nil) {
         guard let conversation = conversation(chat) else { return }
-        guard let first = conversation.messages.first(where: { $0.id == id }), ReadAloud.canStart(first) else { return }
-        let ids = [id]
+        guard conversation.request == nil, let first = conversation.messages.first(where: { $0.id == id }),
+              unreadEnd.map({ $0.includes(first) }) ?? ReadAloud.canStart(first) else { return }
         let live = guest.live
         let account = live?.status?.accountId
-        ReadAloudPlayer.shared.request(.init(chat: chat, ids: ids, messages: { [weak self] in
+        ReadAloudPlayer.shared.request(.init(chat: chat, first: id, unreadEnd: unreadEnd, messages: { [weak self] in
             guard live?.status?.accountId == account else { return [] }
             return self?.conversation(chat)?.messages ?? []
         }, confirmMessage: { [weak self] id in
