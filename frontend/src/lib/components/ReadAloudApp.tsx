@@ -8,7 +8,7 @@ export default function ReadAloudApp({ onClose }: { onClose: () => void }) {
   const title = useId();
   const description = useId();
   return (
-          <Modal className="modal read-aloud-app-sheet" aria-labelledby={title}
+    <Modal className="modal read-aloud-app-sheet" aria-labelledby={title}
         aria-describedby={description} onClose={onClose} data-component="ReadAloudApp">
         <h2 id={title}>{t("voice.readAloud")}</h2>
         <p id={description}>{t("voice.readAloudAppNote")}</p>

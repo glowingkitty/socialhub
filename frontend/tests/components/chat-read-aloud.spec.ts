@@ -7,7 +7,7 @@ const current = (page: Page) => page.locator('[data-playback-current]');
 async function installLocalVoices(page: Page) {
   await page.addInitScript(() => {
     const synth = window.speechSynthesis;
-    const local = (name: string) => ({ name, localService: true, default: false, lang: "en-US" });
+    const local = (name: string) => ({ name, voiceURI: name, localService: true, default: false, lang: "en-US" });
     Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", { writable: true, configurable: true });
     synth.getVoices = () => [
       { name: "remote", localService: false, default: true, lang: "en-US" },

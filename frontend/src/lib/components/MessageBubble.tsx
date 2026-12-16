@@ -9,7 +9,7 @@ import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import SpokenText from "./SpokenText";
-import { speechOwner as speechOwnerOf, useChatSpeech } from "#lib/chat-speech";
+import { canSpeakMessage, speechOwner as speechOwnerOf, useChatSpeech } from "#lib/chat-speech";
 import { useSharedSummary } from "#lib/summaries";
 import MessageSummary from "./MessageSummary";
 import StickerMessage from "./StickerMessage";
@@ -70,6 +70,7 @@ export default function MessageBubble(props: Props) {
   // Read-aloud belongs to the message, not this bubble: leaving the chat keeps it reading.
   const speechOwner = speechOwnerOf(chatId, message.id);
   const playback = useChatSpeech(speechOwner);
+  const spokenText = !props.request && canSpeakMessage(message);
   const sharedText = useSharedSummary(message.id, "text");
 
   function messageBody() {
@@ -84,10 +85,10 @@ export default function MessageBubble(props: Props) {
       <p data-component="MessageBubble" data-message-selectable className={playback ? "speech-progress" : undefined}>{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
         props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
           aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
-          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{playback ? speechText(run.text) : run.text}</button>
-          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{playback ? speechText(run.text) : run.text}</strong>
+          onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{spokenText ? speechText(run.text) : run.text}</button>
+          : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{spokenText ? speechText(run.text) : run.text}</strong>
       ) : messageTextParts(run.text).map((part, index) => {
-        const text = playback ? speechText(part.text) : part.text;
+        const text = spokenText ? speechText(part.text) : part.text;
         if (!part.href) return text;
         const external = new URL(part.href).origin !== location.origin;
         return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
@@ -138,7 +139,7 @@ export default function MessageBubble(props: Props) {
           ) : (
             chatId && !message.callTranscript && !message.callSummary && !message.expiry ? (
               <MessageSummary key={message.text} chatId={chatId} messageId={message.id} part="text" shared={sharedText} text={message.text}
-                suppliedSummary={props.suppliedSummary} followingPlayback={playback?.playing}>
+                suppliedSummary={props.suppliedSummary} followingPlayback={!!playback}>
                 {messageBody()}
               </MessageSummary>
             ) : messageBody()

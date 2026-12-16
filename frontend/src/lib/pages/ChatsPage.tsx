@@ -680,7 +680,7 @@ export default function ChatsPage({
 
   const chatId = selected?.id;
   const openingChat = useRef<string | undefined>(undefined);
-  const [unread, setUnread] = useState<{ chatId: string; first: string; through: string; count: number }>();
+  const [unread, setUnread] = useState<{ chatId: string; first: string; through: Pick<Message, "id" | "sequence">; count: number }>();
   const firstUnread = unread?.chatId === chatId ? unread?.first : undefined;
   const [unreadSpoken, setUnreadSpoken] = useState<typeof unread>();
   const [speechUnavailable, setSpeechUnavailable] = useState(false);
@@ -689,12 +689,15 @@ export default function ChatsPage({
   const playingMessage = speech?.chatId === chatId ? speech?.message.id
     : playback.current?.chatId === chatId ? playback.current?.messageId : undefined;
 
-  function speak(chat: Conversation, first: Message, through?: string) {
+  function speak(chat: Conversation, first: Message, through?: Pick<Message, "id" | "sequence">) {
     const page = !chat.request && remoteChats?.page;
     const start = chat.messages.findIndex(({ id }) => id === first.id);
     // For a paged chat, the displayed window can have gaps. Follow the journal from this row.
     const rows = page || start < 0 ? [first] : chat.messages.slice(start);
-    speakChatMessages(chat, rows, () => setSpeechUnavailable(true),
+    speakChatMessages(chat, rows, () => {
+      if (through) setUnreadSpoken(undefined);
+      setSpeechUnavailable(true);
+    },
       page ? (after) => page(chat.id, { after, limit: 40 }) : undefined, through);
   }
 
@@ -716,7 +719,7 @@ export default function ChatsPage({
     }
     const last = incoming.at(-1);
     const count = chat.unread || (cursor === undefined ? 0 : incoming.filter((row) => (row.sequence ?? 0) > cursor).length);
-    setUnread(first && last ? { chatId: chat.id, first: first.id, through: last.id, count } : undefined);
+    setUnread(first && last ? { chatId: chat.id, first: first.id, through: { id: last.id, sequence: last.sequence }, count } : undefined);
     if (chat.unread) {
       chat.unread = 0;
       if (!window.location.pathname.startsWith("/dev/preview/")) saveDemo();

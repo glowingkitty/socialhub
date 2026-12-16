@@ -41,7 +41,7 @@ interface Queue {
   clips: Clip[];
   index: number;
   cursor: string;
-  through?: string;
+  through?: Pick<Message, "id" | "sequence">;
   following?: (id: string) => Promise<Message[]>;
   unavailable: () => void;
   voices: Map<string, SpeechSynthesisVoice>;
@@ -131,7 +131,7 @@ function voiceFor(current: Queue, authorId: string, synth: SpeechSynthesis) {
   const preferred = choices.find((voice) => voice.lang.toLowerCase() === locale && voice.default)
     ?? choices.find((voice) => voice.lang.toLowerCase() === locale) ?? choices.find((voice) => voice.default) ?? choices[0];
   const assigned = current.voices.get(authorId) ?? [preferred, ...choices].find((candidate) =>
-    candidate && !Array.from(current.voices.values()).includes(candidate)) ?? preferred;
+    candidate && !Array.from(current.voices.values()).some((used) => used.voiceURI === candidate.voiceURI)) ?? preferred;
   if (assigned) current.voices.set(authorId, assigned);
   return assigned;
 }
@@ -152,9 +152,13 @@ export function skipChatSpeech(forward: boolean) {
 
 function append(current: Queue, messages: Message[]) {
   for (const message of messages) {
+    if (current.through?.sequence !== undefined && message.sequence !== undefined && message.sequence > current.through.sequence) {
+      current.following = undefined;
+      break;
+    }
     if (current.through === undefined || message.authorId !== "me") current.clips.push(...clipsFor(message));
     current.cursor = message.id;
-    if (message.id === current.through) {
+    if (message.id === current.through?.id) {
       current.following = undefined;
       break;
     }
@@ -233,7 +237,7 @@ function fail(current: Queue) {
 }
 
 export function speakChatMessages(chat: Conversation, messages: Message[], unavailable: () => void,
-  following?: Queue["following"], through?: string) {
+  following?: Queue["following"], through?: Queue["through"]) {
   stopChatSpeech();
   stopVoicePlayback();
   const current: Queue = {
