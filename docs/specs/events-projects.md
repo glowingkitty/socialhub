@@ -111,6 +111,33 @@ visibility and audience (`409 audience_change_not_allowed`; delete and recreate 
   (`403 account_required`). Private and invited events are among connections. RSVPs end when
   the event is over.
 
+## Joining, reminders and "My upcoming events"
+
+Owner request (16 Dec 2026). **Join** / **Leave** is a button on the event page and on event cards
+(not on your own events or past ones).
+
+- A member's event: Join is `PUT /events/{id}/rsvp going` (above); questions and approval apply.
+  Interested and Not going stay behind the round RSVP action.
+- A community listing has no RSVP and no counts: joining adds its id to `joined_listings` in the
+  account's end-to-end encrypted `preferences` record (core `listing_join`, at most 200, oldest
+  dropped). The server cannot tell which events. The core marks `joined: true` on list and event
+  views and fetches up to 20 joined listings the list's page doesn't hold.
+- Guests cannot join (the button says to create an account). The demo keeps the list locally.
+- Joining opens the prefilled calendar entry (Apple: `EKEventEditViewController`; web: the `.ics`
+  file). Leaving does not remove a calendar entry.
+- Reminders (`Joined.reminders`, web `joined.ts`): 08:00 on the day (left out before a 09:30
+  start) and an hour before. The lock screen shows the title, time and the venue name of public
+  events only; with the app lock on, neither title nor venue. Apple: local notifications,
+  rescheduled when the list changes on launch and every 15 minutes while open. Web: only while
+  SocialHub is open. A join or change made on another device reaches a phone's reminders when the
+  app is next opened.
+- Events tab: "My upcoming events" (the next three, any city, "Show all") tops the unfiltered
+  list; in "Events nearby" further joined ones come first, then by date.
+- Spaces tab: by distance within a city, saved spaces first; a saved space has its own bookmark
+  pin and is never folded into a map cluster.
+- `KnownNames.current()` / `knownNames()`: names of saved spaces and joined events, on the
+  device only, for on-device summaries.
+
 ## Address and sign-ups
 
 Owner decision (7 Dec 2026, misuse fix 6, `docs/reports/misuse-threat-assessment.md` 3.5 and

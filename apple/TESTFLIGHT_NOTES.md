@@ -8,6 +8,8 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Events (new): Join on a card or event page, confirm the calendar entry, allow notifications. It tops "My upcoming events"; reminders come in the morning and an hour before. Leave removes them.
+- Spaces: saved ones come first and have a bookmark pin on the map.
 - Read state (fixed): read a chat on one device; its unread count and notifications clear on your others.
 - Show AI summaries (new): Settings > AI. Off hides summaries; transcripts stay.
 - Long chats (fixed): scroll up in your longest chat on Mac and iPhone (trackpad, mouse wheel, scrollbar). It keeps loading to the first message, with "Loading earlier messages" while it works.

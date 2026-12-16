@@ -188,6 +188,10 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Join and Leave, reminders and saved-space pins (16 Dec 2026): `JoinedTests` (ordering, pinning,
+  reminder plan, known names), updated `EventsUITests`, `EventsProjectsUITests` and
+  `DemoFillerUITests`. Allowed differences from the web: the system calendar editor (web downloads
+  the `.ics`) and local notifications that fire with the app closed (web: only while open).
 - Voice processing status. `VoicePlaybackUITests` checks the temporary “Removing pauses…”
   composer status and one-step send from a tap or hold-and-release. `TranscriptionUITests`
   checks a received voice message carrying the legacy marker. Reference states match
