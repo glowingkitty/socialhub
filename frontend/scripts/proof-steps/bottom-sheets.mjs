@@ -1,6 +1,7 @@
 // Events filter and search, then the post composer's audience and location sheets.
 export default async (page, { device }) => {
-  const shot = (name) => page.screenshot({ path: `test-results/discord-proof/sheets/${name}-${device}.png` });
+  const out = process.cwd().endsWith("frontend") ? "test-results" : "frontend/test-results";
+  const shot = (name) => page.screenshot({ path: `${out}/discord-proof/sheets/${name}-${device}.png` });
   const pause = () => page.waitForTimeout(900);
   const close = async () => { await page.keyboard.press("Escape"); await pause(); };
   await page.getByRole("button", { name: "Search and filter", exact: true }).click();
