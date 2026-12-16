@@ -8,6 +8,8 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Background model download (new): Settings > AI, download a summary model on Wi-Fi, lock the iPhone and switch Wi-Fi off and on. It keeps going; the Lock Screen and Dynamic Island show it, and tapping opens Settings.
+- Voice recording (new): record, lock the iPhone. Try Send and Cancel on the Lock Screen.
 - Notification taps (fixed): tap a message push with the app closed, in the background, on the lock screen, and with another chat or a sheet open. That chat opens at the first unread message.
 New group: Next, Skip and Create stay at the bottom of the sheet, above the tab bar and keyboard. Invite people: Copy says "Link copied" with a tap; change who can join, expiry and max people; Reset and Turn off. Open a group link while already a member: you land in the chat.
 
@@ -29,6 +31,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
 - Meeting by QR (update both phones): name and photo while connecting, then the private profile and met posts. Either side can edit Where we met.
 - Ways to reach me stays at the top of About me. Add Signal by link, username or number, or choose another messenger, phone, email or link. Invalid values say why.
-- Profile links: Share > Share profile link (reset in Settings > Privacy) opens your public profile, no sign-up wall; Message asks only a name. In the chat, We've met in person unlocks private profiles once confirmed.
-- Notifications (two devices): sender and text, decrypted on-device; calls show who's ringing; likes group by post; tap opens it. Settings > Notifications sends a test. Muting applies across devices.
 <!-- what-to-test:end -->
