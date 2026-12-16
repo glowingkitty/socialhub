@@ -213,7 +213,11 @@ final class AppModel: DemoStateHolder {
     var hideAiMedia = UserDefaults.standard.bool(forKey: AiMediaFilter.storageKey)
     /// The account's Buffer connection for cross-posting, once loaded (nil: unknown or not
     /// available; Features/Posts/AppModel+Crosspost.swift). Never holds the key.
-    var buffer: BufferConnection?
+    var buffer: BufferConnection? {
+        didSet { noteBufferConnection() }
+    }
+    /// Whether the Posts connect card was closed (nil: unknown; Features/Posts/ConnectAccountsCardView.swift).
+    var connectCardDismissed: Bool?
     /// Cross-post results that arrived since a post was loaded (the composer's send, a retry), by post.
     var crosspostResults: [String: [CrosspostRow]] = [:]
     @ObservationIgnored var lastCrosspostResume = Date.distantPast

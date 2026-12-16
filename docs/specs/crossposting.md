@@ -145,3 +145,14 @@ corresponding toggle under **Everyone** when posting.
 
 Live-provider publishing confirmation remains open. Browser proof used synthetic accounts and the
 server used controlled protocol responses.
+
+## Connect card (Posts)
+
+A small card at the top of Posts: "Post once, share everywhere", the Buffer networks as icons,
+"Connect accounts" (opens Settings → Connected accounts) and a close button. Only a signed-in
+account with no Buffer account connected sees it (Discord and Telegram alone don't count). Closing
+it or connecting Buffer hides it for good on all the account's devices: the encrypted preference
+`buffer_connect_card_dismissed`, with a copy on each device. It stays hidden while the connection or
+the choice is still loading. Free accounts see it too; the posting upsell applies after connecting.
+Web: `lib/connect-accounts-card.ts`, `ConnectAccountsCard.tsx`. Native: `ConnectAccountsCard` in
+SocialHubKit and the app.

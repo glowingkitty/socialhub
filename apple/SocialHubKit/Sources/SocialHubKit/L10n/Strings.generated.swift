@@ -3090,6 +3090,12 @@ extension L10n {
         public static var connect: String { L10n.string("crosspost.connect", "Connect") }
         /// Connect Buffer account
         public static var connectBuffer: String { L10n.string("crosspost.connectBuffer", "Connect Buffer account") }
+        /// Connect your social accounts and your posts here can go out to them too. No copy and paste.
+        public static var connectCardBody: String { L10n.string("crosspost.connectCardBody", "Connect your social accounts and your posts here can go out to them too. No copy and paste.") }
+        /// Connect accounts
+        public static var connectCardButton: String { L10n.string("crosspost.connectCardButton", "Connect accounts") }
+        /// Post once, share everywhere
+        public static var connectCardTitle: String { L10n.string("crosspost.connectCardTitle", "Post once, share everywhere") }
         /// Connect Discord channel
         public static var connectDiscord: String { L10n.string("crosspost.connectDiscord", "Connect Discord channel") }
         /// Connect Telegram channel

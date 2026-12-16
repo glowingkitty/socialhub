@@ -121,5 +121,8 @@
   "sendFailedDirect": "{total, plural, one {{failed} von # Kanal fehlgeschlagen. Versuch es über deinen Beitrag noch einmal.} other {{failed} von # Kanälen fehlgeschlagen. Versuch es über deinen Beitrag noch einmal.}}",
   "sendDirect": "{count, plural, one {An # Kanal gesendet.} other {An # Kanäle gesendet.}}",
   "alsoPostingDirect": "Wird auch auf {services} veröffentlicht.",
-  "alsoPostingDirectQueue": "Wird auch auf {services} veröffentlicht (Warteschlange)."
+  "alsoPostingDirectQueue": "Wird auch auf {services} veröffentlicht (Warteschlange).",
+  "connectCardTitle": "Einmal posten, überall teilen",
+  "connectCardBody": "Verbinde deine Social-Konten, dann können deine Beiträge auch dort erscheinen. Ohne Kopieren und Einfügen.",
+  "connectCardButton": "Konten verbinden"
 }

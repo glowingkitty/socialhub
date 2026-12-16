@@ -8,6 +8,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Posts (new): a card offers Connect accounts (Buffer); close it or connect and it stays gone.
 - Add to calendar (fixed): on an event, tap the calendar icon. The calendar editor opens filled in; tap Add. No more .ics share sheet.
 - Navigate (new): on an event or space, choose Apple Maps or Google Maps.
 - Gemma 4 download crash (fixed): Settings > AI, tap Download on Gemma 4 again. It should check the file and finish without closing the app.
@@ -32,5 +33,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Chat history stays on your devices. Settings > Backups: encrypted backup file or cloud backup (up to 1 GB). New device: Bring your chat history, approve on the other device if the codes match.
 - Chat media: Settings > Storage & data sets auto-download and a 10 GB cap; oldest files leave first. Unknown senders' media waits for Tap to download.
 - Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
-- Meeting by QR (update both phones): name and photo while connecting, then the private profile and met posts. Either side can edit Where we met.
 <!-- what-to-test:end -->

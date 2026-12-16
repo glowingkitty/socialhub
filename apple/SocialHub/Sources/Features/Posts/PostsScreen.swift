@@ -193,6 +193,13 @@ struct PostsScreen: View {
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
                              collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
             VStack(alignment: .leading, spacing: 12) {
+                if model.showsConnectCard {
+                    ConnectAccountsCardView()
+                        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                        .frame(maxWidth: .infinity)
+                        // Another device may have closed it meanwhile.
+                        .task { await model.syncConnectCard() }
+                }
                 if !composerInSheet {
                     PostComposer(focusRequest: composeRequest, pageTap: composeTap, sharedComposer: composer,
                                  onSent: closeCreatePostSheet)

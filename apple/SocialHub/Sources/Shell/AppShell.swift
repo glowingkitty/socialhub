@@ -438,7 +438,10 @@ struct AppShell: View {
             // Private settings synced from the account's other devices (hide posts with AI media).
             .task(id: model.guest.live?.isSignedIn) { await model.syncAiFilter() }
             // The Buffer connection for cross-posting, and sending what waited (web syncBuffer).
-            .task(id: model.guest.live?.isSignedIn) { await model.syncBuffer() }
+            .task(id: model.guest.live?.isSignedIn) {
+                await model.syncBuffer()
+                await model.syncConnectCard()
+            }
             // Blocked people from the account's other devices join this device's list (web syncBlocks).
             .task(id: model.guest.live?.isSignedIn) { await model.syncBlocks() }
             .task {

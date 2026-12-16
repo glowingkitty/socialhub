@@ -172,6 +172,8 @@ export const STATES = [
   { id: "profile-photo-question", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0" } },
   { id: "profile-photo-owner-not-confirmed", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-not-confirmed" } },
   { id: "profile-photo-owner-attested", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-attested" } },
+  { id: "posts-connect-card", path: "/dev/preview/pages/PostsPage", query: { chrome: "0", variant: "connectCard" },
+    measure: [".connect-accounts-card", ".connect-accounts-card .button"] },
   { id: "crosspost-direct-settings", path: "/dev/preview/BufferSettings", query: { chrome: "0", variant: "direct" },
     devices: composerDevices, explicit: true, measure: [".buffer-account", ".buffer-actions"] },
   { id: "crosspost-direct-audience", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "crosspostDirect" },

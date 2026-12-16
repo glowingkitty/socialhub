@@ -1,0 +1,38 @@
+.connect-accounts-card {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  width: min(100% - 28px, 640px);
+  margin: 0 auto 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 23px);
+  background: var(--surface);
+  color: var(--ink);
+}
+.connect-accounts-card h2 { padding-inline-end: 40px; }
+.connect-accounts-card p { color: var(--muted); font-size: .9rem; }
+.connect-accounts-card ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.connect-accounts-card li {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft, var(--surface-soft));
+}
+.connect-accounts-close {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--touch-target, 44px);
+  height: var(--touch-target, 44px);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.connect-accounts-close:hover { background: var(--surface-soft); color: var(--ink); }

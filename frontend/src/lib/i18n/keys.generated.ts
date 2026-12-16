@@ -1533,6 +1533,9 @@ export interface MessageParams {
   "crosspost.clipboardEmpty": undefined;
   "crosspost.connect": undefined;
   "crosspost.connectBuffer": undefined;
+  "crosspost.connectCardBody": undefined;
+  "crosspost.connectCardButton": undefined;
+  "crosspost.connectCardTitle": undefined;
   "crosspost.connectDiscord": undefined;
   "crosspost.connectTelegram": undefined;
   "crosspost.connected": undefined;

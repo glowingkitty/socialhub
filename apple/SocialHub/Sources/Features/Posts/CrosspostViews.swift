@@ -8,7 +8,7 @@
 import SwiftUI
 import SocialHubKit
 
-private struct CrosspostPlatformIcon: View {
+struct CrosspostPlatformIcon: View {
     @Environment(\.theme) private var theme
     let service: String
 

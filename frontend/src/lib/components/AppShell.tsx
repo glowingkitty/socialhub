@@ -101,6 +101,8 @@ import { sendDiagnosticReport } from "#lib/diagnostics/submit";
 import StorageAndData from "./StorageAndData";
 import ChatHistorySettings from "./ChatHistorySettings";
 import BufferSettings from "./BufferSettings";
+import { connectCard, noteBufferConnection } from "#lib/connect-accounts-card";
+import { bufferState } from "#lib/crosspost";
 import ModerationStatus from "./ModerationStatus";
 import { PlansPage } from "./PlansSettings";
 import { UpgradeHost } from "./UpgradeSheet";
@@ -265,6 +267,18 @@ export default function AppShell({
     state.settingsGroup = "notifications";
     state.menuOpen = true;
   }, [settingsRequest]);
+  // The Posts connect card's "Connect accounts": Settings → Connected accounts.
+  const connectRequest = connectCard.settingsRequest;
+  useEffect(() => {
+    if (!connectRequest) return;
+    state.settingsGroup = "connected";
+    state.menuOpen = true;
+  }, [connectRequest]);
+  // Once Buffer is connected the card is gone for good, wherever that happened.
+  const bufferView = bufferState.view;
+  useEffect(() => {
+    if (signedIn && bufferView) noteBufferConnection(bufferView, demo.me.id);
+  }, [signedIn, bufferView, demo.me.id]);
   useEffect(() => {
     if (!state.menuOpen) state.settingsGroup = null;
   }, [state.menuOpen]);

@@ -27347,6 +27347,57 @@
         }
       }
     },
+    "crosspost.connectCardBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect your social accounts and your posts here can go out to them too. No copy and paste."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinde deine Social-Konten, dann können deine Beiträge auch dort erscheinen. Ohne Kopieren und Einfügen."
+          }
+        }
+      }
+    },
+    "crosspost.connectCardButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect accounts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konten verbinden"
+          }
+        }
+      }
+    },
+    "crosspost.connectCardTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post once, share everywhere"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einmal posten, überall teilen"
+          }
+        }
+      }
+    },
     "crosspost.connectDiscord": {
       "extractionState": "manual",
       "localizations": {

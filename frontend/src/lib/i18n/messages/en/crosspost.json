@@ -121,5 +121,8 @@
   "sendFailedDirect": "{total, plural, one {{failed} of # channel failed. See your post to retry.} other {{failed} of # channels failed. See your post to retry.}}",
   "sendDirect": "{count, plural, one {Sent to # channel.} other {Sent to # channels.}}",
   "alsoPostingDirect": "Also posting to {services}.",
-  "alsoPostingDirectQueue": "Also posting to {services} (queue)."
+  "alsoPostingDirectQueue": "Also posting to {services} (queue).",
+  "connectCardTitle": "Post once, share everywhere",
+  "connectCardBody": "Connect your social accounts and your posts here can go out to them too. No copy and paste.",
+  "connectCardButton": "Connect accounts"
 }

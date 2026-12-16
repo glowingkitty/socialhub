@@ -19,6 +19,7 @@
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
 //   -SHLinkChatReceived <chat id>  that demo chat started through your profile link (LinkChatTop)
 //   -SHPublicStranger <id>  a fixture person shown as a stranger's public profile (request chats)
+//   -SHConnectCardPreview  the Posts connect card in the fixture demo
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
 //   -SHMediaSyncPreview  media sync demo states: a photo of Lena's not on this device, a profile-link

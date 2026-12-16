@@ -43,9 +43,17 @@ import SharedVisitPost from "#lib/components/SharedVisitPost";
 import { OfflineBanner } from "../components/OfflineBanner";
 import { connectivity, offlineFeed } from "../offline";
 import { t } from "../i18n";
+import ConnectAccountsCard from "#lib/components/ConnectAccountsCard";
+import { connectCard, dismissConnectCard, loadConnectCard, showConnectCard } from "#lib/connect-accounts-card";
+import { bufferState, crosspostApi } from "#lib/crosspost";
+import { useGuestAccount } from "#lib/backend/guest";
 import type { PlainKey } from "../moderation-copy";
 
-export default function PostsPage({ guestPreview }: { guestPreview?: { posts: PublicPost[]; unavailable: boolean } } = {}) {
+export default function PostsPage({ guestPreview, connectCardPreview }: {
+  guestPreview?: { posts: PublicPost[]; unavailable: boolean };
+  /** Show the connect card whatever the account (previews and screenshots). */
+  connectCardPreview?: boolean;
+} = {}) {
   useStore();
   const page = usePage();
   const composer = useRef<HTMLDivElement>(null);
@@ -53,6 +61,15 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   const [composerHost] = useState(() => document.createElement("div"));
   const [composerInSheet, setComposerInSheet] = useState(false);
   const signedOut = !!guestPreview;
+  const guestAccount = useGuestAccount();
+  // The account that can connect Buffer (not a guest, not the demo).
+  const bufferAccount = REAL_BACKEND && !signedOut && !guestAccount && crosspostApi() ? demo.me.id : null;
+  useEffect(() => { if (bufferAccount) void loadConnectCard(bufferAccount); }, [bufferAccount]);
+  const [previewClosed, setPreviewClosed] = useState(false);
+  const showConnect = connectCardPreview ? !previewClosed : showConnectCard({
+    account: !!bufferAccount, view: bufferState.view,
+    dismissed: connectCard.account === bufferAccount ? connectCard.dismissed : null,
+  });
   useLayoutEffect(() => {
     // Keep the portal destination stable so moving the form preserves local state and uploads.
     const slot = composerInSheet ? sheetComposer.current : composer.current;
@@ -257,6 +274,9 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
         </PostSheet>
       ) : null}
       <h1 className="sc-postspage sr-only">{t("posts.heading")}</h1>
+      {showConnect && <ConnectAccountsCard
+        onConnect={() => { connectCard.settingsRequest += 1; }}
+        onDismiss={() => { if (connectCardPreview) setPreviewClosed(true); else void dismissConnectCard(); }} />}
       {!signedOut && <>
         <div ref={composer} className="posts-composer-slot" hidden={composerInSheet} />
         {composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
