@@ -4,7 +4,7 @@
  * Silero VAD in a worker, `voice-pauses.worker.ts`, robust to background noise), shortens every
  * such stretch longer than 1.5 s to 0.5 s and encodes the result again in the recording's own
  * format. The shorter file is what gets sent, so both upload and download are smaller. There is no
- * choice (Marco, 15 Dec 2026): the message carries `pausesRemoved` and the bubble says "Pauses removed".
+ * confirmation step. The encrypted message can carry the `pausesRemoved` marker.
  *
  * Audio never leaves the device. Without the model, WASM or an encoder (WebCodecs), the original
  * is sent unchanged. Apple: `VoicePauses.swift` (same Rust detector through `socialhub-apple-core`).

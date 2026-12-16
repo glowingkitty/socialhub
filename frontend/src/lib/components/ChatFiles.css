@@ -99,15 +99,6 @@
   line-height: var(--chat-message-line-height, 1.4);
 }
 /* "Transcribed on device:" above a voice message's text: small, grey, never selected with it. */
-/* "Pauses removed": the sender's device shortened long silences before sending. */
-.cf-pauses-removed[data-component="ChatFiles"] {
-  grid-column: 2 / -1;
-  margin-top: -0.35rem;
-  font-size: 0.62rem;
-  line-height: 1.2;
-  color: var(--muted);
-  user-select: none;
-}
 .cf-transcript-label[data-component="ChatFiles"] {
   font-size: 0.7rem;
   line-height: 1.3;

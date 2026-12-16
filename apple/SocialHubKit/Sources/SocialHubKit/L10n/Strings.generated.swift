@@ -2413,8 +2413,8 @@ extension L10n {
         public static var voiceRecovered: String { L10n.string("chats.voiceRecovered", "Recovered") }
         /// Voice message · Requested · waiting for your other device
         public static var voiceRequested: String { L10n.string("chats.voiceRequested", "Voice message · Requested · waiting for your other device") }
-        /// Checking for long pauses…
-        public static var voiceShortening: String { L10n.string("chats.voiceShortening", "Checking for long pauses…") }
+        /// Removing pauses…
+        public static var voiceShortening: String { L10n.string("chats.voiceShortening", "Removing pauses…") }
         /// {time} left
         public static func voiceTimeLeft(time: String) -> String { L10n.format("chats.voiceTimeLeft", "%1$@ left", [L10n.Arg.string(time)]) }
         /// Waiting for {name} to confirm

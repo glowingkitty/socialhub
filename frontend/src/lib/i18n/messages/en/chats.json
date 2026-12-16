@@ -544,7 +544,7 @@
   "actionSummarizeAgain": "Summarize again",
   "transcribedOnDevice": "Transcribed on device:",
   "transcribedOnDeviceHint": "Made automatically on the device. It may contain mistakes.",
-  "voiceShortening": "Checking for long pauses…",
+  "voiceShortening": "Removing pauses…",
   "voicePausesRemoved": "Pauses removed",
   "voicePausesRemovedHint": "Long silences were shortened on the sender's device before sending."
 }

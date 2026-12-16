@@ -72,14 +72,13 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
     (`mediabunny`); Apple AAC in MP4 with AVFoundation. Web: `frontend/src/lib/voice-pauses.ts`
     (detector in `voice-pauses.worker.ts`); Apple: `VoicePauseShortener.swift` with the kit's
     `VoicePauses` and the core's `sh_voice_pause_cuts`.
-  - After Stop the strip shows “Checking for long pauses…” (at most 15 s, then the original).
+  - The composer shows “Removing pauses…” while the recording is being processed (at most 15 s
+    for pause removal, then the original).
     There is **no preview step and no choice** (Marco, 15 Dec 2026): Send (while recording,
     paused or after Stop) and hold-and-release send the shortened recording at once; nobody needs
     the long version. A draft restored after a closed app is shortened the same way.
-  - The message carries `pauses_removed: true` (encrypted with the audio; checked by the client
-    core, absent when nothing was cut), and the bubble shows a small grey **“Pauses removed”**
-    under the player for the sender and every recipient (hint: shortened on the sender's device;
-    web `.cf-pauses-removed`, Apple `voice-pauses-removed`). Older apps ignore the mark.
+  - The encrypted message may carry `pauses_removed: true` when audio was shortened. Sent and
+    received messages display the audio and transcript without a pause-removal note.
   - The transcript is made from the version that is sent (Apple sender: `TranscriptStore` keys it
     by the bytes), and word timings are measured on
     the received file, so highlighting stays aligned with what plays.

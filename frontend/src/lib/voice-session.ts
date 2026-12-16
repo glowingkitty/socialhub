@@ -267,7 +267,7 @@ const SHORTEN_WAIT_MS = 15_000;
 
 async function withShortenedPauses(prepared: PreparedChatFile, recovered?: boolean): Promise<VoicePreview> {
   const { shortenVoice } = await import("./voice-pauses");
-  // Owner, 15 Dec 2026: no choice; the shortened recording is what gets sent ("Pauses removed").
+  // Use the original if shortening fails or takes too long.
   const shortened = await Promise.race([shortenVoice(prepared), new Promise<null>((resolve) => setTimeout(resolve, SHORTEN_WAIT_MS, null))]);
   const sent = shortened?.prepared ?? prepared;
   return { prepared: sent, url: URL.createObjectURL(sent.file), ...(recovered ? { recovered } : {}) };

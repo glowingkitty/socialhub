@@ -153,18 +153,13 @@ test('a received voice message with long gaps plays at its own length without a 
   await expect(page.getByText('Pauses skipped')).toHaveCount(0);
 });
 
-test('a voice message shortened by its sender says "Pauses removed"; others say nothing', async ({ page }) => {
+test('a shortened voice message shows playback and its transcript without a pause note', async ({ page }) => {
   await preview(page, 'ChatFiles', 'pausesRemoved');
-  const note = page.locator('.cf-pauses-removed');
-  await expect(note).toHaveText('Pauses removed');
-  await expect(note).toHaveAttribute('title', "Long silences were shortened on the sender's device before sending.");
-  // Under the player row, above the transcript label.
-  const label = page.locator('.cf-transcript-label');
-  const [noteBox, labelBox, waveBox] = await Promise.all([note.boundingBox(), label.boundingBox(), page.locator('.cf-wave').boundingBox()]);
-  expect(noteBox!.y).toBeGreaterThanOrEqual(waveBox!.y + waveBox!.height - 1);
-  expect(noteBox!.y + noteBox!.height).toBeLessThanOrEqual(labelBox!.y + 1);
-  await preview(page, 'ChatFiles', 'pauses');
-  await expect(page.locator('.cf-pauses-removed')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play voice message' })).toBeVisible();
+  await expect(page.getByText('Transcribed on device:')).toBeVisible();
+  await expect(page.getByText('One. Two. Three.')).toBeVisible();
+  await expect(page.getByText(/pauses removed/i)).toHaveCount(0);
+  await expect(page.locator('[title*="Long silences"]')).toHaveCount(0);
 });
 
 test('word highlighting follows the voice message file times', async ({ page }) => {

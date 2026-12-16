@@ -902,6 +902,8 @@ export default function MessageComposer(props: Props) {
                 <span className="voice-time" data-component="MessageComposer">{mediaClock(voice.prepared.duration ?? 0)}</span>
                 {voice.recovered ? <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceRecovered")}</span> : null}
               </>
+            ) : voice.phase === "finishing" ? (
+              <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceShortening")}</span>
             ) : (
               <>
                 <span className="voice-dot" aria-hidden="true" data-paused={voice.phase === "paused" || undefined} data-component="MessageComposer" />
@@ -911,7 +913,6 @@ export default function MessageComposer(props: Props) {
                   {voice.levels.map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
                 </span>
                 <VoiceTimer elapsed={voice.elapsed} />
-                {voice.phase === "finishing" ? <span className="voice-recovered" role="status" data-component="MessageComposer">{t("chats.voiceShortening")}</span> : null}
                 {voice.phase === "recording" || voice.phase === "paused" ? (
                   <button type="button" className="voice-pause" aria-label={voice.phase === "paused" ? t("chats.a11yResumeRecording") : t("chats.a11yPauseRecording")}
                     onClick={voice.phase === "paused" ? () => { previewAudio.current?.pause(); setPreviewPlaying(false); resumeRecording(); } : pauseRecording} data-component="MessageComposer">

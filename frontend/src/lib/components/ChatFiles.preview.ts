@@ -50,7 +50,7 @@ export const variants = {
   },
   pauses: { chat, message: message("v-pauses", [voice(10, { text: "One. Two. Three.", lang: "en" },
     [160, 0, 0, 0, 0, 0, 0, 180, 0, 200])]), onOpen },
-  // Shortened on the sender's device before sending: the small "Pauses removed" note.
+  // An existing voice message carrying the encrypted pause-removal marker.
   pausesRemoved: { chat, message: message("v-pauses-removed", [{ ...voice(6, { text: "One. Two. Three.", lang: "en" }), pausesRemoved: true }]), onOpen },
   pausesUntranscribed: { chat, message: message("v-pauses-untranscribed", [voice(10, undefined,
     [160, 0, 0, 0, 0, 0, 0, 180, 0, 200])]), onOpen },

@@ -120,7 +120,7 @@
   "newBadge": "Shown in place of the time for a chat with no messages",
   "transcribedOnDevice": "Small grey label above a voice message's automatic transcript; ends with a colon, the text follows",
   "transcribedOnDeviceHint": "Tooltip of that label: the transcript was made automatically and can be wrong",
-  "voiceShortening": "Status while the recording's pauses are analysed after Stop",
+  "voiceShortening": "Brief composer status while the recording is processed and long pauses are shortened.",
   "voicePausesRemoved": "Small grey note under a voice message bubble: the sender’s device automatically shortened long silences before sending. Keep very short.",
   "voicePausesRemovedHint": "Tooltip / accessibility hint for “Pauses removed”."
 }

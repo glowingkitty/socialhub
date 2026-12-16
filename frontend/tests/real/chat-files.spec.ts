@@ -261,11 +261,13 @@ test('the sender shortens a long noisy pause before sending, and the recipient g
     await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(13_500);
     // One Send: the long pause is found and shortened on the way, without a preview or choice
-    // (Marco, 15 Dec 2026). The bubble says "Pauses removed".
+    // (Marco, 15 Dec 2026).
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(messages(page).locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });
     const mine = messages(page).locator('.cf-voice').last();
-    await expect(mine.locator('.cf-pauses-removed')).toHaveText('Pauses removed', { timeout: 30_000 });
+    await expect(mine.getByRole('button', { name: 'Play voice message' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Removing pauses…', { exact: true })).toHaveCount(0);
+    await expect(mine.getByText(/pauses removed/i)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Send original' })).toHaveCount(0);
 
     await peer.goto('/#chats');
@@ -276,8 +278,7 @@ test('the sender shortens a long noisy pause before sending, and the recipient g
     const duration = () => peer.locator('audio[data-voice-player]').evaluate((audio: HTMLAudioElement) => audio.duration);
     await expect.poll(duration, { timeout: 15_000 }).toBeGreaterThan(6);
     expect(await duration()).toBeLessThan(10.5);
-    // The recipient plays what arrived and sees the sender's mark, sent encrypted with the audio.
-    await expect(voice.locator('.cf-pauses-removed')).toHaveText('Pauses removed');
+    await expect(voice.getByText(/pauses removed/i)).toHaveCount(0);
     await expect(voice.getByRole('button', { name: /pauses/i })).toHaveCount(0);
   } finally {
     await other.close();

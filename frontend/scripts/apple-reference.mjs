@@ -91,7 +91,7 @@ const openReportProblem = { click: '[data-settings-group="report-problem"]' };
 const describeProblem = { fill: '.diagnostics textarea', value: "Synthetic call connected without audio." };
 const openVoiceChat = { click: 'role=button[name=/^Open conversation with Christopher/]' };
 const tapVoiceMic = { click: 'role=button[name="Record a voice message"]', waitFor: 'role=button[name="Pause recording"]' };
-const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked"];
+const voiceStates = ["voice-tap-hint", "voice-paused", "voice-locked", "chat-voice-processing"];
 const voiceComposer = [".voice-strip", ".voice-bars", ".voice-time", ".voice-cancel", ".voice-pause", ".voice-play", ".send"];
 async function prepareSharedPost(page) {
   await openCachedShare(page, { url: "https://example.org/workshop.pdf" }, documentFiles[0].buffer.toString("utf8"));
@@ -337,7 +337,6 @@ export const STATES = [
   { id: "chat-read-aloud-complete", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "older" },
     devices: composerDevices, explicit: true, measure: [".bubble", ".bubble p"] },
   // "Transcribed on device:" above a voice message's transcript (Apple `voice-transcript-label`).
-  // "Pauses removed" under a voice message shortened by its sender (Apple `voice-pauses-removed`).
   ...["loading", "generating", "failed"].map((phase) => ({
     id: `chat-summary-${phase}`, path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "long", summaryReference: phase },
     devices: composerDevices, explicit: true,
@@ -345,8 +344,19 @@ export const STATES = [
       : phase === "generating" ? 'role=progressbar[name="Summarising…"]' : '.message-summary-note[role="status"]' }],
     measure: [".message-summary-progress", ".message-summary-note", ".cf-transcript"],
   })),
-  { id: "chat-voice-pauses-removed", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pausesRemoved" },
-    devices: composerDevices, explicit: true, measure: [".cf-pauses-removed", ".cf-transcript-label"] },
+  { id: "chat-voice-processing", path: "/dev/preview/MessageComposer", query: { chrome: "0", variant: "voice" },
+    devices: composerDevices, explicit: true,
+    prepare: async (page) => {
+      await recordHandsFree(page);
+      await page.getByRole("timer", { name: "Recording time" }).waitFor();
+      // Keep audio preparation pending for the transient state capture.
+      await page.evaluate(() => { AudioContext.prototype.decodeAudioData = () => new Promise(() => {}); });
+      await page.getByRole("button", { name: "Send", exact: true }).click();
+    },
+    steps: [{ waitFor: '.voice-strip[data-phase="finishing"] [role="status"]' }],
+    measure: ['.voice-strip', '.voice-strip [role="status"]'] },
+  { id: "chat-voice-shortened", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pausesRemoved" },
+    devices: composerDevices, explicit: true, measure: [".cf-voice", ".cf-transcript-label"] },
   { id: "chat-voice-transcript-label", path: "/dev/preview/ChatFiles", query: { chrome: "0", variant: "pauses" },
     devices: composerDevices, explicit: true, measure: [".cf-transcript-label", ".cf-transcript"] },
   { id: "chat-voice-progress", path: "/dev/preview/ChatFiles", query: { chrome: "0" },

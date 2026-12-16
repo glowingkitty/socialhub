@@ -50,10 +50,16 @@ export default async function steps(page, { caption, checkpoint, armAudio }) {
   caption(`Before: the recording is ${timer} long. One tap on Send, no extra step.`);
   await checkpoint("recording");
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  const status = page.getByRole("status").filter({ hasText: "Removing pauses…" });
+  await expect(status).toBeVisible();
+  caption("The composer shows “Removing pauses…” while the recording is processed.");
+  await checkpoint("processing");
   const sent = page.getByRole("log", { name: "Messages" }).locator(".cf-voice").last();
-  await expect(sent.locator(".cf-pauses-removed")).toHaveText("Pauses removed", { timeout: 30_000 });
+  await expect(sent.getByRole("button", { name: "Play voice message" })).toBeVisible({ timeout: 30_000 });
+  await expect(status).toHaveCount(0);
+  await expect(sent.getByText(/pauses removed/i)).toHaveCount(0);
   const length = await sent.locator(".cf-time").textContent();
-  caption(`After: sent at ${length}. The long silence was cut on this device; the bubble says “Pauses removed”.`);
+  caption(`The shortened recording is sent at ${length}. The processing status clears.`);
   await page.waitForTimeout(1_200);
   await checkpoint("sent");
   const listen = await armAudio("audio[data-voice-player]");
@@ -63,7 +69,8 @@ export default async function steps(page, { caption, checkpoint, armAudio }) {
   // The transcript label (Marco's third point): a voice message with a transcript.
   await page.goto(new URL("/dev/preview/ChatFiles?chrome=0&variant=pausesRemoved", page.url()).href);
   await page.locator(".cf-transcript-label").waitFor();
-  caption("How it looks for the recipient: “Pauses removed”, and the transcript labelled “Transcribed on device:”.");
+  await expect(page.getByText(/pauses removed/i)).toHaveCount(0);
+  caption("The recipient sees the voice player and the transcript labelled “Transcribed on device:”.");
   await page.waitForTimeout(1_500);
   await checkpoint("bubble");
 }

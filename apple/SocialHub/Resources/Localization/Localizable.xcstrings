@@ -21276,17 +21276,17 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking for long pauses…"
+            "value": "Removing pauses…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lange Pausen werden gesucht…"
+            "value": "Pausen werden entfernt…"
           }
         }
       },
-      "comment": "Status while the recording's pauses are analysed after Stop"
+      "comment": "Brief composer status while the recording is processed and long pauses are shortened."
     },
     "chats.voiceTimeLeft": {
       "extractionState": "manual",
