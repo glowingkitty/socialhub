@@ -1837,6 +1837,7 @@ export interface MessageParams {
   "events.addPhotosVideos": undefined;
   "events.addQuestion": undefined;
   "events.addToCalendar": undefined;
+  "events.addedToCalendar": undefined;
   "events.address": undefined;
   "events.addressArea": undefined;
   "events.addressAttendees": undefined;

@@ -32163,6 +32163,23 @@
         }
       }
     },
+    "events.addedToCalendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Kalender hinzugefügt"
+          }
+        }
+      }
+    },
     "events.address": {
       "extractionState": "manual",
       "localizations": {

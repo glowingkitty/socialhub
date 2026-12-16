@@ -3642,6 +3642,8 @@ extension L10n {
         public static var addQuestion: String { L10n.string("events.addQuestion", "Add a question") }
         /// Add to calendar
         public static var addToCalendar: String { L10n.string("events.addToCalendar", "Add to calendar") }
+        /// Added to calendar
+        public static var addedToCalendar: String { L10n.string("events.addedToCalendar", "Added to calendar") }
         /// Address
         public static var address: String { L10n.string("events.address", "Address") }
         /// Somewhere in this area

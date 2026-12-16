@@ -151,6 +151,7 @@
   "decisionAccepted": "{name} kann kommen und bekommt einen Hinweis.",
   "decisionDeclined": "Die Anmeldung von {name} wurde abgelehnt.",
   "addToCalendar": "Zum Kalender hinzufügen",
+  "addedToCalendar": "Zum Kalender hinzugefügt",
   "seeComingWaiting": "{count, plural, other {Wer kommt (# warten)}}",
   "seeComing": "Wer kommt",
   "deleteEvent": "Event löschen",

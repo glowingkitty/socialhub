@@ -154,22 +154,6 @@ extension AppModel {
     }
 
     /// The event's calendar file in a temporary folder, for the share sheet.
-    func calendarFile(_ id: String) async throws -> URL {
-        let file: (ics: String, filename: String)
-        guard let item = event(id) else { throw CoreError("404: unavailable") }
-        if item.listingSource == nil, !guest.active, let live = liveItems {
-            file = try await live.eventCalendar(id)
-        } else {
-            file = (ItemFixtures.ics(item), ItemFixtures.fileName(item.title))
-        }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("calendar", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appendingPathComponent(file.filename)
-        try Data(file.ics.utf8).write(to: url, options: .atomic)
-        return url
-    }
-
-    /// Invited / changed / cancelled banners (live accounts; the demo has none).
     func loadItemNotices() {
         guard let live = liveItems else { return }
         Task {

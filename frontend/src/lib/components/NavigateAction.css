@@ -1,0 +1,2 @@
+.navigate-sheet a { display: flex; align-items: center; gap: .75rem; min-height: 48px; color: var(--ink); text-decoration: none; font-weight: 600; }
+.navigate-sheet a img { width: 22px; height: 22px; }

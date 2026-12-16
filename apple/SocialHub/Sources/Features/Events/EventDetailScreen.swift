@@ -29,7 +29,9 @@ struct EventDetailScreen: View {
     @State private var confirming = false
     @State private var attendees: [ItemAttendee]?
     /// The last calendar file made (UI tests read its name; the share sheet shows it).
-    @State private var calendarFile = ""
+    @State private var calendarEntry = ""
+    /// Added while this page is open (the stored set doesn't publish changes).
+    @State private var justAdded: Set<String> = []
 
     private var query: String {
         if case .person(let id)? = model.currentRoutes.dropLast().last {
@@ -109,19 +111,21 @@ struct EventDetailScreen: View {
                 }
                 }
                 if event.addressHidden != true, event.body?.online == nil, event.parentEventId == nil, !event.address.isEmpty {
-                    GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: "event-navigate") {
-                        if let url = gatheringMapsURL(point: model.point(of: event), label: event.address) { openURL(url) }
-                    }
+                    NavigateAction(place: MapDestination(name: event.venue, address: event.address,
+                                                         latitude: event.latitude, longitude: event.longitude),
+                                   identifier: "event-navigate")
                 }
                 if !model.isFiller(event: event) {
-                    GatheringRoundAction(title: L10n.Events.addToCalendar, symbol: "calendar", identifier: "event-calendar") {
+                    GatheringRoundAction(title: L10n.Events.addToCalendar,
+                                         symbol: isAdded(event) ? "calendar.badge.checkmark" : "calendar",
+                                         identifier: "event-calendar", selected: isAdded(event)) {
                         addToCalendar(event)
                     }
                 }
             }
             .padding(.vertical, 16)
-            if !calendarFile.isEmpty {
-                Text(calendarFile).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-file")
+            if !calendarEntry.isEmpty {
+                Text(calendarEntry).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-entry")
             }
             if model.isFiller(event: event) { DummyHint(DemoFiller.Hint.event).padding(.bottom, 20) }
             if event.listingSource == nil {
@@ -467,16 +471,33 @@ struct EventDetailScreen: View {
         .accessibilityIdentifier("event-actions")
     }
 
+    private func isAdded(_ event: EventItem) -> Bool {
+        justAdded.contains(CalendarAdded.id(event)) || CalendarAdded.contains(event)
+    }
+
     private func addToCalendar(_ event: EventItem) {
-        Task {
-            do {
-                let url = try await model.calendarFile(event.id)
-                calendarFile = url.lastPathComponent
-                PrivacyShare.present(url)
-            } catch {
-                model.notify(ItemCopy.error(error))
-            }
+        let prefill = CalendarPrefill(event: event, link: SharedPostLink.gathering(kind: "event", id: event.id))
+        // UI tests read what the editor was given (the editor is system UI).
+        if ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+            calendarEntry = "\(prefill.title) | \(prefill.timeZone.identifier) | \(prefill.location)" // i18n-ignore: test marker
         }
+        #if os(iOS)
+        CalendarEditor.present(prefill) {
+            CalendarAdded.insert(event)
+            justAdded.insert(CalendarAdded.id(event))
+            Haptics.like()
+            model.notify(L10n.Events.addedToCalendar)
+        }
+        #else
+        // Calendar asks which calendar to add it to; whether it was added is not reported back.
+        do {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(ItemFixtures.fileName(event.title))
+            try Data(prefill.ics(uid: event.id).utf8).write(to: url, options: .atomic)
+            if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { NSWorkspace.shared.open(url) }
+        } catch {
+            model.notify(ItemCopy.error(error))
+        }
+        #endif
     }
 
     private func decide(_ event: EventItem, _ person: ItemAttendee, accepted: Bool) {

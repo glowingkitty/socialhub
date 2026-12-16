@@ -4,8 +4,7 @@ import { catalogPhotosOff } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
 import { congressEvents } from "#lib/conference-schedule";
 import EventSchedule from "#lib/components/EventSchedule";
-import GatheringAction from "#lib/components/GatheringAction";
-import { mapsHref } from "#lib/places";
+import NavigateAction from "#lib/components/NavigateAction";
 import GatheringShare from "#lib/components/GatheringShare";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -337,8 +336,8 @@ export default function EventsPage({
                     {!fillerSelected && <GatheringShare kind="event" id={selected.id} audience={selected.audience}
                       authorId={selected.hostId} own={selected.own || selected.hostId === demo.me.id} round />}
                     {!selected.addressHidden && !selected.body?.online && !selected.parentEventId && selected.address && (
-                      <GatheringAction icon="navigate" label={t("spaces.navigate")}
-                        href={mapsHref({ label: selected.address, ...gatheringPoint(selected) })} />
+                      <NavigateAction place={{ name: selected.venue || selected.address, address: selected.address,
+                        latitude: selected.latitude, longitude: selected.longitude }} />
                     )}
                     {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
                     {!fillerSelected && <CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} />}

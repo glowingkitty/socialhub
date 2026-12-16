@@ -18,7 +18,7 @@ import SpaceCommunities from "#lib/components/SpaceCommunities";
 import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
 import { listingAttribution } from "#lib/listing-attribution";
-import { mapsHref } from "#lib/places";
+import NavigateAction from "#lib/components/NavigateAction";
 import { t, useLanguage } from "#lib/i18n";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
 import {
@@ -293,8 +293,8 @@ export default function SpacesPage({
                     </span>
                   </div>}
                   <div className="gathering-action-row">
-                    <GatheringAction icon="navigate" label={t("spaces.navigate")}
-                      href={mapsHref({ label: selected.address || selected.title, ...gatheringPoint(selected) })} />
+                    <NavigateAction place={{ name: selected.title, address: selected.address || selected.title,
+                      latitude: selected.latitude, longitude: selected.longitude }} />
                     <GatheringAction icon="bookmark" label={selected.saved ? t("spaces.saved") : t("spaces.save")}
                       aria-pressed={selected.saved} disabled={sample || fillerSelected} onClick={() => {
                         const spaces = backend().spaces;

@@ -4841,8 +4841,12 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   - "Find on the map" searches with MapKit (MKLocalSearch) instead of the web's Photon/OSM search,
     and the event map uses Apple Maps tiles (allowed 4).
   - Cover photos/videos come from the system photo picker (allowed 5).
-  - "Add to calendar" hands the `.ics` file to the share sheet on iPhone/iPad and to Finder on the
-    Mac (allowed 5) instead of a browser download.
+  - "Add to calendar" opens the system event editor, prefilled, on iPhone/iPad (no calendar access,
+    the app never reads the calendar) and Calendar with the entry on the Mac, which has no such
+    editor (allowed 5); the web downloads the `.ics` file. The iPhone/iPad icon shows a checkmark
+    once saved (kept on this device).
+  - "Navigate" asks Apple Maps or Google Maps in a system dialog; the web asks in a sheet on Apple
+    devices and opens Google Maps directly elsewhere (allowed 5).
   - Haptics on RSVP answers (allowed 2).
   Parity pass (web reference states events-add, event-composer-online, -external, -invited,
   event-detail-rsvp, event-created-detail, project-composer, project-created against the Apple

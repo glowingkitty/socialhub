@@ -151,6 +151,7 @@
   "decisionAccepted": "{name} can come. They get a notice.",
   "decisionDeclined": "{name}’s sign-up was declined.",
   "addToCalendar": "Add to calendar",
+  "addedToCalendar": "Added to calendar",
   "seeComingWaiting": "{count, plural, other {See who’s coming (# waiting)}}",
   "seeComing": "See who’s coming",
   "deleteEvent": "Delete event",

@@ -157,8 +157,29 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         let calendar = app.buttons["event-calendar"]
         reveal(app, calendar, in: any(app, "event-detail"))
         calendar.tap()
-        waitFor(any(app, "event-calendar-file"))
-        XCTAssertEqual(any(app, "event-calendar-file").label, "riverside-clean-up.ics")
+        #if os(iOS)
+        // The system event editor opens prefilled; close it without saving.
+        let cancel = app.navigationBars.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        snapshot(app, "iphone-light-events-add-to-calendar")
+        cancel.tap()
+        let discard = app.buttons["Discard Changes"]
+        if discard.waitForExistence(timeout: 2) { discard.tap() }
+        #endif
+        let entry = any(app, "event-calendar-entry")
+        waitFor(entry)
+        XCTAssertTrue(entry.label.hasPrefix("Riverside clean-up | "), entry.label)
+        XCTAssertTrue(entry.label.hasSuffix(" | Spreeufer, Berlin"), entry.label)
+
+        let navigate = app.buttons["event-navigate"]
+        reveal(app, navigate, in: any(app, "event-detail"))
+        navigate.tap()
+        XCTAssertTrue(app.buttons["Apple Maps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Google Maps"].exists)
+        snapshot(app, "iphone-light-events-navigate-choice")
+        // A popover has no Cancel button (tap outside); the Mac dialog has one.
+        let close = app.buttons["Cancel"].firstMatch
+        if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap() }
 
         app.buttons["event-attendees"].tap()
         waitFor(any(app, "event-attendee-list"))

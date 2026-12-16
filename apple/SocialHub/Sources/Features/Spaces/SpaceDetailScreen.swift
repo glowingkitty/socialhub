@@ -87,9 +87,9 @@ struct SpaceDetailScreen: View {
 
     private func actions(_ space: SpaceItem) -> some View {
         FlowLayout(spacing: 12, alignCenter: true) {
-            GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: "space-navigate") {
-                if let url = gatheringMapsURL(point: model.point(of: space), label: space.address) { openURL(url) }
-            }
+            NavigateAction(place: MapDestination(name: space.title, address: space.address,
+                                                 latitude: space.latitude, longitude: space.longitude),
+                           identifier: "space-navigate")
             GatheringRoundAction(title: space.saved ? L10n.Spaces.saved : L10n.Spaces.save,
                                  symbol: "bookmark", identifier: "space-save", selected: space.saved) {
                 model.toggleSaved(space.id)
