@@ -17,7 +17,7 @@ Update the text for every new version.
 - Notification taps (fixed): tap a message push with the app closed, in the background, on the lock screen, and with another chat or a sheet open. That chat opens at the first unread message.
 New group: Next, Skip and Create stay at the bottom of the sheet, above the tab bar and keyboard. Invite people: Copy says "Link copied" with a tap; change who can join, expiry and max people; Reset and Turn off. Open a group link while already a member: you land in the chat.
 
-- Read chats clear (fixed): get a few pushes from two chats, then open one (or tap, reply or 👍 from a notification). Only that chat's notifications leave Notification Center and the lock screen, and the app badge shows what is still unread.
+- Read chats clear (fixed): get a few pushes from two chats, then open one (or tap, reply or thumbs-up from a notification). Only that chat's notifications leave Notification Center and the lock screen, and the app badge shows what is still unread.
 - Local AI summaries: one switch in Settings > AI. Other devices: a long voice message you receive offers Gemma once. Cancel on a summary stays cancelled.
 - Message menu (fixed): hold a message. Only our menu opens (no system Copy/Share), it always fits on screen and scrolls if needed, long messages show a short faded preview. Copy is in the menu; Select text for part of it.
 - Plans (new): Settings > Billing: plan, usage, Plus/Pro/Max at App Store prices. On Free, Post or Create event opens Plus. Sandbox purchase, switch, Restore.
