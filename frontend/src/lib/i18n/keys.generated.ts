@@ -754,7 +754,6 @@ export interface MessageParams {
   "chats.a11yResumeRecording": undefined;
   "chats.a11yRowCall": undefined;
   "chats.a11yRowGroup": undefined;
-  "chats.a11yRowMet": { "place": string | number };
   "chats.a11yRowMuted": undefined;
   "chats.a11yRowPinned": undefined;
   "chats.a11yRowUnread": { "count": number };
@@ -980,7 +979,6 @@ export interface MessageParams {
   "chats.messageUpdateError": undefined;
   "chats.messagesUpdateError": undefined;
   "chats.metAt": { "place": string | number };
-  "chats.metAtTitle": { "place": string | number };
   "chats.metAtViewProfile": { "place": string | number };
   "chats.metBody": { "name": string | number };
   "chats.metIncoming": { "name": string | number };

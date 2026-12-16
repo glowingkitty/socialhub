@@ -97,10 +97,9 @@ public enum ChatList {
     }
 
     /// VoiceOver label of a list row, like the web button's aria-label.
-    public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false, met: String? = nil) -> String {
+    public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false) -> String {
         var label = L10n.Chats.a11yOpenConversation(name: chat.title)
         if GroupChats.isGroup(chat) { label += L10n.Chats.a11yRowGroup }
-        if let met { label += L10n.Chats.a11yRowMet(place: met) }
         if chat.unread > 0 { label += L10n.Chats.a11yRowUnread(count: chat.unread) }
         if ReplyReminders.isUnanswered(chat) { label += L10n.Chats.a11yRowWaiting }
         if chat.pinned == true { label += L10n.Chats.a11yRowPinned }

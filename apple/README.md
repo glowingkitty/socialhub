@@ -2057,8 +2057,8 @@ Differences to iOS (allowed: native platform limits; defects have follow-ups):
 
 - Where you met, in Chats (30 Nov 2026, mirrors web `chat-met.ts`; docs/specs/chat-where-met.md):
   kit `ChatMet` (venue, else city; one-to-one only; private record first) with `ChatMetTests`;
-  `ChatList.filter(met:)` and `accessibilityLabel(met:)`; the row's muted "· place" after the name
-  (`ChatsScreen.swift`) and `AppModel.chatMet`. Kit compiled (`swift build --build-tests`); app files `swiftc -parse`.
+  `ChatList.filter(met:)`. Since 16 Dec 2026 the list row shows no place (name and preview only).
+  Kit compiled (`swift build --build-tests`); app files `swiftc -parse`.
 - Chat header parity (13 Dec 2026): the avatar and name open the one-to-one profile, where the
   meeting place is shown. Call and info controls keep their existing behavior. Group and community
   titles sit on one line. `ChatsUITests.testChatHeaderIsOneLeftAlignedLine` and

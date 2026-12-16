@@ -16,7 +16,6 @@ import { useLocalValue } from "./component-state";
 import "./ChatListItem.css";
 import type { Conversation } from "#lib/types";
 import { chatAvatar, isGroup, messagePreview } from "#lib/group-chats";
-import { chatMetAt } from "#lib/chat-met";
 import { useListVoiceTranscript } from "#lib/voice-transcripts";
 import { t } from "#lib/i18n";
 interface Props {
@@ -46,7 +45,6 @@ export default function ChatListItem(props: Props) {
   const preview = latest ? messagePreview(latest, fallbackTranscript) : "";
   const excerpt = voice && !preview.startsWith("🎤") ? `🎤 ${preview}` : preview;
   // Where you met (your private note, on this device only): a muted "· X-Sign" after the name.
-  const met = chatMetAt(conversation);
   return (
     <>
       <button
@@ -55,7 +53,6 @@ export default function ChatListItem(props: Props) {
         aria-label={[
           t("chats.a11yOpenConversation", { name: conversation.title }),
           isGroup(conversation) ? t("chats.a11yRowGroup") : "",
-          met ? t("chats.a11yRowMet", { place: met }) : "",
           conversation.unread ? t("chats.a11yRowUnread", { count: conversation.unread }) : "",
           unanswered ? t("chats.a11yRowWaiting") : "",
           pinned ? t("chats.a11yRowPinned") : "",
@@ -90,7 +87,6 @@ export default function ChatListItem(props: Props) {
           >
             <span className="name" data-component="ChatListItem">
               <strong data-component="ChatListItem">{conversation.title}</strong>
-              {met ? <span className="met" title={t("chats.metAtTitle", { place: met })} data-component="ChatListItem">· {met}</span> : null}
             </span>
             {pinned ? (
               <svg className="row-flag pinned" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor" data-component="ChatListItem">

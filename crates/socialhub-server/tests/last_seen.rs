@@ -59,6 +59,9 @@ fn last_seen_reaches_only_people_met_in_person_sealed_delayed_decayed_and_mutual
     let s = system();
     let mut alice = user(&s, "alilast");
     let mut bob = user(&s, "boblast");
+    // Start on a Tuesday noon, so "the next day" stays in the same Monday-based week.
+    let into_week = (clock() + 3 * DAY) % (7 * DAY);
+    advance((8 * DAY + DAY / 2 - into_week) % (7 * DAY));
     connect(&mut alice, &mut bob); // a QR code: met in person
     let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
     bob.sync_chat(&chat).unwrap();
@@ -98,7 +101,7 @@ fn last_seen_reaches_only_people_met_in_person_sealed_delayed_decayed_and_mutual
     advance(DAY);
     assert_eq!(shown(&mut bob, &alice).as_deref(), Some("week"));
 
-    // Alice is active again: the new day waits for its random delay (10 to 120 minutes)...
+    // Alice is active again: the new day waits for its random delay (1 to 10 minutes)...
     alice.last_seen_activity(0).unwrap();
     alice.sync_chat(&chat).unwrap();
     bob.sync_chat(&chat).unwrap();
@@ -107,8 +110,12 @@ fn last_seen_reaches_only_people_met_in_person_sealed_delayed_decayed_and_mutual
         Some("week"),
         "announced without the delay"
     );
+    // A message from Alice counts at once on Bob's device, without any new record.
+    alice.send_chat(&chat, "hi").unwrap();
+    bob.sync_chat(&chat).unwrap();
+    assert_eq!(shown(&mut bob, &alice).as_deref(), Some("today"));
     // ...and goes out once it is over.
-    advance(121 * MINUTE);
+    advance(11 * MINUTE);
     let tick = alice.last_seen_activity(0).unwrap();
     assert_eq!(tick["updated"], 1, "{tick}");
     bob.sync_chat(&chat).unwrap();
@@ -119,7 +126,7 @@ fn last_seen_reaches_only_people_met_in_person_sealed_delayed_decayed_and_mutual
     assert_eq!(shown(&mut bob, &alice).as_deref(), Some("older"));
     advance(MINUTE);
     alice.last_seen_activity(0).unwrap();
-    advance(121 * MINUTE);
+    advance(11 * MINUTE);
     alice.last_seen_activity(0).unwrap();
 
     // Alice turns it off: hidden at once, the record keeps its size, and she sees nobody's.
@@ -142,7 +149,7 @@ fn last_seen_reaches_only_people_met_in_person_sealed_delayed_decayed_and_mutual
     // server sees the same pattern either way.
     advance(DAY);
     alice.last_seen_activity(0).unwrap();
-    advance(121 * MINUTE);
+    advance(11 * MINUTE);
     let quiet = sealed(&mut bob, &chat, &alice);
     assert_eq!(alice.last_seen_activity(0).unwrap()["updated"], 1);
     let rewritten = sealed(&mut bob, &chat, &alice);

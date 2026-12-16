@@ -111,7 +111,6 @@
   "reqDecline": "Stamp shown on the card while swiping left",
   "a11yOpenConversation": "Start of the chat row label; the parts below are appended",
   "a11yRowGroup": "Appended to the chat row label; starts with a comma",
-  "a11yRowMet": "Appended to the chat row label; starts with a comma",
   "a11yRowUnread": "Appended to the chat row label; starts with a comma. English keeps the plural for one (tests read it).",
   "a11yRowWaiting": "Appended to the chat row label; starts with a comma",
   "a11yRowPinned": "Appended to the chat row label; starts with a comma",

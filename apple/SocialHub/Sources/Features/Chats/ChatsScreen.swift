@@ -597,7 +597,7 @@ struct ChatListItem: View {
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen(open)
-        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted, met: model.chatMet(conversation)) + (inCall ? L10n.Chats.a11yRowCall : ""))
+        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted) + (inCall ? L10n.Chats.a11yRowCall : ""))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         // The last message's line (web `aria-describedby` on the excerpt).
         .accessibilityValue(ChatList.previewLoading(conversation) ? "" : previewText)
@@ -612,16 +612,6 @@ struct ChatListItem: View {
                     .foregroundStyle(theme.ink)
                     .lineLimit(1)
                     .layoutPriority(1)
-                // Where you met (your private note, on this device only): a muted "· X-Sign"
-                // that truncates before the name does (web `.chat-item .met`).
-                if let met = model.chatMet(conversation) {
-                    Text("· \(met)")
-                        .font(.lexend(large ? 14 : 12))
-                        .foregroundStyle(theme.muted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .accessibilityIdentifier("chat-met")
-                }
                 Spacer(minLength: 0)
                 if conversation.pinned == true {
                     SVGShape(ChatActionStyle.pin, viewBox: CGSize(width: 24, height: 24))

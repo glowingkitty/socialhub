@@ -8,7 +8,7 @@ Owner decision, 14 Dec 2026. The purpose: judge whether to wait patiently for a 
 Under the name in a **one-to-one chat's header** and on the person's **profile**:
 
 - **Active today**: the person used the app today (on your calendar).
-- **Active this week**: within the last 7 days.
+- **Active this week**: since Monday of your current week.
 - **Active over a week ago**: older than that.
 - Nothing: not met in person, either of you has it off, nothing known yet, or an older app.
 
@@ -49,7 +49,8 @@ Sender (`crates/socialhub-client-core/src/last_seen.rs`):
 - The app reports use (`last_seen_activity`, with the device's time-zone offset) when it opens
   and at most every 5 minutes while in the foreground. Only the **first use of a new local day**
   changes anything: the device fetches the chat list once and gives every one-to-one chat with
-  someone met in person its own **random delay of 10 to 120 minutes**. When a chat's delay is
+  someone met in person its own **random delay of 1 to 10 minutes**
+  (short on purpose: a delay that outlasts the visit leaves contacts on yesterday's label). When a chat's delay is
   over, its record is rewritten with the new day. The update time then says little about when
   the person picked up their phone, and the chats don't all change at the same moment.
 - So a record changes at most once a day per chat for this feature, plus at once when the switch
@@ -65,8 +66,10 @@ Receiver:
   keeps, per person, the newest announced day and when it learned it (device state,
   `last_seen.people`). Their newest record saying `0` removes it.
 - It **decays locally** at display time against the receiver's own calendar (`last_seen` op with
-  the time-zone offset): the same day (or a sender ahead in time zone) is today, 1–6 days is this
-  week, older is "over a week ago". "Today" becomes "this week" after the receiver's midnight
+  the time-zone offset): the same day (or a sender ahead in time zone) is today, since this
+  week's Monday is this week, older is "over a week ago". The most specific label wins: the day
+  also counts from moments the receiver already has, converted to its own calendar (the signed
+  time of the record that first showed the day, and the person's newest message in the chat). "Today" becomes "this week" after the receiver's midnight
   without any new data.
 - The profile shows the kept value without opening the chat.
 
