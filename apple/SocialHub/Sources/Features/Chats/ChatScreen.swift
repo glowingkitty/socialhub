@@ -266,7 +266,8 @@ struct ChatScreen: View {
                                    unreadCount: openingUnreadCount, speakUnread: unreadAction(chat),
                                    notificationMessage: notificationMessage,
                                    notificationTap: notificationMessage == nil ? nil : notification?.id,
-                                   openDisappearing: { disappearingOpen = true })
+                                   openDisappearing: { disappearingOpen = true },
+                                   openSettings: openInfo, openProfile: viewProfile)
                         .id(chat.id)
                         .onPinchClose(enabled: true, back)
                     if let notification, notificationMessage == nil {
@@ -941,7 +942,10 @@ struct ChatMessageLog: View {
     var speakUnread: (() -> Void)? = nil
     var notificationMessage: String? = nil
     var notificationTap: UUID? = nil
-    /// Disappearing messages: the line at the top of the history opens the picker.
+    /// The settings on the chat start card open the chat info page.
+    var openSettings: () -> Void = {}
+    var openProfile: () -> Void = {}
+    /// Disappearing messages: the line at the top of a group's history opens the picker.
     var openDisappearing: () -> Void = {}
     @State private var highlighted: String?
     @State private var nearBottom = true
@@ -961,7 +965,6 @@ struct ChatMessageLog: View {
     @State private var exhaustedAfter: String?
     @State private var loadingPage = false
     @State private var showPageWait = false
-    @State private var dragging = false
     @State private var rowFrames: [String: CGFloat] = [:]
     @State private var retainedAnchor: (id: String, y: CGFloat)?
     @State private var currentTop: CGFloat = 0
@@ -1046,6 +1049,17 @@ struct ChatMessageLog: View {
             let joined = older ? rows + visible : visible + rows
             let capacity = fillingViewport ? joined.count : max(120, visible.count)
             pageIDs = (older ? joined.prefix(capacity) : joined.suffix(capacity)).map(\.id)
+            // The anchor row may not be mounted, or a call card may have taken its older
+            // packet's ID. Jump back to it and release the anchor, or paging stops for good.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let anchor = retainedAnchor else { return }
+            retainedAnchor = nil
+            let shown = page
+            if let cursorRow = (older ? shown.first(where: { $0.id == anchor.id }) : shown.last(where: { $0.id == anchor.id })) {
+                requestScroll(rowID(for: cursorRow.id, in: shown), .top)
+            } else {
+                requestScroll(rowID(for: cursor, in: shown), .top)
+            }
         }
     }
 
@@ -1088,9 +1102,16 @@ struct ChatMessageLog: View {
         ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    if visibleRows.first?.id == conversation.messages.first?.id
-                        && (model.guest.live == nil || visibleRows.count < 40 || exhaustedBefore == visibleRows.first?.id) {
-                    if conversation.community?.moderation?.tier != .cloudReview {
+                    let atStart = visibleRows.first?.id == conversation.messages.first?.id
+                        && (model.guest.live == nil || visibleRows.count < 40 || exhaustedBefore == visibleRows.first?.id)
+                    if !atStart {
+                        olderRow(visibleRows.first?.id)
+                    }
+                    if atStart {
+                    if conversation.group == nil, conversation.personIds.count == 1 {
+                        ChatStartCard(conversation: conversation, openProfile: openProfile, openSettings: openSettings)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    } else if conversation.community?.moderation?.tier != .cloudReview {
                         let pq = conversation.postQuantum == true
                         VStack(spacing: 3) {
                             Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : L10n.Chats.demoNote)
@@ -1107,15 +1128,6 @@ struct ChatMessageLog: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("chat-encryption")
                         .accessibilityValue(model.guest.isLive ? EncryptionLabel.state(postQuantum: pq) : "demo")
-                    }
-                    if let meeting = ChatMet.historyLine(conversation, people: model.state.people, contacts: model.state.contacts) {
-                        Text(meeting)
-                            .font(.lexend(11.5))
-                            .foregroundStyle(theme.muted)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 12.8).padding(.bottom, 12)
-                            .blur(radius: focusedMessage == nil ? 0 : 7)
-                            .accessibilityIdentifier("chat-meeting-date")
                     }
                     if conversation.group?.pending == true {
                         Text(L10n.Groups.devicePending)
@@ -1145,7 +1157,7 @@ struct ChatMessageLog: View {
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
                     // Disappearing messages (docs/specs/disappearing-messages.md; web `.disappearing-top`).
-                    if conversation.request == nil {
+                    if conversation.request == nil, conversation.group != nil || conversation.personIds.count != 1 {
                         disappearingTop
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
@@ -1274,7 +1286,6 @@ struct ChatMessageLog: View {
                 retainedAnchor = nil
                 if abs(shift) > 0.5 { scrollPosition.scrollTo(y: max(0, currentTop + shift)) }
             }
-            .onScrollPhaseChange { _, phase in dragging = phase == .interacting || phase == .decelerating }
             .task(id: scrollRequest) {
                 guard let request = pendingScroll else { return }
                 await Task.yield()
@@ -1365,7 +1376,8 @@ struct ChatMessageLog: View {
                 showLatest = !atLatest || geometry.distanceFromBottom > 24
                 if geometry.underfilled && !visibleRows.isEmpty && notificationMessage == nil && firstUnread == nil {
                     loadAdjacent(older: true, fillingViewport: true)
-                } else if started && dragging && retainedAnchor == nil {
+                } else if started && retainedAnchor == nil {
+                    // Any way of scrolling pages: a Mac wheel or scrollbar reports no drag phase.
                     if geometry.top < 360 { loadAdjacent(older: true) }
                     else if geometry.distanceFromBottom < 360 && !atLatest { loadAdjacent(older: false) }
                 }
@@ -1416,6 +1428,25 @@ struct ChatMessageLog: View {
     /// The small centred line at the top of the history: the current setting with a tap to
     /// change it, or read-only with "Only admins can change this." for group members who aren't
     /// admins (web ChatsPage `.disappearing-top`).
+    /// Shown until the first message is on screen. It loads the next page whenever the reader
+    /// is at the top, and a tap asks again.
+    private func olderRow(_ first: String?) -> some View {
+        Button { loadAdjacent(older: true) } label: {
+            HStack(spacing: 7) {
+                ProgressView().controlSize(.small)
+                Text(L10n.Chats.loadingOlder).font(.lexend(11.2)).foregroundStyle(theme.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .task(id: "\(first ?? "")|\(loadingPage)") {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled && started && currentTop < 200 { loadAdjacent(older: true) }
+        }
+        .accessibilityIdentifier("older-messages")
+    }
+
     @ViewBuilder private var disappearingTop: some View {
         let on = (conversation.disappearing ?? 0) != 0
         let line = DisappearingTimer.topLine(conversation.disappearing)

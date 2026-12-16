@@ -9,6 +9,12 @@ Chats show where you met someone, so it's easier to remember who they are.
   most of the line), the time and flags keep theirs. The row's accessible name adds ", met at X-Sign".
 - **Open one-to-one chat** (owner, 13 Dec 2026): the avatar and name share a single profile link.
   The meeting place appears on the profile. Group and community headers show their name.
+- **Chat start** (owner, 16 Dec 2026): a one-to-one chat begins with the person's large picture
+  and name, "How you met" (date, place, a small map that opens Navigate), the encryption line and
+  the chat settings (disappearing messages, notifications; a tap opens chat info). Web
+  `ChatStart.tsx`, Apple `ChatStartCard.swift`. The map loads tiles around the saved point (as the
+  profile already does); nothing new is stored or sent to the server. While older messages remain,
+  a "Loading earlier messages" row sits at the top and loads the next page whenever it is in view.
 - **What is shown**: the venue's name, else its city, when a meeting place is saved.
 - **Search** in Chats matches it: "X-Sign" finds Dave.
 - **Privacy**: it is your own private note about the contact. It is read on the device only, from

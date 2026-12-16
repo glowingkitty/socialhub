@@ -290,7 +290,7 @@ public enum ChatMet {
         return city.isEmpty ? nil : city
     }
 
-    private static func meetingPlace(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> MeetingPlace? {
+    public static func meetingPlace(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> MeetingPlace? {
         guard !GroupChats.isGroup(chat), chat.personIds.count == 1, let id = chat.personIds.first else { return nil }
         if let place = PrivateMessengers.record(for: id, in: contacts)?.meetingPlace { return place }
         guard let person = people.first(where: { $0.id == id }), person.connected, person.dummy != true else { return nil }

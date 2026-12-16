@@ -56,6 +56,29 @@ final class LongChatUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-long-chat-unread")
     }
 
+    func testScrollingUpReachesTheFirstMessageAndTheChatStart() {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatShort"])
+        let chat = app.buttons["chat-benchmark-10k"]
+        waitFor(chat)
+        chat.tap()
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        waitFor(log)
+        let start = app.descendants(matching: .any)["chat-start"].firstMatch
+        XCTAssertFalse(start.exists)
+        for _ in 0..<60 where !start.exists {
+            #if os(macOS)
+            log.scroll(byDeltaX: 0, deltaY: 2_000)
+            #else
+            log.swipeDown(velocity: .fast)
+            #endif
+        }
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["chat-start-person"].exists)
+        XCTAssertTrue(app.buttons["disappearing-top"].exists)
+        XCTAssertFalse(app.buttons["older-messages"].exists)
+        snapshot(app, "\(device)-light-chat-start")
+    }
+
     func testOpeningTenThousandMixedMessages() throws {
         let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"], reduceMotion: false)
         let chat = app.buttons["chat-benchmark-10k"]

@@ -4320,6 +4320,9 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
+  Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.
+
 - Notification taps (16 Dec 2026): Apple closes open sheets and dialogs before opening the chat. Check that a web notification click does the same.
 
 - Share Extension system coverage still needs a TestFlight check with a synthetic PDF from a

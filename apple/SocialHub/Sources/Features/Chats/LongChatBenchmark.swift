@@ -70,7 +70,8 @@ final class LongChatBenchmark {
         chat.unread = 0
         let date = Date(timeIntervalSince1970: 1_767_225_600)
         let pagePlayback = ProcessInfo.processInfo.arguments.contains("-SHLongChatReadAloud")
-        chat.messages = (0..<10_000).map { i in
+        let length = ProcessInfo.processInfo.arguments.contains("-SHLongChatShort") ? 200 : 10_000
+        chat.messages = (0..<length).map { i in
             var row = Message(id: "benchmark-row-\(i)", authorId: i.isMultiple(of: 2) ? "me" : chat.personIds.first ?? "peer",
                               text: "", time: "09:30", sentAt: date.addingTimeInterval(Double(i * 60)))
             var details = ChatMessageDetails()

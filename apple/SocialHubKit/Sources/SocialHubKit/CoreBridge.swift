@@ -402,7 +402,12 @@ public actor CoreClient {
             if journalRevision == revision { localReader = (account, reader) }
         }
         let rows = try await projectCachedPage(reader, args: args, revision: revision)
-        guard revision == journalRevision, !poisoned else { return [] }
+        // A write during the read leaves no usable page. An empty answer would read as "nothing
+        // older" and cut the history off, so ask the writer, whose reads are serial.
+        guard revision == journalRevision, !poisoned else {
+            guard !poisoned, storedMaster != nil else { throw CancellationError() }
+            return try await bridge.call("chat_messages", args, bytes: nil).array ?? []
+        }
         if rows.contains(where: { !$0["media_expiry"].isNull }) {
             // The live handle owns active view-once playback. Other reads may use the
             // detached reader while this local query waits for the writer.

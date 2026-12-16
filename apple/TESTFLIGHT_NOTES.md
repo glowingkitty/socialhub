@@ -8,6 +8,8 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Long chats (fixed): scroll up in your longest chat on Mac and iPhone (trackpad, mouse wheel, scrollbar). It keeps loading to the first message, with "Loading earlier messages" while it works.
+- Chat start (new): large picture and name, how you met with a map (tap it to navigate), a lock line, and the chat settings (tap to open).
 - Posts (new): a card offers Connect accounts (Buffer); close it or connect and it stays gone.
 - Add to calendar (fixed): on an event, tap the calendar icon. The calendar editor opens filled in; tap Add. No more .ics share sheet.
 - Navigate (new): on an event or space, choose Apple Maps or Google Maps.

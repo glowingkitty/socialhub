@@ -1525,11 +1525,12 @@ public final class LiveSession {
     /// keeps refreshing its tail while a reader is looking at earlier pages.
     public func historyPage(_ id: String, before: String? = nil, after: String? = nil,
                             around: String? = nil, pinned: Bool = false, unreadAfter: Int? = nil, unreadFromDevice: Bool = false, limit: Int = 40) async throws -> [Message] {
-        guard let account = status?.accountId, let opened = chat(id), id == openChatId else { return [] }
+        // Not the open chat (yet): that is no answer about its history, never an empty page.
+        guard let account = status?.accountId, let opened = chat(id), id == openChatId else { throw CancellationError() }
         let rows = try await client.cachedChatMessages(id, account: account, before: before, after: after, around: around, pinned: pinned, unreadAfter: unreadAfter, unreadFromDevice: unreadFromDevice, limit: limit)
         let page = await decodeMessages(rows, fallback: opened.personIds.first ?? "")
         guard !Task.isCancelled, account == status?.accountId, id == openChatId,
-              let index = chats.firstIndex(where: { $0.id == id }) else { return [] }
+              let index = chats.firstIndex(where: { $0.id == id }) else { throw CancellationError() }
         if !page.isEmpty {
             for message in page { extraHistory[id, default: [:]][message.id] = message }
             let refreshed = Set(page.map(\.id))
@@ -2199,7 +2200,7 @@ public final class LiveSession {
         }
         try await readChat(chatId)
         if let id = action.wire["message"].text, extraHistory[chatId]?[id] != nil {
-            _ = try await historyPage(chatId, around: id, limit: 1)
+            _ = try? await historyPage(chatId, around: id, limit: 1)
         }
         onChange?()
     }
@@ -2222,7 +2223,7 @@ public final class LiveSession {
             _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
             try Task.checkCancellation()
             if status?.accountId == account {
-                if extraHistory[chatId]?[intent.message] != nil { _ = try await historyPage(chatId, around: intent.message, limit: 1) }
+                if extraHistory[chatId]?[intent.message] != nil { _ = try? await historyPage(chatId, around: intent.message, limit: 1) }
                 try await readChat(chatId)
             }
         }

@@ -52,10 +52,12 @@ final class DisappearingMessagesUITests: SocialHubUITestCase {
             openChat(app, "christopher")
             let top = app.buttons["disappearing-top"]
             waitFor(top)
-            XCTAssertEqual(top.label, "Disappearing messages are off. Tap to change.")
+            XCTAssertEqual(top.value as? String, "Off")
 
             // From the top of the chat: every option in order, Off checked.
             top.tap()
+            waitFor(app.buttons["chat-disappearing"])
+            app.buttons["chat-disappearing"].tap()
             waitFor(any(app, "disappearing-picker"))
             let labels = [0, 30, 300, 3600, 28800, 86400, 604800, 2419200].map { app.buttons["disappearing-option-\($0)"].label }
             XCTAssertEqual(labels, ["Off", "30 seconds", "5 minutes", "1 hour", "8 hours", "1 day", "1 week", "4 weeks"])
@@ -64,8 +66,9 @@ final class DisappearingMessagesUITests: SocialHubUITestCase {
             XCTAssertTrue(any(app, "disappearing-note").label.hasPrefix("New messages in this chat disappear for everyone"))
             snapshot(app, "\(device)-\(appearance)-chat-disappearing-picker")
             choose(app, 3600)
+            app.buttons["chat-info-back"].tap()
             waitFor(systemLine(app, "You set disappearing messages to 1 hour"))
-            XCTAssertEqual(top.label, "Messages disappear 1 hour after they’re sent. Tap to change.")
+            XCTAssertEqual(top.value as? String, "1 hour")
             snapshot(app, "\(device)-\(appearance)-chat-disappearing-on")
 
             // From chat info ("…"), under Clear chat and before Block.
@@ -82,7 +85,7 @@ final class DisappearingMessagesUITests: SocialHubUITestCase {
             XCTAssertEqual(row.label, "Disappearing messages: Off")
             app.buttons["chat-info-back"].tap()
             waitFor(systemLine(app, "You turned off disappearing messages"))
-            XCTAssertEqual(app.buttons["disappearing-top"].label, "Disappearing messages are off. Tap to change.")
+            XCTAssertEqual(app.buttons["disappearing-top"].value as? String, "Off")
             app.terminate()
         }
     }
@@ -94,7 +97,9 @@ final class DisappearingMessagesUITests: SocialHubUITestCase {
         openChat(app, "christopher")
         sendText(app, "Before the timer")
         app.buttons["disappearing-top"].tap()
+        app.buttons["chat-disappearing"].tap()
         choose(app, 30)
+        app.buttons["chat-info-back"].tap()
         sendText(app, "Gone soon")
         // The timer glyph's label ("Disappears in 29 s") is part of the bubble's combined label
         // (the glyph itself is `message-timer` where the bubble keeps its children apart).
