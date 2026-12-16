@@ -68,7 +68,9 @@ final class CallLeaveMessageUITests: SocialHubUITestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND enabled == true"), object: send)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed)
         send.tap()
-        let video = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open video")).lastMatch
+        let videos = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open video"))
+        waitFor(videos.firstMatch, timeout: 30)
+        let video = videos.element(boundBy: videos.count - 1)
         waitFor(video, timeout: 30)
     }
 
