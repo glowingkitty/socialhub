@@ -142,6 +142,18 @@ final class TranscriptionUITests: SocialHubUITestCase {
         XCTAssertEqual(again.label, "Summarize again")
     }
 
+    /// A long received voice message offers Gemma once; "Not now" hides the card.
+    func testLongVoiceMessageOffersLocalSummariesOnce() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestSummaryDownload"])
+        app.buttons["chat-christopher"].tap()
+        let later = app.buttons["summary-offer-later"]
+        waitFor(later)
+        XCTAssertTrue(app.buttons["summary-offer-on"].exists)
+        snapshot(app, "\(device)-light-chat-summary-offer")
+        later.tap()
+        XCTAssertTrue(later.waitForNonExistence(timeout: 5))
+    }
+
     func testVoiceSummaryShowsLoadingGenerationAndSpecificFailure() {
         let app = launch(section: "chats", extra: [
             "-SHTestTranscriber", "-SHTestVoiceSummary", "-SHTestSummaryProgress", "-SHTestSummaryError",
