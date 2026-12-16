@@ -67,6 +67,7 @@ export default async function (page, { device, caption, checkpoint, armWebAudio 
   await checkpoint("unread-pill");
   const first = page.locator('[data-message-id="speak-first"]');
   const speak = page.getByRole("button", { name: "Speak message", exact: true });
+  caption("The message menu holds Speak message. The text bubble keeps its timestamp.");
   if (device === "phone") {
     const hit = await first.locator(".bubble").boundingBox();
     const client = await page.context().newCDPSession(page);
@@ -80,7 +81,7 @@ export default async function (page, { device, caption, checkpoint, armWebAudio 
   }
   await speak.waitFor();
   await checkpoint("message-menu");
-  await page.keyboard.press("Escape");
+  await speak.press("Escape");
   await speak.waitFor({ state: "hidden" });
 
   const finishAudio = await armWebAudio();
