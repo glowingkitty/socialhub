@@ -198,7 +198,7 @@ final class ReadAloudPlayer {
     }
 
     private func failDownload(_ message: String) {
-        if let queued, let first = queued.ids.first { errorTarget = (queued.chat, first) }
+        if let queued { errorTarget = (queued.chat, queued.first) }
         error = message
         queued = nil
     }
