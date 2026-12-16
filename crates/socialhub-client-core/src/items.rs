@@ -4,8 +4,8 @@
 //! Audiences: `public` (plaintext, checked by the server), `met`, `close` (the post audience
 //! keys) and, for events, `invited` (the content key sealed to each invited connection).
 //! External events only carry the link the person pasted: nothing here ever fetches it.
-use crate::{canonical, crypto, digest, encoded, media, purpose, text, uid, Client, Transport};
 use crate::preferences::{joined_ids, JOINED_LISTINGS};
+use crate::{canonical, crypto, digest, encoded, media, purpose, text, uid, Client, Transport};
 use anyhow::{bail, ensure, Context, Result};
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
