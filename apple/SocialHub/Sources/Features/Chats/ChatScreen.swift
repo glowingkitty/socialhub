@@ -124,17 +124,6 @@ struct ChatScreen: View {
                     .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
                     .zIndex(3)
             }
-            if readAloud.requestingChat == conversationId, let progress = readAloud.download {
-                VStack {
-                    HStack {
-                        Spacer()
-                        ReadAloudDownloadButton(progress: progress, action: readAloud.showDownloadDetails)
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .zIndex(3)
-            }
             if readAloud.confirmation, readAloud.requestingChat == conversationId { ReadAloudDownloadDialog().zIndex(4) }
             if readAloud.details, readAloud.requestingChat == conversationId, let progress = readAloud.download {
                 ReadAloudDownloadDetails(progress: progress, close: readAloud.hideDownloadDetails,
@@ -243,6 +232,12 @@ struct ChatScreen: View {
                         selectionBar(chat, selection)
                     }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
+                    if readAloud.requestingChat == chat.id, let progress = readAloud.download {
+                        ReadAloudDownloadButton(progress: progress, action: readAloud.showDownloadDetails)
+                    }
+                    if let error = readAloud.errorFor(chat: chat.id) {
+                        Text(error).font(.lexend(11.2)).foregroundStyle(theme.ink)
+                    }
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
                                    playInlineVideo: viewer == nil, openMedia: openMedia,
                                    // A request chat is not on the server: nothing to reply to, edit or react.

@@ -116,8 +116,8 @@ final class ReadAloudPlayer {
     }
     var blocked: Bool { download != nil || state == .removing }
 
-    func errorFor(chat: String, message: String) -> String? {
-        errorTarget?.chat == chat && errorTarget?.message == message ? error : nil
+    func errorFor(chat: String) -> String? {
+        errorTarget?.chat == chat ? error : nil
     }
 
     private init() {

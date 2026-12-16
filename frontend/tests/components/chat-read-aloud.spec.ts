@@ -76,3 +76,25 @@ test("the unread pill plays only unread rows in order and is consumed", async ({
   await expect(current(page)).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-test-voice", "second");
 });
+
+test("the read-aloud mini-player keeps its controls after leaving the conversation", async ({ page }) => {
+  await installLocalVoices(page);
+  await page.goto("/#chats");
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const first = page.locator('[data-message-id="m1"]');
+  await first.locator(".bubble").click({ button: "right" });
+  await page.getByRole("button", { name: "Speak message", exact: true }).click();
+  await expect(first).toHaveAttribute("aria-current", "true");
+  const mini = page.locator('.voice-mini[data-kind="speech"]');
+  await expect(mini).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Posts", exact: true }).click();
+  await expect(mini).toBeVisible();
+  await mini.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(mini.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await mini.getByRole("button", { name: "Play", exact: true }).click();
+  await mini.getByRole("button", { name: "Next message" }).click();
+  await expect(mini.getByRole("button", { name: "Previous message" })).toBeEnabled();
+  await mini.getByRole("button", { name: "Stop playback" }).click();
+  await expect(mini).toHaveCount(0);
+});
