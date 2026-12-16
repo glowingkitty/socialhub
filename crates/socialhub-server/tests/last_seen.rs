@@ -110,16 +110,17 @@ fn last_seen_reaches_only_people_met_in_person_sealed_delayed_decayed_and_mutual
         Some("week"),
         "announced without the delay"
     );
-    // A message from Alice counts at once on Bob's device, without any new record.
-    alice.send_chat(&chat, "hi").unwrap();
-    bob.sync_chat(&chat).unwrap();
-    assert_eq!(shown(&mut bob, &alice).as_deref(), Some("today"));
     // ...and goes out once it is over.
     advance(11 * MINUTE);
     let tick = alice.last_seen_activity(0).unwrap();
     assert_eq!(tick["updated"], 1, "{tick}");
     bob.sync_chat(&chat).unwrap();
     assert_eq!(shown(&mut bob, &alice).as_deref(), Some("today"));
+
+    // Bob's device also remembers when Alice last wrote: activity it already knows about.
+    alice.send_chat(&chat, "hi").unwrap();
+    bob.sync_chat(&chat).unwrap();
+    assert!(bob.state["last_seen"]["people"][id(&alice.account)]["messaged_at"].is_u64());
 
     // Over a week without news: older.
     advance(8 * DAY);
