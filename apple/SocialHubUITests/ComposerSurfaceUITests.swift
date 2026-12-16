@@ -117,10 +117,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
         XCTAssertFalse(app.buttons["place-add"].exists)
         XCTAssertTrue(app.buttons["bottom-sheet-close"].exists)
-        let detent = app.buttons["bottom-sheet-detent"]
-        XCTAssertEqual(detent.label, "Expand sheet")
-        activate(detent)
-        XCTAssertEqual(detent.label, "Collapse sheet")
+        XCTAssertTrue(app.descendants(matching: .any)["bottom-sheet-handle"].firstMatch.exists)
         snapshot(app, "\(device)-light-chat-location-sheet")
         let share = app.buttons["chat-place-share"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: share)

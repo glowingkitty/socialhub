@@ -865,13 +865,15 @@ struct PostComposer: View {
     @ViewBuilder private var secondarySheet: some View {
         switch picker {
         case .location:
-            BottomSheet(title: L10n.Composer.a11yChooseLocation, detents: true, close: closeSecondarySheet) {
+            BottomSheet(title: L10n.Composer.a11yChooseLocation,
+                        footer: AnyView(ItemButton(title: L10n.Common.done, kind: .primary, identifier: "location-done", fill: true, action: closeSecondarySheet)),
+                        close: closeSecondarySheet) {
                 placeSection
             }
         case .audience:
             composerAudienceSheet
         case .project:
-            BottomSheet(title: L10n.Composer.yourProjects, detents: true, close: closeSecondarySheet) {
+            BottomSheet(title: L10n.Composer.yourProjects, close: closeSecondarySheet) {
                 let projects = model.projects(of: "me")
                 VStack(alignment: .leading, spacing: 8) {
                     if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
@@ -935,7 +937,9 @@ struct PostComposer: View {
     }
 
     private var composerAudienceSheet: some View {
-        BottomSheet(title: L10n.Composer.chooseAudience, detents: true, close: closeSecondarySheet) {
+        BottomSheet(title: L10n.Composer.chooseAudience,
+                    footer: AnyView(ItemButton(title: L10n.Common.done, kind: .primary, identifier: "crosspost-done", fill: true, action: closeSecondarySheet)),
+                    close: closeSecondarySheet) {
             VStack(alignment: .leading, spacing: 8) {
                 pickAudience("met", label: L10n.Composer.audiencePeopleMet)
                 pickAudience("close", label: L10n.Composer.audienceCloseFriends)
@@ -955,7 +959,6 @@ struct PostComposer: View {
                 if let issue = composer.crossTextIssue {
                     status(issue.text).padding(.top, 8).accessibilityIdentifier("post-crosspost-text-limit")
                 }
-                ChatDialogButton(title: L10n.Common.done, kind: .primary, identifier: "crosspost-done", action: closeSecondarySheet)
             }
         }
         .accessibilityIdentifier("composer-audience-sheet")
@@ -1286,9 +1289,6 @@ struct PostComposer: View {
                 .disabled(country == nil)
                 .accessibilityAddTraits(location?.precision == "country" ? .isSelected : [])
                 .accessibilityIdentifier("location-country")
-                Button { composer.picker = nil } label: { chip(icon: nil, title: L10n.Common.done) }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("location-done")
             }
             PlacePicker(value: Binding(get: { composer.place }, set: { _ in }),
                         fallback: composer.placeFallback,

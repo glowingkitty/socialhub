@@ -99,7 +99,7 @@ struct PostsScreen: View {
                 PostsFilterPanel(filter: $filter, visibility: $visibility, sort: model.listSortBinding(for: .posts), searchText: search,
                                  onClose: { model.overlay = .none },
                                  compose: focusComposer)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                    .holdsSectionModal()
                     .zIndex(5)
             }
             if composerInSheet {
@@ -516,45 +516,14 @@ struct PostsFilterPanel: View {
     @Binding var visibility: PostAudienceFilter
     @Binding var sort: ListSort
     @Binding var searchText: String
-    var bottomInset: CGFloat = BottomNav.height + 12 + 60
     var showsRelationship = true
     let onClose: () -> Void
     var compose: (() -> Void)?
     @State private var openSelect: String?
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .bottomLeading) {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: close)
-                    .accessibilityHidden(true)
-                panel
-                    .frame(width: min(360, proxy.size.width - 22))
-                    .frame(maxHeight: max(180, min(620, proxy.size.height - bottomInset - 76)), alignment: .bottom)
-                    .padding(.leading, 10)
-                    .padding(.bottom, bottomInset)
-            }
-        }
-    }
-
-    private var panel: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            header
-            ViewThatFits(in: .vertical) {
-                options
-                ScrollView { options }
-                    .scrollIndicators(.hidden)
-            }
-            footer
-        }
-        .padding(20)
-        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surface))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.Posts.a11yFilterPosts)
-        .accessibilityIdentifier("posts-filter-panel")
+        BottomSheet(title: L10n.Posts.filterTitle, closeIdentifier: "close-filters", closeLabel: L10n.Posts.a11yCloseFilters,
+                    identifier: "posts-filter-panel", footer: AnyView(footer), close: close) { options }
     }
 
     private var options: some View {
@@ -585,26 +554,6 @@ struct PostsFilterPanel: View {
             }
         }
         .padding(3)
-    }
-
-    private var header: some View {
-        HStack {
-            Text(L10n.Posts.filterTitle)
-                .font(.lexend(17.6, .bold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Button(action: close) {
-                Text("×")
-                    .font(.lexend(24))
-                    .foregroundStyle(theme.accent)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(theme.surfaceSoft))
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(L10n.Posts.a11yCloseFilters)
-            .accessibilityIdentifier("close-filters")
-        }
     }
 
     private var search: some View {
@@ -670,7 +619,6 @@ struct PostsFilterPanel: View {
 
     private var footer: some View {
         VStack(spacing: 16) {
-            Rectangle().fill(theme.line).frame(height: 1)
             HStack(spacing: 10) {
                 Button {
                     searchText = ""

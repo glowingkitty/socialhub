@@ -112,7 +112,7 @@ struct GatheringOverview: View {
                     GatheringFilterPanel(section: section, labels: filterLabels, onlyMine: $onlyMine,
                                          sort: $sort, searchText: search, interested: interested,
                                          interestOptions: interestOptions, interests: interests, onClose: { model.overlay = .none })
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
+                        .holdsSectionModal()
                         .zIndex(2)
                 }
             }
@@ -319,7 +319,6 @@ struct GatheringFilterPanel: View {
     @Binding var sort: ListSort
     @Binding var searchText: String
     var interested: Binding<Bool>? = nil
-    var bottomInset: CGFloat = BottomNav.height + 12 + 60
     /// The Interests group (web InterestFilter); none in a profile's Events tab.
     var interestOptions: [String] = []
     var interests: Binding<[String]> = .constant([])
@@ -333,49 +332,12 @@ struct GatheringFilterPanel: View {
     private var listSection: ListSection { section == .events ? .events : .spaces }
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture(perform: close)
-                .accessibilityHidden(true)
-            GeometryReader { proxy in
-                panel
-                    .frame(width: min(360, proxy.size.width - 22))
-                    .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .shadow(color: theme.ink.opacity(0.2), radius: 24, x: 0, y: 12)
-                    .padding(.leading, 10)
-                    .padding(.top, 90)
-                    .padding(.bottom, bottomInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            }
-        }
-    }
-
-    /// Scrolls when the options (interests) don't fit above the filter button.
-    private var panel: some View {
-        ViewThatFits(in: .vertical) {
-            panelContent
-            ScrollView { panelContent }
-                .scrollIndicators(.automatic)
-        }
+        BottomSheet(title: filterTitle, closeIdentifier: "close-filter", closeLabel: L10n.Places.closeFilters,
+                    identifier: "filter-panel", footer: AnyView(footer), close: close) { panelContent }
     }
 
     private var panelContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 10) {
-                Text(filterTitle).font(.lexend(17.6, .bold)).foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Button(action: close) {
-                    Text("×").font(.lexend(24)).foregroundStyle(theme.accent)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(theme.surfaceSoft))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(L10n.Places.closeFilters)
-                .accessibilityIdentifier("close-filter")
-            }
             VStack(alignment: .leading, spacing: 8) {
                 Text(searchLabel).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                 TextField("", text: $searchText, prompt: Text(searchPrompt).foregroundStyle(theme.muted))
@@ -410,6 +372,10 @@ struct GatheringFilterPanel: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(filterTitle)
             InterestFilterGroup(options: interestOptions, selected: interests, mine: model.myInterestKeys)
+        }
+    }
+
+    private var footer: some View {
             HStack(spacing: 10) {
                 Button(action: reset) {
                     Text(L10n.Places.resetFilters).font(.lexend(12.8, .medium)).foregroundStyle(theme.ink)
@@ -428,13 +394,6 @@ struct GatheringFilterPanel: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("show-results")
             }
-            .padding(.top, 16)
-            .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
-        }
-        .padding(20)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(filterTitle)
-        .accessibilityIdentifier("filter-panel")
     }
 
     private func chip(_ title: String, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {

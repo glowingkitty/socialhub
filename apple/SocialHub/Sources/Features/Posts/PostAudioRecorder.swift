@@ -3,126 +3,84 @@ import AVFoundation
 import SocialHubKit
 import SwiftUI
 
+/// Recording for a post: the chat's recorder (`VoiceStrip` over a `VoiceSession`), then the clip
+/// is converted and transcribed on this device.
 struct PostAudioRecorder: View {
-    private enum Phase { case ready, permission, recording, transcribing }
+    private static let draft = "post-draft"
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let close: () -> Void
     let recorded: (PreparedPostMedia, Bool) -> Void
-    @State private var phase = Phase.ready
-    @State private var source: VoiceSource?
-    @State private var seconds = 0.0
+    @State private var session = VoiceSession(folder: FileManager.default.temporaryDirectory
+        .appendingPathComponent("post-audio-" + UUID().uuidString))
+    @State private var transcribing = false
     @State private var error: String?
     @State private var operation: Task<Void, Never>?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ChatDialogTitle(text: L10n.Composer.recordAudio)
-            if phase == .recording {
-                Text("\(PostMediaPreparation.durationLabel(seconds)) / \(PostMediaPreparation.durationLabel(Double(PostAudioPCM.maxSeconds)))")
-                    .monospacedDigit()
-                    .accessibilityIdentifier("post-audio-elapsed")
-            }
-            if phase == .transcribing {
-                HStack { ProgressView(); Text(L10n.Composer.audioTranscribing) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 7.2) {
+                VoiceStrip(session: session, chatId: Self.draft,
+                           busyLabel: transcribing ? L10n.Composer.audioTranscribing : nil, discard: close)
+                Button { Task { await finish() } } label: {
+                    Text(L10n.Common.done)
+                        .font(.lexend(12.8, .bold))
+                        .foregroundStyle(theme.inverse)
+                        .frame(width: 64)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(theme.accent))
+                }
+                .buttonStyle(.pressable)
+                .disabled(transcribing || (session.previews[Self.draft] == nil
+                                           && session.live?.phase != .recording && session.live?.phase != .paused))
+                .accessibilityIdentifier("post-audio-done")
             }
             if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.ink) }
-            HStack {
-                ItemButton(title: L10n.Common.cancel, identifier: "post-audio-cancel", action: close)
-                    .keyboardShortcut(.cancelAction)
-                if phase != .transcribing {
-                    ItemButton(title: phase == .recording ? L10n.Composer.stopAudio : L10n.Composer.startAudio,
-                               kind: .primary, identifier: "post-audio-record") {
-                        if phase == .recording { stop() } else { begin() }
-                    }
-                    .disabled(phase == .permission)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(16)
-        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-audio-recorder")
-        .onAppear { if phase == .ready { begin() } }
-        .task(id: phase) {
-            while phase == .recording && !Task.isCancelled {
-                guard let source, let sample = await source.sample(), !Task.isCancelled,
-                      phase == .recording, self.source === source else { break }
-                seconds = sample.elapsed
-                if !sample.recording || seconds >= Double(PostAudioPCM.maxSeconds) { stop(); break }
-                try? await Task.sleep(for: .milliseconds(100))
-            }
+        .onAppear(perform: begin)
+        .onChange(of: session.live?.elapsed) { _, elapsed in
+            if let elapsed, elapsed >= Double(PostAudioPCM.maxSeconds) { Task { await finish() } }
         }
-        #if os(iOS)
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
-            if phase == .recording,
-               note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
-                stop()
-            }
-        }
-        #endif
         .onDisappear {
             operation?.cancel()
-            let running = phase == .recording ? source : nil
-            source = nil
-            if let running { Task { await discard(running) } }
+            session.discardAll()
         }
     }
 
     private func begin() {
+        guard session.live == nil, session.previews[Self.draft] == nil else { return }
         guard model.voice.live == nil else {
             error = L10n.Composer.audioMicrophoneError
             return
         }
         error = nil
-        seconds = 0
-        phase = .permission
-        let simulated = ProcessInfo.processInfo.arguments.contains("-SHTestVoice")
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("post-audio-" + UUID().uuidString)
-        let recorder: VoiceSource = simulated ? SyntheticVoiceSource() : VoiceRecorder(url: folder.appendingPathComponent("recording.m4a"))
-        source = recorder
-        operation = Task { @MainActor in
-            do {
-                try await recorder.start()
-                guard !Task.isCancelled else {
-                    await discard(recorder)
-                    return
-                }
-                phase = .recording
-            } catch {
-                try? FileManager.default.removeItem(at: folder)
-                guard !Task.isCancelled else { return }
-                source = nil
-                phase = .ready
-                self.error = L10n.Composer.audioMicrophoneError
-            }
-        }
+        session.notify = { error = $0 }
+        session.start(chatId: Self.draft, title: L10n.Composer.recordAudio)
     }
 
-    private func discard(_ recorder: VoiceSource) async {
-        recorder.cancel()
-        guard let url = (recorder as? VoiceRecorder)?.url else { return }
-        // The queued stop owns the file until the recorder has finalized and released it.
-        try? await AudioSessionGate.run {
-            try FileManager.default.removeItem(at: url.deletingLastPathComponent())
-        }
-    }
-
-    private func stop() {
-        guard let source else { return }
-        self.source = nil
-        phase = .transcribing
+    private func finish() async {
+        guard !transcribing else { return }
+        var preview = session.previews[Self.draft]
+        if preview == nil { preview = await session.stop() }
+        guard let upload = preview?.upload else { return }
+        transcribing = true
         let files = model.postDraft.files
+        let simulated = ProcessInfo.processInfo.arguments.contains("-SHTestVoice")
         operation = Task { @MainActor in
-            let original = (source as? VoiceRecorder)?.url
-            defer { if let original { try? FileManager.default.removeItem(at: original.deletingLastPathComponent()) } }
+            defer { transcribing = false }
             do {
-                let voice = try await source.stop()
                 let wav = try await Task.detached {
-                    if let original { return try Self.encode(original) }
-                    let samples = [Float](repeating: 0, count: max(PostAudioPCM.sampleRate * 4, Int((voice.duration ?? 1) * 16_000)))
-                    return samples.withUnsafeBufferPointer(PostAudioPCM.encode)
+                    if simulated {
+                        let count = max(PostAudioPCM.sampleRate * 4, Int((upload.duration ?? 1) * 16_000))
+                        return [Float](repeating: 0, count: count).withUnsafeBufferPointer(PostAudioPCM.encode)
+                    }
+                    let source = FileManager.default.temporaryDirectory
+                        .appendingPathComponent(UUID().uuidString + "-" + upload.filename)
+                    try upload.data.write(to: source)
+                    defer { try? FileManager.default.removeItem(at: source) }
+                    return try Self.encode(source)
                 }.value
                 guard !Task.isCancelled else { return }
                 var item = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0,
@@ -137,7 +95,6 @@ struct PostAudioRecorder: View {
                 recorded(item, text.isEmpty)
             } catch {
                 guard !Task.isCancelled else { return }
-                phase = .ready
                 self.error = L10n.Composer.audioRecordingError
             }
         }

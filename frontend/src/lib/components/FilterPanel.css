@@ -44,24 +44,36 @@
   font-weight: 700;
   line-height: 1;
 }
+/* The same bottom sheet as BottomSheet.css: full width up to 35rem, as tall as its content,
+   blurred app behind, drag handle, close top right, the buttons pinned at the bottom. */
 .filter-panel {
   position: fixed;
-  inset: auto;
-  inset-inline-start: var(--filter-control-left);
-  bottom: calc(var(--filter-control-bottom) + 60px);
-  margin: 0;
-  width: min(360px, calc(100vw - var(--filter-control-left) - 12px));
-  max-height: min(620px, calc(100dvh - var(--filter-control-bottom) - 76px - env(safe-area-inset-top)));
+  inset: auto 0 0;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: min(100%, 35rem);
+  max-width: 100%;
+  height: fit-content;
+  max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top)));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 20px;
+  padding: 8px 16px max(12px, env(safe-area-inset-bottom));
   color: var(--ink);
-  background: var(--surface);
+  background: var(--page);
   border: 1px solid var(--line);
-  border-radius: 22px;
-  box-shadow: 0 12px 48px color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: 1.5rem 1.5rem 0 0;
 }
-.filter-panel:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 20px; }
+.filter-panel::backdrop {
+  background: rgb(0 0 0 / .28);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+.filter-panel:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; animation: bottom-sheet-open 260ms cubic-bezier(.215,.61,.355,1) both; }
+.filter-panel:popover-open::before { content: ""; position: absolute; top: 8px; left: calc(50% - 22px); width: 44px; height: 4px; border-radius: 99px; background: var(--muted); }
+.filter-panel-header { padding-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .filter-panel:popover-open { animation: none; } }
+@keyframes bottom-sheet-open { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.filter-panel-footer .button { flex: 1; }
 .filter-panel-header, .filter-panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .filter-panel-header h2 { font-size: 1.1rem; text-transform: capitalize; }
 .filter-panel-header button { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--surface-soft); color: var(--accent); font-size: 1.5rem; }

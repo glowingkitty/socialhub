@@ -121,14 +121,7 @@ struct MessageComposer: View {
     }
     private var preview: VoiceSession.Preview? { voiceChat.flatMap { voiceSession?.previews[$0.id] } }
     private var voice: ChatFileUpload? { preview?.upload }
-    @State private var previewPlayer: AVAudioPlayer?
-    @State private var previewPlaying = false
-    @State private var previewStarting = false
     @AppStorage("voice-tap-hint-seen") private var micHintSeen = false
-
-    private var playbackUpload: ChatFileUpload? {
-        voice ?? (live?.phase == .paused ? voiceSession?.pausedPlayback : nil)
-    }
     // Press and hold the microphone (SocialHubKit VoiceHold; web voice-hold.ts): the finger's
     // slide while held, when it started, and whether this press already locked or cancelled.
     @State private var hold: CGSize?
@@ -139,7 +132,6 @@ struct MessageComposer: View {
     @State private var micHintTask: Task<Void, Never>?
     /// This chat's recording while the finger is still on the microphone.
     private var holding: Bool { hold != nil && live != nil }
-    private let meter = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
@@ -239,9 +231,6 @@ struct MessageComposer: View {
             }
             ComposerActionRow(open: toolsBinding, identifier: "chat-add", actions: chatActions,
                               disabled: live != nil || voice != nil, normal: normalTools)
-            .onReceive(meter) { _ in
-                if let previewPlayer, previewPlaying, !previewStarting, !previewPlayer.isPlaying { previewPlaying = false }
-            }
 
             if panelOpen {
                 EmojiPanel(onEmoji: insert, onSticker: onSticker,
@@ -287,13 +276,8 @@ struct MessageComposer: View {
             focused = true
         }
         .onDisappear {
-            resetPreviewPlayback()
             micHintTask?.cancel()
             if let id = voiceChat?.id { voiceSession?.hidden(id) }
-        }
-        .onChange(of: playbackUpload, initial: true) { _, upload in
-            resetPreviewPlayback()
-            previewPlayer = upload.flatMap { try? AVAudioPlayer(data: $0.data) }
         }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
             guard case .success(let url) = result else { return }
@@ -540,7 +524,7 @@ struct MessageComposer: View {
                 closeSecondarySheet()
             }
         case .project:
-            BottomSheet(title: L10n.Composer.yourProjects, detents: true, close: closeSecondarySheet) {
+            BottomSheet(title: L10n.Composer.yourProjects, close: closeSecondarySheet) {
                 let projects = model.projects(of: "me")
                 VStack(alignment: .leading, spacing: 8) {
                     if projects.isEmpty { ItemHint(text: L10n.Profile.projectsEmpty) }
@@ -826,95 +810,13 @@ struct MessageComposer: View {
     /// Release (or Send while locked): stop, then send the recording at once, with long pauses
     /// shortened on the way (no choice; Marco, 15 Dec 2026).
     private func stopAndSend() async {
-        resetPreviewPlayback()
         guard let voiceSession, let id = voiceChat?.id, let preview = await voiceSession.stop(), let onSendVoice else { return }
         onSendVoice(preview.upload)
         voiceSession.clearPreview(id)
     }
 
     private var voiceStrip: some View {
-        HStack(spacing: 7) {
-            Button(action: discardVoice) {
-                Image(systemName: "trash").font(.system(size: 16)).foregroundStyle(theme.ink).frame(width: 34, height: 34)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(voice == nil ? L10n.Chats.a11yCancelRecording : L10n.Chats.a11yDeleteRecording)
-            .accessibilityIdentifier("voice-cancel")
-            if let voice {
-                previewPlayButton
-                bars((voice.waveform ?? []).map { Double($0) / 255 })
-                Text(ChatMediaLogic.clock(voice.duration)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
-                if preview?.recovered == true {
-                    Text(L10n.Chats.voiceRecovered).font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
-                        .accessibilityIdentifier("voice-recovered")
-                }
-            } else if live?.phase == .finishing {
-                Text(L10n.Chats.voiceShortening)
-                    .font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("voice-shortening")
-            } else if let live {
-                let paused = live.phase == .paused
-                Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).opacity(paused ? 0.45 : 1).accessibilityHidden(true)
-                if paused { previewPlayButton }
-                bars(live.levels).accessibilityLabel(L10n.Chats.a11yRecordingLevel)
-                    .accessibilityValue(paused ? (live.interrupted ? L10n.Chats.voicePausedInterrupted : L10n.Chats.voicePaused) : "")
-                let timer = VoiceSessionLogic.timerText(elapsed: live.elapsed)
-                Text(timer.text).font(.lexend(12, timer.warn ? .semibold : .regular)).monospacedDigit()
-                    .foregroundStyle(timer.warn ? Color.hex(0xc0392b) : theme.muted)
-                    .accessibilityLabel(L10n.Chats.a11yRecordingTime).accessibilityValue(timer.text)
-                    .accessibilityIdentifier("voice-timer")
-                if live.phase == .recording || paused {
-                    Button {
-                        if paused {
-                            resetPreviewPlayback()
-                            voiceSession?.resume()
-                        } else {
-                            voiceSession?.pause()
-                        }
-                    } label: {
-                        Image(systemName: paused ? "record.circle" : "pause.fill").font(.system(size: 13)).foregroundStyle(paused ? Color.hex(0xc0392b) : theme.ink)
-                            .frame(width: 34, height: 34).background(Circle().fill(theme.ink.opacity(0.09)))
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(paused ? L10n.Chats.a11yResumeRecording : L10n.Chats.a11yPauseRecording)
-                    .accessibilityIdentifier("voice-pause")
-                }
-
-            }
-        }
-        .padding(.horizontal, 5).frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
-        .overlay(RoundedRectangle(cornerRadius: 20.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("voice-strip")
-    }
-
-    private var previewPlayButton: some View {
-        Button(action: togglePreview) {
-            Image(systemName: previewPlaying ? "pause.fill" : "play.fill").font(.system(size: 13)).foregroundStyle(theme.inverse)
-                .frame(width: 34, height: 34).background(Circle().fill(theme.accent))
-        }
-        .buttonStyle(.pressable)
-        .disabled(previewPlayer == nil)
-        .accessibilityLabel(previewPlaying ? L10n.Chats.a11yPausePlayback : L10n.Chats.a11yPlayRecording)
-        .accessibilityIdentifier("voice-preview-play")
-    }
-
-    private func bars(_ values: [Double]) -> some View {
-        Canvas { context, size in
-            let count = min(values.count, Int(size.width / 5))
-            guard count > 0 else { return }
-            for index in 0..<count {
-                let sample = values[index * values.count / count]
-                let height = max(3, 26 * (0.12 + 0.88 * sample))
-                let x = size.width - CGFloat(count - index) * 5 + 2
-                let rect = CGRect(x: x, y: (size.height - height) / 2, width: 3, height: height)
-                context.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(theme.accent.opacity(0.75)))
-            }
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 28, maxHeight: 28)
-        .clipped()
+        VoiceStrip(session: voiceSession, chatId: voiceChat?.id ?? "", discard: discardVoice)
     }
 
     private func record() {
@@ -925,32 +827,9 @@ struct MessageComposer: View {
         voiceSession.start(chatId: voiceChat.id, title: voiceChat.title)
         if live != nil { showMicHint() }
     }
-    private func resetPreviewPlayback() {
-        previewPlayer?.stop()
-        previewPlaying = false
-        previewStarting = false
-    }
-
     private func discardVoice() {
-        resetPreviewPlayback()
         if voice != nil, let id = voiceChat?.id { voiceSession?.clearPreview(id) } else { voiceSession?.cancel() }
     }
-    private func togglePreview() {
-        guard let previewPlayer else { return }
-        if previewPlaying { previewPlayer.pause(); previewPlaying = false; return }
-        // Optimistic, and the session is activated off the main thread first: calling play()
-        // straight away activated it synchronously and hung the UI for ~1 s (Marco, 5 Dec 2026,
-        // TestFlight 202612041029, this button right after recording).
-        previewPlaying = true
-        previewStarting = true
-        Task { @MainActor in
-            await AudioSessionGate.prepare(.voice)
-            guard self.previewPlayer === previewPlayer else { return }
-            previewStarting = false
-            if previewPlaying { previewPlaying = previewPlayer.play() }
-        }
-    }
-
     private var emojiToggle: some View {
         Button(action: togglePanel) {
             Group {

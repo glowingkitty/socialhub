@@ -65,43 +65,22 @@ struct ShareSheetView: View {
     @State private var query = ""
     @State private var selected: Set<String> = []
     @State private var message = ""
-    @State private var visible = false
     @State private var configured = false
     @State private var voice: ShareVoiceRecorder?
     @FocusState private var messageFocused: Bool
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.28))
-                    .ignoresSafeArea()
-                    .onTapGesture { if !busy { dismiss() } }
-                    .accessibilityHidden(true)
-                sheet
-                    .frame(maxWidth: 560)
-                    .frame(maxHeight: proxy.size.height * 0.92)
-                    .background(theme.page)
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
-                    .shadow(color: theme.shadow, radius: 16, y: -4)
-                    .offset(y: visible || reduced ? 0 : proxy.size.height)
-                    .opacity(visible ? 1 : 0)
-                    .accessibilityAddTraits(.isModal)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        }
+        BottomSheet(title: L10n.ShareIn.title, closeDisabled: busy, closeIdentifier: "share-close",
+                    identifier: "share-sheet", titleIdentifier: "share-sheet-title",
+                    footer: blockedMessage == nil && choice == .chat && !selected.isEmpty ? AnyView(composeBar) : nil,
+                    close: dismiss) { sheet }
         .onAppear {
             if !configured {
                 configured = true
                 if let suggestedChat, targets.contains(where: { $0.id == suggestedChat }) { selected.insert(suggestedChat) }
                 if !guest { voice = voiceFolder.map(ShareVoiceRecorder.init(folder:)) }
             }
-            withAnimation(reduced ? .easeOut(duration: 0.14) : .timingCurve(0.215, 0.61, 0.355, 1, duration: 0.26)) { visible = true }
         }
-        .onKeyPress(.escape) {
-            if !busy { dismiss() }
-            return .handled
-        }
-        .accessibilityAction(.escape) { if !busy { dismiss() } }
     }
 
     /// A recording started here never outlives the sheet.
@@ -115,25 +94,6 @@ struct ShareSheetView: View {
     }
 
     private var sheet: some View {
-        VStack(spacing: 0) {
-            Capsule().fill(theme.muted.opacity(0.5)).frame(width: 44, height: 4).padding(.top, 8).padding(.bottom, 6)
-                .accessibilityHidden(true)
-            HStack {
-                Text(L10n.ShareIn.title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("share-sheet-title")
-                Spacer(minLength: 8)
-                Button(action: dismiss) {
-                    Image(systemName: "xmark").font(.system(size: 18, weight: .medium)).foregroundStyle(theme.ink)
-                        .frame(width: 44, height: 44).background(Circle().fill(theme.surfaceStrong))
-                }
-                .buttonStyle(ShareSheetPress())
-                .disabled(busy)
-                .accessibilityLabel(L10n.Common.close)
-                .accessibilityIdentifier("share-close")
-            }
-            .padding(.horizontal, 16).padding(.bottom, 10)
-            Divider()
-            ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     preview
                     if share.isEventPage && !guest {
@@ -160,18 +120,6 @@ struct ShareSheetView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDismissesKeyboard(.interactively)
-            if blockedMessage == nil, choice == .chat, !selected.isEmpty {
-                Divider()
-                composeBar
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.ShareIn.title)
-        .accessibilityIdentifier("share-sheet")
     }
 
     // MARK: What is shared

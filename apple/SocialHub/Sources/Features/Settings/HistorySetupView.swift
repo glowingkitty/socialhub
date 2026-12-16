@@ -33,7 +33,6 @@ struct HistorySetupView: View {
     }
 
     @ViewBuilder private var choose: some View {
-        Text(HistoryCopy.setupTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
         Text(HistoryCopy.setupNote).font(.lexend(14.4)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
         VStack(spacing: 8) {
             choice(HistoryCopy.setupTransfer, HistoryCopy.setupTransferNote, identifier: "history-setup-transfer") { Task { await ask() } }
@@ -71,7 +70,6 @@ struct HistorySetupView: View {
     }
 
     @ViewBuilder private var waiting: some View {
-        Text(HistoryCopy.waitingTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
         if case .requested(let code) = transfer {
             Text(HistoryCopy.waitingNote).font(.lexend(14.4)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
             Text(code).font(.lexend(32, .bold)).foregroundStyle(theme.ink).monospacedDigit().tracking(2)

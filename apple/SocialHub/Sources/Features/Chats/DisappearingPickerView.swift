@@ -18,12 +18,10 @@ struct DisappearingPickerView: View {
     @State private var busy = false
 
     var body: some View {
-        ScrollView {
+        BottomSheet(title: DisappearingTimer.title, identifier: "disappearing-picker",
+                    footer: AnyView(ProfileButton(title: L10n.Common.done, kind: .outline, identifier: "disappearing-done", fillsRow: true, action: close)),
+                    close: close) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(DisappearingTimer.title)
-                    .font(.lexend(19.2, .bold))
-                    .foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
                 Text(DisappearingTimer.note)
                     .font(.lexend(12.8))
                     .foregroundStyle(theme.muted)
@@ -37,18 +35,8 @@ struct DisappearingPickerView: View {
                         .accessibilityIdentifier("disappearing-admins-only")
                 }
                 options
-                ProfileButton(title: L10n.Common.done, kind: .outline, identifier: "disappearing-done", fillsRow: true, action: close)
             }
-            .padding(.horizontal, 20).padding(.top, 22.4).padding(.bottom, 20)
-            .frame(maxWidth: 416)
-            .frame(maxWidth: .infinity)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .background(theme.page)
-        .onKeyPress(.escape) { close(); return .handled }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(DisappearingTimer.title)
-        .accessibilityIdentifier("disappearing-picker")
     }
 
     private var options: some View {
@@ -108,7 +96,7 @@ struct DisappearingPickerView: View {
 extension View {
     /// The disappearing-messages picker as a sheet (macOS: a window sheet), styled like the app.
     func disappearingPicker(isPresented: Binding<Bool>, chat: Conversation?, model: AppModel, theme: Theme) -> some View {
-        sheet(isPresented: isPresented) {
+        postViewerPresentation(isPresented: isPresented) {
             if let chat {
                 DisappearingPickerView(seconds: chat.disappearing ?? 0, canChange: DisappearingTimer.canChange(chat),
                                        choose: { seconds in
@@ -120,58 +108,11 @@ extension View {
                                            }
                                        },
                                        close: { isPresented.wrappedValue = false })
+                    .presentationBackground(.clear)
                     .environment(model)
                     .environment(\.theme, theme)
-                    #if os(iOS)
-                    .presentationDetents([.medium, .large])
-                    #else
-                    .frame(minWidth: 380, minHeight: 560)
-                    #endif
-                    .presentationBackground(theme.page)
                     .preferredColorScheme(theme.isDark ? .dark : .light)
             }
         }
-    }
-}
-
-/// A timed message's glyph before its time, labelled "Disappears in 59 min" (web
-/// `.bubble-timer`, `data-testid="message-timer"`).
-struct MessageTimerGlyph: View {
-    let expiresAt: Date
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            DisappearingGlyph(size: 11, decorative: false)
-                .opacity(0.8)
-                .accessibilityElement()
-                .accessibilityLabel(DisappearingTimer.disappearsIn(expiresAt: expiresAt, now: context.date))
-                .accessibilityAddTraits(.isImage)
-                .accessibilityIdentifier("message-timer")
-                .help(DisappearingTimer.disappearsIn(expiresAt: expiresAt, now: context.date))
-        }
-    }
-}
-
-/// The small timer glyph (a dashed clock face): chat info's row and timed bubbles.
-struct DisappearingGlyph: View {
-    var size: CGFloat = 11
-    var lineWidth: CGFloat = 2.2
-    /// Hidden from assistive tech unless the caller labels it.
-    var decorative = true
-
-    var body: some View {
-        Canvas { context, canvas in
-            let scale = canvas.width / 24
-            let line = lineWidth * scale
-            let face = Path(ellipseIn: CGRect(x: 4 * scale, y: 5 * scale, width: 16 * scale, height: 16 * scale))
-            context.stroke(face, with: .foreground, style: StrokeStyle(lineWidth: line, dash: [3.4 * scale, 2.4 * scale]))
-            var hand = Path()
-            hand.move(to: CGPoint(x: 12 * scale, y: 9 * scale))
-            hand.addLine(to: CGPoint(x: 12 * scale, y: 13.4 * scale))
-            hand.addLine(to: CGPoint(x: 14.8 * scale, y: 15 * scale))
-            context.stroke(hand, with: .foreground, style: StrokeStyle(lineWidth: line, lineCap: .round))
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(decorative)
     }
 }

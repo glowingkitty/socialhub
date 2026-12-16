@@ -573,11 +573,6 @@ struct ProfileInterestsStepView: View {
                 .kerning(0.25)
                 .foregroundStyle(theme.muted)
                 .accessibilityIdentifier("profile-interests-progress")
-            Text(L10n.Interests.stepTitle)
-                .font(.lexend(21.6, .semibold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("profile-interests-title")
             Text(L10n.Interests.stepLead)
                 .font(.lexend(14.7))
                 .foregroundStyle(theme.ink)
@@ -601,7 +596,7 @@ struct SignupInterestsSheet: View {
     let close: () -> Void
 
     var body: some View {
-        CompactSheet(label: L10n.Interests.stepTitle, maxWidth: 520, onClose: close) {
+        CompactSheet(label: L10n.Interests.stepTitle, maxWidth: 520, titleIdentifier: "profile-interests-title", onClose: close) {
             ProfileInterestsStepView(step: step, onDone: close)
         }
         .accessibilityIdentifier("profile-interests-sheet")

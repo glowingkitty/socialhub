@@ -18,10 +18,7 @@ struct ConnectionScanSheet: View {
     var body: some View {
         Group {
             if model.guest.prompt == nil {
-                CompactSheet(label: openedProfile ? L10n.AddContact.whereDidYouMeet : L10n.AddContact.connect, connection: true, onClose: close) {
-                    Text(openedProfile ? L10n.AddContact.whereDidYouMeet : scan.map { L10n.AddContact.connectWith(name: $0.prefill.name) } ?? L10n.AddContact.connect)
-                        .font(.lexend(20, .bold)).foregroundStyle(theme.ink)
-                        .accessibilityAddTraits(.isHeader)
+                CompactSheet(label: openedProfile ? L10n.AddContact.whereDidYouMeet : scan.map { L10n.AddContact.connectWith(name: $0.prefill.name) } ?? L10n.AddContact.connect, onClose: close) {
                     if openedProfile {
                         Text(scan.map { L10n.AddContact.sharePlaceWith(name: $0.prefill.name) } ?? L10n.AddContact.sharePlaceWithConnection)
                             .font(.lexend(13.6)).foregroundStyle(theme.muted)

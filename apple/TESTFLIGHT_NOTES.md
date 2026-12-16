@@ -10,6 +10,9 @@ Update the text for every new version.
 <!-- what-to-test:start -->
 - Long chats (fixed): scroll up in your longest chat on Mac and iPhone (trackpad, mouse wheel, scrollbar). It keeps loading to the first message, with "Loading earlier messages" while it works.
 - Chat start (new): large picture and name, how you met with a map (tap it to navigate), a lock line, and the chat settings (tap to open).
+- Bottom sheets (redone): every menu, filter and chooser slides up over the blurred app, fits its content, has a handle and close button, and the main button sits at the bottom.
+- Events: Filter, then Search events. The keyboard opens and the sheet stays.
+- New post > microphone: the same recorder as in chats (waveform, pause, playback, pauses shortened).
 - Posts (new): a card offers Connect accounts (Buffer); close it or connect and it stays gone.
 - Add to calendar (fixed): on an event, tap the calendar icon. The calendar editor opens filled in; tap Add. No more .ics share sheet.
 - Navigate (new): on an event or space, choose Apple Maps or Google Maps.
@@ -30,9 +33,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Calls that can't connect (fixed): if the other phone answers but no connection comes through, the call says why in plain words and stays until you close it.
 - Drafts (new): + → Drafts in the post composer; encrypted, synced to your devices and the web.
 - Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.
-- Swipe back (new): swipe from the left edge on a chat, profile, post, event, community or project; past halfway goes back.
-- Hold Send or Post to schedule. Open Scheduled messages or Scheduled posts to edit or cancel.
-- Chat history stays on your devices. Settings > Backups: encrypted backup file or cloud backup (up to 1 GB). New device: Bring your chat history, approve on the other device if the codes match.
-- Chat media: Settings > Storage & data sets auto-download and a 10 GB cap; oldest files leave first. Unknown senders' media waits for Tap to download.
-- Group calls (new): call a group (hold: video), others Join; 3 with video, 6 per call; same emoji for all.
 <!-- what-to-test:end -->

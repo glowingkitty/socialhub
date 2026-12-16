@@ -21,6 +21,7 @@
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
 import SocialHubKit
+import os
 #if os(iOS)
 import UIKit
 #endif
@@ -98,6 +99,8 @@ extension EnvironmentValues {
         set { self[ShellMetricsKey.self] = newValue }
     }
 }
+
+private let tabBarLog = Logger(subsystem: "dev.socialhub.app", category: "tab-bar")
 
 struct AppShell: View {
     @Environment(AppModel.self) private var model
@@ -343,7 +346,7 @@ struct AppShell: View {
                 if let field = model.peopleSetupField {
                     PeopleFilterSetupSheet(field: field)
                         .id(field)
-                        .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        .transition(.opacity)
                 }
             }
             .overlay {
@@ -459,6 +462,13 @@ struct AppShell: View {
                 if locked { revealControls() }
             }
             .onChange(of: wide, initial: true) { _, isWide in shellWide = isWide }
+            // Observe only (Marco saw the tab bar missing in a chat once, not reproducible): say
+            // which flag hid it.
+            .onChange(of: !wide && chatOwnsTop && (model.sectionModalOpen || hideNavForKeyboard)) { _, gone in
+                if gone {
+                    tabBarLog.notice("tab bar hidden in chat: dialog=\(model.sectionModalOpen) keyboard=\(keyboardOpen)") // i18n-ignore: diagnostics log
+                }
+            }
         }
         // Phones: the recording pill sits above the screen, which moves down to make room
         // (docs/specs/chat-files.md "Recording while you move around"; web body padding).
@@ -810,7 +820,6 @@ private struct ShellLinkLayers: View {
             }
             if model.section == .people && model.overlay == .filter {
                 PeopleFilterPanel()
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
                     .zIndex(11)
             }
             InAppBannerStack()

@@ -29,7 +29,7 @@ struct PostDraftsSheet: View {
     private var locked: Bool { !working.isEmpty }
 
     var body: some View {
-        BottomSheet(title: L10n.Composer.draftsTitle, detents: true, closeDisabled: locked,
+        BottomSheet(title: L10n.Composer.draftsTitle, closeDisabled: locked,
                     closeIdentifier: "post-drafts-close", close: close) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(synced ? L10n.Composer.draftsSynced : L10n.Composer.draftsLocalDevice)

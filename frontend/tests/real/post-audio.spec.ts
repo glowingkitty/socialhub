@@ -65,7 +65,7 @@ test("recorded post audio survives reload and is published through the encrypted
   await composer.getByRole("button", { name: "Record audio clip" }).click();
   const recorder = page.getByRole("region", { name: "Record audio clip" });
   await expect(recorder).toContainText(speech ? "0:05" : "0:02");
-  await recorder.getByRole("button", { name: "Stop recording" }).click();
+  await recorder.getByRole("button", { name: "Done", exact: true }).click();
   const transcript = composer.getByRole("textbox", { name: "Transcript" });
   await expect(transcript).toHaveValue(speech ? /\S/ : "The seedlings are ready.", { timeout: 90_000 });
   const spoken = await transcript.inputValue();

@@ -172,7 +172,6 @@ struct TurnOffSecondFactorSheet: View {
 
     var body: some View {
         CompactSheet(label: ProtectionCopy.offTitle, maxWidth: 480, onClose: { if !working { close() } }) {
-            Text(ProtectionCopy.offTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(ProtectionCopy.offWarning)
                 .font(.lexend(14.4, .semibold)).foregroundStyle(dangerColor).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -224,7 +223,6 @@ struct AuthenticatorSetupSheet: View {
 
     var body: some View {
         CompactSheet(label: ProtectionCopy.authTitle, maxWidth: 480, onClose: { if !working { close() } }) {
-            Text(ProtectionCopy.authTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(ProtectionCopy.authNote).font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let secret {
@@ -503,7 +501,6 @@ struct ProtectAccountSheet: View {
 
     var body: some View {
         CompactSheet(label: title, maxWidth: 480, onClose: { if !working { dismiss() } }) {
-            Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             Text(signOut ? ProtectAccountPolicy.signOutBody : recoveryOnly ? L10n.Privacy.recoveryPromptBody : L10n.Privacy.protectBody)
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -583,7 +580,6 @@ struct ProtectRecoveryKeySheet: View {
     var body: some View {
         // Closing it counts as "Not now" for the card, like closing the web dialog.
         CompactSheet(label: ProtectionCopy.savedTitle, maxWidth: 480, onClose: { model.dismissProtectCard(); close() }) {
-            Text(ProtectionCopy.savedTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             RecoveryKeySaveView(key: key, email: model.securityAccount?.status?.email ?? "") {
                 model.protectAsk = false
                 close()

@@ -98,6 +98,8 @@ enum Directions {
 
 /// The "Navigate" button with its Apple Maps / Google Maps choice.
 struct NavigateAction: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
     let place: MapDestination
     let identifier: String
@@ -105,10 +107,20 @@ struct NavigateAction: View {
 
     var body: some View {
         GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: identifier) { choosing = true }
-            .confirmationDialog(L10n.Spaces.navigate, isPresented: $choosing, titleVisibility: .visible) {
-                Button(L10n.Chats.placeAppleMaps) { Directions.openApple(place, openURL: openURL) }
-                Button(L10n.Chats.placeGoogleMaps) { Directions.openGoogle(place, openURL: openURL) }
-                Button(L10n.Common.cancel, role: .cancel) {}
+            .postViewerPresentation(isPresented: $choosing) {
+                BottomSheet(title: L10n.Spaces.navigate, identifier: "navigate-sheet", close: { choosing = false }) {
+                    VStack(spacing: 8) {
+                        ItemButton(title: L10n.Chats.placeAppleMaps, kind: .plain, identifier: "navigate-apple", fill: true) {
+                            choosing = false; Directions.openApple(place, openURL: openURL)
+                        }
+                        ItemButton(title: L10n.Chats.placeGoogleMaps, kind: .plain, identifier: "navigate-google", fill: true) {
+                            choosing = false; Directions.openGoogle(place, openURL: openURL)
+                        }
+                    }
+                }
+                .presentationBackground(.clear)
+                .environment(model)
+                .environment(\.theme, theme)
             }
     }
 }

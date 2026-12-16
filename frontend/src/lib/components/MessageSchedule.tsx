@@ -142,6 +142,6 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
       {error && <p role="alert">{error}</p>}
     </>;
   const heading = mode === "new" ? newLabel : mode === "edit" ? t("schedule.edit") : listLabel;
-  return <BottomSheet className="message-schedule" heading={heading} detents closeDisabled={busy} onClose={onClose}
+  return <BottomSheet className="message-schedule" heading={heading} closeDisabled={busy} onClose={onClose}
     data-component="MessageSchedule">{content}</BottomSheet>;
 }
