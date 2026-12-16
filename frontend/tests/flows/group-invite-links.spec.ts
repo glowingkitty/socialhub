@@ -48,6 +48,15 @@ test('an admin makes, limits, resets and turns off the invite link', async ({ pa
   await expect(view.getByRole('button', { name: 'Make invite link' })).toBeVisible();
 });
 
+test('a member who opens the link with group settings open just sees the chat', async ({ page }) => {
+  await createGroup(page, 'Chess club');
+  await info(page).getByRole('button', { name: /Invite via link/ }).click();
+  const url = (await linkView(page).getByTestId('group-invite-url').getAttribute('data-url'))!;
+  await page.goto(new URL(url).pathname + new URL(url).hash);
+  await expect(page.getByRole('link', { name: 'Group info for Chess club' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('opening a link: name and terms in the sheet, then the group opens with the joined line', async ({ page }) => {
   await page.goto(`/g/${token}#k=${key}`);
   // The secret leaves the address bar at once.

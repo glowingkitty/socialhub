@@ -174,6 +174,20 @@ extension AppModel {
     }
 
     /// Opens a new group's chat.
+    /// A group link for a group you're already in (docs/specs/group-invite-links.md): close
+    /// whatever is presented and show the group's chat on the Chats tab.
+    func showGroupChat(_ id: String) {
+        groupInvite = nil
+        groupInviteSheet = nil
+        communitySheet = nil
+        itemSheet = nil
+        overlay = .none
+        dismissRequests += 1
+        SystemSheets.dismissAll()
+        if section != .chats { select(.chats) }
+        show(.chat(id))
+    }
+
     func openNewGroup(_ id: String) {
         openChat(id)
     }

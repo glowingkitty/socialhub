@@ -430,6 +430,11 @@ struct AddContactScreen: View {
     @discardableResult
     func scanned(_ text: String, via: String) -> Bool {
         guard mode == .scan, !transitioning, !prefilling else { return false }
+        // A group's QR code opens its invite link (a member goes straight to the chat).
+        if scanPlatform == nil, let url = URL(string: text), GroupInvites.parse(url) != nil {
+            model.openPostURL(url)
+            return true
+        }
         if model.guest.isLive {
             if scanPlatform == nil, let code = ConnectionQR.parse(text) {
                 model.openConnectionScan(code)

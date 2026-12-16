@@ -119,6 +119,12 @@ struct ChatsScreen: View {
                     .zIndex(3)
             }
         }
+        .onChange(of: model.dismissRequests) {
+            chooserOpen = false
+            newGroupOpen = false
+            dialog = nil
+            menuChat = nil
+        }
         .task(id: model.state.conversations.count + model.communityRevision) {
             guard let live = model.guest.live, live.isSignedIn else { return }
             if let rows = try? await live.joinedCommunities() {

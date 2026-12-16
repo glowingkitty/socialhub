@@ -259,3 +259,19 @@ enum PlatformImage {
         #endif
     }
 }
+
+/// Closes every system-presented sheet and cover (their bindings reset themselves).
+@MainActor
+enum SystemSheets {
+    static func dismissAll() {
+        #if os(iOS)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.rootViewController?.dismiss(animated: true) }
+        }
+        #elseif os(macOS)
+        for window in NSApp.windows {
+            if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        }
+        #endif
+    }
+}

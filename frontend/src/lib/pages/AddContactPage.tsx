@@ -1,3 +1,4 @@
+import { parseGroupInvite } from "#lib/group-invite";
 import { queueConnectionScan } from "#lib/connection-scan";
 import { parseConnectionQr } from "#lib/connection-qr";
 import { takeAccepted } from "#lib/accepted-contact";
@@ -279,6 +280,12 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   /** Decoded QR text: a SocialHub profile opens the connection request, anything else links an account. */
   function scanned(text: string) {
+    // A group's QR code opens its invite link with a fresh page load (a member goes to the chat).
+    const link = !scanPlatform && URL.canParse(text) ? new URL(text) : null;
+    if (link && link.origin === window.location.origin && parseGroupInvite(link.pathname, link.hash)) {
+      window.location.assign(link);
+      return true;
+    }
     const code = REAL_BACKEND && !scanPlatform && connections ? parseConnectionQr(text) : null;
     if (code) {
       queueConnectionScan(code);

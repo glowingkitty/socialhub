@@ -228,8 +228,7 @@ struct GroupJoinSheet: View {
             guard operation == current else { return }
             if found.member {
                 // Already in the group: straight to the chat.
-                close()
-                model.openChat(found.chatId)
+                model.showGroupChat(found.chatId)
                 return
             }
             preview = found

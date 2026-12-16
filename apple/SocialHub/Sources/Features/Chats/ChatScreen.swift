@@ -42,6 +42,15 @@ struct ChatScreen: View {
     @State private var activeControls: PresentedControls?
     private var controls: MessageControlPanel? { activeControls?.panel }
 
+    private func closeDialogs() {
+        infoOpen = false
+        groupInfoOpen = false
+        viewer = nil
+        textSelection = nil
+        selection = nil
+        showControls(nil)
+    }
+
     private func showControls(_ panel: MessageControlPanel?) {
         activeControls = panel.map { PresentedControls(panel: $0) }
     }
@@ -390,13 +399,9 @@ struct ChatScreen: View {
         }
         .onChange(of: notification?.id) { _, id in
             guard id != nil else { return }
-            infoOpen = false
-            groupInfoOpen = false
-            viewer = nil
-            textSelection = nil
-            selection = nil
-            showControls(nil)
+            closeDialogs()
         }
+        .onChange(of: model.dismissRequests) { closeDialogs() }
         // Voice messages and read-aloud keep playing when the chat closes, its info opens or you
         // switch tabs (Marco, 15 Dec 2026); the mini-player above the tab bar shows them meanwhile.
         .onAppear {
@@ -1695,7 +1700,7 @@ struct MessageBubble: View {
                 if let mention = mentions.first(where: { Self.mentionURL($0) == url }) { onMention?(mention) }
                 return .handled
             }
-            guard SharedPostLink.postID(from: url) != nil || SharedPostLink.gathering(from: url) != nil || ShareLinks.target(url) != nil
+            guard GroupInvites.parse(url) != nil || SharedPostLink.postID(from: url) != nil || SharedPostLink.gathering(from: url) != nil || ShareLinks.target(url) != nil
                     || PublicProfileShare.personId(url) != nil else { return .systemAction }
             model.openPostURL(url)
             return .handled

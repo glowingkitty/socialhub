@@ -783,6 +783,8 @@ final class AppModel: DemoStateHolder {
     var communitySheet: CommunitySheet?
     /// "Invite people" for this group chat, over the whole shell.
     var groupInviteSheet: String?
+    /// Bumped to close dialogs that screens keep in their own state (`showGroupChat`).
+    var dismissRequests = 0
     var communityRevision = 0
 
     func clearOwnPostTarget() {

@@ -80,6 +80,22 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
         }
     }
 
+    /// Already a member with the group's settings open: the link just shows the chat.
+    func testMemberOpeningTheLinkFromSettingsSeesTheChat() {
+        let app = launch(section: "chats")
+        openLinkView(app)
+        let code = any(app, "group-link-qr")
+        waitFor(code)
+        guard let url = (code.value as? String).flatMap(URL.init(string:)) else { return XCTFail("the QR code carries the link") }
+        app.open(url)
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: any(app, "group-info"))
+        expectation(for: gone, evaluatedWith: any(app, "group-join-sheet"))
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(app.buttons["group-info-open"].isHittable, "the group chat is visible")
+        snapshot(app, "\(device)-light-group-link-as-member")
+    }
+
     func testMembersDontSeeInviteViaLink() {
         let app = launch(section: "chats", extra: ["-SHOpenURL", link])
         // Join the sample group (signed in: one tap), whose admin is someone else.
