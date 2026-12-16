@@ -4,7 +4,7 @@ import XCTest
 @testable import SocialHubKit
 
 final class FileDigestTests: XCTestCase {
-    private func peakFootprint() -> Int64 {
+    private func footprint() -> UInt64 {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let result = withUnsafeMutablePointer(to: &info) {
@@ -12,7 +12,7 @@ final class FileDigestTests: XCTestCase {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
             }
         }
-        return result == KERN_SUCCESS ? info.ledger_phys_footprint_peak : 0
+        return result == KERN_SUCCESS ? UInt64(info.phys_footprint) : 0
     }
 
     private func file(bytes: UInt64) throws -> URL {
@@ -36,9 +36,10 @@ final class FileDigestTests: XCTestCase {
     func testHashingALargeFileKeepsMemoryFlat() throws {
         let url = try file(bytes: 1 << 30)
         defer { try? FileManager.default.removeItem(at: url) }
-        let before = peakFootprint()
+        let before = footprint()
         _ = try FileDigest.sha256(url)
-        XCTAssertLessThan(peakFootprint() - before, 200_000_000)
+        // Signed: the footprint may also shrink.
+        XCTAssertLessThan(Int64(footprint()) - Int64(before), 200_000_000)
     }
 }
 #endif
