@@ -18,12 +18,12 @@ struct VoiceRecordingAttributes: ActivityAttributes {
 }
 
 struct SendVoiceRecordingIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = LocalizedStringResource("common.send", defaultValue: "Send")
+    static let title: LocalizedStringResource = LocalizedStringResource("common.send", defaultValue: "Send") // i18n-ignore: catalog key
     static let isDiscoverable: Bool = false
     /// Sending from a locked screen needs the person.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: LocalizedStringResource("voice.liveMessage", defaultValue: "Voice message"))
+    @Parameter(title: LocalizedStringResource("voice.liveMessage", defaultValue: "Voice message")) // i18n-ignore: catalog key
     var chatId: String
 
     init() {}
@@ -39,11 +39,11 @@ struct SendVoiceRecordingIntent: LiveActivityIntent {
 }
 
 struct CancelVoiceRecordingIntent: LiveActivityIntent {
-    static let title: LocalizedStringResource = LocalizedStringResource("voice.cancelRecording", defaultValue: "Cancel recording")
+    static let title: LocalizedStringResource = LocalizedStringResource("voice.cancelRecording", defaultValue: "Cancel recording") // i18n-ignore: catalog key
     static let isDiscoverable: Bool = false
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: LocalizedStringResource("voice.liveMessage", defaultValue: "Voice message"))
+    @Parameter(title: LocalizedStringResource("voice.liveMessage", defaultValue: "Voice message")) // i18n-ignore: catalog key
     var chatId: String
 
     init() {}
