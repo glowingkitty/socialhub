@@ -111,7 +111,7 @@
   font: inherit;
   font-size: 0.95rem;
 }
-button.gl-row[data-component].danger-text { color: #a52a2a; }
+button.gl-row[data-component].danger-text { color: #d64541; }
 .gl-confirm[data-component] {
   display: grid;
   gap: 0.5rem;

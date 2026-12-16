@@ -234,7 +234,7 @@ struct GroupInviteLinkView: View {
                 heading(L10n.Groups.manageLink).padding(.bottom, 6)
                 line
                 manageRow("arrow.clockwise", L10n.Groups.resetLink, color: theme.ink, id: "group-link-reset") { confirm = "reset" }
-                manageRow("xmark.circle", L10n.Groups.turnOffLink, color: Color.hex(0xa52a2a), id: "group-link-revoke") { confirm = "revoke" }
+                manageRow("xmark.circle", L10n.Groups.turnOffLink, color: Color.hex(0xd64541), id: "group-link-revoke") { confirm = "revoke" }
             }
         } else {
             confirmation.id("group-link-confirm")
