@@ -13,6 +13,41 @@ final class WideShellControlsUITests: XCTestCase {
         add(screenshot)
     }
 
+    func testReadAloudMenuAndUnreadPill() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHAppearance", "light", "-SHSection", "chats", "-SHTestReadAloudPlayback",
+                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 10))
+        chat.click()
+        let window = app.windows.firstMatch
+        let first = app.descendants(matching: .any)["chat-message-row-m1"]
+        let last = app.descendants(matching: .any)["chat-message-row-m3"]
+        let pill = app.buttons["read-aloud-new"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertEqual(pill.label, "Speak new messages")
+        snapshot(window, "mac-light-chat-speak-new-messages")
+
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 32, dy: 0)).rightClick()
+        let speak = app.buttons["message-action-speak"]
+        XCTAssertTrue(speak.waitForExistence(timeout: 5))
+        snapshot(window, "mac-light-chat-speak-message-menu")
+        speak.click()
+        let stop = app.buttons["voice-mini-stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        snapshot(window, "mac-light-chat-read-aloud-progress")
+        stop.click()
+
+        pill.click()
+        XCTAssertTrue(pill.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(first.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertTrue(last.wait(for: \.isSelected, toEqual: true, timeout: 7))
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 7))
+    }
+
     func testLocalSummarySettingsStartOff() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
