@@ -382,7 +382,7 @@ struct ChatScreen: View {
         }
         .task(id: model.conversation(conversationId)?.messages.count) { await model.summarizeMissingCalls(conversationId) }
         // On-device voice summaries: this chat first; again when messages arrive or the chat changes.
-        .task(id: "\(conversationId)/\(model.conversation(conversationId)?.messages.count ?? 0)") {
+        .task(id: "\(conversationId)/\(model.conversation(conversationId)?.messages.count ?? 0)/\(OnDeviceSummary.model ?? "")") {
             model.queueVoiceSummaries(open: conversationId)
         }
         // Another chat in the same pane, or a notification tap (also for the chat on screen).
@@ -1235,7 +1235,7 @@ struct ChatMessageLog: View {
                 .padding(.horizontal, sidePadding)
                 .padding(.vertical, 16)
                 // AI summaries shared by anyone in the chat show on their message (MessageSummaries.swift).
-                .environment(\.sharedSummaries, MessageSummaries.shared(entries))
+                .environment(\.sharedSummaries, OnDeviceSummary.visible ? MessageSummaries.shared(entries) : [:])
                 .environment(\.summaryChatId, conversation.id)
             }
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the

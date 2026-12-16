@@ -261,7 +261,7 @@ struct CallCardView: View {
             if case .done(let output) = local, !open {
                 Divider().overlay(theme.line).padding(.top, 4)
                 summaryView(output.text, note: MessageSummaries.note(output.model))
-            } else if let summary = card.summary?.callSummary, !open {
+            } else if let summary = card.summary?.callSummary, !open, OnDeviceSummary.visible {
                 Divider().overlay(theme.line).padding(.top, 4)
                 summaryView(summary.text, note: summary.note)
             } else if case .working = local {

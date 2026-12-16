@@ -88,6 +88,13 @@ final class ModelBackgroundDownload: NSObject, URLSessionDownloadDelegate, @unch
         }
     }
 
+    /// Gives up every transfer but `path` (a model the app no longer offers), keeping nothing.
+    func cancelOthers(than path: String) {
+        session.getAllTasks { tasks in
+            for task in tasks where task.taskDescription != path { task.cancel() }
+        }
+    }
+
     private func save(_ resumeData: Data?, _ path: String) {
         guard let resumeData else { return }
         try? FileManager.default.createDirectory(at: resumeFile(path).deletingLastPathComponent(), withIntermediateDirectories: true)

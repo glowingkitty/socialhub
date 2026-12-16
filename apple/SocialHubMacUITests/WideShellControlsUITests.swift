@@ -57,10 +57,8 @@ final class WideShellControlsUITests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         menu.click()
         app.buttons["settings-group-ai"].click()
-        let off = app.buttons["summary-model-off"]
-        XCTAssertTrue(off.waitForExistence(timeout: 5))
-        XCTAssertTrue(off.isSelected)
-        XCTAssertTrue(app.buttons["summary-model-download-qwen3.5-2b"].exists)
+        let toggle = app.descendants(matching: .any)["local-summaries"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         snapshot(app.windows.firstMatch, "mac-light-settings-summary-model")
     }
 

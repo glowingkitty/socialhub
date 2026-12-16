@@ -23,16 +23,12 @@ enum LocalSummaryEngine {
     }
 
     enum Template: String, Codable {
-        case gemma4, qwen35, lfm3
+        case gemma4
 
         func prompt(instruction: String, source: String) -> String {
             switch self {
             case .gemma4:
                 "<|turn>user\n\(instruction)\n\n\(source)<turn|>\n<|turn>model\n"
-            case .qwen35:
-                "<|im_start|>system\n\(instruction)<|im_end|>\n<|im_start|>user\n\(source)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
-            case .lfm3:
-                "<|im_start|>system\n\(instruction)<|im_end|>\n<|im_start|>user\n\(source)<|im_end|>\n<|im_start|>assistant\n<think></think>"
             }
         }
     }

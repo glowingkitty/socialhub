@@ -26,25 +26,20 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         }
     }
 
-    func testSummaryModelChoicesAndDownloadProgress() {
+    func testLocalSummariesSwitchStartsOffAndDownloads() {
         let app = launch(extra: ["-SHTestSummaryDownload"])
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "ai")
-        let off = app.buttons["summary-model-off"]
-        waitFor(off)
-        XCTAssertTrue(off.isSelected)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Qwen3.5 0.8B")).firstMatch.exists)
+        let toggle = app.switches["local-summaries"]
+        waitFor(toggle)
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Gemma 4 E2B")).firstMatch.exists)
         snapshot(app, "\(device)-light-settings-summary-model")
-        let download = app.buttons["summary-model-download-qwen3.5-0.8b"]
-        download.tap()
-        let confirm = app.buttons["confirm-ok"]
-        waitFor(confirm)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "580 MB")).firstMatch.exists)
-        confirm.tap()
-        let cancel = app.buttons["summary-model-cancel-qwen3.5-0.8b"]
+        toggle.switches.firstMatch.tap()
+        let cancel = app.buttons["summary-model-cancel-gemma-4-e2b"]
         waitFor(cancel)
         cancel.tap()
-        waitFor(download)
+        XCTAssertEqual(toggle.value as? String, "0")
     }
 
     func testStrangerPhotoProtectionIsOnByDefault() {

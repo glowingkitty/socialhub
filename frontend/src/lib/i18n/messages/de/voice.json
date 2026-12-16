@@ -103,5 +103,9 @@
   "miniNext": "Nächste Nachricht",
   "liveMessage": "Sprachnachricht",
   "liveRecording": "Aufnahme läuft",
-  "livePaused": "Pausiert"
+  "livePaused": "Pausiert",
+  "summaryOfferTitle": "Lokale KI-Zusammenfassungen einschalten?",
+  "summaryOfferDetail": "Etwa {size} · lädt in wenigen Minuten über WLAN",
+  "summaryOfferOn": "Einschalten",
+  "summaryOfferLater": "Nicht jetzt"
 }

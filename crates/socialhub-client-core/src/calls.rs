@@ -69,6 +69,8 @@ pub const SUMMARY_MODELS: &[&str] = &[
     "offline",
     "browser",
     "gemma-4-e2b",
+    "afm-core-advanced",
+    // No longer offered (16 Dec 2026); summaries already made with them stay readable.
     "qwen3.5-2b",
     "qwen3.5-0.8b",
 ];

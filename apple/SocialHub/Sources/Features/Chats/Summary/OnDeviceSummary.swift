@@ -27,7 +27,22 @@ enum OnDeviceSummary {
         if ProcessInfo.processInfo.arguments.contains("-SHTestNoMessageSummary") { return nil }
         if testing { return "gemma-4-e2b" }
         #endif
-        return SummaryModelStore.shared.selection?.candidate.id
+        let store = SummaryModelStore.shared
+        guard store.isOn else { return nil }
+        if store.engine == .apple { return AppleAdvancedModel.available ? LocalSummaries.appleModel : nil }
+        return store.selection?.candidate.id
+    }
+
+    /// False on devices that never show summaries, not even ones made elsewhere.
+    static var visible: Bool {
+        #if DEBUG
+        if testing { return true }
+        #endif
+        #if targetEnvironment(simulator)
+        return true
+        #else
+        return SummaryModelStore.shared.engine != .none
+        #endif
     }
 
     #if DEBUG
@@ -58,6 +73,13 @@ enum OnDeviceSummary {
         }
         #endif
         do {
+            if id == LocalSummaries.appleModel {
+                guard VoiceSummary.isEligible(text: text) else { throw VoiceSummary.Failure.short }
+                progress(.generating(nil))
+                let summary = try await AppleAdvancedModel.summarize(text, kind: kind)
+                try Task.checkCancellation()
+                return Output(text: summary, model: id)
+            }
             guard let selection = SummaryModelStore.shared.selection, selection.candidate.id == id else {
                 throw VoiceSummary.Failure.unavailable
             }

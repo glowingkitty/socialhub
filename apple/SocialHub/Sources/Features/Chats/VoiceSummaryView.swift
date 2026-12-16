@@ -26,6 +26,7 @@ struct VoiceSummaryView<FullText: View>: View {
     var automatic = false
     var followingPlayback = false
     var sentAt: Date? = nil
+    var received = false
     @ViewBuilder let fullText: () -> FullText
 
     @State private var fullPreference: Bool?
@@ -57,6 +58,9 @@ struct VoiceSummaryView<FullText: View>: View {
             }
             if case .failed(let reason) = state {
                 SummaryFailureNote(reason: reason)
+            }
+            if summary == nil, SummaryModelStore.shared.offers(key, received: received, text: text) {
+                SummaryOfferCard().onAppear { SummaryModelStore.shared.offered(key) }
             }
             if summary != nil {
                 Button {
@@ -100,6 +104,39 @@ struct VoiceSummaryView<FullText: View>: View {
 }
 
 /// The sparkle heading, the paragraph and who made it.
+/// "Turn on local AI summaries?" (Marco, 16 Dec 2026): asked once; "Not now" hides it for good.
+struct SummaryOfferCard: View {
+    @Environment(\.theme) private var theme
+    private var store: SummaryModelStore { .shared }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L10n.Voice.summaryOfferTitle).font(.lexend(13, .bold))
+            Text(L10n.Voice.summaryOfferDetail(size: store.gemma?.size ?? ""))
+                .font(.lexend(12)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 18) {
+                button(L10n.Voice.summaryOfferOn, "summary-offer-on") { store.turn(true) }
+                button(L10n.Voice.summaryOfferLater, "summary-offer-later") { store.turn(false) }
+            }
+        }
+        .foregroundStyle(theme.ink)
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 12).fill(theme.surfaceStrong))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("summary-offer")
+    }
+
+    private func button(_ label: String, _ id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).font(.lexend(13, .semibold)).foregroundStyle(theme.accent)
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier(id)
+    }
+}
+
 struct SummaryParagraph: View {
     @Environment(\.theme) private var theme
     var title = L10n.Voice.summaryTitle

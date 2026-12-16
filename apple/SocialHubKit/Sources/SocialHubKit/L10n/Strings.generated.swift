@@ -10085,6 +10085,14 @@ extension L10n {
         public static func limitedMedia(size: String) -> String { L10n.format("settings.limitedMedia", "Limited to %1$@ by the free space on this device.", [L10n.Arg.string(size)]) }
         /// Link a device
         public static var linkDevice: String { L10n.string("settings.linkDevice", "Link a device") }
+        /// Local AI summaries
+        public static var localSummaries: String { L10n.string("settings.localSummaries", "Local AI summaries") }
+        /// Built into this device by Apple Intelligence. Nothing to download.
+        public static var localSummariesApple: String { L10n.string("settings.localSummariesApple", "Built into this device by Apple Intelligence. Nothing to download.") }
+        /// Apple’s model is still getting ready on this device.
+        public static var localSummariesNotReady: String { L10n.string("settings.localSummariesNotReady", "Apple’s model is still getting ready on this device.") }
+        /// Uses {size} on this device
+        public static func localSummariesUses(size: String) -> String { L10n.format("settings.localSummariesUses", "Uses %1$@ on this device", [L10n.Arg.string(size)]) }
         /// {count, plural, one {After # hour} other {After # hours}}
         public static func lockAfterHours(count: Int) -> String { L10n.plural("settings.lockAfterHours", count: count, english: L10n.Forms(one: "After %1$lld hour", other: "After %1$lld hours"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {After # minute} other {After # minutes}}
@@ -10445,30 +10453,14 @@ extension L10n {
         public static var storageWebNote: String { L10n.string("settings.storageWebNote", "Photo previews are kept here, encrypted, so chats open at once. Full-size photos, videos, voice messages and files aren’t kept: they load when you open them.") }
         /// Storage in this browser
         public static var storageWebTitle: String { L10n.string("settings.storageWebTitle", "Storage in this browser") }
-        /// Mid-sized multilingual model.
-        public static var summaryBalanced: String { L10n.string("settings.summaryBalanced", "Mid-sized multilingual model.") }
         /// Browser model
         public static var summaryBrowser: String { L10n.string("settings.summaryBrowser", "Browser model") }
         /// The app closed while checking this download. Close other apps and try again.
         public static var summaryCheckStopped: String { L10n.string("settings.summaryCheckStopped", "The app closed while checking this download. Close other apps and try again.") }
-        /// Small download for a first comparison.
-        public static var summaryCompact: String { L10n.string("settings.summaryCompact", "Small download for a first comparison.") }
         /// Download
         public static var summaryDownload: String { L10n.string("settings.summaryDownload", "Download") }
-        /// Download {model} ({size}) over Wi-Fi or Ethernet. Summaries are generated on this device.
-        public static func summaryDownloadConfirm(model: String, size: String) -> String { L10n.format("settings.summaryDownloadConfirm", "Download %1$@ (%2$@) over Wi-Fi or Ethernet. Summaries are generated on this device.", [L10n.Arg.string(model), L10n.Arg.string(size)]) }
-        /// Download summary model
-        public static var summaryDownloadTitle: String { L10n.string("settings.summaryDownloadTitle", "Download summary model") }
-        /// Larger multilingual model. Uses more memory.
-        public static var summaryLarge: String { L10n.string("settings.summaryLarge", "Larger multilingual model. Uses more memory.") }
-        /// Summary model
-        public static var summaryModel: String { L10n.string("settings.summaryModel", "Summary model") }
         /// The model file could not be updated.
         public static var summaryTransferFailed: String { L10n.string("settings.summaryTransferFailed", "The model file could not be updated.") }
-        /// Local models are unavailable on this device.
-        public static var summaryUnavailable: String { L10n.string("settings.summaryUnavailable", "Local models are unavailable on this device.") }
-        /// Use
-        public static var summaryUse: String { L10n.string("settings.summaryUse", "Use") }
         /// Waiting for Wi-Fi
         public static var summaryWaiting: String { L10n.string("settings.summaryWaiting", "Waiting for Wi-Fi") }
         /// Downloads use Wi-Fi or Ethernet. Summaries are generated on this device.
@@ -11793,6 +11785,14 @@ extension L10n {
         public static var summaryMemory: String { L10n.string("voice.summaryMemory", "There is not enough memory to run this model. Try a smaller model.") }
         /// The downloaded model is missing or incomplete. Download it again in AI settings.
         public static var summaryModelMissing: String { L10n.string("voice.summaryModelMissing", "The downloaded model is missing or incomplete. Download it again in AI settings.") }
+        /// About {size} · downloads over Wi-Fi in a few minutes
+        public static func summaryOfferDetail(size: String) -> String { L10n.format("voice.summaryOfferDetail", "About %1$@ · downloads over Wi-Fi in a few minutes", [L10n.Arg.string(size)]) }
+        /// Not now
+        public static var summaryOfferLater: String { L10n.string("voice.summaryOfferLater", "Not now") }
+        /// Turn on
+        public static var summaryOfferOn: String { L10n.string("voice.summaryOfferOn", "Turn on") }
+        /// Turn on local AI summaries?
+        public static var summaryOfferTitle: String { L10n.string("voice.summaryOfferTitle", "Turn on local AI summaries?") }
         /// The model stopped before it finished the summary. Try again or choose another model.
         public static var summaryOutputLimit: String { L10n.string("voice.summaryOutputLimit", "The model stopped before it finished the summary. Try again or choose another model.") }
         /// Processed on device with {model}

@@ -103,5 +103,9 @@
   "miniNext": "Next message",
   "liveMessage": "Voice message",
   "liveRecording": "Recording",
-  "livePaused": "Paused"
+  "livePaused": "Paused",
+  "summaryOfferTitle": "Turn on local AI summaries?",
+  "summaryOfferDetail": "About {size} · downloads over Wi-Fi in a few minutes",
+  "summaryOfferOn": "Turn on",
+  "summaryOfferLater": "Not now"
 }

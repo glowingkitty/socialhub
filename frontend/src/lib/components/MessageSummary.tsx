@@ -57,7 +57,7 @@ export function SummaryErrorNote({ reason }: { reason: SummaryFailure }) {
 }
 
 const MODEL_NAMES: Partial<Record<SummaryModel, string>> = {
-  "gemma-4-e2b": "Gemma 4 E2B", "qwen3.5-2b": "Qwen3.5 2B", "qwen3.5-0.8b": "Qwen3.5 0.8B",
+  "gemma-4-e2b": "Gemma 4 E2B", "afm-core-advanced": "Apple Intelligence", "qwen3.5-2b": "Qwen3.5 2B", "qwen3.5-0.8b": "Qwen3.5 0.8B",
 };
 
 export function summaryNote(model: SummaryModel) {

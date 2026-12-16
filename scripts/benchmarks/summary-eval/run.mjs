@@ -6,9 +6,6 @@ import { readFileSync, writeFileSync, mkdirSync, statSync, rmSync, readdirSync }
 
 const HF = 'https://huggingface.co/';
 const MODELS = {
-  'qwen3.5-0.8b': ['qwen35', 'bartowski/Qwen_Qwen3.5-0.8B-GGUF/resolve/main/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf'],
-  'qwen3.5-2b': ['qwen35', 'bartowski/Qwen_Qwen3.5-2B-GGUF/resolve/main/Qwen_Qwen3.5-2B-Q4_K_M.gguf'],
-  'qwen3.5-4b': ['qwen35', 'bartowski/Qwen_Qwen3.5-4B-GGUF/resolve/main/Qwen_Qwen3.5-4B-Q4_K_M.gguf'],
   'gemma-4-e2b': ['gemma4', 'google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf'],
   'gemma-4-e2b-mobile': ['gemma4', 'unsloth/gemma-4-E2B-it-qat-mobile-GGUF/resolve/main/gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf'],
 };

@@ -316,17 +316,9 @@
   "backupCodesSave": "Speichere deine Ersatzcodes",
   "backupCodesShownOnce": "Diese Codes werden nur einmal angezeigt. Kopiere sie vor dem Schließen an einen sicheren Ort.",
   "groupAi": "KI",
-  "summaryModel": "Zusammenfassungsmodell",
   "summaryBrowser": "Browsermodell",
   "summaryWifi": "Downloads laufen über WLAN oder Ethernet. Zusammenfassungen werden auf diesem Gerät erstellt.",
-  "summaryUnavailable": "Lokale Modelle sind auf diesem Gerät nicht verfügbar.",
-  "summaryCompact": "Kleiner Download für einen ersten Vergleich.",
-  "summaryBalanced": "Mittelgroßes mehrsprachiges Modell.",
-  "summaryLarge": "Größeres mehrsprachiges Modell mit höherem Speicherbedarf.",
-  "summaryDownloadTitle": "Zusammenfassungsmodell herunterladen",
-  "summaryDownloadConfirm": "Lade {model} ({size}) über WLAN oder Ethernet herunter. Zusammenfassungen werden auf diesem Gerät erstellt.",
   "summaryDownload": "Herunterladen",
-  "summaryUse": "Verwenden",
   "summaryWaiting": "Warten auf WLAN",
   "summaryTransferFailed": "Die Modelldatei konnte nicht aktualisiert werden.",
   "downloadRunning": "Wird geladen",
@@ -335,5 +327,9 @@
   "downloadDone": "Geladen",
   "downloadFailed": "Download fehlgeschlagen",
   "downloadSizes": "{done} von {total}",
-  "summaryCheckStopped": "Die App wurde beim Prüfen des Downloads geschlossen. Schließ andere Apps und versuch es noch mal."
+  "summaryCheckStopped": "Die App wurde beim Prüfen des Downloads geschlossen. Schließ andere Apps und versuch es noch mal.",
+  "localSummaries": "Lokale KI-Zusammenfassungen",
+  "localSummariesApple": "Durch Apple Intelligence in dieses Gerät eingebaut. Nichts zu laden.",
+  "localSummariesNotReady": "Apples Modell wird auf diesem Gerät noch vorbereitet.",
+  "localSummariesUses": "Belegt {size} auf diesem Gerät"
 }

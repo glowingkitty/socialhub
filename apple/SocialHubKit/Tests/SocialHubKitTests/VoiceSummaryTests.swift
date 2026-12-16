@@ -57,7 +57,7 @@ final class VoiceSummaryTests: XCTestCase {
     }
 
     func testTheFooterNamesTheModelThatMadeTheSummary() {
-        XCTAssertEqual(MessageSummaries.note("qwen3.5-2b"), "Processed on device with Qwen3.5 2B")
+        XCTAssertEqual(MessageSummaries.note("gemma-4-e2b"), "Processed on device with Gemma 4 E2B")
         XCTAssertEqual(MessageSummaries.note("browser"), "Processed on device with the browser’s built-in model")
     }
 

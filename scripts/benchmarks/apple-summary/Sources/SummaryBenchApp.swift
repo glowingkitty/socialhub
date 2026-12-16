@@ -74,7 +74,7 @@ private struct BenchmarkJob: Sendable {
 
     init?(arguments: [String]) {
         guard let index = arguments.firstIndex(of: "--fixture"), arguments.count > index + 3,
-              ["gemma", "qwen08", "qwen2", "lfm3"].contains(arguments[index + 1]),
+              ["gemma"].contains(arguments[index + 1]),
               ["en-short", "de-short", "en-long", "de-long", "en-call", "de-call"].contains(arguments[index + 2]),
               let id = UUID(uuidString: arguments[index + 3]) else { return nil }
         candidate = arguments[index + 1]

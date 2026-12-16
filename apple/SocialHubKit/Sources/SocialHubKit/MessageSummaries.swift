@@ -35,8 +35,9 @@ public struct MessageSummaryRecord: Codable, Hashable, Sendable {
 
 public enum MessageSummaries {
     public static let maxCharacters = 1_200
-    public static let downloadableModels: Set<String> = ["gemma-4-e2b", "qwen3.5-2b", "qwen3.5-0.8b"]
-    public static let models: Set<String> = downloadableModels.union(["apple", "offline", "browser"])
+    public static let downloadableModels: Set<String> = [LocalSummaries.gemmaModel]
+    public static let models: Set<String> = downloadableModels.union([LocalSummaries.appleModel, "apple", "offline", "browser",
+                                                                        "qwen3.5-2b", "qwen3.5-0.8b"]) // no longer offered, still readable
 
     /// `text`, `voice-N` or `pdf-N` (N: one or two digits), like the core's `summary_part_ok`.
     public static func partOK(_ part: String) -> Bool {
@@ -52,6 +53,7 @@ public enum MessageSummaries {
     public static func note(_ model: String) -> String {
         switch model {
         case "gemma-4-e2b": L10n.Voice.summaryProcessed(model: "Gemma 4 E2B") // i18n-ignore: model name
+        case "afm-core-advanced": L10n.Voice.summaryProcessed(model: "Apple Intelligence") // i18n-ignore: model name
         case "qwen3.5-2b": L10n.Voice.summaryProcessed(model: "Qwen3.5 2B") // i18n-ignore: model name
         case "qwen3.5-0.8b": L10n.Voice.summaryProcessed(model: "Qwen3.5 0.8B") // i18n-ignore: model name
         case "browser": L10n.Calls.summaryNoteBrowser

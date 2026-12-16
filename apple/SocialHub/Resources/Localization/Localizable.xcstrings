@@ -88661,6 +88661,74 @@
         }
       }
     },
+    "settings.localSummaries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local AI summaries"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale KI-Zusammenfassungen"
+          }
+        }
+      }
+    },
+    "settings.localSummariesApple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built into this device by Apple Intelligence. Nothing to download."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durch Apple Intelligence in dieses Gerät eingebaut. Nichts zu laden."
+          }
+        }
+      }
+    },
+    "settings.localSummariesNotReady": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple’s model is still getting ready on this device."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apples Modell wird auf diesem Gerät noch vorbereitet."
+          }
+        }
+      }
+    },
+    "settings.localSummariesUses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses %1$@ on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belegt %1$@ auf diesem Gerät"
+          }
+        }
+      }
+    },
     "settings.lockAfterHours": {
       "extractionState": "manual",
       "localizations": {
@@ -91892,23 +91960,6 @@
         }
       }
     },
-    "settings.summaryBalanced": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mid-sized multilingual model."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mittelgroßes mehrsprachiges Modell."
-          }
-        }
-      }
-    },
     "settings.summaryBrowser": {
       "extractionState": "manual",
       "localizations": {
@@ -91943,23 +91994,6 @@
         }
       }
     },
-    "settings.summaryCompact": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Small download for a first comparison."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleiner Download für einen ersten Vergleich."
-          }
-        }
-      }
-    },
     "settings.summaryDownload": {
       "extractionState": "manual",
       "localizations": {
@@ -91977,74 +92011,6 @@
         }
       }
     },
-    "settings.summaryDownloadConfirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download %1$@ (%2$@) over Wi-Fi or Ethernet. Summaries are generated on this device."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lade %1$@ (%2$@) über WLAN oder Ethernet herunter. Zusammenfassungen werden auf diesem Gerät erstellt."
-          }
-        }
-      }
-    },
-    "settings.summaryDownloadTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download summary model"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zusammenfassungsmodell herunterladen"
-          }
-        }
-      }
-    },
-    "settings.summaryLarge": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Larger multilingual model. Uses more memory."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größeres mehrsprachiges Modell mit höherem Speicherbedarf."
-          }
-        }
-      }
-    },
-    "settings.summaryModel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Summary model"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zusammenfassungsmodell"
-          }
-        }
-      }
-    },
     "settings.summaryTransferFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -92058,40 +92024,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Modelldatei konnte nicht aktualisiert werden."
-          }
-        }
-      }
-    },
-    "settings.summaryUnavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local models are unavailable on this device."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lokale Modelle sind auf diesem Gerät nicht verfügbar."
-          }
-        }
-      }
-    },
-    "settings.summaryUse": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verwenden"
           }
         }
       }
@@ -103637,6 +103569,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die heruntergeladene Modelldatei fehlt oder ist unvollständig. Lade sie in den KI-Einstellungen erneut herunter."
+          }
+        }
+      }
+    },
+    "voice.summaryOfferDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %1$@ · downloads over Wi-Fi in a few minutes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwa %1$@ · lädt in wenigen Minuten über WLAN"
+          }
+        }
+      }
+    },
+    "voice.summaryOfferLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        }
+      }
+    },
+    "voice.summaryOfferOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einschalten"
+          }
+        }
+      }
+    },
+    "voice.summaryOfferTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on local AI summaries?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale KI-Zusammenfassungen einschalten?"
           }
         }
       }

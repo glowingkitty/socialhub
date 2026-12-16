@@ -19,7 +19,7 @@ const ITEMS: [SettingsGroup, string, string][] = [
   ['Appearance', 'combobox', 'Color palette'],
   ['Appearance', 'button', 'Use Lagoon palette'],
   ['Appearance', 'combobox', 'People card style'],
-  ['AI', 'combobox', 'Summary model'],
+  ['AI', 'switch', 'Local AI summaries'],
   ['Storage & data', 'heading', 'Auto-download'],
   ['Storage & data', 'switch', 'Videos on mobile data'],
   ['Storage & data', 'heading', 'Storage in this browser'],

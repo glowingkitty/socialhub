@@ -5206,3 +5206,8 @@ is marked rough on Apple as well. Coverage is in `GuestSocialUITests`, `Security
   never starts by itself again, a new model context per generation. Apple also queues the voice
   messages that are not on screen; the web queues the ones its open chats have shown (difference:
   the web list mounts the chat's messages, Apple's loads rows lazily).
+- Local summary models (Marco, 16 Dec 2026; kit `LocalSummaries.swift`): AFM 3 Core Advanced where the
+  framework reports it (on by default; built only with the OS 27 SDK), else Gemma 4 E2B on devices with
+  8 GB or more (opt-in card or Settings switch), else no summaries at all. Qwen files are deleted at
+  launch. Web difference: the web has only the browser's built-in model, so there is no card, download
+  or storage row.

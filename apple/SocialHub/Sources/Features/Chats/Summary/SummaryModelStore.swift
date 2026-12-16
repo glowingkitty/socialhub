@@ -34,8 +34,11 @@ final class SummaryModelStore {
 
     static let shared = SummaryModelStore()
     let candidates: [Candidate]
-    let supported: Bool
-    private(set) var selected: String?
+    let engine: LocalSummaries.Engine
+    /// Nil until the person switched summaries on or off (or answered the card).
+    private(set) var choice: Bool?
+    /// The one message that shows the "Turn on" card.
+    private(set) var offeredAt: String?
     private(set) var installed: Set<String> = []
     private(set) var progress: [String: Progress] = [:]
     private(set) var failed: Set<String> = []
@@ -54,19 +57,24 @@ final class SummaryModelStore {
         get { UserDefaults.standard.string(forKey: pendingKey) }
         set { UserDefaults.standard.set(newValue, forKey: pendingKey) }
     }
-    private let preference = "chatSummaryModel"
+    private let preference = "localSummariesEnabled"
+
+    var supported: Bool { engine == .gemma }
+    var isOn: Bool { LocalSummaries.isOn(choice, engine: engine) }
+    var gemma: Candidate? { candidates.first { $0.id == LocalSummaries.gemmaModel } }
 
     private init() {
+        let memory = ProcessInfo.processInfo.physicalMemory
         #if targetEnvironment(simulator)
-        let supportsModel = false
+        let gpu = false
         #else
-        let supportsModel = MTLCreateSystemDefaultDevice() != nil && ProcessInfo.processInfo.physicalMemory >= 5_000_000_000
+        let gpu = MTLCreateSystemDefaultDevice() != nil
         #endif
+        var found = LocalSummaries.engine(coreAdvanced: AppleAdvancedModel.hasTier, memory: memory, gpu: gpu)
         #if DEBUG
-        supported = supportsModel || ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload")
-        #else
-        supported = supportsModel
+        if ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload") { found = .gemma }
         #endif
+        engine = found
         if let url = Bundle.main.url(forResource: "SummaryModels", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let catalog = try? JSONDecoder().decode([Candidate].self, from: data) {
@@ -74,10 +82,18 @@ final class SummaryModelStore {
         } else {
             candidates = []
         }
+        removeRetiredFiles()
         installed = Set(candidates.filter { OfflineModelAsset.fileSize(destination($0)) == $0.asset.sizeBytes }.map(\.id))
-        if let saved = UserDefaults.standard.string(forKey: preference), installed.contains(saved) {
-            selected = saved
+        choice = UserDefaults.standard.object(forKey: preference) as? Bool
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-SHTestSummaryDownload") { choice = nil }
+        #endif
+        // The model picker of earlier builds: who had Gemma selected keeps summaries on.
+        if let old = UserDefaults.standard.string(forKey: "chatSummaryModel") {
+            if old == LocalSummaries.gemmaModel { setChoice(true) }
+            UserDefaults.standard.removeObject(forKey: "chatSummaryModel")
         }
+        if let id = pending, id != LocalSummaries.gemmaModel || !supported { pending = nil }
         // A check that never came back took the app with it: don't run it again on every launch.
         if let id = UserDefaults.standard.string(forKey: checkingKey) {
             UserDefaults.standard.removeObject(forKey: checkingKey)
@@ -92,14 +108,43 @@ final class SummaryModelStore {
     }
 
     var selection: Selection? {
-        guard supported, let candidate = candidates.first(where: { $0.id == selected }), installed.contains(candidate.id) else { return nil }
+        guard supported, isOn, let candidate = gemma, installed.contains(candidate.id) else { return nil }
         return Selection(candidate: candidate, url: destination(candidate))
     }
 
-    func select(_ id: String?) {
-        guard id == nil || (supported && installed.contains(id ?? "")) else { return }
-        selected = id
-        UserDefaults.standard.set(id, forKey: preference)
+    /// The switch in Settings and the card's two answers. Turning on fetches Gemma where it is needed.
+    func turn(_ on: Bool) {
+        setChoice(on)
+        guard supported, let candidate = gemma else { return }
+        if on { download(candidate, confirmed: true) }
+        else if progress[candidate.id] != nil { cancel(candidate) }
+    }
+
+    /// True for the one message that shows the card.
+    func offers(_ key: String, received: Bool, text: String) -> Bool {
+        guard let candidate = gemma, progress.isEmpty, offeredAt == nil || offeredAt == key else { return false }
+        return LocalSummaries.offers(engine: engine, choice: choice, installed: installed.contains(candidate.id),
+                                     received: received, text: text)
+    }
+
+    func offered(_ key: String) { if offeredAt == nil { offeredAt = key } }
+
+    private func setChoice(_ on: Bool) {
+        choice = on
+        UserDefaults.standard.set(on, forKey: preference)
+    }
+
+    /// Frees the space of models the app no longer offers (the Qwen ones), and of Gemma on a device
+    /// that does not use it.
+    private func removeRetiredFiles() {
+        // Kept too while Apple's model is still getting ready.
+        let wanted = engine == .gemma || (engine == .apple && !AppleAdvancedModel.available)
+        let keep = wanted ? gemma?.asset.path ?? "" : ""
+        downloads.cancelOthers(than: keep)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where keep.isEmpty || !file.lastPathComponent.hasPrefix(keep) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     func hasConsent(_ candidate: Candidate) -> Bool {
@@ -166,7 +211,7 @@ final class SummaryModelStore {
         if !FileManager.default.fileExists(atPath: file.path) {
             installed.remove(id)
             UserDefaults.standard.removeObject(forKey: consentKey(candidate))
-            if selected == id { select(nil) }
+            setChoice(false)
         }
     }
 
