@@ -758,6 +758,16 @@ async fn chats(
     // Since when others' messages wait for this account's reply (reply reminders, unanswered
     // highlight); null when the account wrote last. Metadata the server already has.
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
+    // When one of this account's devices last wrote its sealed receipt: the others then read
+    // the chat again and pick up how far it was read.
+    let own_receipts: BTreeMap<String, DateTime<Utc>> = sqlx::query_as::<_, (String, DateTime<Utc>)>(
+        "SELECT conversation_id, max(updated_at) FROM chat_receipts WHERE account_id=$1 GROUP BY conversation_id",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
     // 1:1 chats started through a profile link (docs/specs/profile-links.md): "received" when
     // the other member opened this account's link, "sent" when this account opened theirs.
     let linked: BTreeMap<String, String> = sqlx::query_as::<_, (String, String)>(
@@ -882,6 +892,7 @@ async fn chats(
             v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
             v["last_activity_at"] = json!(activity.get(&c.id).map(|t| t.to_rfc3339()));
             v["muted_until"] = mutes.get(&c.id).cloned().unwrap_or(Value::Null);
+            v["own_receipt_at"] = json!(own_receipts.get(&c.id).map(|t| t.to_rfc3339()));
             if let Some(through) = deleted.get(&c.id) {
                 v["deleted_through"] = json!(through);
             }

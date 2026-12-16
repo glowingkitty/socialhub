@@ -156,6 +156,10 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// The server sequence the shown last message belongs to, and whether that message is still
     /// loading (the row shows a placeholder line, not "Say hello"; docs/specs/chat-list.md).
     public var listSequence: Int? = nil
+    /// How far this account has read the chat, on any of its devices (ChatReceipts.swift).
+    public var readThrough: Int? = nil
+    /// When one of the account's devices last wrote its receipt, as the chat list reports it.
+    public var ownReceiptAt: String? = nil
     public var previewPending: Bool? = nil
     /// `messages` is only the last message from this device's chat list cache (not read yet):
     /// reading the chat replaces it, and it never counts as new (unread) messages.
@@ -1313,8 +1317,12 @@ public final class LiveSession {
                 }
             }
             // A newer message than the preview shows (or none loaded yet): read below.
+            // Another of the account's devices read it: sync it to pick the position up.
             let sequence = row["sequence"].int ?? 0
-            if sequence != chats[index].listSequence {
+            let receiptAt = row["own_receipt_at"].text
+            let readElsewhere = receiptAt != chats[index].ownReceiptAt
+            if readElsewhere { chats[index].ownReceiptAt = receiptAt }
+            if sequence != chats[index].listSequence || (readElsewhere && sequence > 0) {
                 let pending: Bool? = chats[index].messages.isEmpty && sequence > 0 && !loadedChats.contains(id) ? true : nil
                 if chats[index].previewPending != pending { chats[index].previewPending = pending }
                 stale.append((id, sequence))

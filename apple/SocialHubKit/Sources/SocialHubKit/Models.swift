@@ -630,6 +630,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// says since when the chat waits for your reply (`serverWaiting` true; `waitingSince` nil
     /// when you wrote last). Demo chats keep the time they were first seen waiting in
     /// `waitingStamp`. `replyRemindedFor` is the wait this device already reminded about.
+    /// How far the account has read on any device (server sequence).
+    public var readThrough: Int? = nil
     public var waitingSince: String?
     public var serverWaiting: Bool?
     public var waitingStamp: String?

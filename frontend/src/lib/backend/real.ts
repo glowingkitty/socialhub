@@ -1146,7 +1146,7 @@ const chatUploadsFor = (chat: string) => {
   if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, () => session.phase === "signed_in", chat)));
   return uploads;
 };
-type ChatRow = { id: string; sequence?: number; last_activity_at?: string | null; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; muted_until?: string | null; info?: ChatRecord };
+type ChatRow = { id: string; sequence?: number; last_activity_at?: string | null; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; muted_until?: string | null; own_receipt_at?: string | null; info?: ChatRecord };
 let chatRefresh: Promise<ChatRow[]> | undefined;
 const loadedChats = new Set<string>();
 const lastChatMaintenance = new Map<string, number>();
@@ -1275,9 +1275,12 @@ function refreshChats(): Promise<ChatRow[]> {
     if (connectionsChanged) await refreshConnections().catch(() => {});
     // A newer message than the preview shows (or none loaded yet): marked, and read below.
     const stale: [string, number][] = [];
-    for (const { id, sequence = 0 } of chats) {
+    for (const { id, sequence = 0, own_receipt_at } of chats) {
       const chat = demo.conversations.find((entry) => entry.id === id);
-      if (!chat || sequence === (chat.listSequence ?? -1)) continue;
+      // Another of the account's devices read it: sync it to pick the position up.
+      const readElsewhere = !!chat && sequence > 0 && (own_receipt_at ?? undefined) !== chat.ownReceiptAt;
+      if (chat && readElsewhere) chat.ownReceiptAt = own_receipt_at ?? undefined;
+      if (!chat || (sequence === (chat.listSequence ?? -1) && !readElsewhere)) continue;
       const pending = !chat.messages.length && sequence > 0 && !loadedChats.has(id);
       if (!!chat.previewPending !== pending) chat.previewPending = pending || undefined;
       stale.push([id, sequence]);
@@ -1644,6 +1647,9 @@ async function readReceipts(chat: Conversation) {
   const wire = await core<WireReceipts>("chat_receipts", { id: chat.id });
   if (wire.device_read_through !== undefined && (chat.deviceReadThrough ?? -1) < wire.device_read_through) {
     chat.deviceReadThrough = wire.device_read_through;
+    // Read on another device: only what came after that position stays unread.
+    chat.unread = Math.min(chat.unread, chat.messages.filter((message) =>
+      message.authorId !== "me" && (message.sequence ?? 0) > wire.device_read_through!).length);
   }
   if (!wire.known || !wire.setting) return;
   const setting = wire.setting.scope === "group"

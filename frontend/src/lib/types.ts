@@ -245,6 +245,8 @@ export interface Conversation {
   /** Live chats: delivered and read receipts. */
   receipts?: ChatReceipts;
   deviceReadThrough?: number;
+  /** When one of this account's devices last wrote its receipt (chat list). */
+  ownReceiptAt?: string;
   /** Group chats only. */
   group?: GroupMeta;
   /** Private group channel linked to a community listing. */

@@ -561,6 +561,13 @@ final class AppModel: DemoStateHolder {
             notify(notice)
         }
         var next = state
+        let unreadBefore = Set(state.conversations.filter { $0.unread > 0 }.map(\.id))
+        defer {
+            // Read on another device: take the chat's delivered notifications away too.
+            for chat in state.conversations where chat.unread == 0 && unreadBefore.contains(chat.id) {
+                NotificationSync.shared.read(chat.id)
+            }
+        }
         LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId,
                          reminders: live.isSignedIn ? live.reminders.mapValues(\.at) : nil, to: &next)
         let me = state.me.id

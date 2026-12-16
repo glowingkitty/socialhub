@@ -88,8 +88,13 @@ extension LiveSession {
             }
             _ = try? await call("chat_mark_read", ["id": .string(id), "through": .number(Double(through))])
         }
-        guard let wire = try? await call("chat_receipts", ["id": .string(id)]),
-              let receipts = ChatReceipts(wire: wire, personId: { "\(LiveMirror.personPrefix)\($0)" }), // i18n-ignore: id
+        guard let wire = try? await call("chat_receipts", ["id": .string(id)]) else { return }
+        if let read = wire["device_read_through"].int, read > 0,
+           let at = chats.firstIndex(where: { $0.id == id }), read > (chats[at].readThrough ?? 0) {
+            chats[at].readThrough = read
+            onChange?()
+        }
+        guard let receipts = ChatReceipts(wire: wire, personId: { "\(LiveMirror.personPrefix)\($0)" }), // i18n-ignore: id
               let at = chats.firstIndex(where: { $0.id == id }), chats[at].receipts != receipts else { return }
         chats[at].receipts = receipts
         onChange?()

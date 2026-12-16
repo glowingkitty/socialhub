@@ -77,9 +77,42 @@ impl<T: Transport> Client<T> {
         if info["kind"] == "group" {
             let _ = self.current_record(chat, info);
         }
+        self.merge_own_reads(chat);
         let _ = self.publish_receipt(chat);
         // Last seen (last_seen.rs): what the other person shows, after this device's record.
         self.note_last_seen(chat, info);
+    }
+
+    fn own_read_context(&self, chat: &str) -> Value {
+        purpose(
+            "own-read",
+            json!({"account_id":self.account["id"],"conversation_id":chat}),
+        )
+    }
+
+    /// Reading on any of the account's devices reads it here (docs/specs/chat-receipts.md
+    /// "Read on your devices"). The furthest position wins; it never moves back.
+    fn merge_own_reads(&mut self, chat: &str) {
+        let me = self.account["id"].clone();
+        let context = self.own_read_context(chat);
+        let mut through = self.state["receipts_read"][chat].clone();
+        for body in self.opened_receipts(chat) {
+            if body["account_id"] != me || body["device_id"] == self.device_id.as_str() {
+                continue;
+            }
+            let opened = crypto(
+                json!({"key":self.master,"envelope":body["own_read"],"context":context}),
+                "open",
+            )
+            .and_then(|plain| decode_json(&plain["plaintext"]));
+            if let Ok(value) = opened {
+                through = max_seq(&through, &value["through"]);
+            }
+        }
+        if through != self.state["receipts_read"][chat] {
+            self.state["receipts_read"][chat] = through;
+            self.sync_write_pending = true;
+        }
     }
 
     /// The private settings (account: synced; guest: this device).
@@ -230,6 +263,7 @@ impl<T: Transport> Client<T> {
         if sent["epoch"] == epoch.as_str()
             && sent["delivered"] == delivered
             && sent["read"] == read
+            && sent["own"] == self.state["receipts_read"][chat]
             && sent["read_receipts"] == choice
             && sent["active"] == active
             && sent["last_seen"] == last_seen
@@ -244,6 +278,16 @@ impl<T: Transport> Client<T> {
             body["active"] = active.clone();
             body["last_seen"] = last_seen.clone();
         }
+        // How far this account has read, for its own other devices: sealed with the account
+        // key, so members and the server learn nothing, with read receipts on or off.
+        let own = self.state["receipts_read"][chat].clone();
+        if !own.is_null() {
+            body["own_read"] = crypto(
+                json!({"key":self.master,"plaintext":encoded(canonical(&json!({"through":own}))?),
+                    "context":self.own_read_context(chat)}),
+                "seal",
+            )?;
+        }
         let record = json!({"body":body,"signature":self.sign(&body,false)?});
         let key = self.archive_key(chat, &epoch)?;
         let envelope = crypto(
@@ -257,7 +301,7 @@ impl<T: Transport> Client<T> {
             BTreeMap::new(),
         )?;
         self.state["receipts_sent"][chat] = json!({"epoch":epoch,"delivered":delivered,"read":read,"read_receipts":choice,
-                   "active":active,"last_seen":last_seen});
+                   "active":active,"last_seen":last_seen,"own":own});
         self.persist()
     }
 

@@ -317,3 +317,69 @@ fn every_device_of_both_people_holds_the_same_history() {
     }
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
+
+/// Incoming rows this device has not read, as the apps count them.
+fn unread(core: &mut AppleCore, chat: &str) -> usize {
+    let me = account_id(core);
+    let receipts = ok(core, "chat_receipts", json!({"id":chat}));
+    let through = receipts["device_read_through"].as_u64().unwrap_or(0);
+    let rows = ok(core, "chat_messages", json!({"id":chat,"local":true,"limit":200}));
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["sender_id"] != me.as_str() && row["sequence"].as_u64() > Some(through))
+        .count()
+}
+
+fn latest(core: &mut AppleCore, chat: &str) -> u64 {
+    let rows = ok(core, "chat_messages", json!({"id":chat,"local":true,"limit":1}));
+    rows[0]["sequence"].as_u64().unwrap()
+}
+
+/// When the chat list says one of the account's devices wrote a receipt.
+fn own_receipt_at(core: &mut AppleCore, chat: &str) -> Value {
+    let overview = ok(core, "chat_overview", json!({}));
+    overview["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == chat)
+        .unwrap()["own_receipt_at"]
+        .clone()
+}
+
+/// Reading on one device reads the chat on the account's others, at once and after being
+/// offline, with read receipts off (the default).
+#[test]
+fn reading_on_one_device_reads_it_on_the_others() {
+    let s = system(false);
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, "read");
+    send(&mut ari, &chat, "hello");
+    refresh(&mut bo, &chat);
+    let mut bo_mac = pair(&s, &mut bo);
+    let mut bo_offline = pair(&s, &mut bo);
+    ok(&mut bo, "chats_enrol", json!({}));
+    for core in [&mut bo_mac, &mut bo_offline] {
+        refresh(core, &chat);
+    }
+    for i in 0..3 {
+        send(&mut ari, &chat, &format!("unread {i}"));
+    }
+    catch_up(&mut bo, &chat);
+    catch_up(&mut bo_mac, &chat);
+    assert!(unread(&mut bo_mac, &chat) >= 3);
+    let before = own_receipt_at(&mut bo_mac, &chat);
+
+    let through = latest(&mut bo, &chat);
+    ok(&mut bo, "chat_mark_read", json!({"id":chat,"through":through}));
+    assert_ne!(own_receipt_at(&mut bo_mac, &chat), before, "the list must show it");
+    refresh(&mut bo_mac, &chat);
+    assert_eq!(unread(&mut bo_mac, &chat), 0, "online device");
+    catch_up(&mut bo_offline, &chat);
+    assert_eq!(unread(&mut bo_offline, &chat), 0, "device that was offline");
+
+    // Neither the other person nor their view of receipts changes while receipts are off.
+    refresh(&mut ari, &chat);
+    let seen = ok(&mut ari, "chat_receipts", json!({"id":chat}));
+    assert!(seen["others"][0]["read"].is_null(), "{seen}");
+}

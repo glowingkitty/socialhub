@@ -87,12 +87,13 @@ public enum LiveMirror {
             let messages = chat.messages.map { $0.asMessage(timeZone: timeZone) }
             let old = existing[chat.id]
             var unread = old?.unread ?? 0
+            let readThrough = max(chat.readThrough ?? 0, old?.readThrough ?? 0)
             // A cached preview (ChatListCache.swift) is not the history: reading it is no news.
             if let old, chat.id != openChatId, old.previewOnly != true, chat.previewOnly != true {
                 // A shared AI summary is no news: it shows on a message already counted.
                 if let previous = old.messages.compactMap({ $0.details?.sequence }).max() {
                     unread += messages.filter {
-                        ($0.details?.sequence ?? 0) > previous && $0.authorId != "me" && $0.messageSummary == nil
+                        ($0.details?.sequence ?? 0) > max(previous, readThrough) && $0.authorId != "me" && $0.messageSummary == nil
                     }.count
                 } else {
                     let before = old.messages.filter { $0.authorId != "me" && $0.messageSummary == nil }.count
@@ -100,12 +101,19 @@ public enum LiveMirror {
                     unread += max(0, after - before)
                 }
             }
+            // Read on another device: only what came after that position stays unread. A chat
+            // marked unread by hand stays so until the position moves again.
+            if readThrough > (old?.readThrough ?? 0) {
+                unread = min(unread, messages.filter {
+                    ($0.details?.sequence ?? 0) > readThrough && $0.authorId != "me" && $0.messageSummary == nil
+                }.count)
+            }
             if chat.id == openChatId { unread = 0 }
             // App-side media uploads stay at the end until the server returns their message id.
             // Texts on their way come with the session's messages.
             let ids = Set(messages.map(\.id))
             let sending = old?.messages.filter { $0.isUnsent && $0.media?.isEmpty == false && !ids.contains($0.id) } ?? []
-            return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
+            var next = Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
                                 messages: messages + sending, pinned: old?.pinned, archived: old?.archived,
                                 mutedUntil: chat.mutedSynced ? chat.mutedUntil : old?.mutedUntil,
                                 reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
@@ -116,6 +124,8 @@ public enum LiveMirror {
                                 disappearing: chat.disappearing == 0 ? nil : chat.disappearing,
                                 disappearingCanChange: chat.disappearingCanChange, receipts: chat.receipts,
                                 lastActivityAt: chat.lastActivityAt)
+            next.readThrough = readThrough > 0 ? readThrough : nil
+            return next
         }
         // Request chats (RequestChats.swift) live on this device until the request is accepted.
         let requests = state.conversations.filter { $0.request != nil && !chats.map(\.id).contains($0.id) }
