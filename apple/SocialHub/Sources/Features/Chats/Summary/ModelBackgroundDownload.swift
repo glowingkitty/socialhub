@@ -83,7 +83,7 @@ final class ModelBackgroundDownload: NSObject, URLSessionDownloadDelegate, @unch
     func cancel(_ path: String) {
         session.getAllTasks { tasks in
             for case let task as URLSessionDownloadTask in tasks where task.taskDescription == path {
-                task.cancel { [weak self] data in self?.save(data, path) }
+                task.cancel(byProducingResumeData: { [weak self] data in self?.save(data, path) })
             }
         }
     }

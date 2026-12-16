@@ -23,7 +23,7 @@ struct SendVoiceRecordingIntent: LiveActivityIntent {
     /// Sending from a locked screen needs the person.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Chat")
+    @Parameter(title: LocalizedStringResource("voice.liveMessage", defaultValue: "Voice message"))
     var chatId: String
 
     init() {}
@@ -43,7 +43,7 @@ struct CancelVoiceRecordingIntent: LiveActivityIntent {
     static let isDiscoverable: Bool = false
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Chat")
+    @Parameter(title: LocalizedStringResource("voice.liveMessage", defaultValue: "Voice message"))
     var chatId: String
 
     init() {}
