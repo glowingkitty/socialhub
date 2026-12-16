@@ -8,6 +8,9 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Bottom sheets (redone): every menu, filter and chooser slides up over the blurred app, fits its content, has a handle and close button, and the main button sits at the bottom.
+- Events: Filter, then Search events. The keyboard opens and the sheet stays.
+- New post > microphone: the same recorder as in chats (waveform, pause, playback, pauses shortened).
 - Posts (new): a card offers Connect accounts (Buffer); close it or connect and it stays gone.
 - Add to calendar (fixed): on an event, tap the calendar icon. The calendar editor opens filled in; tap Add. No more .ics share sheet.
 - Navigate (new): on an event or space, choose Apple Maps or Google Maps.

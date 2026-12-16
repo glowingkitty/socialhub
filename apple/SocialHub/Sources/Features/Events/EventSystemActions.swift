@@ -98,6 +98,7 @@ enum Directions {
 
 /// The "Navigate" button with its Apple Maps / Google Maps choice.
 struct NavigateAction: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
     let place: MapDestination
@@ -118,6 +119,7 @@ struct NavigateAction: View {
                     }
                 }
                 .presentationBackground(.clear)
+                .environment(model)
                 .environment(\.theme, theme)
             }
     }

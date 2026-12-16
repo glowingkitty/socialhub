@@ -5215,3 +5215,12 @@ is marked rough on Apple as well. Coverage is in `GuestSocialUITests`, `Security
   8 GB or more (opt-in card or Settings switch), else no summaries at all. Qwen files are deleted at
   launch. Web difference: the web has only the browser's built-in model, so there is no card, download
   or storage row.
+
+## One bottom sheet and one voice recorder (16 Dec 2026)
+
+`Design/BottomSheet.swift` is the only surface that slides up (`SharedSheetGuardTests` fails on
+`.sheet(` or detents). `VoiceStrip` is the recorder of both composers. It is a custom component,
+not native detents, because a native sheet cannot blur the app behind it. Differences from web
+(allowed, platform conventions): the attach choices are a sheet here, the web opens the browser's
+file chooser; the Events "Navigate" chooser stays web-specific. The system confirmation for
+resetting a profile link stays native.

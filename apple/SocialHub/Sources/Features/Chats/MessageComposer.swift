@@ -122,10 +122,6 @@ struct MessageComposer: View {
     private var preview: VoiceSession.Preview? { voiceChat.flatMap { voiceSession?.previews[$0.id] } }
     private var voice: ChatFileUpload? { preview?.upload }
     @AppStorage("voice-tap-hint-seen") private var micHintSeen = false
-
-    private var playbackUpload: ChatFileUpload? {
-        voice ?? (live?.phase == .paused ? voiceSession?.pausedPlayback : nil)
-    }
     // Press and hold the microphone (SocialHubKit VoiceHold; web voice-hold.ts): the finger's
     // slide while held, when it started, and whether this press already locked or cancelled.
     @State private var hold: CGSize?

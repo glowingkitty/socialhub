@@ -113,7 +113,7 @@ struct LocalProfileSheet: View {
     private var problem: String { PrivateName.problem(name, required: true) }
 
     var body: some View {
-        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, titleIdentifier: "local-profile-title", keyboardTop: keyboardTop, onClose: model.guest.dismissPrompt) {
+        CompactSheet(label: prompt.renewal ? L10n.Profile.localTitleRenewal : L10n.Profile.localTitle, keyboardTop: keyboardTop, titleIdentifier: "local-profile-title", onClose: model.guest.dismissPrompt) {
             Text((prompt.renewal ? L10n.Profile.localRenewalNote
                   : prompt.reason.note) + (prompt.reason == .connect ? "" : " " + L10n.Profile.localStaysOnDevice))
                 .font(.lexend(13.6))
