@@ -50,7 +50,7 @@ public struct CalendarPrefill: Equatable, Sendable {
                                     timeZone: TimeZone(identifier: "UTC") ?? .current)
         }
         let text: (String) -> String = {
-            $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\;")
+            $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;")
                 .replacingOccurrences(of: ",", with: "\\,").replacingOccurrences(of: "\r", with: "")
                 .replacingOccurrences(of: "\n", with: "\\n")
         }
