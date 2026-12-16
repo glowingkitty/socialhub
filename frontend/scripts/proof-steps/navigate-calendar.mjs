@@ -14,6 +14,7 @@ export default async function (page, { checkpoint, caption }) {
     await expect(sheet.getByRole("link", { name: "Apple Maps" })).toBeVisible();
     await expect(sheet.getByRole("link", { name: "Google Maps" })).toBeVisible();
     caption("Apple devices choose Apple Maps or Google Maps.");
+    await page.waitForTimeout(1200); // the sheet slides in
     await checkpoint("navigate-choice");
   } else {
     await expect(space.getByRole("link", { name: "Navigate" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
