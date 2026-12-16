@@ -44,6 +44,16 @@ test('Delivered always; Read only when both have read receipts on; either side t
   const b = account('rcptb');
   const other = await browser.newContext();
   const friend = await other.newPage();
+  await friend.addInitScript(() => {
+    const synth = window.speechSynthesis;
+    Object.defineProperty(SpeechSynthesisUtterance.prototype, "voice", { writable: true, configurable: true });
+    synth.getVoices = () => [{ voiceURI: "local", localService: true, default: true, lang: "en-US" }] as SpeechSynthesisVoice[];
+    synth.speak = (utterance) => {
+      if (!utterance.voice?.localService) throw new Error("Read-aloud must use local speech");
+      document.documentElement.dataset.testSpoken = utterance.text;
+      queueMicrotask(() => utterance.onend?.call(utterance, new SpeechSynthesisEvent("end", { utterance })));
+    };
+  });
   try {
     await signUp(page, a);
     await signUp(friend, b);
@@ -61,8 +71,12 @@ test('Delivered always; Read only when both have read receipts on; either side t
     await openChatWith(friend, a.username);
     await expect(log(friend).getByText('Did it arrive?', { exact: true })).toBeVisible({ timeout: 45_000 });
     const firstUnread = log(friend).locator(".chat-unread-divider");
-    await expect(firstUnread).toHaveText("Unread");
-    await expect(log(friend).locator(".chat-unread-divider + .chat-message-row")).toContainText("Did it arrive?");
+    await expect(firstUnread).toHaveText("1 new message");
+    const unreadPill = log(friend).getByRole("button", { name: "Speak new messages" });
+    await expect(log(friend).locator(".speak-new-messages + .chat-message-row")).toContainText("Did it arrive?");
+    await unreadPill.click();
+    await expect(friend.locator("html")).toHaveAttribute("data-test-spoken", "Did it arrive?");
+    await expect(unreadPill).toHaveCount(0);
     await expect(status(page, 'Delivered')).toBeVisible({ timeout: 45_000 });
     captions.endStep('Bob’s device has the message: “Delivered”. Read receipts are off by default, so no “Read”.');
     await page.waitForTimeout(5_000); // a few refreshes: still no Read
