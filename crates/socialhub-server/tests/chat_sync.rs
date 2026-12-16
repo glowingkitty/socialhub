@@ -279,7 +279,7 @@ fn every_device_of_both_people_holds_the_same_history() {
     let mut ari_mac = pair(&s, &mut ari);
     let mut bo_web = pair(&s, &mut bo);
     for core in [&mut ari, &mut bo] {
-        ok(core, "chats_enrol", json!({}));
+        ok(core, "chats_enrol", json!({"ids":[chat]}));
     }
     refresh(&mut ari_mac, &chat);
     refresh(&mut bo_web, &chat);
@@ -288,7 +288,7 @@ fn every_device_of_both_people_holds_the_same_history() {
     // A device added after all of it (the history comes from the account's archive or a phone).
     let mut ari_late = pair(&s, &mut ari);
     for core in [&mut ari, &mut bo] {
-        ok(core, "chats_enrol", json!({}));
+        ok(core, "chats_enrol", json!({"ids":[chat]}));
     }
 
     let mut devices: BTreeMap<&str, AppleCore> = BTreeMap::from([
@@ -373,7 +373,7 @@ fn reading_on_one_device_reads_it_on_the_others() {
     refresh(&mut bo, &chat);
     let mut bo_mac = pair(&s, &mut bo);
     let mut bo_offline = pair(&s, &mut bo);
-    ok(&mut bo, "chats_enrol", json!({}));
+    ok(&mut bo, "chats_enrol", json!({"ids":[chat]}));
     for core in [&mut bo_mac, &mut bo_offline] {
         refresh(core, &chat);
     }
