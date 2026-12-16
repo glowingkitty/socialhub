@@ -17,7 +17,7 @@ for (const [name, size] of [["phone", { width: 375, height: 667 }], ["large phon
     await page.setViewportSize(size);
     for (const [section, label] of [["posts", "Filter posts"], ["events", "Filter events"], ["chats", "Filter chats"]] as const) {
       await page.goto(`/#${section}`);
-      await page.getByRole("button", { name: label, exact: true }).click();
+      await page.getByRole("button", { name: "Search and filter", exact: true }).click();
       const sheet = page.getByRole("dialog", { name: label, exact: true });
       await checkSheet(page, sheet);
       if (section === "events") {
