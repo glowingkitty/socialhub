@@ -113,6 +113,7 @@ extension AppModel {
         // and registered at the next sign-in) and the demo's notification switches.
         if !ProcessInfo.processInfo.arguments.contains("-SHUITest") {
             NotificationActionDelivery.shared.clear()
+            NotificationSync.shared.reset()
             NotificationKeychain.delete()
             // Sharing into SocialHub: the share key, the extension's chat list and unfinished shares.
             clearShares()

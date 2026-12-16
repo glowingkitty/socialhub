@@ -110,6 +110,7 @@ extension AppModel {
 
     func markChatRead(_ id: String) {
         state.markRead(id)
+        NotificationSync.shared.run(self)
     }
 
     func animateOutgoingMessage(_ id: String) {

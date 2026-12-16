@@ -8,6 +8,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Read chats clear (fixed): get a few pushes from two chats, then open one (or tap, reply or 👍 from a notification). Only that chat's notifications leave Notification Center and the lock screen, and the app badge shows what is still unread.
 - Private summaries: Settings > AI starts Off. Download Qwen 2B and summarise a long voice transcript. Check Loading model, Summarising and Cancel. Try again and check that the summary includes any correction near the end.
 - Message menu (fixed): hold a message. Only our menu opens (no system Copy/Share), it always fits on screen and scrolls if needed, long messages show a short faded preview. Copy is in the menu; Select text for part of it.
 - Plans (new): Settings > Billing: plan, usage, Plus/Pro/Max at App Store prices. On Free, Post or Create event opens Plus. Sandbox purchase, switch, Restore.

@@ -377,6 +377,9 @@ struct RootView: View {
             .onChange(of: model.livePostsActive) { _, active in
                 if active { Task { await model.checkModerationNotices() } }
             }
+            .onChange(of: model.appLock.locked) { _, locked in
+                if !locked { NotificationSync.shared.run(model) }
+            }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 NotificationActionDelivery.shared.retry()
@@ -390,6 +393,7 @@ struct RootView: View {
                 model.guest.live?.setAppActive(phase == .active)
                 (model.calls as? CallEngine)?.setAppActive(phase == .active)
                 if phase == .active { Task { await model.checkModerationNotices() } }
+                if phase == .active { NotificationSync.shared.run(model) }
                 // Cross-posts whose post was published meanwhile (web `visibilitychange` → resumeSoon).
                 if phase == .active { model.resumeCrosspostsSoon() }
                 if phase == .active, let live = model.guest.live {

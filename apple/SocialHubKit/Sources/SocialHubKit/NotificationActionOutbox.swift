@@ -122,8 +122,9 @@ public struct NotificationActionOutbox {
         if item.readThrough == nil {
             let sequence = try await send(item)
             try checkAccess()
-            if item.kind == .reply {
-                guard let sequence else { throw CocoaError(.coderInvalidValue) }
+            if item.kind == .reply, sequence == nil { throw CocoaError(.coderInvalidValue) }
+            // Answering reads the chat up to the answer (a reaction without a sequence can't).
+            if let sequence {
                 item.reportedDelay = read(item.id)?.reportedDelay ?? item.reportedDelay
                 item.readThrough = sequence
                 try write(item)

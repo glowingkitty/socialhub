@@ -133,6 +133,7 @@ import HistorySetup from "#lib/components/HistorySetup";
 import { historyPrompt, historySetupDone } from "#lib/history-prompt";
 import { askAt, bannerTurnOn, closeAskBanner, showsAskBanner } from "#lib/notification-ask-flow";
 import { OfflineBanner } from "../components/OfflineBanner";
+import { closeChatNotifications } from "#lib/notification-cleanup";
 import { chatReadAt, connectivity, offlineChatNotice } from "../offline";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
@@ -975,6 +976,7 @@ export default function ChatsPage({
           await captureUnread(shown);
           if (!active) return;
           const through = Math.max(0, ...shown.messages.map((m) => m.sequence ?? 0));
+          if (document.visibilityState === "visible") void closeChatNotifications(chatId);
           if (through && document.visibilityState === "visible") await remoteChats.markRead?.(chatId, through).catch(() => {});
         } else await remoteChats.refresh();
         // An accepted request hands over once its real chat has arrived.

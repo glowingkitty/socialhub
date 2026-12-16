@@ -573,6 +573,7 @@ final class AppModel: DemoStateHolder {
         #endif
         ChatMediaCache.shared.prune(state.conversations)
         scheduleChatListSave()
+        NotificationSync.shared.run(self)
         // This device was just added to a chat: what failed while it waited is sent now.
         for id in added { retryAfterEnrollment(in: id) }
         syncRequestChats()

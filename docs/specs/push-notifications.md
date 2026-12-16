@@ -251,3 +251,18 @@ Clarifications made while implementing; they refine the contract above.
   with `name`, `private_key` and `public_key` (raw 32-byte X25519, base64url), `sealed`,
   `plaintext` (the exact UTF-8 JSON to compare) and `preview` (the same, parsed). Regenerate with
   `SOCIALHUB_WRITE_VECTORS=1 cargo test -p socialhub-crypto --test notification_vectors`.
+
+## Clearing read chats (bug report, 16 Dec 2026)
+
+A chat that is open and visible (or answered by quick reply or 👍) has no delivered
+notifications: the app removes those of that chat only, matched by the push's `chat` id or
+`thread-id` (`NotificationCleanup`; web `notification-cleanup.ts`). On Apple the icon badge is
+the number of unread messages: per chat the larger of the app's unread count and the message
+notifications still delivered. The Notification Service Extension sets it when a message push
+arrives. A thumbs-up now marks the chat read up to the reaction.
+
+Not covered: reading on **another** device does not clear this one. Read position is per device
+(`receipts_read`), and read receipts are sealed and off by default, so the server has nothing to
+forward. Doing it needs a new signal that tells the server when a chat was read (chat id and
+message id only), sent on as a background push to the account's other devices. That is a privacy
+trade-off and needs the owner's decision; iOS also delivers background pushes only best-effort.

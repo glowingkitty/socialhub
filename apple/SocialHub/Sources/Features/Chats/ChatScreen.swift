@@ -443,6 +443,7 @@ struct ChatScreen: View {
         if !RequestChats.isRequestChat(conversationId) {
             model.setOpenLiveChat(conversationId, load: notification == nil)
         }
+        NotificationSync.shared.run(model)
         askOnOpen()
     }
 

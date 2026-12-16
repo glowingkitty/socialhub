@@ -69,7 +69,7 @@ final class NotificationActionOutboxTests: XCTestCase {
     }
 
     @MainActor
-    func testReactionCompletesWithoutReadReceipt() async throws {
+    func testReactionMarksTheChatRead() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let outbox = NotificationActionOutbox(directory: directory, notificationKey: Data(repeating: 3, count: 32))
@@ -79,8 +79,9 @@ final class NotificationActionOutboxTests: XCTestCase {
         try await outbox.deliver(reaction, send: { queued in
             XCTAssertEqual(queued, reaction)
             return 42
-        }, markRead: { _, _ in
-            XCTFail("Reacting must not mark the chat read")
+        }, markRead: { chat, sequence in
+            XCTAssertEqual(chat, self.chat)
+            XCTAssertEqual(sequence, 42)
         }, checkAccess: {})
         XCTAssertTrue(outbox.pending().isEmpty)
     }

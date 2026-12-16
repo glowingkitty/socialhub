@@ -29,6 +29,7 @@ final class NotificationActionDelivery {
             notify(item.id, text: item.kind == .reply ? L10n.Notifications.replyNotSaved : L10n.Notifications.reactionNotSaved)
             return
         }
+        NotificationSync.shared.read(item.chat)
         awaitingAcknowledgment[item.id] = item.kind
         if live == nil || (worker != nil && deadline == nil) { reportDelay(item.id) }
         retry()

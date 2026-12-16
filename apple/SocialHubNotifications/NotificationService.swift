@@ -23,6 +23,7 @@ final class NotificationService: UNNotificationServiceExtension {
 
     private struct Delivery {
         let id: UUID
+        let requestId: String
         let handler: (UNNotificationContent) -> Void
         var fallback: UNNotificationContent
     }
@@ -30,7 +31,7 @@ final class NotificationService: UNNotificationServiceExtension {
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         let id = UUID()
         lock.withLock {
-            delivery = Delivery(id: id, handler: contentHandler, fallback: request.content)
+            delivery = Delivery(id: id, requestId: request.identifier, handler: contentHandler, fallback: request.content)
         }
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
             finish(id: id)
@@ -111,7 +112,27 @@ final class NotificationService: UNNotificationServiceExtension {
             delivery = nil
             return pending
         }
-        if let pending { pending.handler(content ?? pending.fallback) }
+        guard let pending else { return }
+        Self.deliver(content ?? pending.fallback, id: pending.requestId, badged: id != nil, to: pending.handler)
+    }
+
+    /// A message push also sets the app icon badge (the app may not be running). Out of time
+    /// (`badged` false), deliver at once.
+    private static func deliver(_ content: UNNotificationContent, id: String, badged: Bool,
+                                to handler: @escaping (UNNotificationContent) -> Void) {
+        guard badged, NotificationPayload(userInfo: content.userInfo).kind == NotificationKind.message.rawValue,
+              let next = content.mutableCopy() as? UNMutableNotificationContent else {
+            handler(content)
+            return
+        }
+        UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
+            let notices = delivered.map {
+                DeliveredNotice(id: $0.request.identifier, thread: $0.request.content.threadIdentifier,
+                                userInfo: $0.request.content.userInfo)
+            }
+            next.badge = NSNumber(value: NotificationCleanup.badge(arriving: id, delivered: notices))
+            handler(next)
+        }
     }
 
     #if os(iOS)
