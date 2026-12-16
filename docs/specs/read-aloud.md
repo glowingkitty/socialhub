@@ -13,6 +13,7 @@ People without a visible woman or man profile value share the calm default.
 Private profile values, names and voice recordings are never used to infer gender.
 Assignments are recomputed when a new chain begins, so changes to the chat
 roster or visible profile can change a participant’s voice.
+When the full unread selection consists of recordings, it can play before Supertonic is installed.
 
 On iPhone and iPad, the playback audio session and background audio mode keep
 both queues running across app switches and lock. The players prepare one clip ahead and move forward from the audio completion delegate, with a short system background assertion around each transition.

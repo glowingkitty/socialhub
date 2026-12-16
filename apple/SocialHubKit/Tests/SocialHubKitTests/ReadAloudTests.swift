@@ -88,6 +88,10 @@ final class ReadAloudTests: XCTestCase {
         let deletedEnd = end.clips(in: [later])
         XCTAssertTrue(deletedEnd.reachedEnd)
         XCTAssertTrue(deletedEnd.clips.isEmpty)
+        XCTAssertFalse(end.isRecordingsOnly(from: first.id, in: [first, own, voice, last], paged: true))
+        let audioEnd = ReadAloud.UnreadEnd(voice)
+        XCTAssertTrue(audioEnd.isRecordingsOnly(from: own.id, in: [own, voice], paged: true))
+        XCTAssertFalse(audioEnd.isRecordingsOnly(from: first.id, in: [first, voice], paged: true))
     }
 
     func testLongMessagesAreSpokenInOrderWithoutTruncation() {
