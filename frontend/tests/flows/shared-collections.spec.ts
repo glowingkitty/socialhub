@@ -85,7 +85,7 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
       const filter = shell.locator('> .filter-fab');
       await expect(map).toBeVisible();
       await expect(filter).toBeVisible();
-      const list = content.locator('.collection-card-list').first();
+      const list = content.locator('.section-group:not([data-group="mine"]) .collection-card-list').first();
       await expect(list).toHaveCSS('gap', posts.gap);
       const columns = width >= 900 ? 2 : 1;
       const cardWidth = (expectedWidth - (columns - 1) * 12) / columns;

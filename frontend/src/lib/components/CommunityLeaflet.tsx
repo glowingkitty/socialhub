@@ -202,6 +202,8 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
             html: `<span class="community-cluster"><b aria-hidden="true">${count}</b></span>`,
           }),
           keyboard: true,
+          // Above the unclustered saved pins, so their pin never swallows a bubble's tap.
+          zIndexOffset: 800,
           riseOnHover: true,
         });
         bubble.on("add", () => bubble.getElement()?.setAttribute("aria-label", t(label, { count })));

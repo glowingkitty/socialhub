@@ -92,7 +92,8 @@ for(const screen of [
  // People starts with the "Shown around …" line, its pull hint (first two visits) and the "In town now" kicker (docs/specs/people-location.md).
  {route:'people',selector:'.people-grid .profile-card',box:{x:15,y:232,width:174,height:174}},
  {route:'posts',selector:'.post-card',box:{x:14,y:416.9,width:362}},
- {route:'events',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
+ // The joined demo event leads under its one-line "My upcoming events" heading.
+ {route:'events',selector:'.gathering',box:{x:14,y:333,width:362,height:130}},
  {route:'spaces',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
  {route:'chats',selector:'.chat-item',box:{x:14,y:163,width:362,height:93}}
 ])test(`${screen.route} phone retains its first-card reference position`,async({page},info)=>{

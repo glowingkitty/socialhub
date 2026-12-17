@@ -6,11 +6,11 @@ import { showAllPosts } from '../helpers';
 // first, with two-line headings (People and Posts also by relationship: close friends,
 // then people met); other sorts group by time or not at all. Events and Spaces have a
 // mini map on top; People and Posts show the map only through the map button.
-// Desktop: map and detail side by side.
+// Desktop: map and detail side by side. "My upcoming events" (joined) sits above all of it.
 
 const phone = (page: Page) => page.viewportSize()!.width < 900;
 const headings = (page: Page) =>
-  page.locator('.section-list .group-heading').evaluateAll((nodes) =>
+  page.locator('.section-list .section-group:not([data-group="mine"]) .group-heading').evaluateAll((nodes) =>
     nodes.map((node) => [node.querySelector('.group-kicker')?.textContent ?? '', node.querySelector('.group-title')?.textContent ?? '']),
   );
 async function sortBy(page: Page, label: string) {
@@ -99,7 +99,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   // The demo day is Friday, Oct 23: crafting night tonight, garden and lake walk this
   // weekend, then next week, then later.
   expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This weekend', 'Next week', 'Later']);
-  const today = page.locator('.section-group').first();
+  const today = page.locator('.section-group:not([data-group="mine"])').first();
   await expect(today.getByText('Neurodivergent Crafting Night')).toBeVisible();
   await sortBy(page, 'Name (A–Z)');
   await expect(page.locator('.group-heading')).toHaveCount(0);
