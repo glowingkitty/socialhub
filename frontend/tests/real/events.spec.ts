@@ -336,7 +336,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     // Sealed to Alice on Bob's device: the server never sees the answer.
     expect(JSON.stringify(answers)).not.toContain('Lemonade');
     expect(answers.answers.envelope).toBeTruthy();
-    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Waiting for the host · Withdraw', exact: true })).toBeVisible();
+    await expect(event.getByRole('button', { name: 'Waiting for the host · Withdraw', exact: true })).toBeVisible();
     await expect(event.getByTestId('address-hidden')).toHaveText('You’ll see the exact address once the host accepts your sign-up.');
     captions.endStep('Bob answers the required question and asks to join: waiting for Alice, still no address.');
 
