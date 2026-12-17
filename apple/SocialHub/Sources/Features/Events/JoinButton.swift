@@ -19,7 +19,7 @@ struct JoinButton: View {
         event.listingSource == nil && event.own != true && event.body?.signup?.approval == true
     }
     private var label: String {
-        if pending { return compact ? L10n.Events.approvalPending : ItemCopy.pending }
+        if pending { return ItemCopy.pending }
         if going { return compact ? L10n.Events.leave : ItemCopy.leave }
         return compact ? L10n.Events.join : asks ? ItemCopy.ask : ItemCopy.join
     }

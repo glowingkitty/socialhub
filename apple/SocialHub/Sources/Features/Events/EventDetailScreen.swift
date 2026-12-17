@@ -172,8 +172,6 @@ struct EventDetailScreen: View {
     // MARK: RSVP
 
     private func isOwn(_ event: EventItem) -> Bool { event.own == true || event.hostId == model.state.me.id }
-    private func needsApproval(_ event: EventItem) -> Bool { event.body?.signup?.approval == true }
-    private func needsForm(_ event: EventItem) -> Bool { !(event.body?.signup?.questions ?? []).isEmpty }
 
     private func rsvp(_ event: EventItem) -> some View {
         let mine = event.rsvp?.mine ?? (event.going ? .going : nil)
@@ -544,6 +542,7 @@ struct SignupSheet: View {
                 try await model.signup(event.id, answers: answers)
                 model.notify(approval ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
                 close()
+                if !approval { model.openCalendar(afterJoining: event) }
             } catch {
                 self.error = ItemCopy.error(error)
             }

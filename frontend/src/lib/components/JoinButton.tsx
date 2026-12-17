@@ -69,7 +69,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     void run(() => set(true), "events.rsvpNoticeGoing", true);
   }
   const label = compact
-    ? t(pending ? "events.approvalPending" : going ? "events.leave" : "events.join")
+    ? t(pending ? RSVP_LABELS.pending : going ? "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
   return <>
     <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={busy || over || declined || !!event.dummy}
