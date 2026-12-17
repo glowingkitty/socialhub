@@ -12,7 +12,7 @@ export default async (page, { checkpoint }) => {
   await checkpoint("event-page");
   await page.goto(new URL("#spaces", page.url()).href);
   await pause(1500);
-  await page.locator(".gathering-slot > .gathering").last().click();
+  await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
   await pause();
   const save = page.getByRole("button", { name: "Save", exact: true });
   if (await save.isVisible().catch(() => false)) await save.click();
