@@ -94,7 +94,8 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
         const { x, y, width, height } = item.getBoundingClientRect();
         return { x, y, width, height };
       }));
-      expect(cards).toHaveLength(4);
+      // One of the demo's four Berlin events is joined and listed above, under "My upcoming events".
+      expect(cards).toHaveLength(section === 'events' ? 3 : 4);
       expect(cards[0].width).toBeCloseTo(cardWidth, 1);
       expect(cards[2].width).toBeCloseTo(cardWidth, 1);
       expect(cards[2].x).toBeCloseTo(cards[0].x, 1);

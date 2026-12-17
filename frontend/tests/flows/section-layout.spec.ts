@@ -102,7 +102,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   const today = page.locator('.section-group:not([data-group="mine"])').first();
   await expect(today.getByText('Neurodivergent Crafting Night')).toBeVisible();
   await sortBy(page, 'Name (A–Z)');
-  await expect(page.locator('.group-heading')).toHaveCount(0);
+  await expect(page.locator('.section-group:not([data-group="mine"]) .group-heading')).toHaveCount(0);
   const titles = await page.locator('.section-list .gathering strong').allTextContents();
   expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
 

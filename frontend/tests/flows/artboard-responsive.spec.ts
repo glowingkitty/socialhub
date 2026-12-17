@@ -80,7 +80,7 @@ for(const size of sizes){
   await test.step('spaces list, selected layout, functional circular controls and back',async()=>{
    await section(page,'Spaces',size.width);const first=page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true});await expect(first).toBeVisible();
    // Saved spaces are pinned above the nearer ones, so measure whichever card is first.
-   const top=page.locator('.section-list .gathering').first();
+   const top=page.locator('.section-list[data-section="spaces"] .gathering').first();
    const card=await box(top);near(card.y,compact?165.9:desktop?549.4:351.4);if(compact)await listRow(top);else near(card.height,desktop?194:130);if(size.width===390)near(card.width,362);
    await screenshot(page,'spaces-list',size.width);await first.click();const detail=page.locator('article.detail');await expect(detail.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await detailShell(page,size.width);
    await expect(detail.getByRole('link',{name:'Website',exact:true})).toHaveCount(0);
