@@ -106,7 +106,8 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
         expect(cards[1].x - cards[0].x - cards[0].width).toBeCloseTo(12, 1);
       }
       expect(cards[2].y - cards[2 - columns].y - cards[2 - columns].height).toBeCloseTo(12, 1);
-      const loneCard = content.locator('.collection-card-list .gathering:only-child').last();
+      // Event cards sit in a slot with their Join button, so "lone" is about the list's own child.
+      const loneCard = content.locator('.section-group:not([data-group="mine"]) .collection-card-list > :only-child').last();
       await expect(loneCard).toHaveCSS('width', `${cardWidth}px`);
       expect((await loneCard.boundingBox())!.x).toBeCloseTo(cards[0].x, 1);
       await expect.poll(async () => (await page.locator(`#main-content .section-map-wrap[data-section="${section}"] .map.osm`).boundingBox())?.width).toBeCloseTo(width, 1);
