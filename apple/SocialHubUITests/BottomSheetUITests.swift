@@ -15,7 +15,10 @@ final class BottomSheetUITests: SocialHubUITestCase {
         app.buttons[close].tap()
         let gone = element(app, "bottom-sheet-handle").waitForNonExistence(timeout: 5)
         if !gone { snapshot(app, "\(device)-sheet-\(name)-did-not-close") }
-        XCTAssertTrue(gone, "\(name): the sheet is still open after \(close)", file: file, line: line)
+        let left = gone ? "" : app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier CONTAINS 'sheet' OR identifier CONTAINS 'panel' OR identifier CONTAINS 'filter'"))
+            .allElementsBoundByIndex.prefix(12).map { "\($0.identifier)@\($0.frame.integral)" }.joined(separator: ", ")
+        XCTAssertTrue(gone, "\(name): the sheet is still open after \(close); on screen: \(left)", file: file, line: line)
     }
 
     func testFiltersUseTheSharedSheet() {
