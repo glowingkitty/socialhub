@@ -2461,9 +2461,9 @@ impl<T: Transport> Client<T> {
             self.publish_device()?;
         }
         // Delivered (and read, while on) receipts: never in the way of the sync itself.
-        if !self.state["groups"][chat_id].is_null() {
-            self.note_receipts(chat_id, &info, &receipts);
-        }
+        // Also on a device not yet added to the chat's group: it reads the account's archive and
+        // must know how far the account has read.
+        self.note_receipts(chat_id, &info, &receipts);
         Ok(
             json!({"sequence":after,"has_more":has_more,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
         )

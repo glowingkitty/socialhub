@@ -133,6 +133,14 @@ fn catch_up(core: &mut AppleCore, chat: &str) -> usize {
     rounds - 3
 }
 
+/// A new device joins the chat as in the apps: it offers key packages, a device already in the
+/// chat adds it on its next upkeep, and it takes the welcome with its next refresh.
+fn enrol(new: &mut AppleCore, old: &mut AppleCore, chat: &str) {
+    ok(new, "chats_enrol", json!({"ids":[chat]}));
+    ok(old, "group_maintain", json!({"id":chat,"limit":40}));
+    refresh(new, chat);
+}
+
 /// What a row shows, for comparing devices.
 fn shown(row: &Value) -> String {
     let media: Vec<&str> = row["media"]
@@ -206,7 +214,9 @@ fn upload(core: &mut AppleCore, chat: &str, bytes: &[u8], file: bool, mut item: 
         }
     }
     item["handle"] = json!(handle);
-    ok(core, "chat_send_media", json!({"id":chat,"text":"","reply_to":null,"media":[item]}))["id"]
+    let args = json!({"id":chat,"text":"","reply_to":null,"media":[item]});
+    core.call("chat_send_media", &args, None)
+        .unwrap_or_else(|e| panic!("chat_send_media {args}: {e:#}"))["id"]
         .as_str()
         .unwrap()
         .to_owned()
@@ -243,7 +253,7 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
             match turn {
                 3 => media.push(upload(core, chat, &png, false, json!({"kind":"image","width":96,"height":64}))),
                 7 => media.push(upload(core, chat, &pdf, true,
-                    json!({"kind":"file","mime":"application/pdf","filename":"Plan.pdf"}))),
+                    json!({"kind":"file","mime":"application/pdf","filename":"Plan.pdf","pages":1}))),
                 11 => {
                     let voice = upload(core, chat, &audio, true, json!({"kind":"audio","duration":4.0,
                         "waveform":vec![64; 64],"mime":"audio/mp4","filename":"Voice message.m4a"}));
@@ -278,18 +288,13 @@ fn every_device_of_both_people_holds_the_same_history() {
     // Second devices of both, added before the history: one stays online, one stays offline.
     let mut ari_mac = pair(&s, &mut ari);
     let mut bo_web = pair(&s, &mut bo);
-    for core in [&mut ari, &mut bo] {
-        ok(core, "chats_enrol", json!({"ids":[chat]}));
-    }
-    refresh(&mut ari_mac, &chat);
-    refresh(&mut bo_web, &chat);
+    enrol(&mut ari_mac, &mut ari, &chat);
+    enrol(&mut bo_web, &mut bo, &chat);
 
     let media = seed(&s, &mut ari, &mut bo, &chat);
     // A device added after all of it (the history comes from the account's archive or a phone).
     let mut ari_late = pair(&s, &mut ari);
-    for core in [&mut ari, &mut bo] {
-        ok(core, "chats_enrol", json!({"ids":[chat]}));
-    }
+    enrol(&mut ari_late, &mut ari, &chat);
 
     let mut devices: BTreeMap<&str, AppleCore> = BTreeMap::from([
         ("ari phone", ari), ("ari mac (was offline)", ari_mac), ("ari new device", ari_late),
@@ -373,10 +378,9 @@ fn reading_on_one_device_reads_it_on_the_others() {
     refresh(&mut bo, &chat);
     let mut bo_mac = pair(&s, &mut bo);
     let mut bo_offline = pair(&s, &mut bo);
-    ok(&mut bo, "chats_enrol", json!({"ids":[chat]}));
-    for core in [&mut bo_mac, &mut bo_offline] {
-        refresh(core, &chat);
-    }
+    enrol(&mut bo_mac, &mut bo, &chat);
+    // Stays outside the chat's group: it reads the archive only.
+    refresh(&mut bo_offline, &chat);
     for i in 0..3 {
         send(&mut ari, &chat, &format!("unread {i}"));
     }
@@ -389,8 +393,6 @@ fn reading_on_one_device_reads_it_on_the_others() {
     ok(&mut bo, "chat_mark_read", json!({"id":chat,"through":through}));
     assert_ne!(own_receipt_at(&mut bo_mac, &chat), before, "the list must show it");
     refresh(&mut bo_mac, &chat);
-    println!("DBG bo {}", ok(&mut bo, "chat_receipts", json!({"id":chat})));
-    println!("DBG mac {}", ok(&mut bo_mac, "chat_receipts", json!({"id":chat})));
     assert_eq!(unread(&mut bo_mac, &chat), 0, "online device");
     catch_up(&mut bo_offline, &chat);
     assert_eq!(unread(&mut bo_offline, &chat), 0, "device that was offline");
