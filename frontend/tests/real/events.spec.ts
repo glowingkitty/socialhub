@@ -322,7 +322,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await b.screenshot({ path: info.outputPath('area-circle.png'), scale: 'css' });
     captions.endStep('Bob sees an area of about 500 m around a randomly offset centre, not the address.');
 
-    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Ask to join', exact: true }).click();
+    await event.getByRole('button', { name: 'Ask to join', exact: true }).click();
     const form = b.getByRole('form', { name: `Sign up for ${title}` });
     await form.getByRole('button', { name: 'Ask to join', exact: true }).click();
     await expect(form.getByRole('alert')).toHaveText('Answer the required questions.');
