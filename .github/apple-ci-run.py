@@ -30,11 +30,19 @@ BILLING_PHONE_MODELS = {
 }
 
 
-EARLY_UI_TESTS = {
+# Run right after the build, before the long checks: the shared bottom sheet (every sheet and filter)
+# and the Events search that must stay open (phone and tablet).
+SHEET_UI_TESTS = {
     "SocialHubUITests": [
         "BottomSheetUITests/testFiltersUseTheSharedSheet",
         "BottomSheetUITests/testComposerSheetsUseTheSharedSheet",
         "BottomSheetUITests/testEventSearchOpensAndStaysOpen",
+    ],
+}
+
+
+EARLY_UI_TESTS = {
+    "SocialHubUITests": [
         "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
         "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
         "ChatsUITests/testNotificationTapClosesAnOpenSheet",
@@ -227,6 +235,13 @@ def main():
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
             if mode == "apple-ui":
+                sheets = [f"{target}/{case}" for case in SHEET_UI_TESTS.get(target, [])]
+                if sheets:
+                    print(f"{name}: running the shared bottom sheet checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in sheets],
+                                 output / f"{name}-sheets.xcresult", settings):
+                        failures.append(f"{name}: shared bottom sheet UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in sheets)
                 billing = {
                     "SocialHubUITests": BILLING_PHONE_TESTS,
                     "SocialHubMacUITests": ["BillingMacUITests/testGiftAndBillingInBothAppearances"],
