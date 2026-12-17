@@ -17,7 +17,7 @@ test("Space and Event use icon actions and the Space uses profile sections", asy
     expect(tab!.x + tab!.width).toBeLessThanOrEqual(list!.x + list!.width);
   }
   await tabList.getByRole("tab", { name: "Events", exact: true }).click();
-  await space.getByRole("button", { name: "Neurodivergent Crafting Night", exact: true }).click();
+  await space.getByRole("button", { name: "View Neurodivergent Crafting Night", exact: true }).click();
   const event = page.getByRole("region", { name: "Event details" });
   await expect(event.locator(".gathering-action-row").getByRole("button", { name: "Add to calendar" }).locator("svg")).toBeVisible();
   await expect(event.getByRole("button", { name: /^(Join event|Going · Leave event)$/ })).toBeVisible();
