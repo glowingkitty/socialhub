@@ -27,8 +27,10 @@ pub const SETTING: &str = "last_seen";
 /// `active` when nothing is shown.
 pub const HIDDEN: &str = "00000";
 const DAY_MS: i64 = 86_400_000;
-const JITTER_MIN_MS: u64 = 10 * 60_000;
-const JITTER_MAX_MS: u64 = 120 * 60_000;
+// Short enough that the new day still goes out during an ordinary visit: a delay that outlives
+// the visit leaves contacts on yesterday's label.
+const JITTER_MIN_MS: u64 = 60_000;
+const JITTER_MAX_MS: u64 = 10 * 60_000;
 /// Time zone offsets the apps may pass (minutes east of UTC).
 const MAX_OFFSET_MIN: i64 = 14 * 60;
 
@@ -39,13 +41,33 @@ pub fn local_day(now_ms: u64, offset_min: i64) -> i64 {
 }
 
 /// What a receiver shows for a day, against its own `today`: `today` (the same day, or a
-/// sender ahead in time zone), `week` (1 to 6 days ago) or `older`.
+/// sender ahead in time zone), `week` (since this week's Monday) or `older`.
 pub fn bucket(day: i64, today: i64) -> &'static str {
-    match today - day {
-        i64::MIN..=0 => "today",
-        1..=6 => "week",
-        _ => "older",
+    // 1970-01-01 was a Thursday.
+    let monday = today - (today + 3).rem_euclid(7);
+    if day >= today {
+        "today"
+    } else if day >= monday {
+        "week"
+    } else {
+        "older"
     }
+}
+
+/// Whether a moment can belong to the sender's local day `day`, in any time zone.
+fn within_day(at_ms: u64, day: i64) -> bool {
+    let margin = MAX_OFFSET_MIN * 60_000;
+    (day * DAY_MS - margin..(day + 1) * DAY_MS + margin).contains(&(at_ms as i64))
+}
+
+/// The newest day a kept entry shows on the viewer's calendar: the announced day, and the
+/// moments the viewer already knows (when that day was announced, their last message).
+fn seen_day(entry: &Value, offset_min: i64) -> Option<i64> {
+    ["announced_at", "messaged_at"]
+        .iter()
+        .filter_map(|key| entry[*key].as_u64().map(|at| local_day(at, offset_min)))
+        .chain(entry["day"].as_i64())
+        .max()
 }
 
 /// `active` on the wire: always five digits.
@@ -97,6 +119,16 @@ impl<T: Transport> Client<T> {
             .filter_map(|b| decode(&b["active"]).flatten())
             .max();
         Some((true, day))
+    }
+
+    /// When the other member's records first showed `day` (the signed time of the record).
+    fn peer_announced_at(&mut self, chat: &str, day: i64) -> Option<u64> {
+        let me = self.account["id"].clone();
+        self.opened_receipts(chat)
+            .into_iter()
+            .filter(|b| b["account_id"] != me && decode(&b["active"]) == Some(Some(day)))
+            .filter_map(|b| b["at"].as_u64())
+            .min()
     }
 
     /// The two fields this device's record carries in a one-to-one chat: `(active, last_seen)`.
@@ -168,16 +200,29 @@ impl<T: Transport> Client<T> {
         };
         let before = self.state["last_seen"]["people"][&peer].clone();
         let after = match (info["met_in_person"] == true, self.peer_last_seen(chat)) {
-            (true, Some((true, Some(day)))) => {
-                let kept = before["day"].as_i64().unwrap_or(0);
-                if kept >= day {
-                    before.clone()
-                } else {
-                    json!({"day":day,"received_at":(self.wall_clock)()})
+            (true, Some((true, day))) => {
+                let mut after = before.clone();
+                if let Some(day) = day.filter(|d| *d > before["day"].as_i64().unwrap_or(0)) {
+                    after["day"] = json!(day);
+                    after["received_at"] = json!((self.wall_clock)());
+                    after["announced_at"] = json!(self
+                        .peer_announced_at(chat, day)
+                        .filter(|at| within_day(*at, day)));
                 }
+                // A message from them is activity this device already knows about.
+                let messaged = self.state["history"][chat]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|m| m["sender_id"] == peer.as_str() && m["body"]["system"].is_null())
+                    .filter_map(crate::chat_messages::timestamp)
+                    .max();
+                if messaged > before["messaged_at"].as_u64() {
+                    after["messaged_at"] = json!(messaged);
+                }
+                after
             }
-            // Nothing new: an older app, no record yet, or no day on their devices yet.
-            (true, None | Some((true, None))) => before.clone(),
+            (true, None) => before.clone(),
             _ => Value::Null,
         };
         if after == before {
@@ -231,8 +276,11 @@ impl<T: Transport> Client<T> {
             // Gone or unreachable: the chat's next sync or the next day tries again.
             if self.refresh_last_seen(chat).is_ok() {
                 updated += 1;
+                self.clear_due(chat);
+            } else {
+                // Not written (offline, server): the next report tries again.
+                self.state["last_seen"]["due"][chat] = json!(now);
             }
-            self.clear_due(chat);
         }
         if !due.is_empty() {
             self.persist()?;
@@ -265,7 +313,7 @@ impl<T: Transport> Client<T> {
                 .into_iter()
                 .flatten()
             {
-                if let Some(day) = entry["day"].as_i64() {
+                if let Some(day) = seen_day(entry, offset_min) {
                     people.insert(id.clone(), json!(bucket(day, today)));
                 }
             }
@@ -311,13 +359,39 @@ mod tests {
         assert_eq!(local_day(at, 100_000), local_day(at, 14 * 60));
     }
 
+    /// Days since 1970 of Monday 2026-12-14.
+    const MONDAY: i64 = 20_801;
+    const HOUR: u64 = 3_600_000;
+
     #[test]
-    fn buckets_decay_today_week_older() {
-        assert_eq!(bucket(100, 100), "today");
-        assert_eq!(bucket(101, 100), "today"); // a sender ahead in time zone
-        assert_eq!(bucket(99, 100), "week");
-        assert_eq!(bucket(94, 100), "week");
-        assert_eq!(bucket(93, 100), "older");
+    fn the_most_specific_label_wins_at_day_and_week_boundaries() {
+        let wednesday = MONDAY + 2;
+        assert_eq!(bucket(wednesday, wednesday), "today");
+        assert_eq!(bucket(wednesday + 1, wednesday), "today"); // a sender ahead in time zone
+        assert_eq!(bucket(wednesday - 1, wednesday), "week");
+        assert_eq!(bucket(MONDAY, wednesday), "week");
+        assert_eq!(bucket(MONDAY - 1, wednesday), "older");
+        assert_eq!(bucket(MONDAY, MONDAY), "today");
+        assert_eq!(bucket(MONDAY - 1, MONDAY), "older");
+        assert_eq!(bucket(MONDAY, MONDAY + 6), "week"); // Sunday
+        assert_eq!(bucket(MONDAY, MONDAY + 7), "older"); // next Monday
+    }
+
+    #[test]
+    fn known_moments_count_on_the_viewers_calendar() {
+        // Tuesday 23:30 UTC: still Tuesday in UTC, Wednesday in Berlin (+60).
+        let at = MONDAY as u64 * 24 * HOUR + 47 * HOUR + HOUR / 2;
+        // Announced as Tuesday by a sender west of the viewer.
+        let entry = json!({"day":MONDAY + 1,"announced_at":at});
+        assert_eq!(seen_day(&entry, 0), Some(MONDAY + 1));
+        assert_eq!(seen_day(&entry, 60), Some(MONDAY + 2));
+        assert_eq!(seen_day(&entry, -300), Some(MONDAY + 1));
+        // A message today beats an older announced day.
+        let entry = json!({"day":MONDAY - 3,"messaged_at":at});
+        assert_eq!(seen_day(&entry, 60), Some(MONDAY + 2));
+        assert_eq!(seen_day(&Value::Null, 0), None);
+        assert!(within_day(at, MONDAY + 1));
+        assert!(!within_day(at, MONDAY - 1));
     }
 
     #[test]

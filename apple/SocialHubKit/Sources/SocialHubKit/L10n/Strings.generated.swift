@@ -1523,8 +1523,6 @@ extension L10n {
         public static var a11yRowCall: String { L10n.string("chats.a11yRowCall", ", call in progress") }
         /// , group
         public static var a11yRowGroup: String { L10n.string("chats.a11yRowGroup", ", group") }
-        /// , met at {place}
-        public static func a11yRowMet(place: String) -> String { L10n.format("chats.a11yRowMet", ", met at %1$@", [L10n.Arg.string(place)]) }
         /// , muted
         public static var a11yRowMuted: String { L10n.string("chats.a11yRowMuted", ", muted") }
         /// , pinned
@@ -1979,8 +1977,6 @@ extension L10n {
         public static var messagesUpdateError: String { L10n.string("chats.messagesUpdateError", "Couldn’t update the messages.") }
         /// Met at {place}
         public static func metAt(place: String) -> String { L10n.format("chats.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
-        /// Met at {place}
-        public static func metAtTitle(place: String) -> String { L10n.format("chats.metAtTitle", "Met at %1$@", [L10n.Arg.string(place)]) }
         /// Met at {place} · View profile
         public static func metAtViewProfile(place: String) -> String { L10n.format("chats.metAtViewProfile", "Met at %1$@ · View profile", [L10n.Arg.string(place)]) }
         /// Only if you really have. {name} gets a request to confirm. Once they do, you’re connected and see each other’s private profiles.

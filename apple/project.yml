@@ -616,6 +616,8 @@ targets:
       - path: SocialHub/Sources/Design/Theme.swift
       - path: SocialHub/Sources/Design/Typography.swift
       - path: SocialHub/Sources/Design/Motion.swift
+      - path: SocialHub/Sources/Design/PressableStyle.swift
+      - path: SocialHub/Sources/Design/BottomSheet.swift
       - path: SocialHub/Sources/Design/GeneratedAvatarView.swift
       - path: SocialHub/Resources/Localization/Localizable.xcstrings
         buildPhase: resources

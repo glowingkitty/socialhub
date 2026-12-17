@@ -13287,24 +13287,6 @@
       },
       "comment": "Appended to the chat row label; starts with a comma"
     },
-    "chats.a11yRowMet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", met at %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", getroffen bei %1$@"
-          }
-        }
-      },
-      "comment": "Appended to the chat row label; starts with a comma"
-    },
     "chats.a11yRowMuted": {
       "extractionState": "manual",
       "localizations": {
@@ -17349,23 +17331,6 @@
         }
       },
       "comment": "Where you met this person in person; place is written by people"
-    },
-    "chats.metAtTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Met at %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getroffen bei %1$@"
-          }
-        }
-      }
     },
     "chats.metAtViewProfile": {
       "extractionState": "manual",

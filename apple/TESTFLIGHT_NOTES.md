@@ -26,7 +26,7 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Local AI summaries: one switch in Settings > AI. Other devices: a long voice message you receive offers Gemma once. Cancel on a summary stays cancelled.
 - Message menu (fixed): hold a message. Only our menu opens (no system Copy/Share), it always fits on screen and scrolls if needed, long messages show a short faded preview. Copy is in the menu; Select text for part of it.
 - Plans (new): Settings > Billing: plan, usage, Plus/Pro/Max at App Store prices. On Free, Post or Create event opens Plus. Sandbox purchase, switch, Restore.
-- Last active (new): "Active today" or "this week" under a met person's name in 1:1 chats and profiles. Off: Settings > Privacy.
+- Last active (fixed): today / this week (since Monday) / over a week ago under a met person's name. Chats list: no meeting place.
 - Widgets (new): Recent chats (tap, call, write), posts from people you've met, your next events; Home and Lock Screen, Mac desktop. Message text off by default (Settings > Privacy).
 - Share into SocialHub (new): Share > SocialHub in Safari, Photos or Files. Send a link, photo, video, PDF or text to a chat, start a post, or make an event from a Luma, Meetup, RA or Eventbrite link (check the details).
 - Voice messages: long stretches where nobody speaks (even with background noise) are cut before sending, with no extra step. Record with a long pause and tap Send to see “Removing pauses…” briefly in the composer. Transcripts say "Transcribed on device:".
