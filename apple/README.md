@@ -5231,3 +5231,8 @@ not native detents, because a native sheet cannot blur the app behind it. Differ
 (allowed, platform conventions): the attach choices are a sheet here, the web opens the browser's
 file chooser; the Events "Navigate" chooser stays web-specific. The system confirmation for
 resetting a profile link stays native.
+- Summary rework (Marco, 17 Dec 2026): one pass in the sender's voice (kit `VoiceSummary`; old sentence picking removed).
+  Names: space and event names (`KnownNames`) go to transcription and summaries; contacts' private names
+  only to a correction kept on this device (kit `NameCorrection`, app `NameCorrections`), because
+  transcripts and summaries are shared with the chat. Web differences: no name correction, so no
+  "Restore original transcript", and no transcription vocabulary (the browser models take none).
