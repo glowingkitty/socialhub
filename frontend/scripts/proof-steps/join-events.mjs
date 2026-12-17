@@ -11,6 +11,7 @@ export default async (page, { checkpoint }) => {
   await pause(1500);
   await checkpoint("event-page");
   await page.goto(new URL("#spaces", page.url()).href);
+  await page.reload();
   await pause(1500);
   const space = page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true });
   await space.evaluate((element) => element.scrollIntoView({ block: "center" }));
@@ -21,6 +22,7 @@ export default async (page, { checkpoint }) => {
   if (await save.isVisible().catch(() => false)) await save.click();
   await pause();
   await page.goto(new URL("#spaces", page.url()).href);
+  await page.reload();
   await pause(2500);
   await checkpoint("spaces");
 };
