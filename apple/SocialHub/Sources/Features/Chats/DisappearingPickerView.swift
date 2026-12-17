@@ -140,3 +140,21 @@ struct DisappearingGlyph: View {
         .accessibilityHidden(decorative)
     }
 }
+
+/// A timed message's glyph before its time, labelled "Disappears in 59 min" (web
+/// `.bubble-timer`, `data-testid="message-timer"`).
+struct MessageTimerGlyph: View {
+    let expiresAt: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            DisappearingGlyph(size: 11, decorative: false)
+                .opacity(0.8)
+                .accessibilityElement()
+                .accessibilityLabel(DisappearingTimer.disappearsIn(expiresAt: expiresAt, now: context.date))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("message-timer")
+                .help(DisappearingTimer.disappearsIn(expiresAt: expiresAt, now: context.date))
+        }
+    }
+}

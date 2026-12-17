@@ -266,8 +266,8 @@ struct ChatScreen: View {
                                    unreadCount: openingUnreadCount, speakUnread: unreadAction(chat),
                                    notificationMessage: notificationMessage,
                                    notificationTap: notificationMessage == nil ? nil : notification?.id,
-                                   openDisappearing: { disappearingOpen = true },
-                                   openSettings: openInfo, openProfile: viewProfile)
+                                   openSettings: openInfo, openProfile: viewProfile,
+                                   openDisappearing: { disappearingOpen = true })
                         .id(chat.id)
                         .onPinchClose(enabled: true, back)
                     if let notification, notificationMessage == nil {
