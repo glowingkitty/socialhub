@@ -263,7 +263,7 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
                     let voice = upload(core, chat, &audio, true, json!({"kind":"audio","duration":4.0,
                         "waveform":vec![64; 64],"mime":"audio/mp4","filename":"Voice message.m4a"}));
                     ok(core, "message_summary_record", json!({"chat_id":chat,"target":voice,
-                        "part":"transcript","text":format!("Summary of day {day}"),"model":"gemma-4-e2b"}));
+                        "part":"voice-0","text":format!("Summary of day {day}"),"model":"gemma-4-e2b"}));
                     media.push(voice);
                 }
                 13 | 14 | 15 => call_line(core, chat, n, "cancelled"),
