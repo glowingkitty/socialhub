@@ -13,7 +13,9 @@ final class BottomSheetUITests: SocialHubUITestCase {
         waitFor(app.buttons[close], file: file, line: line)
         snapshot(app, "\(device)-light-sheet-\(name)")
         app.buttons[close].tap()
-        XCTAssertTrue(element(app, "bottom-sheet-handle").waitForNonExistence(timeout: 5), file: file, line: line)
+        let gone = element(app, "bottom-sheet-handle").waitForNonExistence(timeout: 5)
+        if !gone { snapshot(app, "\(device)-sheet-\(name)-did-not-close") }
+        XCTAssertTrue(gone, "\(name): the sheet is still open after \(close)", file: file, line: line)
     }
 
     func testFiltersUseTheSharedSheet() {
@@ -43,6 +45,11 @@ final class BottomSheetUITests: SocialHubUITestCase {
         app.buttons["open-filter"].tap()
         let search = app.textFields["events-search"]
         waitFor(search)
+        search.tap()
+        let keyboard = app.keyboards.firstMatch.waitForExistence(timeout: 5)
+        snapshot(app, "\(device)-events-search-after-tap")
+        XCTAssertTrue(element(app, "filter-panel").exists, "the sheet closed when the field was tapped")
+        XCTAssertTrue(keyboard, "no keyboard after tapping the search field; focus=\(String(describing: search.value(forKey: "hasKeyboardFocus")))")
         typeText(into: search, "craft")
         // The keyboard has resized the sheet by now; it must not have closed or lost focus.
         XCTAssertFalse(search.waitForNonExistence(timeout: 2))
