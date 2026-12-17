@@ -68,3 +68,11 @@ members). The record body:
 - Web real backend: `frontend/tests/real/chat-receipts.spec.ts`.
 - Apple kit: `ChatReceiptsTests` (labels, group counts, notes, fetch, read only while open and
   active, settings, mirror). Written, not run (owner rule).
+
+## Read on one device, read everywhere (16 Dec 2026)
+
+Each device's receipt record carries `own_read`: how far it read, sealed with the account key, with
+receipts on or off. Other members and the server cannot read it. The chat list reports
+`own_receipt_at` (when one of your devices last wrote); a device that sees it change syncs that chat,
+takes the highest position, caps the unread count and clears the chat's notifications. Test:
+`crates/socialhub-server/tests/chat_sync.rs`, which also holds the multi-device history test.

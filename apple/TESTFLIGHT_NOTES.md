@@ -8,6 +8,8 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Read state (fixed): read a chat on one device; its unread count and notifications clear on your others.
+- Show AI summaries (new): Settings > AI. Off hides summaries; transcripts stay.
 - Long chats (fixed): scroll up in your longest chat on Mac and iPhone (trackpad, mouse wheel, scrollbar). It keeps loading to the first message, with "Loading earlier messages" while it works.
 - Chat start (new): large picture and name, how you met with a map (tap it to navigate), a lock line, and the chat settings (tap to open).
 - Bottom sheets (redone): every menu, filter and chooser slides up over the blurred app, fits its content, has a handle and close button, and the main button sits at the bottom.
@@ -32,5 +34,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Voice messages: long stretches where nobody speaks (even with background noise) are cut before sending, with no extra step. Record with a long pause and tap Send to see “Removing pauses…” briefly in the composer. Transcripts say "Transcribed on device:".
 - Calls that can't connect (fixed): if the other phone answers but no connection comes through, the call says why in plain words and stays until you close it.
 - Drafts (new): + → Drafts in the post composer; encrypted, synced to your devices and the web.
-- Private background and group photos: checked for nudity on your device only, uploaded encrypted, no AI label. Saving them or a private picture should work.
 <!-- what-to-test:end -->
