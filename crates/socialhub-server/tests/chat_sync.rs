@@ -288,6 +288,8 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
 fn every_device_of_both_people_holds_the_same_history() {
     let s = system(false);
     let (mut ari, mut bo, chat) = pair_of_friends(&s, "sync");
+    // The history is seeded in one run: well past the free plan's daily message limit.
+    s.sql("UPDATE accounts SET plan='pro'");
     send(&mut ari, &chat, "the very first message");
     refresh(&mut bo, &chat);
     // Second devices of both, added before the history: one stays online, one stays offline.
