@@ -205,6 +205,11 @@ fn upload(core: &mut AppleCore, chat: &str, bytes: &[u8], file: bool, mut item: 
         .call("media_begin", &args, Some(bytes))
         .unwrap_or_else(|e| panic!("media_begin: {e:#}"));
     let handle = begun["handle"].as_str().unwrap().to_owned();
+    // Photos carry a small preview, as the apps make it.
+    if !file {
+        core.call("media_preview", &json!({"handle":handle}), Some(bytes))
+            .unwrap_or_else(|e| panic!("media_preview: {e:#}"));
+    }
     let mut done = 0;
     loop {
         let part = ok(core, "media_upload_part", json!({"handle":handle,"first":done,"count":2}));
