@@ -5291,6 +5291,7 @@ export interface MessageParams {
   "settings.sendCodeToYourEmail": undefined;
   "settings.sendNewCode": undefined;
   "settings.setPasscodeFirst": undefined;
+  "settings.showSummaries": undefined;
   "settings.signedInDevices": undefined;
   "settings.spotlightCallAction": undefined;
   "settings.spotlightCallShort": undefined;

@@ -328,6 +328,7 @@
   "downloadFailed": "Download failed",
   "downloadSizes": "{done} of {total}",
   "summaryCheckStopped": "The app closed while checking this download. Close other apps and try again.",
+  "showSummaries": "Show AI summaries",
   "localSummaries": "Local AI summaries",
   "localSummariesApple": "Built into this device by Apple Intelligence. Nothing to download.",
   "localSummariesNotReady": "Apple’s model is still getting ready on this device.",

@@ -4,11 +4,18 @@ import SwiftUI
 
 struct SummaryModelSettingsView: View {
     @Environment(\.theme) private var theme
+    @AppStorage(OnDeviceSummary.shownKey) private var shown = true
     private var store: SummaryModelStore { .shared }
 
     var body: some View {
         if store.engine != .none {
             VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: $shown) {
+                    Text(L10n.Settings.showSummaries)
+                        .font(.lexend(16, .bold))
+                }
+                .tint(theme.accent)
+                .accessibilityIdentifier("show-summaries")
                 Toggle(isOn: Binding(get: { store.isOn }, set: { store.turn($0) })) {
                     Text(L10n.Settings.localSummaries)
                         .font(.lexend(16, .bold))

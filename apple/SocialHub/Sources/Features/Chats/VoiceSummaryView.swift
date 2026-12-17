@@ -43,7 +43,9 @@ struct VoiceSummaryView<FullText: View>: View {
 
     var body: some View {
         let state = store.state(key)
-        let summary: String? = { if case .done(let local) = state { return local.text }; return shared?.text }()
+        // Hidden by the setting, unless asked for on this message.
+        let wanted = OnDeviceSummary.visible || store.requestCount(key) > 0
+        let summary: String? = { guard wanted else { return nil }; if case .done(let local) = state { return local.text }; return shared?.text }()
         let note: String? = { if case .done(let local) = state { return MessageSummaries.note(local.model) }; return shared?.note }()
         let showFull = fullPreference ?? followingPlayback
         VStack(alignment: .leading, spacing: 4) {
@@ -59,7 +61,7 @@ struct VoiceSummaryView<FullText: View>: View {
             if case .failed(let reason) = state {
                 SummaryFailureNote(reason: reason)
             }
-            if summary == nil, SummaryModelStore.shared.offers(key, received: received, text: text) {
+            if summary == nil, wanted, SummaryModelStore.shared.offers(key, received: received, text: text) {
                 SummaryOfferCard().onAppear { SummaryModelStore.shared.offered(key) }
             }
             if summary != nil {

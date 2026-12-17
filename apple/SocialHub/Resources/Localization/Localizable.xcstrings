@@ -91642,6 +91642,23 @@
         }
       }
     },
+    "settings.showSummaries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show AI summaries"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Zusammenfassungen anzeigen"
+          }
+        }
+      }
+    },
     "settings.signedInDevices": {
       "extractionState": "manual",
       "localizations": {

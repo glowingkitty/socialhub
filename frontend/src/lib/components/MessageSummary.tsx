@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { t } from "#lib/i18n";
 import { formatNumber } from "#lib/i18n/format";
 import { isSummaryEligible, summaryParagraph, type SummaryKind } from "#lib/message-summary";
-import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryModel, useSummaryRequest, type SummaryFailure, type SummaryPhase } from "#lib/summaries";
+import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryModel, useSummaryRequest, useSummariesShown, type SummaryFailure, type SummaryPhase } from "#lib/summaries";
 import type { MessageSummaryRecord, SummaryModel } from "#lib/types";
 import "./MessageSummary.css";
 
@@ -74,12 +74,13 @@ export default function MessageSummary({ chatId, messageId, part, shared, text, 
   const key = summaryKey(chatId, messageId, part);
   const state = useSummary(key);
   const request = useSummaryRequest(key);
+  const wanted = useSummariesShown() || !!request;
   const model = useSummaryModel();
   const [fullPreference, setFullPreference] = useState<boolean>();
   const showFull = forceFull || (fullPreference ?? followingPlayback ?? false);
   const contentId = useId();
   // This device's newest one until it is shared, else the chat's (made on any participant's device).
-  const summary = suppliedSummary?.length ? summaryParagraph(suppliedSummary)
+  const summary = !wanted ? "" : suppliedSummary?.length ? summaryParagraph(suppliedSummary)
     : state.status === "done" ? state.text : shared?.text ?? "";
   const note = state.status === "done" ? summaryNote("browser") : shared && !suppliedSummary ? summaryNote(shared.model) : null;
   const showingSummary = !!summary && !showFull;

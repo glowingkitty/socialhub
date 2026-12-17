@@ -10423,6 +10423,8 @@ extension L10n {
         public static var sendNewCode: String { L10n.string("settings.sendNewCode", "Send a new code") }
         /// Set a device passcode to use app lock.
         public static var setPasscodeFirst: String { L10n.string("settings.setPasscodeFirst", "Set a device passcode to use app lock.") }
+        /// Show AI summaries
+        public static var showSummaries: String { L10n.string("settings.showSummaries", "Show AI summaries") }
         /// Signed-in devices
         public static var signedInDevices: String { L10n.string("settings.signedInDevices", "Signed-in devices") }
         /// Call contact

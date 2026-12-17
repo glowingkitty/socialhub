@@ -34,7 +34,12 @@ enum OnDeviceSummary {
     }
 
     /// False on devices that never show summaries, not even ones made elsewhere.
-    static var visible: Bool {
+    static var visible: Bool { available && UserDefaults.standard.object(forKey: shownKey) as? Bool ?? true }
+
+    /// Settings "Show AI summaries" (web `useSummariesShown`).
+    static let shownKey = "showSummaries"
+
+    static var available: Bool {
         #if DEBUG
         if testing { return true }
         #endif

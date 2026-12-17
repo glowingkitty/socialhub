@@ -138,7 +138,7 @@ struct DemoMenu: View {
                 }
                 VStack(spacing: 0) {
                     // Plan: accounts and the demo; live guests have no plan (web: no `billing`).
-                    ForEach(SettingsGroup.allCases.filter { ($0 != .ai || OnDeviceSummary.visible) && ($0 != .plan || !model.guest.isLive || signedIn) }) { item in
+                    ForEach(SettingsGroup.allCases.filter { ($0 != .ai || OnDeviceSummary.available) && ($0 != .plan || !model.guest.isLive || signedIn) }) { item in
                         groupRow(item, last: item == SettingsGroup.allCases.last)
                     }
                 }

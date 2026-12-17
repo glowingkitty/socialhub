@@ -328,6 +328,7 @@
   "downloadFailed": "Download fehlgeschlagen",
   "downloadSizes": "{done} von {total}",
   "summaryCheckStopped": "Die App wurde beim Prüfen des Downloads geschlossen. Schließ andere Apps und versuch es noch mal.",
+  "showSummaries": "KI-Zusammenfassungen anzeigen",
   "localSummaries": "Lokale KI-Zusammenfassungen",
   "localSummariesApple": "Durch Apple Intelligence in dieses Gerät eingebaut. Nichts zu laden.",
   "localSummariesNotReady": "Apples Modell wird auf diesem Gerät noch vorbereitet.",

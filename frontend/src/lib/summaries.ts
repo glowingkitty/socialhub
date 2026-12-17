@@ -105,6 +105,22 @@ export function useBrowserSummaryEnabled() {
   return useSyncExternalStore(subscribe, () => browserEnabled);
 }
 
+/** Settings "Show AI summaries": off hides summaries, one's own and the chat's; the full text,
+ * transcript included, stays. One asked for on purpose is still shown. */
+const showPreference = "socialhub-show-summaries";
+const shownPreference = () => {
+  try { return localStorage.getItem(showPreference) !== "off"; } catch { return true; }
+};
+let shown = shownPreference();
+export function setSummariesShown(value: boolean) {
+  shown = value;
+  try { localStorage.setItem(showPreference, value ? "on" : "off"); } catch { /* memory-only preference */ }
+  emit();
+}
+export function useSummariesShown() {
+  return useSyncExternalStore(subscribe, () => shown);
+}
+
 let available: boolean | undefined;
 let checking: Promise<boolean> | undefined;
 export function summaryModelAvailable(): Promise<boolean> {

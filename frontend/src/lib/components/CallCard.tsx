@@ -17,7 +17,7 @@ import { callDuration } from "#lib/calls/state";
 import { callCardBody, callCardHeaderParts, PREVIEW_LINES, SUMMARY_WAIT_MS, type CallCard as Card } from "#lib/calls/call-card";
 import { clockLabel, saveTranscriptFile, transcriptEntries, transcriptFileName, transcriptFileText } from "#lib/calls/transcript-view";
 import { summaryParagraph } from "#lib/message-summary";
-import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummary, useSummaryRequest } from "#lib/summaries";
+import { cancelSummary, loadSummary, runSummary, shareTo, summaryKey, useSummariesShown, useSummary, useSummaryRequest } from "#lib/summaries";
 import CallIcon from "./CallIcons";
 import { SummaryErrorNote, SummaryProgress, summaryNote } from "./MessageSummary";
 import "./CallScreen.css";
@@ -93,7 +93,8 @@ export default function CallCard({ card, chatId, otherName, otherAvatar, now: fi
     if (request && source && !transcript?.truncated) void runSummary(key, "call", undefined, async () => source, { share, again: true });
   }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
   const shared = card.summary?.callSummary;
-  const summary = local.status === "done" ? { text: local.text, model: "browser" as const }
+  const summariesShown = useSummariesShown();
+  const summary = !summariesShown ? null : local.status === "done" ? { text: local.text, model: "browser" as const }
     : shared ? { text: summaryParagraph(shared.bullets), model: shared.model } : null;
   const shown = open ? entries : body === "preview" ? entries.slice(0, PREVIEW_LINES) : [];
   const download = () => {
