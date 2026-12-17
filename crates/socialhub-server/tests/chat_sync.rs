@@ -212,7 +212,11 @@ fn upload(core: &mut AppleCore, chat: &str, bytes: &[u8], file: bool, mut item: 
     }
     let mut done = 0;
     loop {
-        let part = ok(core, "media_upload_part", json!({"handle":handle,"first":done,"count":2}));
+        let part = ok(
+            core,
+            "media_upload_part",
+            json!({"handle":handle,"first":done,"count":2}),
+        );
         done = part["done"].as_u64().unwrap();
         if part["complete"] == true {
             break;
@@ -256,14 +260,35 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
             refresh(core, chat);
             n += 1;
             match turn {
-                3 => media.push(upload(core, chat, &png, false, json!({"kind":"image","width":96,"height":64}))),
-                7 => media.push(upload(core, chat, &pdf, true,
-                    json!({"kind":"file","mime":"application/pdf","filename":"Plan.pdf","pages":1}))),
+                3 => media.push(upload(
+                    core,
+                    chat,
+                    &png,
+                    false,
+                    json!({"kind":"image","width":96,"height":64}),
+                )),
+                7 => media.push(upload(
+                    core,
+                    chat,
+                    &pdf,
+                    true,
+                    json!({"kind":"file","mime":"application/pdf","filename":"Plan.pdf","pages":1}),
+                )),
                 11 => {
-                    let voice = upload(core, chat, &audio, true, json!({"kind":"audio","duration":4.0,
-                        "waveform":vec![64; 64],"mime":"audio/mp4","filename":"Voice message.m4a"}));
-                    ok(core, "message_summary_record", json!({"chat_id":chat,"target":voice,
-                        "part":"voice-0","text":format!("Summary of day {day}"),"model":"gemma-4-e2b"}));
+                    let voice = upload(
+                        core,
+                        chat,
+                        &audio,
+                        true,
+                        json!({"kind":"audio","duration":4.0,
+                        "waveform":vec![64; 64],"mime":"audio/mp4","filename":"Voice message.m4a"}),
+                    );
+                    ok(
+                        core,
+                        "message_summary_record",
+                        json!({"chat_id":chat,"target":voice,
+                        "part":"voice-0","text":format!("Summary of day {day}"),"model":"gemma-4-e2b"}),
+                    );
                     media.push(voice);
                 }
                 13 | 14 | 15 => call_line(core, chat, n, "cancelled"),
@@ -271,8 +296,12 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
                 18 => call_line(core, chat, n, "completed"),
                 21 => {
                     let id = send(core, chat, &format!("day {day} typo"));
-                    ok(core, "chat_message_action", json!({"id":chat,"action":
-                        {"kind":"edit","message":id,"text":format!("day {day} fixed")}}));
+                    ok(
+                        core,
+                        "chat_message_action",
+                        json!({"id":chat,"action":
+                        {"kind":"edit","message":id,"text":format!("day {day} fixed")}}),
+                    );
                 }
                 _ => {
                     send(core, chat, &format!("day {day} message {turn}"));
@@ -304,15 +333,22 @@ fn every_device_of_both_people_holds_the_same_history() {
     enrol(&mut ari_late, &mut ari, &chat);
 
     let mut devices: BTreeMap<&str, AppleCore> = BTreeMap::from([
-        ("ari phone", ari), ("ari mac (was offline)", ari_mac), ("ari new device", ari_late),
-        ("bo phone", bo), ("bo web (was offline)", bo_web),
+        ("ari phone", ari),
+        ("ari mac (was offline)", ari_mac),
+        ("ari new device", ari_late),
+        ("bo phone", bo),
+        ("bo web (was offline)", bo_web),
     ]);
     for (name, core) in &mut devices {
         println!("{name}: {} refreshes to settle", catch_up(core, &chat));
     }
     let expected = paged(devices.get_mut("ari phone").unwrap(), &chat);
     assert!(expected.len() > 110, "seeded {}", expected.len());
-    assert!(expected[0].contains("the very first message"), "{}", expected[0]);
+    assert!(
+        expected[0].contains("the very first message"),
+        "{}",
+        expected[0]
+    );
 
     let mut failures = Vec::new();
     let names: Vec<&str> = devices.keys().copied().collect();
@@ -338,7 +374,10 @@ fn every_device_of_both_people_holds_the_same_history() {
                 .filter(|id| core.chat_media(&chat, id, 0, "full").is_err())
                 .count();
             if lost > 0 {
-                failures.push(format!("{name}: {lost} of {} media do not load", media.len()));
+                failures.push(format!(
+                    "{name}: {lost} of {} media do not load",
+                    media.len()
+                ));
             }
         }
     }
@@ -350,7 +389,11 @@ fn unread(core: &mut AppleCore, chat: &str) -> usize {
     let me = account_id(core);
     let receipts = ok(core, "chat_receipts", json!({"id":chat}));
     let through = receipts["device_read_through"].as_u64().unwrap_or(0);
-    let rows = ok(core, "chat_messages", json!({"id":chat,"local":true,"limit":200}));
+    let rows = ok(
+        core,
+        "chat_messages",
+        json!({"id":chat,"local":true,"limit":200}),
+    );
     rows.as_array()
         .unwrap()
         .iter()
@@ -359,7 +402,11 @@ fn unread(core: &mut AppleCore, chat: &str) -> usize {
 }
 
 fn latest(core: &mut AppleCore, chat: &str) -> u64 {
-    let rows = ok(core, "chat_messages", json!({"id":chat,"local":true,"limit":1}));
+    let rows = ok(
+        core,
+        "chat_messages",
+        json!({"id":chat,"local":true,"limit":1}),
+    );
     rows[0]["sequence"].as_u64().unwrap()
 }
 
@@ -397,8 +444,16 @@ fn reading_on_one_device_reads_it_on_the_others() {
     let before = own_receipt_at(&mut bo_mac, &chat);
 
     let through = latest(&mut bo, &chat);
-    ok(&mut bo, "chat_mark_read", json!({"id":chat,"through":through}));
-    assert_ne!(own_receipt_at(&mut bo_mac, &chat), before, "the list must show it");
+    ok(
+        &mut bo,
+        "chat_mark_read",
+        json!({"id":chat,"through":through}),
+    );
+    assert_ne!(
+        own_receipt_at(&mut bo_mac, &chat),
+        before,
+        "the list must show it"
+    );
     refresh(&mut bo_mac, &chat);
     assert_eq!(unread(&mut bo_mac, &chat), 0, "online device");
     catch_up(&mut bo_offline, &chat);
