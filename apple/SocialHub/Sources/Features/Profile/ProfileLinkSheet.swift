@@ -33,13 +33,11 @@ struct ProfileLinkPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if stage == .error {
-                title
                 alert(error).accessibilityIdentifier("profile-link-problem")
                 HStack { Spacer(); ProfileButton(title: L10n.Common.close, kind: .primary, identifier: "profile-link-close", action: onClose) }
             } else {
                 VStack(spacing: 6) {
                     Avatar(path: avatar.isEmpty ? nil : avatar, size: 84, id: personId, name: name).accessibilityHidden(true)
-                    title
                     Text(ProfileLinks.Sheet.note).font(.lexend(13.6)).foregroundStyle(theme.muted)
                         .accessibilityIdentifier("profile-link-note")
                 }
@@ -66,9 +64,6 @@ struct ProfileLinkPanel: View {
         }
         .onAppear { if own.isEmpty { own = initialName } }
         .accessibilityIdentifier("profile-link-panel")
-    }
-
-    private var title: some View {
     }
 
     private var consent: some View {

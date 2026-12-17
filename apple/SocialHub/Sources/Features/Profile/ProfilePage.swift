@@ -287,7 +287,7 @@ struct ProfilePage: View {
         }
         .overlay(alignment: .bottomLeading) {
             if filterOpen && hasViewButtons {
-                profileFilters(bottomInset: controlBottom + SectionViewButtons.buttonSize + 12)
+                profileFilters()
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
             if own && hasViewButtons {
@@ -392,15 +392,15 @@ struct ProfilePage: View {
         )
     }
 
-    @ViewBuilder private func profileFilters(bottomInset: CGFloat) -> some View {
+    @ViewBuilder private func profileFilters() -> some View {
         if tab == .posts {
             PostsFilterPanel(filter: .constant(.all), visibility: preferences.postsAudience, sort: preferences.postsSort,
-                             searchText: model.searchBinding(.profile(personId, .posts)), bottomInset: bottomInset, showsRelationship: false,
+                             searchText: model.searchBinding(.profile(personId, .posts)), showsRelationship: false,
                              onClose: { filterOpen = false })
         } else if tab == .events {
             GatheringFilterPanel(section: .events, labels: (all: L10n.Profile.filterAllEvents, mine: L10n.Profile.filterGoing),
                                  onlyMine: preferences.eventsGoing, sort: preferences.eventsSort,
-                                 searchText: preferences.eventsSearch, bottomInset: bottomInset,
+                                 searchText: preferences.eventsSearch,
                                  onClose: { filterOpen = false })
         }
     }

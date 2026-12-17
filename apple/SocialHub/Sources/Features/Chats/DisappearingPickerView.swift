@@ -116,3 +116,27 @@ extension View {
         }
     }
 }
+
+/// The small timer glyph (a dashed clock face): chat info's row and timed bubbles.
+struct DisappearingGlyph: View {
+    var size: CGFloat = 11
+    var lineWidth: CGFloat = 2.2
+    /// Hidden from assistive tech unless the caller labels it.
+    var decorative = true
+
+    var body: some View {
+        Canvas { context, canvas in
+            let scale = canvas.width / 24
+            let line = lineWidth * scale
+            let face = Path(ellipseIn: CGRect(x: 4 * scale, y: 5 * scale, width: 16 * scale, height: 16 * scale))
+            context.stroke(face, with: .foreground, style: StrokeStyle(lineWidth: line, dash: [3.4 * scale, 2.4 * scale]))
+            var hand = Path()
+            hand.move(to: CGPoint(x: 12 * scale, y: 9 * scale))
+            hand.addLine(to: CGPoint(x: 12 * scale, y: 13.4 * scale))
+            hand.addLine(to: CGPoint(x: 14.8 * scale, y: 15 * scale))
+            context.stroke(hand, with: .foreground, style: StrokeStyle(lineWidth: line, lineCap: .round))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(decorative)
+    }
+}
