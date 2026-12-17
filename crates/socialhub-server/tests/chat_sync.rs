@@ -291,7 +291,7 @@ fn seed(s: &System, a: &mut AppleCore, b: &mut AppleCore, chat: &str) -> Vec<Str
                     );
                     media.push(voice);
                 }
-                13 | 14 | 15 => call_line(core, chat, n, "cancelled"),
+                13..=15 => call_line(core, chat, n, "cancelled"),
                 17 => call_line(core, chat, n, "started"),
                 18 => call_line(core, chat, n, "completed"),
                 21 => {
