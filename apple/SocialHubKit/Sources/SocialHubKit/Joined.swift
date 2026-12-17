@@ -7,7 +7,7 @@ public enum Joined {
     /// "My upcoming events" shows this many before "Show all".
     public static let upcomingShown = 3
 
-    static func start(_ event: EventItem) -> Date? { ItemDates.date(event.startsAt) }
+    public static func start(_ event: EventItem) -> Date? { ItemDates.date(event.startsAt) }
     static func end(_ event: EventItem, start: Date?) -> Date? {
         ItemDates.date(event.endsAt) ?? start?.addingTimeInterval(3 * 3600)
     }
