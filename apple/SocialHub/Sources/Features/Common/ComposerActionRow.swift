@@ -179,6 +179,7 @@ struct ComposerActionRow: View {
                         }
                         .buttonStyle(.pressable)
                         .accessibilityLabel(action.label)
+                        .accessibilityIdentifier(action.id)
                     }
                 }
             }

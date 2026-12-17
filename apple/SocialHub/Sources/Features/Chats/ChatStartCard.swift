@@ -8,7 +8,6 @@ import SwiftUI
 struct ChatStartCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.openURL) private var openURL
     let conversation: Conversation
     let openProfile: () -> Void
     let openSettings: () -> Void
@@ -67,11 +66,7 @@ struct ChatStartCard: View {
                     .padding(.top, 6)
                     .accessibilityLabel(L10n.Spaces.navigate)
                     .accessibilityIdentifier("chat-start-map")
-                    .confirmationDialog(L10n.Spaces.navigate, isPresented: $navigating, titleVisibility: .visible) {
-                        Button(L10n.Chats.placeAppleMaps) { Directions.openApple(destination, openURL: openURL) }
-                        Button(L10n.Chats.placeGoogleMaps) { Directions.openGoogle(destination, openURL: openURL) }
-                        Button(L10n.Common.cancel, role: .cancel) {}
-                    }
+                    .navigateSheet(isPresented: $navigating, place: destination)
                 }
             }
             .padding(11)

@@ -32,6 +32,9 @@ BILLING_PHONE_MODELS = {
 
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
+        "BottomSheetUITests/testFiltersUseTheSharedSheet",
+        "BottomSheetUITests/testComposerSheetsUseTheSharedSheet",
+        "BottomSheetUITests/testEventSearchOpensAndStaysOpen",
         "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
         "ChatsUITests/testNotificationTapOpensExactChatWhenAppIsAlreadyRunning",
         "ChatsUITests/testNotificationTapClosesAnOpenSheet",

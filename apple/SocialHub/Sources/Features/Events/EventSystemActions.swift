@@ -102,29 +102,45 @@ enum Directions {
 
 /// The "Navigate" button with its Apple Maps / Google Maps choice.
 struct NavigateAction: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @Environment(\.openURL) private var openURL
     let place: MapDestination
     let identifier: String
     @State private var choosing = false
 
     var body: some View {
         GatheringRoundAction(title: L10n.Spaces.navigate, symbol: "location", identifier: identifier) { choosing = true }
-            .postViewerPresentation(isPresented: $choosing) {
-                BottomSheet(title: L10n.Spaces.navigate, identifier: "navigate-sheet", close: { choosing = false }) {
-                    VStack(spacing: 8) {
-                        ItemButton(title: L10n.Chats.placeAppleMaps, kind: .plain, identifier: "navigate-apple", fill: true) {
-                            choosing = false; Directions.openApple(place, openURL: openURL)
-                        }
-                        ItemButton(title: L10n.Chats.placeGoogleMaps, kind: .plain, identifier: "navigate-google", fill: true) {
-                            choosing = false; Directions.openGoogle(place, openURL: openURL)
-                        }
+            .navigateSheet(isPresented: $choosing, place: place)
+    }
+}
+
+extension View {
+    /// The Apple Maps / Google Maps choice as the shared bottom sheet.
+    func navigateSheet(isPresented: Binding<Bool>, place: MapDestination) -> some View {
+        modifier(NavigateSheet(isPresented: isPresented, place: place))
+    }
+}
+
+private struct NavigateSheet: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
+    @Binding var isPresented: Bool
+    let place: MapDestination
+
+    func body(content: Content) -> some View {
+        content.postViewerPresentation(isPresented: $isPresented) {
+            BottomSheet(title: L10n.Spaces.navigate, identifier: "navigate-sheet", close: { isPresented = false }) {
+                VStack(spacing: 8) {
+                    ItemButton(title: L10n.Chats.placeAppleMaps, kind: .plain, identifier: "navigate-apple", fill: true) {
+                        isPresented = false; Directions.openApple(place, openURL: openURL)
+                    }
+                    ItemButton(title: L10n.Chats.placeGoogleMaps, kind: .plain, identifier: "navigate-google", fill: true) {
+                        isPresented = false; Directions.openGoogle(place, openURL: openURL)
                     }
                 }
-                .presentationBackground(.clear)
-                .environment(model)
-                .environment(\.theme, theme)
             }
+            .presentationBackground(.clear)
+            .environment(model)
+            .environment(\.theme, theme)
+        }
     }
 }
