@@ -52,12 +52,6 @@ final class VoiceSummaryTests: XCTestCase {
         XCTAssertEqual(MessageSummaries.note("browser"), "Processed on device with the browser’s built-in model")
     }
 
-    func testDigitsAreForbiddenOnlyWhenTheSourceHasNone() {
-        XCTAssertNil(VoiceSummary.wordsOnlyGrammar(source: "um 17 Uhr"))
-        XCTAssertTrue(VoiceSummary.wordsOnlyGrammar(source: "halb acht")?.contains("๐-๙") == true)
-        XCTAssertFalse(VoiceSummary.wordsOnlyGrammar(source: "八点见")?.contains("八") == true)
-    }
-
     func testChunksPreserveLateTopicsAndUnicode() {
         let text = String(repeating: "Der Treffpunkt ist neben der großen Tür. ", count: 600) + " Letzter Punkt: Mittwoch."
         let chunks = VoiceSummary.chunks(text)

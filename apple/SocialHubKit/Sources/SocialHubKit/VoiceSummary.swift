@@ -47,7 +47,7 @@ public enum VoiceSummary {
                 Keep their doubt: "I think", "probably" and "maybe" stay, and an idea stays an idea.
                 A casual message stays casual: do not turn it into decisions, tasks or meeting notes.
                 After a correction keep only the corrected value.
-                Say only what the message says and copy dates, times and numbers exactly.
+                Say only what the message says. Write numbers, dates and times the way the message writes them: words stay words.
                 Be much shorter than the message: at most a third of its length, two to four plain sentences.
                 Keep what you ask of the listener, what is settled, and when and where; drop side stories and filler.
                 Never turn a statement into its opposite. No bullet points, headings or greeting.
@@ -73,15 +73,6 @@ public enum VoiceSummary {
                 No bullet points, headings or comment about the document.
                 """ + spelling
         }
-    }
-
-    /// A grammar for text without any digit, when the source has none: a summary must not turn words into
-    /// numbers. Digits of other scripts are excluded too, or the model writes those instead.
-    public static func wordsOnlyGrammar(source: String) -> String? {
-        guard source.rangeOfCharacter(from: .decimalDigits) == nil else { return nil }
-        var excluded = "0-9٠-٩۰-۹०-९০-৯๐-๙０-９"
-        if source.range(of: "\\p{Han}", options: .regularExpression) == nil { excluded += "零一二三四五六七八九十廿百千万" }
-        return "root ::= [^\(excluded)]*"
     }
 
     /// The longest answer asked for, in tokens: longer messages may get more.

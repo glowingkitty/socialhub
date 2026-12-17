@@ -78,9 +78,9 @@ const runOld = async (c, src) => {
 };
 const runNew = async (c, src, temperature) => {
   const limit = Math.min(384, Math.max(128, Math.floor(Buffer.byteLength(src) / 10)));
-  // As VoiceSummary.wordsOnlyGrammar.
-  const grammar = /\p{Nd}/u.test(src) ? undefined : 'root ::= [^0-9٠-٩۰-۹०-९০-৯๐-๙０-９零一二三四五六七八九十廿百千万]*';
-  const raw = trim(await ask(fresh(c), src, limit, c.lang, temperature, grammar));
+  let raw = trim(await ask(fresh(c), src, limit, c.lang, temperature));
+  // As VoiceSummary.compose: one retry with an added line.
+  if (!newOk(raw, src)) raw = trim(await ask(`${fresh(c)}\nKeep times written in words as words. Be brief and finish your last sentence.`, src, limit + 128, c.lang, temperature));
   return { raw, shown: newOk(raw, src) ? raw : null, ratio: +(raw.length / src.length).toFixed(2) };
 };
 

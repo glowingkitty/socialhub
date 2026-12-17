@@ -170,13 +170,6 @@ enum LocalSummaryEngine {
             defer { llama_sampler_free(sampler) }
             // When the input spells every number, keep the same notation through the notes and
             // final paragraph. The source checks still run before showing or sharing the result.
-            let writingGrammar = summaryMode ? VoiceSummary.wordsOnlyGrammar(source: source) : nil
-            if let rules = writingGrammar {
-                guard let grammar = llama_sampler_init_grammar(vocabulary, rules, "root") else {
-                    throw Failure.decode
-                }
-                llama_sampler_chain_add(sampler, grammar)
-            }
             if summaryMode {
                 let vocabularySize = llama_vocab_n_tokens(vocabulary)
                 guard let repetition = llama_sampler_init_penalties(vocabularySize, 64, 1.12, 0, 0.1) else {
