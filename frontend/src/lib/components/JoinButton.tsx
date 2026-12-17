@@ -75,7 +75,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={busy || over || declined || !!event.dummy}
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
       onClick={press}>
-      {!compact && <Icon name={going ? "select" : "calendar"} width={18} height={18} />}
+      {!compact && <Icon name={going ? "check" : "calendar"} width={18} height={18} />}
       {label}
     </button>
     {!compact && declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}

@@ -25,4 +25,7 @@ export default async (page, { checkpoint }) => {
   await page.goBack();
   await pause(2500);
   await checkpoint("spaces");
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop) e.scrollTop = 0; }); });
+  await pause(2500);
+  await checkpoint("spaces-map");
 };
