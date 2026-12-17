@@ -76,16 +76,11 @@ const runOld = async (c, src) => {
   const again = await ask(`${old(c)}\nKeep times written in words as words. Write a single short sentence of plain text, then stop.`, src, 320, c.lang);
   return { raw, shown: oldOk(again, src) ? again : null };
 };
-const SHORT = `\nBe much shorter than the message: at most a third of its length, two to four sentences. Keep what you ask of the listener, what is settled, and when and where; drop side stories and filler. Never turn a statement into its opposite.`;
-const EXAMPLE = {
-  de: `\nExample message: Äh, hi, also ich komm heute später, so um sieben, nee halb acht, weil die Bahn ausfällt, total nervig wieder. Ist aber nichts Wildes. Vielleicht koch ich danach noch was. Kannst du schon mal Brot holen?\nExample answer: Ich komme erst um halb acht, weil die Bahn ausfällt, nichts Wildes. Holst du schon Brot? Vielleicht koche ich danach noch.\nNever copy facts from the example.`,
-  en: `\nExample message: Um, hi, so I will be late tonight, like seven, no, half seven, because the train is cancelled, so annoying. It is no big deal though. I might cook something after. Can you get bread?\nExample answer: I will not be there until half seven because the train is cancelled, no big deal. Can you get bread? I might cook afterwards.\nNever copy facts from the example.`,
-};
-const PROMPTS = { plain: () => '', short: () => SHORT, example: (c) => SHORT + EXAMPLE[c.lang] };
-const runNew = async (c, src, temperature, prompt) => {
+const runNew = async (c, src, temperature) => {
   const limit = Math.min(384, Math.max(128, Math.floor(Buffer.byteLength(src) / 10)));
-  const grammar = /\d/.test(src) ? undefined : 'root ::= [^0-9]*';
-  const raw = trim(await ask(fresh(c) + PROMPTS[prompt](c), src, limit, c.lang, temperature, grammar));
+  // As VoiceSummary.wordsOnlyGrammar.
+  const grammar = /\p{Nd}/u.test(src) ? undefined : 'root ::= [^0-9٠-٩۰-۹०-९০-৯๐-๙０-９零一二三四五六七八九十廿百千万]*';
+  const raw = trim(await ask(fresh(c), src, limit, c.lang, temperature, grammar));
   return { raw, shown: newOk(raw, src) ? raw : null, ratio: +(raw.length / src.length).toFixed(2) };
 };
 
@@ -93,7 +88,7 @@ const cases = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url)))
 const results = [];
 for (const c of cases) for (const noise of ['clean', 'noisy']) {
   results.push({ case: c.id, noise, variant: 'old', ...await runOld(c, c[noise]) });
-  for (const prompt of Object.keys(PROMPTS)) for (const t of [0, 0.2]) results.push({ case: c.id, noise, variant: `${prompt}-t${t}`, ...await runNew(c, c[noise], t, prompt) });
+  results.push({ case: c.id, noise, variant: 'new', ...await runNew(c, c[noise], 0.2) });
 }
 const marco = cases.find((c) => c.id === 'de-marco').noisy;
 const correction = await ask(`The text is an automatic transcript. Some names may have been misheard. Names: ${NAMES.join(', ')}.

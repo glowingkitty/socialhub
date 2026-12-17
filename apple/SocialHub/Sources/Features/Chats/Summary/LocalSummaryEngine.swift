@@ -170,7 +170,7 @@ enum LocalSummaryEngine {
             defer { llama_sampler_free(sampler) }
             // When the input spells every number, keep the same notation through the notes and
             // final paragraph. The source checks still run before showing or sharing the result.
-            let writingGrammar = summaryMode && source.rangeOfCharacter(from: .decimalDigits) == nil ? "root ::= [^0-9]*" : nil
+            let writingGrammar = summaryMode ? VoiceSummary.wordsOnlyGrammar(source: source) : nil
             if let rules = writingGrammar {
                 guard let grammar = llama_sampler_init_grammar(vocabulary, rules, "root") else {
                     throw Failure.decode
@@ -184,8 +184,18 @@ enum LocalSummaryEngine {
                 }
                 llama_sampler_chain_add(sampler, repetition)
             }
-            guard let greedy = llama_sampler_init_greedy() else { throw Failure.decode }
-            llama_sampler_chain_add(sampler, greedy)
+            // Summaries: a little temperature reads better than greedy (comparison of 17 Dec 2026).
+            // A correction of the transcript stays greedy.
+            if summaryMode {
+                guard let temperature = llama_sampler_init_temp(0.2), let pick = llama_sampler_init_dist(7) else {
+                    throw Failure.decode
+                }
+                llama_sampler_chain_add(sampler, temperature)
+                llama_sampler_chain_add(sampler, pick)
+            } else {
+                guard let greedy = llama_sampler_init_greedy() else { throw Failure.decode }
+                llama_sampler_chain_add(sampler, greedy)
+            }
             var output: [UInt8] = []
             var count = 0
             var completeParagraph: String?

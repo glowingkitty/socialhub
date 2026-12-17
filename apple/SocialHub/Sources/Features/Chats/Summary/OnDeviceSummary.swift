@@ -112,9 +112,15 @@ enum OnDeviceSummary {
             } onCancel: {
                 cancellation.cancel()
             }
+            // A space or event heard wrongly is corrected in the summary too (public names only).
+            var shown = summary
+            if NameCorrection.mightApply(summary, names: LocalNames.shared),
+               let proposed = try? await correctNames(summary, names: LocalNames.shared) {
+                shown = NameCorrection.accept(original: summary, corrected: proposed, names: LocalNames.shared) ?? summary
+            }
             try Task.checkCancellation()
             guard model == id else { throw VoiceSummary.Failure.unavailable }
-            return Output(text: summary, model: id)
+            return Output(text: shown, model: id)
         } catch let failure as VoiceSummary.Failure {
             record(failure)
             throw failure
