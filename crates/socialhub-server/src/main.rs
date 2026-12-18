@@ -18,6 +18,9 @@ enum Command {
     AudioModerationUsage,
     InitDb,
     Migrate,
+    /// Write, read back and delete one random object through the server's own object-store adapter
+    /// (endpoint, region, addressing, keys and bucket from the environment). Used after a move.
+    StorageCheck,
     /// Publish or update sourced public listings from a JSON manifest on standard input.
     CatalogImport,
     /// Import one reviewed photo with attribution and base64-encoded bytes from standard input.
@@ -426,6 +429,36 @@ async fn main() -> anyhow::Result<()> {
             println!("Development schema and bucket initialized")
         }
         Command::Migrate => state.migrate().await?,
+        Command::StorageCheck => {
+            let key = format!("storage-check/{}", uuid::Uuid::new_v4());
+            let body = uuid::Uuid::new_v4().as_bytes().repeat(65_536);
+            let fail = |step: &str, e: socialhub_server::error::ApiError| {
+                anyhow::anyhow!("storage check failed at {step}: {}", e.detail)
+            };
+            state
+                .objects
+                .put(&key, &body)
+                .await
+                .map_err(|e| fail("put", e))?;
+            let back = state.objects.get(&key).await.map_err(|e| fail("get", e))?;
+            anyhow::ensure!(
+                back == body,
+                "storage check failed: the object read back differs"
+            );
+            state
+                .objects
+                .delete(&key)
+                .await
+                .map_err(|e| fail("delete", e))?;
+            anyhow::ensure!(
+                state.objects.get(&key).await.is_err(),
+                "storage check failed: the object is still there after delete"
+            );
+            println!(
+                "STORAGE CHECK ok ({} bytes written, read, deleted)",
+                body.len()
+            )
+        }
         Command::CatalogImport => {
             use std::io::Read;
             let mut manifest = Vec::new();

@@ -114,6 +114,8 @@ if want up; then
     done
     [[ "${healthy:-0}" == 1 ]] || { vm 'socialhub-compose ps; socialhub-compose logs --tail 40 server' || true; echo "stack did not become healthy" >&2; exit 1; }
     vm 'socialhub-compose ps --format "table {{.Service}}\t{{.Status}}"'
+    # The server's own object-store adapter against the real bucket (region, addressing, keys).
+    vm 'socialhub-compose run --rm --no-deps server storage-check' || { echo "the server cannot use the bucket (see docs/runbooks/hetzner-migration.md, S3 compatibility)" >&2; exit 1; }
   fi
 fi
 echo; echo "provision $env_name on $host: done (DNS is untouched; run infra/hetzner/migrate.sh for the cutover)"

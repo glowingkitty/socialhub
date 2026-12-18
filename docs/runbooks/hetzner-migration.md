@@ -63,7 +63,7 @@ changing anything.
   a compromised VM cannot read old backups; the private key is in Vault `socialhub/backup-identity`.
 - `copy-objects.sh`, `verify-objects.sh`, `pg-manifest.sh`: the migration building blocks.
 - `migrate.sh` (`rehearse`, `cutover`, `rollback [--carry-back]`, `status`), `go.sh` (the one command),
-  `two-account-sync.sh` (message and encrypted image between two fresh test accounts through the public name).
+  `two-account-sync.sh` (a message between two fresh test accounts through the public name).
 
 ## Migration timeline
 
@@ -87,8 +87,10 @@ Day before: lower the DNS TTL to 300 s; `go.sh` does the rest in one sitting.
 - `OBJECTS ok count=N bytes=B` (counts, sizes, content hashes of both buckets equal).
 - Row counts of all tables identical before and after the restore.
 - `/api/health` on loopback and through `https://socialhub.glowingkitty.com`.
-- `TWO-ACCOUNT SYNC ok`: two new anonymous test accounts connect, exchange a message and an encrypted image
-  (written to and read from the new bucket through the server).
+- `STORAGE CHECK ok` (`socialhub-server storage-check` on the VM): the server's own adapter writes, reads and
+  deletes an object in the new bucket with the production region, addressing and keys.
+- `TWO-ACCOUNT SYNC ok`: two new anonymous test accounts connect and exchange a message through the public name
+  (media needs an email account, so the bucket itself is covered by the storage check and the smoke test).
 - Next day: `restore-test.sh --env production` prints `RESTORE TEST ok`, and `socialhub-backup.timer` has run.
 
 ## Rollback
@@ -111,8 +113,8 @@ Day before: lower the DNS TTL to 300 s; `go.sh` does the rest in one sitting.
 unsafe values); bucket config, smoke test, probe and a wrong-key failure against local Garage; object copy,
 resume, sync deletion, count and hash verification with a deliberately corrupted object; Postgres dump and
 restore over a migrated schema with row-count manifests; encrypted backup, restore test, wrong key, tampered
-file and empty dump; the Rust S3 adapter tests (path and virtual-host URLs, round trip against Garage); and the
-two-account CLI sync against a local server. Not covered because no Hetzner account or VM exists: the real
+file and empty dump; the Rust S3 adapter tests (path and virtual-host URLs, round trip against Garage); the
+`storage-check` command, and the two-account CLI sync against a local server. Not covered because no Hetzner account or VM exists: the real
 Hetzner endpoint (region and addressing), SSH/cloud-init/`setup.sh`/Caddy certificate issuance on a real VM,
 the image transfer, and `migrate.sh`/`go.sh` end to end (they only parse and run `--help` in the suite). The
 rehearsal phase is the first full exercise and changes nothing live.

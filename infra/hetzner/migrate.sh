@@ -99,8 +99,9 @@ rehearse)
       || say "row counts differ slightly (expected while the site is live): $(wc -l < "$state_dir/manifest.diff") lines in $state_dir/manifest.diff"
     vm_pg "dropdb -U socialhub $scratch"
   fi
-  say "4/4 the new stack answers /api/health on loopback"
+  say "4/4 the new stack answers /api/health on loopback and its adapter can use the bucket"
   act health_vm
+  act vm_compose "run --rm --no-deps server storage-check"
   mark rehearsal-ok; say "rehearsal ok. Next: lower the DNS TTL for $host to 300 s, then run: migrate.sh --env $env_name --vm $vm_host cutover" ;;
 
 cutover)
@@ -125,6 +126,7 @@ cutover)
   say "5/7 start the new stack and check it on loopback"
   act vm_compose "up -d"
   if (( ! dry )); then for _ in $(seq 1 24); do health_vm && break; sleep 5; done; health_vm || die "new stack unhealthy; rollback"; fi
+  act vm_compose "run --rm --no-deps server storage-check"
   say "6/7 DNS: point $host at $vm_host"
   if [[ -n "$dns_hook" ]]; then act $dns_hook vm "$vm_host"; else
     say "ACTION: set the A record of $host to $vm_host (and remove or replace any AAAA record). Waiting up to ${dns_timeout}s ..."

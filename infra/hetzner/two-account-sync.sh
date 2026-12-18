@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Two-account sync test against a running host, with the real CLI and two fresh anonymous test
 # accounts (marked as test accounts, so the worker sweeps them; docs/specs/test-accounts.md):
-# connect, chat, send a message, and move a small encrypted image through object storage.
+# connect, chat and send a message (media needs an email account, so object storage is checked
+# separately by `socialhub-server storage-check` and scripts/s3/smoke.sh).
 #
 #   two-account-sync.sh https://socialhub.glowingkitty.com/api [--cli PATH]
 # Last line: "TWO-ACCOUNT SYNC ok" or "... FAILED <step>".
@@ -33,16 +34,4 @@ done
 [[ "${got:-0}" == 1 ]] || fail "message did not reach the second account"
 echo "message synced a -> b"
 
-# A small PNG through the encrypted media path (object storage put + get).
-base64 -d > "$dir/pixel.png" <<'PNG'
-iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==
-PNG
-if [[ "${SKIP_MEDIA:-0}" != 1 ]]; then
-  auth a media send "$chat" "$dir/pixel.png" >/dev/null 2>"$dir/media.err" || fail "media send: $(head -c 200 "$dir/media.err")"
-  mid="$(auth b chat-history "$chat" | jq -r '[.[] | select(.body.text != null | not)][0].id // empty')"
-  [[ -n "$mid" ]] || fail "media message did not arrive"
-  auth b media download "$chat" "$mid" "$dir/pixel.out" >/dev/null 2>"$dir/media.err" || fail "media download: $(head -c 200 "$dir/media.err")"
-  [[ -s "$dir/pixel.out" ]] || fail "downloaded media is empty"
-  echo "encrypted image through object storage a -> b ($(stat -c %s "$dir/pixel.out") bytes)"
-fi
 echo "TWO-ACCOUNT SYNC ok $api"

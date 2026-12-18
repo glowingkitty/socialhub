@@ -130,13 +130,16 @@ export SOCIALHUB_S3_BUCKET="sync-$RANDOM"
 psq postgres -c "DROP DATABASE IF EXISTS tsync" -c "CREATE DATABASE tsync"
 export SOCIALHUB_DATABASE_URL="$(pgurl tsync)"
 target/debug/socialhub-server init-db   # schema + bucket (development helper; production creates the bucket in the console)
+target/debug/socialhub-server storage-check | tee "$work/storage.log"; grep -q "^STORAGE CHECK ok" "$work/storage.log"
+if SOCIALHUB_S3_SECRET_KEY=wrong target/debug/socialhub-server storage-check >"$work/storage-bad.log" 2>&1; then echo "storage-check passed with a wrong key" >&2; exit 1; fi
+grep -q "storage check failed at put" "$work/storage-bad.log"
 target/debug/socialhub-server serve --port 8017 > "$work/server.log" 2>&1 & srv=$!
 target/debug/socialhub-server worker --interval 5 > "$work/worker.log" 2>&1 & wrk=$!
 trap 'kill $srv $wrk 2>/dev/null || true; rm -rf -- "$work"' EXIT
 timeout 60 bash -c 'until curl -fs http://127.0.0.1:8017/health >/dev/null; do sleep 1; done' || { tail -30 "$work/server.log"; exit 1; }
 SOCIALHUB_CLI="$root/target/debug/socialhub" "$kit/two-account-sync.sh" http://127.0.0.1:8017 | tee "$work/sync.log"
 grep -q "TWO-ACCOUNT SYNC ok" "$work/sync.log"
-ok "two-account sync (message + encrypted image through object storage)"
+ok "storage-check (server adapter) and two-account sync (anonymous accounts, message)"
 
 t "provision.sh and migrate.sh --dry-run and --help"
 "$kit/provision.sh" --help >/dev/null; "$kit/migrate.sh" --help >/dev/null
