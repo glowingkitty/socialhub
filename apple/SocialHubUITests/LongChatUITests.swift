@@ -27,8 +27,10 @@ final class LongChatUITests: SocialHubUITestCase {
 
     private func assertNewestRowsShown(_ app: XCUIApplication, sent: XCUIElement, previous: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(sent.waitForExistence(timeout: 20), "the sent message is shown", file: file, line: line)
-        XCTAssertTrue(sent.isHittable, "the sent message is on screen", file: file, line: line)
         let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        let composer = app.descendants(matching: .any)["message-composer"].firstMatch
+        snapshot(app, "chat-after-send")
+        XCTAssertTrue(sent.isHittable, "the sent message is on screen: sent \(sent.frame) log \(log.frame) composer \(composer.frame) window \(app.windows.firstMatch.frame)", file: file, line: line)
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-message-row-'"))
         let shown = (0..<rows.count).filter { rows.element(boundBy: $0).isHittable && log.frame.intersects(rows.element(boundBy: $0).frame) }
         XCTAssertGreaterThanOrEqual(shown.count, 3, "earlier messages are shown above it, not a blank viewport", file: file, line: line)
@@ -75,7 +77,9 @@ final class LongChatUITests: SocialHubUITestCase {
         let app = openLongChat(["-SHTestChatCamera"])
         app.buttons["chat-camera-button"].tap()
         waitFor(app.descendants(matching: .any)["chat-media-composer"])
+        waitFor(app.buttons["Preview attachment 1"])
         let caption = app.descendants(matching: .any)["chat-media-caption"]
+        waitFor(caption)
         caption.tap()
         caption.typeText("Photo from a long chat")
         app.buttons["Send"].tap()
