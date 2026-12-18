@@ -14,12 +14,12 @@ dir="$(mktemp -d)"; trap 'rm -rf -- "$dir"' EXIT
 export SOCIALHUB_TEST_ACCOUNT=1
 pw="smoke-$(openssl rand -hex 12)"
 fail() { echo "TWO-ACCOUNT SYNC FAILED $*"; [[ -s "$dir/err" ]] && tail -n 5 "$dir/err" | cut -c1-300; exit 1; }
-as() { local who="$1"; shift; SOCIALHUB_SESSION="$dir/$who.json" "$cli" "$@" 2>>"$dir/err"; }
+as() { local who="$1"; shift; SOCIALHUB_SESSION="$dir/$who.journal" "$cli" "$@" 2>>"$dir/err"; }
 auth() { local who="$1"; shift; printf '%s\n' "$pw" | as "$who" "$@"; }
 
-printf '%s\n%s\n' "$pw" "$pw" | as a start-anonymous --api-url "$api" > "$dir/a.json" || fail "start-anonymous (a)"
-printf '%s\n%s\n' "$pw" "$pw" | as b start-anonymous --api-url "$api" > "$dir/b.json" || fail "start-anonymous (b)"
-b_id="$(jq -r .id "$dir/b.json")"
+printf '%s\n%s\n' "$pw" "$pw" | as a start-anonymous --api-url "$api" > "$dir/a.out" || fail "start-anonymous (a)"
+printf '%s\n%s\n' "$pw" "$pw" | as b start-anonymous --api-url "$api" > "$dir/b.out" || fail "start-anonymous (b)"
+b_id="$(jq -r .id "$dir/b.out")"
 token="$(auth b connection-code --once | tail -n1)"; [[ -n "$token" ]] || fail "connection code"
 req="$(auth a scan-connection-code "$token" | jq -r .id)"; [[ -n "$req" && "$req" != null ]] || fail "scan connection code"
 auth b accept "$req" >/dev/null 2>&1 || fail "accept"
