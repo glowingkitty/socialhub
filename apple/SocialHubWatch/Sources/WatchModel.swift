@@ -1131,7 +1131,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             .map { SearchHit(kind: .event, id: $0.id, title: $0.title, detail: "\($0.date) · \($0.time)") } // i18n-ignore: event data
         hits += allSpaces.filter { SearchText.matches(query, $0.title, $0.address, $0.description) }.prefix(6)
             .map { SearchHit(kind: .space, id: $0.id, title: $0.title, detail: $0.address) }
-        hits += state.conversations.filter { SearchText.matches(query, $0.title, $0.messages.last?.text) }.prefix(6)
+        hits += state.conversations.filter { SearchText.matches(query, $0.title, MessageSummaries.lastVisible($0.messages)?.text) }.prefix(6)
             .map { SearchHit(kind: .chat, id: $0.id, title: $0.title, detail: ChatList.preview($0)) }
         return hits
     }

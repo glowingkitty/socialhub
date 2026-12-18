@@ -104,9 +104,11 @@ struct ChatScreen: View {
                         .accessibilityValue(EncryptionLabel.state(postQuantum: pq))
                 }
                 // "Sent" under the newest own message the server has (docs/specs/chat-sending.md).
-                let lastSent = chat?.messages.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
+                // A summary shows on its message, never as a bubble of its own (Marco, 18 Dec 2026).
+                let shown = (chat?.messages ?? []).filter { $0.messageSummary == nil && $0.callSummary == nil }
+                let lastSent = shown.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
                     && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
-                ForEach(chat?.messages ?? []) { message in
+                ForEach(shown) { message in
                     MessageBubble(message: message, chatId: id, group: chat?.group != nil,
                                   sentLabel: message.id == lastSent ? chat.map { ChatReceiptsLogic.label($0, message) } ?? L10n.Watch.sent : nil)
                 }
