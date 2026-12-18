@@ -172,3 +172,27 @@ never repairs.
 Tests: `crates/socialhub-server/tests/chat_sync.rs` (extended with a deleted-below-cursor gap,
 offline catch-up, multi-device) and Swift kit tests for the empty-answer and poll-retry rules.
 Apple tests run in the GitHub Apple CI queue; nothing heavy runs on the dev host.
+
+## 4. Status (18 Dec 2026)
+
+Built and merged to `main`:
+
+- **Reconcile** (`CC/reconcile.rs`, server `GET /chats/{id}/messages?index=true`): the core lists
+  what the server holds for this device, fetches what is missing from the archive copy and stores
+  it, once per launch per chat and every 150 syncs, from inside the normal sync (Apple and web
+  share it). Test `chat_sync.rs::a_gap_below_the_cursor_is_filled_from_the_server`.
+- **Web**: an unreadable or changed-epoch local read no longer reads as "no older"; the People list
+  shows its last-seen cache keyed by account and remembered own city, never samples for a signed-in
+  user, and merges refreshes in place; chat open falls back to the bottom when the unread row
+  cannot be found; a reply clears unread and "Speak new messages" and marks the chat read.
+- **Apple kit** (`SocialHubKit`, compiled with its tests on Linux): `cachedChatMessages` throws
+  instead of returning `[]`; `poll()` and `refreshPreviews` record a chat as read only after the
+  read succeeded and one failed request fetch no longer skips the tick; `PublicDirectoryState`
+  merges in place; per-viewer cache files; remembered own city (`DirectoryMemory`).
+
+Not merged yet: the Apple **app target** half (`ChatScreen` open-scroll retries and reply-clears-
+unread, `AppModel+Directory` remembered city / background profile fetch / no samples for accounts,
+`AppModel+People`, `PeopleScreen`), kept on local branch `work/sync-apple` because the Apple CI queue
+only builds `main` and app-target Swift cannot be compiled on Linux (`swiftc -parse` passes).
+Open: calls still depend on the caller's device (the reconcile heals a line once it reached the
+server; a line never sent is not recoverable), and the 30-day relay window bounds server-side repair.
