@@ -7,8 +7,6 @@ export type SummaryKind = "voice" | "call" | "document";
 /** About six lines in a chat bubble: shorter texts show in full, never summarised. */
 export const MINIMUM_CHARACTERS = 280;
 export const MINIMUM_WORDS = 50;
-/** A summary must be clearly shorter than the original: at most 40 % of its characters. */
-export const MAXIMUM_SHARE = 0.4;
 const length = (text: string) => Array.from(text).length;
 
 export function isSummaryEligible(text: string): boolean {
@@ -17,13 +15,8 @@ export function isSummaryEligible(text: string): boolean {
   return length(trimmed) >= MINIMUM_CHARACTERS || trimmed.split(/\s+/u).length >= MINIMUM_WORDS;
 }
 
-/** The sentence limit applies to every source. */
-export function summarySentences(_kind: SummaryKind, _sourceCharacters: number): [number, number] {
-  return [1, 2];
-}
-
 /** The model's output as one complete paragraph, or null when it is not usable (then retry once, else no summary). */
-export function acceptSummary(output: string, source: string, kind: SummaryKind): string | null {
+export function acceptSummary(output: string, source: string): string | null {
   const lines = output.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
   if (!isSummaryEligible(source) || !lines.length || lines.some((line) => /^([-*•–]|\d{1,2}[.)])\s/u.test(line))) return null;
   let text = lines.join(" ").split(/\s+/u).join(" ");
@@ -31,9 +24,7 @@ export function acceptSummary(output: string, source: string, kind: SummaryKind)
   text = text.replace(/^["“”„']+|["“”„']+$/gu, "");
   if (length(text) < 12 || text.includes("…") || text.includes("...") || !/[.!?。！？]["”»’)]?$/u.test(text)) return null;
   const trimmedSource = source.trim();
-  if (length(text) > MAXIMUM_SHARE * length(trimmedSource)) return null;
-  const found = text.match(/[.!?。！？]+["”»’)]?(\s|$)/gu)?.length ?? 0;
-  if (found > summarySentences(kind, length(trimmedSource))[1]) return null;
+  if (length(text) >= length(trimmedSource)) return null;
   const numbers = (value: string) => value.match(/\p{Nd}+(?:[.:,/]\p{Nd}+)*/gu) ?? [];
   const sourceNumbers = new Set(numbers(trimmedSource));
   if (numbers(text).some((number) => !sourceNumbers.has(number))) return null;

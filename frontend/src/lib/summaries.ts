@@ -4,6 +4,7 @@
 // browser's on-device model, then shared end-to-end encrypted with everyone in the chat (core
 // `message_summary_record`), so all their devices show it. Until it is shared (offline) it is kept
 // sealed in this browser (media-store) and sent later. The server only ever sees ciphertext.
+import { knownNames } from "./known-names";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { acceptSummary, isSummaryEligible, type SummaryKind } from "./message-summary";
 import { getSealedNote, putSealedNote } from "./media-store";
@@ -138,9 +139,16 @@ export function useSummaryModel(): boolean {
 
 // i18n-ignore: model context, never displayed
 const CONTEXT: Record<SummaryKind, string> = {
-  voice: "A chat message sent to the reader. Summarise the outcome, not a play-by-play: what is decided, what is asked of the reader (who should do what, and when), and the final time and place. When the speaker corrects or updates something, state only the final version and never mention the earlier one. Use the source language. One plain paragraph of one or two complete sentences, no bullet points, no speaker names.",
-  call: "A call transcript; each line starts with the speaker's name. Summarise the outcome, not a play-by-play: what was decided, any open question or task (who does what, and when), and the final time and place. When someone corrects something during the call, state only the final version. Use the source language. One plain paragraph of one or two complete sentences, not speaker by speaker, no bullet points.",
-  document: "A document shared in a chat. Say what it is and its most important content for the reader, in one plain paragraph of one or two complete sentences, no bullet points.",
+  voice: "A chat message. Write the shorter version its sender could have sent: first person, as the sender, same language and tone. Never write about the sender in the third person. Keep doubt such as \"I think\" or \"probably\"; do not turn a casual message into decisions or tasks. After a correction keep only the corrected value. A few plain sentences, no bullet points.",
+  call: "A call transcript; each line starts with the speaker's name. One summary for everyone who was in it: what was talked about and, if anything, what was decided or who does what and when, naming participants where it matters. Keep doubt as doubt. Use the source language. A short plain paragraph, no bullet points.",
+  document: "A document shared in a chat. Say what it is and its most important content for the reader, in a short plain paragraph, no bullet points.",
+};
+
+// Space and event names of this device (never contact names: summaries are shared with the chat).
+const spelling = () => {
+  const { spaces, events } = knownNames();
+  const names = [...spaces, ...events].slice(0, 40);
+  return names.length ? ` If one of these names comes up, spell it like this: ${names.join(", ")}.` : ""; // i18n-ignore: model context
 };
 
 /** Pieces of about `size` characters, cut at whitespace when possible. */
@@ -167,7 +175,7 @@ async function makeSummary(text: string, kind: SummaryKind, lang: string | undef
   if (!browserEnabled || !model) throw new SummaryError("unavailable");
   const language = lang?.split("-")[0].toLowerCase();
   const options: Options = {
-    ...BASE, sharedContext: CONTEXT[kind], length: "short",
+    ...BASE, sharedContext: CONTEXT[kind] + spelling(), length: "short",
     ...(language ? { expectedInputLanguages: [language], outputLanguage: language } : {}),
   };
   if (await model.availability(options) !== "available") throw new SummaryError("unavailable");
@@ -196,7 +204,7 @@ async function makeSummary(text: string, kind: SummaryKind, lang: string | undef
     for (let attempt = 0; attempt < 2; attempt++) {
       signal.throwIfAborted();
       const output = await session.summarize(source, { signal });
-      const accepted = acceptSummary(output, text, kind);
+      const accepted = acceptSummary(output, text);
       if (accepted) return accepted;
       if (output.trim()) failure = "rejected";
     }

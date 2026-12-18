@@ -142,6 +142,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     /// Saved voice transcripts by chat, keyed "<message>/<index>".
     var transcripts: [String: [String: VoiceTranscript]] = [:]
     @ObservationIgnored private var imageLoads: Set<String> = []
+    /// Chat pictures that could not be fetched (tap to retry) and the order the loaded ones came in.
+    var imageFailed: Set<String> = []
+    @ObservationIgnored private var chatImageOrder: [String] = []
     private(set) var spaces: [SpaceItem]?
     private(set) var phoneReachable = false
     private(set) var pairing: DevicePairing?
@@ -790,7 +793,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     /// Live pictures by path: post and event media "post-media:<id>/<index>" (decrypted by the
     /// core, the card size iOS loads), and profile pictures "profile-image:…" (yours and your
     /// connections', from the core's picture store).
-    func loadImage(_ path: String) async {
+    func loadImage(_ path: String, retry: Bool = false) async {
+        if retry { imageFailed.remove(path) }
         guard imageData[path] == nil, !imageLoads.contains(path) else { return }
         if path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) {
             imageData[path] = try? Data(contentsOf: URL(fileURLWithPath: path))
@@ -805,7 +809,20 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             guard parts.count == 4, let index = Int(parts[2]), let part = ChatMediaLogic.Part(rawValue: parts[3]) else { return }
             imageLoads.insert(path)
             defer { imageLoads.remove(path) }
-            if let data = try? await live.chatMedia(parts[0], message: parts[1], index: index, part: part) { imageData[path] = data }
+            // The wanted size, then the next larger ones (a part the sender did not make, or one that
+            // fails once); three tries a second apart before the tile says "tap to retry".
+            let order: [ChatMediaLogic.Part] = part == .thumb ? [.thumb, .feed, .full] : part == .full ? [.full, .feed, .thumb] : [part, .full]
+            for attempt in 0..<3 where !Task.isCancelled {
+                for candidate in order {
+                    if let data = try? await live.chatMedia(parts[0], message: parts[1], index: index, part: candidate), !data.isEmpty {
+                        imageFailed.remove(path)
+                        store(data, for: path)
+                        return
+                    }
+                }
+                if attempt < 2 { try? await Task.sleep(for: .seconds(1)) }
+            }
+            if imageData[path] == nil, !Task.isCancelled { imageFailed.insert(path) }
             return
         }
         guard path.hasPrefix("post-media:"), let live else { return }
@@ -819,6 +836,14 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         for part in plan.reversed() {
             if let data = try? await live.postMedia(post: id, index: index, part: part) { imageData[path] = data; return }
         }
+    }
+
+    /// Keeps at most 40 decrypted chat pictures in memory (the oldest go first; they fetch again).
+    private func store(_ data: Data, for path: String) {
+        imageData[path] = data
+        chatImageOrder.removeAll { $0 == path }
+        chatImageOrder.append(path)
+        while chatImageOrder.count > 40 { imageData[chatImageOrder.removeFirst()] = nil }
     }
 
     /// A chat photo or video size: a file on this watch (just sent, or demo), else the core's

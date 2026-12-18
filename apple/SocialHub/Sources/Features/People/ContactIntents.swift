@@ -54,7 +54,7 @@ enum ContactEntities {
         let indexed = SpotlightSearch.shared.contacts
         if !indexed.isEmpty { return indexed }
         guard let model = ContactActions.shared.model else { return [] }
-        return model.spotlightSnapshot.entries.values.filter { $0.kind == .contact }
+        return model.spotlightSnapshot.entries.values.filter { $0.kind.isContact }
     }
 
     static func find(_ identifiers: [String]) -> [ContactEntity] {

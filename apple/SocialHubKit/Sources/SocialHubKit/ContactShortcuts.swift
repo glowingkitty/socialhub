@@ -77,7 +77,7 @@ public enum ContactShortcuts {
             }
             return best
         }
-        return entries.filter { $0.kind == .contact }
+        return entries.filter { $0.kind.isContact }
             .compactMap { entry in rank(entry).map { (entry, $0) } }
             .sorted { $0.1 != $1.1 ? $0.1 < $1.1 : order($0.0, $1.0) }
             .prefix(limit).map(\.0)
@@ -85,7 +85,7 @@ public enum ContactShortcuts {
 
     /// Contacts in name order, for pickers that show suggestions before anything is typed.
     public static func suggested(_ entries: [SpotlightEntry], limit: Int = 20) -> [SpotlightEntry] {
-        Array(entries.filter { $0.kind == .contact }.sorted(by: order).prefix(limit))
+        Array(entries.filter { $0.kind.isContact }.sorted(by: order).prefix(limit))
     }
 
     private static func order(_ a: SpotlightEntry, _ b: SpotlightEntry) -> Bool {

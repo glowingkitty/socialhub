@@ -5946,6 +5946,7 @@ export interface MessageParams {
   "voice.readAloudGetApp": undefined;
   "voice.readyToSend": { "name": string | number };
   "voice.recoverFailed": undefined;
+  "voice.restoreOriginal": undefined;
   "voice.resumeRecording": undefined;
   "voice.showSummary": undefined;
   "voice.speakMessage": undefined;

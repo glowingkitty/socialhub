@@ -116,6 +116,8 @@ struct WatchPhoto: View {
     let path: String?
     var name: String = ""
     var initials = true
+    /// A picture still on its way shows nothing (the caller draws its own tile) instead of a gradient.
+    var placeholderClear = false
 
     var body: some View {
         // Fill exactly the frame the caller gives (a fill-scaled image must not widen its card).
@@ -142,6 +144,8 @@ struct WatchPhoto: View {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image { image.resizable().scaledToFill() } else { placeholder }
                 }
+            } else if placeholderClear {
+                Color.clear
             } else {
                 placeholder
             }
@@ -268,6 +272,7 @@ struct SectionPill: View {
 struct BackHeader: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     let title: String
+    var compact = false
     var action: (() -> Void)?
     func body(content: Content) -> some View {
         content
@@ -277,10 +282,10 @@ struct BackHeader: ViewModifier {
                     Button { if let action { action() } else { dismiss() } } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left.circle.fill")
-                                .font(.system(size: 17, weight: .semibold))
+                                .font(.system(size: compact ? 14 : 17, weight: .semibold))
                                 .symbolRenderingMode(.palette)
                                 .foregroundStyle(WatchColor.page, WatchColor.ink)
-                            Text(title).font(WatchFont.lexend(15, .medium)).foregroundStyle(WatchColor.ink)
+                            Text(title).font(WatchFont.lexend(compact ? 13 : 15, .medium)).foregroundStyle(WatchColor.ink)
                                 .lineLimit(1)
                         }
                     }
@@ -293,8 +298,8 @@ struct BackHeader: ViewModifier {
 }
 
 extension View {
-    func backHeader(_ title: String, action: (() -> Void)? = nil) -> some View {
-        modifier(BackHeader(title: title, action: action))
+    func backHeader(_ title: String, compact: Bool = false, action: (() -> Void)? = nil) -> some View {
+        modifier(BackHeader(title: title, compact: compact, action: action))
     }
 
     func watchCard(_ fill: Color = WatchColor.surface, radius: CGFloat = 16) -> some View {

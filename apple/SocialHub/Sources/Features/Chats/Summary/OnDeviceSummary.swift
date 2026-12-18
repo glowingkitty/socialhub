@@ -58,6 +58,21 @@ enum OnDeviceSummary {
     }
     #endif
 
+    static func correctNames(_ text: String, names: [String]) async throws -> String? {
+        guard let id = model else { return nil }
+        if id == LocalSummaries.appleModel {
+            return try await AppleAdvancedModel.respond(to: text, instructions: NameCorrection.instructions(names: names),
+                                                        limit: text.utf8.count / 2 + 64)
+        }
+        guard let selection = SummaryModelStore.shared.selection, selection.candidate.id == id else { return nil }
+        let cancellation = SummaryCancellation()
+        return try await withTaskCancellationHandler {
+            try await SummaryInference.shared.correct(text, names: names, selection: selection, cancellation: cancellation)
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
     static func summarize(_ text: String, kind: VoiceSummary.Kind, model id: String,
                           progress: @escaping @MainActor @Sendable (Phase) -> Void = { _ in }) async throws -> Output {
         #if DEBUG
@@ -81,7 +96,7 @@ enum OnDeviceSummary {
             if id == LocalSummaries.appleModel {
                 guard VoiceSummary.isEligible(text: text) else { throw VoiceSummary.Failure.short }
                 progress(.generating(nil))
-                let summary = try await AppleAdvancedModel.summarize(text, kind: kind)
+                let summary = try await AppleAdvancedModel.summarize(text, kind: kind, names: LocalNames.shared)
                 try Task.checkCancellation()
                 return Output(text: summary, model: id)
             }
@@ -92,13 +107,20 @@ enum OnDeviceSummary {
             progress(.loading)
             let cancellation = SummaryCancellation()
             let summary = try await withTaskCancellationHandler {
-                try await SummaryInference.shared.run(text, kind: kind, selection: selection, cancellation: cancellation, progress: progress)
+                try await SummaryInference.shared.run(text, kind: kind, names: LocalNames.shared, selection: selection,
+                                                      cancellation: cancellation, progress: progress)
             } onCancel: {
                 cancellation.cancel()
             }
+            // A space or event heard wrongly is corrected in the summary too (public names only).
+            var shown = summary
+            if NameCorrection.mightApply(summary, names: LocalNames.shared),
+               let proposed = try? await correctNames(summary, names: LocalNames.shared) {
+                shown = NameCorrection.accept(original: summary, corrected: proposed, names: LocalNames.shared) ?? summary
+            }
             try Task.checkCancellation()
             guard model == id else { throw VoiceSummary.Failure.unavailable }
-            return Output(text: summary, model: id)
+            return Output(text: shown, model: id)
         } catch let failure as VoiceSummary.Failure {
             record(failure)
             throw failure
@@ -121,7 +143,19 @@ private actor SummaryInference {
     private nonisolated let thread = DispatchSerialQueue(label: "dev.socialhub.summary", qos: .userInitiated)
     nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
 
-    func run(_ text: String, kind: VoiceSummary.Kind, selection: SummaryModelStore.Selection,
+    func correct(_ text: String, names: [String], selection: SummaryModelStore.Selection,
+                 cancellation: SummaryCancellation) throws -> String {
+        #if os(iOS)
+        guard os_proc_available_memory() > Int(selection.candidate.asset.sizeBytes) + 400_000_000 else {
+            throw VoiceSummary.Failure.memory
+        }
+        #endif
+        let engine = try LocalSummaryEngine.Model(url: selection.url, template: selection.candidate.template,
+                                                  cancelled: { cancellation.isCancelled })
+        return try engine.correctNames(text, names: names, cancelled: { cancellation.isCancelled })
+    }
+
+    func run(_ text: String, kind: VoiceSummary.Kind, names: [String], selection: SummaryModelStore.Selection,
              cancellation: SummaryCancellation, progress: @escaping @MainActor @Sendable (OnDeviceSummary.Phase) -> Void) throws -> String {
         try Task.checkCancellation()
         guard OfflineModelAsset.fileSize(selection.url) == selection.candidate.asset.sizeBytes else {
@@ -140,7 +174,7 @@ private actor SummaryInference {
             try Task.checkCancellation()
             Diagnostics.record(.console, [57])
             Task { @MainActor in progress(.generating(nil)) }
-            let summary = try engine.summarize(text, kind: kind, cancelled: { cancellation.isCancelled }) { fraction in
+            let summary = try engine.summarize(text, kind: kind, names: names, cancelled: { cancellation.isCancelled }) { fraction in
                 Task { @MainActor in progress(.generating(fraction)) }
             }
             try Task.checkCancellation()

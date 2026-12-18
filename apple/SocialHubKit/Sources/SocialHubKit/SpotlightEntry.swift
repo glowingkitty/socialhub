@@ -7,6 +7,9 @@ import Foundation
 public struct SpotlightEntry: Equatable, Sendable {
     public enum Kind: String, Sendable {
         case contact = "Contact"
+        /// A contact you saved or imported (Signal, WhatsApp, Telegram, Instagram, SMS, …) who is
+        /// not on SocialHub: it opens their saved profile, Message opens their messenger.
+        case imported = "Imported"
         case profile = "Profile"
         case event = "Event"
         case community = "Community"
@@ -14,6 +17,9 @@ public struct SpotlightEntry: Equatable, Sendable {
 
         /// Contacts and profiles both open the person's profile.
         public var opensProfile: Bool { self == .contact || self == .profile }
+
+        /// Both kinds of contact get a thumbnail and Message / Call / Open actions.
+        public var isContact: Bool { self == .contact || self == .imported }
     }
 
     public let kind: Kind
@@ -59,6 +65,13 @@ public struct SpotlightEntry: Equatable, Sendable {
                                thumbnail: String?) -> SpotlightEntry? {
         SpotlightEntry(kind: .contact, id: id, title: name, text: handle,
                        alternateNames: [privateName ?? "", handle], thumbnail: thumbnail, nickname: privateName)
+    }
+
+    /// An imported or saved contact (`SavedContact.id`): `labels` are their messengers in order
+    /// (shown under the name), `photoId` keys the thumbnail.
+    public static func imported(id: String, name: String, photoId: String?, labels: [String]) -> SpotlightEntry? {
+        SpotlightEntry(kind: .imported, id: id, title: name, text: labels.joined(separator: " · "),
+                       thumbnail: photoId)
     }
 
     public static func route(for identifier: String) -> (kind: Kind, id: String)? {

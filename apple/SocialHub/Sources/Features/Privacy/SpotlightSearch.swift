@@ -66,7 +66,7 @@ final class SpotlightSearch {
     /// setting off also removes the call and message suggestions donated to the system.
     private func publishContacts(_ snapshot: Snapshot, previousAccount: String?) {
         if let previousAccount, snapshot.account != previousAccount { ContactDonations.removeAll() }
-        let next = snapshot.entries.values.filter { $0.kind == .contact }.sorted { $0.identifier < $1.identifier }
+        let next = snapshot.entries.values.filter { $0.kind.isContact }.sorted { $0.identifier < $1.identifier }
         guard next != contacts else { return }
         contacts = next
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest") else { return }
@@ -75,7 +75,10 @@ final class SpotlightSearch {
 
     /// A small square thumbnail: the contact's profile photo, else their generated avatar.
     static func thumbnailData(_ entry: SpotlightEntry) -> Data? {
-        if let data = ProfileImageStore.shared.data(entry.thumbnail),
+        // Saved and imported contacts keep their photo in the contact photo store.
+        let photo = entry.kind == .imported ? ContactPhotoStore.shared.data(entry.thumbnail)
+                                            : ProfileImageStore.shared.data(entry.thumbnail)
+        if let data = photo,
            let image = ProfileImageProcessing.avatar(data, pixels: 64) {
             return jpeg(image)
         }
@@ -92,19 +95,19 @@ final class SpotlightSearch {
     }
 
     private func item(_ entry: SpotlightEntry) -> CSSearchableItem {
-        let attributes = CSSearchableItemAttributeSet(contentType: entry.kind == .contact ? .contact : .text)
+        let attributes = CSSearchableItemAttributeSet(contentType: entry.kind.isContact ? .contact : .text)
         attributes.title = entry.title
         attributes.displayName = entry.title
         if !entry.alternateNames.isEmpty { attributes.alternateNames = entry.alternateNames }
-        attributes.contentDescription = entry.kind == .contact
+        attributes.contentDescription = entry.kind.isContact
             ? (entry.nickname ?? entry.text)
             : (entry.text.isEmpty ? entry.kind.rawValue : entry.text)
         attributes.keywords = [entry.kind.rawValue, "SocialHub"] + entry.alternateNames
-        if entry.kind.opensProfile { attributes.thumbnailData = Self.thumbnailData(entry) }
+        if entry.kind.isContact || entry.kind.opensProfile { attributes.thumbnailData = Self.thumbnailData(entry) }
         let item = CSSearchableItem(uniqueIdentifier: entry.identifier, domainIdentifier: entry.kind.rawValue,
                                     attributeSet: attributes)
         // The contact's App Intents entity: Spotlight and Siri offer Message and Call for it.
-        if entry.kind == .contact { item.associateAppEntity(ContactEntities.entity(entry, withImage: false), priority: 1) }
+        if entry.kind.isContact { item.associateAppEntity(ContactEntities.entity(entry, withImage: false), priority: 1) }
         return item
     }
 }
@@ -128,6 +131,13 @@ extension AppModel {
             add(SpotlightEntry.contact(id: person.id, name: person.name, privateName: person.privateName,
                                        handle: person.handle, thumbnail: thumbnail))
             contactIds.insert(person.id)
+        }
+        // Saved and imported contacts (Signal, WhatsApp, Telegram, Instagram, SMS … not on
+        // SocialHub): name, photo and messenger labels only, no numbers, handles or notes.
+        for contact in PrivateMessengers.ownContacts(state.contacts, people: allPeople) {
+            let labels = ContactReach.targets(for: contact, order: messengerOrder(for: contact)).map(\.label)
+            add(SpotlightEntry.imported(id: contact.id, name: ContactInvite.displayName(contact),
+                                        photoId: contact.photoId, labels: labels))
         }
         for entry in directory.people where !isBlocked(PublicDirectory.personId(entry, signedIn: true)) {
             let id = PublicDirectory.personId(entry, signedIn: true)
@@ -174,6 +184,7 @@ extension AppModel {
             show(.post(post.id))
             loadLiveMedia()
             return true
+        case .imported: break // the root view opens it once the snapshot has the contact
         case .event: refreshEvents()
         case .community: refreshSpaces()
         }
@@ -187,6 +198,7 @@ extension AppModel {
         let destination: (AppSection, Route)
         switch route.kind {
         case .profile, .contact: destination = (.people, .person(route.id == guestMe.id ? "me" : route.id))
+        case .imported: destination = (.people, .contact(route.id))
         case .event: destination = (.events, .event(route.id))
         case .community: destination = (.spaces, .space(route.id))
         case .post: destination = (.posts, .post(route.id))

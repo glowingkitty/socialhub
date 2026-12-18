@@ -258,7 +258,9 @@ struct VoiceMessageView: View {
     /// Full text until an on-device summary is ready (web: ChatFiles.tsx).
     @ViewBuilder private var transcript: some View {
         if let found = model.transcript(for: message, index: index) {
-            let trimmed = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let original = found.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let corrected = NameCorrections.shared.corrected(TranscriptStore.key(message.id, index), original: original)
+            let trimmed = corrected ?? original
             let words = store.words(message.id, index)
             let readAloud = ReadAloudPlayer.shared
             let readAloudTime = readAloud.voiceTimes[slot]
@@ -277,15 +279,18 @@ struct VoiceMessageView: View {
             }
             Group {
                 if textSelection == message.id {
-                    transcriptText(trimmed, spoken: nil, rough: found.isRough, selecting: true)
+                    transcriptText(trimmed, spoken: nil, rough: found.isRough, selecting: true, original: original)
                 } else {
-                    VoiceSummaryView(messageId: message.id, part: "voice-\(index)", text: trimmed, automatic: true, followingPlayback: follows, sentAt: message.sentAt, received: received) {
-                        transcriptText(trimmed, spoken: spoken, rough: found.isRough, selecting: false)
+                    VoiceSummaryView(messageId: message.id, part: "voice-\(index)", text: original, automatic: true, followingPlayback: follows, sentAt: message.sentAt, received: received) {
+                        transcriptText(trimmed, spoken: spoken, rough: found.isRough, selecting: false, original: original)
                     }
                 }
             }
             .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.transcript(message.id): $0] }
             .id(found)
+            .task(id: "\(original)/\(OnDeviceSummary.model ?? "")") {
+                model.correctNames(message, index: index, in: chat.id, original: original)
+            }
         } else if received, SpeechModelStore.shared.needsDownload || model.transcriptionModelState.isDownloading {
             TranscriptionModelDownload(title: L10n.Chats.transcribeHere)
         } else if store.isBusy(chat.id, message.id, index) {
@@ -293,7 +298,7 @@ struct VoiceMessageView: View {
         }
     }
 
-    private func transcriptText(_ text: String, spoken: Int?, rough: Bool, selecting: Bool) -> some View {
+    private func transcriptText(_ text: String, spoken: Int?, rough: Bool, selecting: Bool, original: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             // Small grey label, so nobody takes the automatic text for what the sender typed
             // (Marco, 14 Dec 2026; web `.cf-transcript-label`).
@@ -305,7 +310,7 @@ struct VoiceMessageView: View {
             if selecting {
                 ChatSelectableText(text: text, identifier: "selected-voice-transcript")
             } else {
-                ChatSpokenText(AttributedString(text), through: spoken)
+                ChatSpokenText(marked(text, original: original), through: spoken)
                     .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
                     .lineSpacing(2.4)
                     .fixedSize(horizontal: false, vertical: true)
@@ -317,6 +322,16 @@ struct VoiceMessageView: View {
                     .accessibilityIdentifier("voice-transcript-rough")
             }
         }
+    }
+
+    /// Names corrected on this device are underlined with dots.
+    private func marked(_ text: String, original: String) -> AttributedString {
+        var styled = AttributedString(text)
+        guard text != original else { return styled }
+        for found in NameCorrection.changed(original: original, corrected: text) {
+            if let range = Range(found, in: styled) { styled[range].underlineStyle = Text.LineStyle(pattern: .dot) }
+        }
+        return styled
     }
 
     private func toggle() {

@@ -25,21 +25,26 @@ enum AppleAdvancedModel {
     }
 
     /// One new session per message, so nothing of an earlier one is in its context.
-    static func summarize(_ text: String, kind: VoiceSummary.Kind) async throws -> String {
+    static func respond(to text: String, instructions: String, limit: Int) async throws -> String {
         #if compiler(>=6.4)
         if #available(iOS 27.0, macOS 27.0, *), available {
-            var instructions = VoiceSummary.instructions(kind, language: nil, sourceCharacters: text.count)
-            for _ in 0..<2 {
-                try Task.checkCancellation()
-                let session = LanguageModelSession(instructions: instructions)
-                let response = try await session.respond(to: text, options: GenerationOptions(sampling: .greedy,
-                                                                                            maximumResponseTokens: 192))
-                if let summary = VoiceSummary.accept(response.content, source: text, kind: kind) { return summary }
-                instructions += "\nWrite a single short sentence of plain text, then stop."
-            }
-            throw VoiceSummary.Failure.format
+            let session = LanguageModelSession(instructions: instructions)
+            return try await session.respond(to: text, options: GenerationOptions(sampling: .greedy,
+                                                                                  maximumResponseTokens: limit)).content
         }
         #endif
         throw VoiceSummary.Failure.unavailable
+    }
+
+    static func summarize(_ text: String, kind: VoiceSummary.Kind, names: [String]) async throws -> String {
+        var instructions = VoiceSummary.instructions(kind, language: nil, names: names)
+        for _ in 0..<2 {
+            try Task.checkCancellation()
+            let output = try await respond(to: text, instructions: instructions,
+                                           limit: VoiceSummary.tokenLimit(source: text))
+            if let summary = VoiceSummary.accept(output, source: text, kind: kind) { return summary }
+            instructions += "\nBe brief and finish your last sentence."
+        }
+        throw VoiceSummary.Failure.format
     }
 }

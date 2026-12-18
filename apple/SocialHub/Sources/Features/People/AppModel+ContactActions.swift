@@ -15,6 +15,10 @@ extension AppModel {
                 guard live.isSignedIn else { return }
             }
             let id = action.personId
+            if person(id) == nil, let saved = state.contacts.first(where: { $0.id == id }) {
+                await performImportedContactAction(action, saved)
+                return
+            }
             guard !isBlocked(id), person(id) != nil else { return }
             switch action {
             case .open(let id):
@@ -26,6 +30,24 @@ extension AppModel {
                 if appLock.settings.enabled { startChat(with: id) } else { callContact(id, video: video) }
             }
         }
+    }
+
+    /// The contact's own order of messengers (the editable order stored in the contact's encrypted
+    /// data by the profile). nil keeps the order the profile icons show. Single hook for that field.
+    func messengerOrder(for contact: SavedContact) -> [String]? { nil }
+
+    /// A saved or imported contact (not on SocialHub). Message opens the leftmost messenger chat,
+    /// exactly like tapping that icon on their profile (including the SocialHub invite copy that
+    /// icon does); without a messenger, or for Open and Call, their saved profile opens.
+    private func performImportedContactAction(_ action: ContactShortcuts.Action, _ contact: SavedContact) async {
+        guard !appLock.settings.enabled else { return }
+        if case .message = action,
+           let target = ContactReach.messageTarget(for: contact, order: messengerOrder(for: contact)) {
+            await openContactMessenger(target.href, contact: contact)
+            return
+        }
+        if section != .people { prepareSwitch(to: .people); select(.people) }
+        show(.contact(contact.id))
     }
 
     func openContactProfile(_ personId: String) {

@@ -3,7 +3,7 @@ import XCTest
 
 final class SpotlightEntryTests: XCTestCase {
     func testNamespacedIdentifiersKeepTheWholeRecordID() throws {
-        for kind in [SpotlightEntry.Kind.contact, .profile, .post, .event, .community] {
+        for kind in [SpotlightEntry.Kind.contact, .imported, .profile, .post, .event, .community] {
             let item = try XCTUnwrap(SpotlightEntry(kind: kind, id: "acct:demo", title: " Example "))
             let route = try XCTUnwrap(SpotlightEntry.route(for: item.identifier))
             XCTAssertEqual(route.kind, kind)

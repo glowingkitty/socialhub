@@ -94,6 +94,26 @@ final class ReadAloudTests: XCTestCase {
         XCTAssertFalse(audioEnd.isRecordingsOnly(from: first.id, in: [first, voice], paged: true))
     }
 
+    func testSpeakNewMessagesNeedsSomethingSpeakableInTheUnreadRows() {
+        func row(_ id: String, text: String = "", media: [ChatMedia]? = nil) -> Message {
+            Message(id: id, authorId: "a", text: text, time: "", media: media)
+        }
+        let image = row("image", media: [ChatMedia(kind: .image, width: 1, height: 1)])
+        let file = row("file", media: [ChatMedia(kind: .file, width: 1, height: 1)])
+        var sticker = row("sticker")
+        sticker.sticker = MessageSticker(id: "s", pack: "p", src: "s.png", alt: "s")
+        let call = row("last-image", media: [ChatMedia(kind: .image, width: 1, height: 1)])
+        let end = ReadAloud.UnreadEnd(call)
+        let quiet = [row("read", text: "Already read"), image, file, sticker, call]
+        XCTAssertFalse(ReadAloud.hasSpeakableUnread(in: quiet, from: "image", through: end))
+        let withText = [row("read", text: "Already read"), image, row("caption", text: "See you at ten"), call]
+        XCTAssertTrue(ReadAloud.hasSpeakableUnread(in: withText, from: "image", through: end))
+        let withVoice = [image, row("voice", media: [ChatMedia(kind: .audio, width: 1, height: 1)]), call]
+        XCTAssertTrue(ReadAloud.hasSpeakableUnread(in: withVoice, from: "image", through: end))
+        // Text before the first unread row does not count.
+        XCTAssertFalse(ReadAloud.hasSpeakableUnread(in: [row("old", text: "Old"), image, call], from: "image", through: end))
+    }
+
     func testLongMessagesAreSpokenInOrderWithoutTruncation() {
         let first = String(repeating: "first ", count: 40)
         let second = String(repeating: "second ", count: 90)
