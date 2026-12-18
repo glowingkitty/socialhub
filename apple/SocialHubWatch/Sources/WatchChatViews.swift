@@ -104,9 +104,10 @@ struct ChatScreen: View {
                         .accessibilityValue(EncryptionLabel.state(postQuantum: pq))
                 }
                 // "Sent" under the newest own message the server has (docs/specs/chat-sending.md).
-                let lastSent = chat?.messages.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
+                let shown = (chat?.messages ?? []).filter { $0.callSummary == nil && $0.messageSummary == nil && $0.callTranscript == nil }
+                let lastSent = shown.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
                     && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
-                ForEach(chat?.messages ?? []) { message in
+                ForEach(shown) { message in
                     MessageBubble(message: message, chatId: id, group: chat?.group != nil,
                                   sentLabel: message.id == lastSent ? chat.map { ChatReceiptsLogic.label($0, message) } ?? L10n.Watch.sent : nil)
                 }
@@ -114,8 +115,9 @@ struct ChatScreen: View {
             .padding(.bottom, 4)
         }
         .defaultScrollAnchor(.bottom)
-        .safeAreaInset(edge: .bottom) { composer }
-        .backHeader(L10n.Common.chats) { model.closeChat(); model.path.removeLast() }
+        .ignoresSafeArea(.container, edges: [.top, .bottom])
+        .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+        .backHeader(L10n.Common.chats, compact: true) { model.closeChat(); model.path.removeLast() }
         .onAppear { model.openChat(id) }
         .task { await model.loadTranscripts(id) }
         .onDisappear { model.closeChat() }
@@ -133,7 +135,7 @@ struct ChatScreen: View {
     /// The mic stays in place while recording (the hold must keep its view until release); the
     /// keyboard and sticker buttons make room for the timer.
     @ViewBuilder private var composer: some View {
-        HStack {
+        HStack(spacing: 4) {
             if recorder.recording {
                 RecordingBar(recorder: recorder)
             } else {
@@ -143,24 +145,24 @@ struct ChatScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.Watch.a11yWriteMessage)
                 .accessibilityIdentifier("watch-keyboard")
-                Spacer()
                 Button { stickers = true } label: { composerIcon(Image(systemName: "face.smiling.inverse")) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L10n.Watch.a11ySendSticker)
                     .accessibilityIdentifier("watch-sticker")
-                Spacer()
             }
             MicButton(recorder: recorder) { upload in Task { await model.sendVoice(upload, in: id) } }
         }
         .padding(.horizontal, 2)
-        .padding(.top, 4)
+        .padding(.top, 2)
+        .padding(.bottom, -4) // sits lower, into the bottom safe area (the watch's rounded corners leave room)
         .background(WatchColor.page.opacity(0.92))
     }
 
+    /// One third of the row each, no gaps between the three buttons but a hairline.
     private func composerIcon(_ image: Image) -> some View {
-        image.font(.system(size: 19, weight: .semibold))
+        image.font(.system(size: 18, weight: .semibold))
             .foregroundStyle(WatchColor.ink)
-            .frame(width: 46, height: 40)
+            .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
             .background(Capsule().fill(WatchColor.surfaceStrong))
     }
 }
@@ -475,7 +477,7 @@ struct ChatMediaGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: single ? 1 : 2), spacing: 3) {
             ForEach(items, id: \.0) { index, item in
                 Button { open = index } label: {
-                    WatchPhoto(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .thumb), name: "", initials: false)
+                    ChatThumb(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .thumb))
                         .aspectRatio(single ? CGFloat(max(0.5, min(2, Double(item.width) / Double(max(1, item.height))))) : 1, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay {
@@ -493,6 +495,29 @@ struct ChatMediaGrid: View {
         .frame(width: 140)
         .fullScreenCover(item: Binding(get: { open.map(MediaIndex.init) }, set: { open = $0?.id })) { selection in
             ChatMediaViewer(message: message, chatId: chatId, index: selection.id)
+        }
+    }
+}
+
+/// A chat picture's small copy: a neutral photo tile while it loads, and a tap-to-retry note when it
+/// could not be fetched (never a lasting gradient that looks like a picture).
+struct ChatThumb: View {
+    @Environment(WatchModel.self) private var model
+    let path: String?
+    var body: some View {
+        ZStack {
+            WatchPhoto(path: path, name: "", initials: false, placeholderClear: true)
+            if let path, model.imageData[path] == nil {
+                ZStack {
+                    WatchColor.surfaceStrong
+                    if model.imageFailed.contains(path) {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .semibold)).foregroundStyle(WatchColor.muted)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .onTapGesture { if model.imageFailed.contains(path) { Task { await model.loadImage(path, retry: true) } } }
+            }
         }
     }
 }
@@ -520,8 +545,12 @@ struct ChatMediaViewer: View {
                         ProgressView()
                     }
                 } else {
-                    WatchPhoto(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .full), name: "", initials: false)
-                        .aspectRatio(contentMode: .fit)
+                    // The small copy shows at once; the full size replaces it when it has arrived.
+                    ZStack {
+                        WatchPhoto(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .thumb), name: "", initials: false)
+                        WatchPhoto(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .full), name: "", initials: false, placeholderClear: true)
+                    }
+                    .aspectRatio(contentMode: .fit)
                 }
             }
             .ignoresSafeArea()
@@ -743,7 +772,7 @@ struct MicButton: View {
         Image(systemName: locked ? "arrow.up" : "mic.fill")
             .font(.system(size: 19, weight: .semibold))
             .foregroundStyle(recorder.recording ? WatchColor.inverse : WatchColor.ink)
-            .frame(width: 46, height: 40)
+            .frame(minWidth: 46, maxWidth: recorder.recording ? 46 : .infinity, minHeight: 36, maxHeight: 36)
             .background(Capsule().fill(recorder.recording ? WatchColor.accent : WatchColor.surfaceStrong))
             .scaleEffect(recorder.recording && !locked ? 1.12 : 1)
             .animation(.easeOut(duration: 0.15), value: recorder.recording)
