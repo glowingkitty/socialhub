@@ -16,23 +16,70 @@ final class LongChatUITests: SocialHubUITestCase {
         XCTAssertTrue(newest.isHittable)
     }
 
-    func testSendingInALongChatKeepsTheNewestMessagesVisible() {
-        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"])
+    /// Marco, 18 Dec 2026: after sending in a long (paged) chat the log went blank until he scrolled.
+    /// Right after the send the previous message and the new one must both be on screen.
+    private func openLongChat(_ extra: [String] = []) -> XCUIApplication {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"] + extra)
         app.buttons["chat-benchmark-10k"].tap()
-        let newest = app.staticTexts["Workshop note 10000: meet at the front entrance."].firstMatch
-        waitFor(newest)
-        // Read older history first so the window is not the newest page, then send.
+        waitFor(app.staticTexts["Workshop note 10000: meet at the front entrance."].firstMatch)
+        return app
+    }
+
+    private func assertNewestRowsShown(_ app: XCUIApplication, sent: XCUIElement, previous: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(sent.waitForExistence(timeout: 20), "the sent message is shown", file: file, line: line)
+        XCTAssertTrue(sent.isHittable, "the sent message is on screen", file: file, line: line)
         let log = app.descendants(matching: .any)["chat-messages"].firstMatch
-        for _ in 0..<4 { log.swipeDown() }
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-message-row-'"))
+        let shown = (0..<rows.count).filter { rows.element(boundBy: $0).isHittable && log.frame.intersects(rows.element(boundBy: $0).frame) }
+        XCTAssertGreaterThanOrEqual(shown.count, 3, "earlier messages are shown above it, not a blank viewport", file: file, line: line)
+        if let previous { XCTAssertTrue(app.staticTexts[previous].firstMatch.isHittable, file: file, line: line) }
+    }
+
+    private func typeAndSend(_ app: XCUIApplication, _ text: String) {
         let field = app.descendants(matching: .any)["message-field"].firstMatch
         waitFor(field)
         field.tap()
-        field.typeText("Sent from a long chat")
+        field.typeText(text)
         app.buttons["send-message"].tap()
-        let sent = app.staticTexts["Sent from a long chat"].firstMatch
-        waitFor(sent)
-        XCTAssertTrue(sent.isHittable)
-        XCTAssertTrue(newest.waitForExistence(timeout: 3) && newest.isHittable, "The messages before the sent one are on screen, not a blank viewport")
+    }
+
+    func testSendingInALongChatKeepsTheNewestMessagesVisible() {
+        let app = openLongChat()
+        typeAndSend(app, "Sent from a long chat")
+        assertNewestRowsShown(app, sent: app.staticTexts["Sent from a long chat"].firstMatch,
+                              previous: "Workshop note 10000: meet at the front entrance.")
+        // Again: the optimistic row is replaced by its stored copy.
+        typeAndSend(app, "A second one")
+        assertNewestRowsShown(app, sent: app.staticTexts["A second one"].firstMatch,
+                              previous: "Sent from a long chat")
+    }
+
+    func testSendingWhileScrolledUpBringsTheNewestMessagesBack() {
+        let app = openLongChat()
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        for _ in 0..<6 { log.swipeDown() }
+        typeAndSend(app, "Sent while scrolled up")
+        assertNewestRowsShown(app, sent: app.staticTexts["Sent while scrolled up"].firstMatch)
+    }
+
+    func testSendingAVoiceMessageInALongChatKeepsTheNewestMessagesVisible() {
+        let app = openLongChat(["-SHTestVoice"])
+        let before = app.buttons.matching(identifier: "voice-play").count
+        let mic = app.buttons["voice-record"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        mic.press(forDuration: 3, thenDragTo: mic)
+        let voice = app.buttons.matching(identifier: "voice-play").element(boundBy: before)
+        assertNewestRowsShown(app, sent: voice)
+    }
+
+    func testSendingAnImageInALongChatKeepsTheNewestMessagesVisible() {
+        let app = openLongChat(["-SHTestChatCamera"])
+        app.buttons["chat-camera-button"].tap()
+        waitFor(app.descendants(matching: .any)["chat-media-composer"])
+        let caption = app.descendants(matching: .any)["chat-media-caption"]
+        caption.tap()
+        caption.typeText("Photo from a long chat")
+        app.buttons["Send"].tap()
+        assertNewestRowsShown(app, sent: app.staticTexts["Photo from a long chat"].firstMatch)
     }
 
     func testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages() {

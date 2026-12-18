@@ -975,6 +975,7 @@ struct ChatMessageLog: View {
     @State private var scrollRequest = 0
     @State private var pendingScroll: (id: String, anchor: UnitPoint)?
     @State private var loadTask: Task<Void, Never>?
+    @State private var stickingUntil = Date.distantPast
 
     private var page: [Message] {
         guard let pageIDs else { return Array(conversation.messages.suffix(40)) }
@@ -995,9 +996,12 @@ struct ChatMessageLog: View {
         loadingPage = false
         retainedAnchor = nil
         pageIDs = nil
+        // While the swapped rows settle, a transient scroll offset near the top must not page
+        // older rows in (that dropped the newest rows, the sent one included, from the window).
+        stickingUntil = Date().addingTimeInterval(1.2)
         requestScroll(Self.bottomId, .bottom)
         Task { @MainActor in
-            for delay in [80, 300] {
+            for delay in [60, 200, 450, 900] {
                 try? await Task.sleep(for: .milliseconds(delay))
                 guard !Task.isCancelled, pageIDs == nil, retainedAnchor == nil else { return }
                 scrollPosition.scrollTo(edge: .bottom)
@@ -1069,7 +1073,10 @@ struct ChatMessageLog: View {
                 retainedAnchor = (lead.key, lead.value)
             }
             let joined = older ? rows + visible : visible + rows
-            let capacity = fillingViewport ? joined.count : max(120, visible.count)
+            // A window that ends at the newest message keeps its tail: dropping it would hide
+            // the latest (just sent) messages behind a "load newer" page.
+            let followsNewest = visible.last?.id == conversation.messages.last?.id
+            let capacity = fillingViewport || followsNewest ? joined.count : max(120, visible.count)
             pageIDs = (older ? joined.prefix(capacity) : joined.suffix(capacity)).map(\.id)
             // The anchor row may not be mounted, or a call card may have taken its older
             // packet's ID. Jump back to it and release the anchor, or paging stops for good.
@@ -1398,7 +1405,7 @@ struct ChatMessageLog: View {
                 showLatest = !atLatest || geometry.distanceFromBottom > 24
                 if geometry.underfilled && !visibleRows.isEmpty && notificationMessage == nil && firstUnread == nil {
                     loadAdjacent(older: true, fillingViewport: true)
-                } else if started && retainedAnchor == nil {
+                } else if started && retainedAnchor == nil && Date() >= stickingUntil {
                     // Any way of scrolling pages: a Mac wheel or scrollbar reports no drag phase.
                     if geometry.top < 360 { loadAdjacent(older: true) }
                     else if geometry.distanceFromBottom < 360 && !atLatest { loadAdjacent(older: false) }
