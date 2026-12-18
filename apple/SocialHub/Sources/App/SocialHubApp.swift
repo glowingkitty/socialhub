@@ -104,7 +104,8 @@ struct SocialHubApp: App {
             directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
                 .appendingPathComponent(DataMode.live ? "SocialHubLive" : "SocialHubDemo", isDirectory: true)
         }
-        let base = LocalFixtureRepository(fixtures: fixtures, directory: directory)
+        // Live mode starts without sample people, posts, events or spaces (real accounts only).
+        let base = LocalFixtureRepository(fixtures: DataMode.live ? fixtures.withoutSampleContent() : fixtures, directory: directory)
         // Live mode: live people and chats never reach the demo JSON (Core/LiveCore.swift).
         let repository: SocialRepository = DataMode.live ? LiveStateRepository(base: base) : base
         let model = AppModel(repository: repository, seed: value("-SHSeed"),

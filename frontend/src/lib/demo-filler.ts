@@ -14,10 +14,9 @@
  * - it never enters the real stores (`demo.people/posts/events/spaces` in the live build), so
  *   counts, quotas, unread badges and attendee numbers stay real.
  *
- * This is the one place to remove it: set `DEMO_FILLER = false` and People, Posts, Events,
- * Spaces and the profile sections show only real data (the Apple app mirrors this in
- * `DemoFiller.swift`). The fixture demo (no live backend) is all sample data already and keeps
- * its fixtures as they are.
+ * The real build has `DEMO_FILLER = false`, so People, Posts, Events, Spaces and the profile
+ * sections show only real data (the Apple app mirrors this in `DemoFiller.swift`). The fixture
+ * build (no live backend) is for tests only and keeps its sample data.
  */
 import { t } from "#lib/i18n";
 import { REAL_BACKEND } from "./backend/mode";
@@ -26,7 +25,12 @@ import type { ListGroup } from "./list-groups";
 import { observable } from "./store";
 import type { EventItem, Person, Post, SpaceItem } from "./types";
 
-export const DEMO_FILLER = true;
+/**
+ * Owner decision 18 Dec 2026 (real accounts): no dummy data in anything users see. Only the
+ * fixture build (no live backend: unit, component and flow tests, local previews) has samples;
+ * the real build (production, staging, guests, accounts) never mixes any in.
+ */
+export const DEMO_FILLER = !REAL_BACKEND;
 
 /** Filler mixes in after real data: the live build only (the fixture demo is all samples). */
 export const FILLER_MIXED = DEMO_FILLER && REAL_BACKEND;

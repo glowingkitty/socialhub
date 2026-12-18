@@ -245,7 +245,9 @@ struct PostsScreen: View {
                 ZStack(alignment: .topLeading) {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if shownPosts.isEmpty {
-                            Text(grid ? L10n.Posts.noMediaMatchSearch : L10n.Posts.noPostsMatch)
+                            Text((model.searches[.posts] ?? "").isEmpty
+                                 ? (grid ? L10n.Posts.emptyMedia : L10n.Posts.emptyFeed)
+                                 : (grid ? L10n.Posts.noMediaMatchSearch : L10n.Posts.noPostsMatch))
                                 .font(.lexend(14))
                                 .foregroundStyle(theme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading)

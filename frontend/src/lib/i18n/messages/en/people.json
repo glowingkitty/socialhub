@@ -183,5 +183,6 @@
   "placeWithArea": "{city} {area}",
   "lastSeenToday": "Active today",
   "lastSeenWeek": "Active this week",
-  "lastSeenOlder": "Active over a week ago"
+  "lastSeenOlder": "Active over a week ago",
+  "emptyNone": "No one here yet. Invite people you know, or connect when you meet: they will show up here."
 }

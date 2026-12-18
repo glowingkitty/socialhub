@@ -19,7 +19,14 @@ import Foundation
 
 public enum DemoFiller {
     /// Web `DEMO_FILLER`.
-    public static let enabled = true
+    /// Off in the app (owner decision 18 Dec 2026: real accounts, no dummy people or posts); on
+    /// only inside the Kit's unit-test process, which still covers the grouping and ordering
+    /// code with sample data.
+    public static var enabled: Bool = {
+        let info = ProcessInfo.processInfo
+        return info.environment["XCTestConfigurationFilePath"] != nil
+            || info.processName.hasSuffix("PackageTests.xctest") || info.processName.hasSuffix("PackageTests")
+    }()
 
     /// Web `FILLER_HINT`: the note where an action on filler would be.
     public enum Hint {

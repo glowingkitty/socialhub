@@ -344,5 +344,7 @@
   "pollLoading": "Ergebnisse werden geladen …",
   "pollLoadError": "Die Ergebnisse konnten nicht geladen werden.",
   "pollVoteError": "Die Antworten konnten nicht gespeichert werden.",
-  "pollVotes": "{count, plural, one {# Stimme} other {# Stimmen}}"
+  "pollVotes": "{count, plural, one {# Stimme} other {# Stimmen}}",
+  "emptyFeed": "Noch keine Beiträge. Menschen, die du triffst, erscheinen hier.",
+  "emptyMedia": "Noch keine Foto- oder Videobeiträge. Menschen, die du triffst, erscheinen hier."
 }

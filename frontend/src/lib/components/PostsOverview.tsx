@@ -376,7 +376,7 @@ export default function PostsOverview({
           section="posts"
           idPrefix={listId}
           groups={pagedGroups}
-          empty={empty ?? <p className="empty">{t(grid ? "posts.noMediaMatch" : "posts.noPostsMatch")}</p>}
+          empty={empty ?? <p className="empty">{t(query?.trim() ? (grid ? "posts.noMediaMatch" : "posts.noPostsMatch") : (grid ? "posts.emptyMedia" : "posts.emptyFeed"))}</p>}
         >
           {(group) => chunksOf(group.items, starts.get(group.key) ?? 0, paging ? pageSize : Infinity).map((chunk) => {
             const end = chunk.start + chunk.items.length;

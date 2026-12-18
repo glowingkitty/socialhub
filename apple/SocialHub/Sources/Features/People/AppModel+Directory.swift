@@ -39,9 +39,6 @@ extension AppModel {
         directoryMode != nil && (directory.hasMore || directory.failed)
     }
 
-    /// The dummy profiles show only after the directory's last page (or when it failed).
-    var directoryFillerReady: Bool { directoryMode == nil || directory.fillerReady }
-
     /// Directory cards for the People list (Nearby and Discover, no interest filter), without
     /// blocked people.
     func directoryProfiles(filter: CircleFilter, interests: [String], search: String) -> [Person] {

@@ -268,9 +268,9 @@ struct SignupUsernameField: View {
 struct GuestPreviewLabel: View {
     /// Fixture guest mode (`-SHGuestPreview`).
     static let fixtureGuest = ProcessInfo.processInfo.arguments.contains("-SHGuestPreview")
-    /// Fixture content is labelled "Dummy": in the fixture guest preview, and always in live mode
-    /// (events and spaces are not live yet; an account's posts are, and carry no label).
-    static let enabled = fixtureGuest || DataMode.live
+    /// Fixture content is labelled "Dummy" only in the fixture guest preview (UI tests). The live
+    /// app has no sample content at all.
+    static let enabled = fixtureGuest
     @Environment(\.theme) private var theme
     var overlay = false
 

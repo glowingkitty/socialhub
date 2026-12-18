@@ -64532,6 +64532,23 @@
         }
       }
     },
+    "people.emptyNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one here yet. Invite people you know, or connect when you meet: they will show up here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch niemand hier. Lade Leute ein, die du kennst, oder verbinde dich, wenn ihr euch trefft: Sie erscheinen dann hier."
+          }
+        }
+      }
+    },
     "people.encryptedBetweenDevices": {
       "extractionState": "manual",
       "localizations": {
@@ -72982,6 +72999,40 @@
         }
       },
       "comment": "Small mark after the post time"
+    },
+    "posts.emptyFeed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No posts yet. People you meet will show up here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Beiträge. Menschen, die du triffst, erscheinen hier."
+          }
+        }
+      }
+    },
+    "posts.emptyMedia": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo or video posts yet. People you meet will show up here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Foto- oder Videobeiträge. Menschen, die du triffst, erscheinen hier."
+          }
+        }
+      }
     },
     "posts.expiredBody": {
       "extractionState": "manual",
@@ -107560,13 +107611,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No posts to show."
+            "value": "No posts yet. People you meet will show up here."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine Beiträge zum Anzeigen."
+            "value": "Noch keine Beiträge. Menschen, die du triffst, erscheinen hier."
           }
         }
       }

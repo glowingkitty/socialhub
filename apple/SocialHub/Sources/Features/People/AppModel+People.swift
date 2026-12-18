@@ -73,10 +73,7 @@ extension AppModel {
         me = locatedMe(me)
         return PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
-                                     connections: connections, publicProfiles: publicProfiles,
-                                     // Live accounts get the dummy profiles in their own trailing groups too
-                                     // (web FILLER_MIXED), and only once the directory's last page is in.
-                                     fillerLast: guest.isLive, fillerReady: directoryFillerReady, events: state.events, spaces: state.spaces, conversations: state.conversations)
+                                     connections: connections, publicProfiles: publicProfiles, events: state.events, spaces: state.spaces, conversations: state.conversations)
     }
 
     /// The detail page of a card: a saved contact ("contact:<id>") or a person.

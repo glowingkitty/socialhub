@@ -39,7 +39,7 @@ struct PeopleScreen: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("watch-person-\(entry.person.id)")
                 }
-                if model.live != nil, !model.directory.fillerReady {
+                if model.live != nil, !model.directory.failed, model.directory.hasMore {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }

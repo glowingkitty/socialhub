@@ -32,6 +32,23 @@ public struct DemoFixtures: Codable, Sendable {
         return fixtures
     }
 
+    /// The reference data only (interest catalog, stickers, emoji, cities, share presets, your own
+    /// profile shell): no sample people, posts, events, spaces, chats, projects or population.
+    /// The live app starts from this so no dummy content is ever shown (web: `DEMO_FILLER` is
+    /// false in the real build).
+    public func withoutSampleContent() -> DemoFixtures {
+        var copy = self
+        copy.people = []
+        copy.posts = []
+        copy.events = []
+        copy.spaces = []
+        copy.conversations = []
+        copy.projects = []
+        copy.population = []
+        copy.fixtureConnections = []
+        return copy
+    }
+
     /// Loads `demo.json` from a bundle (the app's main bundle in production).
     public static func load(from bundle: Bundle, name: String = "demo") throws -> DemoFixtures {
         let url = bundle.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")

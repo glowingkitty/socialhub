@@ -112,7 +112,8 @@ struct PeopleScreen: View {
                                        availableWidth: metrics.contentWidth)
                 }
                 if groups.isEmpty && (locationFilter != nil || !model.directoryShowsMore) {
-                    Text(L10n.People.noMatch)
+                    Text((model.searches[.people] ?? "").isEmpty && model.peopleFilter == .all && model.activePeopleInterests.isEmpty && locationFilter == nil
+                         ? L10n.People.emptyNone : L10n.People.noMatch)
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)

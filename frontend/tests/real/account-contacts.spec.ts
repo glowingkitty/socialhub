@@ -8,19 +8,10 @@ test('@engines signup, add a contact with photo, reload restores it, edit and de
   const a = account('web');
   await signUp(page, a);
 
-  // No contacts yet: other accounts' public profiles (the People directory,
-  // docs/specs/message-requests.md) come first, then the fixture people as marked demo filler
-  // (demo-filler.ts) once the last directory page is in. No dummy precedes a real card.
-  const lena = page.locator('[data-person-id="lena"] .profile-card');
-  for (let i = 0; i < 40 && !(await lena.count()); i++) {
-    const more = page.getByTestId('directory-more');
-    if (await more.count()) await more.scrollIntoViewIfNeeded().catch(() => {});
-    else await page.mouse.wheel(0, 2000);
-    await page.waitForTimeout(250);
-  }
-  await expect(lena.locator('.dummy-label')).toHaveText('Dummy');
-  const dummies = await page.locator('.people-grid .profile-card').evaluateAll((cards) => cards.map((card) => !!card.querySelector('.dummy-label')));
-  expect(dummies.slice(dummies.indexOf(true)).every(Boolean)).toBe(true);
+  // No contacts yet: only other accounts' public profiles (the People directory,
+  // docs/specs/message-requests.md); never a dummy profile.
+  await expect(page.locator('.dummy-label')).toHaveCount(0);
+  await expect(page.locator('[data-person-id="lena"]')).toHaveCount(0);
 
   const pane = await addContact(page, { name: 'Robin Lee', phone: '+49 151 2345678', city: 'Lisbon, Portugal', photo: true, email: 'robin@example.test', notes: 'Met on the train.' });
   await expect(pane.getByRole('img', { name: 'Photo of Robin Lee' })).toBeVisible();

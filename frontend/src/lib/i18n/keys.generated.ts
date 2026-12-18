@@ -3644,6 +3644,7 @@ export interface MessageParams {
   "people.directoryMoreFailed": undefined;
   "people.dummyLabel": undefined;
   "people.editContact": undefined;
+  "people.emptyNone": undefined;
   "people.encryptedBetweenDevices": undefined;
   "people.filterAge": undefined;
   "people.filterAny": undefined;
@@ -4115,6 +4116,8 @@ export interface MessageParams {
   "posts.editWindowExpired": undefined;
   "posts.editedAt": { "date": string | number };
   "posts.editedMark": undefined;
+  "posts.emptyFeed": undefined;
+  "posts.emptyMedia": undefined;
   "posts.expiredBody": undefined;
   "posts.expiredTitle": undefined;
   "posts.filterClose": undefined;

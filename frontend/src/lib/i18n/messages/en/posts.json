@@ -344,5 +344,7 @@
   "pollLoading": "Loading results…",
   "pollLoadError": "Results couldn’t load.",
   "pollVoteError": "Answers couldn’t be saved.",
-  "pollVotes": "{count, plural, one {# vote} other {# votes}}"
+  "pollVotes": "{count, plural, one {# vote} other {# votes}}",
+  "emptyFeed": "No posts yet. People you meet will show up here.",
+  "emptyMedia": "No photo or video posts yet. People you meet will show up here."
 }

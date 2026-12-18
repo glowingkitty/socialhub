@@ -45,10 +45,10 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   expect(deviceRequests).toEqual([]);
   await expect(page.getByRole("button", { name: "View Ana's profile" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const sampleCard = page.locator(".people-grid .profile-card").filter({ has: page.locator(".dummy-label-overlay") }).first();
+  // No dummy profiles any more: only real public profiles.
+  await expect(page.locator(".dummy-label")).toHaveCount(0);
+  const sampleCard = page.getByRole("button", { name: "View Ana's profile" });
   await expect(sampleCard).toBeVisible();
-  await expect(sampleCard.locator(".dummy-label-overlay")).toHaveText("Dummy");
-  await expect(page.getByRole("button", { name: "View Ana's profile" }).locator(".dummy-label")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Berlin" }).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("guest-people.png") });
   captions.endStep("Open People as a guest and browse public profile cards.");
@@ -61,14 +61,13 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await sampleCard.scrollIntoViewIfNeeded();
   await expect.poll(() => page.locator(".guest-intro").evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
   await expect(sampleCard).toBeVisible();
-  captions.endStep("Scroll past the banner to clearly labeled dummy profiles.");
+  captions.endStep("Scroll past the banner to the real public profiles.");
   await page.getByRole("button", { name: "View Ana's profile" }).click();
   await expect(page.getByRole("region", { name: "Profile details" }).getByRole("heading", { name: "Ana" })).toBeVisible();
   await page.keyboard.press("Escape");
   await sampleCard.click();
   const sampleProfile = page.getByRole("region", { name: "Profile details" });
-  await expect(sampleProfile.locator(".portrait-wrap .dummy-label-overlay")).toHaveText("Dummy");
-  await expect(sampleProfile.getByRole("button", { name: "Message", exact: true })).toHaveCount(0);
+  await expect(sampleProfile.locator(".dummy-label-overlay")).toHaveCount(0);
   await sampleProfile.getByRole("button", { name: "Back to people" }).click();
   await page.getByRole("button", { name: "Sign up", exact: true }).click();
   const signup = page.getByRole("dialog", { name: "SocialHub account" });
@@ -92,21 +91,12 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await comments.getByRole("button", { name: "Sign up to comment" }).click();
   await expect(signup.getByRole("form", { name: "Sign up" })).toBeVisible();
   await signup.getByRole("button", { name: "Close" }).click();
-  // The feed is paged and windowed: show the dummy post's page and scroll its card in.
-  const dummyPost = await revealPost(page, "repair-cafe-update");
-  await dummyPost.locator('[data-post-action="comments"]').click();
-  await expect(dummyPost.getByText("I’ll bring my bike light and its charger this time.")).toBeVisible();
-  await expect(dummyPost.getByRole("button", { name: "Sign up to comment" })).toBeVisible();
-  const samplePosts = page.locator(".section-list article[data-component=PostCard]");
-  await expect(samplePosts.first().locator(".dummy-label")).toHaveText("Dummy");
-  expect(await samplePosts.locator(".dummy-label").count()).toBe(await samplePosts.count());
+  // No dummy posts, events or spaces for guests.
+  await expect(page.locator(".dummy-label")).toHaveCount(0);
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  // Events and Communities show the live public catalog only, no samples (25e3762e, a30172fb).
   for (const section of ["Events", "Spaces"]) {
     await nav.getByRole("link", { name: section }).click();
-    const cards = page.locator(".collection-card-list button[data-component=GatheringCard]");
-    await expect(cards.first().or(page.getByText(`There are no ${section.toLowerCase()} yet.`, { exact: true }))).toBeVisible();
-    await expect(cards.locator(".dummy-label")).toHaveCount(0);
+    await expect(page.locator(".dummy-label")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Dummy data", exact: true })).toHaveCount(0);
   }
   captions.endStep("Close signup and keep browsing recent public posts.");

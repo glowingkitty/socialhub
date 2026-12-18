@@ -9,7 +9,7 @@ import Foundation
 
 /// Everything the UI shows and edits, as one value (web `DemoData`).
 public struct DemoState: Codable, Sendable, Equatable {
-    public static let schemaVersion = 2
+    public static let schemaVersion = 3
     public var schemaVersion: Int = DemoState.schemaVersion
     public var people: [Person]
     public var me: Person

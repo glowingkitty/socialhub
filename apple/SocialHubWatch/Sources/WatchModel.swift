@@ -550,7 +550,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                                            seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
                                            connections: connections, publicProfiles: directoryProfiles,
                                            publicDistances: PublicDirectory.distances(directory.people, signedIn: signedIn),
-                                           fillerLast: live != nil, fillerReady: live == nil || directory.fillerReady, events: state.events, spaces: state.spaces, conversations: state.conversations)
+                                           events: state.events, spaces: state.spaces, conversations: state.conversations)
         return result.groups.flatMap(\.items)
     }
 

@@ -7295,6 +7295,8 @@ extension L10n {
         public static var dummyLabel: String { L10n.string("people.dummyLabel", "Dummy") }
         /// Edit contact
         public static var editContact: String { L10n.string("people.editContact", "Edit contact") }
+        /// No one here yet. Invite people you know, or connect when you meet: they will show up here.
+        public static var emptyNone: String { L10n.string("people.emptyNone", "No one here yet. Invite people you know, or connect when you meet: they will show up here.") }
         /// Contact end-to-end encrypted between your devices.
         public static var encryptedBetweenDevices: String { L10n.string("people.encryptedBetweenDevices", "Contact end-to-end encrypted between your devices.") }
         /// Age range
@@ -8246,6 +8248,10 @@ extension L10n {
         public static func editedAt(date: String) -> String { L10n.format("posts.editedAt", "Edited %1$@", [L10n.Arg.string(date)]) }
         /// · edited
         public static var editedMark: String { L10n.string("posts.editedMark", "· edited") }
+        /// No posts yet. People you meet will show up here.
+        public static var emptyFeed: String { L10n.string("posts.emptyFeed", "No posts yet. People you meet will show up here.") }
+        /// No photo or video posts yet. People you meet will show up here.
+        public static var emptyMedia: String { L10n.string("posts.emptyMedia", "No photo or video posts yet. People you meet will show up here.") }
         /// The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link.
         public static var expiredBody: String { L10n.string("posts.expiredBody", "The person who shared it may have stopped sharing, or the link was cut off. Ask them for a new link.") }
         /// This link doesn’t work anymore
@@ -12234,8 +12240,8 @@ extension L10n {
         public static var noPeopleMatch: String { L10n.string("watch.noPeopleMatch", "No people match that search.") }
         /// No place for this post.
         public static var noPlace: String { L10n.string("watch.noPlace", "No place for this post.") }
-        /// No posts to show.
-        public static var noPosts: String { L10n.string("watch.noPosts", "No posts to show.") }
+        /// No posts yet. People you meet will show up here.
+        public static var noPosts: String { L10n.string("watch.noPosts", "No posts yet. People you meet will show up here.") }
         /// No posts yet.
         public static var noPostsYet: String { L10n.string("watch.noPostsYet", "No posts yet.") }
         /// No connection requests right now.
