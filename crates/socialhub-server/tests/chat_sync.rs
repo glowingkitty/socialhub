@@ -398,6 +398,7 @@ fn unread(core: &mut AppleCore, chat: &str) -> usize {
         .unwrap()
         .iter()
         .filter(|row| row["sender_id"] != me.as_str() && row["sequence"].as_u64() > Some(through))
+        .filter(|row| row["message_summary"].is_null() && row["call_summary"].is_null())
         .count()
 }
 
@@ -463,4 +464,76 @@ fn reading_on_one_device_reads_it_on_the_others() {
     refresh(&mut ari, &chat);
     let seen = ok(&mut ari, "chat_receipts", json!({"id":chat}));
     assert!(seen["others"][0]["read"].is_null(), "{seen}");
+}
+
+/// Rows an open chat shows: no summary, no call line folded elsewhere.
+fn visible(core: &mut AppleCore, chat: &str) -> Vec<Value> {
+    let rows = ok(core, "chat_messages", json!({"id":chat,"local":true,"limit":200}));
+    rows.as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["message_summary"].is_null() && row["call_summary"].is_null())
+        .cloned()
+        .collect()
+}
+
+/// A summary is an update of its message, never a message: the other person's chat has the same
+/// messages as before, the summary belongs to the voice message, a second one (first wins) is
+/// not even sent, and nothing in it can notify.
+#[test]
+fn a_summary_updates_its_message_and_is_never_a_message() {
+    let s = system(false);
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, "summary");
+    send(&mut ari, &chat, "hello");
+    let mut audio = b"\x00\x00\x00\x1cftypM4A \x00\x00\x00\x00M4A mp42isom".to_vec();
+    audio.extend((0..6_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8));
+    let voice = upload(
+        &mut ari,
+        &chat,
+        &audio,
+        true,
+        json!({"kind":"audio","duration":4.0,"waveform":vec![64; 64],"mime":"audio/mp4",
+            "filename":"Voice message.m4a"}),
+    );
+    refresh(&mut bo, &chat);
+    let before = visible(&mut bo, &chat).len();
+    let sent_before = s.count("SELECT count(*) FROM chat_messages");
+
+    let record = |core: &mut AppleCore, text: &str, again: bool| {
+        ok(
+            core,
+            "message_summary_record",
+            json!({"chat_id":chat,"target":voice,"part":"voice-0","text":text,
+                "model":"gemma-4-e2b","again":again}),
+        )
+    };
+    record(&mut ari, "Ari summarises the voice message.", false);
+    refresh(&mut bo, &chat);
+    refresh(&mut ari, &chat);
+    // Bo's device that sees it holds the first one: a second is not sent.
+    let skipped = record(&mut bo, "Bo's own summary.", false);
+    assert_eq!(skipped["skipped"], "already_summarized", "{skipped}");
+    // "Summarize again" is the one deliberate replacement.
+    record(&mut bo, "Again, by Bo.", true);
+    refresh(&mut ari, &chat);
+    refresh(&mut bo, &chat);
+
+    for core in [&mut ari, &mut bo] {
+        let rows = ok(core, "chat_messages", json!({"id":chat,"local":true,"limit":200}));
+        let summaries: Vec<&Value> = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| !row["message_summary"].is_null())
+            .collect();
+        assert_eq!(summaries.len(), 2, "the first and the deliberate one: {rows}");
+        assert!(summaries.iter().all(|row| row["message_summary"]["target"] == voice.as_str()));
+        assert_eq!(visible(core, &chat).len(), before, "the message count is unchanged");
+    }
+    // Two summaries, two hidden packets; no new chat message, and none that says "AI summary".
+    assert_eq!(s.count("SELECT count(*) FROM chat_messages") - sent_before, 2);
+    // Bo has two unread messages ("hello" and the voice message), never a summary.
+    assert_eq!(unread(&mut bo, &chat), 2);
+    let rows = visible(&mut bo, &chat);
+    assert!(rows.iter().all(|row| row["text"] != "AI summary"), "{rows:?}");
 }

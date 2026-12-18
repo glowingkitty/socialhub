@@ -692,8 +692,21 @@ impl<T: Transport> Client<T> {
             model != "apple" && call_summary_ok(&summary),
             "invalid_call_summary"
         );
-        let body = json!({"text": "Call summary", "call_summary": summary});
-        self.send_chat_body(chat_id, body)
+        // A hidden control packet, never a chat message (message_summaries.rs `localize`); the
+        // first summary of a call wins unless this is "Summarize again".
+        if !again
+            && crate::message_summaries::has_summary(
+                &self.state["history"][chat_id],
+                "call_summary",
+                call_id,
+                None,
+            )
+        {
+            return Ok(json!({"skipped": "already_summarized"}));
+        }
+        let mut control = summary;
+        control["kind"] = json!("call_summary");
+        self.send_chat_body(chat_id, json!({"control": control}))
     }
 
     /// Register this Apple device's PushKit VoIP token for incoming calls.

@@ -21,6 +21,57 @@ pub(crate) fn is_retired_summary(message: &Value) -> bool {
         .any(|kind| body[*kind]["model"] == "apple")
 }
 
+/// A summary travels as a hidden control packet (Marco, 18 Dec 2026), never as a chat message:
+/// `{"control": {"kind": "message_summary", target, part, text, model, again?}}` (a call's:
+/// `kind: "call_summary"`, `call`, `bullets`, `model`, `again?`). It has no text, so it pushes
+/// no notification, and every app that does not know the kind ignores it: an older app shows no
+/// bubble. A device that does know it keeps it locally in the companion shape the apps already
+/// read: `{"text": "AI summary", "message_summary": {...}}`. Summaries sent as ordinary
+/// messages by older apps keep that shape on the wire.
+pub(crate) fn localize(body: Value) -> Value {
+    let (kind, label) = match body["control"]["kind"].as_str() {
+        Some("message_summary") => ("message_summary", "AI summary"),
+        Some("call_summary") => ("call_summary", "Call summary"),
+        _ => return body,
+    };
+    let mut summary = body["control"].clone();
+    if let Some(fields) = summary.as_object_mut() {
+        fields.remove("kind");
+    }
+    let valid = if kind == "message_summary" {
+        message_summary_ok(&summary)
+    } else {
+        crate::calls::call_summary_ok(&summary)
+    };
+    // One that does not read stays a control of an unknown shape: never a row.
+    if !valid {
+        return body;
+    }
+    json!({"text": label, kind: summary})
+}
+
+/// A companion of the legacy shape that this app cannot read (a model or field it does not know,
+/// from a newer app): hidden, never shown as a message of its own text.
+pub(crate) fn is_unreadable_companion(message: &Value) -> bool {
+    let body = &message["body"];
+    (!body["message_summary"].is_null() && !message_summary_ok(&body["message_summary"]))
+        || (!body["call_summary"].is_null()
+            && !crate::calls::call_summary_ok(&body["call_summary"]))
+}
+
+/// Whether this chat already holds a summary of `part` of `target` (or of call `target`).
+pub(crate) fn has_summary(history: &Value, key: &str, target: &str, part: Option<&str>) -> bool {
+    history.as_array().is_some_and(|all| {
+        all.iter().any(|message| {
+            let record = &message["body"][key];
+            let id = if key == "call_summary" { "call" } else { "target" };
+            record[id] == target
+                && part.is_none_or(|part| record["part"] == part)
+                && record["model"] != "apple"
+        })
+    })
+}
+
 /// Characters in one summary paragraph (1–3 sentences; a few hundred characters in practice).
 pub const MAX_MESSAGE_SUMMARY_CHARS: usize = 1_200;
 
@@ -74,10 +125,14 @@ impl<T: Transport> Client<T> {
             model != "apple" && message_summary_ok(&summary),
             "invalid_message_summary"
         );
-        self.send_chat_body(
-            chat_id,
-            json!({"text": "AI summary", "message_summary": summary}),
-        )
+        // The first one wins: a device that already holds one for this part sends none (several
+        // devices racing, a retry or a restarted queue). "Summarize again" is the one exception.
+        if !again && has_summary(&self.state["history"][chat_id], "message_summary", target, Some(part)) {
+            return Ok(json!({"skipped": "already_summarized"}));
+        }
+        let mut control = summary;
+        control["kind"] = json!("message_summary");
+        self.send_chat_body(chat_id, json!({"control": control}))
     }
 }
 
@@ -134,5 +189,44 @@ mod tests {
             change(&mut bad);
             assert!(!message_summary_ok(&bad), "{bad}");
         }
+    }
+}
+
+#[cfg(test)]
+mod companion_tests {
+    use super::*;
+
+    #[test]
+    fn summaries_travel_as_hidden_controls_and_are_kept_in_the_companion_shape() {
+        let wire = json!({"control": {"kind": "message_summary", "target": "m1", "part": "voice-0",
+            "text": "Meet at nine.", "model": "gemma-4-e2b"}});
+        // No text, so the sender's notification preview (`message_text`) is none.
+        assert!(wire["text"].is_null());
+        assert_eq!(crate::notifications::message_text(&wire), None);
+        let local = localize(wire);
+        assert_eq!(local["text"], "AI summary");
+        assert_eq!(local["message_summary"]["target"], "m1");
+        assert!(local["control"].is_null());
+        let call = localize(json!({"control": {"kind": "call_summary", "call": "c1",
+            "bullets": ["Agreed on Saturday."], "model": "browser"}}));
+        assert_eq!(call["text"], "Call summary");
+        assert_eq!(call["call_summary"]["call"], "c1");
+        assert_eq!(crate::notifications::message_text(&call), None);
+    }
+
+    #[test]
+    fn unreadable_summaries_never_become_messages() {
+        // From a newer app: an unknown model. Stays a control nobody renders.
+        let unknown = json!({"control": {"kind": "message_summary", "target": "m1",
+            "part": "voice-0", "text": "x", "model": "future-model"}});
+        assert_eq!(localize(unknown.clone()), unknown);
+        // The old shape with a model this app does not know: hidden from every page.
+        let legacy = json!({"body": {"text": "AI summary", "message_summary": {"target": "m1",
+            "part": "voice-0", "text": "x", "model": "future-model"}}});
+        assert!(is_unreadable_companion(&legacy));
+        let fine = json!({"body": {"text": "AI summary", "message_summary": {"target": "m1",
+            "part": "voice-0", "text": "x", "model": "browser"}}});
+        assert!(!is_unreadable_companion(&fine));
+        assert!(!is_unreadable_companion(&json!({"body": {"text": "hi"}})));
     }
 }

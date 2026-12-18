@@ -576,7 +576,9 @@ impl<T: Transport> Client<T> {
                     return Ok(None);
                 }
                 let original = event(offset)?;
-                if crate::message_summaries::is_retired_summary(&original) {
+                if crate::message_summaries::is_retired_summary(&original)
+                    || crate::message_summaries::is_unreadable_companion(&original)
+                {
                     return Ok(None);
                 }
                 let id = original["id"].as_str().context("invalid_message")?;
@@ -603,6 +605,8 @@ impl<T: Transport> Client<T> {
                         || (v["sender_id"] != account
                             && v["deleted"] != true
                             && v["body"]["call"].is_null()
+                            && v["body"]["call_summary"].is_null()
+                            && v["body"]["message_summary"].is_null()
                             && v["body"]["system"].is_null()))
                     && search.as_ref().is_none_or(|query| {
                         v["body"]["text"]

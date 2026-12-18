@@ -1981,7 +1981,7 @@ impl<T: Transport> Client<T> {
                     &response["sequence"],
                     &response["created_at"],
                 );
-                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"sender_id":self.account["id"],"sender_device_id":message["sender_device_id"],"created_at":response["created_at"],"body":body}))?;
+                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"sender_id":self.account["id"],"sender_device_id":message["sender_device_id"],"created_at":response["created_at"],"body":message_summaries::localize(body)}))?;
             }
             self.state["groups"][&chat_id] = pending["next_state"].clone();
             self.state["outbox"] = pending["followup"].clone();
@@ -2355,7 +2355,7 @@ impl<T: Transport> Client<T> {
                         );
                         self.remember_message(chat_id, json!({"id":m["message_id"],"sequence":item["sequence"],
                             "sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],
-                            "created_at":item["created_at"],"body":body}))?;
+                            "created_at":item["created_at"],"body":message_summaries::localize(body)}))?;
                         self.note_stored(&item["id"]);
                     }
                     continue;
@@ -2428,7 +2428,7 @@ impl<T: Transport> Client<T> {
                                 &item["created_at"],
                             );
                         }
-                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}))?;
+                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":message_summaries::localize(body)}))?;
                     }
                     // Stored in `state` (history or MLS state); the platform acknowledges it
                     // after its durable commit (`flush_relay_acks`).
@@ -2965,7 +2965,7 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
-                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}));
+                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":message_summaries::localize(body)}));
             }
             let next = number(&response["next_cursor"])?;
             ensure!(
