@@ -963,7 +963,11 @@ pub const REACH_KEYS: [&str; 9] = [
 /// platform keys), else Signal → WhatsApp → Telegram → Instagram. Keys missing from the order
 /// come after the listed ones, in the default order.
 pub fn preferred_messenger_ordered<'a>(accounts: &'a [Value], order: &Value) -> Option<&'a Value> {
-    let listed = order.as_array().into_iter().flatten().filter_map(Value::as_str);
+    let listed = order
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str);
     listed
         .chain(MESSENGER_PRIORITY.iter().copied())
         .find_map(|p| {
@@ -1004,7 +1008,9 @@ mod tests {
             json!({"platform":"signal","label":"s"}),
             json!({"platform":"instagram","label":"i"}),
         ];
-        let first = |order: Value| preferred_messenger_ordered(&accounts, &order).unwrap()["platform"].clone();
+        let first = |order: Value| {
+            preferred_messenger_ordered(&accounts, &order).unwrap()["platform"].clone()
+        };
         assert_eq!(first(json!([])), "signal");
         assert_eq!(first(json!(["phone", "instagram", "signal"])), "instagram");
         assert_eq!(first(json!(["instagram"])), "instagram");
