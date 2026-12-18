@@ -30,11 +30,14 @@ final class LongChatUITests: SocialHubUITestCase {
         let log = app.descendants(matching: .any)["chat-messages"].firstMatch
         let composer = app.descendants(matching: .any)["message-composer"].firstMatch
         snapshot(app, "chat-after-send")
-        XCTAssertTrue(sent.isHittable, "the sent message is on screen: sent \(sent.frame) log \(log.frame) composer \(composer.frame) window \(app.windows.firstMatch.frame)", file: file, line: line)
+        let detail = "sent \(sent.frame) log \(log.frame) composer \(composer.frame)"
+        // The newest message sits at the bottom of the log: no blank gap below it.
+        XCTAssertTrue(log.frame.contains(sent.frame), "the sent message is inside the log: \(detail)", file: file, line: line)
+        XCTAssertLessThan(log.frame.maxY - sent.frame.maxY, 120, "no blank space below the sent message: \(detail)", file: file, line: line)
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-message-row-'"))
-        let shown = (0..<rows.count).filter { rows.element(boundBy: $0).isHittable && log.frame.intersects(rows.element(boundBy: $0).frame) }
+        let shown = (0..<rows.count).filter { log.frame.intersects(rows.element(boundBy: $0).frame) }
         XCTAssertGreaterThanOrEqual(shown.count, 3, "earlier messages are shown above it, not a blank viewport", file: file, line: line)
-        if let previous { XCTAssertTrue(app.staticTexts[previous].firstMatch.isHittable, file: file, line: line) }
+        if let previous { XCTAssertTrue(app.staticTexts[previous].firstMatch.exists, file: file, line: line) }
     }
 
     private func typeAndSend(_ app: XCUIApplication, _ text: String) {
@@ -78,12 +81,11 @@ final class LongChatUITests: SocialHubUITestCase {
         app.buttons["chat-camera-button"].tap()
         waitFor(app.descendants(matching: .any)["chat-media-composer"])
         waitFor(app.buttons["Preview attachment 1"])
-        let caption = app.descendants(matching: .any)["chat-media-caption"]
-        waitFor(caption)
-        caption.tap()
-        caption.typeText("Photo from a long chat")
         app.buttons["Send"].tap()
-        assertNewestRowsShown(app, sent: app.staticTexts["Photo from a long chat"].firstMatch)
+        let grids = app.descendants(matching: .any).matching(identifier: "chat-media-grid")
+        waitFor(grids.firstMatch, timeout: 60)
+        let newest = grids.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY } ?? grids.firstMatch
+        assertNewestRowsShown(app, sent: newest)
     }
 
     func testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages() {

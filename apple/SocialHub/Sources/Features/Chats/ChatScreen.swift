@@ -1004,6 +1004,10 @@ struct ChatMessageLog: View {
             for delay in [60, 200, 450, 900] {
                 try? await Task.sleep(for: .milliseconds(delay))
                 guard !Task.isCancelled, pageIDs == nil, retainedAnchor == nil else { return }
+                // The same edge request twice is no change to the binding and does nothing, so
+                // an offset left past the shrunk content (blank log) would stay: reset it first.
+                scrollPosition = ScrollPosition()
+                await Task.yield()
                 scrollPosition.scrollTo(edge: .bottom)
             }
         }
