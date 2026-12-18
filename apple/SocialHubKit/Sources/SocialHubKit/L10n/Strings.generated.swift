@@ -6545,6 +6545,22 @@ extension L10n {
         public static func a11yRequestsBadge(count: Int) -> String { L10n.plural("notifications.a11yRequestsBadge", count: count, english: L10n.Forms(one: "%1$lld connection request", other: "%1$lld connection requests"), [L10n.Arg.int(count)], countIndex: 0) }
         /// {count, plural, one {# notification} other {# notifications}}
         public static func a11yStackCount(count: Int) -> String { L10n.plural("notifications.a11yStackCount", count: count, english: L10n.Forms(one: "%1$lld notification", other: "%1$lld notifications"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# day ago} other {# days ago}}
+        public static func agoDays(count: Int) -> String { L10n.plural("notifications.agoDays", count: count, english: L10n.Forms(one: "%1$lld day ago", other: "%1$lld days ago"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// last month
+        public static var agoLastMonth: String { L10n.string("notifications.agoLastMonth", "last month") }
+        /// last week
+        public static var agoLastWeek: String { L10n.string("notifications.agoLastWeek", "last week") }
+        /// {count, plural, one {# month ago} other {# months ago}}
+        public static func agoMonths(count: Int) -> String { L10n.plural("notifications.agoMonths", count: count, english: L10n.Forms(one: "%1$lld month ago", other: "%1$lld months ago"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// over a year ago
+        public static var agoOverYear: String { L10n.string("notifications.agoOverYear", "over a year ago") }
+        /// today
+        public static var agoToday: String { L10n.string("notifications.agoToday", "today") }
+        /// {count, plural, one {# week ago} other {# weeks ago}}
+        public static func agoWeeks(count: Int) -> String { L10n.plural("notifications.agoWeeks", count: count, english: L10n.Forms(one: "%1$lld week ago", other: "%1$lld weeks ago"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// yesterday
+        public static var agoYesterday: String { L10n.string("notifications.agoYesterday", "yesterday") }
         /// Allow notifications
         public static var allowNotifications: String { L10n.string("notifications.allowNotifications", "Allow notifications") }
         /// Notifications are off
@@ -6615,6 +6631,48 @@ extension L10n {
         public static func callingGroup(name: String, group: String) -> String { L10n.format("notifications.callingGroup", "%1$@ is calling %2$@", [L10n.Arg.string(name), L10n.Arg.string(group)]) }
         /// Group call in {group}
         public static func callingGroupOnly(group: String) -> String { L10n.format("notifications.callingGroupOnly", "Group call in %1$@", [L10n.Arg.string(group)]) }
+        /// We’re in touch
+        public static var catchUpActionInTouch: String { L10n.string("notifications.catchUpActionInTouch", "We’re in touch") }
+        /// Message
+        public static var catchUpActionMessage: String { L10n.string("notifications.catchUpActionMessage", "Message") }
+        /// Not now
+        public static var catchUpActionNotNow: String { L10n.string("notifications.catchUpActionNotNow", "Not now") }
+        /// Invite copied, paste it in the chat
+        public static var catchUpCopied: String { L10n.string("notifications.catchUpCopied", "Invite copied, paste it in the chat") }
+        /// Dismiss
+        public static var catchUpDismiss: String { L10n.string("notifications.catchUpDismiss", "Dismiss") }
+        /// Haven’t talked to {name} in a while? They’re not on SocialHub yet – message them and send your invite.
+        public static func catchUpImported(name: String) -> String { L10n.format("notifications.catchUpImported", "Haven’t talked to %1$@ in a while? They’re not on SocialHub yet – message them and send your invite.", [L10n.Arg.string(name)]) }
+        /// Couldn’t create this invite link. Try again.
+        public static var catchUpInviteFailed: String { L10n.string("notifications.catchUpInviteFailed", "Couldn’t create this invite link. Try again.") }
+        /// You met {name} {when}. Want to catch up or meet up again?
+        public static func catchUpMet(name: String, when: String) -> String { L10n.format("notifications.catchUpMet", "You met %1$@ %2$@. Want to catch up or meet up again?", [L10n.Arg.string(name), L10n.Arg.string(when)]) }
+        /// You met {name} at {place} {when}. Want to catch up or meet up again?
+        public static func catchUpMetAt(name: String, place: String, when: String) -> String { L10n.format("notifications.catchUpMetAt", "You met %1$@ at %2$@ %3$@. Want to catch up or meet up again?", [L10n.Arg.string(name), L10n.Arg.string(place), L10n.Arg.string(when)]) }
+        /// You met {name}, but it’s been quiet for {span}. Want to catch up or meet up again?
+        public static func catchUpMetQuiet(name: String, span: String) -> String { L10n.format("notifications.catchUpMetQuiet", "You met %1$@, but it’s been quiet for %2$@. Want to catch up or meet up again?", [L10n.Arg.string(name), L10n.Arg.string(span)]) }
+        /// You met {name} at {place}, but it’s been quiet for {span}. Want to catch up or meet up again?
+        public static func catchUpMetQuietAt(name: String, place: String, span: String) -> String { L10n.format("notifications.catchUpMetQuietAt", "You met %1$@ at %2$@, but it’s been quiet for %3$@. Want to catch up or meet up again?", [L10n.Arg.string(name), L10n.Arg.string(place), L10n.Arg.string(span)]) }
+        /// Don’t suggest this person again
+        public static var catchUpNever: String { L10n.string("notifications.catchUpNever", "Don’t suggest this person again") }
+        /// No catch-up reminders for this person.
+        public static var catchUpNeverNote: String { L10n.string("notifications.catchUpNeverNote", "No catch-up reminders for this person.") }
+        /// Up to two a week, one person each, in the evening: a chat waiting for your reply or someone you haven’t talked to for a while. Worked out on this device; SocialHub never learns who you talk to.
+        public static var catchUpNote: String { L10n.string("notifications.catchUpNote", "Up to two a week, one person each, in the evening: a chat waiting for your reply or someone you haven’t talked to for a while. Worked out on this device; SocialHub never learns who you talk to.") }
+        /// Catch up with {name}
+        public static func catchUpNotifTitle(name: String) -> String { L10n.format("notifications.catchUpNotifTitle", "Catch up with %1$@", [L10n.Arg.string(name)]) }
+        /// Catch up
+        public static var catchUpNotifTitleAnon: String { L10n.string("notifications.catchUpNotifTitleAnon", "Catch up") }
+        /// You and {name} haven’t talked for {span}. Want to catch up?
+        public static func catchUpQuiet(name: String, span: String) -> String { L10n.format("notifications.catchUpQuiet", "You and %1$@ haven’t talked for %2$@. Want to catch up?", [L10n.Arg.string(name), L10n.Arg.string(span)]) }
+        /// {name} wrote to you {when} – want to reply?
+        public static func catchUpReply(name: String, when: String) -> String { L10n.format("notifications.catchUpReply", "%1$@ wrote to you %2$@ – want to reply?", [L10n.Arg.string(name), L10n.Arg.string(when)]) }
+        /// Someone wrote to you {when} – want to reply?
+        public static func catchUpReplyAnon(when: String) -> String { L10n.format("notifications.catchUpReplyAnon", "Someone wrote to you %1$@ – want to reply?", [L10n.Arg.string(when)]) }
+        /// Catch up?
+        public static var catchUpSuggestionTitle: String { L10n.string("notifications.catchUpSuggestionTitle", "Catch up?") }
+        /// Catch-up reminders
+        public static var catchUpTitle: String { L10n.string("notifications.catchUpTitle", "Catch-up reminders") }
         /// {name} commented on your post
         public static func commentFrom(name: String) -> String { L10n.format("notifications.commentFrom", "%1$@ commented on your post", [L10n.Arg.string(name)]) }
         /// New comment on your post
@@ -6735,6 +6793,16 @@ extension L10n {
         public static var securityFallback: String { L10n.string("notifications.securityFallback", "Something changed on your account. Open Settings > Security.") }
         /// Security alert
         public static var securityTitle: String { L10n.string("notifications.securityTitle", "Security alert") }
+        /// {count, plural, one {# day} other {# days}}
+        public static func spanDays(count: Int) -> String { L10n.plural("notifications.spanDays", count: count, english: L10n.Forms(one: "%1$lld day", other: "%1$lld days"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// a month
+        public static var spanMonth: String { L10n.string("notifications.spanMonth", "a month") }
+        /// {count, plural, one {# month} other {# months}}
+        public static func spanMonths(count: Int) -> String { L10n.plural("notifications.spanMonths", count: count, english: L10n.Forms(one: "%1$lld month", other: "%1$lld months"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// over a year
+        public static var spanOverYear: String { L10n.string("notifications.spanOverYear", "over a year") }
+        /// {count, plural, one {# week} other {# weeks}}
+        public static func spanWeeks(count: Int) -> String { L10n.plural("notifications.spanWeeks", count: count, english: L10n.Forms(one: "%1$lld week", other: "%1$lld weeks"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Allow notifications to get reminders while SocialHub is closed.
         public static var statusAllowAccount: String { L10n.string("notifications.statusAllowAccount", "Allow notifications to get reminders while SocialHub is closed.") }
         /// Allow notifications to get reminders in other tabs.

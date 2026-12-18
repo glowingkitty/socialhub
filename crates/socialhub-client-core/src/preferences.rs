@@ -9,7 +9,9 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 11] = [
+    // Catch-up nudge choices (docs/specs/catch-up-nudges.md).
+    CATCH_UP,
     // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
     "buffer_connect_card_dismissed",
     "hide_ai_media",
@@ -26,6 +28,10 @@ const KEYS: [&str; 10] = [
 /// At most this many blocked people, each an app person id of bounded length.
 const MAX_BLOCKED: usize = 500;
 const MAX_ID: usize = 80;
+/// The catch-up nudge choices: one object (enabled flag, device lease, a mark per person) the
+/// server cannot read; the apps merge it, so it only has to stay small.
+pub const CATCH_UP: &str = "catch_up";
+const MAX_CATCH_UP: usize = 64 * 1024;
 /// Community listings have no RSVP on the server: the ones this account joined are a list of
 /// event ids in the encrypted record, so the server never learns which.
 pub const JOINED_LISTINGS: &str = "joined_listings";
@@ -73,6 +79,12 @@ fn with_joined(value: &Value, id: &str, joined: bool) -> Value {
 
 fn valid(key: &str, value: &Value) -> bool {
     match key {
+        CATCH_UP => {
+            value.is_null()
+                || (value.is_object()
+                    && value.to_string().len() <= MAX_CATCH_UP
+                    && value["enabled"].is_boolean())
+        }
         // The Buffer connection for cross-posting (crosspost.rs), the key included.
         crate::crosspost::SETTING => crate::crosspost::valid_setting(value),
         crate::receipts::CHAT_SETTING => crate::receipts::valid_chat_settings(value),
@@ -166,6 +178,16 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod connect_card_tests {
     use super::*;
+
+    #[test]
+    fn the_catch_up_choices_are_a_small_object_with_an_enabled_flag() {
+        assert!(KEYS.contains(&CATCH_UP));
+        assert!(valid(CATCH_UP, &json!({"enabled": true, "marks": {}})));
+        assert!(valid(CATCH_UP, &Value::Null));
+        assert!(!valid(CATCH_UP, &json!({"marks": {}})));
+        assert!(!valid(CATCH_UP, &json!([1])));
+        assert!(!valid(CATCH_UP, &json!({"enabled": true, "x": "a".repeat(70_000)})));
+    }
 
     #[test]
     fn the_connect_card_choice_is_an_allowed_boolean() {

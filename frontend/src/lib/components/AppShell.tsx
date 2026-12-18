@@ -82,6 +82,7 @@ import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import { pushTest, sendTestNotification } from "#lib/push-test";
 import ReminderSettings from "./ReminderSettings";
+import CatchUpSettings from "./CatchUpSettings";
 import NotificationTypeSettings from "./NotificationTypeSettings";
 import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
 import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
@@ -873,6 +874,7 @@ export default function AppShell({
                   void sendTestNotification().then((view) => { pushTest.view = view; });
                 }}
               />
+              <CatchUpSettings />
               <NotificationTypeSettings
                 switches={notificationSwitches.value}
                 mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}

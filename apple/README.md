@@ -5236,3 +5236,16 @@ resetting a profile link stays native.
   only to a correction kept on this device (kit `NameCorrection`, app `NameCorrections`), because
   transcripts and summaries are shared with the chat. Web differences: no name correction, so no
   "Restore original transcript", and no transcription vocabulary (the browser models take none).
+
+## Catch-up nudges (18 Dec 2026; docs/specs/catch-up-nudges.md)
+
+Kit `CatchUp.swift` (candidates, slots, weekly cap, synced state, lease, queue, words),
+`CatchUpNotifications.swift` (local requests, action category, the app-group queue file), app
+`Features/Chats/CatchUpScheduler.swift` (plans when chats change and every 15 min; books Tuesday
+18:30 and Saturday 17:30 local notifications; the choices sync through `preferences.catch_up`) and
+`CatchUpSettingsView.swift` (switch under Notifications, "Don't suggest this person again" on
+profiles and contacts). The notification service extension (iPhone/iPad) cancels and re-books from the
+queue when a message push arrives for a booked person's chat. Tests (written, run by the GitHub Apple
+queue): `CatchUpTests`. Differences from web (allowed): the web has no notification, it shows the same
+suggestion as a card above the chat list. Open: the filtering entitlement is not requested; on the Mac
+the app re-plans when it runs (the extension queue is iOS only, like the other notification caches).

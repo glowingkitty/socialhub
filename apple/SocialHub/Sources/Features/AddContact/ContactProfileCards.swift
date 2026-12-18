@@ -24,6 +24,7 @@ struct ContactProfileCards: View {
     var body: some View {
         VStack(spacing: 16) {
             PrivateMessengersView(contact: contact)
+            CatchUpNeverRow(key: CatchUp.contactKey(contact.id))
             AboutRows {
                 if let cities = contact.homeCities, !cities.isEmpty {
                     AboutRow(label: L10n.People.homeCities, value: cities.joined(separator: " · "))

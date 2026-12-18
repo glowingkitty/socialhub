@@ -135,6 +135,7 @@ final class AlertPushes: NSObject {
                                               textInputPlaceholder: ""),
                 UNNotificationAction(identifier: MessageNotificationActions.thumbsUp, title: "👍", options: [.authenticationRequired]), // i18n-ignore: thumbs-up emoji
             ], intentIdentifiers: [], options: []),
+            CatchUp.category,
         ])
     }
 
@@ -397,7 +398,15 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let notice = info[ModerationNotifications.noticeKey] as? String
         let text = (response as? UNTextInputNotificationResponse)?.userText
         let event = info[EventReminders.eventKey] as? String
+        // Catch-up nudges (docs/specs/catch-up-nudges.md): the tap is "Message", plus two buttons.
+        let nudge = info["catchup"] != nil ? (key: info["key"] as? String, chat: info["chat"] as? String, contact: info["contact"] as? String) : nil
         NotificationResponseCompletion.run({
+            if let nudge {
+                if let key = nudge.key, action != UNNotificationDismissActionIdentifier {
+                    CatchUpScheduler.shared.handle(action: action, key: key, chat: nudge.chat, contact: nudge.contact)
+                }
+                return
+            }
             if let event {
                 EventReminders.shared.open(event)
                 return

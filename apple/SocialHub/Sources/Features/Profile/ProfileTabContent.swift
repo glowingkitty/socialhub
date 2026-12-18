@@ -318,6 +318,7 @@ struct ProfileAboutMe: View {
         VStack(spacing: 18) {
             if met {
                 PrivateMessengersView(person: person, shared: model.guest.isLive ? [] : PrivateMessengers.fixtureSharedEntries(person))
+                CatchUpNeverRow(key: person.id)
             } else if let links = shown.publicLinks, !links.isEmpty {
                 // What everyone sees: the links they marked public (web PublicLinks).
                 PublicLinksView(links: links)

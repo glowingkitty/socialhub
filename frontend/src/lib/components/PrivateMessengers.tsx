@@ -8,6 +8,8 @@ import {
   linkedProfileId, MESSENGER_FIELDS, messengerCaption, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
+import { CatchUpNever } from "./CatchUpSettings";
+import { contactKey } from "#lib/catch-up";
 import PlatformIcon, { linkText, type IconPlatform } from "./PlatformIcon";
 import { t, type PlainMessageKey } from "#lib/i18n";
 import type { Person, SavedContact } from "#lib/types";
@@ -263,6 +265,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
           </div>
         </form>
       ) : null}
+      {contact || person ? <CatchUpNever id={contact ? contactKey(contact.id) : person!.id} /> : null}
     </section>
   );
 }

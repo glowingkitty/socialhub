@@ -39,6 +39,11 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         if let language = NotificationKeychain.loadLanguage() { L10n.override(language) }
         let payload = NotificationPayload(userInfo: request.content.userInfo)
+        #if os(iOS)
+        // A message with a booked catch-up person (from any device) cancels their nudge; the next
+        // candidate takes the slot (docs/specs/catch-up-nudges.md).
+        if let destination = NotificationChatDestination(payload: payload) { Self.catchUpTouched(chat: destination.chat) }
+        #endif
         let key = payload.sealed == nil ? nil : NotificationKeychain.load()
         let preview: NotificationPreview?
         if let sealed = payload.sealed, let key,
@@ -136,6 +141,23 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     #if os(iOS)
+    private static func catchUpTouched(chat: String) {
+        guard let store = CatchUpQueueStore.shared else { return }
+        var queue = store.load()
+        let same: (CatchUp.Planned) -> Bool = { $0.chatId?.lowercased() == chat.lowercased() }
+        guard queue.booked.contains(where: same) || queue.spare.contains(where: same) else { return }
+        let change = queue.chatTouched(chat)
+        store.save(queue)
+        let center = UNUserNotificationCenter.current()
+        if !change.cancel.isEmpty { center.removePendingNotificationRequests(withIdentifiers: change.cancel) }
+        let group = DispatchGroup()
+        for item in change.add {
+            group.enter()
+            center.add(CatchUp.request(item)) { _ in group.leave() }
+        }
+        _ = group.wait(timeout: .now() + 2)
+    }
+
     private static func updateWidgets(chat: String, preview: String?) {
         guard let store = WidgetContainer.store(), let snapshot = store.read(),
               let next = snapshot.receivingMessage(in: chat, preview: preview),

@@ -344,7 +344,7 @@ struct RootView: View {
             .animation(Motion.fade, value: model.appLock.locked)
             .onAppear { model.appLock.launch() }
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
-            .task { ChatReminders.shared.start(model) }
+            .task { ChatReminders.shared.start(model); CatchUpScheduler.shared.start(model) }
             // Reminders for joined events, on this device.
             .task { EventReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.
