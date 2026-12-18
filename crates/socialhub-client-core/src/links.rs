@@ -956,7 +956,15 @@ pub fn preferred_messenger(accounts: &[Value]) -> Option<&Value> {
 
 /// Keys of the ways to reach a contact that the owner can put in order.
 pub const REACH_KEYS: [&str; 9] = [
-    "signal", "whatsapp", "telegram", "instagram", "bluesky", "mastodon", "phone", "email", "other",
+    "signal",
+    "whatsapp",
+    "telegram",
+    "instagram",
+    "bluesky",
+    "mastodon",
+    "phone",
+    "email",
+    "other",
 ];
 
 /// The messenger "Message" opens: the leftmost in the owner's order (`order`: a JSON array of
