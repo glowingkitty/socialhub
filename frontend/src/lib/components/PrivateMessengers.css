@@ -187,3 +187,115 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   width: 14px;
   height: 14px;
 }
+
+/* The same tinted tile as the Met button: accent-soft ground, accent glyph, label below. */
+.reach-tiles .messenger-circles[data-component="PrivateMessengers"] {
+  list-style: none;
+  margin: 0;
+  padding: 6px 6px 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.reach-tiles .messenger-circles li[data-component="PrivateMessengers"] {
+  position: relative;
+  display: grid;
+  width: auto;
+}
+.reach-tiles .messenger-tile[data-component="PrivateMessengers"] {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  width: 76px;
+  min-height: 60px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--accent-soft, var(--surface-strong));
+  color: var(--accent);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 180ms ease-out;
+}
+.reach-tiles .messenger-tile[data-component="PrivateMessengers"]:focus-visible {
+  outline: 3px solid var(--focus-ring, #5080b7);
+  outline-offset: 2px;
+}
+.reach-tiles .messenger-tile[data-component="PrivateMessengers"] small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.reach-tiles .add-tile[data-component="PrivateMessengers"] {
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed var(--accent);
+}
+.reach-tiles .add-tile .add-plus {
+  font-size: 1.5rem;
+  line-height: 24px;
+  height: 24px;
+}
+/* Edit mode (long press): the buttons shake, can be dragged, removed with the badge. */
+@keyframes messenger-jiggle {
+  0% { transform: rotate(-1.8deg); }
+  50% { transform: rotate(1.8deg); }
+  100% { transform: rotate(-1.8deg); }
+}
+.reach-tiles[data-editing] .messenger-tile:not(.add-tile) {
+  animation: messenger-jiggle 0.28s ease-in-out infinite;
+  touch-action: none;
+  cursor: grab;
+}
+.reach-tiles[data-editing] li:nth-child(2n) .messenger-tile { animation-delay: -0.12s; }
+.reach-tiles[data-editing] li[data-dragging] .messenger-tile { animation: none; cursor: grabbing; box-shadow: 0 10px 24px color-mix(in srgb, var(--ink) 25%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .reach-tiles[data-editing] .messenger-tile:not(.add-tile) { animation: none; outline: 2px dashed var(--accent); outline-offset: 2px; }
+}
+.reach-tiles .remove-badge[data-component="PrivateMessengers"] {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: -8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--page);
+  border-radius: 50%;
+  background: var(--danger, #b3261e);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+.reach-tiles .reorder-hint[data-component="PrivateMessengers"] {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.reach-tiles .reorder-hint p[data-component="PrivateMessengers"] {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.reach-tiles .done-button[data-component="PrivateMessengers"] {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 22px;
+  background: var(--accent);
+  color: var(--inverse);
+  font-weight: 700;
+}

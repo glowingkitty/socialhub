@@ -1,11 +1,11 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { openContactChat, copyContactInvite, DEMO_INVITE_LINK } from "#lib/invite";
 import { friendlyError } from "#lib/backend/errors";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { demo, draftFromContact, emptyDraft, notify, type ContactDraft } from "#lib/demo";
 import { useStore } from "#lib/store";
 import {
-  linkedProfileId, MESSENGER_FIELDS, messengerCaption, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
+  linkedProfileId, MESSENGER_FIELDS, messengerCaption, messengerEntries, orderEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger, withReachOrder,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
 import { CatchUpNever } from "./CatchUpSettings";
@@ -74,7 +74,8 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   const name = (contact?.name || person?.name || "").split(" ")[0];
   const own = messengerEntries(record);
   const known = new Set(own.map((entry) => `${entry.field}:${entry.value}`));
-  const entries = [...shared.filter((entry) => !known.has(`${entry.field}:${entry.value}`)), ...own];
+  // The owner's order decides which way to reach them "Message" uses first (leftmost).
+  const entries = orderEntries([...shared.filter((entry) => !known.has(`${entry.field}:${entry.value}`)), ...own], record?.messengerOrder);
   const imported = !!record && (record.imported ?? (!!record.importSource || !!record.notMet));
   const invites = backend().invites;
   const canInvite = !!contact && imported && !linkedProfileId(contact)
@@ -87,7 +88,6 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     { field: "signal", href: international ? `https://signal.me/#p/${phone}` : "" },
     { field: "sms", href: /^\+?\d{5,15}$/.test(phone) ? `sms:${phone}` : "" },
   ] as const;
-  const editable = own.filter((entry) => !entry.shared);
   const inviteBusy = useRef(false);
   const [options, setOptions] = useState(false);
 
@@ -123,6 +123,22 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const root = useRef<HTMLElement>(null);
+  const press = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const swallowClick = useRef(false);
+  const dragging = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
+
+  // Tap outside the buttons finishes editing.
+  useEffect(() => {
+    if (!editing) return;
+    const outside = (event: globalThis.PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) { setEditing(false); setForm(null); }
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [editing]);
+  useEffect(() => () => window.clearTimeout(press.current?.timer), []);
 
   function baseDraft(): ContactDraft {
     if (record) return draftFromContact(record);
@@ -163,6 +179,70 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     if (await store(withoutMessenger(baseDraft(), entry.id))) notify(t("addContact.fieldRemoved", { field: fieldLabel(entry.field) }));
   }
 
+  function reorder(from: number, to: number) {
+    if (busy || from === to || from < 0 || to < 0 || to >= entries.length) return;
+    const next = [...entries];
+    next.splice(to, 0, ...next.splice(from, 1));
+    void store(withReachOrder(baseDraft(), next));
+  }
+  const clearPress = () => { window.clearTimeout(press.current?.timer); press.current = null; };
+  /** Long press enters edit mode; in edit mode the same buttons are dragged to reorder. */
+  function gesture(entry: MessengerEntry) {
+    return {
+      onPointerDown(event: PointerEvent<HTMLElement>) {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        if (editing) {
+          dragging.current = { id: entry.id, x: event.clientX, y: event.clientY, moved: false };
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          return;
+        }
+        swallowClick.current = false;
+        clearPress();
+        press.current = { x: event.clientX, y: event.clientY, timer: window.setTimeout(() => {
+          press.current = null; swallowClick.current = true; setError(""); setForm(null); setEditing(true);
+        }, 450) };
+      },
+      onPointerMove(event: PointerEvent<HTMLElement>) {
+        if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10) clearPress();
+        const current = dragging.current;
+        if (!current) return;
+        const dx = event.clientX - current.x, dy = event.clientY - current.y;
+        if (Math.hypot(dx, dy) > 6) current.moved = true;
+        if (current.moved) setDrag({ id: current.id, dx, dy });
+      },
+      onPointerUp(event: PointerEvent<HTMLElement>) {
+        clearPress();
+        const current = dragging.current;
+        dragging.current = null;
+        setDrag(null);
+        if (!current?.moved) return;
+        swallowClick.current = true;
+        const items = [...(root.current?.querySelectorAll<HTMLElement>("li[data-entry]") ?? [])];
+        let target = -1, best = Infinity;
+        items.forEach((item, index) => {
+          const box = item.getBoundingClientRect();
+          const distance = Math.hypot(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2));
+          if (distance < best) { best = distance; target = index; }
+        });
+        reorder(entries.findIndex(({ id }) => id === current.id), target);
+      },
+      onPointerCancel() { clearPress(); dragging.current = null; setDrag(null); },
+      onClickCapture(event: { preventDefault(): void; stopPropagation(): void }) {
+        if (!swallowClick.current) return;
+        swallowClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      onContextMenu(event: { preventDefault(): void }) { event.preventDefault(); clearPress(); if (!editing) { setForm(null); setEditing(true); } },
+      onKeyDown(event: KeyboardEvent<HTMLElement>) {
+        if (!editing || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+        event.preventDefault();
+        const index = entries.findIndex(({ id }) => id === entry.id);
+        reorder(index, index + (event.key === "ArrowRight" ? 1 : -1));
+      },
+    };
+  }
+
   async function copySignalUsername(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -172,41 +252,51 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     }
   }
 
+  const caption = (entry: MessengerEntry) => <small data-component="PrivateMessengers">{messengerCaptionText(entry)}</small>;
   return (
-    <section className="about-messengers" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-component="PrivateMessengers">
-      <h2 className="messenger-heading" data-component="PrivateMessengers">{name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")}</h2>
+    <section ref={root} className="about-messengers reach-tiles" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-editing={editing || undefined} data-component="PrivateMessengers">
       <ul className="messenger-circles" data-component="PrivateMessengers">
-        {entries.map((entry) => {
+        {entries.map((entry, index) => {
           const mine = !entry.shared;
           const href = entry.href ?? (imported ? extraChats.find((target) => target.field === entry.field)?.href : undefined);
+          const tile = (
+            <>
+              <PlatformIcon platform={icon(entry)} tone="accent" size={24} />
+              {caption(entry)}
+            </>
+          );
+          const common = { className: "messenger-tile", "data-component": "PrivateMessengers", ...gesture(entry) };
+          const dragLabel = t("people.reachDragLabel", { field: fieldLabel(entry.field), value: entry.value });
           return (
-            <li key={entry.id} data-field={entry.field} data-private={mine || undefined} data-component="PrivateMessengers">
+            <li key={entry.id} data-entry={entry.id} data-field={entry.field} data-position={index + 1} data-private={mine || undefined} data-dragging={drag?.id === entry.id || undefined}
+              style={drag?.id === entry.id ? { transform: `translate(${drag.dx}px, ${drag.dy}px)`, zIndex: 3 } : undefined} data-component="PrivateMessengers">
               {editing && mine ? (
-                <button type="button" className="messenger-circle" aria-label={t("addContact.a11yEditField", { field: fieldLabel(entry.field), value: entry.value })}
-                  onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry)} />
+                <button type="button" {...common} aria-label={dragLabel}
+                  onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }}>
+                  {tile}
                 </button>
+              ) : editing ? (
+                <span {...common} role="group" tabIndex={0} aria-label={dragLabel}>{tile}</span>
               ) : href ? (
-                <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
+                <a {...common} href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" draggable={false}
                   onClick={(entry.field === "whatsapp" || entry.field === "signal") ? (event) => openChat(event, href) : undefined}
-                  aria-label={openLabel(entry)} title={entry.value} className="messenger-circle" data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry)} />
+                  aria-label={openLabel(entry)} title={entry.value}>
+                  {tile}
                 </a>
               ) : entry.field === "signal" ? (
-                <button type="button" className="messenger-circle" aria-label={t("addContact.a11yCopySignal", { value: entry.value })}
-                  title={entry.value} onClick={() => void copySignalUsername(entry.value)} data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry)} />
+                <button type="button" {...common} aria-label={t("addContact.a11yCopySignal", { value: entry.value })}
+                  title={entry.value} onClick={() => void copySignalUsername(entry.value)}>
+                  {tile}
                 </button>
               ) : (
-                <span className="messenger-circle" role="img" aria-label={t("addContact.a11yFieldValue", { field: fieldLabel(entry.field), value: entry.value })} title={linkText(entry.note) ?? entry.value} data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry)} />
+                <span {...common} role="img" aria-label={t("addContact.a11yFieldValue", { field: fieldLabel(entry.field), value: entry.value })} title={linkText(entry.note) ?? entry.value}>
+                  {tile}
                 </span>
               )}
               {editing && mine ? (
                 <button type="button" className="remove-badge" aria-label={t("addContact.a11yRemoveField", { field: fieldLabel(entry.field), value: entry.value })}
                   disabled={busy} onClick={() => void remove(entry)} data-component="PrivateMessengers">×</button>
               ) : null}
-              <small data-component="PrivateMessengers">{messengerCaptionText(entry)}</small>
             </li>
           );
         })}
@@ -214,26 +304,27 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
           href && !entries.some((entry) => entry.field === field)
         ).map(({ field, href }) => (
           <li key={field} data-field={field} data-private data-component="PrivateMessengers">
-            <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
+            <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="messenger-tile" data-component="PrivateMessengers"
               aria-label={field === "sms" ? t("invites.sms") : fieldLabel(field)}
-              onClick={(event) => openChat(event, href)} className="messenger-circle">
-              <PlatformIcon platform={field} />
+              onClick={(event) => openChat(event, href)}>
+              <PlatformIcon platform={field === "sms" ? "phone" : field} tone="accent" size={24} />
+              <small data-component="PrivateMessengers">{field === "sms" ? t("invites.sms") : fieldLabel(field)}</small>
             </a>
-            <small>{field === "sms" ? t("invites.sms") : fieldLabel(field)}</small>
           </li>
         )) : null}
         <li data-component="PrivateMessengers">
-          <button type="button" className="messenger-circle add-circle" aria-label={name ? t("addContact.a11yAddWay", { name }) : t("addContact.a11yAddWayThem")} aria-expanded={!!form && !form.replacing}
-            onClick={() => { setError(""); setEditing(false); setForm(form && !form.replacing ? null : { field: "signal", value: "" }); }} data-component="PrivateMessengers">
-            <span aria-hidden="true">+</span>
+          <button type="button" className="messenger-tile add-tile" aria-label={name ? t("addContact.a11yAddWay", { name }) : t("addContact.a11yAddWayThem")} aria-expanded={!!form && !form.replacing}
+            onClick={() => { setError(""); setForm(form && !form.replacing ? null : { field: "signal", value: "" }); }} data-component="PrivateMessengers">
+            <span className="add-plus" aria-hidden="true">+</span>
+            <small data-component="PrivateMessengers">{t("common.add")}</small>
           </button>
-          <small data-component="PrivateMessengers">{t("common.add")}</small>
         </li>
       </ul>
-      {editable.length ? (
-        <button type="button" className="edit-toggle" aria-pressed={editing} onClick={() => { setEditing(!editing); setForm(null); }} data-component="PrivateMessengers">
-          {editing ? t("common.done") : t("common.edit")}
-        </button>
+      {editing ? (
+        <div className="reorder-hint" data-component="PrivateMessengers">
+          <p data-component="PrivateMessengers">{t("people.reachReorderHint")}</p>
+          <button type="button" className="done-button" onClick={() => { setEditing(false); setForm(null); }} data-component="PrivateMessengers">{t("common.done")}</button>
+        </div>
       ) : null}
       {canInvite && invites?.revokeContact ? (
         <div className="contact-invite-options">

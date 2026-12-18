@@ -68,6 +68,7 @@ export function toSavedContact(c: CoreContact): SavedContact {
     notMet: c.relationship === "contact",
     imported: c.imported,
     closeFriend: c.relationship === "close_friend",
+    ...(c.messenger_order?.length ? { messengerOrder: c.messenger_order } : {}),
   };
 }
 
@@ -91,6 +92,7 @@ export function toCoreForm(draft: ContactDraft, existing?: SavedContact): CoreCo
     notes: draft.notes?.trim(),
     birthday: draft.birthday ?? null,
     ...(draft.closeFriend !== undefined ? { relationship: draft.closeFriend ? "close_friend" : "met" } : {}),
+    ...(draft.messengerOrder ? { messenger_order: draft.messengerOrder } : {}),
     home_cities: cities.map((name) => clean({ name, ...point(draft.homeCityPoints[name] ?? {}) })),
     home_address: home,
     met,

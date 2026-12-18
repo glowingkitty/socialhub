@@ -109,6 +109,11 @@ pub fn form_edit(current: &Value, form: &Value) -> Result<Edit> {
             edit.fields.insert("birthday".into(), b.clone());
         }
     }
+    if let Some(order) = form.get("messenger_order").and_then(Value::as_array) {
+        if order != current["messenger_order"].as_array().unwrap_or(&vec![]) {
+            edit.fields.insert("messenger_order".into(), json!(order));
+        }
+    }
     if form.get("home_cities").is_some() {
         let want = stored_cities(&form["home_cities"]);
         if want != stored_cities(&current["home_cities"]) {

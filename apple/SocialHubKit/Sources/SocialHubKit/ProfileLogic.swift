@@ -266,32 +266,36 @@ public enum ContactInvite {
     static func dialable(_ value: String) -> String { value.filter { $0.isNumber || $0 == "+" } }
     public static func preferredMessenger(_ contact: SavedContact) -> LinkedAccount? {
         let accounts = (contact.accounts ?? []).filter { messengers.contains($0.platform) }
-        for platform in priority {
-            if let account = accounts.first(where: { $0.platform == platform }) { return account }
+        for key in PrivateMessengers.reachOrder(contact.messengerOrder) {
+            if let account = accounts.first(where: { $0.platform.rawValue == key }) { return account }
         }
         return nil
     }
 
-    /// Message for a saved contact without SocialHub: their messenger, another link, then SMS.
+    /// Message for a saved contact without SocialHub: the leftmost way to reach them in the owner's
+    /// order (default their messenger, another link, then SMS). Web `messageTarget`.
     public static func messageTarget(_ contact: SavedContact) -> MessageTarget? {
-        if let account = preferredMessenger(contact) {
-            var handle = account.handle ?? ""
-            if handle.hasPrefix("@") { handle.removeFirst() }
-            let number = digits(account.phone ?? "")
-            var href: String? = account.href
-            if account.platform == .whatsapp && !number.isEmpty { href = "https://wa.me/\(number)" }
-            else if account.platform == .telegram && !handle.isEmpty { href = "https://t.me/\(handle)" }
-            else if account.platform == .instagram && !handle.isEmpty { href = "https://instagram.com/\(handle)" }
-            let names: [ContactPlatform: String] = [.signal: "Signal", .whatsapp: "WhatsApp", .telegram: "Telegram", .instagram: "Instagram"]
-            if let href, let kind = Kind(rawValue: account.platform.rawValue) {
-                return MessageTarget(kind: kind, href: href, label: names[account.platform] ?? "")
+        let names: [ContactPlatform: String] = [.signal: "Signal", .whatsapp: "WhatsApp", .telegram: "Telegram", .instagram: "Instagram"]
+        let phone = dialable(contact.phone)
+        for key in PrivateMessengers.reachOrder(contact.messengerOrder) {
+            if let platform = ContactPlatform(rawValue: key), messengers.contains(platform) {
+                guard let account = (contact.accounts ?? []).first(where: { $0.platform == platform }) else { continue }
+                var handle = account.handle ?? ""
+                if handle.hasPrefix("@") { handle.removeFirst() }
+                let number = digits(account.phone ?? "")
+                var href: String? = account.href
+                if platform == .whatsapp && !number.isEmpty { href = "https://wa.me/\(number)" }
+                else if platform == .telegram && !handle.isEmpty { href = "https://t.me/\(handle)" }
+                else if platform == .instagram && !handle.isEmpty { href = "https://instagram.com/\(handle)" }
+                if let href, let kind = Kind(rawValue: key) { return MessageTarget(kind: kind, href: href, label: names[platform] ?? "") }
+            } else if key == "other" {
+                if let other = (contact.accounts ?? []).first(where: { !messengers.contains($0.platform) && $0.href != nil }), let href = other.href {
+                    return MessageTarget(kind: .link, href: href, label: other.label.isEmpty ? L10n.Profile.linkLabel : other.label)
+                }
+            } else if key == "phone", !digits(phone).isEmpty {
+                return MessageTarget(kind: .sms, href: "sms:\(phone)", label: "SMS") // i18n-ignore: href and the SMS name
             }
         }
-        if let other = (contact.accounts ?? []).first(where: { !messengers.contains($0.platform) && $0.href != nil }), let href = other.href {
-            return MessageTarget(kind: .link, href: href, label: other.label.isEmpty ? L10n.Profile.linkLabel : other.label)
-        }
-        let phone = dialable(contact.phone)
-        if !digits(phone).isEmpty { return MessageTarget(kind: .sms, href: "sms:\(phone)", label: "SMS") } // i18n-ignore: href and the SMS name
         return nil
     }
 

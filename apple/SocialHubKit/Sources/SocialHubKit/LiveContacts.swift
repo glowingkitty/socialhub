@@ -57,6 +57,7 @@ public enum LiveContactMap {
             "met": met,
             "accounts": .array(accounts),
         ]
+        if let order = draft.messengerOrder { form["messenger_order"] = .array(order.map { .string($0) }) }
         if let email = draft.email { form["email"] = .string(email.trimmingCharacters(in: .whitespaces)) }
         if let notes = draft.notes { form["notes"] = .string(notes.trimmingCharacters(in: .whitespaces)) }
         form["birthday"] = draft.birthday?.json ?? .null
@@ -115,6 +116,8 @@ public enum LiveContactMap {
                             homeAddress: home, homeCityPoints: points.isEmpty ? nil : points,
                             closeFriend: c["relationship"].string == "close_friend", backgroundId: backgroundId(c),
                             birthday: BirthdayDay(c["birthday"]))
+        let order = (c["messenger_order"].array ?? []).compactMap { $0.string }
+        saved.messengerOrder = order.isEmpty ? nil : order
         saved.notMet = c["relationship"].string == "contact"
         saved.imported = c["imported"].bool
         return saved

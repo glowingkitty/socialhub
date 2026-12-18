@@ -105,7 +105,20 @@ h2[data-component="ProfileCards"] {
   gap: 10px 14px;
   margin-top: 8px;
 }
-.contact-actions[data-component="ProfileCards"] .edit,
+.contact-actions[data-component="ProfileCards"] .icon-action {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent-soft, var(--surface-strong));
+  color: var(--accent);
+}
+.contact-actions[data-component="ProfileCards"] .icon-action.trash {
+  background: color-mix(in srgb, #c0392b 14%, transparent);
+  color: #c0392b;
+}
 .contact-actions[data-component="ProfileCards"] .delete {
   min-width: 168px;
   height: 44px;
@@ -128,6 +141,7 @@ h2[data-component="ProfileCards"] {
   text-underline-offset: 3px;
   padding: 6px;
 }
+.profile-cards[data-component="ProfileCards"] { padding-bottom: 96px; } /* clear of the floating tab bar */
 .demo-note[data-component="ProfileCards"] {
   font-size: 0.65rem;
   color: var(--muted);
@@ -164,7 +178,6 @@ h2[data-component="ProfileCards"] {
   .channels[data-component="ProfileCards"] li {
     width: 46px;
   }
-  .contact-actions[data-component="ProfileCards"] .edit,
   .contact-actions[data-component="ProfileCards"] .delete {
     min-width: 0;
     width: 100%;

@@ -492,6 +492,8 @@ export interface ContactDraft {
   /** Birthday entered by hand (docs/specs/birthdays.md), private to you. */
   birthday?: import("./birthdays").BirthdayDay | null;
   closeFriend?: boolean;
+  /** Platform keys in the owner's priority order (see private-messengers `reachOrder`). */
+  messengerOrder?: string[];
   importSource?: "signal" | "telegram" | "screenshot" | "addressBook";
   homeCities: string[];
   meetingPlace: MeetingPlace | null;
@@ -522,6 +524,7 @@ export function draftFromContact(contact: SavedContact): ContactDraft {
     homeCityPoints: { ...(contact.homeCityPoints ?? {}) },
     accounts: JSON.parse(JSON.stringify(contact.accounts ?? [])),
     photoId: contact.photoId,
+    ...(contact.messengerOrder ? { messengerOrder: [...contact.messengerOrder] } : {}),
   };
 }
 export function setContactBackground(id: string, backgroundId?: string) {
@@ -547,6 +550,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
     accounts: JSON.parse(JSON.stringify(draft.accounts)),
     photoId: draft.photoId,
     updatedAt: now,
+    ...(draft.messengerOrder ? { messengerOrder: [...draft.messengerOrder] } : {}),
   };
   const homeCityPoints = Object.fromEntries(
     Object.entries(draft.homeCityPoints ?? {}).filter(([city]) => fields.homeCities.includes(city)),

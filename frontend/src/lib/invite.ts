@@ -1,4 +1,5 @@
 /** External messenger routing for saved contacts. */
+import { reachOrder } from "./private-messengers";
 import type { LinkedAccount, SavedContact } from "./types";
 
 const digits = (value: string) => value.replace(/[^\d]/g, "");
@@ -7,9 +8,9 @@ const MESSENGERS = new Set(["whatsapp", "telegram", "signal", "instagram"]);
 export const MESSENGER_PRIORITY = ["signal", "whatsapp", "telegram", "instagram"] as const;
 
 /** The contact's preferred messenger account (Signal → WhatsApp → Telegram → Instagram). */
-export function preferredMessenger(contact: Pick<SavedContact, "accounts">): LinkedAccount | undefined {
+export function preferredMessenger(contact: Pick<SavedContact, "accounts" | "messengerOrder">): LinkedAccount | undefined {
   const accounts = (contact.accounts ?? []).filter((item) => MESSENGERS.has(item.platform));
-  for (const platform of MESSENGER_PRIORITY) {
+  for (const platform of reachOrder(contact)) {
     const account = accounts.find((item) => item.platform === platform);
     if (account) return account;
   }
@@ -23,30 +24,35 @@ export interface MessageTarget {
 }
 
 /**
- * "Message" for a saved contact without SocialHub: opens their messenger directly, by
- * priority (Signal → WhatsApp → Telegram → Instagram, then any other saved link, then
- * the phone number by SMS). Null when nothing is saved.
+ * "Message" for a saved contact without SocialHub: opens the leftmost way to reach them in the
+ * owner's order (profile icons; default Signal → WhatsApp → Telegram → Instagram, then any
+ * other saved link, then the phone number by SMS). Null when nothing usable is saved.
  */
-export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts">): MessageTarget | null {
-  const account = preferredMessenger(contact);
-  if (account) {
-    const handle = account.handle?.replace(/^@/, "");
-    const number = digits(account.phone ?? "");
-    const href =
-      account.platform === "whatsapp" && number
-        ? `https://wa.me/${number}`
-        : account.platform === "telegram" && handle
-          ? `https://t.me/${handle}`
-          : account.platform === "instagram" && handle
-            ? `https://instagram.com/${handle}`
-            : account.href;
-    const names = { signal: "Signal", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" } as const;
-    if (href) return { kind: account.platform as MessageTarget["kind"], href, label: names[account.platform as keyof typeof names] };
-  }
-  const other = (contact.accounts ?? []).find((item) => !MESSENGERS.has(item.platform) && item.href);
-  if (other?.href) return { kind: "link", href: other.href, label: other.label || "Link" }; // i18n-ignore: canonical text, shown through linkText()
+export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts" | "messengerOrder">): MessageTarget | null {
+  const names = { signal: "Signal", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" } as const;
   const phone = contact.phone?.replace(/[^\d+]/g, "") ?? "";
-  if (digits(phone)) return { kind: "sms", href: `sms:${phone}`, label: "SMS" };
+  for (const key of reachOrder(contact)) {
+    if (key in names) {
+      const account = (contact.accounts ?? []).find((item) => item.platform === key);
+      if (!account) continue;
+      const handle = account.handle?.replace(/^@/, "");
+      const number = digits(account.phone ?? "");
+      const href =
+        account.platform === "whatsapp" && number
+          ? `https://wa.me/${number}`
+          : account.platform === "telegram" && handle
+            ? `https://t.me/${handle}`
+            : account.platform === "instagram" && handle
+              ? `https://instagram.com/${handle}`
+              : account.href;
+      if (href) return { kind: key as MessageTarget["kind"], href, label: names[key as keyof typeof names] };
+    } else if (key === "other") {
+      const other = (contact.accounts ?? []).find((item) => !MESSENGERS.has(item.platform) && item.href);
+      if (other?.href) return { kind: "link", href: other.href, label: other.label || "Link" }; // i18n-ignore: canonical text, shown through linkText()
+    } else if (key === "phone" && digits(phone)) {
+      return { kind: "sms", href: `sms:${phone}`, label: "SMS" };
+    }
+  }
   return null;
 }
 

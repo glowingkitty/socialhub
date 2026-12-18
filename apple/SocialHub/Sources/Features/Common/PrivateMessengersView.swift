@@ -71,20 +71,17 @@ struct PrivateMessengersView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Text(heading)
-                .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(theme.accentSoft, in: RoundedRectangle(cornerRadius: 18))
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("contact-methods-heading")
             MessengerCirclesView(
-                entries: PrivateMessengers.merged(shared: shared, own: PrivateMessengers.entries(record)),
+                entries: PrivateMessengers.ordered(PrivateMessengers.merged(shared: shared, own: PrivateMessengers.entries(record)),
+                                                   by: record?.messengerOrder),
                 locks: true,
                 addLabel: name.isEmpty ? L10n.AddContact.a11yAddWayThem : L10n.AddContact.a11yAddWay(name: name),
                 onSave: save,
                 onRemove: remove,
                 extraChats: extraChats,
-                openMessenger: openMessenger
+                openMessenger: openMessenger,
+                tiles: true,
+                onReorder: reorder
             )
             if let record, contact != nil, model.invitesAvailable, ContactInvite.canCopyInvite(for: record) {
                 HStack(spacing: 8) {
@@ -144,6 +141,11 @@ struct PrivateMessengersView: View {
             model.notify(saved)
             return nil
         }
+    }
+
+    /// The owner's new order: saved in the contact's encrypted data (first = used by Message).
+    private func reorder(_ entries: [PrivateMessengers.Entry]) {
+        store(PrivateMessengers.withOrder(baseDraft(), entries))
     }
 
     private func remove(_ entry: PrivateMessengers.Entry) async {
@@ -361,7 +363,12 @@ struct MessengerCirclesView: View {
     var removeLabel: ((PrivateMessengers.Entry) -> String)? = nil
     var extraChats: [ContactInvite.MessageTarget] = []
     var openMessenger: ((String) -> Void)? = nil
+    /// A contact's About: tinted tiles like the Met button, long press to edit and reorder.
+    var tiles = false
+    var onReorder: (([PrivateMessengers.Entry]) -> Void)? = nil
 
+    @State private var dragging: (id: String, offset: CGSize)? = nil
+    @State private var tileFrames: [String: CGRect] = [:]
     @State private var editing: MessengerEditing?
     @State private var editMode = false
     @State private var error = ""
@@ -372,12 +379,25 @@ struct MessengerCirclesView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ChipFlow(spacing: 16, lineSpacing: 14, centered: true) {
-                ForEach(entries) { entry in cell(entry) }
+            ChipFlow(spacing: tiles ? 12 : 16, lineSpacing: tiles ? 12 : 14, centered: true) {
+                ForEach(entries) { entry in tiles ? AnyView(tileCell(entry)) : AnyView(cell(entry)) }
                 if !editMode {
                     ForEach(extraChats.filter { target in
                         !entries.contains { $0.field.rawValue == target.kind.rawValue }
                     }, id: \.kind) { target in
+                        if tiles {
+                            Button { openMessenger?(target.href) } label: {
+                                VStack(spacing: 3) {
+                                    PlatformIconView(target.kind == .sms ? .phone : target.kind == .signal ? .signal : .whatsapp, size: 24)
+                                    Text(target.label).font(.lexend(12, .bold)).foregroundStyle(theme.ink).lineLimit(1)
+                                }
+                                .frame(width: 76, height: 60)
+                                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.accentSoft))
+                            }
+                            .buttonStyle(.pressableFlat)
+                            .accessibilityLabel(target.label)
+                            .accessibilityIdentifier("messenger-\(target.kind.rawValue)")
+                        } else {
                         VStack(spacing: 4) {
                             Button { openMessenger?(target.href) } label: {
                                 switch target.kind {
@@ -393,13 +413,28 @@ struct MessengerCirclesView: View {
                                 .accessibilityHidden(true)
                         }
                         .frame(width: 64)
+                        }
                     }
                 }
                 addCell
             }
             .frame(maxWidth: .infinity)
+            .coordinateSpace(name: "reach-tiles")
+            .onPreferenceChange(TileFramesKey.self) { tileFrames = $0 }
             .accessibilityElement(children: .contain)
-            if entries.contains(where: mine) {
+            if tiles && editMode {
+                VStack(spacing: 6) {
+                    Text(L10n.People.reachReorderHint)
+                        .font(.lexend(13)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                    Button { editMode = false; editing = nil; error = "" } label: {
+                        Text(L10n.Common.done).font(.lexend(15, .bold)).foregroundStyle(theme.inverse)
+                            .padding(.horizontal, 22).frame(minHeight: 44)
+                            .background(Capsule().fill(theme.accent))
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityIdentifier("private-edit-toggle")
+                }
+            } else if !tiles && entries.contains(where: mine) {
                 Button {
                     editMode.toggle()
                     editing = nil
@@ -417,6 +452,7 @@ struct MessengerCirclesView: View {
             }
             if let editing { form(editing) }
         }
+        .background(Color.clear.contentShape(Rectangle()).onTapGesture { if tiles && editMode { editMode = false; editing = nil } })
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
         .accessibilityElement(children: .contain)
@@ -543,7 +579,144 @@ struct MessengerCirclesView: View {
         .frame(width: 64)
     }
 
+    // MARK: Tiles (a contact's About)
+
+    private func tileIcon(_ entry: PrivateMessengers.Entry) -> PlatformIconView {
+        var icon = self.icon(entry)
+        icon.size = 24
+        icon.tint = theme.accent
+        return icon
+    }
+
+    private func tileCaption(_ entry: PrivateMessengers.Entry) -> String {
+        let host = entry.href.flatMap { URL(string: $0)?.host }
+        return entry.profilePlatform?.displayName
+            ?? (entry.field == .other ? (host?.replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression) ?? entry.field.label)
+                                      : entry.field.label)
+    }
+
+    private func tileFace(_ entry: PrivateMessengers.Entry) -> some View {
+        VStack(spacing: 3) {
+            tileIcon(entry).frame(width: 24, height: 24)
+            Text(tileCaption(entry)).font(.lexend(12, .bold)).foregroundStyle(theme.ink).lineLimit(1)
+        }
+        .frame(width: 76, height: 60)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.accentSoft))
+    }
+
+    private func tileCell(_ entry: PrivateMessengers.Entry) -> some View {
+        let chatHref = entry.href ?? extraChats.first { $0.kind.rawValue == entry.field.rawValue }?.href
+        let locked = locks && mine(entry)
+        let privacy: (String) -> String = { label in locked ? L10n.AddContact.a11yOnlyYou(label: label) : label }
+        let isDragged = dragging?.id == entry.id
+        return ZStack(alignment: .topTrailing) {
+            tileFace(entry)
+                .rotationEffect(.degrees(editMode && !isDragged ? 1.6 : 0))
+                .animation(editMode ? .easeInOut(duration: 0.14).repeatForever(autoreverses: true) : .default, value: editMode)
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .onTapGesture {
+                    if editMode {
+                        guard mine(entry) else { return }
+                        let value = entry.profilePlatform != nil || entry.field == .signal ? entry.href ?? entry.value : entry.value
+                        start(MessengerEditing(field: entry.field, value: value, replacing: entry.id))
+                    } else if let href = chatHref, let url = URL(string: href) {
+                        if let openMessenger, entry.field == .whatsapp || entry.field == .signal { openMessenger(href) } else { openURL(url) }
+                    } else if entry.field == .signal {
+                        model.notify(Pasteboard.copy(entry.value) ? L10n.AddContact.signalUsernameCopied : L10n.AddContact.signalUsernameCopyFailed)
+                    }
+                }
+                .onLongPressGesture(minimumDuration: 0.45) {
+                    guard !editMode else { return }
+                    Haptics.tap()
+                    editing = nil
+                    editMode = true
+                }
+                .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .named("reach-tiles"))
+                    .onChanged { dragging = (entry.id, $0.translation) }
+                    .onEnded { value in
+                        dragging = nil
+                        move(entry, to: value.location)
+                    }, including: editMode ? .all : .none)
+                .offset(isDragged ? dragging?.offset ?? .zero : .zero)
+                .zIndex(isDragged ? 1 : 0)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: TileFramesKey.self, value: [entry.id: proxy.frame(in: .named("reach-tiles"))])
+                })
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(editMode ? L10n.People.reachDragLabel(field: entry.field.label, value: entry.value)
+                                    : privacy(chatHref != nil ? openLabel(entry) : L10n.AddContact.a11yFieldValue(field: entry.field.label, value: entry.value)))
+                .accessibilityValue(locked ? L10n.AddContact.a11yPrivate : L10n.AddContact.a11yShared)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(named: L10n.People.reachMoveLeft) { shift(entry, by: -1) }
+                .accessibilityAction(named: L10n.People.reachMoveRight) { shift(entry, by: 1) }
+                .accessibilityIdentifier(editMode && mine(entry) ? "private-edit-\(entry.field.rawValue)" : "messenger-\(entry.field.rawValue)")
+            if editMode && mine(entry) {
+                Button { Task { await remove(entry) } } label: {
+                    Text("×").font(.lexend(16, .bold)).foregroundStyle(Color.white)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Color.hex(0xb3261e)))
+                        .overlay(Circle().strokeBorder(theme.page, lineWidth: 2))
+                }
+                .buttonStyle(.pressableFlat)
+                .disabled(busy)
+                .offset(x: 8, y: -8)
+                .accessibilityLabel(removeLabel?(entry) ?? L10n.AddContact.a11yRemoveField(field: entry.field.label, value: entry.value))
+                .accessibilityIdentifier("private-remove-\(entry.field.rawValue)")
+            }
+        }
+        .frame(width: 76, height: 60)
+    }
+
+    private func move(_ entry: PrivateMessengers.Entry, to point: CGPoint) {
+        guard let from = entries.firstIndex(where: { $0.id == entry.id }),
+              let target = entries.indices.min(by: { distance(point, tileFrames[entries[$0].id]) < distance(point, tileFrames[entries[$1].id]) })
+        else { return }
+        reorderEntries(from, target)
+    }
+
+    private func shift(_ entry: PrivateMessengers.Entry, by step: Int) {
+        guard let from = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        reorderEntries(from, from + step)
+    }
+
+    private func reorderEntries(_ from: Int, _ to: Int) {
+        guard from != to, entries.indices.contains(to) else { return }
+        var next = entries
+        next.insert(next.remove(at: from), at: to)
+        Haptics.tap()
+        onReorder?(next)
+    }
+
+    private func distance(_ point: CGPoint, _ frame: CGRect?) -> CGFloat {
+        guard let frame else { return .infinity }
+        return hypot(point.x - frame.midX, point.y - frame.midY)
+    }
+
     private var addCell: some View {
+        tiles ? AnyView(addTile) : AnyView(addCircle)
+    }
+
+    private var addTile: some View {
+        Button {
+            error = ""
+            if editing != nil && editing?.replacing == nil { editing = nil } else { start(MessengerEditing(field: .signal, value: "")) }
+        } label: {
+            VStack(spacing: 3) {
+                Text("+").font(.lexend(24)).foregroundStyle(theme.accent).frame(height: 24)
+                Text(L10n.Common.add).font(.lexend(12, .bold)).foregroundStyle(theme.ink)
+            }
+            .frame(width: 76, height: 60)
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+        }
+        .buttonStyle(.pressableFlat)
+        .disabled(!addEnabled)
+        .accessibilityLabel(addLabel)
+        .accessibilityValue(editing != nil && editing?.replacing == nil ? L10n.AddContact.a11yExpanded : L10n.AddContact.a11yCollapsed)
+        .accessibilityIdentifier("private-add")
+    }
+
+    private var addCircle: some View {
         VStack(spacing: 4) {
             Button {
                 error = ""
@@ -690,5 +863,12 @@ struct MessengerCirclesView: View {
         await onRemove(entry)
         busy = false
         if !entries.contains(where: mine) { editMode = false }
+    }
+}
+
+private struct TileFramesKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduceValue(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { $1 }
     }
 }

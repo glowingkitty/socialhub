@@ -30,7 +30,7 @@ public enum ContactReach {
         }
         for target in extra { add(target.kind.rawValue, target.href, target.label) }
         guard let order, !order.isEmpty else { return list }
-        func rank(_ target: Target) -> Int { order.firstIndex(of: target.key) ?? order.count }
+        func rank(_ target: Target) -> Int { order.firstIndex(of: target.key == "sms" ? "phone" : target.key) ?? order.count }
         return list.enumerated().sorted { a, b in
             let x = rank(a.element), y = rank(b.element)
             return x != y ? x < y : a.offset < b.offset

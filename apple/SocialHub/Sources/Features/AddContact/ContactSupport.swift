@@ -379,6 +379,8 @@ enum ContactIconPlatform: Hashable {
 struct PlatformIconView: View {
     let platform: ContactIconPlatform
     var size: CGFloat = 46
+    /// Monochrome glyph in this colour, without the grey circle (the tinted reach tiles).
+    var tint: Color? = nil
 
     init(_ platform: ContactPlatform, size: CGFloat = 46) {
         self.platform = .platform(platform); self.size = size
@@ -419,9 +421,21 @@ struct PlatformIconView: View {
         }
     }
 
+    /// Original line glyphs where no brand glyph is licensed in (web `accentGlyphs`).
+    private var tintGlyph: String {
+        switch platform {
+        case .phone: "M6.6 3h2.9l1.4 4-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9 4 1.4v2.9a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.6 5a2 2 0 0 1 2-2Z"
+        case .platform(.instagram): "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm0 2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm5 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm5.2-3.2a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Z"
+        default: glyph
+        }
+    }
+
     var body: some View {
         Group {
-            if let figmaAsset {
+            if let tint {
+                SVGShape(tintGlyph, viewBox: CGSize(width: 24, height: 24))
+                    .fill(tint, style: FillStyle(eoFill: true))
+            } else if let figmaAsset {
                 Image(figmaAsset)
                     .renderingMode(.original)
                     .resizable()

@@ -33,7 +33,7 @@ final class ConnectFlowUITests: SocialHubUITestCase {
             let about = app.buttons["profile-tab-About me"]
             waitFor(about)
             XCTAssertTrue(about.isSelected)
-            let heading = app.staticTexts["contact-methods-heading"]
+            let heading = element(app, "private-messengers") // the heading pill is gone: the buttons lead
             let bio = app.staticTexts["A little about Lena"]
             waitFor(heading)
             waitFor(bio)
@@ -276,9 +276,9 @@ final class ConnectFlowUITests: SocialHubUITestCase {
         waitFor(whatsapp)
         XCTAssertEqual(whatsapp.label, "Open WhatsApp +491515550102, only visible to you")
         XCTAssertEqual(whatsapp.value as? String, "private")
-        waitFor(app.buttons["private-edit-toggle"])
+        XCTAssertFalse(app.buttons["private-edit-toggle"].exists, "Edit is a long press now, no link")
 
-        // A circle opens its deep link (wa.me opens in Safari).
+        // A tile opens its deep link (wa.me opens in Safari).
         whatsapp.tap()
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 8), "the link left the app")
         app.activate()

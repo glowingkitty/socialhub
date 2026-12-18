@@ -76,6 +76,8 @@ interface Props {
   platform: IconPlatform;
   /** Pixel diameter; defaults to the wireframe's 46. */
   size?: number;
+  /** "accent": a monochrome glyph in the accent colour (the tinted tiles), no grey circle. */
+  tone?: "accent";
 }
 
 // Figma contact-method artwork (grey circle + glyph) where the design supplies it;
@@ -98,8 +100,27 @@ const glyphs: Partial<Record<IconPlatform, string>> = {
   text: "M5 6h14v2H5zm0 5h14v2H5zm0 5h9v2H5z",
 };
 
+// Original line glyphs (24 grid) where no brand glyph is licensed in: phone, Instagram (camera).
+const accentGlyphs: Partial<Record<IconPlatform, string>> = {
+  ...glyphs,
+  phone: "M6.6 3h2.9l1.4 4-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9 4 1.4v2.9a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.6 5a2 2 0 0 1 2-2Z",
+  instagram: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm0 2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm5 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm5.2-3.2a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2Z",
+};
+
 /** Round, decorative platform icon; callers provide the accessible name. */
-export default function PlatformIcon({ platform, size = 46 }: Props) {
+export default function PlatformIcon({ platform, size = 46, tone }: Props) {
+  if (tone === "accent") {
+    const path = accentGlyphs[platform];
+    return (
+      <span className="platform-icon accent" data-platform={platform} style={{ width: size, height: size }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor">
+          {path ? <path d={path} fillRule="evenodd" /> : (
+            <text x="12" y="12" dy=".35em" textAnchor="middle" fontSize="11" fontWeight="700">{platformInfo[platform as ContactPlatform]?.monogram}</text>
+          )}
+        </svg>
+      </span>
+    );
+  }
   const asset = figma[platform];
   return (
     <span className="platform-icon" data-platform={platform} style={{ width: size, height: size }} aria-hidden="true">

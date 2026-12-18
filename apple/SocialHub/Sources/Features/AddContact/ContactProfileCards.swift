@@ -47,7 +47,7 @@ struct ContactProfileCards: View {
                 .accessibilityIdentifier("profile-met-here")
             }
             if !contact.notes.isEmpty {
-                Text(contact.notes)
+                Text(Self.localizedNotes(contact.notes))
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.ink)
                     .multilineTextAlignment(.leading)
@@ -56,12 +56,29 @@ struct ContactProfileCards: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
             }
             actions
-            Text(L10n.People.savedOnlyDevice)
+            Text(model.guest.isLive ? L10n.People.encryptedBetweenDevices : L10n.People.savedOnlyDevice)
                 .font(.lexend(10.4))
                 .foregroundStyle(theme.muted)
         }
         .multilineTextAlignment(.center)
         .padding(.top, 8)
+        .padding(.bottom, 96) // clear of the floating tab bar
+    }
+
+    /// "Last contact on Signal: 2026-11-17" (saved in canonical English) with the date in the UI locale.
+    static func localizedNotes(_ notes: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: #"^Last contact on Signal: (\d{4})-(\d{2})-(\d{2})$"#, options: .anchorsMatchLines) else { return notes }
+        var result = notes
+        let range = NSRange(notes.startIndex..., in: notes)
+        for match in regex.matches(in: notes, range: range).reversed() {
+            guard let whole = Range(match.range, in: notes),
+                  let y = Range(match.range(at: 1), in: notes).flatMap({ Int(notes[$0]) }),
+                  let m = Range(match.range(at: 2), in: notes).flatMap({ Int(notes[$0]) }),
+                  let d = Range(match.range(at: 3), in: notes).flatMap({ Int(notes[$0]) }),
+                  let date = Calendar.current.date(from: DateComponents(year: y, month: m, day: d)) else { continue }
+            result.replaceSubrange(whole, with: L10n.AddContact.importNote(date: date.formatted(date: .long, time: .omitted)))
+        }
+        return result
     }
 
     private func open(_ url: URL?) {
@@ -73,14 +90,12 @@ struct ContactProfileCards: View {
     private var actions: some View {
         ChipFlow(spacing: 14, lineSpacing: 10, centered: true) {
             Button { model.editContact(contact.id, reduced: reduced) } label: {
-                Text(L10n.People.editContact)
-                    .font(.lexend(16, .bold))
-                    .foregroundStyle(theme.inverse)
-                    .padding(.horizontal, 18)
-                    .frame(minWidth: 168, minHeight: 44)
-                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(theme.accent))
+                ActionGlyph(path: ActionGlyph.pencil, color: theme.accent)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(theme.accentSoft))
             }
             .buttonStyle(.pressable)
+            .accessibilityLabel(L10n.People.editContact)
             .accessibilityIdentifier("contact-edit")
             if confirmDelete {
                 Button(action: delete) {
@@ -95,8 +110,14 @@ struct ContactProfileCards: View {
                 .accessibilityIdentifier("contact-delete-confirm")
                 TextLink(title: L10n.People.keepContact, color: theme.muted, size: 13.6) { confirmDelete = false }
             } else {
-                TextLink(title: L10n.People.deleteContact, color: theme.muted, size: 13.6) { confirmDelete = true }
-                    .accessibilityIdentifier("contact-delete")
+                Button { confirmDelete = true } label: {
+                    ActionGlyph(path: ActionGlyph.trash, color: Color.hex(0xc0392b))
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(Color.hex(0xc0392b).opacity(0.14)))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(L10n.People.deleteContact)
+                .accessibilityIdentifier("contact-delete")
             }
         }
         .padding(.top, 8)
@@ -164,5 +185,18 @@ struct MeetingPlaceDetails: View {
 
     private func open() {
         if let url = MapsLink.url(label: MapsLink.placeLabel(place), point: place.point) { openURL(url) }
+    }
+}
+
+/// Pencil and trash line icons for the contact's bottom actions (same shapes as the web).
+struct ActionGlyph: View {
+    let path: String
+    let color: Color
+    static let pencil = "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4"
+    static let trash = "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"
+    var body: some View {
+        SVGShape(path, viewBox: CGSize(width: 24, height: 24))
+            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .frame(width: 22, height: 22)
     }
 }

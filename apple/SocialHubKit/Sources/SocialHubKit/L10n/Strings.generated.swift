@@ -7295,6 +7295,8 @@ extension L10n {
         public static var dummyLabel: String { L10n.string("people.dummyLabel", "Dummy") }
         /// Edit contact
         public static var editContact: String { L10n.string("people.editContact", "Edit contact") }
+        /// Contact end-to-end encrypted between your devices.
+        public static var encryptedBetweenDevices: String { L10n.string("people.encryptedBetweenDevices", "Contact end-to-end encrypted between your devices.") }
         /// Age range
         public static var filterAge: String { L10n.string("people.filterAge", "Age range") }
         /// Any
@@ -7467,6 +7469,14 @@ extension L10n {
         public static var publicProfile: String { L10n.string("people.publicProfile", "Public profile") }
         /// Couldn’t save your public profile.
         public static var publicProfileSaveFailed: String { L10n.string("people.publicProfileSaveFailed", "Couldn’t save your public profile.") }
+        /// {field} {value}. Drag to reorder.
+        public static func reachDragLabel(field: String, value: String) -> String { L10n.format("people.reachDragLabel", "%1$@ %2$@. Drag to reorder.", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// Move left
+        public static var reachMoveLeft: String { L10n.string("people.reachMoveLeft", "Move left") }
+        /// Move right
+        public static var reachMoveRight: String { L10n.string("people.reachMoveRight", "Move right") }
+        /// Drag to reorder. The first one is used when you tap Message.
+        public static var reachReorderHint: String { L10n.string("people.reachReorderHint", "Drag to reorder. The first one is used when you tap Message.") }
         /// Remove address
         public static var removeAddress: String { L10n.string("people.removeAddress", "Remove address") }
         /// Remove {city}

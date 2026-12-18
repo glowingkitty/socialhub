@@ -935,6 +935,9 @@ public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
     public var closeFriend: Bool?
     /// A birthday entered by hand or read from the phone contact card; private to the owner.
     public var birthday: BirthdayDay?
+    /// The owner's order of ways to reach the contact (platform keys; first = used by Message).
+    /// Part of the contact's encrypted data (core field `messenger_order`).
+    public var messengerOrder: [String]?
     public init(id: String, name: String, email: String = "", phone: String = "", notes: String = "",
                 accounts: [LinkedAccount]? = nil, addedAt: String? = nil, updatedAt: String? = nil,
                 photoId: String? = nil, homeCities: [String]? = nil, meetingPlace: MeetingPlace? = nil,

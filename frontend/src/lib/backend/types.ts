@@ -100,6 +100,7 @@ export interface CoreContact {
   notes: string | null;
   birthday?: import("../birthdays").BirthdayDay | null;
   relationship: "met" | "close_friend" | "contact";
+  messenger_order?: string[];
   photo: { object_id: string; size: number; mime: string } | null;
   accounts: CoreAccount[];
   home_cities: CorePlace[];
@@ -118,6 +119,7 @@ export interface CoreContactForm {
   notes?: string;
   birthday?: import("../birthdays").BirthdayDay | null;
   relationship?: "met" | "close_friend";
+  messenger_order?: string[];
   home_cities: CorePlace[];
   home_address: CorePlace | null;
   met: CorePlace | null;

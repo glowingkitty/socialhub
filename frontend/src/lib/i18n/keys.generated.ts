@@ -3644,6 +3644,7 @@ export interface MessageParams {
   "people.directoryMoreFailed": undefined;
   "people.dummyLabel": undefined;
   "people.editContact": undefined;
+  "people.encryptedBetweenDevices": undefined;
   "people.filterAge": undefined;
   "people.filterAny": undefined;
   "people.filterClose": undefined;
@@ -3730,6 +3731,10 @@ export interface MessageParams {
   "people.publicName": undefined;
   "people.publicProfile": undefined;
   "people.publicProfileSaveFailed": undefined;
+  "people.reachDragLabel": { "field": string | number; "value": string | number };
+  "people.reachMoveLeft": undefined;
+  "people.reachMoveRight": undefined;
+  "people.reachReorderHint": undefined;
   "people.removeAddress": undefined;
   "people.removeCity": { "city": string | number };
   "people.savePublicProfile": undefined;

@@ -13,7 +13,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 pub const VERSION: u64 = 2;
-pub const FIELDS: [&str; 11] = [
+pub const FIELDS: [&str; 12] = [
     "birthday",
     "name",
     "phone",
@@ -25,6 +25,7 @@ pub const FIELDS: [&str; 11] = [
     "home_address",
     "met",
     "created_at",
+    "messenger_order",
 ];
 pub const RELATIONSHIPS: [&str; 3] = ["met", "close_friend", "contact"];
 const MAX_ACCOUNTS: usize = 50;
@@ -281,6 +282,18 @@ pub fn validate_field(name: &str, v: &Value) -> Result<()> {
                 v.as_str().is_some_and(|r| RELATIONSHIPS.contains(&r)),
                 "invalid_relationship"
             );
+            Ok(())
+        }
+        // The owner's order of ways to reach this contact (first = used for "Message").
+        "messenger_order" => {
+            let a = v.as_array().context("invalid_messenger_order")?;
+            ensure!(a.len() <= 12, "invalid_messenger_order");
+            for k in a {
+                ensure!(
+                    k.as_str().is_some_and(|k| links::REACH_KEYS.contains(&k)),
+                    "invalid_messenger_order"
+                );
+            }
             Ok(())
         }
         "created_at" => {
@@ -620,7 +633,8 @@ pub fn view(id: &str, doc: &ContactDoc) -> Value {
         "relationship": doc.field("relationship").as_str().unwrap_or("met"),
         "photo": if photo.is_null() { Value::Null } else { json!({"object_id":photo["object_id"],"size":photo["size"],"mime":photo["mime"]}) },
         "accounts": accounts,
-        "preferred_messenger": links::preferred_messenger(&accounts).map(|a| json!({"platform":a["platform"],"label":a["label"],"href":a["href"]})),
+        "messenger_order": doc.field("messenger_order").as_array().cloned().unwrap_or_default(),
+        "preferred_messenger": links::preferred_messenger_ordered(&accounts, doc.field("messenger_order")).map(|a| json!({"platform":a["platform"],"label":a["label"],"href":a["href"]})),
         "home_cities": doc.field("home_cities").as_array().map(|a| a.iter().map(place_view).collect::<Vec<_>>()).unwrap_or_default(),
         "home_address": place_view(doc.field("home_address")),
         "met": place_view(doc.field("met")),

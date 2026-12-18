@@ -106,4 +106,23 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(ContactInvite.messageTarget(withPhone)?.href, "sms:+491701")
         XCTAssertNil(ContactInvite.messageTarget(SavedContact(id: "d", name: "")))
     }
+
+    /// Reorder → Message target: the leftmost way to reach them wins (web invite.spec.ts).
+    func testOwnersOrderDecidesTheMessageTarget() throws {
+        let signal = try XCTUnwrap(ContactLinks.parse("https://signal.me/#eu/opaque-example")).linkedAccount(id: "s", addedAt: "2026-11-21T00:00:00Z", via: "typed")
+        let instagram = try XCTUnwrap(ContactLinks.parse("https://www.instagram.com/robin.demo/")).linkedAccount(id: "i", addedAt: "2026-11-21T00:00:00Z", via: "typed")
+        var contact = SavedContact(id: "c", name: "Robin", phone: "+49 151 2345678", accounts: [signal, instagram])
+        XCTAssertEqual(ContactInvite.messageTarget(contact)?.kind, .signal)
+        contact.messengerOrder = ["instagram", "signal"]
+        XCTAssertEqual(ContactInvite.messageTarget(contact)?.kind, .instagram)
+        XCTAssertEqual(ContactReach.messageTarget(for: contact, order: contact.messengerOrder)?.key, "instagram")
+        contact.messengerOrder = ["phone"]
+        XCTAssertEqual(ContactInvite.messageTarget(contact)?.kind, .sms)
+        XCTAssertEqual(ContactReach.messageTarget(for: contact, order: contact.messengerOrder)?.key, "sms")
+        // The profile icons follow the same order.
+        contact.messengerOrder = ["instagram"]
+        XCTAssertEqual(PrivateMessengers.entries(contact).first?.field, .instagram)
+        let moved = PrivateMessengers.withOrder(ContactDraft(contact: contact), PrivateMessengers.entries(contact).reversed())
+        XCTAssertEqual(moved.messengerOrder?.first, "phone")
+    }
 }

@@ -130,8 +130,12 @@ test('private messengers: only visible to you, stored in your own contact data, 
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card.getByRole('link', { name: 'Email lena@example.org' })).toBeVisible();
   // Edit, then remove (your own entries only).
-  await card.getByRole('button', { name: 'Edit', exact: true }).click();
-  await card.getByRole('button', { name: 'Edit Email lena@example.org' }).click();
+  const tile = (await card.getByRole('link', { name: 'Email lena@example.org' }).boundingBox())!;
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(650); // the long-press threshold itself
+  await page.mouse.up();
+  await card.getByRole('button', { name: /^Email lena@example.org\. Drag to reorder/ }).click();
   await card.getByRole('textbox', { name: 'Email' }).fill('lena.draws@example.org');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   // Still in edit mode after saving: remove it.

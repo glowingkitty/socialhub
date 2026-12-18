@@ -25,6 +25,8 @@ public struct ContactDraft: Hashable, Sendable {
     public var homeCityPoints: [String: GeoPoint] = [:]
     public var accounts: [LinkedAccount] = []
     public var photoId: String?
+    /// Platform keys in the owner's priority order (`PrivateMessengers.reachOrder`).
+    public var messengerOrder: [String]?
     /// The user edited home cities themselves; stop automatic prefill.
     public var homeCitiesTouched = false
 
@@ -44,6 +46,7 @@ public struct ContactDraft: Hashable, Sendable {
         homeCityPoints = contact.homeCityPoints ?? [:]
         accounts = contact.accounts ?? []
         photoId = contact.photoId
+        messengerOrder = contact.messengerOrder
     }
 
     /// The form can be saved with a name, a linked account or a phone number.
@@ -121,6 +124,7 @@ public enum ContactBook {
             existing.homeAddress = draft.homeAddress
             existing.accounts = draft.accounts
             existing.photoId = draft.photoId
+            existing.messengerOrder = draft.messengerOrder
             existing.updatedAt = now
             existing.homeCityPoints = points.isEmpty ? nil : points
             contacts[index] = existing
@@ -132,6 +136,7 @@ public enum ContactBook {
                                    homeCities: homeCities, meetingPlace: draft.meetingPlace, homeAddress: draft.homeAddress,
                                    homeCityPoints: points.isEmpty ? nil : points)
         contact.importSource = draft.importSource
+        contact.messengerOrder = draft.messengerOrder
         contacts.insert(contact, at: 0)
         return contact
     }

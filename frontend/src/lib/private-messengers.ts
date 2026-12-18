@@ -78,10 +78,33 @@ function fieldOf(account: LinkedAccount): MessengerField | null {
   return "other";
 }
 
-/** The entries in priority order (messengers first, then the other link, phone and email). */
-export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone" | "email"> | undefined): MessengerEntry[] {
+/** Default priority: encrypted messengers first, then the other link, phone and email. */
+export const DEFAULT_REACH_ORDER: MessengerField[] = ["signal", "whatsapp", "telegram", "instagram", "bluesky", "mastodon", "other", "phone", "email"];
+
+/**
+ * The owner's priority of ways to reach a contact: the stored `messengerOrder` (platform keys,
+ * part of the encrypted contact data), then every key not listed, in the default order. The
+ * leftmost is the one "Message" uses (also Spotlight, Siri, catch-up and birthday actions).
+ */
+export function reachOrder(contact?: { messengerOrder?: string[] }): string[] {
+  const listed = (contact?.messengerOrder ?? []).filter((key) => (DEFAULT_REACH_ORDER as string[]).includes(key));
+  return [...new Set([...listed, ...DEFAULT_REACH_ORDER])];
+}
+
+/** Entries sorted by the owner's order (stable inside one platform). */
+export function orderEntries<T extends { field: MessengerField }>(entries: T[], order?: string[]): T[] {
+  const keys = reachOrder({ messengerOrder: order });
+  return entries.map((entry, index) => ({ entry, index })).sort((a, b) => keys.indexOf(a.entry.field) - keys.indexOf(b.entry.field) || a.index - b.index).map(({ entry }) => entry);
+}
+
+/** A draft whose order is the given entries' order (first occurrence of each platform). */
+export function withReachOrder(draft: ContactDraft, entries: { field: MessengerField }[]): ContactDraft {
+  return { ...draft, messengerOrder: [...new Set(entries.map(({ field }) => field as string))] };
+}
+
+/** The entries in priority order (the owner's order, else messengers first, then the other link, phone and email). */
+export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone" | "email" | "messengerOrder"> | undefined): MessengerEntry[] {
   if (!contact) return [];
-  const order = MESSENGER_FIELDS.map(({ id }) => id);
   const entries: MessengerEntry[] = (contact.accounts ?? []).flatMap((account) => {
     const field = fieldOf(account);
     return field ? [{ id: account.id, field, profilePlatform: socialProfilePlatform(account.kind), value: account.label, href: account.href, note: account.note, shared: account.via === "shared" }] : [];
@@ -90,8 +113,7 @@ export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone
   if (phone) entries.push({ id: "phone", field: "phone", value: phone, href: `tel:${phone.replace(/[^\d+]/g, "")}` });
   const email = contact.email?.trim();
   if (email) entries.push({ id: "email", field: "email", value: email, href: `mailto:${email}` });
-  const rank = (field: MessengerField) => (field === "other" ? order.indexOf("phone") - 0.5 : order.indexOf(field));
-  return entries.sort((a, b) => rank(a.field) - rank(b.field));
+  return orderEntries(entries, contact.messengerOrder);
 }
 
 export function messengerCaption(entry: MessengerEntry): string {

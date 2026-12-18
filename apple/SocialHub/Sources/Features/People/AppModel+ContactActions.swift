@@ -34,7 +34,7 @@ extension AppModel {
 
     /// The contact's own order of messengers (the editable order stored in the contact's encrypted
     /// data by the profile). nil keeps the order the profile icons show. Single hook for that field.
-    func messengerOrder(for contact: SavedContact) -> [String]? { nil }
+    func messengerOrder(for contact: SavedContact) -> [String]? { contact.messengerOrder }
 
     /// A saved or imported contact (not on SocialHub). Message opens the leftmost messenger chat,
     /// exactly like tapping that icon on their profile (including the SocialHub invite copy that

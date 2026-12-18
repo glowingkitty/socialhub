@@ -128,7 +128,8 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-person-private-messengers")
 
         // Edit, then remove: only what Lena shares is left.
-        app.buttons["private-edit-toggle"].tap()
+        app.buttons["Open Signal +491515550101, only visible to you"].press(forDuration: 0.9)
+        waitFor(app.buttons["private-edit-toggle"]) // Done appears in edit mode
         app.buttons.matching(NSPredicate(format: "identifier == 'private-edit-signal' AND label CONTAINS '5550101'")).firstMatch.tap()
         let input = app.textFields["private-input"]
         waitFor(input)
@@ -140,7 +141,8 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         let changed = app.buttons.matching(NSPredicate(format: "identifier == 'private-remove-signal' AND label CONTAINS '5550199'")).firstMatch
         waitFor(changed)
         changed.tap()
-        XCTAssertTrue(app.buttons["private-edit-toggle"].waitForNonExistence(timeout: 5), "nothing of yours left")
+        app.buttons["private-edit-toggle"].tap()
+        XCTAssertTrue(app.buttons["private-edit-toggle"].waitForNonExistence(timeout: 5), "edit mode finished")
         XCTAssertFalse(app.buttons["Open Signal +491515550199, only visible to you"].exists)
         waitFor(app.buttons["messenger-email"])
 

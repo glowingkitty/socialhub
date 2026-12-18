@@ -115,8 +115,35 @@ public enum PrivateMessengers {
         }
     }
 
-    /// The entries in priority order (messengers first, then the other link, phone and email).
-    public static func entries(accounts: [LinkedAccount]?, phone: String, email: String) -> [Entry] {
+    /// Every way to reach someone, in the default priority: messengers, other link, phone, email.
+    public static let defaultOrder: [String] = Field.allCases.sorted { $0.rank < $1.rank }.map(\.rawValue)
+
+    /// The owner's order (platform keys) followed by every key not listed, in the default order.
+    public static func reachOrder(_ order: [String]?) -> [String] {
+        var seen = Set<String>()
+        return ((order ?? []).filter(defaultOrder.contains) + defaultOrder).filter { seen.insert($0).inserted }
+    }
+
+    /// Entries sorted by the owner's order (stable inside one platform).
+    public static func ordered(_ entries: [Entry], by order: [String]?) -> [Entry] {
+        let keys = reachOrder(order)
+        func rank(_ entry: Entry) -> Int { keys.firstIndex(of: entry.field.rawValue) ?? keys.count }
+        return entries.enumerated().sorted { a, b in
+            let x = rank(a.element), y = rank(b.element)
+            return x != y ? x < y : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// The draft with the given entries' order saved (first occurrence of each platform).
+    public static func withOrder(_ draft: ContactDraft, _ entries: [Entry]) -> ContactDraft {
+        var draft = draft
+        var seen = Set<String>()
+        draft.messengerOrder = entries.map(\.field.rawValue).filter { seen.insert($0).inserted }
+        return draft
+    }
+
+    /// The entries in priority order (the owner's order, else messengers first, then the other link, phone and email).
+    public static func entries(accounts: [LinkedAccount]?, phone: String, email: String, order: [String]? = nil) -> [Entry] {
         var list: [Entry] = (accounts ?? []).compactMap { account in
             field(of: account).map {
                 Entry(id: account.id, field: $0, profilePlatform: ContactLinks.socialProfilePlatform(account.kind),
@@ -130,19 +157,16 @@ public enum PrivateMessengers {
         }
         let email = ContactLinks.trimmed(email)
         if !email.isEmpty { list.append(Entry(id: "email", field: .email, value: email, href: "mailto:\(email)")) }
-        return list.enumerated().sorted { lhs, rhs in
-            let a = lhs.element.field.rank, b = rhs.element.field.rank
-            return a != b ? a < b : lhs.offset < rhs.offset
-        }.map(\.element)
+        return ordered(list, by: order)
     }
 
     public static func entries(_ contact: SavedContact?) -> [Entry] {
         guard let contact else { return [] }
-        return entries(accounts: contact.accounts, phone: contact.phone, email: contact.email)
+        return entries(accounts: contact.accounts, phone: contact.phone, email: contact.email, order: contact.messengerOrder)
     }
 
     public static func entries(_ draft: ContactDraft) -> [Entry] {
-        entries(accounts: draft.accounts, phone: draft.phone, email: draft.email ?? "")
+        entries(accounts: draft.accounts, phone: draft.phone, email: draft.email ?? "", order: draft.messengerOrder)
     }
 
     public enum Outcome: Equatable, Sendable {

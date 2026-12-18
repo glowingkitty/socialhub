@@ -244,3 +244,38 @@ for (const linked of [false, true]) {
     await expect(page.getByRole('dialog', { name: 'Send invite' })).toHaveCount(0);
   });
 }
+
+test('long press edits the ways to reach; the leftmost one is what Message opens', async ({ page }) => {
+  await mockPlaces(page);
+  await seed(page, [{ ...structuredClone(sampleContact), accounts: [structuredClone(sampleSignal), structuredClone(sampleTelegram)] }]);
+  await stubOpen(page);
+  await page.goto('/?panel=contact:contact-robin#people');
+  const pane = page.getByRole('region', { name: 'Contact details' });
+  const ways = pane.getByRole('region', { name: 'Ways to reach Robin' });
+  // No heading pill, no Edit link; the buttons are the tinted accent tiles (like Met).
+  await expect(ways.getByRole('heading')).toHaveCount(0);
+  await expect(ways.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  const signal = ways.locator('[data-field="signal"] .messenger-tile');
+  expect(await signal.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  // Long press: jiggle/edit mode with remove badges and Done.
+  const box = (await signal.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(650); // the long-press threshold itself
+  await page.mouse.up();
+  await expect(ways.getByRole('button', { name: 'Done' })).toBeVisible();
+  await expect(ways.getByRole('button', { name: /^Remove / })).toHaveCount(2);
+  // Move Signal after Telegram.
+  await ways.getByRole('button', { name: /^Signal.*Drag to reorder/ }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await stored(page)).contacts[0].messengerOrder?.slice(0, 2)).toEqual(['telegram', 'signal']);
+  await expect(ways.locator('li[data-field]').first()).toHaveAttribute('data-field', 'telegram');
+  await ways.getByRole('button', { name: 'Done' }).click();
+  await expect(ways.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  // Message now opens Telegram, the leftmost.
+  await pane.locator('.profile-header').getByRole('button', { name: 'Message', exact: true }).click();
+  await expect.poll(() => inviteCalls(page)).toEqual([`open ${sampleTelegram.href}`]);
+  // Bottom actions are icon buttons with labels.
+  await expect(pane.getByRole('button', { name: 'Delete contact' })).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Edit contact' })).toBeVisible();
+});

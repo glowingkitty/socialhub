@@ -17,6 +17,7 @@ is inside the client-encrypted payload; the server sees none of it.
 | `phone`, `email` | string | phone: digits, spaces, `+-().` |
 | `notes` | string ≤ 10,000 | owner-only |
 | `relationship` | `met` \| `close_friend` | the contact's own state; independent of server connection/audience state |
+| `messenger_order` | array of platform keys (`signal`, `whatsapp`, `telegram`, `instagram`, `bluesky`, `mastodon`, `phone`, `email`, `other`) | the owner's order of ways to reach the contact; the first one is what Message, Spotlight, Siri, catch-up and birthday actions use. Unlisted keys follow in the default order |
 | `photo` | `{object_id, size, mime}` or null | "photo of you two"; an encrypted contact object, ≤ 4 MiB plaintext, JPEG/PNG/WebP/HEIC/AVIF/GIF by magic bytes. The key and encryption context stay inside the encrypted record |
 | `accounts` | list of `{id, platform, kind, raw, href, label, handle?, phone?, note?, added_at, via}` | `raw` is exactly what was scanned. Platforms: signal, whatsapp, telegram, instagram, link, text. Opaque codes never yield a phone number or username |
 | `preferred_messenger` | derived | Signal → WhatsApp → Telegram → Instagram |

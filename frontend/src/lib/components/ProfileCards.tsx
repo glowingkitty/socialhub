@@ -9,6 +9,7 @@ import PrivateMessengers from "./PrivateMessengers";
 import { mapsHref } from "#lib/places";
 import { sharedProfileAddress } from "#lib/people-map";
 import { contactDisplayName } from "#lib/demo";
+import { formatDate } from "#lib/i18n/format";
 import type { MeetingPlace, Person, SavedContact } from "#lib/types";
 
 /** Small profile maps show the neighbourhood around the place, not just the street. */
@@ -23,6 +24,23 @@ interface Props {
   onDelete?: () => void;
 }
 
+
+/** "Last contact on Signal: 2026-11-17" (saved by the import in canonical English) with the date in the UI locale. */
+const LAST_CONTACT = /^Last contact on Signal: (\d{4})-(\d{2})-(\d{2})$/gm; // i18n-ignore: canonical saved text
+export const localizedNotes = (notes: string) =>
+  notes.replace(LAST_CONTACT, (_all, y: string, m: string, d: string) =>
+    t("addContact.importNote", { date: formatDate(new Date(Number(y), Number(m) - 1, Number(d)), { dateStyle: "long" }) }));
+
+const PencilIcon = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" />
+  </svg>
+);
+const TrashIcon = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+  </svg>
+);
 
 /**
  * The profile's About me cards, shared by saved contacts and SocialHub users. The We met
@@ -78,14 +96,14 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
       </ul>
       {contact?.notes ? (
         <p className="contact-notes" data-component="ProfileCards">
-          {contact.notes}
+          {localizedNotes(contact.notes)}
         </p>
       ) : null}
       {contact ? (
         <>
           <div className="contact-actions" data-component="ProfileCards">
-            <button type="button" className="edit" onClick={onEdit} data-component="ProfileCards">
-              {t("people.editContact")}
+            <button type="button" className="icon-action edit" onClick={onEdit} aria-label={t("people.editContact")} title={t("people.editContact")} data-component="ProfileCards">
+              <PencilIcon />
             </button>
             {confirmDelete ? (
               <>
@@ -97,13 +115,13 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
                 </button>
               </>
             ) : (
-              <button type="button" className="text-action" onClick={() => setConfirmDelete(true)} data-component="ProfileCards">
-                {t("people.deleteContact")}
+              <button type="button" className="icon-action trash" onClick={() => setConfirmDelete(true)} aria-label={t("people.deleteContact")} title={t("people.deleteContact")} data-component="ProfileCards">
+                <TrashIcon />
               </button>
             )}
           </div>
           <p className="demo-note" data-component="ProfileCards">
-            {REAL_BACKEND ? t("people.contactSavedEncrypted") : t("people.contactSavedBrowser")}
+            {REAL_BACKEND ? t("people.encryptedBetweenDevices") : t("people.contactSavedBrowser")}
           </p>
         </>
       ) : null}

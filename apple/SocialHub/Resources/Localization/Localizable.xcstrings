@@ -64532,6 +64532,23 @@
         }
       }
     },
+    "people.encryptedBetweenDevices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact end-to-end encrypted between your devices."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt Ende-zu-Ende-verschlüsselt zwischen deinen Geräten."
+          }
+        }
+      }
+    },
     "people.filterAge": {
       "extractionState": "manual",
       "localizations": {
@@ -66002,6 +66019,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein öffentliches Profil konnte nicht gespeichert werden."
+          }
+        }
+      }
+    },
+    "people.reachDragLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@. Drag to reorder."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@. Zum Sortieren ziehen."
+          }
+        }
+      }
+    },
+    "people.reachMoveLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move left"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach links"
+          }
+        }
+      }
+    },
+    "people.reachMoveRight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move right"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts"
+          }
+        }
+      }
+    },
+    "people.reachReorderHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to reorder. The first one is used when you tap Message."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Sortieren ziehen. Das erste wird verwendet, wenn du auf Nachricht tippst."
           }
         }
       }

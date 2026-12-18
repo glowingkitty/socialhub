@@ -954,6 +954,26 @@ pub fn preferred_messenger(accounts: &[Value]) -> Option<&Value> {
         .find_map(|p| accounts.iter().find(|a| a["platform"] == *p))
 }
 
+/// Keys of the ways to reach a contact that the owner can put in order.
+pub const REACH_KEYS: [&str; 9] = [
+    "signal", "whatsapp", "telegram", "instagram", "bluesky", "mastodon", "phone", "email", "other",
+];
+
+/// The messenger "Message" opens: the leftmost in the owner's order (`order`: a JSON array of
+/// platform keys), else Signal → WhatsApp → Telegram → Instagram. Keys missing from the order
+/// come after the listed ones, in the default order.
+pub fn preferred_messenger_ordered<'a>(accounts: &'a [Value], order: &Value) -> Option<&'a Value> {
+    let listed = order.as_array().into_iter().flatten().filter_map(Value::as_str);
+    listed
+        .chain(MESSENGER_PRIORITY.iter().copied())
+        .find_map(|p| {
+            MESSENGER_PRIORITY
+                .contains(&p)
+                .then(|| accounts.iter().find(|a| a["platform"] == p))
+                .flatten()
+        })
+}
+
 /// Keys allowed on a stored linked account.
 pub fn sanitize_account(v: &Value) -> Option<Map<String, Value>> {
     let o = v.as_object()?;
@@ -978,6 +998,18 @@ mod tests {
     /// Every form Signal shares (a username link with its long `#eu/` hash, a phone link, the
     /// same pasted without a scheme, with `http://` or with the app's `sgnl://`, a typed
     /// username, a typed number) is a Signal account the private profile stores.
+    #[test]
+    fn owner_order_decides_the_messenger() {
+        let accounts = vec![
+            json!({"platform":"signal","label":"s"}),
+            json!({"platform":"instagram","label":"i"}),
+        ];
+        let first = |order: Value| preferred_messenger_ordered(&accounts, &order).unwrap()["platform"].clone();
+        assert_eq!(first(json!([])), "signal");
+        assert_eq!(first(json!(["phone", "instagram", "signal"])), "instagram");
+        assert_eq!(first(json!(["instagram"])), "instagram");
+    }
+
     #[test]
     fn every_signal_form_is_a_signal_account_the_profile_stores() {
         let hash = "Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g";
