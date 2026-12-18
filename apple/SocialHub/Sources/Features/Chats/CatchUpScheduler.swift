@@ -184,7 +184,7 @@ extension AppModel {
             guard let self else { return }
             var link = ContactInvite.demoLink
             if let live = guest.live {
-                guard live.isSignedIn else { contactInvite(id); return }
+                guard live.isSignedIn else { ContactLinkOpener.open(target.href); return }
                 do { link = try await live.contactInviteLink(id) } catch {
                     notify(CoreErrors.message(error, fallback: L10n.Notifications.catchUpInviteFailed))
                     return
