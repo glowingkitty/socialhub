@@ -27,6 +27,16 @@ public enum ReadAloud {
         text(message, now: now) != nil
     }
 
+    /// Whether the unread snapshot (first unread through its end) holds anything the chain
+    /// speaks: incoming text or a voice recording. Images, files, stickers, call events and
+    /// the like alone give no "Speak new messages". Rows not loaded yet count as speakable.
+    public static func hasSpeakableUnread(in messages: [Message], from first: String, through end: UnreadEnd,
+                                          now: Date = Date()) -> Bool {
+        guard let start = messages.firstIndex(where: { $0.id == first }) else { return true }
+        guard let last = messages.lastIndex(where: { $0.id == end.id }), start <= last else { return true }
+        return messages[start...last].contains { $0.authorId != "me" && end.includes($0) && content($0, now: now) != nil }
+    }
+
     public static func messageIDs(in chat: Conversation, startingAt id: String) -> [String] {
         guard let start = chat.messages.firstIndex(where: { $0.id == id }), canStart(chat.messages[start]) else { return [] }
         return chat.messages[start...].map(\.id)

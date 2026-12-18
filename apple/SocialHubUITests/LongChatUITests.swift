@@ -16,6 +16,25 @@ final class LongChatUITests: SocialHubUITestCase {
         XCTAssertTrue(newest.isHittable)
     }
 
+    func testSendingInALongChatKeepsTheNewestMessagesVisible() {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark"])
+        app.buttons["chat-benchmark-10k"].tap()
+        let newest = app.staticTexts["Workshop note 10000: meet at the front entrance."].firstMatch
+        waitFor(newest)
+        // Read older history first so the window is not the newest page, then send.
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        for _ in 0..<4 { log.swipeDown() }
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        waitFor(field)
+        field.tap()
+        field.typeText("Sent from a long chat")
+        app.buttons["send-message"].tap()
+        let sent = app.staticTexts["Sent from a long chat"].firstMatch
+        waitFor(sent)
+        XCTAssertTrue(sent.isHittable)
+        XCTAssertTrue(newest.waitForExistence(timeout: 3) && newest.isHittable, "The messages before the sent one are on screen, not a blank viewport")
+    }
+
     func testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages() {
         let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatReadAloud", "-SHTestReadAloudPlayback"])
         app.buttons["chat-benchmark-10k"].tap()

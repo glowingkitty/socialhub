@@ -481,7 +481,8 @@ struct ChatScreen: View {
     }
 
     private func unreadAction(_ chat: Conversation) -> (() -> Void)? {
-        guard chat.request == nil, let firstUnread, let openingUnreadEnd, !unreadSpoken else { return nil }
+        guard chat.request == nil, let firstUnread, let openingUnreadEnd, !unreadSpoken,
+              ReadAloud.hasSpeakableUnread(in: chat.messages, from: firstUnread, through: openingUnreadEnd) else { return nil }
         return {
             guard !readAloud.blocked else { return }
             unreadRequested = true
@@ -983,6 +984,24 @@ struct ChatMessageLog: View {
         scrollRequest += 1
     }
 
+    /// A sent or newly arrived latest message: back to the newest window, no half-finished paging
+    /// anchor, and the bottom again once the swapped rows have measured (one early scroll lands
+    /// in a not yet laid out list and shows a blank viewport).
+    private func stickToBottom() {
+        loadTask?.cancel()
+        loadingPage = false
+        retainedAnchor = nil
+        pageIDs = nil
+        requestScroll(Self.bottomId, .bottom)
+        Task { @MainActor in
+            for delay in [80, 300] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled, pageIDs == nil, retainedAnchor == nil else { return }
+                scrollPosition.scrollTo(edge: .bottom)
+            }
+        }
+    }
+
     private func rowID(for id: String, in rows: [Message]) -> String {
         for entry in CallCards.entries(rows) {
             if case .call(let card) = entry, [card.started?.id, card.ended?.id, card.transcript?.id, card.summary?.id].contains(id) {
@@ -1389,8 +1408,7 @@ struct ChatMessageLog: View {
             .onChange(of: conversation.messages.last?.id) { old, new in
                 guard playingMessage == nil, notificationTap == handledNotificationTap,
                       new != old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
-                pageIDs = nil
-                requestScroll(Self.bottomId, .bottom)
+                stickToBottom()
             }
             .overlay(alignment: .bottomTrailing) {
                 if showLatest {
