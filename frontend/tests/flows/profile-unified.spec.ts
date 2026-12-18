@@ -264,7 +264,7 @@ test('long press edits the ways to reach; the leftmost one is what Message opens
   await page.waitForTimeout(650); // the long-press threshold itself
   await page.mouse.up();
   await expect(ways.getByRole('button', { name: 'Done' })).toBeVisible();
-  await expect(ways.getByRole('button', { name: /^Remove / })).toHaveCount(2);
+  await expect(ways.getByRole('button', { name: /^Remove / })).toHaveCount(3); // Signal, Telegram and the saved phone number
   // Move Signal after Telegram.
   await ways.getByRole('button', { name: /^Signal.*Drag to reorder/ }).focus();
   await page.keyboard.press('ArrowRight');
