@@ -339,6 +339,15 @@ struct LockGlyph: View {
 
 /// The circles, the plus, the Edit toggle and the small add/change form.
 struct MessengerCirclesView: View {
+    /// Icon of an extra reach tile (kept out of the view body so it type-checks quickly).
+    @ViewBuilder static func extraIcon(_ kind: ContactInvite.Kind) -> some View {
+        switch kind {
+        case .sms: PlatformIconView(phone: 24)
+        case .signal: PlatformIconView(.signal, size: 24)
+        default: PlatformIconView(.whatsapp, size: 24)
+        }
+    }
+
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
@@ -388,7 +397,7 @@ struct MessengerCirclesView: View {
                         if tiles {
                             Button { openMessenger?(target.href) } label: {
                                 VStack(spacing: 3) {
-                                    PlatformIconView(target.kind == .sms ? .phone : target.kind == .signal ? .signal : .whatsapp, size: 24)
+                                    Self.extraIcon(target.kind)
                                     Text(target.label).font(.lexend(12, .bold)).foregroundStyle(theme.ink).lineLimit(1)
                                 }
                                 .frame(width: 76, height: 60)
