@@ -64,7 +64,11 @@ pub(crate) fn has_summary(history: &Value, key: &str, target: &str, part: Option
     history.as_array().is_some_and(|all| {
         all.iter().any(|message| {
             let record = &message["body"][key];
-            let id = if key == "call_summary" { "call" } else { "target" };
+            let id = if key == "call_summary" {
+                "call"
+            } else {
+                "target"
+            };
             record[id] == target
                 && part.is_none_or(|part| record["part"] == part)
                 && record["model"] != "apple"
@@ -127,7 +131,14 @@ impl<T: Transport> Client<T> {
         );
         // The first one wins: a device that already holds one for this part sends none (several
         // devices racing, a retry or a restarted queue). "Summarize again" is the one exception.
-        if !again && has_summary(&self.state["history"][chat_id], "message_summary", target, Some(part)) {
+        if !again
+            && has_summary(
+                &self.state["history"][chat_id],
+                "message_summary",
+                target,
+                Some(part),
+            )
+        {
             return Ok(json!({"skipped": "already_summarized"}));
         }
         let mut control = summary;
