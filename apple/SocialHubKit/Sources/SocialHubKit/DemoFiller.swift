@@ -25,7 +25,7 @@ public enum DemoFiller {
     public static var enabled: Bool = {
         let info = ProcessInfo.processInfo
         return info.environment["XCTestConfigurationFilePath"] != nil
-            || info.processName.hasSuffix("PackageTests.xctest") || info.processName.hasSuffix("PackageTests")
+            || info.processName.lowercased().contains("xctest")
     }()
 
     /// Web `FILLER_HINT`: the note where an action on filler would be.
