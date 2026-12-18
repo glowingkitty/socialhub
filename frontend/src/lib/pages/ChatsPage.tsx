@@ -1165,7 +1165,12 @@ export default function ChatsPage({
     }
     if (playingMessage || targetMessage) return;
     if (changedTail && !opened && last?.authorId === "me" && last.upload) timeline.latest();
-    else if (!timeline.newer && (opened || ((grew || changedTail) && stick.current.atBottom))) list.scrollTop = list.scrollHeight;
+    else if (changedTail && grew && !opened && last?.authorId === "me" && !stick.current.atBottom) {
+      // Sending while reading older messages (or on an older page) shows the new message.
+      timeline.latest();
+      list.scrollTop = list.scrollHeight;
+      stick.current.atBottom = true;
+    } else if (!timeline.newer && (opened || ((grew || changedTail) && stick.current.atBottom))) list.scrollTop = list.scrollHeight;
     else if (!opened && (grew || changedTail) && stick.current.anchor) {
       const { id, offset } = stick.current.anchor;
       void timeline.reveal(id, offset).catch(() => {});
