@@ -41,6 +41,16 @@ SHEET_UI_TESTS = {
 }
 
 
+# The call flow (cancel, leave a voice message, record, send) runs as its own small job.
+CALL_UI_TESTS = {
+    "SocialHubUITests": [
+        "CallLeaveMessageUITests/testCancelLeaveAVoiceMessageRecordAndSend",
+        "CallLeaveMessageUITests/testADeclinedCallClosesAtOnceAndOffersItInTheChat",
+        "CallLeaveMessageUITests/testAnUnansweredVoiceCallOffersAVoiceMessageAfterFiveSeconds",
+    ],
+}
+
+
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
@@ -242,6 +252,13 @@ def main():
                                  output / f"{name}-sheets.xcresult", settings):
                         failures.append(f"{name}: shared bottom sheet UI checks")
                     selection.extend(f"-skip-testing:{case}" for case in sheets)
+                calls = [f"{target}/{case}" for case in CALL_UI_TESTS.get(target, [])]
+                if calls:
+                    print(f"{name}: running the call flow checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in calls],
+                                 output / f"{name}-calls.xcresult", settings):
+                        failures.append(f"{name}: call flow UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in calls)
                 billing = {
                     "SocialHubUITests": BILLING_PHONE_TESTS,
                     "SocialHubMacUITests": ["BillingMacUITests/testGiftAndBillingInBothAppearances"],
