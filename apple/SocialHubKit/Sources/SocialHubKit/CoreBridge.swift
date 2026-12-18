@@ -395,10 +395,10 @@ public actor CoreClient {
             reader = localReader.bridge
         } else {
             guard let master = storedMaster, let record = try journal.loadChatHeader(),
-                  record["api_url"].string == apiURL else { return [] }
+                  record["api_url"].string == apiURL else { throw CancellationError() }
             reader = try makeLocalReader()
             let status = CoreStatus(try await reader.call("chat_reader_restore", ["record": record, "master": .string(master)], bytes: nil))
-            guard status.accountId == account, storedMaster == master, !poisoned else { return [] }
+            guard status.accountId == account, storedMaster == master, !poisoned else { throw CancellationError() }
             if journalRevision == revision { localReader = (account, reader) }
         }
         let rows = try await projectCachedPage(reader, args: args, revision: revision)
@@ -412,7 +412,7 @@ public actor CoreClient {
             // The live handle owns active view-once playback. Other reads may use the
             // detached reader while this local query waits for the writer.
             let current = try await bridge.call("chat_messages", args, bytes: nil).array ?? []
-            guard revision == journalRevision, !poisoned else { return [] }
+            guard revision == journalRevision, !poisoned else { throw CancellationError() }
             return current
         }
         return rows
@@ -450,7 +450,8 @@ public actor CoreClient {
             if revision == journalRevision { localReader = nil }
             throw error
         }
-        return []
+        // The revision moved on or the account closed: unknown, never an empty page.
+        throw CancellationError()
     }
 
     /// The encrypted chat backup file; the time it was made is committed before it is handed out.

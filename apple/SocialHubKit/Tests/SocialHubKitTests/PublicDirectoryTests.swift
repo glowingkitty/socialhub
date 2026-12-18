@@ -143,6 +143,55 @@ final class PublicDirectoryTests: XCTestCase {
         XCTAssertEqual(PublicDirectory.distances(list, signedIn: true), ["acct:a1": 0])
     }
 
+    func testRefreshMergesInPlaceWithoutReshufflingVisibleCards() {
+        var state = PublicDirectoryState(near: "52.5,13.4")
+        _ = state.begin()
+        state.apply(DirectoryPage(people: [entry("a1"), entry("a2"), entry("a3")], nextOffset: 3), offset: 0)
+        _ = state.begin()
+        state.apply(DirectoryPage(people: [entry("a4")], nextOffset: nil), offset: 3)
+        XCTAssertEqual(state.begin(refresh: true), 0)
+        // a2 changed, a1 moved down on the server, a3 is gone, a9 is new.
+        state.apply(DirectoryPage(people: [entry("a2", city: "Lyon"), entry("a1"), entry("a9")], nextOffset: 3), offset: 0)
+        XCTAssertEqual(state.people.map(\.id), ["a1", "a2", "a9", "a4"], "kept order, new after the refreshed block, later pages kept")
+        XCTAssertEqual(state.people[1].city, "Lyon", "a changed card updates in place")
+        XCTAssertNil(state.people.first { $0.id == "a3" }, "gone from the refreshed range")
+    }
+
+    func testAnotherCityReplacesTheListOnlyWhenItsFirstPageArrives() {
+        var state = PublicDirectoryState(near: "52.5,13.4")
+        _ = state.begin()
+        state.apply(DirectoryPage(people: [entry("a1"), entry("a2")], nextOffset: nil), offset: 0)
+        var next = PublicDirectoryState(near: "48.1,11.6")
+        next.people = state.people
+        next.replacing = true
+        XCTAssertEqual(next.people.map(\.id), ["a1", "a2"], "the old cards stay meanwhile")
+        XCTAssertEqual(next.begin(), 0)
+        next.apply(DirectoryPage(people: [entry("b1")], nextOffset: nil), offset: 0)
+        XCTAssertEqual(next.people.map(\.id), ["b1"])
+        XCTAssertFalse(next.replacing)
+    }
+
+    func testCacheFilesAreSplitByViewer() {
+        XCTAssertNotEqual(PublicDirectory.cacheFile(signedIn: true), PublicDirectory.cacheFile(signedIn: false))
+        XCTAssertNotEqual(PublicDirectory.cacheFile(signedIn: true), PublicDirectory.legacyCacheFile)
+        XCTAssertNotEqual(PublicDirectory.cacheFile(signedIn: false), PublicDirectory.legacyCacheFile)
+    }
+
+    func testTheOwnCityIsRememberedAndUsedBeforeTheProfileLoads() {
+        let defaults = UserDefaults(suiteName: "DirectoryMemoryTests-\(UUID().uuidString)")!
+        XCTAssertNil(DirectoryMemory.recall(defaults: defaults))
+        DirectoryMemory.remember(account: "me1", near: "48.1,11.6", defaults: defaults)
+        let recalled = DirectoryMemory.recall(defaults: defaults)
+        XCTAssertEqual(recalled, DirectoryMemory.Entry(account: "me1", near: "48.1,11.6"))
+        let grouper = ListGrouper(knownCities: [:])
+        XCTAssertEqual(PublicDirectory.near(ownCityPoint: nil, profileLoaded: false, remembered: recalled?.near,
+                                            contextCity: "Berlin", grouper: grouper), "48.1,11.6", "no Berlin while the profile loads")
+        XCTAssertEqual(PublicDirectory.near(ownCityPoint: GeoPoint(latitude: 52.52, longitude: 13.4), profileLoaded: true,
+                                            remembered: recalled?.near, contextCity: "Berlin", grouper: grouper), "52.5,13.4")
+        DirectoryMemory.forget(defaults: defaults)
+        XCTAssertNil(DirectoryMemory.recall(defaults: defaults))
+    }
+
     func testCacheRoundTripKeepsTheFirstPagesForTheSameCity() throws {
         var state = PublicDirectoryState(near: "52.5,13.4")
         _ = state.begin()

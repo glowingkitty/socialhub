@@ -862,7 +862,8 @@ public final class LiveSession {
             if !ready { try? await refreshConnections() }
             // Rough last seen: the app is in use (at most every 5 minutes; LastSeen.swift).
             if isSignedIn { await lastSeenActivity() }
-            let (nextIncoming, nextOutgoing) = try await fetchRequests()
+            // One failed request fetch keeps the last lists and must not skip the chat refresh below.
+            let (nextIncoming, nextOutgoing) = (try? await fetchRequests()) ?? (incoming, outgoing)
             if let rows = try? await call("connection_acceptance_notices").array, !rows.isEmpty {
                 try? await refreshConnections()
                 for row in rows {
@@ -900,13 +901,19 @@ public final class LiveSession {
             if let active = try? await refreshChats() {
                 for (id, sequence) in active {
                     let before = sequences[id]
-                    sequences[id] = sequence
                     // A chat first seen after the initial poll is new: its first message is news too.
-                    if !ready || (before.map { sequence <= $0 } ?? false) { continue }
+                    if !ready || (before.map { sequence <= $0 } ?? false) { sequences[id] = sequence; continue }
+                    // A failed read is not done: the old sequence stays, so the next tick retries.
                     // The chat on screen shows the new message instead of a banner.
-                    if id == openChatId { try? await readChat(id); continue }
-                    if isChatMuted?(id) == true { try? await readChat(id); continue }
-                    if let latest = try? await latestMessage(id), !latest.own,
+                    if id == openChatId || isChatMuted?(id) == true {
+                        do { try await readChat(id) } catch { continue }
+                        sequences[id] = sequence
+                        continue
+                    }
+                    let latest: (sender: String, text: String, own: Bool, personId: String?, sequence: Int?)?
+                    do { latest = try await latestMessage(id) } catch { continue }
+                    sequences[id] = sequence
+                    if let latest, !latest.own,
                        before.map({ (latest.sequence ?? Int.max) > $0 }) ?? true {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id,
                                       avatar: latest.personId.flatMap { person($0)?.picture } ?? "", personId: latest.personId,
@@ -1383,7 +1390,8 @@ public final class LiveSession {
         let order = Dictionary(chatOrder().enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         for (id, sequence) in stale.sorted(by: { (order[$0.0] ?? .max) < (order[$1.0] ?? .max) }).prefix(12) {
             guard chat(id) != nil else { continue }
-            try? await readChat(id)
+            // A failed read leaves the preview pending so a later pass retries it.
+            do { try await readChat(id) } catch { continue }
             guard let index = chats.firstIndex(where: { $0.id == id }) else { continue }
             chats[index].listSequence = sequence
             if chats[index].previewPending != nil { chats[index].previewPending = nil }

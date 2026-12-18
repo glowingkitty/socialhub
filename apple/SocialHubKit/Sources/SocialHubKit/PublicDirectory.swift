@@ -108,6 +108,9 @@ public struct PublicDirectoryState: Codable, Equatable, Sendable {
     public var loading = false
     /// The last request failed (not cached).
     public var failed = false
+    /// The shown list belongs to another city than `near`: the first page replaces it instead of
+    /// merging into it (the old list stays on screen until then). Never saved.
+    public var replacing = false
 
     enum CodingKeys: String, CodingKey { case near, people, nextOffset = "next_offset", loaded }
 
@@ -140,12 +143,28 @@ public struct PublicDirectoryState: Codable, Equatable, Sendable {
         var fresh: [DirectoryPerson] = []
         for person in page.people where seen.insert(person.id).inserted { fresh.append(person) }
         if offset == 0 {
-            let same = fresh.indices.allSatisfy { $0 < people.count && people[$0].id == fresh[$0].id }
-            if same && people.count > fresh.count {
-                people = fresh + people.dropFirst(fresh.count)
-            } else {
+            if replacing || people.isEmpty {
                 people = fresh
                 nextOffset = page.nextOffset
+                replacing = false
+            } else {
+                // Refresh in place: cards the server still returns keep their position and take
+                // the fresh data; cards inside the refreshed range it no longer returns go;
+                // genuinely new ones follow the refreshed block. Nothing visible is reshuffled.
+                let covered = page.nextOffset ?? Int.max
+                let freshByID = Dictionary(fresh.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                let known = Set(people.map(\.id))
+                var head: [DirectoryPerson] = []
+                var tail: [DirectoryPerson] = []
+                for (index, existing) in people.enumerated() {
+                    if let updated = freshByID[existing.id] {
+                        if index < covered { head.append(updated) } else { tail.append(updated) }
+                    } else if index >= covered {
+                        tail.append(existing)
+                    }
+                }
+                people = head + fresh.filter { !known.contains($0.id) } + tail
+                if tail.isEmpty { nextOffset = page.nextOffset }
             }
         } else {
             let shown = Set(people.map(\.id))
@@ -179,7 +198,14 @@ public enum PublicDirectory {
     /// How many people the cache keeps (the first pages).
     public static let cacheLimit = 96
     /// The Caches file name the app uses.
-    public static let cacheFile = "public-directory.json"
+    /// Account and visitor lists live in separate files, so the early visitor load can never
+    /// overwrite the account's cache. The old shared file is ignored and removed on sign-out.
+    public static let legacyCacheFile = "public-directory.json"
+    public static let accountCacheFile = "public-directory-account.json"
+    public static let visitorCacheFile = "public-directory-visitor.json"
+    /// Kept until the app target uses `cacheFile(signedIn:)`.
+    public static let cacheFile = legacyCacheFile
+    public static func cacheFile(signedIn: Bool) -> String { signedIn ? accountCacheFile : visitorCacheFile }
 
     // MARK: near
 
@@ -201,6 +227,14 @@ public enum PublicDirectory {
     }
 
     // MARK: URLs (no session needed)
+
+    /// The directory's `near` for an account: the own city once the profile is loaded, until then
+    /// the point remembered from the last fetch (never the fallback city for a known account).
+    public static func near(ownCityPoint: GeoPoint?, profileLoaded: Bool, remembered: String?,
+                            contextCity: String, grouper: ListGrouper) -> String? {
+        if !profileLoaded, let remembered { return remembered }
+        return near(ownCityPoint: ownCityPoint, contextCity: contextCity, grouper: grouper)
+    }
 
     public static func peopleURL(api: URL, near: String?, offset: Int, limit: Int = pageSize) -> URL {
         var parts = URLComponents(url: api.appendingPathComponent("public/people"), resolvingAgainstBaseURL: false)
@@ -334,5 +368,31 @@ public enum PublicDirectory {
               file.version == cacheVersion, file.signedIn == signedIn, file.state.near == near,
               now.timeIntervalSince(file.savedAt) <= cacheMaxAge, now >= file.savedAt.addingTimeInterval(-60) else { return nil }
         return file.state
+    }
+}
+
+/// The account's own city point from its last profile fetch (UserDefaults), so the People list
+/// can show its cache at once on the next launch, before the session has restored.
+public enum DirectoryMemory {
+    static let key = "socialhub.directory.remembered"
+
+    public struct Entry: Equatable, Sendable {
+        public var account: String
+        public var near: String?
+    }
+
+    public static func remember(account: String, near: String?, defaults: UserDefaults = .standard) {
+        defaults.set(["account": account, "near": near ?? ""], forKey: key)
+    }
+
+    public static func recall(defaults: UserDefaults = .standard) -> Entry? {
+        guard let raw = defaults.dictionary(forKey: key) as? [String: String],
+              let account = raw["account"], !account.isEmpty else { return nil }
+        let near = raw["near"] ?? ""
+        return Entry(account: account, near: near.isEmpty ? nil : near)
+    }
+
+    public static func forget(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key)
     }
 }

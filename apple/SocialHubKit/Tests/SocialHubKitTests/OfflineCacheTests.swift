@@ -90,6 +90,17 @@ final class OfflineCacheTests: XCTestCase {
         XCTAssertEqual(writer.args(of: "chat_messages")?["limit"], 40)
     }
 
+    func testACachedPageThatCannotBeReadThrowsInsteadOfReturningEmpty() async throws {
+        let writer = FakeBridge(), reader = FakeBridge()
+        let client = CoreClient(apiURL: writer.apiURL, bridge: writer, journal: MemoryJournalStore(),
+                                masterStore: MemoryMasterKeyStore(), makeLocalReader: { reader })
+        do {
+            _ = try await client.cachedChatMessages("g1", account: "me1")
+            XCTFail("no stored account: unknown, never an empty page")
+        } catch is CancellationError {
+        }
+    }
+
     func testColdLaunchPublishesThumbnailAndFullChatWithinOneSecondWhileSyncWaits() async throws {
         let first = try await signedIn()
         let snapshot = try XCTUnwrap(first.chatListSnapshot(conversations: []))

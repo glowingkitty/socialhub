@@ -856,6 +856,26 @@ final class LiveSessionTests: XCTestCase {
 
     // MARK: Poller banners
 
+    func testPollRetriesAChatWhoseReadFailed() async throws {
+        let session = try await onlineGuest()
+        var shown: [InAppBanner] = []
+        session.onBanner = { shown.append($0) }
+        bridge.chatList = [["id": "c1", "sequence": 1]]
+        bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p3", "username": "mika_42"]]]
+        bridge.messages["c1"] = [["id": "m1", "sender": "mika_42", "sender_id": "p3", "text": "Hi", "created_at": "2026-11-27T10:00:00Z"]]
+        await session.poll()
+        XCTAssertTrue(session.ready)
+
+        bridge.chatList = [["id": "c1", "sequence": 2]]
+        bridge.messages["c1"]?.append(["id": "m2", "sender": "mika_42", "sender_id": "p3", "text": "See you!", "created_at": "2026-11-27T10:01:00Z"])
+        bridge.failing["chat_messages"] = "network_unreachable"
+        await session.poll()
+        XCTAssertTrue(shown.isEmpty, "the read failed, so nothing is announced yet")
+        bridge.failing["chat_messages"] = nil
+        await session.poll()
+        XCTAssertEqual(shown.last?.id, "message-c1-2", "the next tick retries the chat the failed read left behind")
+    }
+
     func testPollerBannersForRequestsAcceptedAndMessages() async throws {
         let session = try await onlineGuest()
         var shown: [InAppBanner] = []
