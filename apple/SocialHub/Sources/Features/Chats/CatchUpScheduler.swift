@@ -179,7 +179,6 @@ extension AppModel {
     /// and copies the invite message with its one-time link.
     func catchUpMessage(contact id: String) {
         guard let contact = savedContact(id), let target = ContactInvite.messageTarget(contact) else { return }
-        let first = ProfileInfo.firstName(ContactBook.displayName(contact))
         Task { [weak self] in
             guard let self else { return }
             var link = ContactInvite.demoLink
@@ -190,7 +189,7 @@ extension AppModel {
                     return
                 }
             }
-            _ = Pasteboard.copy(ContactInvite.target(contact, firstName: first, link: link).copyText)
+            _ = Pasteboard.copy(ContactInvite.copiedMessage(link: link))
             notify(L10n.Notifications.catchUpCopied)
             ContactLinkOpener.open(target.href)
         }

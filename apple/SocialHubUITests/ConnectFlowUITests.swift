@@ -33,7 +33,7 @@ final class ConnectFlowUITests: SocialHubUITestCase {
             let about = app.buttons["profile-tab-About me"]
             waitFor(about)
             XCTAssertTrue(about.isSelected)
-            let heading = element(app, "private-messengers") // the heading pill is gone: the buttons lead
+            let heading = app.descendants(matching: .any).matching(identifier: "private-messengers").firstMatch // the heading pill is gone: the buttons lead
             let bio = app.staticTexts["A little about Lena"]
             waitFor(heading)
             waitFor(bio)
