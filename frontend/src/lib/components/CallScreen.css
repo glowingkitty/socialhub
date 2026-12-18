@@ -583,7 +583,7 @@ html[data-voice-pill] .call-pill { top: calc(env(safe-area-inset-top, 0px) + 46p
   position: fixed;
   left: 12px;
   bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  z-index: 60;
+  z-index: 900;
   display: flex;
   align-items: center;
   gap: 4px;
