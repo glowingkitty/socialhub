@@ -17,6 +17,25 @@ Status: implemented 13 Dec 2026 (iPhone, iPad, Mac). Native-only: the web has no
   the chat. There is deliberately no call link: any app or web page can open a URL, so a call
   starts only from a system Call action.
 
+## Saved and imported contacts (not on SocialHub)
+
+- Everyone you saved or imported (Signal, WhatsApp, Telegram, Instagram, SMS, address book …) is
+  indexed by name with their photo (else the generated avatar) and their messenger names as the
+  description (kind `Imported`, `SpotlightEntry.imported`). No numbers, handles, notes or
+  addresses are indexed. Tapping the result opens their saved profile.
+- **Message** (Spotlight action, Siri "Message Alex in SocialHub", `socialhub://contact/<id>/message`)
+  opens the leftmost messenger chat, the same target the profile's messenger icon opens
+  (`ContactReach.targets`): the contact's own messenger order when set, else the icon order
+  (Signal, WhatsApp, Telegram, Instagram, Bluesky, Mastodon, then the phone's WhatsApp, Signal, SMS).
+  It goes through `openContactMessenger`, so the SocialHub invite copy happens exactly when the
+  profile icon would copy it. No messenger, or Open / Call: the saved profile opens.
+- Order hook: `AppModel.messengerOrder(for:)` (apple `AppModel+ContactActions.swift`) returns nil
+  until the profile redesign stores the editable order in the contact's encrypted data; it
+  expects the messenger keys `signal`, `whatsapp`, `telegram`, `instagram`, `bluesky`, `mastodon`,
+  `sms`, leftmost first. Nothing else changes when it is wired.
+- Same privacy rules: on-device only, nothing new on the server; deleting a contact, turning the
+  setting off, signing out or app lock removes the entries.
+
 ## Privacy
 
 - Settings → Privacy → **Show SocialHub in Spotlight** (on by default) covers all of it. Turning
