@@ -1,7 +1,7 @@
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
-import { applyPublicProfile, forgetDirectory, ownPublic, type DirectoryPage } from "../public-directory";
+import { applyPublicProfile, forgetDirectory, ownPublic, setDirectoryAccount, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
 /**
  * The real backend (hidden test build only): the shared Rust client core in a Worker.
@@ -1519,8 +1519,9 @@ async function localMessagePage(query: PageQuery): Promise<ChatMessage[]> {
     ? await new Promise<number>(resolve => epochWaiters.add(resolve)) : readerEpoch;
   if (account && epoch && openOnceChat !== query.id) {
     const { rows, cached } = await readPageFromDevice(account, query, epoch);
-    if (readerEpoch !== epoch || account !== (cacheAccount() ?? cachedAccount)) return [];
-    if (rows !== null) {
+    // A reader that changed epoch mid-read is not "no messages": ask the core's own local read
+    // below (it throws when it cannot answer, so callers never mistake a failed read for the end).
+    if (rows !== null && readerEpoch === epoch && account === (cacheAccount() ?? cachedAccount)) {
       performance.mark("socialhub:chat-page:device");
       performance.mark(cached ? "socialhub:chat-page:sealed" : "socialhub:chat-page:journal");
       if (!cached && rows.length && query.limit === 40 && !query.around && !query.after && !query.before &&
@@ -1894,6 +1895,8 @@ function signedIn(status: CoreStatus) {
   session.status = status;
   session.phase = "signed_in";
   session.peopleSearchAllowed = false;
+  // The list's cache key and the last-seen city, before the own profile arrives.
+  setDirectoryAccount(status.account?.id ?? null);
   // First in the core's queue: the chat list (one request), before profile, people and feed.
   void refreshChats().catch(() => {});
   void core<{ plan: string; profile_status: string; account?: { interests?: CorePerson["interests"] } }>("me").then((account) => {
@@ -2190,6 +2193,7 @@ export async function signOut() {
   saverStop?.();
   await clearFeed().catch(() => {});
   forgetDirectory();
+  setDirectoryAccount(null);
   void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
   Object.assign(ownPublic, { name: null, city: null, point: null, loaded: false });
   ++feedRevision;

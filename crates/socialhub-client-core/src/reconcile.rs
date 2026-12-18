@@ -20,8 +20,15 @@ impl<T: Transport> Client<T> {
     /// True when this chat's sync should reconcile now: first sync since launch, an unfinished
     /// pass, or every `EVERY_SYNCS` syncs.
     pub(crate) fn reconcile_due(&mut self, chat_id: &str) -> bool {
-        let ticks = self.reconcile_ticks.entry(chat_id.into()).or_insert(u32::MAX);
-        let due = *ticks >= EVERY_SYNCS || self.state["reconcile_cursor"][chat_id].as_u64().unwrap_or(0) > 0;
+        let ticks = self
+            .reconcile_ticks
+            .entry(chat_id.into())
+            .or_insert(u32::MAX);
+        let due = *ticks >= EVERY_SYNCS
+            || self.state["reconcile_cursor"][chat_id]
+                .as_u64()
+                .unwrap_or(0)
+                > 0;
         *ticks = if due { 0 } else { ticks.saturating_add(1) };
         due
     }
@@ -30,10 +37,16 @@ impl<T: Transport> Client<T> {
     /// `FETCH_PER_CALL` missing messages. The position is kept in `reconcile_cursor` until the
     /// index is exhausted, then reset to 0. Returns how many messages were recovered.
     pub fn reconcile_chat(&mut self, chat_id: &str) -> Result<usize> {
-        let mut after = self.state["reconcile_cursor"][chat_id].as_u64().unwrap_or(0);
+        let mut after = self.state["reconcile_cursor"][chat_id]
+            .as_u64()
+            .unwrap_or(0);
         let local: BTreeSet<String> = self.state["history"][chat_id]
             .as_array()
-            .map(|rows| rows.iter().filter_map(|m| m["id"].as_str().map(str::to_owned)).collect())
+            .map(|rows| {
+                rows.iter()
+                    .filter_map(|m| m["id"].as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default();
         let floor = self.deleted_through(chat_id);
         let mut missing: Vec<u64> = vec![];
@@ -87,7 +100,10 @@ impl<T: Transport> Client<T> {
         } else {
             after
         };
-        let moved = self.state["reconcile_cursor"][chat_id].as_u64().unwrap_or(0) != resume;
+        let moved = self.state["reconcile_cursor"][chat_id]
+            .as_u64()
+            .unwrap_or(0)
+            != resume;
         self.state["reconcile_cursor"][chat_id] = json!(resume);
         if recovered > 0 || moved {
             self.persist()?;
@@ -126,7 +142,10 @@ impl<T: Transport> Client<T> {
             json!({"conversation_id":chat_id,"message_id":m["message_id"],"epoch_id":epoch_id,"sender_id":m["sender_id"]}),
         );
         let body = decode_json(
-            &crate::crypto(json!({"key":key,"envelope":m["archive"],"context":context}), "open")?["plaintext"],
+            &crate::crypto(
+                json!({"key":key,"envelope":m["archive"],"context":context}),
+                "open",
+            )?["plaintext"],
         )?;
         self.remember_message(
             chat_id,

@@ -587,7 +587,11 @@ fn a_gap_below_the_cursor_is_filled_from_the_server() {
     let with_gap = paged(&mut bo, &chat).len();
     s.sql("INSERT INTO archive_grants SELECT * FROM grants_hold; DROP TABLE grants_hold");
     let want = paged(&mut ari, &chat);
-    assert!(with_gap < want.len(), "the gap was not produced ({with_gap} of {})", want.len());
+    assert!(
+        with_gap < want.len(),
+        "the gap was not produced ({with_gap} of {})",
+        want.len()
+    );
     // A new launch reconciles once; the open chat then holds the same history as Ari's device.
     let mut bo = cold_start(&s, bo);
     catch_up(&mut bo, &chat);

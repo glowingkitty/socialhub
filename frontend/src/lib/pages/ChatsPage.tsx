@@ -457,6 +457,7 @@ export default function ChatsPage({
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
   function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[], place?: ChatPlace) {
     if (!selected) return;
+    markReplied();
     const message = appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
     message.place = place;
     animatedSends.add(message.id);
@@ -477,6 +478,7 @@ export default function ChatsPage({
    */
   function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[], sticker?: import("#lib/types").MessageSticker, place?: ChatPlace) {
     if (!selected || !remoteChats) return;
+    markReplied();
     const id = crypto.randomUUID();
     const replyTo = sticker ? undefined : state.reply?.id;
     const draft = sticker || file || place ? undefined : pictureReplyDrafts[selected.id];
@@ -514,7 +516,11 @@ export default function ChatsPage({
       if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
-      void remoteChats.read(job.chatId).catch((error: Error) => notify(friendlyError(error)));
+      // Replying reads the chat: mark it read as soon as the own message has its sequence.
+      void remoteChats.read(job.chatId).then(() => {
+        const through = Math.max(0, ...chat.messages.map((m) => m.sequence ?? 0));
+        if (through && document.visibilityState === "visible") return remoteChats.markRead?.(job.chatId, through).catch(() => {});
+      }).catch((error: Error) => notify(friendlyError(error)));
     } catch (error) {
       if (!sendingText.has(id)) return;
       const reason = friendlyError(error, (error as Error).message);
@@ -561,6 +567,7 @@ export default function ChatsPage({
   async function sendItems(caption: string, media: File[], prepared: PreparedChatMedia[] | undefined, fileItems: PreparedChatFile[], expiry?: ChatMediaPolicy, replyTo?: string) {
     if (!selected) return;
     if (signupForFiles) { signupForFiles(); return; }
+    markReplied();
     const chat = selected;
     // The bubble appears at once (square placeholders), then takes the real shapes.
     const ready = !media.length || prepared?.length === media.length;
@@ -703,6 +710,15 @@ export default function ChatsPage({
       setSpeechUnavailable(true);
     },
       page ? (after) => page(chat.id, { after, limit: 40 }) : undefined, through);
+  }
+
+  /** Sending a message is reading the chat: the unread divider and "Speak new messages" go away. */
+  function markReplied() {
+    if (!selected) return;
+    openingChat.current = selected.id;
+    selected.unread = 0;
+    setUnread(undefined);
+    setUnreadSpoken(undefined);
   }
 
   async function captureUnread(chat: Conversation) {
@@ -1131,6 +1147,7 @@ export default function ChatsPage({
   const positionedUnread = useRef<typeof unread>(undefined);
   const requestedUnread = useRef<typeof unread>(undefined);
   const resumedChat = useRef<string | undefined>(undefined);
+  const shownRows = useRef("");
   useLayoutEffect(() => {
     const list = refs.messagesElement;
     if (!list || !selected || state.chatInfo) return;
@@ -1139,6 +1156,10 @@ export default function ChatsPage({
     const last = messages.at(-1);
     const changedTail = !!last && last.id !== stick.current.last;
     const grew = messages.length > stick.current.count;
+    // The loaded rows were replaced (journal read, page swap) while the reader sits at the bottom.
+    const rowsKey = `${id}:${timeline.rows[0]?.id}:${timeline.rows.at(-1)?.id}`;
+    const rowsMoved = !opened && rowsKey !== shownRows.current;
+    shownRows.current = rowsKey;
     stick.current = { ...stick.current, id, count: messages.length, last: last?.id ?? "" };
     if (opened) { stick.current.atBottom = true; stick.current.anchor = undefined; }
     const saved = opened && panel && history.state?.tabPaneOwner ? chatScrolls.get(id) : undefined;
@@ -1159,7 +1180,18 @@ export default function ChatsPage({
       }
       if (requestedUnread.current !== unread) {
         requestedUnread.current = unread;
-        void timeline.reveal(firstUnread, 12).catch(() => {});
+        // The unread row is not in the loaded rows: reveal it, and when it cannot be found
+        // (nothing mounted, nothing returned) fall back to the newest message, never the top.
+        void timeline.reveal(firstUnread, 12).then((found) => {
+          if (found) return;
+          positionedUnread.current = unread;
+          timeline.latest();
+        }, () => { positionedUnread.current = unread; timeline.latest(); });
+        return;
+      }
+      if (!list.querySelector(".chat-unread-divider") && messages.length && !timeline.older) {
+        positionedUnread.current = unread;
+        list.scrollTop = list.scrollHeight;
       }
       return;
     }
@@ -1170,7 +1202,7 @@ export default function ChatsPage({
       timeline.latest();
       list.scrollTop = list.scrollHeight;
       stick.current.atBottom = true;
-    } else if (!timeline.newer && (opened || ((grew || changedTail) && stick.current.atBottom))) list.scrollTop = list.scrollHeight;
+    } else if (!timeline.newer && (opened || ((grew || changedTail || rowsMoved) && stick.current.atBottom))) list.scrollTop = list.scrollHeight;
     else if (!opened && (grew || changedTail) && stick.current.anchor) {
       const { id, offset } = stick.current.anchor;
       void timeline.reveal(id, offset).catch(() => {});

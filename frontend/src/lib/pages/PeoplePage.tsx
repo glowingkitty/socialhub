@@ -155,13 +155,11 @@ export default function PeoplePage({
   // The real build lists synchronized contacts and accepted account connections.
   // Demo filler (demo-filler.ts) follows them in its own trailing groups, for guests and
   // accounts alike.
-  const showFiller = !!guestPreview || FILLER_MIXED;
   const availablePeople = guestPreview
     ? []
     : REAL_BACKEND
       ? demo.people.filter((person) => person.id.startsWith("acct:") && (person.connected || person.following))
       : populationPeople(demo.people, demoSettings.nearbyPeople);
-  const fillerPool = showFiller ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople)) : [];
   // Your saved "shown around" city (lib/own-location.ts) is where the order starts.
   const viewer = guestPreview ? sampleMe : locatedMe(demo.me);
   const context = circleContext(viewer);
@@ -169,6 +167,9 @@ export default function PeoplePage({
   // Guests and visitors read the public endpoint; accounts go through the core (which also hides
   // blocks and themselves). The fixture demo has only its sample people.
   const directoryMode: DirectoryMode | null = guestPreview ? (REAL_BACKEND ? "public" : null) : REAL_BACKEND && backend().directory ? "account" : null;
+  // Sample profiles are for guests and the demo; a signed-in account never sees them.
+  const showFiller = !!guestPreview || (FILLER_MIXED && directoryMode !== "account");
+  const fillerPool = showFiller ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople)) : [];
   const near = nearOf(context.city, directoryMode === "account" ? ownPublic.point : null);
   const fetchDirectory = directoryMode === "account" ? backend().directory!.page : publicDirectoryFetch;
   useEffect(() => {

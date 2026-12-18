@@ -108,7 +108,8 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     const around = anchor?.id ?? current.rows[Math.floor(current.rows.length / 2)].id;
     const result = await pageApi(chat.id, { around, limit: size });
     if (token !== generation.current) return;
-    if (!result.length) { latest(); return; }
+    // An empty read is not proof the chat is empty: only an empty chat goes back to the newest rows.
+    if (!result.length) { if (!chat.messages.length) latest(); return; }
     if (JSON.stringify(result) === JSON.stringify(current.rows)) return;
     position.current = list && readingPosition(list);
     setPage({ ...current, rows: result, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
@@ -131,7 +132,8 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
         const capacity = fillViewport ? Math.min(200, size + batch.length) : size;
         if (capacity > size) setMinimum({ chatId: chat.id, size: capacity });
         next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, capacity) : merged.slice(-capacity),
-          older: back ? batch.length === step : older || merged.length > capacity,
+          // A short batch ends the history only because the read itself succeeded (a failed read throws).
+          older: back ? batch.length >= step : older || merged.length > capacity,
           newer: back ? newer || merged.length > capacity : batch.length === step && merged.at(-1)?.id !== chat.messages.at(-1)?.id };
       } else {
         next = { chat: chat.id, first: back ? Math.max(0, first - step) : Math.min(tail, first + step),

@@ -89,6 +89,30 @@ export function nearOf(city: string | undefined | null, point?: GeoPoint | null)
 /** The signed-in viewer's own public name and city (Edit profile); its centre sorts People. */
 export const ownPublic = observable({ name: null as string | null, city: null as string | null, point: null as GeoPoint | null,
   about: null as string | null, links: [] as import("./backend/types").PublicLink[], loaded: false });
+const OWN_POINT = "socialhub-own-point-v1";
+let directoryAccount: string | null = null;
+/** The signed-in account whose list is shown (part of the cache key); restores its last city. */
+export function setDirectoryAccount(id: string | null) {
+  directoryAccount = id;
+  if (!id || ownPublic.loaded || ownPublic.point) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(OWN_POINT) ?? "null")?.[id];
+    if (saved?.point && Number.isFinite(saved.point.latitude) && Number.isFinite(saved.point.longitude)) {
+      ownPublic.point = saved.point;
+      if (typeof saved.city === "string" && !ownPublic.city) ownPublic.city = saved.city;
+    }
+  } catch {
+  }
+}
+function rememberOwnPoint() {
+  if (!directoryAccount) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(OWN_POINT) ?? "null") ?? {};
+    const next = { ...all, [directoryAccount]: { city: ownPublic.city, point: ownPublic.point } };
+    localStorage.setItem(OWN_POINT, JSON.stringify(next));
+  } catch {
+  }
+}
 export function applyPublicProfile(fields: { filter_profile?: PeopleFilterProfile | null; name: string | null; city: string | null; city_point: [number, number] | null; about?: string | null; links?: import("./backend/types").PublicLink[]; story?: import("./about-story").WireStoryItem[] }) {
   demo.me.filterProfile = { city: fields.city ?? undefined, ...fields.filter_profile };
   ownPublic.name = fields.name;
@@ -126,6 +150,7 @@ function cached(key: string): Pick<typeof directory, "entries" | "next"> | null 
   }
 }
 function remember() {
+  if (directory.mode === "account" && !directoryAccount) return;
   try {
     localStorage.setItem(CACHE, JSON.stringify({ key: directory.key, at: Date.now(), entries: directory.entries.slice(0, 96), next: directory.entries.length > 96 ? 96 : directory.next }));
   } catch { /* this visit only */ }
@@ -141,7 +166,7 @@ let pending: Promise<void> | undefined;
  * the cached pages first) or, with `more`, the next page.
  */
 export function loadDirectory(fetchPage: DirectoryFetch, mode: DirectoryMode, near: string | undefined, more = false): Promise<void> {
-  const key = `${mode}:${near ?? ""}`;
+  const key = `${mode}:${mode === "account" ? directoryAccount ?? "" : ""}:${near ?? ""}`;
   if (key !== directory.key) {
     const saved = cached(key);
     Object.assign(directory, { key, mode, entries: saved?.entries ?? [], next: saved ? saved.next : 0, failed: false });
@@ -162,9 +187,18 @@ export function loadDirectory(fetchPage: DirectoryFetch, mode: DirectoryMode, ne
       directory.entries = [...directory.entries, ...fresh.filter(({ id }) => !seen.has(id))];
     } else {
       // A refresh of the first page keeps further cached pages only if it changed nothing.
-      const same = fresh.every((entry, index) => directory.entries[index]?.id === entry.id);
-      directory.entries = same && directory.entries.length > fresh.length ? [...fresh, ...directory.entries.slice(fresh.length)] : fresh;
-      if (!same || directory.entries.length === fresh.length) directory.next = page.next_offset;
+      // Revalidate in place: a person already shown keeps their position and only their data is
+      // replaced; new people follow after; people missing from the fresh page's range are dropped.
+      const freshById = new Map(fresh.map((entry) => [entry.id, entry]));
+      const have = new Set(directory.entries.map(({ id }) => id));
+      const kept = directory.entries.flatMap((entry, index) => {
+        const update = freshById.get(entry.id);
+        if (update) return [update];
+        return index < fresh.length ? [] : [entry];
+      });
+      const hadTail = directory.entries.length > fresh.length;
+      directory.entries = [...kept, ...fresh.filter(({ id }) => !have.has(id))];
+      if (!hadTail || directory.next === 0) directory.next = page.next_offset;
     }
     if (more) directory.next = page.next_offset;
     register(fresh, mode);
