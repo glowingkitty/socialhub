@@ -33,7 +33,7 @@ extension AppModel {
               NameCorrection.mightApply(original, names: names) else { return }
         let queueKey = "\(chat)/\(message.id)/names-\(index)"
         MessageSummaryStore.shared.queue.submit(
-            SummaryQueue.Item(key: queueKey, chat: chat, sentAt: message.sentAt, manual: false), id: queueKey
+            SummaryQueue.Item(key: queueKey, chat: chat, sentAt: message.sentAt ?? Date(), manual: false), id: queueKey
         ) {
             guard store.needs(key), let proposed = try? await OnDeviceSummary.correctNames(original, names: names),
                   !Task.isCancelled else { return }
