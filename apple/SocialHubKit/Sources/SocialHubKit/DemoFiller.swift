@@ -22,7 +22,7 @@ public enum DemoFiller {
     /// Off in the app (owner decision 18 Dec 2026: real accounts, no dummy people or posts); on
     /// only inside the Kit's unit-test process, which still covers the grouping and ordering
     /// code with sample data.
-    public static var enabled: Bool = {
+    public static let enabled: Bool = {
         let info = ProcessInfo.processInfo
         return info.environment["XCTestConfigurationFilePath"] != nil
             || info.processName.lowercased().contains("xctest")
