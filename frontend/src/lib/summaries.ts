@@ -4,6 +4,7 @@
 // browser's on-device model, then shared end-to-end encrypted with everyone in the chat (core
 // `message_summary_record`), so all their devices show it. Until it is shared (offline) it is kept
 // sealed in this browser (media-store) and sent later. The server only ever sees ciphertext.
+import { knownNames } from "./known-names";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { acceptSummary, isSummaryEligible, type SummaryKind } from "./message-summary";
 import { getSealedNote, putSealedNote } from "./media-store";
@@ -143,6 +144,13 @@ const CONTEXT: Record<SummaryKind, string> = {
   document: "A document shared in a chat. Say what it is and its most important content for the reader, in a short plain paragraph, no bullet points.",
 };
 
+// Space and event names of this device (never contact names: summaries are shared with the chat).
+const spelling = () => {
+  const { spaces, events } = knownNames();
+  const names = [...spaces, ...events].slice(0, 40);
+  return names.length ? ` If one of these names comes up, spell it like this: ${names.join(", ")}.` : ""; // i18n-ignore: model context
+};
+
 /** Pieces of about `size` characters, cut at whitespace when possible. */
 export function summaryChunks(text: string, size = 3_000): string[] {
   const pieces: string[] = [];
@@ -167,7 +175,7 @@ async function makeSummary(text: string, kind: SummaryKind, lang: string | undef
   if (!browserEnabled || !model) throw new SummaryError("unavailable");
   const language = lang?.split("-")[0].toLowerCase();
   const options: Options = {
-    ...BASE, sharedContext: CONTEXT[kind], length: "short",
+    ...BASE, sharedContext: CONTEXT[kind] + spelling(), length: "short",
     ...(language ? { expectedInputLanguages: [language], outputLanguage: language } : {}),
   };
   if (await model.availability(options) !== "available") throw new SummaryError("unavailable");
