@@ -561,3 +561,39 @@ fn a_summary_updates_its_message_and_is_never_a_message() {
         "{rows:?}"
     );
 }
+
+/// A gap below the cursor heals: the server lists nothing for Bo's account for a while (here its
+/// archive grant is withdrawn, one of the filters that can change later), Bo's sync passes those
+/// messages, and once the server can serve them again a launch-time reconcile fetches exactly the
+/// missing ones, in order, without touching what Bo already has.
+#[test]
+fn a_gap_below_the_cursor_is_filled_from_the_server() {
+    let s = system(false);
+    let (mut ari, mut bo, chat) = pair_of_friends(&s, "gap");
+    for n in 0..6 {
+        send(&mut ari, &chat, &format!("before {n}"));
+    }
+    catch_up(&mut bo, &chat);
+    let bo_id = account_id(&mut bo);
+    s.sql(&format!(
+        "CREATE TABLE grants_hold AS SELECT * FROM archive_grants WHERE recipient_id='{bo_id}';
+         DELETE FROM archive_grants WHERE recipient_id='{bo_id}'"
+    ));
+    for n in 0..7 {
+        send(&mut ari, &chat, &format!("hidden {n}"));
+    }
+    send(&mut ari, &chat, "after the gap");
+    refresh(&mut bo, &chat);
+    let with_gap = paged(&mut bo, &chat).len();
+    s.sql("INSERT INTO archive_grants SELECT * FROM grants_hold; DROP TABLE grants_hold");
+    let want = paged(&mut ari, &chat);
+    assert!(with_gap < want.len(), "the gap was not produced ({with_gap} of {})", want.len());
+    // A new launch reconciles once; the open chat then holds the same history as Ari's device.
+    let mut bo = cold_start(&s, bo);
+    catch_up(&mut bo, &chat);
+    assert_eq!(paged(&mut bo, &chat), want);
+    // Nothing is fetched twice and nothing reorders on the next pass.
+    let mut bo = cold_start(&s, bo);
+    catch_up(&mut bo, &chat);
+    assert_eq!(paged(&mut bo, &chat), want);
+}

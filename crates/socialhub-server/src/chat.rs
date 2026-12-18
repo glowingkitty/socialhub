@@ -1868,6 +1868,10 @@ pub const GROUP_NAME_CHARS: usize = 60;
 
 #[derive(Deserialize)]
 struct Page {
+    /// `index=true`: only `{id, sequence, kind}` of what this device may read (no packets), so a
+    /// device can compare its store with the server and fetch what it lacks.
+    #[serde(default)]
+    index: bool,
     #[serde(default)]
     after: i32,
     #[serde(default = "page_limit")]
@@ -1951,6 +1955,10 @@ async fn chat_messages(
             if !granted {
                 continue;
             }
+        }
+        if q.index {
+            out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"kind":kind}));
+            continue;
         }
         let sender = person(&mut conn, &row.get::<String, _>("sender_id")).await?;
         out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender),"scheduled":row.get::<bool,_>("scheduled")}));

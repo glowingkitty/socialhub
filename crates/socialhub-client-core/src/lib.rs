@@ -58,6 +58,7 @@ pub mod pairing;
 pub mod passkeys;
 pub mod peer_cards;
 pub mod places;
+pub mod reconcile;
 pub mod post_drafts;
 pub mod posting;
 pub mod pq;
@@ -227,6 +228,8 @@ pub struct Client<T: Transport> {
     pub contact_batch: bool,
     sealed_history: Option<chat_journal::SealedHistory>,
     pub(crate) history_indexes: BTreeMap<String, chat_messages::HistoryIndex>,
+    /// Syncs since the last reconcile, per chat (not persisted: one pass per launch).
+    pub(crate) reconcile_ticks: BTreeMap<String, u32>,
     audience_cache: BTreeMap<String, Value>,
     /// Recipient notification keys by `chat:<id>` / `post:<id>`, with when they were fetched
     /// (wall clock ms); reused for `notifications::KEY_CACHE_MS`.
@@ -305,6 +308,7 @@ impl<T: Transport> Client<T> {
             contact_batch: true,
             sealed_history: None,
             history_indexes: BTreeMap::new(),
+            reconcile_ticks: BTreeMap::new(),
             audience_cache: BTreeMap::new(),
             notify_keys: BTreeMap::new(),
             view_once_open: None,
@@ -2465,6 +2469,10 @@ impl<T: Transport> Client<T> {
         // Also on a device not yet added to the chat's group: it reads the account's archive and
         // must know how far the account has read.
         self.note_receipts(chat_id, &info, &receipts);
+        // Heal gaps below the cursor (a failure here never fails the sync itself).
+        if !has_more && !self.state["groups"][chat_id].is_null() && self.reconcile_due(chat_id) {
+            let _ = self.reconcile_chat(chat_id);
+        }
         Ok(
             json!({"sequence":after,"has_more":has_more,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
         )
