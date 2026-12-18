@@ -245,12 +245,22 @@ While a **legal hold** is active for an account (only on a valid order, docs/leg
 |---|---|---|
 | `outbox` | topic, object id (e.g. message id), created/delivered | **never deleted (F18)** |
 
-## 3. Object storage (S3, Garage, bucket `socialhub-encrypted`)
+## 3. Object storage (S3, bucket `socialhub-encrypted`; Garage on the dev host today, Hetzner Object Storage after the move)
 
 Ciphertext chunks of chat media, private-post media, legacy attachments and contact photos (E2EE).
 Plaintext exceptions: **public-post media** (its key is public) and **[branch]** public profile
 images (`public-image-{account}-{i}`). **[branch]** CSAM evidence is encrypted with a server-held
 evidence key. Objects are deleted by the worker at expiry; the metadata rows stay (F12).
+
+Hosting move (prepared, [runbook](../runbooks/hetzner-migration.md)): the bucket moves to Hetzner Object
+Storage (Falkenstein, Germany) in SocialHub's own Hetzner account, and Postgres and Dragonfly run on a Hetzner
+Cloud VM in the same location. The server writes each chunk with a single PUT and never hands out presigned
+URLs, so browsers and apps never contact the bucket. Bucket lifecycle rules (defence in depth, the worker
+remains the owner of deletion): abandoned multipart uploads are aborted after 7 days, and the temporary prefix
+`tmp/` expires after 2 days. Durable objects have no bucket expiry. Postgres is backed up nightly
+(`pg_dump`, encrypted with `age` before it leaves the VM; only the public key is on the VM) to a second
+bucket in a separate Hetzner project in Nuremberg, 14 days of retention; the restore is tested monthly. Deleted
+data is therefore gone from the backups after at most 14 days, which the privacy policy must state (F23).
 
 ## 4. Cache (Dragonfly)
 
@@ -300,7 +310,7 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 
 | Party | Role | Data | Where | Status |
 |---|---|---|---|---|
-| Server hosting | processor | everything in sections 2-5 | **open (F21)**: staging runs on the owner's dev host; Hetzner (EU) is proposed for production | DPA needed |
+| Hetzner Online GmbH (Germany): Cloud VM and Object Storage, own account and projects | processor | everything in sections 2-5 (database, ciphertext objects, encrypted backups, TLS termination) | Falkenstein (DE) for the VM and objects, Nuremberg (DE) for backups. **Until the cutover the staging stack still runs on the OpenMates dev host** (F21) | Art. 28 DPA to be concluded in the Hetzner account **before** the cutover (Hetzner provides a standard AV contract); technical measures in the runbook (client-side encrypted objects, age-encrypted backups, key-only SSH, firewall) |
 | Brevo (Sendinblue SAS, France) | processor | email address, code, email text | EU | DPA needed |
 | TypeSafe AI "Jev" (USA), fallback OpenRouter (USA) | processor | public post text and images; reported content (incl. disclosed private posts); **[branch]** profile images | USA | off by default (`none`); DPA + SCC/DPF needed |
 | **[branch]** Sightengine (France) | processor | public post images/frames and public profile photos | EU | off by default; DPA needed |
@@ -336,7 +346,7 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | F18 | `outbox` never cleaned | delete delivered rows after 1 day | **fixed** |
 | F19 | Unsalted IP/email hashes | keyed HMAC with a server secret | **fixed** (`SOCIALHUB_IDENTIFIER_KEY`) |
 | F20 | No log rotation | Docker `max-size`/`max-file`, 14 days | **fixed** (size rotation in compose.staging.yaml) |
-| F21 | Hosting not decided | decide provider, sign DPA | Marco |
+| F21 | Hosting not decided | Hetzner Cloud + Object Storage in SocialHub's own account (decided 18 Dec 2026); conclude the DPA, then run the migration ([checklist](../runbooks/hetzner-checklist.md)); record the DPA date here | Marco |
 | F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | automatic reverse-geocode **removed**; disclosed; proxy is an open question |
 | F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |
 

@@ -297,6 +297,18 @@ run_suite() {
       BENCH_OUT="$root/target/bench" cargo test --release --locked -p socialhub-server --test bench -- --ignored --nocapture --test-threads=1
       step "WASM benchmarks"; node tests/wasm-bench.mjs
       for f in target/bench/*; do [[ -f "$f" ]] && { echo "--- $f"; cat "$f"; }; done ;;
+    hosting)
+      # Hetzner kit (infra/hetzner, scripts/s3): scripts against local Garage + Postgres, the S3
+      # adapter tests, and a two-account CLI sync through a local server.
+      rust_toolchain
+      services
+      step "tools (rclone, age, awscli, shellcheck)"
+      sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq --no-install-recommends rclone age awscli shellcheck jq >/dev/null
+      step "S3 adapter tests"
+      cargo test --locked -p socialhub-server --lib storage
+      cargo test --locked -p socialhub-server --test object_storage
+      step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
+      step "hosting kit tests"; bash infra/hetzner/tests/run.sh ;;
     all)
       local failed=()
       for s in frontend playwright motion rust-lint rust-test web-core cli shell-lint; do

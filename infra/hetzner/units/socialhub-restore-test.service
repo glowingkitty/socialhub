@@ -1,0 +1,10 @@
+[Unit]
+Description=SocialHub monthly restore test of the newest backup into a scratch database
+After=docker.service
+
+[Service]
+Type=oneshot
+# The age private key is not on this machine: only the dev host can decrypt. The VM check proves
+# the newest backup exists, is recent and is non-empty; the full restore runs from the dev host
+# (infra/hetzner/restore-test.sh --env production).
+ExecStart=/usr/local/sbin/socialhub-restore-test --freshness-only

@@ -59,8 +59,8 @@ Re-check these when the code changes:
 - Contact email and privacy email: the legal contact point is a placeholder (legal@example.org) in the Imprint, Terms, Privacy Policy and authorities.md; confirm the address and how it alerts you (one-hour TCO deadline).
 - Whether a data protection officer is required.
 - EU representative, if the controller is outside the EU.
-- Production and staging hosting provider and location. The staging proposal recommends an EU provider, but none is confirmed in the docs.
-- Data processing agreements with Vercel, Brevo and the server host, and the transfer basis for Vercel (EU-US Data Privacy Framework or Standard Contractual Clauses).
+- Hosting: Hetzner (Germany), own account, decided 18 Dec 2026 (see the [runbook](../runbooks/hetzner-migration.md)). Open: the signed Hetzner DPA, and the processor list in the privacy policy once the cutover has happened.
+- Data processing agreements with Vercel, Brevo and Hetzner (the server host), and the transfer basis for Vercel (EU-US Data Privacy Framework or Standard Contractual Clauses).
 - Maps and place search: keep calling OpenStreetMap tiles, Photon and Overpass straight from the browser (this sends IP address, typed search text and coordinates to those operators), proxy them through our server, or switch providers. The OpenStreetMap tile usage policy also needs checking for production use.
 - Governing law, place of jurisdiction, and participation in consumer dispute resolution.
 - Retention periods to confirm: server and reverse-proxy logs (planned 14 days; are IP addresses logged?), backups (planned 14 days), the key-release audit log, unused guest identities, pending connection requests, accepted connections after a guest leaves, and deleted accounts.

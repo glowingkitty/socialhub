@@ -1,0 +1,150 @@
+# Production-grade stack for the Hetzner VM (docs/runbooks/hetzner-migration.md).
+# Differences from compose.staging.yaml: no Garage (Hetzner Object Storage is the S3 endpoint),
+# prebuilt images only (no build on the VM), pinned versions, memory limits, hardened containers,
+# and every secret from /etc/socialhub/stack.env (rendered from Vault by provision.sh, never in git).
+# Run it through `socialhub-compose` (installed by setup.sh), not with bare `docker compose`.
+name: socialhub
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardened: &hardened
+  logging: *logging
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-app: &app
+  <<: *hardened
+  image: "socialhub-server:${SOCIALHUB_IMAGE_TAG:?set by provision.sh (image.env)}"
+  pull_policy: never
+  mem_limit: 768m
+  environment:
+    SOCIALHUB_DATABASE_URL: "postgresql://socialhub:${POSTGRES_PASSWORD:?required}@postgres:5432/socialhub"
+    SOCIALHUB_REDIS_URL: redis://dragonfly:6379/0
+    SOCIALHUB_S3_ENDPOINT: "${SOCIALHUB_S3_ENDPOINT:?required}"
+    SOCIALHUB_S3_REGION: "${SOCIALHUB_S3_REGION:?required}"
+    SOCIALHUB_S3_ADDRESSING: "${SOCIALHUB_S3_ADDRESSING:-path}"
+    SOCIALHUB_S3_ACCESS_KEY: "${SOCIALHUB_S3_ACCESS_KEY:?required}"
+    SOCIALHUB_S3_SECRET_KEY: "${SOCIALHUB_S3_SECRET_KEY:?required}"
+    SOCIALHUB_S3_BUCKET: "${SOCIALHUB_S3_BUCKET:?required}"
+    SOCIALHUB_ORIGIN: "${SOCIALHUB_ORIGIN:?required}"
+    SOCIALHUB_WEB_URL: "${SOCIALHUB_ORIGIN}"
+    SOCIALHUB_RP_ID: "${SOCIALHUB_RP_ID:?required}"
+    SOCIALHUB_CORS_ORIGINS: '${SOCIALHUB_CORS_ORIGINS:-["${SOCIALHUB_ORIGIN}"]}'
+    SOCIALHUB_BREVO_API_KEY: "${SOCIALHUB_BREVO_API_KEY:?required}"
+    SOCIALHUB_IDENTIFIER_KEY: "${SOCIALHUB_IDENTIFIER_KEY:?required}"
+    SOCIALHUB_SMTP_FROM: "${SOCIALHUB_SMTP_FROM:?required}"
+    SOCIALHUB_PRODUCT_NAME: "${SOCIALHUB_PRODUCT_NAME:-SocialHub}"
+    SOCIALHUB_SIGNUP_EMAIL_ALLOWLIST: "${SOCIALHUB_SIGNUP_EMAIL_ALLOWLIST:-false}"
+    SOCIALHUB_SIGNUP_EMAIL_DOMAIN: "${SOCIALHUB_SIGNUP_EMAIL_DOMAIN_ONLY:-}"
+    SOCIALHUB_SIGNUP_CAP: "${SOCIALHUB_SIGNUP_CAP:-100}"
+    SOCIALHUB_DEVELOPMENT: "false"
+    SOCIALHUB_ALLOW_DEVELOPMENT_FIXTURES: "false"
+    SOCIALHUB_MODERATION: "${SOCIALHUB_MODERATION:-}"
+    SOCIALHUB_ADMIN_EMAIL: "${SOCIALHUB_ADMIN_EMAIL:-}"
+    SOCIALHUB_TYPESAFE_API_KEY: "${SOCIALHUB_TYPESAFE_API_KEY:-}"
+    SOCIALHUB_AI_DETECTION: "${SOCIALHUB_AI_DETECTION:-}"
+    SOCIALHUB_SIGHTENGINE_API_USER: "${SOCIALHUB_SIGHTENGINE_API_USER:-}"
+    SOCIALHUB_SIGHTENGINE_API_SECRET: "${SOCIALHUB_SIGHTENGINE_API_SECRET:-}"
+    SOCIALHUB_CSAM: "${SOCIALHUB_CSAM:-}"
+    SOCIALHUB_PHOTODNA_KEY: "${SOCIALHUB_PHOTODNA_KEY:-}"
+    SOCIALHUB_ARACHNID_USER: "${SOCIALHUB_ARACHNID_USER:-}"
+    SOCIALHUB_ARACHNID_TOKEN: "${SOCIALHUB_ARACHNID_TOKEN:-}"
+    SOCIALHUB_TELEGRAM_BOT_TOKEN: "${SOCIALHUB_TELEGRAM_BOT_TOKEN:-}"
+    SOCIALHUB_CALLS: "${SOCIALHUB_CALLS:-}"
+    SOCIALHUB_TURN_SECRET: "${SOCIALHUB_TURN_SECRET:-}"
+    SOCIALHUB_APNS_KEY: "${SOCIALHUB_APNS_KEY:-}"
+    SOCIALHUB_APNS_KEY_ID: "${SOCIALHUB_APNS_KEY_ID:-}"
+    SOCIALHUB_APNS_TEAM_ID: "${SOCIALHUB_APNS_TEAM_ID:-}"
+
+services:
+  postgres:
+    <<: *hardened
+    cap_drop: []            # the postgres entrypoint needs chown/setuid on first start
+    image: postgres:16-alpine
+    mem_limit: 1536m
+    shm_size: 256m
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100", "-c", "log_min_duration_statement=-1", "-c", "log_connections=off"]
+    environment:
+      POSTGRES_DB: socialhub
+      POSTGRES_USER: socialhub
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?required}"
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "socialhub", "-d", "socialhub"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  dragonfly:
+    <<: *hardened
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.25.0
+    mem_limit: 768m
+    command: ["--logtostderr", "--maxmemory=512mb", "--proactor_threads=1"]
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  server:
+    <<: *app
+    command: ["serve", "--host", "0.0.0.0"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      dragonfly:
+        condition: service_started
+  worker:
+    <<: *app
+    command: ["worker", "--interval", "5"]
+    depends_on: ["server"]
+  web:
+    <<: *hardened
+    image: "socialhub-web:${SOCIALHUB_IMAGE_TAG}"
+    pull_policy: never
+    mem_limit: 128m
+    environment:
+      SOCIALHUB_ORIGIN: "http://${SOCIALHUB_RP_ID:?required}"
+    # Only the host's Caddy (TLS, automatic certificates) reaches it, over loopback.
+    ports: ["127.0.0.1:18017:80"]
+    depends_on: ["server"]
+  # TURN relay for calls (same hardening and peer denials as compose.staging.yaml).
+  turn:
+    profiles: ["calls"]
+    image: coturn/coturn:4.19.0
+    network_mode: host
+    restart: unless-stopped
+    logging:
+      driver: none
+    environment:
+      TURN_SECRET: "${SOCIALHUB_TURN_SECRET:-}"
+      TURN_EXTERNAL_IP: "${SOCIALHUB_TURN_EXTERNAL_IP:-}"
+      TURN_REALM: "${SOCIALHUB_RP_ID}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        [ -n "$$TURN_SECRET" ] && [ -n "$$TURN_EXTERNAL_IP" ] || { echo "SOCIALHUB_TURN_SECRET and SOCIALHUB_TURN_EXTERNAL_IP are required" >&2; exit 1; }
+        umask 077
+        printf 'static-auth-secret=%s\n' "$$TURN_SECRET" > /tmp/turnserver.conf
+        exec turnserver -c /tmp/turnserver.conf \
+          --listening-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_EXTERNAL_IP" --external-ip="$$TURN_EXTERNAL_IP" \
+          --listening-port=3478 --min-port=49160 --max-port=49260 \
+          --use-auth-secret --realm="$$TURN_REALM" --fingerprint --stale-nonce=600 \
+          --no-tls --no-multicast-peers --no-software-attribute \
+          --user-quota=12 --total-quota=1200 --max-bps=3000000 \
+          --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 \
+          --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 \
+          --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.0.0.0-192.0.0.255 --denied-peer-ip=192.168.0.0-192.168.255.255 \
+          --denied-peer-ip=198.18.0.0-198.19.255.255 --denied-peer-ip=224.0.0.0-255.255.255.255 \
+          --denied-peer-ip=::1 --denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff \
+          --no-stdout-log --log-file=/dev/null
+
+volumes:
+  postgres-data:

@@ -30,6 +30,7 @@
 #                         come back (rendered PDFs, images)
 #   chat-window-core     encrypted 10k device journal in the production WASM build, offline
 #   chat-window          production bundle, 10k mixed rows, latency/heap and stable scrolling
+#   hosting               Hetzner kit: S3 scripts, backup/restore, migration steps, two-account sync (local Garage)
 #   bench [chat_list [RTT_MS]]  scale + media benchmarks (release) and WASM benchmarks; or one scenario
 #   all                   frontend, playwright, motion, rust-lint, rust-test, web-core (not bench)
 #   shell -- <command>    any command from the repo root (after the base setup)

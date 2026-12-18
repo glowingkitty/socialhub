@@ -17,6 +17,10 @@ pub struct Settings {
     pub s3_access_key: String,
     pub s3_secret_key: String,
     pub s3_bucket: String,
+    /// SigV4 region: `garage` for Garage, the location (`fsn1`, `nbg1`, `hel1`) for Hetzner.
+    pub s3_region: String,
+    /// `path` (default) or `virtual` (bucket in the host name).
+    pub s3_addressing: String,
     pub rp_id: String,
     pub origin: String,
     pub cors_origins: Vec<String>,
@@ -123,6 +127,8 @@ impl Default for Settings {
             s3_secret_key: "0000000000000000000000000000000000000000000000000000000000000002"
                 .into(),
             s3_bucket: "socialhub-encrypted".into(),
+            s3_region: "garage".into(),
+            s3_addressing: "path".into(),
             rp_id: "localhost".into(),
             origin: "http://localhost:8017".into(),
             cors_origins: vec!["http://localhost:5177".into()],

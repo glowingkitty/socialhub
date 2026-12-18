@@ -23,7 +23,7 @@ Identity checks for email requests: answer only from the account's address, or a
 
 | Provider | Role | Status | Needed |
 |---|---|---|---|
-| Server host (staging: own dev server; production: Hetzner proposed) | Processor | Not decided | DPA (Hetzner has a standard Art. 28 DPA in its console); EU region |
+| Hetzner Online GmbH (Germany): Cloud VM, Object Storage (data and backup buckets) | Processor | Chosen 18 Dec 2026, own account; staging still on the OpenMates dev host until the cutover | Conclude Hetzner's standard Art. 28 DPA in the account before the cutover and file the signed copy (date: _open_); regions: Falkenstein and Nuremberg (Germany); objects are client-encrypted ciphertext and backups are `age`-encrypted, so the processor holds no readable content beyond the database the server itself can read (data inventory sections 2 to 3) |
 | Brevo (Sendinblue SAS, France) | Processor, email | In use on staging | Accept Brevo's DPA |
 | Vercel Inc. (USA) | Processor, static web hosting | In use (demo) | Vercel DPA (includes SCC; Vercel is DPF-certified) |
 | TypeSafe AI "Jev" (USA), OpenRouter (USA) | Processors, moderation model | Off (`none`) | DPA + SCC/DPF before switching on; transfer impact assessment |
@@ -101,7 +101,7 @@ A full DPIA is likely required: location data, social graph, minors possible, ne
 
 1. Confirm the imprint: SocialHub is run by Marco Bartsch personally, at the OpenMates address and email. A VAT ID or register entry? A separate SocialHub contact or privacy address?
 2. Data protection officer: none needed (fewer than 20 people processing)? Confirm.
-3. Production hosting provider and region; sign the DPAs (host, Brevo, Vercel), and later TypeSafe/OpenRouter, Sightengine, PhotoDNA, C3P.
+3. Hosting is Hetzner (Germany, own account): sign the Hetzner DPA before the cutover; also sign the DPAs for Brevo and Vercel, and later TypeSafe/OpenRouter, Sightengine, PhotoDNA, C3P.
 4. Chat retention: 30 days (now) or 14 days (recommended)?
 5. Minimum age: 16 (recommended) or lower with parental consent? Add an age statement to the consent sheet?
 6. Map and place search: proxy them (recommended) or keep direct calls with disclosure?

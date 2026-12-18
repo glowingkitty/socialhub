@@ -1,0 +1,7 @@
+# Host Caddy (installed by setup.sh): automatic Let's Encrypt certificates and the HTTP->HTTPS
+# redirect. Keep Caddy's TLS defaults: Go 1.24+ already prefers the hybrid post-quantum key
+# exchange (docs/reports/post-quantum.md section 5). No access log: Caddy logs errors only
+# (docs/legal/data-inventory.md section 5). Only this process listens on 80/443.
+{$SOCIALHUB_HOST} {
+	reverse_proxy 127.0.0.1:18017
+}

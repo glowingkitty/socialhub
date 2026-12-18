@@ -1,4 +1,8 @@
-//! S3 Signature V4 path-style adapter. Objects are already ciphertext on arrival.
+//! S3 Signature V4 adapter (path-style by default, virtual-host style optional). Objects are already
+//! ciphertext on arrival. The signing region is `SOCIALHUB_S3_REGION` (`garage` for Garage; the
+//! location code such as `fsn1` for Hetzner Object Storage, docs/runbooks/hetzner-migration.md).
+//! The server never hands out presigned URLs: clients only talk to the API, so a browser needs no
+//! bucket CORS rule.
 use crate::{
     error::{ApiError, Result},
     security::hash,
@@ -13,6 +17,8 @@ pub struct ObjectStore {
     bucket: String,
     access: String,
     secret: String,
+    region: String,
+    virtual_host: bool,
 }
 impl ObjectStore {
     pub fn new(s: &Settings) -> anyhow::Result<Self> {
@@ -24,7 +30,33 @@ impl ObjectStore {
             bucket: s.s3_bucket.clone(),
             access: s.s3_access_key.clone(),
             secret: s.s3_secret_key.clone(),
+            region: s.s3_region.clone(),
+            virtual_host: s.s3_addressing.eq_ignore_ascii_case("virtual"),
         })
+    }
+    /// Request URL and `Host` header for a key (or the bucket itself when `key` is `None`).
+    fn target(&self, key: Option<&str>) -> Result<(String, String)> {
+        let base = url::Url::parse(&self.endpoint)
+            .map_err(|_| ApiError::new(503, "object_storage_unavailable"))?;
+        let mut host = base.host_str().unwrap_or("").to_string();
+        if self.virtual_host {
+            host = format!("{}.{host}", self.bucket);
+        }
+        let authority = match base.port() {
+            Some(p) => format!("{host}:{p}"),
+            None => host,
+        };
+        let key = key.map(|k| format!("/{k}")).unwrap_or_default();
+        let path = if self.virtual_host {
+            if key.is_empty() {
+                "/".to_string()
+            } else {
+                key
+            }
+        } else {
+            format!("/{}{key}", self.bucket)
+        };
+        Ok((format!("{}://{authority}{path}", base.scheme()), authority))
     }
     async fn request(
         &self,
@@ -32,18 +64,9 @@ impl ObjectStore {
         key: Option<&str>,
         body: &[u8],
     ) -> Result<reqwest::Response> {
-        let path = format!(
-            "/{}{}",
-            self.bucket,
-            key.map(|k| format!("/{k}")).unwrap_or_default()
-        );
-        let url = format!("{}{}", self.endpoint, path);
+        let (url, host) = self.target(key)?;
         let parsed =
             url::Url::parse(&url).map_err(|_| ApiError::new(503, "object_storage_unavailable"))?;
-        let host = match parsed.port() {
-            Some(p) => format!("{}:{p}", parsed.host_str().unwrap_or("")),
-            None => parsed.host_str().unwrap_or("").into(),
-        };
         let now = chrono::Utc::now();
         let date = now.format("%Y%m%d").to_string();
         let stamp = now.format("%Y%m%dT%H%M%SZ").to_string();
@@ -58,7 +81,7 @@ impl ObjectStore {
             signed,
             payload
         );
-        let scope = format!("{date}/garage/s3/aws4_request");
+        let scope = format!("{date}/{}/s3/aws4_request", self.region);
         let string = format!(
             "AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{}",
             hash(canonical.as_bytes())
@@ -69,7 +92,7 @@ impl ObjectStore {
             h.finalize().into_bytes().to_vec()
         }
         let k = mac(format!("AWS4{}", self.secret).as_bytes(), date.as_bytes());
-        let k = mac(&k, b"garage");
+        let k = mac(&k, self.region.as_bytes());
         let k = mac(&k, b"s3");
         let k = mac(&k, b"aws4_request");
         let authorization = format!(
@@ -96,8 +119,10 @@ impl ObjectStore {
         if r.status().is_success() {
             return Ok(());
         }
-        let xml=b"<CreateBucketConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><LocationConstraint>garage</LocationConstraint></CreateBucketConfiguration>";
-        let r = self.request(reqwest::Method::PUT, None, xml).await?;
+        let xml=format!("<CreateBucketConfiguration xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><LocationConstraint>{}</LocationConstraint></CreateBucketConfiguration>", self.region);
+        let r = self
+            .request(reqwest::Method::PUT, None, xml.as_bytes())
+            .await?;
         if r.status().is_success() {
             Ok(())
         } else {
@@ -141,5 +166,49 @@ impl ObjectStore {
     pub async fn matches(&self, id: &str, size: i64, digest: &str) -> Result<bool> {
         let b = self.get(id).await?;
         Ok(b.len() as i64 == size && hash(&b) == digest)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn store(endpoint: &str, addressing: &str) -> ObjectStore {
+        let s = Settings {
+            s3_endpoint: endpoint.into(),
+            s3_bucket: "socialhub-encrypted".into(),
+            s3_region: "fsn1".into(),
+            s3_addressing: addressing.into(),
+            ..Settings::default()
+        };
+        ObjectStore::new(&s).unwrap()
+    }
+    #[test]
+    fn path_style_puts_the_bucket_in_the_path() {
+        let o = store("https://fsn1.your-objectstorage.com/", "path");
+        assert_eq!(
+            o.target(Some("a/b")).unwrap(),
+            (
+                "https://fsn1.your-objectstorage.com/socialhub-encrypted/a/b".into(),
+                "fsn1.your-objectstorage.com".into()
+            )
+        );
+        assert_eq!(
+            o.target(None).unwrap().0,
+            "https://fsn1.your-objectstorage.com/socialhub-encrypted"
+        );
+    }
+    #[test]
+    fn virtual_style_puts_the_bucket_in_the_host_and_keeps_the_port() {
+        let o = store("http://s3.garage.localhost:9017", "virtual");
+        assert_eq!(
+            o.target(Some("k")).unwrap(),
+            (
+                "http://socialhub-encrypted.s3.garage.localhost:9017/k".into(),
+                "socialhub-encrypted.s3.garage.localhost:9017".into()
+            )
+        );
+        assert_eq!(
+            o.target(None).unwrap().0,
+            "http://socialhub-encrypted.s3.garage.localhost:9017/"
+        );
     }
 }

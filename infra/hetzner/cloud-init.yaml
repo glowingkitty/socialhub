@@ -1,0 +1,25 @@
+#cloud-config
+# Optional: paste into "Cloud config" when creating the VM (Hetzner console, step "Cloud config").
+# It only makes the machine safe from its first minute (key-only SSH, firewall, security updates).
+# Everything else is done by infra/hetzner/provision.sh. No secrets and no keys belong in here:
+# Hetzner puts the SSH key you select in the console on the machine.
+package_update: true
+package_upgrade: true
+packages: [ufw, unattended-upgrades, curl, ca-certificates, rsync, jq, gnupg]
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-socialhub.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin prohibit-password
+      X11Forwarding no
+      MaxAuthTries 3
+runcmd:
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw limit 22/tcp
+  - ufw allow 80/tcp
+  - ufw allow 443/tcp
+  - ufw --force enable
+  - systemctl reload ssh || systemctl reload sshd

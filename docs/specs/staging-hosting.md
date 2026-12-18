@@ -1,6 +1,6 @@
 # Staging hosting proposal
 
-Status: proposal, 2026-11-22. It awaits the owner's decision; nothing has been ordered or deployed.
+Status: proposal, 2026-11-22. Decided 2026-12-18: option (a) in SocialHub's own Hetzner account (VM + Object Storage + a separate backup bucket). The provisioning kit, migration tooling and owner checklist are prepared: [hetzner-checklist.md](../runbooks/hetzner-checklist.md), [hetzner-migration.md](../runbooks/hetzner-migration.md). Nothing has been ordered yet.
 
 SocialHub is a codename. No product name or domain has been chosen, so this document uses
 `example.org` placeholders. Every hostname below is configuration.

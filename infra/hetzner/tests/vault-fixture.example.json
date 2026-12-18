@@ -1,0 +1,19 @@
+{
+  "postgres_password": "example-postgres-password",
+  "identifier_key": "0000000000000000000000000000000000000000000000000000000000000001",
+  "brevo_api_key": "example-brevo-key",
+  "smtp_from": "accounts@example.org",
+  "origin": "https://app.example.org",
+  "rp_id": "app.example.org",
+  "s3_endpoint": "https://fsn1.your-objectstorage.example",
+  "s3_region": "fsn1",
+  "s3_bucket": "example-encrypted",
+  "s3_access_key": "EXAMPLEACCESSKEY",
+  "s3_secret_key": "example-secret-key",
+  "backup_s3_endpoint": "https://nbg1.your-objectstorage.example",
+  "backup_s3_region": "nbg1",
+  "backup_bucket": "example-backups",
+  "backup_s3_access_key": "EXAMPLEBACKUPKEY",
+  "backup_s3_secret_key": "example-backup-secret",
+  "backup_age_recipient": "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+}

@@ -12,7 +12,8 @@ Version: 2026-11-28-draft. Source of truth for the data: [data inventory](data-i
 - End-to-end encryption (MLS chats, sealed records, audience keys for private posts).
 - TLS in transit; bearer tokens stored only as SHA-256 hashes; authenticator secrets encrypted at rest.
 - No request logging of IP addresses, user agents or accounts; rate limits and login throttling.
-- Least-privilege operator access; encrypted backups (planned).
+- Least-privilege operator access; nightly `age`-encrypted database backups to a separate bucket (14 days), key-only SSH and a firewall on the server.
+- Recipients named "Server host" below are Hetzner Online GmbH (Germany; Falkenstein and Nuremberg) as processor once the hosting move is done; until then the OpenMates dev host. Art. 28 DPA with Hetzner to be concluded before the move (see [gdpr-compliance.md](gdpr-compliance.md)).
 
 | # | Activity | Purpose | Categories of data | Legal basis | Recipients / processors | Third-country transfer | Retention |
 |---|---|---|---|---|---|---|---|
