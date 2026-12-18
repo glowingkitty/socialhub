@@ -6,7 +6,7 @@
 //! 41 to 46 too. Anything older than the relay window comes from another device or a backup.
 use crate::{array, decode_json, number, purpose, text, verify_packet, Client, Transport};
 use anyhow::Result;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Index entries per request (the server's maximum page).

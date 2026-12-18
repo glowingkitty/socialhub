@@ -71,7 +71,7 @@ test('the first pages are cached for the same viewer and city only', async ({ pa
     void m.loadDirectory(() => new Promise(() => {}), 'public', '52.5,13.4');
     return { key: stored.key, shownAtOnce, otherCity: m.directory.entries.length };
   });
-  expect(result.key).toBe('public:41.1,-8.6');
+  expect(result.key).toBe('public::41.1,-8.6');
   expect(result.shownAtOnce).toEqual(['x']);
   expect(result.otherCity).toBe(0);
 });
