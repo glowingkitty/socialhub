@@ -31,7 +31,7 @@ final class VoiceSummaryTests: XCTestCase {
         let voice = VoiceSummary.instructions(.voice, language: "German", names: ["xHain"])
         XCTAssertTrue(voice.contains("in German"))
         XCTAssertTrue(voice.contains("in the first person, as the sender"))
-        XCTAssertTrue(voice.contains("\"probably\""))
+        XCTAssertTrue(voice.contains("‘probably’"))
         XCTAssertTrue(voice.hasSuffix("spell it like this: xHain."))
         XCTAssertTrue(VoiceSummary.instructions(.call, language: nil).contains("Name participants"))
         XCTAssertEqual(VoiceSummary.paragraph([" One. ", "", "Two."]), "One. Two.")
