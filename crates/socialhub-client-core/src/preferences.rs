@@ -186,7 +186,10 @@ mod connect_card_tests {
         assert!(valid(CATCH_UP, &Value::Null));
         assert!(!valid(CATCH_UP, &json!({"marks": {}})));
         assert!(!valid(CATCH_UP, &json!([1])));
-        assert!(!valid(CATCH_UP, &json!({"enabled": true, "x": "a".repeat(70_000)})));
+        assert!(!valid(
+            CATCH_UP,
+            &json!({"enabled": true, "x": "a".repeat(70_000)})
+        ));
     }
 
     #[test]
