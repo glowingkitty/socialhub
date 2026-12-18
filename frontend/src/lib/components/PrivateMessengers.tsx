@@ -211,6 +211,8 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
         if (current.moved) setDrag({ id: current.id, dx, dy });
       },
       onPointerUp(event: PointerEvent<HTMLElement>) {
+        // A long press or drag swallows only the click that ends it (the tile may have changed meanwhile).
+        window.setTimeout(() => { swallowClick.current = false; }, 0);
         clearPress();
         const current = dragging.current;
         dragging.current = null;
