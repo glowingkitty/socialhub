@@ -1,7 +1,6 @@
 // Proof steps for Birthdays: About me group (day/month, year opt-in, visibility).
 const pause = (page, ms) => page.waitForTimeout(ms);
 export default async function steps(page, { caption, checkpoint }) {
-  await page.goto("/profile");
   await page.getByRole("tab", { name: "About me", exact: true }).click();
   const group = page.getByRole("region", { name: "Birthday" });
   await group.waitFor();
