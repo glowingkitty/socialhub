@@ -343,7 +343,7 @@ export default function PeoplePage({
     groups={state.locationFilter ? listGroups
       .map(group => ({ ...group, items: group.items.filter(person => state.locationFilter!.ids.has(person.id)) }))
       .filter(group => group.items.length > 0) : listGroups}
-    empty={<p className="sc-peoplepage empty">{t(query || state.filter !== "all" || state.interests.length || state.locationFilter ? "people.noMatch" : "people.emptyNone")}</p>}
+    empty={<p className="sc-peoplepage empty">{t(query || filterCount || state.locationFilter ? "people.noMatch" : "people.emptyNone")}</p>}
   >
     {({ items }) => cards(items)}
   </SectionList>;
