@@ -46,7 +46,7 @@ test('a group voice call: members join, tiles, verify, leave, history lines', as
   await expect(page.getByRole('group', { name: 'Call with Friday Makers' })).toBeVisible();
   await page.getByRole('group', { name: 'Call with Friday Makers' }).getByRole('button', { name: /^Return to the call/ }).click();
   await screen(page).getByRole('button', { name: 'Leave call' }).click();
-  await expect(screen(page).getByRole('status').first()).toHaveText('Call ended');
+  await expect(screen(page)).toHaveCount(0, { timeout: 1000 });
 
   // The history: one card for the group call (Marco, 13 Dec 2026) with the start time and length,
   // with the same spacing as message bubbles; no separate "started" line.

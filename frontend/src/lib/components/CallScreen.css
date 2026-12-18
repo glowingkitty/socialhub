@@ -576,3 +576,26 @@ html[data-voice-pill] .call-pill { top: calc(env(safe-area-inset-top, 0px) + 46p
 .call-leave-message:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 @keyframes call-leave-message-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .call-leave-message { animation: none; } }
+
+/* The compact prompt in the chat after an unanswered or cancelled outgoing call (the call screen
+   closes at once; CallLayer.tsx). Apple: LeaveMessagePrompt. */
+.call-leave-prompt {
+  position: fixed;
+  left: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.call-leave-prompt .call-leave-message { position: static; margin: 0; }
+.call-leave-dismiss {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-soft, rgba(0, 0, 0, 0.06));
+  color: var(--muted, #666);
+  font-size: 22px;
+  cursor: pointer;
+}

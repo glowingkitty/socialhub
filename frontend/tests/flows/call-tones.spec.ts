@@ -58,6 +58,6 @@ test('busy: three 425 Hz pulses', async ({ page }) => {
 
 test('declined: three falling notes', async ({ page }) => {
   await callLena(page, 'decline');
-  await expect(page.getByRole('dialog', { name: 'Call with Lena' }).getByRole('status')).toHaveText('Declined', { timeout: 10_000 });
+  await expect(page.getByRole('dialog', { name: 'Call with Lena' })).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(async () => (await tones(page)).slice(-3)).toEqual([660, 550, 440]);
 });

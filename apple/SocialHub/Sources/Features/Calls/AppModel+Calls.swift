@@ -117,23 +117,46 @@ extension AppModel {
     /// (docs/specs/calls.md "Leave a message"; web lib/calls/leave-message.ts): end the attempt,
     /// open the chat and record there right away. The call's microphone and camera are already
     /// allowed, so the recorder and the camera start without asking again.
+    /// The call ended, was cancelled, declined or went unanswered: the call UI closes at once
+    /// (owner, 16 Dec 2026) and what is left of the teardown (CallKit, WebRTC, the audio session)
+    /// runs in the background. An unreached outgoing call leaves the compact prompt in its chat
+    /// instead of keeping the call screen open.
+    func callEnded(_ call: CallView) {
+        guard call.phase == .ended, let calls else { return }
+        let kind = leaveMessages.offer(call)
+        calls.dismiss()
+        guard let kind, !call.chatId.isEmpty else { return }
+        leaveOffer = LeaveOffer(chatId: call.chatId, kind: kind)
+        leaveMessages.forget(call)
+        openCallChat(call.chatId)
+    }
+
+    /// "Leave a voice/video message" from the prompt in the chat (or from the ringing call
+    /// screen, which closes at once): opens the chat's normal recorder.
+    func leaveMessage(chatId: String, kind: LeaveMessageKind) {
+        leaveOffer = nil
+        let chat = state.conversations.first { $0.id == chatId }
+        openCallChat(chatId)
+        if guest.active { guest.signupForChatFiles(); return }
+        if kind == .video {
+            pendingVideoMessage = chatId
+        } else {
+            // The recorder waits for the call's audio teardown (AudioSessionGate.startRecorder).
+            voice.start(chatId: chatId, title: chat?.title ?? "")
+        }
+    }
+
     func leaveMessage(_ call: CallView) {
         guard let calls else { return }
-        let video = call.media == .video
-        let chat = state.conversations.first { $0.id == call.chatId }
+        let kind: LeaveMessageKind = call.media == .video ? .video : .voice
+        leaveMessages.forget(call)
+        // Hang up in the background: the screen closes when the call is `.ended` (at once), and
+        // the recorder starts after the teardown, never in the middle of it.
         Task {
             if let demo = calls as? DemoCallEngine { await demo.leaveMessage() }
             else if call.phase != .ended { await calls.hangUp() }
-            calls.dismiss()
-            leaveMessages.forget(call)
-            openCallChat(call.chatId)
-            if guest.active { guest.signupForChatFiles(); return }
-            if video {
-                pendingVideoMessage = call.chatId
-            } else {
-                voice.start(chatId: call.chatId, title: chat?.title ?? call.title)
-            }
         }
+        leaveMessage(chatId: call.chatId, kind: kind)
     }
 
     func startCall(_ chatId: String, media: CallMediaKind = .audio) {

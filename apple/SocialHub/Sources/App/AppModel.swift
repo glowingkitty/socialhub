@@ -122,6 +122,10 @@ final class AppModel: DemoStateHolder {
     var callsInRecents = false
     /// "Leave a message" on unanswered calls (LeaveMessage.swift): when each call started ringing.
     @ObservationIgnored let leaveMessages = LeaveMessage()
+    /// The compact "Leave a voice/video message" prompt shown in a chat after an unanswered or
+    /// cancelled outgoing call: the call screen is already gone (AppModel+Calls `callEnded`).
+    var leaveOffer: LeaveOffer?
+    struct LeaveOffer: Equatable { var chatId: String; var kind: LeaveMessageKind }
     /// A chat whose composer opens the camera for a video message (MessageComposer).
     var pendingVideoMessage: String?
 

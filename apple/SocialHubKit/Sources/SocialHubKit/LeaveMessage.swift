@@ -47,7 +47,9 @@ public final class LeaveMessage {
             return waited ? kind : nil
         }
         if call.startedAt != nil { return nil }
-        if call.phase == .ended { return call.ended.map { Self.unreached.contains($0) } == true ? kind : nil }
+        // Cancelled after it rang for a while (the offer was already on the call screen) still
+        // offers the message, now as the compact prompt in the chat (the call screen is gone).
+        if call.phase == .ended { return call.ended.map { Self.unreached.contains($0) || ($0 == .cancelled && waited) } == true ? kind : nil }
         if call.phase == .calling || call.phase == .ringing { return waited ? kind : nil }
         return nil
     }

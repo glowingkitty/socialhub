@@ -74,7 +74,17 @@ final class CallTonesTests: XCTestCase {
         var answered = call(.active, id: "c4")
         answered.startedAt = t0
         XCTAssertNil(offers.offer(answered, now: t0.addingTimeInterval(30)))
-        XCTAssertNil(offers.offer(call(.ended, ended: .cancelled, id: "c5"), now: t0.addingTimeInterval(40)))
+        var hastyCancel = call(.ended, ended: .cancelled, id: "c5")
+        hastyCancel.chatId = "other-chat"
+        XCTAssertNil(offers.offer(hastyCancel, now: t0.addingTimeInterval(40)))
+        // Cancelled after it rang for five seconds (the offer was on the call screen): the call
+        // screen is gone at once, so the chat shows the compact prompt instead.
+        var patient = call(.calling, id: "c7")
+        patient.chatId = "patient-chat"
+        XCTAssertNil(offers.offer(patient, now: t0.addingTimeInterval(60)))
+        patient.phase = .ended
+        patient.ended = .cancelled
+        XCTAssertEqual(offers.offer(patient, now: t0.addingTimeInterval(66)), .voice)
         XCTAssertNil(offers.offer(call(.incoming, incoming: true, id: "c6"), now: t0.addingTimeInterval(50)))
     }
 

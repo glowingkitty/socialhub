@@ -804,14 +804,17 @@ public final class CallEngine: CallSurface {
         s.ringTask?.cancel()
         s.adaptTask?.cancel()
         s.connectTask?.cancel()
-        // Transcribing here: the running section ends with the call (before the audio goes).
-        if s.transcribingNow || s.sectionStart != nil, let section = s.view.transcribe?.section, s.view.transcribe?.recorded == true {
-            await endSection(s, section)
-        }
+        // The screen closes first: the call is `.ended` at once (the app dismisses the call UI on
+        // that, owner 16 Dec 2026), and everything slow (the transcript section, the media,
+        // the hang-up message) runs after it.
+        let section = s.view.transcribe?.section
+        let endsSection = (s.transcribingNow || s.sectionStart != nil) && section != nil && s.view.transcribe?.recorded == true
         update(s) { $0.phase = .ended; $0.ended = reason; $0.camera = false; $0.screen = false }
-        s.media?.close()
         handled.insert(s.view.id)
         onEnded?(s.view)
+        // Transcribing here: the running section ends with the call (before the audio goes).
+        if endsSection, let section { await endSection(s, section) }
+        s.media?.close()
         cameraPaused = false
         // "Call ended" shows briefly, then the screen closes by itself (owner, 12 Dec 2026: it
         // waited for the history line and the call summary, so it stayed until Close). Calls

@@ -42,17 +42,35 @@ final class CallLeaveMessageUITests: SocialHubUITestCase {
         app.buttons["voice-cancel"].tap()
     }
 
-    func testADeclinedCallOffersItAtOnce() {
+    func testADeclinedCallClosesAtOnceAndOffersItInTheChat() {
         let app = openChristopher("decline")
         app.buttons["chat-call"].tap()
         let leave = app.buttons["call-leave-message"]
-        waitFor(leave, timeout: 6)
-        XCTAssertEqual(app.staticTexts["call-status"].label, "Declined")
+        waitFor(leave, timeout: 8)
+        XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 1.5))
+        XCTAssertEqual(leave.label, "Leave a voice message")
         snapshot(app, "call-leave-message-declined-light")
-        // It stays until you choose (other ended calls clear themselves after 2.5 seconds).
-        pause(3.5)
-        XCTAssertTrue(leave.exists)
-        XCTAssertTrue(app.buttons["Close"].exists)
+        XCTAssertTrue(app.buttons["call-leave-message-dismiss"].exists)
+    }
+
+    /// Marco's flow (17 Dec 2026, crash in the end tone): call → cancel → Leave a voice message →
+    /// record → send. The call screen is gone at once, the recorder opens, and nothing crashes.
+    func testCancelLeaveAVoiceMessageRecordAndSend() {
+        let app = openChristopher("never")
+        app.buttons["chat-call"].tap()
+        waitFor(app.descendants(matching: .any)["call-screen"])
+        waitFor(app.buttons["call-leave-message"], timeout: 8)
+        app.buttons["call-end"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 1.5), "the call screen closes at once")
+        let leave = app.buttons["call-leave-message"]
+        waitFor(leave, timeout: 3)
+        leave.tap()
+        waitFor(app.descendants(matching: .any)["voice-timer"], timeout: 10)
+        pause(2)
+        XCTAssertEqual(app.state, .runningForeground)
+        app.buttons["send-message"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["voice-strip"].waitForNonExistence(timeout: 15))
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     func testABusyVideoCallOffersAVideoMessage() {

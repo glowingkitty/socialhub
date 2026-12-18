@@ -53,7 +53,7 @@ final class GroupCallsUITests: SocialHubUITestCase {
             waitFor(app.descendants(matching: .any)["call-header-control"])
             app.buttons["call-header-time"].tap()
             app.buttons["call-end"].tap()
-            waitFor(app.staticTexts["Call ended"])
+            XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 1.5))
             // One card for the group call (Marco, 13 Dec 2026).
             let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
             waitFor(header)

@@ -13,7 +13,7 @@ import {
   minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen, transcribeCall,
 } from "#lib/calls/state";
 import { createDemoCallEngine, demoCallAnswer } from "#lib/calls/demo";
-import { leaveMessage } from "#lib/calls/leave-message";
+import { callEnded, leaveMessage, leaveMessageFromPrompt, leaveOffer } from "#lib/calls/leave-message";
 import { REAL_BACKEND } from "#lib/backend";
 import { pauseForCall } from "#lib/voice-session";
 import CallScreen from "./CallScreen";
@@ -71,7 +71,20 @@ export default function CallLayer() {
   const ringing = calls.current?.phase === "incoming";
   useEffect(() => { if (ringing) pauseForCall(); }, [ringing]);
   const call = calls.current;
-  if (!call) return null;
+  // An ended call has no screen: it closes at once (network failures keep theirs, with the reason).
+  const closing = !!call && call.phase === "ended" && !call.ended?.startsWith("network");
+  useEffect(() => { if (call && closing) callEnded(call); }, [call?.id, closing]);
+  useEffect(() => { if (call && !closing && leaveOffer.current) leaveOffer.current = null; }, [call?.id, closing]);
+  const offer = leaveOffer.current;
+  const prompt = offer ? (
+    <div className="call-leave-prompt" data-component="CallLayer">
+      <button type="button" className="call-leave-message" data-kind={offer.kind} onClick={() => void leaveMessageFromPrompt(signup)}>
+        <span>{offer.kind === "video" ? t("calls.recordVideoMessage") : t("calls.leaveVoiceMessage")}</span>
+      </button>
+      <button type="button" className="call-leave-dismiss" aria-label={t("common.close")} onClick={() => { leaveOffer.current = null; }}>×</button>
+    </div>
+  ) : null;
+  if (!call || closing) return prompt;
   if (calls.minimized) return <CallPill />;
   if (call.group) {
     const chat = demo.conversations.find((c) => c.id === call.chatId);

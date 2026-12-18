@@ -87,7 +87,8 @@ final class CallsUITests: SocialHubUITestCase {
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "no keyboard over the call")
             #endif
             app.buttons["call-end"].tap()
-            waitFor(app.staticTexts["Call ended"])
+            // The call screen closes at once (owner, 16 Dec 2026).
+            XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 1.5))
             // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
             let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
             waitFor(header, timeout: 6)
@@ -105,7 +106,7 @@ final class CallsUITests: SocialHubUITestCase {
         waitFor(sheet)
         snapshot(app, "call-incoming-light")
         app.buttons["call-decline"].tap()
-        waitFor(app.staticTexts["Declined"])
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 1.5))
         app.terminate()
 
         let again = launch(section: "chats", extra: ["-SHIncomingCall", "christopher"])

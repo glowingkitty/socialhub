@@ -26,7 +26,8 @@ struct CallLayer: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         Group {
-            if let calls = model.calls, let call = calls.current {
+            // An ended call has no screen: it closes at once and the teardown runs behind it.
+            if let calls = model.calls, let call = calls.current, call.phase != .ended || call.ended?.isNetwork == true {
                 if calls.minimized {
                     CallPillView()
                 } else if call.group != nil {
@@ -40,6 +41,7 @@ struct CallLayer: View {
         // demo also ring for incoming calls (iPhone and iPad ring through CallKit).
         .onChange(of: model.calls?.current) { old, new in
             CallTonePlayer.shared.update(from: old, to: new, systemRings: Self.systemRings(model.calls))
+            if let new, new.phase == .ended, new.ended?.isNetwork != true { model.callEnded(new) }
         }
     }
 
@@ -585,6 +587,42 @@ struct LeaveMessageButton: View {
         .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         .accessibilityIdentifier("call-leave-message")
         .accessibilityValue(kind.rawValue)
+    }
+}
+
+/// The compact prompt in the chat after an unanswered or cancelled outgoing call (the call screen
+/// is already gone): one pill to open the chat's recorder, ✕ to dismiss. Web `.call-leave-prompt`.
+struct LeaveMessagePrompt: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let chatId: String
+    var body: some View {
+        if let offer = model.leaveOffer, offer.chatId == chatId {
+            HStack(spacing: 8) {
+                Button { model.leaveMessage(chatId: chatId, kind: offer.kind) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: offer.kind == .video ? "video.fill" : "mic.fill").font(.system(size: 15, weight: .semibold))
+                        Text(offer.kind == .video ? L10n.Calls.recordVideoMessage : L10n.Calls.leaveVoiceMessage)
+                            .font(.lexend(14, .semibold))
+                    }
+                    .foregroundStyle(theme.inverse)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(Capsule().fill(theme.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("call-leave-message")
+                Button { model.leaveOffer = nil } label: {
+                    Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.muted)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.Common.close)
+                .accessibilityIdentifier("call-leave-message-dismiss")
+            }
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.opacity)
+        }
     }
 }
 

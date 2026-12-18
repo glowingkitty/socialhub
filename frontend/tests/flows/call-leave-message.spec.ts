@@ -48,12 +48,12 @@ test('a declined call offers the voice message at once', async ({ page }) => {
   await openChat(page, 'Lena', 'decline');
   await page.getByRole('button', { name: 'Call Lena' }).click();
   const screen = page.getByRole('dialog', { name: 'Call with Lena' });
-  await expect(screen.getByRole('status')).toHaveText('Declined', { timeout: 10_000 });
-  await expect(voiceButton(page)).toBeVisible();
-  // It stays until you choose (other ended calls clear themselves after 1.5 seconds).
+  // The call screen closes at once; the prompt stays in the chat until you choose.
+  await expect(voiceButton(page)).toBeVisible({ timeout: 10_000 });
+  await expect(screen).toHaveCount(0);
   await page.waitForTimeout(3500);
   await expect(voiceButton(page)).toBeVisible();
-  await expect(screen.getByRole('button', { name: 'Close' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close' })).toBeVisible();
   await voiceButton(page).click();
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Cancel recording' }).click();
@@ -119,4 +119,17 @@ test('a group call someone joined never offers it', async ({ page }) => {
   await page.getByRole('button', { name: 'Call Friday Makers' }).click();
   await page.waitForTimeout(6000);
   await expect(voiceButton(page)).toHaveCount(0);
+});
+
+test('cancel after ringing: the screen closes at once, the chat prompts, the recorder opens', async ({ page }) => {
+  await openChat(page, 'Lena', 'never');
+  await page.getByRole('button', { name: 'Call Lena' }).click();
+  const screen = page.getByRole('dialog', { name: 'Call with Lena' });
+  await expect(voiceButton(page)).toBeVisible({ timeout: 10_000 });
+  await screen.getByRole('button', { name: 'End call' }).click();
+  await expect(screen).toHaveCount(0, { timeout: 1000 });
+  await expect(voiceButton(page)).toBeVisible();
+  await voiceButton(page).click();
+  await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Cancel recording' }).click();
 });

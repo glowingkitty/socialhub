@@ -26,6 +26,8 @@ final class CallTonePlayer: @unchecked Sendable {
     /// Real calls on iPhone and iPad: CallKit owns the session (false: the demo, the Mac).
     private var callSession = false
     private var sessionActive = false
+    /// The voice recorder owns the audio session: no tone may start (see `suspend`).
+    private var suspended = false
 
     private lazy var engine: AVAudioEngine = {
         let engine = AVAudioEngine()
@@ -48,6 +50,22 @@ final class CallTonePlayer: @unchecked Sendable {
     func useCallSession(_ on: Bool) { queue.async { self.callSession = on } }
 
     /// CallKit activated or released the call's audio session.
+    /// Crash 17 Dec 2026 (TestFlight 202612161848, "Leave voice message" after an unanswered call):
+    /// the recorder switched the audio session while the end tone was starting, the engine
+    /// stopped between `prepare()` and `node.play()`, and `AVAudioPlayerNode.play` raised an
+    /// Objective-C exception that Swift cannot catch (abort in `CallTonePlayer.apply`). The
+    /// recorder now suspends the tones first (waiting for the tone queue), so no tone starts or
+    /// restarts while it owns the session, and `apply` checks the engine right before playing.
+    func suspend(_ on: Bool) {
+        queue.sync {
+            self.suspended = on
+            if on {
+                self.wanted = nil
+                self.halt()
+            }
+        }
+    }
+
     func sessionActivated() {
         queue.async {
             self.sessionActive = true
@@ -65,6 +83,7 @@ final class CallTonePlayer: @unchecked Sendable {
     func update(from old: CallView?, to new: CallView?, systemRings: Bool) {
         guard let cue = CallTone.cue(from: old, to: new, systemRings: systemRings) else { return }
         queue.async {
+            guard !self.suspended else { return }
             self.wanted = cue
             self.apply(cue)
         }
@@ -82,6 +101,7 @@ final class CallTonePlayer: @unchecked Sendable {
     }
 
     private func apply(_ cue: CallToneCue, retries: Int = 8) {
+        guard !suspended else { return }
         playbackID += 1
         let playbackID = self.playbackID
         if engine.isRunning { node.stop() }
@@ -119,6 +139,16 @@ final class CallTonePlayer: @unchecked Sendable {
                 self.wanted = nil
                 self.halt()
             }
+        }
+        // The session can change under the engine at any moment (the recorder, an interruption):
+        // playing a node of a stopped engine raises an exception, so never do.
+        guard engine.isRunning, node.engine === engine else {
+            guard retries > 0 else { return }
+            queue.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+                guard let self, self.playbackID == playbackID, self.wanted == cue else { return }
+                self.apply(cue, retries: retries - 1)
+            }
+            return
         }
         node.play()
     }

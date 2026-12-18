@@ -171,6 +171,29 @@ enum AudioSessionGate {
     /// gate's queue: none of it may block the main thread.
     static func startRecorder(url: URL, settings: [String: Any]) async throws -> RecorderHandle {
         nonisolated(unsafe) let settings = settings
+        #if os(iOS)
+        // A call that has just ended (or was cancelled) tears CallKit and WebRTC down in the
+        // background; the recorder takes the audio session only after that, never in the middle
+        // of it (leave a voice message right after an unanswered call). It waits at most 4 s.
+        CallTonePlayer.shared.suspend(true)
+        var waited = 0
+        while waited < 40, (try? await run { callActive || callPending }) == true {
+            try await Task.sleep(for: .milliseconds(100))
+            waited += 1
+        }
+        #endif
+        do {
+            return try await startRecorderNow(url: url, settings: settings)
+        } catch {
+            #if os(iOS)
+            CallTonePlayer.shared.suspend(false)
+            #endif
+            throw error
+        }
+    }
+
+    private static func startRecorderNow(url: URL, settings: [String: Any]) async throws -> RecorderHandle {
+        nonisolated(unsafe) let settings = settings
         return try await run {
             guard recorderInUse == nil else { throw VoiceRecorder.RecorderError.failed }
             #if os(iOS)
@@ -221,6 +244,9 @@ enum AudioSessionGate {
                 handle.recorder = nil
                 recorderInUse = nil
                 releaseOnQueue()
+                #if os(iOS)
+                CallTonePlayer.shared.suspend(false)
+                #endif
             }
         }
     }

@@ -46,7 +46,8 @@ export function leaveMessageOffer(call: CallView, now: number): LeaveMessageKind
   }
   // Answered once: a normal call that ended.
   if (call.startedAt) return null;
-  if (call.phase === "ended") return call.ended && UNREACHED.has(call.ended) ? kind : null;
+  // Cancelled after it rang for a while (the button was on screen): the compact chat prompt.
+  if (call.phase === "ended") return call.ended && (UNREACHED.has(call.ended) || (call.ended === "cancelled" && waited)) ? kind : null;
   if (call.phase === "calling" || call.phase === "ringing") return waited ? kind : null;
   return null;
 }
@@ -62,6 +63,35 @@ export function takeVideoMessage(chatId: string) {
   if (!pending || pending.chatId !== chatId) return null;
   videoMessage.pending = null;
   return pending;
+}
+
+/**
+ * The compact prompt in the chat after an unanswered or cancelled outgoing call. The call screen
+ * is gone at once (owner, 16 Dec 2026); `CallLayer` sets this when the call ends.
+ */
+export const leaveOffer = observable({ current: null as { chatId: string; kind: LeaveMessageKind; title: string } | null });
+
+/** The call ended: close its screen now and leave the prompt in the chat when it applies. */
+export function callEnded(call: CallView) {
+  const kind = leaveMessageOffer(call, Date.now());
+  dismissCall();
+  if (kind && call.chatId) {
+    leaveOffer.current = { chatId: call.chatId, kind, title: call.title };
+    dialled.delete(call.id);
+    joined.delete(call.id);
+    openPanel({ kind: "chat", id: call.chatId });
+  }
+}
+
+/** The prompt's button: open the chat's recorder (or the camera for a video message). */
+export async function leaveMessageFromPrompt(signup?: () => void) {
+  const offer = leaveOffer.current;
+  leaveOffer.current = null;
+  if (!offer) return;
+  openPanel({ kind: "chat", id: offer.chatId });
+  if (signup) { signup(); return; }
+  if (offer.kind === "voice") await startRecording(offer.chatId, offer.title, null);
+  else videoMessage.pending = { chatId: offer.chatId, stream: null };
 }
 
 /** The button: end the call attempt and record the message in the chat. */

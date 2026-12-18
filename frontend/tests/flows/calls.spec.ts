@@ -99,8 +99,8 @@ test('voice call from the header: code, mute, minimise to the header control and
   expect(await page.evaluate(() => !!document.activeElement?.closest('input, textarea, [contenteditable]'))).toBe(false);
 
   await screen(page).getByRole('button', { name: 'End call' }).click();
-  await expect(screen(page).getByRole('status')).toHaveText('Call ended');
-  await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
+  // The screen closes at once (owner, 16 Dec 2026).
+  await expect(screen(page)).toHaveCount(0, { timeout: 1000 });
   await openLena(page);
   // One call card (Marco, 13 Dec 2026): kind, start time and length; no separate "started" line.
   await expect(log(page).getByText('Voice call started')).toHaveCount(0);
@@ -224,7 +224,7 @@ test('incoming call: the sheet, decline leaves a line; accept connects', async (
   await expect(sheet.getByRole('button', { name: 'Accept call from Lena' })).toBeFocused();
   await expect(page.locator('html.call-open')).toHaveCount(1);
   await sheet.getByRole('button', { name: 'Decline call from Lena' }).click();
-  await expect(screen(page).getByRole('status')).toHaveText('Declined');
+  await expect(screen(page)).toHaveCount(0, { timeout: 1000 });
   await openLena(page);
   await expect(callLines(page).last()).toContainText('Declined voice call');
   await expect(callLines(page).last()).not.toHaveClass(/missed/);
