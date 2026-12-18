@@ -186,5 +186,9 @@
   "spanMonth": "einem Monat",
   "spanMonths": "{count, plural, one {# Monat} other {# Monaten}}",
   "spanOverYear": "über einem Jahr",
-  "catchUpInviteFailed": "Der Einladungslink konnte nicht erstellt werden. Versuch es noch einmal."
+  "catchUpInviteFailed": "Der Einladungslink konnte nicht erstellt werden. Versuch es noch einmal.",
+  "birthdayRemindersTitle": "Geburtstagserinnerungen",
+  "birthdayRemindersNote": "Eine Benachrichtigung am Morgen eines Geburtstags, berechnet auf deinem Gerät.",
+  "birthdayToday": "{name} hat heute Geburtstag 🎂",
+  "birthdayMessage": "Nachricht"
 }

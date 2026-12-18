@@ -102,6 +102,13 @@ pub fn form_edit(current: &Value, form: &Value) -> Result<Edit> {
             edit.fields.insert("relationship".into(), json!(r));
         }
     }
+    // A birthday entered by hand (`{"m","d","y"?}`, or null to remove it).
+    if let Some(b) = form.get("birthday") {
+        crate::birthday::validate_day(b)?;
+        if *b != current["birthday"] {
+            edit.fields.insert("birthday".into(), b.clone());
+        }
+    }
     if form.get("home_cities").is_some() {
         let want = stored_cities(&form["home_cities"]);
         if want != stored_cities(&current["home_cities"]) {

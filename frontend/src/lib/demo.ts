@@ -489,6 +489,8 @@ export interface ContactDraft {
   phone: string;
   email?: string;
   notes?: string;
+  /** Birthday entered by hand (docs/specs/birthdays.md), private to you. */
+  birthday?: import("./birthdays").BirthdayDay | null;
   closeFriend?: boolean;
   importSource?: "signal" | "telegram" | "screenshot" | "addressBook";
   homeCities: string[];
@@ -513,6 +515,7 @@ export function draftFromContact(contact: SavedContact): ContactDraft {
     phone: contact.phone,
     email: contact.email,
     notes: contact.notes,
+    birthday: contact.birthday ?? null,
     homeCities: [...(contact.homeCities ?? [])],
     meetingPlace: contact.meetingPlace ? { ...contact.meetingPlace } : null,
     homeAddress: contact.homeAddress ? { ...contact.homeAddress } : null,
@@ -553,6 +556,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
     if (existing.photoId && existing.photoId !== fields.photoId) void deletePhoto(existing.photoId);
     Object.assign(existing, fields);
     if (draft.notes !== undefined) existing.notes = wellFormed(draft.notes);
+    if (draft.birthday !== undefined) { if (draft.birthday) existing.birthday = draft.birthday; else delete existing.birthday; }
     if (draft.email !== undefined) existing.email = wellFormed(draft.email.trim());
     delete existing.context;
     delete existing.location;
@@ -565,6 +569,7 @@ export function saveContact(draft: ContactDraft & { photoId?: string }, id?: str
     id: crypto.randomUUID(),
     email: wellFormed(draft.email?.trim() ?? ""),
     notes: wellFormed(draft.notes ?? ""),
+    ...(draft.birthday ? { birthday: draft.birthday } : {}),
     ...(draft.importSource ? { importSource: draft.importSource } : {}),
     addedAt: now,
     ...fields,

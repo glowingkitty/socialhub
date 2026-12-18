@@ -166,6 +166,18 @@ extension L10n {
         public static var backToPeople: String { L10n.string("addContact.backToPeople", "Back to people") }
         /// Back to scanner
         public static var backToScanner: String { L10n.string("addContact.backToScanner", "Back to scanner") }
+        /// Birthday day
+        public static var birthdayDay: String { L10n.string("addContact.birthdayDay", "Birthday day") }
+        /// Day
+        public static var birthdayDayOption: String { L10n.string("addContact.birthdayDayOption", "Day") }
+        /// Birthday
+        public static var birthdayLabel: String { L10n.string("addContact.birthdayLabel", "Birthday") }
+        /// Birthday month
+        public static var birthdayMonth: String { L10n.string("addContact.birthdayMonth", "Birthday month") }
+        /// Birthday year (optional)
+        public static var birthdayYear: String { L10n.string("addContact.birthdayYear", "Birthday year (optional)") }
+        /// Year
+        public static var birthdayYearOption: String { L10n.string("addContact.birthdayYearOption", "Year") }
         /// This browser couldn't save the contact. Try again.
         public static var browserSaveFailed: String { L10n.string("addContact.browserSaveFailed", "This browser couldn't save the contact. Try again.") }
         /// With a calling code, numbers without + or 00 are treated as national.
@@ -6607,6 +6619,14 @@ extension L10n {
         public static func bannerSpoken(kind: String, title: String) -> String { L10n.format("notifications.bannerSpoken", "%1$@: %2$@", [L10n.Arg.string(kind), L10n.Arg.string(title)]) }
         /// {kind}: {title}. {body}
         public static func bannerSpokenBody(kind: String, title: String, body: String) -> String { L10n.format("notifications.bannerSpokenBody", "%1$@: %2$@. %3$@", [L10n.Arg.string(kind), L10n.Arg.string(title), L10n.Arg.string(body)]) }
+        /// Message
+        public static var birthdayMessage: String { L10n.string("notifications.birthdayMessage", "Message") }
+        /// A notification in the morning on a birthday, computed on your device.
+        public static var birthdayRemindersNote: String { L10n.string("notifications.birthdayRemindersNote", "A notification in the morning on a birthday, computed on your device.") }
+        /// Birthday reminders
+        public static var birthdayRemindersTitle: String { L10n.string("notifications.birthdayRemindersTitle", "Birthday reminders") }
+        /// It’s {name}’s birthday today 🎂
+        public static func birthdayToday(name: String) -> String { L10n.format("notifications.birthdayToday", "It’s %1$@’s birthday today 🎂", [L10n.Arg.string(name)]) }
         /// Answer
         public static var callAnswer: String { L10n.string("notifications.callAnswer", "Answer") }
         /// End-to-end encrypted video call. Open SocialHub to answer.
@@ -8966,6 +8986,38 @@ extension L10n {
         public static var backgroundTitlePrivate: String { L10n.string("profile.backgroundTitlePrivate", "Private background") }
         /// Public background
         public static var backgroundTitlePublic: String { L10n.string("profile.backgroundTitlePublic", "Public background") }
+        /// Close friends
+        public static var birthdayAudienceClose: String { L10n.string("profile.birthdayAudienceClose", "Close friends") }
+        /// People I’ve met
+        public static var birthdayAudienceMet: String { L10n.string("profile.birthdayAudienceMet", "People I’ve met") }
+        /// Nobody
+        public static var birthdayAudienceNobody: String { L10n.string("profile.birthdayAudienceNobody", "Nobody") }
+        /// Birthday day
+        public static var birthdayDay: String { L10n.string("profile.birthdayDay", "Birthday day") }
+        /// Day
+        public static var birthdayDayOption: String { L10n.string("profile.birthdayDayOption", "Day") }
+        /// Birthday
+        public static var birthdayHeading: String { L10n.string("profile.birthdayHeading", "Birthday") }
+        /// That date doesn’t exist.
+        public static var birthdayInvalid: String { L10n.string("profile.birthdayInvalid", "That date doesn’t exist.") }
+        /// Birthday month
+        public static var birthdayMonth: String { L10n.string("profile.birthdayMonth", "Birthday month") }
+        /// Month
+        public static var birthdayMonthOption: String { L10n.string("profile.birthdayMonthOption", "Month") }
+        /// Birthdays need an account.
+        public static var birthdayNeedsAccount: String { L10n.string("profile.birthdayNeedsAccount", "Birthdays need an account.") }
+        /// End-to-end encrypted. Only the people you choose get it; the year stays hidden unless you show it.
+        public static var birthdayNote: String { L10n.string("profile.birthdayNote", "End-to-end encrypted. Only the people you choose get it; the year stays hidden unless you show it.") }
+        /// Remove
+        public static var birthdayRemove: String { L10n.string("profile.birthdayRemove", "Remove") }
+        /// Couldn’t save.
+        public static var birthdaySaveFailed: String { L10n.string("profile.birthdaySaveFailed", "Couldn’t save.") }
+        /// Show my age / year
+        public static var birthdayShowYear: String { L10n.string("profile.birthdayShowYear", "Show my age / year") }
+        /// Who can see it
+        public static var birthdayWho: String { L10n.string("profile.birthdayWho", "Who can see it") }
+        /// Birthday year
+        public static var birthdayYear: String { L10n.string("profile.birthdayYear", "Birthday year") }
         /// Block
         public static var block: String { L10n.string("profile.block", "Block") }
         /// {name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.

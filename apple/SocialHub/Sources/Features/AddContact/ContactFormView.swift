@@ -192,6 +192,19 @@ struct ContactFormView: View {
                 .textContentType(.telephoneNumber)
                 #endif
                 .accessibilityIdentifier("contact-phone")
+            // A birthday for this contact (private to you; the phone's contact card fills it on import).
+            HStack {
+                Text(L10n.AddContact.birthdayLabel).font(.lexend(15)).foregroundStyle(theme.muted)
+                Spacer(minLength: 8)
+                BirthdayFields(value: draft.birthday, onChange: { draft.birthday = $0 })
+                if draft.birthday != nil {
+                    Button(L10n.Profile.birthdayRemove) { draft.birthday = nil }
+                        .font(.lexend(14)).foregroundStyle(theme.accent)
+                }
+            }
+            .fieldBox()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("contact-birthday")
             Text(L10n.AddContact.formNoteDevice)
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.muted)

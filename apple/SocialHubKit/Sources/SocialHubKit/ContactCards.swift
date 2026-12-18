@@ -14,6 +14,8 @@ public struct ContactDraft: Hashable, Sendable {
     /// nil keeps the saved email (web `ContactDraft.email?`); private messengers set it.
     public var email: String?
     public var notes: String?
+    /// A birthday for this contact (private to you); nil removes it.
+    public var birthday: BirthdayDay?
     public var importSource: String?
     public var homeCities: [String] = []
     public var meetingPlace: MeetingPlace?
@@ -34,6 +36,7 @@ public struct ContactDraft: Hashable, Sendable {
         phone = contact.phone
         email = contact.email
         notes = contact.notes
+        birthday = contact.birthday
         importSource = contact.importSource
         homeCities = contact.homeCities ?? []
         meetingPlace = contact.meetingPlace

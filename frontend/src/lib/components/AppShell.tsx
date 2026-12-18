@@ -86,6 +86,7 @@ import CatchUpSettings from "./CatchUpSettings";
 import NotificationTypeSettings from "./NotificationTypeSettings";
 import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
 import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
+import { BirthdayReminderSetting } from "./OwnBirthday";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
@@ -875,6 +876,7 @@ export default function AppShell({
                 }}
               />
               <CatchUpSettings />
+              <BirthdayReminderSetting />
               <NotificationTypeSettings
                 switches={notificationSwitches.value}
                 mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}

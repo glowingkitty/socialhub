@@ -13,7 +13,8 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 pub const VERSION: u64 = 2;
-pub const FIELDS: [&str; 10] = [
+pub const FIELDS: [&str; 11] = [
+    "birthday",
     "name",
     "phone",
     "email",
@@ -325,6 +326,7 @@ pub fn validate_field(name: &str, v: &Value) -> Result<()> {
             &["street", "housenumber", "postcode", "city", "country"],
         ),
         "met" => place(v, "met", "name", &["address", "city", "country", "date"]),
+        "birthday" => crate::birthday::validate_day(v),
         _ => bail!("unknown_contact_field"),
     }
 }
@@ -614,6 +616,7 @@ pub fn view(id: &str, doc: &ContactDoc) -> Value {
         "phone": doc.field("phone"),
         "email": doc.field("email"),
         "notes": doc.field("notes"),
+        "birthday": doc.field("birthday"),
         "relationship": doc.field("relationship").as_str().unwrap_or("met"),
         "photo": if photo.is_null() { Value::Null } else { json!({"object_id":photo["object_id"],"size":photo["size"],"mime":photo["mime"]}) },
         "accounts": accounts,

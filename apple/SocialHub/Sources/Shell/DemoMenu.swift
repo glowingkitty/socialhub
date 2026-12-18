@@ -306,6 +306,7 @@ struct DemoMenu: View {
         case .notifications:
             ReminderSettingsView()
             CatchUpSettingsView()
+            BirthdayReminderSettingView()
             EmailNotificationSettingsView()
         case .connected:
             // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).

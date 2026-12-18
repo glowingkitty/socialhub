@@ -1,6 +1,7 @@
 import MeetingDateInput from "./MeetingDateInput";
 import ContactImageCrop from "./ContactImageCrop";
 import { ImageFileInput, UploadIcon } from "./ImageUpload";
+import BirthdayInput from "./BirthdayInput";
 import { useGuestAccount } from "#lib/backend/guest";
 import { REAL_BACKEND } from "#lib/backend";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -325,6 +326,7 @@ export default function ContactForm(props: Props) {
                 </label>
               </>
             ) : null}
+            <BirthdayInput value={draft.birthday} onChange={(birthday) => onChange((current) => ({ ...current, birthday }))} />
             {props.onScanSocialHub && !draft.accounts.some(({ kind }) => kind === "socialhub-peer") ? (
               <button type="button" className="button outline" onClick={props.onScanSocialHub}>{t("addContact.scanSocialHubQr")}</button>
             ) : null}

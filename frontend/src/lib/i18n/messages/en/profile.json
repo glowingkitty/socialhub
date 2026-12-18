@@ -381,5 +381,21 @@
   "updatePhoto": "Update photo",
   "photoCheckAttested": "On-device check attested",
   "photoCheckUnverified": "On-device check unverified",
-  "backgroundNotePrivate": "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it."
+  "backgroundNotePrivate": "Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.",
+  "birthdayHeading": "Birthday",
+  "birthdayMonth": "Birthday month",
+  "birthdayMonthOption": "Month",
+  "birthdayDay": "Birthday day",
+  "birthdayDayOption": "Day",
+  "birthdayRemove": "Remove",
+  "birthdayShowYear": "Show my age / year",
+  "birthdayYear": "Birthday year",
+  "birthdayWho": "Who can see it",
+  "birthdayAudienceNobody": "Nobody",
+  "birthdayAudienceClose": "Close friends",
+  "birthdayAudienceMet": "People I’ve met",
+  "birthdayNote": "End-to-end encrypted. Only the people you choose get it; the year stays hidden unless you show it.",
+  "birthdayInvalid": "That date doesn’t exist.",
+  "birthdaySaveFailed": "Couldn’t save.",
+  "birthdayNeedsAccount": "Birthdays need an account."
 }

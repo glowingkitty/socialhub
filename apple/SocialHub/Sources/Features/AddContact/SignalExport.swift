@@ -27,8 +27,11 @@ struct ImportedContact: Decodable, Sendable, Identifiable {
     let lastContact: UInt64?
     let emails: [String]
     let photo: Data?
+    /// From the phone contact card (read on this device only); a hand-entered birthday is never overwritten.
+    var birthday: BirthdayDay?
 
-    init(id: String, name: String, phones: [String], emails: [String], photo: Data?) {
+    init(id: String, name: String, phones: [String], emails: [String], photo: Data?, birthday: BirthdayDay? = nil) {
+        self.birthday = birthday
         self.id = id
         self.name = name
         self.phones = phones

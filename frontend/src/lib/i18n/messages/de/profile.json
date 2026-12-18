@@ -381,5 +381,21 @@
   "updatePhoto": "Foto aktualisieren",
   "photoCheckAttested": "Prüfung auf dem Gerät nachgewiesen",
   "photoCheckUnverified": "Prüfung auf dem Gerät ohne Nachweis",
-  "backgroundNotePrivate": "Wird beim Hochladen einmal geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen."
+  "backgroundNotePrivate": "Wird beim Hochladen einmal geprüft und dann Ende-zu-Ende-verschlüsselt. Nur Leute, die du getroffen hast, können es sehen.",
+  "birthdayHeading": "Geburtstag",
+  "birthdayMonth": "Geburtsmonat",
+  "birthdayMonthOption": "Monat",
+  "birthdayDay": "Geburtstag (Tag)",
+  "birthdayDayOption": "Tag",
+  "birthdayRemove": "Entfernen",
+  "birthdayShowYear": "Mein Alter / Jahr zeigen",
+  "birthdayYear": "Geburtsjahr",
+  "birthdayWho": "Wer es sehen kann",
+  "birthdayAudienceNobody": "Niemand",
+  "birthdayAudienceClose": "Enge Freunde",
+  "birthdayAudienceMet": "Menschen, die ich getroffen habe",
+  "birthdayNote": "Ende-zu-Ende-verschlüsselt. Nur die Menschen, die du auswählst, bekommen es; das Jahr bleibt verborgen, solange du es nicht zeigst.",
+  "birthdayInvalid": "Dieses Datum gibt es nicht.",
+  "birthdaySaveFailed": "Konnte nicht gespeichert werden.",
+  "birthdayNeedsAccount": "Für Geburtstage brauchst du ein Konto."
 }

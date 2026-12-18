@@ -12,6 +12,7 @@ pub mod account_security;
 pub mod anonymous;
 pub mod audience;
 pub mod avatar;
+pub mod birthday;
 pub mod calls;
 pub mod chat_backup;
 pub mod chat_clear;

@@ -134,6 +134,11 @@ final class CatchUpScheduler {
         // Only one device books.
         let claim = CatchUp.claim(state, device: device, now: now)
         if claim.changed { state = claim.state; changed = true }
+        // Birthday reminders (BirthdayScheduler.swift) share the lease: a shown one counts toward the
+        // two a week, and the person's nudge on that day steps aside (`occasions`).
+        let birthdays = await BirthdayScheduler.shared.run(model: model, isBooker: claim.isBooker,
+                                                           permitted: ChatReminders.shared.permission == .granted, now: now)
+        for item in birthdays.shown { state.noteNudged(item.key, at: item.date, now: now); changed = true }
         if changed { persist(); pushSettings() }
         let center = UNUserNotificationCenter.current()
         guard claim.isBooker, state.enabled, ChatReminders.shared.permission == .granted else {
@@ -142,7 +147,8 @@ final class CatchUpScheduler {
             return
         }
         let input = CatchUp.Input(conversations: model.state.conversations, people: model.allPeople, contacts: model.state.contacts,
-                                  state: state, now: now, calendar: .current, meId: model.state.me.id)
+                                  state: state, now: now, calendar: .current, meId: model.state.me.id,
+                                  occasions: birthdays.occasions)
         let plan = CatchUp.plan(input)
         let change = CatchUp.reconcile(booked: queue.booked, plan: plan)
         if !change.cancel.isEmpty { center.removePendingNotificationRequests(withIdentifiers: change.cancel) }

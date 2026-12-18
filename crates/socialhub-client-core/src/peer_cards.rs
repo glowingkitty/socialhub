@@ -138,6 +138,7 @@ struct OpenedCard {
     meeting_place_at: Option<u64>,
     /// The sender's home address, when they let this account see it (`crate::home_address`).
     home: Option<Value>,
+    birthday: Value,
 }
 
 /// The card plaintext without the connection-only extras: the username when the person has one
@@ -450,6 +451,10 @@ impl<T: Transport> Client<T> {
             if history.as_array().is_some_and(|h| !h.is_empty()) {
                 plain["history"] = history;
             }
+            // The birthday, only when this person is in the chosen audience.
+            if let Some(birthday) = self.birthday_for_peer(peer_id) {
+                plain["birthday"] = birthday;
+            }
         }
         let grant = self.wrap_for(
             &peer,
@@ -527,6 +532,8 @@ impl<T: Transport> Client<T> {
             // Cards about to go out are sealed from a fresh home address record and
             // close-friends list (another device may have changed them); otherwise they are
             // checked once a minute. Without a fresh copy, no card goes out this round.
+            // A birthday or audience changed on another device reaches the cards too.
+            let _ = self.refresh_own_birthday();
             let version = self.state["profile"]["version"].as_u64();
             let due = peers
                 .iter()
@@ -561,6 +568,7 @@ impl<T: Transport> Client<T> {
                 meeting_place,
                 meeting_place_at,
                 home,
+                birthday,
             }) = self.open_peer_card(&me, &from, &card["packet"])
             {
                 self.peer_card_profile_key(&from, &profile_key);
@@ -595,6 +603,7 @@ impl<T: Transport> Client<T> {
                     Some(n) => private_names.insert(from.clone(), json!(n)),
                     None => private_names.remove(&from),
                 };
+                self.store_peer_birthday(&from, &birthday);
                 self.state["peer_images"][&from] = image;
                 self.state["peer_backgrounds"][&from] = background;
                 self.state["peer_history"][&from] = history;
@@ -757,6 +766,7 @@ impl<T: Transport> Client<T> {
             background,
             history: crate::profile_pictures::card_history_of(&plain["history"]),
             profile_key: plain["profile_key"].clone(),
+            birthday: plain["birthday"].clone(),
             meeting_place: if crate::contact_model::validate_field("met", &plain["meeting_place"])
                 .is_ok()
             {

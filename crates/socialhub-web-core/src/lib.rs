@@ -572,6 +572,7 @@ impl<T: Transport + Clone> Session<T> {
                 synced["private_names"] = self.client.peer_private_names();
                 synced["home_addresses"] = self.client.peer_home_addresses();
                 synced["meeting_places"] = self.client.peer_meeting_places();
+                synced["birthdays"] = self.client.peer_birthdays();
                 synced["private_image_versions"] = self.client.peer_private_image_versions();
                 synced
             }
@@ -2044,6 +2045,16 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.set_chat_reminder(id, args["at"].as_str(), removal))?
             }
             // Private account settings, end-to-end encrypted (e.g. hide posts with AI media).
+            // Birthdays (docs/specs/birthdays.md): the own settings and the ones received in cards.
+            "birthday" => {
+                let mut own = self.authed(|c| c.refresh_own_birthday())?;
+                own["peers"] = self.client.peer_birthdays();
+                own
+            }
+            "birthday_set" => {
+                let change = args["change"].clone();
+                self.authed(|c| c.set_own_birthday(&change))?
+            }
             "preferences" => self.authed(|c| c.preferences())?,
             "preference_set" => {
                 let key = arg(args, "key")?.to_owned();

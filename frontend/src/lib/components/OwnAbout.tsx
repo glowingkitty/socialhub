@@ -22,6 +22,7 @@ import type { CorePlace, PublicProfileFields } from "#lib/backend/types";
 import AboutField, { GlobeIcon, LockIcon } from "./AboutField";
 import OwnSharedProfile from "./OwnSharedProfile";
 import OwnStory from "./OwnStory";
+import OwnBirthday from "./OwnBirthday";
 import InterestsEditor from "./InterestsEditor";
 import InterestChips from "./InterestChips";
 import { ownMatchKeys, visibleInterests } from "#lib/interests";
@@ -163,6 +164,7 @@ export default function OwnAbout({ account, nameEditor }: Props) {
       </section>
 
       {everyone || (REAL_BACKEND && !(account && backend().homeAddress)) ? null : <HomeAddressSection />}
+      {everyone || (REAL_BACKEND && !account) ? null : <OwnBirthday />}
 
       <div className="own-about-group sc-profilepage panel stack" data-component="OwnAbout">
         {editingInterests ? (

@@ -2466,6 +2466,10 @@ const realBackend: Backend = {
     retry: (post_id, channels) => core<CrosspostResult>("crosspost_retry", { post_id, channels }),
     resume: () => core<{ sent: string[] }>("crosspost_resume"),
   },
+  birthdays: {
+    get: () => core<import("../birthdays").OwnBirthday>("birthday"),
+    set: (change) => core<import("../birthdays").OwnBirthday>("birthday_set", { change }),
+  },
   preferences: {
     async get() {
       if (session.phase !== "signed_in") return null;

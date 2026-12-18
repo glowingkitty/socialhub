@@ -59,6 +59,7 @@ public enum LiveContactMap {
         ]
         if let email = draft.email { form["email"] = .string(email.trimmingCharacters(in: .whitespaces)) }
         if let notes = draft.notes { form["notes"] = .string(notes.trimmingCharacters(in: .whitespaces)) }
+        form["birthday"] = draft.birthday?.json ?? .null
         if let existing, let close = existing.closeFriend, existing.notMet != true {
             form["relationship"] = .string(close ? "close_friend" : "met")
         }
@@ -112,7 +113,8 @@ public enum LiveContactMap {
                             updatedAt: c["updated_at"].string, photoId: photoId(c),
                             homeCities: (c["home_cities"].array ?? []).compactMap { $0["name"].text }, meetingPlace: met,
                             homeAddress: home, homeCityPoints: points.isEmpty ? nil : points,
-                            closeFriend: c["relationship"].string == "close_friend", backgroundId: backgroundId(c))
+                            closeFriend: c["relationship"].string == "close_friend", backgroundId: backgroundId(c),
+                            birthday: BirthdayDay(c["birthday"]))
         saved.notMet = c["relationship"].string == "contact"
         saved.imported = c["imported"].bool
         return saved

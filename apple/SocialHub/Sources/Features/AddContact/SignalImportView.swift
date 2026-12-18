@@ -348,6 +348,7 @@ struct SignalImportView: View {
             }
             let links = source == .addressBook ? plan.extraLinks : plan.links
             draft.accounts += accounts(links)
+            if draft.birthday == nil, let birthday = contact.birthday { draft.birthday = birthday }
             if draft.phone.isEmpty, let phone = contact.phones.first { draft.phone = phone }
             if draft.email?.isEmpty != false, let email = contact.emails.first { draft.email = email }
             let photo = draft.photoId == nil ? contact.photo.flatMap(ContactPhotoImaging.prepared) : nil

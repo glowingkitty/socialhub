@@ -188,6 +188,7 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Birthdays (18 Dec 2026, docs/specs/birthdays.md): `BirthdaysTests` (rules, horizon, 29 Feb → 28 Feb, reminder ids, lease, catch-up occasions), `OwnBirthdayUITests` (About me Birthday group, reminders switch; screenshots `own-birthday`, `birthday-reminders-setting`). Differences from the web: local notifications and the Contacts-card birthday read are native-only; web has no reminder. Not built yet: the optional “Birthday today” hint in People and Chats.
 - Join and Leave, reminders and saved-space pins (16 Dec 2026): `JoinedTests` (ordering, pinning,
   reminder plan, known names), updated `EventsUITests`, `EventsProjectsUITests` and
   `DemoFillerUITests`. Allowed differences from the web: the system calendar editor (web downloads

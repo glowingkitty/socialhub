@@ -126,6 +126,7 @@ impl<T: Transport> Client<T> {
         self.save_close_friends(&members)?;
         // A home address for close friends only: every connection gets a new card.
         self.home_card_changed()?;
+        self.birthday_audience_changed();
         self.rotate(&["close"], history)?;
         self.share_audiences_with(false)
     }

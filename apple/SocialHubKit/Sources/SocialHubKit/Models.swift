@@ -933,10 +933,13 @@ public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
     /// Centres of home cities picked from suggestions, keyed by "City, Country" (People map).
     public var homeCityPoints: [String: GeoPoint]?
     public var closeFriend: Bool?
+    /// A birthday entered by hand or read from the phone contact card; private to the owner.
+    public var birthday: BirthdayDay?
     public init(id: String, name: String, email: String = "", phone: String = "", notes: String = "",
                 accounts: [LinkedAccount]? = nil, addedAt: String? = nil, updatedAt: String? = nil,
                 photoId: String? = nil, homeCities: [String]? = nil, meetingPlace: MeetingPlace? = nil,
-                homeAddress: HomeAddress? = nil, homeCityPoints: [String: GeoPoint]? = nil, closeFriend: Bool? = nil, backgroundId: String? = nil) {
+                homeAddress: HomeAddress? = nil, homeCityPoints: [String: GeoPoint]? = nil, closeFriend: Bool? = nil, backgroundId: String? = nil, birthday: BirthdayDay? = nil) {
+        self.birthday = birthday
         self.id = id; self.name = name; self.email = email; self.phone = phone; self.notes = notes
         self.accounts = accounts; self.addedAt = addedAt; self.updatedAt = updatedAt; self.photoId = photoId
         self.homeCities = homeCities; self.meetingPlace = meetingPlace; self.homeAddress = homeAddress

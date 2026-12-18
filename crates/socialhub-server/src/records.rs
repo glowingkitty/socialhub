@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 14] = [
+const PURPOSES: [&str; 15] = [
     "contact",
     "contact_invite",
     "private_profile",
@@ -34,6 +34,8 @@ const PURPOSES: [&str; 14] = [
     // Private account settings synced across devices (e.g. hiding posts with AI media):
     // one encrypted record the server cannot read.
     "preferences",
+    // The own birthday, its audience and the reminder switch (docs/specs/birthdays.md).
+    "birthday",
     // Voice message transcripts the receiver made on their own device (docs/specs/chat-files.md):
     // one record per voice message, readable only by this account.
     "transcript",

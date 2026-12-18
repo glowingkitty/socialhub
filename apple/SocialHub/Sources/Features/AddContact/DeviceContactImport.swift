@@ -1,5 +1,6 @@
 // Device-only source for SignalImportView.swift. Web counterpart: SignalImport.tsx source workflow.
 import Contacts
+import SocialHubKit
 import Foundation
 
 enum DeviceContactImport {
@@ -36,6 +37,7 @@ enum DeviceContactImport {
             CNContactPhoneNumbersKey as CNKeyDescriptor,
             CNContactEmailAddressesKey as CNKeyDescriptor,
             CNContactThumbnailImageDataKey as CNKeyDescriptor,
+            CNContactBirthdayKey as CNKeyDescriptor,
         ]
         let request = CNContactFetchRequest(keysToFetch: keys)
         request.sortOrder = .userDefault
@@ -49,9 +51,20 @@ enum DeviceContactImport {
                 .first { !$0.isEmpty }
             guard let name else { return }
             contacts.append(ImportedContact(id: contact.identifier, name: name, phones: phones,
-                                            emails: emails, photo: contact.thumbnailImageData))
+                                            emails: emails, photo: contact.thumbnailImageData,
+                                            birthday: birthday(of: contact)))
         }
         try Task.checkCancellation()
         return ContactImportResult(contacts: contacts, counts: .init(contacts: contacts.count))
+    }
+
+    /// Day and month from the contact card (the year only when the card has a real one; Contacts
+    /// leaves it out for "no year"). Read locally, never uploaded on its own.
+    static func birthday(of contact: CNContact) -> BirthdayDay? {
+        guard let parts = contact.birthday, let m = parts.month, let d = parts.day else { return nil }
+        let year = parts.year.flatMap { $0 >= 1900 ? $0 : nil }
+        let day = BirthdayDay(m: m, d: d, y: year)
+        if Birthdays.valid(day) { return day }
+        return Birthdays.valid(BirthdayDay(m: m, d: d)) ? BirthdayDay(m: m, d: d) : nil
     }
 }

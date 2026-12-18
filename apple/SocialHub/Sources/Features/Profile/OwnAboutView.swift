@@ -45,6 +45,8 @@ struct OwnAboutView: View {
             // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
             OwnStoryView(store: store, audience: audience)
             nameGroup(me)
+            // Birthday (OwnBirthdayView.swift): end-to-end encrypted, only the chosen audience gets it.
+            if audience == .met, !model.guest.isLive || account { OwnBirthdayView() }
             // Accounts keep it in its own encrypted record; guests have none (web OwnAbout).
             if !model.guest.isLive || (account && model.guest.live?.isSignedIn == true) { OwnHomeAddressView() }
             interestsGroup(me)

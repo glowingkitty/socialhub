@@ -168,3 +168,6 @@
 .own-about-group[data-about-name][data-component="OwnAbout"] {
   background: var(--accent-soft, var(--surface-strong));
 }
+.own-birthday-row { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; }
+.own-birthday label { display: grid; gap: 0.25rem; }
+.own-birthday .own-birthday-check { display: flex; gap: 0.5rem; align-items: center; }

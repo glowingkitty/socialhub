@@ -245,6 +245,8 @@ public final class LiveSession {
     /// incoming ones (the "Wants to message you" cards) and the ones you sent. Accounts only.
     public internal(set) var messageIncoming: [MessageRequest] = []
     public internal(set) var messageOutgoing: [MessageRequest] = []
+    /// Core id → birthday that connection shared with you (their peer card; only the audience they chose).
+    public internal(set) var peerBirthdays: [String: BirthdayDay] = [:]
     /// Core id → username received end-to-end from that person.
     public private(set) var names: [String: String] = [:]
     /// Peer core id → core ids of shared connections, matched on this device from the peer
@@ -952,6 +954,10 @@ public final class LiveSession {
             refreshPeerImagesLater()
         }
         applyMutuals(result["mutuals"].object)
+        if let shared = result["birthdays"].object {
+            let next = shared.compactMapValues { BirthdayDay($0) }
+            if next != peerBirthdays { peerBirthdays = next; onChange?() }
+        }
         if let places = result["meeting_places"].object {
             var changed = false
             for index in people.indices {

@@ -136,6 +136,7 @@ final class AlertPushes: NSObject {
                 UNNotificationAction(identifier: MessageNotificationActions.thumbsUp, title: "👍", options: [.authenticationRequired]), // i18n-ignore: thumbs-up emoji
             ], intentIdentifiers: [], options: []),
             CatchUp.category,
+            BirthdayScheduler.notificationCategory,
         ])
     }
 
@@ -400,7 +401,15 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let event = info[EventReminders.eventKey] as? String
         // Catch-up nudges (docs/specs/catch-up-nudges.md): the tap is "Message", plus two buttons.
         let nudge = info["catchup"] != nil ? (key: info["key"] as? String, chat: info["chat"] as? String, contact: info["contact"] as? String) : nil
+        // Birthday reminders (docs/specs/birthdays.md): the tap is "Message".
+        let birthday = info["birthday"] != nil ? (person: info["person"] as? String, contact: info["contact"] as? String) : nil
         NotificationResponseCompletion.run({
+            if let birthday {
+                if action != UNNotificationDismissActionIdentifier {
+                    BirthdayScheduler.shared.open(person: birthday.person, contact: birthday.contact, model: AlertPushes.shared.model)
+                }
+                return
+            }
             if let nudge {
                 if let key = nudge.key, action != UNNotificationDismissActionIdentifier {
                     CatchUpScheduler.shared.handle(action: action, key: key, chat: nudge.chat, contact: nudge.contact)

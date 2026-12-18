@@ -348,5 +348,11 @@
   "contactsBookUpdate": "Vorhandener Kontakt · Angaben ergänzen",
   "contactsBookReadAgain": "Kontakte erneut lesen",
   "contactsBookReadFailed": "Die Kontakte konnten nicht gelesen werden.",
-  "contactsBookSummary": "{created, number} neu · {updated, number} aktualisiert"
+  "contactsBookSummary": "{created, number} neu · {updated, number} aktualisiert",
+  "birthdayLabel": "Geburtstag",
+  "birthdayMonth": "Geburtsmonat",
+  "birthdayDay": "Geburtstag (Tag)",
+  "birthdayDayOption": "Tag",
+  "birthdayYear": "Geburtsjahr (optional)",
+  "birthdayYearOption": "Jahr"
 }

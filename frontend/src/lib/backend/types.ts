@@ -98,6 +98,7 @@ export interface CoreContact {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  birthday?: import("../birthdays").BirthdayDay | null;
   relationship: "met" | "close_friend" | "contact";
   photo: { object_id: string; size: number; mime: string } | null;
   accounts: CoreAccount[];
@@ -115,6 +116,7 @@ export interface CoreContactForm {
   phone: string;
   email?: string;
   notes?: string;
+  birthday?: import("../birthdays").BirthdayDay | null;
   relationship?: "met" | "close_friend";
   home_cities: CorePlace[];
   home_address: CorePlace | null;
@@ -737,6 +739,11 @@ export interface Backend {
   preferences?: {
     get(): Promise<Record<string, unknown> | null>;
     set(key: string, value: unknown): Promise<void>;
+  };
+  /** Own birthday settings, end-to-end encrypted and shared by audience (accounts, docs/specs/birthdays.md). */
+  birthdays?: {
+    get(): Promise<import("../birthdays").OwnBirthday>;
+    set(change: Partial<import("../birthdays").OwnBirthday>): Promise<import("../birthdays").OwnBirthday>;
   };
   reminders?: RemindersBackend;
   /** Cross-posting public posts through the account's Buffer (accounts on the real backend). */

@@ -1239,6 +1239,11 @@ STATES.push(
   // Settings → Reply reminders (ChatRemindersUITests `reply-reminders-settings`).
   { id: "reply-reminders-settings", hash: "chats", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("notifications")],
     measure: [".reminder-settings", ".reminder-settings select", ".reminder-settings .note"] },
+  // Birthdays (docs/specs/birthdays.md; native OwnBirthdayUITests `own-birthday`, `birthday-reminders-setting`).
+  { id: "own-birthday", hash: "people", fresh: true, click: [openOwnProfile.click, profileTab("About me")],
+    steps: [{ scroll: ".own-birthday" }], measure: [".own-birthday", ".own-birthday h2", ".own-birthday select", ".own-birthday .note"] },
+  { id: "birthday-reminders-setting", hash: "chats", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("notifications")],
+    measure: [".own-birthday", ".own-birthday-check", ".own-birthday .note"] },
   // Settings (28 Nov 2026): the groups with icons, and the Legal page (native SettingsMenuUITests).
   { id: "privacy-menu", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings],
     measure: [".settings-groups", ".settings-row", ".settings-row .settings-icon"] },
