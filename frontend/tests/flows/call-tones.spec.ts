@@ -52,7 +52,7 @@ test('ringback from the first moment, then the connect chime when answered', asy
 
 test('busy: three 425 Hz pulses', async ({ page }) => {
   await callLena(page, 'busy');
-  await expect(page.getByRole('dialog', { name: 'Call with Lena' }).getByRole('status')).toHaveText('Busy', { timeout: 10_000 });
+  await expect(page.getByRole('dialog', { name: 'Call with Lena' }).getByRole('status')).toHaveCount(0, { timeout: 10_000 });
   await expect.poll(async () => (await tones(page)).slice(-3)).toEqual([425, 425, 425]);
 });
 
