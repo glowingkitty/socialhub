@@ -37223,6 +37223,23 @@
         }
       }
     },
+    "events.spaceInApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You choose the space in SocialHub next."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Space wählst du als Nächstes in SocialHub."
+          }
+        }
+      }
+    },
     "events.spaceLink": {
       "extractionState": "manual",
       "localizations": {

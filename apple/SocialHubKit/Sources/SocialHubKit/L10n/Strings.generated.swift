@@ -4220,6 +4220,8 @@ extension L10n {
         public static var spaceChange: String { L10n.string("events.spaceChange", "Change") }
         /// Chosen space
         public static var spaceChosen: String { L10n.string("events.spaceChosen", "Chosen space") }
+        /// You choose the space in SocialHub next.
+        public static var spaceInApp: String { L10n.string("events.spaceInApp", "You choose the space in SocialHub next.") }
         /// space link
         public static var spaceLink: String { L10n.string("events.spaceLink", "space link") }
         /// Find the address on the map first: a space needs a real address.

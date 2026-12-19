@@ -2126,6 +2126,7 @@ export interface MessageParams {
   "events.spaceAdd": undefined;
   "events.spaceChange": undefined;
   "events.spaceChosen": undefined;
+  "events.spaceInApp": undefined;
   "events.spaceLink": undefined;
   "events.spaceNeedsMapPoint": undefined;
   "events.spaceRequiredHint": undefined;
