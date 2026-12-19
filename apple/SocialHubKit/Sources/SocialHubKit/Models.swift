@@ -344,6 +344,26 @@ public struct SpacePhoto: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// A Bool that decodes as false when its key is missing (a field added after data was stored).
+/// Synthesized `Decodable` otherwise requires the key even when the property has a default,
+/// and a missing key failed the whole fixture decode, which crashed the app at launch.
+@propertyWrapper
+public struct DecodedFalseIfMissing: Codable, Hashable, Sendable {
+    public var wrappedValue: Bool
+    public init(wrappedValue: Bool) { self.wrappedValue = wrappedValue }
+    public init(from decoder: Decoder) throws { wrappedValue = try decoder.singleValueContainer().decode(Bool.self) }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(wrappedValue)
+    }
+}
+
+extension KeyedDecodingContainer {
+    public func decode(_ type: DecodedFalseIfMissing.Type, forKey key: Key) throws -> DecodedFalseIfMissing {
+        DecodedFalseIfMissing(wrappedValue: try decodeIfPresent(Bool.self, forKey: key) ?? false)
+    }
+}
+
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var host: String?
     public var hostId: String?
@@ -359,7 +379,8 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var attendees: [String]
     public var going: Bool
     /// Interested: private, shared only with the chosen audience (EventMarks.swift).
-    public var interested = false
+    /// Older stores, the demo fixtures and live payloads have no `interested` key: it reads as false.
+    @DecodedFalseIfMissing public var interested = false
     public var address: String
     /// Curated interest ids (Interests.swift).
     public var interests: [String]? = nil
