@@ -389,5 +389,8 @@ export async function addEventSpace(page: Page, composer: ReturnType<Page['locat
   await sheet.getByRole('button', { name: 'Find on the map' }).click();
   await sheet.locator('.space-place-results button').first().click();
   await sheet.getByRole('button', { name: 'Add space', exact: true }).click();
-  await expect(composer.getByRole('group', { name: 'Chosen space' })).toContainText(name);
+  const chosen = composer.getByRole('group', { name: 'Chosen space' });
+  await chosen.or(sheet.getByRole('alert')).first().waitFor({ timeout: 15_000 });
+  if (await sheet.getByRole('alert').isVisible()) throw new Error(`space was not created: ${await sheet.getByRole('alert').innerText()}`);
+  await expect(chosen).toContainText(name);
 }
