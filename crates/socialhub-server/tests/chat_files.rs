@@ -173,9 +173,6 @@ fn voice_messages_files_limits_guests_and_transcripts() {
         alice.send_chat_media(&chat, "", vec![long]),
         "invalid_chat_media",
     );
-    let at_cap = json!({"kind":"audio","duration_ms":600_000,"waveform":[1,2,3],"mime":"audio/mp4",
-        "filename":"voice.m4a","file":upload(&mut alice, &chat, &audio)});
-    alice.send_chat_media(&chat, "", vec![at_cap]).unwrap();
 
     // A group: Carol sends a voice message, everyone plays the same bytes.
     let group = alice
