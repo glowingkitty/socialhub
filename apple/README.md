@@ -5344,3 +5344,25 @@ differences: the change notification is a local notification (web: banner only, 
 Watch shows the starred sessions (web has no Watch). Open: the web states for the new screenshots (above)
 and the `conference` catalog keys (above).
 
+
+### Contact profile and Edit contact rework (19 Dec 2026, owner feedback after TestFlight)
+
+About me of a saved contact: the "Don't suggest this person again" row is gone; "Stop catch-up reminders for
+<name>" lives in the "…" menus (connection menu; the imported contact's "…" next to the messenger row).
+The messenger row is ONE horizontally scrolling row (`PrivateMessengersView` / `MessengerCirclesView`
+`tiles: true`): the added ways (brown tiles, long press: jiggle, ×, drag to reorder, hint, Done; the row does not
+scroll while editing), then the supported ones not added yet as greyed dotted tiles with a "+"; tapping one opens
+the inline editor below (left-aligned field, keyboard per type, Save, Cancel; WhatsApp/Signal/Telegram prefill
+the contact's phone). No Add tile, no type chips, no Edit tile (the pencil at the bottom edits). Invite: icon-only
+person-plus button left of Message (`ProfileInviteAction`, `AppModel.inviteContact`, kit
+`ContactInvite.inviteURL`): WhatsApp, SMS and email open with the text filled in, other messengers copy it and
+toast "Invite copied – paste it in the chat"; Message (and the tiles, and Spotlight/Siri) only opens the chat.
+Empty tab states carry a tab icon and an "Invite <name>" button; About rows use the shared `SectionHeader`.
+Edit contact (`ContactFormView`): the profile's background in the header circle, labelled photo buttons under the
+portrait, sections Name / Ways to reach (same tiles, phone and email included) / Where you met / Home / Birthday /
+Notes, Save pinned as a bottom inset.
+Written but unrun: `ProfileTests.testInviteFillsTextWhereTheMessengerAllows`; the UI tests adapted in
+`ConnectFlowUITests`, `WideningCirclesUITests`, `ContactProfileUITests`, `ContactInviteUITests`, `AddContactUITests`.
+Differences from web: the row scrolls horizontally in edit mode only via drag of tiles (web scrolls natively);
+no Telegram prefill (its user links take no text); screenshots for the new states still have to be named in
+`frontend/scripts/apple-reference.mjs`.

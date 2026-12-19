@@ -246,7 +246,7 @@ public enum ContactInvite {
     /// Encrypted first.
     public static let priority: [ContactPlatform] = [.signal, .whatsapp, .telegram, .instagram]
 
-    public enum Kind: String, Sendable { case whatsapp, telegram, sms, signal, instagram, link }
+    public enum Kind: String, Sendable { case whatsapp, telegram, sms, signal, instagram, link, email }
 
     public struct MessageTarget: Hashable, Sendable {
         public var kind: Kind
@@ -294,9 +294,26 @@ public enum ContactInvite {
                 }
             } else if key == "phone", !digits(phone).isEmpty {
                 return MessageTarget(kind: .sms, href: "sms:\(phone)", label: "SMS") // i18n-ignore: href and the SMS name
+            } else if key == "email" {
+                let address = contact.email.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !address.isEmpty { return MessageTarget(kind: .email, href: "mailto:\(address)", label: L10n.AddContact.fieldEmail) }
             }
         }
         return nil
+    }
+
+    /// Invite: the chat link with the invite text filled in where the messenger's deep link takes
+    /// prefilled text (WhatsApp, SMS, email); otherwise the plain chat link and `prefilled == false`
+    /// (the caller copies the text and tells the person to paste it).
+    public static func inviteURL(for target: MessageTarget, text: String) -> (href: String, prefilled: Bool) {
+        let allowed = CharacterSet.urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+?#"))
+        let encoded = text.addingPercentEncoding(withAllowedCharacters: allowed) ?? text
+        switch target.kind {
+        case .whatsapp: return (target.href + (target.href.contains("?") ? "&" : "?") + "text=" + encoded, true)
+        case .sms: return (target.href + (target.href.contains("?") ? "&" : "?") + "body=" + encoded, true)
+        case .email: return (target.href + (target.href.contains("?") ? "&" : "?") + "subject=&body=" + encoded, true)
+        default: return (target.href, false)
+        }
     }
 
     public static func canCopyInvite(for contact: SavedContact) -> Bool {

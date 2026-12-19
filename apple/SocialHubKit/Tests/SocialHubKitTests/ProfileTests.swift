@@ -125,4 +125,31 @@ final class ProfileTests: XCTestCase {
         let moved = PrivateMessengers.withOrder(ContactDraft(contact: contact), PrivateMessengers.entries(contact).reversed())
         XCTAssertEqual(moved.messengerOrder?.first, "phone")
     }
+
+    /// Invite fills the text in where the deep link can, otherwise it is copied (web invite.spec.ts).
+    func testInviteFillsTextWhereTheMessengerAllows() throws {
+        let whatsapp = try XCTUnwrap(ContactLinks.parse("https://wa.me/4915123456789")).linkedAccount(id: "w", addedAt: "2026-11-21T00:00:00Z", via: "typed")
+        var contact = SavedContact(id: "c", name: "Robin", phone: "+49 151 2345678", accounts: [whatsapp])
+        contact.email = "robin@example.org"
+        let text = "Hi! Join me: https://socialhub.example/invite/x?a=1&b=2"
+        let target = try XCTUnwrap(ContactInvite.messageTarget(contact))
+        let url = ContactInvite.inviteURL(for: target, text: text)
+        XCTAssertTrue(url.prefilled)
+        XCTAssertTrue(url.href.hasPrefix("https://wa.me/4915123456789?text=Hi!%20Join%20me:"))
+        XCTAssertTrue(url.href.contains("%26b%3D2"))
+        contact.messengerOrder = ["phone"]
+        let sms = ContactInvite.inviteURL(for: try XCTUnwrap(ContactInvite.messageTarget(contact)), text: text)
+        XCTAssertTrue(sms.prefilled)
+        XCTAssertTrue(sms.href.hasPrefix("sms:+491512345678"))
+        XCTAssertTrue(sms.href.contains("body="))
+        contact.messengerOrder = ["email"]
+        let email = try XCTUnwrap(ContactInvite.messageTarget(contact))
+        XCTAssertEqual(email.kind, .email)
+        XCTAssertTrue(ContactInvite.inviteURL(for: email, text: text).href.hasPrefix("mailto:robin@example.org?subject=&body="))
+        contact.accounts = [try XCTUnwrap(ContactLinks.parse("https://signal.me/#eu/opaque-example")).linkedAccount(id: "s", addedAt: "2026-11-21T00:00:00Z", via: "typed")]
+        contact.messengerOrder = ["signal"]
+        let signal = ContactInvite.inviteURL(for: try XCTUnwrap(ContactInvite.messageTarget(contact)), text: text)
+        XCTAssertFalse(signal.prefilled)
+        XCTAssertFalse(signal.href.contains("text="))
+    }
 }

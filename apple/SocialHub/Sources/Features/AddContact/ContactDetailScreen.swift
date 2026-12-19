@@ -123,6 +123,12 @@ struct ContactDetailScreen: View {
         let messenger = ContactInvite.messageTarget(contact)
         let hint = messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger
         return HStack(alignment: .center, spacing: 10) {
+            if model.canInviteContact(contact) {
+                ProfileInviteAction(label: L10n.People.invite, hint: L10n.People.a11yInviteName(name: first)) {
+                    Haptics.tap()
+                    Task { await model.inviteContact(contact) }
+                }
+            }
             ProfilePrimaryAction(accessibility: "Message") {
                 Haptics.tap()
                 model.contactMessage(contact.id, reduced: reduced)
@@ -148,7 +154,7 @@ struct ContactDetailScreen: View {
                 .frame(width: max(0, min(width - 30, 400)))
                 .frame(maxWidth: .infinity)
         } else {
-            ContactInviteState(firstName: ProfileInfo.firstName(ContactBook.displayName(contact)), tab: tab)
+            ContactInviteState(contact: contact, firstName: ProfileInfo.firstName(ContactBook.displayName(contact)), tab: tab)
         }
     }
 
@@ -184,7 +190,7 @@ struct ContactDetailScreen: View {
                 AccessibilityNotification.Announcement(note).post()
             }, remove: {
                 menuOpen = false
-            })
+            }, catchUp: (key: CatchUp.contactKey(contact.id), name: first))
             .alignmentGuide(.leading) { menu in -(min(trigger.maxX, size.width - 8) - menu.width) }
             .alignmentGuide(.top) { _ in -(trigger.maxY + 6) }
             .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))

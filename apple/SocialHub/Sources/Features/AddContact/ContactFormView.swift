@@ -34,26 +34,24 @@ struct ContactFormView: View {
     let onOpenContact: (String) -> Void
 
     @State private var error = ""
-    @State private var openPlatform: String?
     @State private var choosingPhoto = false
     @FocusState private var nameFocused: Bool
 
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            ZStack(alignment: .bottom) {
-                ScrollView {
-                    // The scroll view runs under the status bar; the web layout starts below it.
-                    content(width: width, top: proxy.safeAreaInsets.top)
-                        .frame(minHeight: proxy.size.height, alignment: .top)
-                }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                .ignoresSafeArea(.container, edges: .top)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("contact-form")
-                saveArea
+            ScrollView {
+                // The scroll view runs under the status bar; the web layout starts below it.
+                content(width: width, top: proxy.safeAreaInsets.top)
+                    .frame(minHeight: proxy.size.height, alignment: .top)
             }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .ignoresSafeArea(.container, edges: .top)
+            // Save is pinned below the scrolling content (never over a field), above the home indicator.
+            .safeAreaInset(edge: .bottom, spacing: 0) { saveArea }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("contact-form")
         }
         // Transparent while it fades in over the scanner (web `.form-layer form`).
         .background(theme.page.opacity(revealing ? 0 : 1).ignoresSafeArea())
@@ -71,6 +69,10 @@ struct ContactFormView: View {
         })
     }
 
+    private var editingContact: SavedContact? {
+        editingId.flatMap { id in model.state.contacts.first { $0.id == id } }
+    }
+
     private var testCrop: Bool {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.contains("-SHUITest") && arguments.contains("-SHTestContactCrop")
@@ -81,19 +83,30 @@ struct ContactFormView: View {
     private func content(width: CGFloat, top: CGFloat) -> some View {
         let fieldWidth = min(width - 62, 400)
         return ZStack(alignment: .top) {
-            Circle()
-                .fill(theme.accentSoft)
-                .frame(width: 587, height: 587)
-                .offset(y: RevealFlow.headerCircleTop)
-                .frame(width: width, height: 163, alignment: .top)
-                .opacity(hidesHeaderCircle ? 0 : 1)
-                .accessibilityHidden(true)
+            ZStack {
+                Circle().fill(theme.accentSoft)
+                if let saved = editingContact {
+                    // The same background the profile shows (the contact's own, else the generated one).
+                    ProfileBackgroundSurface(display: ProfileBackgrounds.display(id: ContactBook.person(saved).id, background: nil,
+                                                                                contactPhotoId: saved.backgroundId),
+                                             isHeader: true)
+                        .frame(width: 587, height: 587)
+                        .clipShape(Circle())
+                        .accessibilityIdentifier("contact-form-background")
+                }
+            }
+            .frame(width: 587, height: 587)
+            .offset(y: RevealFlow.headerCircleTop)
+            .frame(width: width, height: 163, alignment: .top)
+            .opacity(hidesHeaderCircle ? 0 : 1)
+            .accessibilityHidden(true)
             VStack(spacing: 0) {
                 photoPicker.padding(.top, 93)
+                photoActions.padding(.top, 12)
                 fields
                     .frame(width: max(0, fieldWidth))
                     .padding(.top, 31)
-                    .padding(.bottom, 16 + 62)
+                    .padding(.bottom, 24)
             }
             .frame(width: width)
         }
@@ -130,21 +143,38 @@ struct ContactFormView: View {
             .buttonStyle(.pressableFlat)
             .accessibilityLabel(L10n.AddContact.photoInput)
             .accessibilityIdentifier("contact-photo")
+        }
+    }
+
+    /// Change / add and remove: two labelled icon buttons under the portrait, never over it.
+    private var photoActions: some View {
+        let hasPhoto = pendingPhoto != nil || draft.photoId != nil
+        return HStack(spacing: 10) {
+            Button { choosingPhoto = true } label: {
+                HStack(spacing: 6) {
+                    ActionGlyph(path: ActionGlyph.camera, color: theme.accent, size: 18)
+                    Text(hasPhoto ? L10n.AddContact.photoChange : L10n.AddContact.photoAdd).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
+                }
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .background(Capsule().fill(theme.accentSoft))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("contact-photo-change")
             if hasPhoto {
-                ProfileEditBadge().padding(8)
                 Button {
                     pendingPhoto = nil
                     draft.photoId = nil
                 } label: {
-                    Text("×")
-                        .font(.lexend(19.2))
-                        .foregroundStyle(theme.ink)
-                        .frame(width: 35.2, height: 35.2)
-                        .background(Circle().fill(theme.page))
+                    HStack(spacing: 6) {
+                        ActionGlyph(path: ActionGlyph.trash, color: Color.hex(0xc0392b), size: 18)
+                        Text(L10n.AddContact.removePhoto).font(.lexend(14, .semibold)).foregroundStyle(Color.hex(0xc0392b))
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .background(Capsule().fill(Color.hex(0xc0392b).opacity(0.14)))
                 }
                 .buttonStyle(.pressable)
-                    .offset(x: -12.8, y: 1.6)
                 .accessibilityLabel(L10n.AddContact.removePhoto)
+                .accessibilityIdentifier("contact-photo-remove")
             }
         }
     }
@@ -170,41 +200,67 @@ struct ContactFormView: View {
 
     private var duplicate: SavedContact? { model.duplicateContact(for: draft, editing: editingId) }
 
+    private func section<Content: View>(_ glyph: String, _ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(glyph: glyph, title: title)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 14)
+    }
+
     private var fields: some View {
         VStack(spacing: 8) {
             if let duplicate { notice(duplicate) }
-            platforms
-            if let openPlatform { platformDetails(openPlatform) }
-            nameField
-            PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate, gatherings: gatherings,
-                        previousPlaces: model.state.contacts.compactMap(\.meetingPlace),
-                        onChoose: changePlace)
-            if let place = draft.meetingPlace {
-                MeetingDateField(value: Binding(get: { draft.meetingPlace?.date },
-                                                set: { draft.meetingPlace?.date = $0 }))
-                    .id(place.name)
+            section(ActionGlyph.person, L10n.AddContact.formName) { nameField }
+            // The same big tiles as the profile: the added ways, then the greyed ones with a "+",
+            // the inline editor below; phone and email are tiles here too.
+            section(ActionGlyph.chat, L10n.AddContact.formWays) {
+                MessengerCirclesView(entries: PrivateMessengers.entries(draft), locks: false,
+                                     addLabel: L10n.AddContact.a11yAddWayThem,
+                                     onSave: { await saveWay($0) },
+                                     onRemove: { entry in draft = PrivateMessengers.without(draft, entry.id) },
+                                     opensLinks: false,
+                                     tiles: true,
+                                     onReorder: { draft = PrivateMessengers.withOrder(draft, $0) },
+                                     phoneHint: draft.phone,
+                                     editOnTap: true)
             }
-            HomeAddressField(value: draft.homeAddress, onChange: changeAddress, near: homeCityPoint)
-            TextField(L10n.AddContact.phone, text: $draft.phone, prompt: fieldPrompt(L10n.AddContact.phone, theme))
-                .fieldBox()
-                #if os(iOS)
-                .keyboardType(.phonePad)
-                .textContentType(.telephoneNumber)
-                #endif
-                .accessibilityIdentifier("contact-phone")
-            // A birthday for this contact (private to you; the phone's contact card fills it on import).
-            HStack {
-                Text(L10n.AddContact.birthdayLabel).font(.lexend(15)).foregroundStyle(theme.muted)
-                Spacer(minLength: 8)
-                BirthdayFields(value: draft.birthday, onChange: { draft.birthday = $0 })
-                if draft.birthday != nil {
-                    Button(L10n.Profile.birthdayRemove) { draft.birthday = nil }
-                        .font(.lexend(14)).foregroundStyle(theme.accent)
+            section(ActionGlyph.pin, L10n.AddContact.formMet) {
+                PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate, gatherings: gatherings,
+                            previousPlaces: model.state.contacts.compactMap(\.meetingPlace),
+                            onChoose: changePlace)
+                if let place = draft.meetingPlace {
+                    MeetingDateField(value: Binding(get: { draft.meetingPlace?.date },
+                                                    set: { draft.meetingPlace?.date = $0 }))
+                        .id(place.name)
                 }
             }
-            .fieldBox()
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("contact-birthday")
+            section(ActionGlyph.home, L10n.AddContact.formHome) {
+                HomeAddressField(value: draft.homeAddress, onChange: changeAddress, near: homeCityPoint)
+            }
+            // A birthday for this contact (private to you; the phone's contact card fills it on import).
+            section(ActionGlyph.cake, L10n.AddContact.formBirthday) {
+                HStack {
+                    Text(L10n.AddContact.birthdayLabel).font(.lexend(15)).foregroundStyle(theme.muted)
+                    Spacer(minLength: 8)
+                    BirthdayFields(value: draft.birthday, onChange: { draft.birthday = $0 })
+                    if draft.birthday != nil {
+                        Button(L10n.Profile.birthdayRemove) { draft.birthday = nil }
+                            .font(.lexend(14)).foregroundStyle(theme.accent)
+                    }
+                }
+                .fieldBox()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("contact-birthday")
+            }
+            section(ActionGlyph.notes, L10n.AddContact.formNotes) {
+                TextField(L10n.People.notes, text: Binding(get: { draft.notes ?? "" }, set: { draft.notes = $0 }),
+                          prompt: fieldPrompt(L10n.People.notes, theme), axis: .vertical)
+                    .lineLimit(3...8)
+                    .fieldBox()
+                    .accessibilityIdentifier("contact-notes")
+            }
             Text(L10n.AddContact.formNoteDevice)
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.muted)
@@ -212,6 +268,16 @@ struct ContactFormView: View {
                 .lineSpacing(3)
                 .padding(.vertical, 6.4)
                 .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Add or change one way to reach them in the draft (phone and email included).
+    private func saveWay(_ current: MessengerEditing) async -> String? {
+        switch PrivateMessengers.with(draft, current.field, current.value, replacing: current.replacing) {
+        case .error(let message): return message
+        case .draft(let next):
+            draft = next
+            return nil
         }
     }
 
@@ -249,94 +315,6 @@ struct ContactFormView: View {
         .accessibilityElement(children: .contain)
     }
 
-    // MARK: Platforms
-
-    private var otherAccounts: [LinkedAccount] {
-        let form = Set(TypedPlatform.formOrder.map(\.platform))
-        // The profile link and the SocialHub peer link are bookkeeping, not accounts to show (web parity).
-        return draft.accounts.filter { !form.contains($0.platform) && $0.kind != "socialhub-profile" && $0.kind != "socialhub-peer" }
-    }
-
-    private var platforms: some View {
-        ChipFlow(spacing: 12, lineSpacing: 12, centered: true) {
-            ForEach(TypedPlatform.formOrder, id: \.self) { platform in platformButton(platform) }
-            ForEach(otherAccounts) { account in
-                linkedButton(id: account.id, platform: account.platform,
-                             label: L10n.AddContact.a11yLinked(platform: account.platform.displayName, accounts: ContactLinks.displayText(account.label)))
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 46)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.AddContact.linkedAccounts)
-    }
-
-    @ViewBuilder
-    private func platformButton(_ platform: TypedPlatform) -> some View {
-        let linked = draft.accounts.filter { $0.platform == platform.platform }
-        let name = platform.platform.displayName
-        if linked.isEmpty {
-            Button { onAddPlatform(platform) } label: {
-                ZStack(alignment: .bottomTrailing) {
-                    PlatformIconView(platform.platform).opacity(0.3)
-                    Text("+")
-                        .font(.lexendFixed(13.6, .bold))
-                        .foregroundStyle(theme.inverse)
-                        .frame(width: 18.4, height: 18.4)
-                        .background(Circle().fill(theme.accent))
-                        .offset(x: 4, y: 2.4)
-                }
-                .frame(width: 46, height: 46)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(L10n.AddContact.a11yAddPlatform(platform: name))
-            .accessibilityIdentifier("add-platform-\(platform.rawValue)")
-        } else {
-            linkedButton(id: platform.rawValue, platform: platform.platform,
-                         label: L10n.AddContact.a11yLinked(platform: name, accounts: linked.map { ContactLinks.displayText($0.label) }.joined(separator: ", ")))
-        }
-    }
-
-    private func linkedButton(id: String, platform: ContactPlatform, label: String) -> some View {
-        let open = openPlatform == id
-        return Button {
-            withAnimation(Motion.small) { openPlatform = open ? nil : id }
-        } label: {
-            PlatformIconView(platform)
-                .overlay(Circle().strokeBorder(theme.accent, lineWidth: 2).padding(-5).opacity(open ? 1 : 0))
-        }
-        .buttonStyle(.pressableFlat)
-        .accessibilityLabel(label)
-        .accessibilityValue(open ? L10n.AddContact.a11yExpanded : L10n.AddContact.a11yCollapsed)
-        .accessibilityIdentifier("linked-\(id)")
-    }
-
-    private func platformDetails(_ id: String) -> some View {
-        let accounts = draft.accounts.filter { $0.platform.rawValue == id || $0.id == id }
-        return VStack(spacing: 6.4) {
-            ForEach(accounts) { account in
-                HStack(spacing: 9.6) {
-                    VStack(alignment: .leading, spacing: 1.6) {
-                        (Text(account.platform.displayName).font(.lexend(13.6, .bold)) + Text(verbatim: " " + ContactLinks.displayText(account.label)).font(.lexend(13.6)))
-                            .foregroundStyle(theme.ink)
-                        if let note = account.note {
-                            Text(ContactLinks.displayText(note)).font(.lexend(11.5)).foregroundStyle(theme.muted)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    TextLink(title: L10n.Common.remove) {
-                        draft.accounts.removeAll { $0.id == account.id }
-                        openPlatform = nil
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 11.2).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(theme.surfaceSoft))
-        .padding(.bottom, 4.8)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.AddContact.linkedAccountDetails)
-    }
-
     // MARK: Save
 
     private var saveArea: some View {
@@ -356,8 +334,6 @@ struct ContactFormView: View {
                     .accessibilityIdentifier("form-error")
             }
             ZStack(alignment: .bottom) {
-                LinearGradient(colors: [theme.page.opacity(0), theme.page], startPoint: .top, endPoint: .bottom)
-                    .allowsHitTesting(false)
                 Button(action: submit) {
                     Text(submitLabel ?? L10n.Common.save)
                         .font(.lexend(16, .bold))
@@ -368,12 +344,14 @@ struct ContactFormView: View {
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
                 }
                 .buttonStyle(.pressable)
-                    .padding(.bottom, 11)
                 .accessibilityLabel(submitLabel ?? L10n.AddContact.saveContact)
                 .accessibilityIdentifier("contact-save")
             }
-            .frame(height: 62)
+            .padding(.vertical, 10)
         }
+        .frame(maxWidth: .infinity)
+        .background(theme.page.opacity(revealing ? 0 : 1)
+            .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) })
     }
 
     private func submit() {

@@ -41,20 +41,6 @@ struct PrivateMessengersView: View {
     @State private var inviteOptions = false
     @State private var inviteBusy = false
 
-    private var extraChats: [ContactInvite.MessageTarget] {
-        guard let record, record.notMet == true || ContactBook.wasImported(record) else { return [] }
-        return ContactInvite.extraChats(for: record)
-    }
-
-    private func openMessenger(_ href: String) {
-        guard !inviteBusy else { return }
-        inviteBusy = true
-        Task {
-            defer { inviteBusy = false }
-            await model.openContactMessenger(href, contact: contact == nil ? nil : record)
-        }
-    }
-
     private var record: SavedContact? {
         if let contact { return model.state.contacts.first { $0.id == contact.id } ?? contact }
         guard let person else { return nil }
@@ -78,10 +64,9 @@ struct PrivateMessengersView: View {
                 addLabel: name.isEmpty ? L10n.AddContact.a11yAddWayThem : L10n.AddContact.a11yAddWay(name: name),
                 onSave: save,
                 onRemove: remove,
-                extraChats: extraChats,
-                openMessenger: openMessenger,
                 tiles: true,
-                onReorder: reorder
+                onReorder: reorder,
+                phoneHint: record?.phone ?? ""
             )
             if let record, contact != nil, model.invitesAvailable, ContactInvite.canCopyInvite(for: record) {
                 HStack(spacing: 8) {
@@ -94,6 +79,15 @@ struct PrivateMessengersView: View {
                     .accessibilityLabel(L10n.Invites.options)
                     .accessibilityIdentifier("contact-invite-options")
                     if inviteOptions {
+                        let key = CatchUp.contactKey(record.id)
+                        let never = CatchUpScheduler.shared.isNever(key)
+                        let first = ProfileInfo.firstName(ContactBook.displayName(record))
+                        TextLink(title: never ? L10n.Notifications.catchUpResumeName(name: first) : L10n.Notifications.catchUpStopName(name: first),
+                                 color: theme.accent, size: 14) {
+                            CatchUpScheduler.shared.setNever(key, !never)
+                            inviteOptions = false
+                        }
+                        .accessibilityIdentifier("contact-catch-up-never")
                         TextLink(title: L10n.Invites.revoke, color: theme.accent, size: 14) {
                             guard !inviteBusy else { return }
                             inviteBusy = true
@@ -339,15 +333,6 @@ struct LockGlyph: View {
 
 /// The circles, the plus, the Edit toggle and the small add/change form.
 struct MessengerCirclesView: View {
-    /// Icon of an extra reach tile (kept out of the view body so it type-checks quickly).
-    @ViewBuilder static func extraIcon(_ kind: ContactInvite.Kind) -> some View {
-        switch kind {
-        case .sms: PlatformIconView(phone: 24)
-        case .signal: PlatformIconView(.signal, size: 24)
-        default: PlatformIconView(.whatsapp, size: 24)
-        }
-    }
-
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
@@ -370,11 +355,15 @@ struct MessengerCirclesView: View {
     var onShowExisting: ((PrivateMessengers.Entry) async -> Void)? = nil
     /// The ×'s accessibility name (default "Remove <type> <value>").
     var removeLabel: ((PrivateMessengers.Entry) -> String)? = nil
-    var extraChats: [ContactInvite.MessageTarget] = []
-    var openMessenger: ((String) -> Void)? = nil
-    /// A contact's About: tinted tiles like the Met button, long press to edit and reorder.
+    /// A contact's About: ONE horizontally scrolling row of tinted tiles like the Met button (the
+    /// added ways, then the supported ones not added yet, greyed with a dotted outline and a "+"),
+    /// long press to reorder and remove; tapping a greyed tile opens the inline editor below.
     var tiles = false
     var onReorder: (([PrivateMessengers.Entry]) -> Void)? = nil
+    /// The contact's phone number: prefilled when adding WhatsApp, Signal or Telegram.
+    var phoneHint = ""
+    /// The Edit contact form: tapping an added tile opens its inline editor (it never opens a chat).
+    var editOnTap = false
 
     @State private var dragging: (id: String, offset: CGSize)? = nil
     @State private var tileFrames: [String: CGRect] = [:]
@@ -388,49 +377,16 @@ struct MessengerCirclesView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ChipFlow(spacing: tiles ? 12 : 16, lineSpacing: tiles ? 12 : 14, centered: true) {
-                ForEach(entries) { entry in tiles ? AnyView(tileCell(entry)) : AnyView(cell(entry)) }
-                if !editMode {
-                    ForEach(extraChats.filter { target in
-                        !entries.contains { $0.field.rawValue == target.kind.rawValue }
-                    }, id: \.kind) { target in
-                        if tiles {
-                            Button { openMessenger?(target.href) } label: {
-                                VStack(spacing: 3) {
-                                    Self.extraIcon(target.kind)
-                                    Text(target.label).font(.lexend(12, .bold)).foregroundStyle(theme.ink).lineLimit(1)
-                                }
-                                .frame(width: 76, height: 60)
-                                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.accentSoft))
-                            }
-                            .buttonStyle(.pressableFlat)
-                            .accessibilityLabel(target.label)
-                            .accessibilityIdentifier("messenger-\(target.kind.rawValue)")
-                        } else {
-                        VStack(spacing: 4) {
-                            Button { openMessenger?(target.href) } label: {
-                                switch target.kind {
-                                case .whatsapp: PlatformIconView(.whatsapp, size: 48)
-                                case .signal: PlatformIconView(.signal, size: 48)
-                                default: PlatformIconView(sms: 48)
-                                }
-                            }
-                            .buttonStyle(.pressableFlat)
-                            .accessibilityLabel(target.label)
-                            .accessibilityIdentifier("messenger-\(target.kind.rawValue)")
-                            Text(target.label).font(.lexend(11)).foregroundStyle(theme.muted)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(width: 64)
-                        }
-                    }
+            if tiles {
+                tileRow
+            } else {
+                ChipFlow(spacing: 16, lineSpacing: 14, centered: true) {
+                    ForEach(entries) { entry in cell(entry) }
+                    addCircle
                 }
-                addCell
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .contain)
             }
-            .frame(maxWidth: .infinity)
-            .coordinateSpace(name: "reach-tiles")
-            .onPreferenceChange(TileFramesKey.self) { tileFrames = $0 }
-            .accessibilityElement(children: .contain)
             if tiles && editMode {
                 VStack(spacing: 6) {
                     Text(L10n.People.reachReorderHint)
@@ -467,11 +423,72 @@ struct MessengerCirclesView: View {
         .accessibilityElement(children: .contain)
     }
 
+    // MARK: The tile row (a contact's About)
+
+    /// The supported ways with no entry yet, in the default order.
+    private var suggestions: [PrivateMessengers.Field] {
+        PrivateMessengers.reachOrder(nil).compactMap { PrivateMessengers.Field(rawValue: $0) }
+            .filter { field in !entries.contains { $0.field == field } }
+    }
+
+    private var tileRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(entries) { entry in tileCell(entry) }
+                if !editMode {
+                    ForEach(suggestions) { field in suggestedTile(field) }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 10).padding(.bottom, 4)
+            .coordinateSpace(name: "reach-tiles")
+            .onPreferenceChange(TileFramesKey.self) { tileFrames = $0 }
+        }
+        // Edit mode keeps the row where it is: only the tiles move (drag), the row does not scroll.
+        .scrollDisabled(editMode)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reach-row")
+    }
+
+    private func suggestedTile(_ field: PrivateMessengers.Field) -> some View {
+        var icon = glyph(field)
+        icon.size = 24
+        icon.tint = theme.muted
+        return Button {
+            error = ""
+            let phone = phoneHint.trimmingCharacters(in: .whitespaces)
+            let prefill = (field == .whatsapp || field == .signal || field == .telegram) ? phone : ""
+            if editing?.field == field && editing?.replacing == nil { editing = nil } else { start(MessengerEditing(field: field, value: prefill)) }
+        } label: {
+            VStack(spacing: 3) {
+                icon.frame(width: 24, height: 24)
+                Text(field.label).font(.lexend(12, .bold)).foregroundStyle(theme.muted).lineLimit(1)
+            }
+            .frame(width: 76, height: 60)
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(theme.muted.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+            .overlay(alignment: .topTrailing) {
+                Text("+").font(.lexend(13, .bold)).foregroundStyle(theme.muted)
+                    .frame(width: 18, height: 18)
+                    .background(Circle().fill(theme.page))
+                    .offset(x: 4, y: -4)
+            }
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(L10n.People.reachAddLabel(platform: field.label))
+        .accessibilityIdentifier("private-add-\(field.rawValue)")
+    }
+
     // MARK: Circles
 
     private func icon(_ entry: PrivateMessengers.Entry) -> PlatformIconView {
         if let platform = entry.profilePlatform { return PlatformIconView(platform, size: 48) }
-        return switch entry.field {
+        return glyph(entry.field)
+    }
+
+    private func glyph(_ field: PrivateMessengers.Field) -> PlatformIconView {
+        switch field {
         case .phone: PlatformIconView(phone: 48)
         case .email: PlatformIconView(email: 48)
         case .other: PlatformIconView(.link, size: 48)
@@ -495,7 +512,7 @@ struct MessengerCirclesView: View {
     }
 
     private func cell(_ entry: PrivateMessengers.Entry) -> some View {
-        let chatHref = entry.href ?? extraChats.first { $0.kind.rawValue == entry.field.rawValue }?.href
+        let chatHref = entry.href
         let locked = locks && mine(entry)
         // VoiceOver: "<label>, only visible to you" for your own private entries.
         let privacy: (String) -> String = { label in locked ? L10n.AddContact.a11yOnlyYou(label: label) : label }
@@ -514,11 +531,7 @@ struct MessengerCirclesView: View {
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
                     } else if opensLinks ?? locks, let href = chatHref, let url = URL(string: href) {
                         Button {
-                            if let openMessenger, entry.field == .whatsapp || entry.field == .signal {
-                                openMessenger(href)
-                            } else {
-                                openURL(url)
-                            }
+                            openURL(url)
                         } label: { icon(entry) }
                             .buttonStyle(.pressableFlat)
                             .accessibilityLabel(privacy(openLabel(entry)))
@@ -614,7 +627,7 @@ struct MessengerCirclesView: View {
     }
 
     private func tileCell(_ entry: PrivateMessengers.Entry) -> some View {
-        let chatHref = entry.href ?? extraChats.first { $0.kind.rawValue == entry.field.rawValue }?.href
+        let chatHref = entry.href
         let locked = locks && mine(entry)
         let privacy: (String) -> String = { label in locked ? L10n.AddContact.a11yOnlyYou(label: label) : label }
         let isDragged = dragging?.id == entry.id
@@ -624,12 +637,12 @@ struct MessengerCirclesView: View {
                 .animation(editMode ? .easeInOut(duration: 0.14).repeatForever(autoreverses: true) : .default, value: editMode)
                 .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .onTapGesture {
-                    if editMode {
+                    if editMode || editOnTap {
                         guard mine(entry) else { return }
                         let value = entry.profilePlatform != nil || entry.field == .signal ? entry.href ?? entry.value : entry.value
                         start(MessengerEditing(field: entry.field, value: value, replacing: entry.id))
                     } else if let href = chatHref, let url = URL(string: href) {
-                        if let openMessenger, entry.field == .whatsapp || entry.field == .signal { openMessenger(href) } else { openURL(url) }
+                        openURL(url)
                     } else if entry.field == .signal {
                         model.notify(Pasteboard.copy(entry.value) ? L10n.AddContact.signalUsernameCopied : L10n.AddContact.signalUsernameCopyFailed)
                     }
@@ -701,30 +714,6 @@ struct MessengerCirclesView: View {
         return hypot(point.x - frame.midX, point.y - frame.midY)
     }
 
-    private var addCell: some View {
-        tiles ? AnyView(addTile) : AnyView(addCircle)
-    }
-
-    private var addTile: some View {
-        Button {
-            error = ""
-            if editing != nil && editing?.replacing == nil { editing = nil } else { start(MessengerEditing(field: .signal, value: "")) }
-        } label: {
-            VStack(spacing: 3) {
-                Text("+").font(.lexend(24)).foregroundStyle(theme.accent).frame(height: 24)
-                Text(L10n.Common.add).font(.lexend(12, .bold)).foregroundStyle(theme.ink)
-            }
-            .frame(width: 76, height: 60)
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
-        }
-        .buttonStyle(.pressableFlat)
-        .disabled(!addEnabled)
-        .accessibilityLabel(addLabel)
-        .accessibilityValue(editing != nil && editing?.replacing == nil ? L10n.AddContact.a11yExpanded : L10n.AddContact.a11yCollapsed)
-        .accessibilityIdentifier("private-add")
-    }
-
     private var addCircle: some View {
         VStack(spacing: 4) {
             Button {
@@ -754,6 +743,7 @@ struct MessengerCirclesView: View {
 
     private func form(_ current: MessengerEditing) -> some View {
         VStack(alignment: .leading, spacing: 10) {
+            if !tiles {
             Text(L10n.AddContact.fieldType).font(.lexend(13)).foregroundStyle(theme.muted)
             ChipFlow(spacing: 6, lineSpacing: 6) {
                 ForEach(PrivateMessengers.Field.allCases) { field in
@@ -765,6 +755,7 @@ struct MessengerCirclesView: View {
                     .disabled(current.replacing != nil && current.field != field)
                 }
             }
+            }
             Text(current.field.label).font(.lexend(13)).foregroundStyle(theme.muted)
             TextField(current.field.label, text: Binding(get: { editing?.value ?? "" }, set: { error = ""; editing?.value = $0 }),
                       prompt: fieldPrompt(current.field.placeholder, theme))
@@ -773,7 +764,7 @@ struct MessengerCirclesView: View {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 .keyboardType(current.field == .phone || current.field == .whatsapp ? .phonePad
-                              : current.field == .email ? .emailAddress : .default)
+                              : current.field == .email ? .emailAddress : current.field == .other ? .URL : .default)
                 #endif
                 .focused($focused)
                 .onSubmit(save)
@@ -839,7 +830,9 @@ struct MessengerCirclesView: View {
                 .accessibilityIdentifier("private-save")
             }
         }
-        .frame(maxWidth: 360)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: tiles ? .infinity : 360, alignment: .leading)
+        .padding(.horizontal, tiles ? 12 : 0)
         .onAppear { focused = true }
     }
 

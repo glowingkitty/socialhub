@@ -31,13 +31,19 @@ struct AboutRow: View {
     /// Tappable value (opens Maps) and its accessibility label.
     var action: (() -> Void)? = nil
     var actionLabel: String? = nil
+    /// Section icon (24-box stroke path) shown with the heading in the accent colour.
+    var icon: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.lexend(12, .semibold))
-                .foregroundStyle(theme.muted)
-                .accessibilityAddTraits(.isHeader)
+            if let icon {
+                SectionHeader(glyph: icon, title: label)
+            } else {
+                Text(label)
+                    .font(.lexend(12, .semibold))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityAddTraits(.isHeader)
+            }
             if let action {
                 Button(action: action) {
                     Text(value)

@@ -75,7 +75,7 @@ final class AddContactUITests: SocialHubUITestCase {
 
         let name = app.textFields["contact-name"]
         waitFor(name)
-        waitFor(app.buttons["linked-instagram"])
+        waitFor(app.buttons["messenger-instagram"])
         name.tap()
         typeText(into: name, "Robin Example\n")
 
@@ -166,7 +166,7 @@ final class AddContactUITests: SocialHubUITestCase {
                 start.tap()
             }
             waitFor(app.textFields["contact-name"])
-            waitFor(app.buttons["add-platform-signal"])
+            waitFor(app.buttons["private-add-signal"])
             waitFor(app.buttons["task-back"])
             Thread.sleep(forTimeInterval: 0.8)
             snapshot(app, "\(device)-\(appearance)-contact-form")

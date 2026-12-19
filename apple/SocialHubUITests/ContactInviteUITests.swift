@@ -64,11 +64,13 @@ final class ContactInviteUITests: XCTestCase {
         XCTAssertEqual(cards.count, 1)
         press(cards.firstMatch)
         XCTAssertFalse(app.buttons["profile-invite"].exists)
-        for channel in ["whatsapp", "signal", "sms"] {
-            waitFor(app.buttons["messenger-" + channel])
+        // Invite is an icon button left of Message; the not-yet-added ways are greyed tiles with a "+".
+        waitFor(app.buttons["contact-invite"])
+        for channel in ["whatsapp", "signal"] {
+            waitFor(app.buttons["private-add-" + channel])
         }
-        press(app.buttons["messenger-whatsapp"])
-        waitFor(app.staticTexts["Invite copied – paste it in the chat"])
+        waitFor(app.buttons["messenger-phone"])
+        press(app.buttons["contact-invite"])
         snapshot(app, "\(device)-light-contact-invite-messengers")
     }
 
