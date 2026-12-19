@@ -80,7 +80,7 @@ struct ExportSheet: View {
                 }
                 saved = url
                 fraction = 1
-                PrivacyShare.present(url)
+                PrivacyShare.present(url, removing: url.deletingLastPathComponent())
             } catch {
                 self.error = PrivacyText.friendly(error)
                 fraction = nil
@@ -313,8 +313,12 @@ enum PrivacyText {
 
 /// Hands the export file to the system (share sheet on iPhone and iPad, Finder on the Mac):
 /// an allowed native difference (AGENTS.md "System pickers … share sheet").
+///
+/// `removing`: the temporary folder holding the file (private: an export, a backup key). On
+/// iPhone and iPad it goes as soon as the share sheet closes; on the Mac the file stays for
+/// Finder until the next launch or sign-out (`PrivateTemporaryFiles.sweep`).
 enum PrivacyShare {
-    @MainActor static func present(_ url: URL) {
+    @MainActor static func present(_ url: URL, removing folder: URL? = nil) {
         if ProcessInfo.processInfo.arguments.contains("-SHUITest") { return }
         #if os(iOS)
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -322,6 +326,9 @@ enum PrivacyShare {
         guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController ?? scene?.windows.first?.rootViewController else { return }
         while let presented = top.presentedViewController { top = presented }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let folder {
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: folder) }
+        }
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = top.view
             popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)

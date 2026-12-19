@@ -89,12 +89,22 @@ public protocol SocialRepository: Sendable {
 public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable {
     public let fixtures: DemoFixtures
     private let directory: URL?
+    private let container: String?
     private let lock = NSLock()
+    /// The demo state and settings are sealed (`demo-state.json.sealed`, `demo-settings.json.sealed`,
+    /// purpose `demo-state`; PrivateFiles.swift): the demo may hold contact details and addresses.
+    public static let purpose = "demo-state"
 
     /// - Parameter directory: where edits are kept; nil keeps everything in memory (UI tests).
-    public init(fixtures: DemoFixtures, directory: URL?) {
+    public init(fixtures: DemoFixtures, directory: URL?, container: String? = nil) {
         self.fixtures = fixtures
         self.directory = directory
+        self.container = container
+    }
+
+    /// Sealed bytes, or once the plaintext file of an older build (then sealed and shredded).
+    private func read(_ url: URL?) -> Data? {
+        url.flatMap { PrivateFiles.read($0, purpose: Self.purpose, container: container) }
     }
 
     private var stateURL: URL? { directory?.appendingPathComponent("demo-state.json") }
@@ -102,7 +112,7 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
 
     public func loadState() -> DemoState {
         lock.lock(); defer { lock.unlock() }
-        if let url = stateURL, let data = try? Data(contentsOf: url),
+        if let data = read(stateURL),
            var saved = try? JSONDecoder().decode(DemoState.self, from: data),
            saved.schemaVersion == DemoState.schemaVersion {
             let savedPostIds = Set(saved.posts.map(\.id)).union(saved.removedPostIds ?? [])
@@ -138,7 +148,7 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
 
     public func loadSettings() -> DemoSettings {
         lock.lock(); defer { lock.unlock() }
-        guard let url = settingsURL, let data = try? Data(contentsOf: url),
+        guard let data = read(settingsURL),
               let saved = try? JSONDecoder().decode(DemoSettings.self, from: data) else { return DemoSettings() }
         return saved
     }
@@ -149,22 +159,14 @@ public final class LocalFixtureRepository: SocialRepository, @unchecked Sendable
 
     public func reset() throws {
         lock.lock(); defer { lock.unlock() }
-        for url in [stateURL].compactMap({ $0 }) where FileManager.default.fileExists(atPath: url.path) {
-            try FileManager.default.removeItem(at: url)
-        }
+        for url in [stateURL].compactMap({ $0 }) { PrivateFiles.remove(url) }
     }
 
     private func write<T: Encodable>(_ value: T, to url: URL?) throws {
         guard let url else { return }
         lock.lock(); defer { lock.unlock() }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        DeviceFiles.excludeFromBackup(url.deletingLastPathComponent())
-        // Complete file protection: the demo may hold contact details and home addresses.
-        var options: Data.WritingOptions = [.atomic]
-        #if os(iOS)
-        options.insert(.completeFileProtection)
-        #endif
-        try JSONEncoder().encode(value).write(to: url, options: options)
+        // Sealed, folder excluded from backups, Data Protection on iOS/watchOS.
+        try PrivateFiles.write(JSONEncoder().encode(value), to: url, purpose: Self.purpose, container: container)
     }
 }
 

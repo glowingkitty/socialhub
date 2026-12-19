@@ -604,7 +604,8 @@ public enum StrikesCopy {
 /// They are not told. Remembered on this device and, for accounts, in the private settings record
 /// like the AI media filter (web blocks.ts). The server has no block of its own yet.
 public enum BlockedPeople {
-    /// UserDefaults key (the web's localStorage key).
+    /// Key in the sealed private settings (`PrivatePrefs`; the web's localStorage key; older
+    /// builds kept it in UserDefaults).
     public static let storageKey = "socialhub-blocked-people"
     /// The account's synced private setting.
     public static let preferenceKey = "blocked_people"

@@ -30,7 +30,8 @@ final class CatchUpScheduler {
     private static let deviceKey = "socialhub-catch-up-device"
 
     private init() {
-        let defaults = UserDefaults.standard
+        // Who was nudged and this device's id: private settings, sealed (SocialHubKit PrivateFiles.swift).
+        let defaults = PrivatePrefs.shared
         if let data = defaults.data(forKey: Self.stateKey) {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .secondsSince1970
@@ -43,6 +44,8 @@ final class CatchUpScheduler {
             defaults.set(device, forKey: Self.deviceKey)
         }
         #if os(iOS)
+        // The queue is sealed under a key the notification extension shares (the widget key).
+        CatchUpQueueStore.sharedKey = { WidgetKeychain.ensure() }
         queueStore = CatchUpQueueStore.shared ?? CatchUpQueueStore(directory: URL.applicationSupportDirectory.appendingPathComponent("CatchUp", isDirectory: true))
         #else
         queueStore = CatchUpQueueStore(directory: URL.applicationSupportDirectory.appendingPathComponent("CatchUp", isDirectory: true))
@@ -50,6 +53,13 @@ final class CatchUpScheduler {
     }
 
     var isOn: Bool { state.enabled }
+
+    /// Sign-out wipe: the queue in every form (the App Group's and the app's own).
+    func clearQueue() {
+        queueStore.clear()
+        CatchUpQueueStore(directory: URL.applicationSupportDirectory.appendingPathComponent("CatchUp", isDirectory: true)).clear()
+        PrivateFiles.sealer.forget(purpose: CatchUpQueueStore.purpose, container: nil)
+    }
 
     func start(_ model: AppModel) {
         self.model = model
@@ -88,7 +98,7 @@ final class CatchUpScheduler {
     private func persist() {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        if let data = try? encoder.encode(state) { UserDefaults.standard.set(data, forKey: Self.stateKey) }
+        if let data = try? encoder.encode(state) { PrivatePrefs.shared.set(data, forKey: Self.stateKey) }
     }
 
     private func pushSettings() {

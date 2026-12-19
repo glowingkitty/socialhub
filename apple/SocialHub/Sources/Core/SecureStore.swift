@@ -206,21 +206,22 @@ struct SealedFile {
 struct SealedFolder {
     let directory: URL
     let key: KeychainKey
-    let label: String
+    /// Bound into every blob's authenticated data.
+    let tag: String
 
-    init(directory: URL, service: String, label: String) {
+    init(directory: URL, service: String, tag: String) {
         self.directory = directory
         key = KeychainKey(service: service)
-        self.label = label
+        self.tag = tag
     }
 
     /// `<folder(container)>/<purpose>/`, Keychain service `dev.socialhub.<purpose>[.<container>]`.
     init(purpose: String, container: String? = nil) {
         self.init(directory: SecureStore.folder(container: container).appendingPathComponent(purpose, isDirectory: true),
-                  service: SecureStore.service(purpose, container: container), label: "socialhub-\(purpose)")
+                  service: SecureStore.service(purpose, container: container), tag: "socialhub-\(purpose)")
     }
 
-    private func context(_ name: String) -> Data { Data("\(label):\(name)".utf8) }
+    private func context(_ name: String) -> Data { Data("\(tag):\(name)".utf8) }
     func url(_ name: String) -> URL { directory.appendingPathComponent(name + ".sealed") }
 
     func write(_ plain: Data, name: String) throws {

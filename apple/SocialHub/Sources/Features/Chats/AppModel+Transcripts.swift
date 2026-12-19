@@ -32,7 +32,7 @@ extension AppModel {
             guard let self else { throw CancellationError() }
             let data = try await self.chatMediaData(chat, message, index: index, part: .full)
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(message.id)-\(index)-\(UUID().uuidString).m4a")
-            try await Task.detached { try data.write(to: url) }.value
+            try await Task.detached { try PrivateTemporaryFiles.write(data, to: url) }.value
             return url
         }
     }

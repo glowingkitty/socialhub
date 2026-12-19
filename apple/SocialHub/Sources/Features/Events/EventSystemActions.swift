@@ -9,25 +9,26 @@ import EventKit
 import EventKitUI
 #endif
 
-/// Which events this device added (event id and start, so a moved event can be added again).
+/// Which events this device added (event id and start, so a moved event can be added again), in
+/// the sealed private settings (`PrivatePrefs`; older builds used UserDefaults).
 enum CalendarAdded {
     private static let key = "calendarAdded" // i18n-ignore: defaults key
     static func id(_ event: EventItem) -> String { "\(event.id)|\(event.startsAt ?? "")" } // i18n-ignore: id
-    static func contains(_ event: EventItem) -> Bool { UserDefaults.standard.stringArray(forKey: key)?.contains(id(event)) == true }
+    static func contains(_ event: EventItem) -> Bool { PrivatePrefs.shared.stringArray(forKey: key)?.contains(id(event)) == true }
     static func insert(_ event: EventItem) {
         guard !contains(event) else { return }
-        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: key) ?? []) + [id(event)], forKey: key)
+        PrivatePrefs.shared.set((PrivatePrefs.shared.stringArray(forKey: key) ?? []) + [id(event)], forKey: key)
     }
 
     /// The calendar entry's identifier per event, so Going and Interested update one entry.
     private static let entriesKey = "calendarEntries" // i18n-ignore: defaults key
     static func entry(_ event: EventItem) -> String? {
-        (UserDefaults.standard.dictionary(forKey: entriesKey) as? [String: String])?[event.id]
+        (PrivatePrefs.shared.dictionary(forKey: entriesKey) as? [String: String])?[event.id]
     }
     static func remember(entry: String?, for event: EventItem) {
-        var all = (UserDefaults.standard.dictionary(forKey: entriesKey) as? [String: String]) ?? [:]
+        var all = (PrivatePrefs.shared.dictionary(forKey: entriesKey) as? [String: String]) ?? [:]
         all[event.id] = entry
-        UserDefaults.standard.set(all, forKey: entriesKey)
+        PrivatePrefs.shared.set(all, forKey: entriesKey)
     }
 }
 

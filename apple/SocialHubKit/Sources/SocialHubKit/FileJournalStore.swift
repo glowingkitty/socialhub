@@ -122,8 +122,10 @@ public struct FileJournalStore: JournalStore {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
+        // The journal is the core's sealed ciphertext; it also gets Data Protection (iOS and
+        // watchOS) and stays out of backups (docs/legal/data-inventory.md section 1).
         var options: Data.WritingOptions = [.atomic]
-        #if os(iOS)
+        #if os(iOS) || os(watchOS)
         options.insert(.completeFileProtectionUntilFirstUserAuthentication)
         #endif
         if record["v"].int == 3, var header = record.object, let pages = header.removeValue(forKey: "pages")?.array {

@@ -114,13 +114,22 @@ public struct UsernameCheck: Equatable, Sendable {
     }
 }
 
-/// UserDefaults storage under the web's localStorage keys (JSON strings).
+/// Storage under the web's localStorage keys (JSON strings). The private name and username are
+/// in the sealed private settings (`PrivatePrefs`, PrivateFiles.swift; an older build's
+/// UserDefaults copy moves there once); the consent record (versions and a time) stays in
+/// UserDefaults.
 public struct LocalProfileStore {
     public static let profileKey = "socialhub-local-profile"
     public static let consentKey = "socialhub-consent"
 
     private let defaults: UserDefaults
-    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    private let prefs: PrivatePrefs
+    /// `prefs`: nil uses the private settings that belong to `defaults` (the shared ones for
+    /// `.standard`; a scratch store per suite in tests).
+    public init(defaults: UserDefaults = .standard, prefs: PrivatePrefs? = nil) {
+        self.defaults = defaults
+        self.prefs = prefs ?? PrivatePrefs.for(defaults)
+    }
 
     /// `name`: the private name. `username`: the account username after signup, or the local
     /// username a guest chose before 30 Nov 2026 (web `StoredProfile`).
@@ -135,7 +144,7 @@ public struct LocalProfileStore {
     }
 
     private var stored: (name: String, username: String) {
-        let raw = read(StoredProfile.self, Self.profileKey)
+        let raw = prefs.string(forKey: Self.profileKey).flatMap { try? JSONDecoder().decode(StoredProfile.self, from: Data($0.utf8)) }
         return Self.migrate(name: raw?.name, username: raw?.username)
     }
 
@@ -170,13 +179,16 @@ public struct LocalProfileStore {
     }
 
     private func save(name: String, username: String) {
-        write(StoredProfile(name: name, username: username.isEmpty ? nil : username), Self.profileKey)
+        guard let data = try? JSONEncoder().encode(StoredProfile(name: name, username: username.isEmpty ? nil : username)),
+              let raw = String(data: data, encoding: .utf8) else { return }
+        prefs.set(raw, forKey: Self.profileKey)
     }
 
     /// Writes a consent record as is (tests and previews of an outdated acceptance).
     public func storeConsent(_ consent: LocalConsent) { write(consent, Self.consentKey) }
 
     public func forget() {
+        prefs.removeObject(forKey: Self.profileKey)
         defaults.removeObject(forKey: Self.profileKey)
         defaults.removeObject(forKey: Self.consentKey)
     }

@@ -21,11 +21,12 @@ extension AppModel {
         for contact in state.contacts {
             guard let id = contact.photoId, let data = ContactPhotoStore.shared.data(id) else { continue }
             let url = work.appendingPathComponent("photo-\(id).jpg")
-            try data.write(to: url)
+            try PrivateTemporaryFiles.write(data, to: url)
             photos.append((id: id, url: url))
         }
         let own = state.posts.filter { $0.authorId == state.me.id || $0.authorId == "me" }
-        let media = own.map { post in (post: post.id, urls: (post.attachments ?? []).map { postMedia.url($0) }.filter { FileManager.default.fileExists(atPath: $0.path) }) }
+        // Own post media are sealed (LocalPostMedia.swift): decrypted into the export folder only.
+        let media = own.map { post in (post: post.id, urls: (post.attachments ?? []).compactMap { postMedia.exportCopy($0, into: work) }) }
         var server: JSONValue?
         var serverMedia: [(post: String, index: Int, url: URL)] = []
         if let live = guest.live, live.hasServerIdentity {
@@ -39,17 +40,24 @@ extension AppModel {
                 let data = try await live.exportPostMedia(post: item.0, index: item.1)
                 let ext = item.2.hasPrefix("video/") ? "mp4" : item.2 == "image/png" ? "png" : "jpg"
                 let url = work.appendingPathComponent("server-\(item.0)-\(item.1).\(ext)")
-                try data.write(to: url)
+                try PrivateTemporaryFiles.write(data, to: url)
                 serverMedia.append((post: item.0, index: item.1, url: url))
             }
         }
         let journal = Self.applicationSupport.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("SocialHub/core-journal.json").path) } ?? false
         let input = DataExport.Input(state: state, settings: settings, localUsername: guest.store.username, consent: guest.consent,
-                                     defaults: DeviceWipe.defaultsSnapshot(), contactPhotos: photos, postMedia: media,
+                                     defaults: DeviceWipe.defaultsSnapshot(privatePrefs: .shared), contactPhotos: photos, postMedia: media,
                                      hasDeviceJournal: journal, server: server, serverMedia: serverMedia, localName: guest.name)
         progress(0.6, L10n.Privacy.progressArchive)
         let url = try await Task.detached {
-            try DataExport.write(input, to: work) { _ in }
+            let archive = try DataExport.write(input, to: work) { _ in }
+            // Only the archive stays (removed when the share sheet closes, PrivacySheets.swift);
+            // the decrypted pieces it was built from go now.
+            for item in (try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)) ?? []
+            where item.lastPathComponent != archive.lastPathComponent {
+                try? FileManager.default.removeItem(at: item)
+            }
+            return archive
         }.value
         progress(1, L10n.Privacy.progressReady)
         return url
@@ -100,8 +108,17 @@ extension AppModel {
         try? repository.reset()
         // Chat media kept on this device (docs/specs/media-sync.md): files, index and states.
         mediaStore.removeAll()
+        // Sealed post drafts, prepared chat media, the catch-up queue and stickers, with their
+        // Keychain keys (the folders also go with DeviceWipe below).
+        postDraft.clear()
+        chatMediaDrafts.clear()
+        CatchUpScheduler.shared.clearQueue()
+        for purpose in ["stickers", "demo-state", "contact-photos", "catch-up", "transcript-corrections"] {
+            PrivateFiles.sealer.forget(purpose: purpose, container: nil)
+        }
         mediaSync.transfer = nil
         ChatMediaCache.shared.forgetAll()
+        PrivateTemporaryFiles.sweep()
         if let support = Self.applicationSupport {
             DeviceWipe.wipe(applicationSupport: support, temporary: FileManager.default.temporaryDirectory)
         } else {

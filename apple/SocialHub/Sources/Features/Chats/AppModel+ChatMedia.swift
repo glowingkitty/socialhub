@@ -186,7 +186,7 @@ extension AppModel {
         // Voice messages and files: this device's copy plays and opens at once.
         let attached = attachments.map { item -> ChatMedia in
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("sending-\(UUID().uuidString)-\(ChatFilesLogic.cleanName(item.filename))")
-            try? item.data.write(to: url)
+            try? PrivateTemporaryFiles.write(item.data, to: url)
             var entry = ChatMedia(kind: item.kind == .audio ? .audio : .file, width: 1, height: 1, duration: item.duration,
                                   filename: item.filename, mime: item.mime, local: ["full": url.path])
             entry.waveform = item.waveform
@@ -196,7 +196,7 @@ extension AppModel {
             entry.summary = item.summary
             if let thumbnail = item.thumbnail {
                 let thumbURL = url.appendingPathExtension("preview.jpg")
-                if (try? thumbnail.write(to: thumbURL)) != nil {
+                if (try? PrivateTemporaryFiles.write(thumbnail, to: thumbURL)) != nil {
                     entry.local?["thumb"] = thumbURL.path
                     entry.thumbnail = true
                 }
@@ -436,15 +436,11 @@ extension AppModel {
                 pieces += [(.thumb, .thumb), (.full, .full)]
                 var ok = true
                 for (part, piece) in pieces {
-                    let source = files.url(prepared, piece)
                     do {
-                        // The thumb stands in for a missing feed or poster: copied, not moved.
-                        if piece == .thumb && part != .thumb {
-                            try store.write(try Data(contentsOf: source), chat: chatId, message: id, index: index,
-                                            part: part, kind: kind, at: now)
-                        } else {
-                            try store.move(source, chat: chatId, message: id, index: index, part: part, kind: kind, at: now)
-                        }
+                        // Sealed into the chat media; the prepared files go with the draft (`defer` above).
+                        // The thumb also stands in for a missing feed or poster.
+                        try store.write(try files.data(prepared, piece), chat: chatId, message: id, index: index,
+                                        part: part, kind: kind, at: now)
                     } catch {
                         ok = false
                     }
@@ -488,7 +484,14 @@ extension AppModel {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatMediaExport-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(ChatMediaLogic.filename(message, index: index))
-        try data.write(to: url)
+        try PrivateTemporaryFiles.write(data, to: url)
         return url
+    }
+
+    /// Removes a `chatMediaExport` copy (its folder) once the view that offered it goes; anything
+    /// left is swept at launch and sign-out (PrivateTemporaryFiles).
+    nonisolated static func removeChatMediaExport(_ url: URL?) {
+        guard let url, url.deletingLastPathComponent().lastPathComponent.hasPrefix("ChatMediaExport-") else { return }
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 }

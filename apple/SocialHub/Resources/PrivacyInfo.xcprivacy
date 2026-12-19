@@ -3,7 +3,10 @@
 <!-- Apple privacy manifest (docs/legal/data-inventory.md F6): no tracking, no tracking domains;
      data the app collects is linked to the user only for app functionality; UserDefaults holds
      this app's own settings, local username and consent record (reason CA92.1); file size
-     and date reads of the app's own files (C617.1) and of files the person picks to import (3B52.1). -->
+     and date reads of the app's own files (C617.1) and of files the person picks to import (3B52.1);
+     free disk space to size the chat media cap and delete media when space is low (E174.1) and to
+     show that limit in Settings, Storage (85F4.1); the system uptime for elapsed times of downloads,
+     read-aloud speed and the on-device model's progress (35F9.1). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -66,6 +69,18 @@
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array><string>C617.1</string><string>3B52.1</string></array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array><string>E174.1</string><string>85F4.1</string></array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array><string>35F9.1</string></array>
 		</dict>
 	</array>
 </dict>

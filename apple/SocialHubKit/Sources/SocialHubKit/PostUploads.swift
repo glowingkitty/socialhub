@@ -89,46 +89,73 @@ public enum PreparedPart: Hashable, Sendable {
 }
 
 /// The folder of prepared attachments: `<directory>/<id>/full.<ext>`, `thumb.jpg`, `feed.jpg`,
-/// `poster.jpg`, `key-<n>.jpg`.
+/// `poster.jpg`, `key-<n>.jpg`. Outside the temporary folder each file is sealed
+/// (`<file>.sealed`, purpose `post-draft-media`; PrivateWorkingFiles.swift): views, players and
+/// exports get a protected working copy in the temporary folder, removed with the attachment.
 public struct PostDraftFiles: Sendable, Equatable {
+    public static let purpose = "post-draft-media"
     public let directory: URL
-    public init(directory: URL) { self.directory = directory }
+    let store: PrivateWorkingFiles
 
-    public func folder(_ id: String) -> URL { directory.appendingPathComponent(id, isDirectory: true) }
-
-    public func url(_ media: PreparedPostMedia, _ part: PreparedPart) -> URL {
-        let folder = folder(media.id)
-        switch part {
-        case .full: return folder.appendingPathComponent("full." + media.fileExtension)
-        case .thumb: return folder.appendingPathComponent("thumb.jpg")
-        case .feed: return folder.appendingPathComponent("feed.jpg")
-        case .poster: return folder.appendingPathComponent("poster.jpg")
-        case .document: return folder.appendingPathComponent("document")
-        case .keyframe(let index): return folder.appendingPathComponent("key-\(index).jpg")
-        }
+    /// `sealed: nil`: sealed unless `directory` is in the temporary folder.
+    public init(directory: URL, container: String? = nil, sealed: Bool? = nil) {
+        self.directory = directory
+        store = PrivateWorkingFiles(directory: directory, purpose: Self.purpose, container: container, sealed: sealed)
     }
 
-    /// Creates the attachment's folder (excluded from backups, readable after the first unlock
+    public var sealed: Bool { store.sealed }
+
+    public func folder(_ id: String) -> URL { store.workDirectory.appendingPathComponent(id, isDirectory: true) }
+
+    static func relative(_ media: PreparedPostMedia, _ part: PreparedPart) -> String {
+        let name: String = switch part {
+        case .full: "full." + media.fileExtension
+        case .thumb: "thumb.jpg"
+        case .feed: "feed.jpg"
+        case .poster: "poster.jpg"
+        case .document: "document"
+        case .keyframe(let index): "key-\(index).jpg"
+        }
+        return media.id + "/" + name
+    }
+
+    /// A file URL for the part (a protected working copy, decrypted when needed).
+    public func url(_ media: PreparedPostMedia, _ part: PreparedPart) -> URL {
+        store.url(Self.relative(media, part))
+    }
+
+    /// Where an export writes the part itself; `commit` seals it when the file is complete.
+    public func writableURL(_ media: PreparedPostMedia, _ part: PreparedPart) throws -> URL {
+        try store.writableURL(Self.relative(media, part))
+    }
+
+    public func commit(_ media: PreparedPostMedia, _ part: PreparedPart) throws {
+        try store.commit(Self.relative(media, part))
+    }
+
+    /// Creates the attachment's folders (excluded from backups, readable after the first unlock
     /// so a background upload can continue while the device is locked).
     @discardableResult
     public func prepareFolder(_ id: String) throws -> URL {
-        let folder = folder(id)
         try PostDraftStore.makeDirectory(directory)
+        if store.sealed { try PostDraftStore.makeDirectory(directory.appendingPathComponent(id, isDirectory: true)) }
+        let folder = folder(id)
+        try PostDraftStore.makeDirectory(store.workDirectory)
         try PostDraftStore.makeDirectory(folder)
         return folder
     }
 
     public func write(_ data: Data, _ media: PreparedPostMedia, _ part: PreparedPart) throws {
         try prepareFolder(media.id)
-        try data.write(to: url(media, part), options: PostDraftStore.writeOptions)
+        try store.write(data, Self.relative(media, part))
     }
 
     public func data(_ media: PreparedPostMedia, _ part: PreparedPart) throws -> Data {
-        try Data(contentsOf: url(media, part))
+        try store.data(Self.relative(media, part))
     }
 
     public func exists(_ media: PreparedPostMedia, _ part: PreparedPart) -> Bool {
-        FileManager.default.fileExists(atPath: url(media, part).path)
+        store.exists(Self.relative(media, part))
     }
 
     /// Every file `media` needs is on disk (a restored draft drops attachments that lost files).
@@ -141,14 +168,19 @@ public struct PostDraftFiles: Sendable, Equatable {
     }
 
     public func remove(_ id: String) {
-        try? FileManager.default.removeItem(at: folder(id))
+        store.remove(id)
     }
 
     /// Removes attachment folders that aren't in `ids` (abandoned preparations).
     public func prune(keeping ids: Set<String>) {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        for name in names where !ids.contains(name) { remove(name) }
+        for name in store.names() where !ids.contains(name) { remove(name) }
     }
+
+    /// Everything, with the key (signed out).
+    public func clear() { store.clear() }
+
+    /// Seals attachments an older build kept in plaintext (launch).
+    public func migrate() { store.migrateAll() }
 }
 
 /// The upload-time AI check of one item (web `MediaAiCheck`); a failure shows nothing.
@@ -249,8 +281,8 @@ public final class PostUploadQueue {
     }
 
     private func read(_ item: PreparedPostMedia, _ part: PreparedPart) async throws -> Data {
-        let url = files.url(item, part)
-        return try await Task.detached { try Data(contentsOf: url) }.value
+        let files = files
+        return try await Task.detached { try files.data(item, part) }.value
     }
 
     private func upload(_ entry: Entry) async {

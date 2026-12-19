@@ -28,7 +28,7 @@ extension AppModel {
     }
 
     private func saveOwnLocation() {
-        UserDefaults.standard.set(ownLocation.data, forKey: OwnLocation.storageKey)
+        PrivatePrefs.shared.set(ownLocation.data, forKey: OwnLocation.storageKey)
     }
 
     /// Apply here and share the names with people you've met (never coordinates).

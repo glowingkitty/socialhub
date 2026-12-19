@@ -155,7 +155,7 @@ final class AppModel: DemoStateHolder {
     var mapMode: Set<AppSection> = []
     /// Where you are shown to people you've met, on this device (AppModel+Location.swift).
     var ownLocation = ProcessInfo.processInfo.arguments.contains("-SHResetOwnLocation")
-        ? OwnLocation.Stored() : OwnLocation.Stored.load(UserDefaults.standard.data(forKey: OwnLocation.storageKey))
+        ? OwnLocation.Stored() : OwnLocation.Stored.load(PrivatePrefs.shared.data(forKey: OwnLocation.storageKey))
     var postsGrid = false
     var postsLoudMode = false
     var profileViews: [String: ProfileViews] = [:]
@@ -286,11 +286,11 @@ final class AppModel: DemoStateHolder {
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
     /// Joined community listings: the account's synced list, mirrored from the live session
-    /// (the demo keeps its own in the defaults).
-    var joinedListings = Set(UserDefaults.standard.stringArray(forKey: "joinedListings") ?? []) // i18n-ignore: defaults key
+    /// (the demo keeps its own in the sealed private settings).
+    var joinedListings = Set(PrivatePrefs.shared.stringArray(forKey: "joinedListings") ?? []) // i18n-ignore: defaults key
     /// Interested events (private, synced) and the marks of people met: mirrored from the live
-    /// session; the demo keeps its own in the defaults.
-    var interestedEvents = Set(UserDefaults.standard.stringArray(forKey: "interestedEvents") ?? []) // i18n-ignore: defaults key
+    /// session; the demo keeps its own in the sealed private settings.
+    var interestedEvents = Set(PrivatePrefs.shared.stringArray(forKey: "interestedEvents") ?? []) // i18n-ignore: defaults key
     var peerEventMarks: [String: [EventMarks.Mark]] = [:]
     var liveSpaces: [SpaceItem] = []
     var spaceCatalogRevision = 0
@@ -427,6 +427,9 @@ final class AppModel: DemoStateHolder {
         // People or Posts.
         let current = postMedia.liveDirectory
         Task.detached(priority: .background) { LocalPostMediaStore.sweepEarlierLaunches(keeping: current) }
+        // Own post media an older build kept in plaintext: sealed and shredded, in the background.
+        let ownMedia = postMedia
+        Task.detached(priority: .background) { ownMedia.migrate() }
         let profileStore = GuestSession.profileStore()
         let testing = ProcessInfo.processInfo.arguments.contains("-SHUITest")
         let draft = testing ? PostDraftStore.temporary() : DataMode.live ? PostDraftStore.standard()
@@ -434,9 +437,18 @@ final class AppModel: DemoStateHolder {
         draft.pruneOrphans()
         self.postDraft = draft
         self.mediaStore = ChatMediaStore.standard(live: DataMode.live && !testing)
-        let voiceFolder = DataMode.live && !testing ? Self.applicationSupport?.appendingPathComponent("VoiceDrafts", isDirectory: true) : nil
-        self.voice = VoiceSession(folder: voiceFolder ?? FileManager.default.temporaryDirectory
-            .appendingPathComponent("SocialHubVoiceDrafts-" + UUID().uuidString, isDirectory: true))
+        // Voice drafts: sealed (VoiceSession.swift); the recorder's working files in the temporary folder.
+        if DataMode.live && !testing {
+            self.voice = VoiceSession(folder: FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubVoiceWork", isDirectory: true),
+                                      drafts: SealedFolder(purpose: "voice-drafts"),
+                                      legacy: Self.applicationSupport?.appendingPathComponent("VoiceDrafts", isDirectory: true))
+        } else {
+            let id = UUID().uuidString
+            self.voice = VoiceSession(folder: FileManager.default.temporaryDirectory.appendingPathComponent("SocialHubVoiceWork-" + id, isDirectory: true),
+                                      drafts: SealedFolder(directory: FileManager.default.temporaryDirectory
+                                          .appendingPathComponent("SocialHubVoiceDrafts-" + id, isDirectory: true),
+                                                           service: "dev.socialhub.voice-drafts-test", tag: "socialhub-voice-drafts-test"))
+        }
         let live = LiveCore.makeSession(profileStore: profileStore, postFiles: draft.files)
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }

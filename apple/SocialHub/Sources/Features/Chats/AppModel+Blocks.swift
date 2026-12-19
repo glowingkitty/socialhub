@@ -31,7 +31,7 @@ extension AppModel {
             try await live.unblockAccount(personId)
         }
         blockedPeople = BlockedPeople.removing(personId, from: blockedPeople)
-        UserDefaults.standard.set(blockedPeople, forKey: BlockedPeople.storageKey)
+        PrivatePrefs.shared.set(blockedPeople, forKey: BlockedPeople.storageKey)
         guard let live = guest.live, live.isSignedIn else { return }
         let list = BlockedPeople.preference(blockedPeople)
         Task { try? await live.setPreference(BlockedPeople.preferenceKey, list) }

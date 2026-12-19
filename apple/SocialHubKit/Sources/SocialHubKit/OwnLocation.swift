@@ -62,6 +62,7 @@ public enum OwnLocation {
         public var data: Data? { try? JSONEncoder().encode(self) }
     }
 
+    /// Key in the sealed private settings (`PrivatePrefs`; older builds kept it in UserDefaults).
     public static let storageKey = "socialhub.ownLocation.v1"
     public static let hintTimes = 2
     /// Grid the device position is rounded to before any lookup (about 5 km).

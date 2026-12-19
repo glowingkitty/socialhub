@@ -80,6 +80,9 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
         } catch { return }
         for transfer in session.outstandingFileTransfers where transfer.file.metadata?["kind"] as? String == "people" {
             transfer.cancel()
+            // A cancelled transfer never finishes: its temporary copy goes now (the launch sweep
+            // removes any other left-over, PrivateTemporaryFiles).
+            try? FileManager.default.removeItem(at: transfer.file.fileURL)
         }
         session.transferFile(url, metadata: ["kind": "people"])
     }

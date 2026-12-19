@@ -304,8 +304,10 @@ extension AppModel {
             guard !parts.isEmpty else { continue }
             do {
                 for part in parts {
-                    let file = store.url(request.chat, request.message, request.index, part)
-                    let data = try await Task.detached(priority: .utility) { try Data(contentsOf: file) }.value
+                    let (chat, message, index) = (request.chat, request.message, request.index)
+                    guard let data = await Task.detached(priority: .utility, operation: { store.data(chat, message, index, part) }).value else {
+                        throw CoreError("media_missing")
+                    }
                     try await live.mediaRefill(to: request.fromDevice, chat: request.chat, message: request.message,
                                                index: request.index, part: part, bytes: data)
                 }

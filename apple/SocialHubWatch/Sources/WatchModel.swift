@@ -689,7 +689,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     /// sample filler last.
     var feedSections: (latest: Post?, groups: [ListGroup<Post>]) {
         let fillerShown = postFilter == .all || postFilter == .discover
-        let blocked = Set(UserDefaults.standard.stringArray(forKey: BlockedPeople.storageKey) ?? [])
+        let blocked = Set(PrivatePrefs.shared.stringArray(forKey: BlockedPeople.storageKey) ?? [])
         let visible = PostCircles.visiblePosts(state.posts.filter {
             !blocked.contains($0.authorId) && (fillerShown || !isFiller(post: $0))
         }, people: state.people, me: state.me, filter: postFilter, audience: postAudience, search: searches[.posts] ?? "")
@@ -867,7 +867,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
            FileManager.default.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
         guard let live, let data = try? await live.chatMedia(chatId, message: message.id, index: index, part: .full) else { return nil }
         let url = URL.temporaryDirectory.appendingPathComponent("watch-chat-video-\(message.id)-\(index).mp4")
-        do { try data.write(to: url); return url } catch { return nil }
+        do { try PrivateTemporaryFiles.write(data, to: url); return url } catch { return nil }
+    }
+
+    /// Removes a decrypted chat video copy after playback (never a fixture file).
+    func removeChatVideoCopy(_ url: URL?) {
+        guard let url, url.lastPathComponent.hasPrefix("watch-chat-video-") else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     /// Saved voice transcripts per chat (this account's, end-to-end encrypted; iOS TranscriptStore).
@@ -1241,6 +1247,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         phoneHistory = [:]
         EncryptedWatchCache.clear()
         chatListVault.clear()
+        // Sealed private settings (blocked people, profile) and decrypted temporary copies.
+        PrivatePrefs.shared.clear()
+        PrivateTemporaryFiles.sweep()
         chatListSaved = nil
         cachedChatAccount = nil
         ownIdentityLoaded = false

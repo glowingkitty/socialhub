@@ -122,8 +122,8 @@ extension AppModel {
         } else if catalogEvents.first(where: { $0.id == id })?.listingSource != nil {
             // The demo's community listings: interested is a private mark on this device.
             if status == .interested { interestedEvents.insert(id); joinedListings.remove(id) } else { interestedEvents.remove(id) }
-            UserDefaults.standard.set(interestedEvents.sorted(), forKey: "interestedEvents") // i18n-ignore: defaults key
-            UserDefaults.standard.set(joinedListings.sorted(), forKey: "joinedListings") // i18n-ignore: defaults key
+            PrivatePrefs.shared.set(interestedEvents.sorted(), forKey: "interestedEvents") // i18n-ignore: defaults key
+            PrivatePrefs.shared.set(joinedListings.sorted(), forKey: "joinedListings") // i18n-ignore: defaults key
         } else {
             var next = state
             ItemFixtures.rsvp(id, status: status, in: &next)

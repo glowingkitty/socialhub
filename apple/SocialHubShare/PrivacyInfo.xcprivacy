@@ -2,6 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Share Extension privacy manifest (docs/specs/share-extension.md). The extension reads shared
      file sizes (3B52.1) and creation dates of unfinished shares in its App Group (C617.1).
+     SocialHubKit, which it links, reads this extension's own UserDefaults (CA92.1).
      It can upload encrypted attachments and look up event metadata and places on request.
      The containing app's manifest reports SocialHub's data collection. -->
 <plist version="1.0">
@@ -14,6 +15,12 @@
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array><string>CA92.1</string></array>
+		</dict>
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>

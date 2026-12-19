@@ -312,34 +312,36 @@ final class TranscriptStore {
     private var localWords: [String: [SpokenWord]] = [:]
     @ObservationIgnored private var loaded: Set<String> = []
     @ObservationIgnored private var failed: Set<String> = []
+    /// Demo transcripts and the first-transcription notices are private: kept in the sealed
+    /// private settings (`PrivatePrefs`), never UserDefaults (older builds' values move once).
     private let demoKey = "demo-transcripts"
 
     private static let noticesKey = "voice-transcription-notices"
     private var notices: [String: [String: Date]] =
-        UserDefaults.standard.dictionary(forKey: TranscriptStore.noticesKey) as? [String: [String: Date]] ?? [:]
+        PrivatePrefs.shared.dictionary(forKey: TranscriptStore.noticesKey) as? [String: [String: Date]] ?? [:]
 
     func notice(in chatId: String, owner: String) -> Date? { notices[owner]?[chatId] }
 
     private func recordNotice(in chatId: String, owner: String) {
         guard notices[owner] == nil else { return }
         notices[owner] = [chatId: Date()]
-        UserDefaults.standard.set(notices, forKey: Self.noticesKey)
+        PrivatePrefs.shared.set(notices, forKey: Self.noticesKey)
     }
 
     func clearNotices() {
         notices = [:]
-        UserDefaults.standard.removeObject(forKey: Self.noticesKey)
+        PrivatePrefs.shared.removeObject(forKey: Self.noticesKey)
     }
 
     /// Reset the synthetic transcription as well, so repeat simulator runs exercise a real
     /// first-transcription event through the fixture engine.
     func resetNoticeFixture(chatId: String, messageId: String) {
         notices.removeValue(forKey: "demo")
-        UserDefaults.standard.set(notices, forKey: Self.noticesKey)
+        PrivatePrefs.shared.set(notices, forKey: Self.noticesKey)
         let key = Self.key(messageId, 0)
-        var stored = UserDefaults.standard.dictionary(forKey: demoKey) ?? [:]
+        var stored = PrivatePrefs.shared.dictionary(forKey: demoKey) ?? [:]
         stored.removeValue(forKey: "\(chatId)/\(key)")
-        UserDefaults.standard.set(stored, forKey: demoKey)
+        PrivatePrefs.shared.set(stored, forKey: demoKey)
         saved.removeValue(forKey: key)
     }
 
@@ -395,7 +397,7 @@ final class TranscriptStore {
             // Read locally stored transcripts from earlier releases.
             let all = (try? await live.savedTranscripts(chatId)) ?? [:]
             for (key, transcript) in all where saved[key] == nil { saved[key] = transcript }
-        } else if let stored = UserDefaults.standard.dictionary(forKey: demoKey) as? [String: String] {
+        } else if let stored = PrivatePrefs.shared.dictionary(forKey: demoKey) as? [String: String] {
             for (key, text) in stored where key.hasPrefix("\(chatId)/") {
                 saved[String(key.dropFirst(chatId.count + 1))] = VoiceTranscript(text: text)
             }
@@ -443,9 +445,9 @@ final class TranscriptStore {
                 try await live.saveTranscript(request.chatId, message: request.message.id, index: request.index,
                                               text: result.text, language: language)
             } else {
-                var stored = (UserDefaults.standard.dictionary(forKey: demoKey) as? [String: String]) ?? [:]
+                var stored = (PrivatePrefs.shared.dictionary(forKey: demoKey) as? [String: String]) ?? [:]
                 stored["\(request.chatId)/\(key)"] = result.text // i18n-ignore: cache key
-                UserDefaults.standard.set(stored, forKey: demoKey)
+                PrivatePrefs.shared.set(stored, forKey: demoKey)
                 saved[key] = VoiceTranscript(text: result.text, lang: language)
             }
         } catch {

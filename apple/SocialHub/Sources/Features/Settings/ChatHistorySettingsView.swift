@@ -362,8 +362,9 @@ struct BackupKeySheet: View {
         let url = folder.appendingPathComponent("SocialHub backup key.txt")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(L10n.History.exportedKey(key: key).utf8).write(to: url, options: .atomic)
-            PrivacyShare.present(url)
+            // The recovery key: complete file protection, removed when the share sheet closes.
+            try PrivateTemporaryFiles.write(Data(L10n.History.exportedKey(key: key).utf8), to: url)
+            PrivacyShare.present(url, removing: folder)
         } catch {
             model.notify(HistoryCopy.error(error))
         }

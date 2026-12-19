@@ -567,6 +567,8 @@ struct ChatMediaViewer: View {
             }
         }
         .task { if item?.kind == .video { videoURL = await model.chatVideoURL(chatId: chatId, message: message, index: index) } }
+        // The decrypted copy goes when the viewer closes (left-overs: the launch sweep).
+        .onDisappear { model.removeChatVideoCopy(videoURL) }
         .accessibilityIdentifier("watch-chat-media-viewer")
     }
 }

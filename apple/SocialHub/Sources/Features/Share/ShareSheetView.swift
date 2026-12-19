@@ -51,6 +51,9 @@ struct ShareSheetView: View {
     /// Where a voice message recorded here goes (the share's folder). Nil: no microphone.
     var voiceFolder: URL? = nil
     var fileFolder: URL? = nil
+    /// The share key's inbox when the files are sealed (the extension); nil for the in-app sheet's
+    /// UI test fixtures, whose files are plain.
+    var fileInbox: ShareInbox? = nil
     var guest = false
     var compactComposers = false
     var publishingAllowed: Bool? = nil
@@ -148,7 +151,7 @@ struct ShareSheetView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.ShareIn.items(count: share.itemCount)).font(.lexend(12.8)).foregroundStyle(theme.muted)
                 ForEach(share.files, id: \.path) { file in
-                    ShareFilePreview(file: file, folder: fileFolder ?? voiceFolder, icon: previewIcon(file.kind), label: label(file.kind))
+                    ShareFilePreview(file: file, folder: fileFolder ?? voiceFolder, inbox: fileInbox, icon: previewIcon(file.kind), label: label(file.kind))
                 }
             }
             .accessibilityElement(children: .combine)
@@ -401,6 +404,7 @@ private struct ShareFilePreview<Icon: View>: View {
     @Environment(\.theme) private var theme
     let file: IncomingShareFile
     let folder: URL?
+    let inbox: ShareInbox?
     let icon: Icon
     let label: String
     @State private var thumb: Image?
@@ -429,8 +433,13 @@ private struct ShareFilePreview<Icon: View>: View {
     }
 
     private func loadPreview() {
-        guard let folder, !file.path.contains("/"), file.path != ".", file.path != ".." else { return }
-        let url = folder.appendingPathComponent(file.path)
+        guard let folder, file.kind == .pdf || file.kind == .image,
+              !file.path.contains("/"), file.path != ".", file.path != ".." else { return }
+        // Sealed files open into a protected temporary copy that is removed right after.
+        try? ShareInbox.withReadableFile(inbox, path: file.path, in: folder) { render($0) }
+    }
+
+    private func render(_ url: URL) {
         if file.kind == .pdf, let pdf = PDFDocument(url: url), !pdf.isLocked, let page = pdf.page(at: 0) {
             pages = pdf.pageCount
             let rendered = page.thumbnail(of: CGSize(width: 192, height: 256), for: .cropBox)

@@ -46,13 +46,13 @@ final class BirthdayScheduler {
     @ObservationIgnored private var ownLoaded = Date.distantPast
 
     private var booked: [Booked] {
-        get { (UserDefaults.standard.data(forKey: Self.bookedKey).flatMap { try? JSONDecoder().decode([Booked].self, from: $0) }) ?? [] }
-        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: Self.bookedKey) }
+        get { (PrivatePrefs.shared.data(forKey: Self.bookedKey).flatMap { try? JSONDecoder().decode([Booked].self, from: $0) }) ?? [] }
+        set { PrivatePrefs.shared.set(try? JSONEncoder().encode(newValue), forKey: Self.bookedKey) }
     }
     /// Reminder ids already shown on this device (a re-plan the same day does not show them again).
     private var done: Set<String> {
-        get { Set(UserDefaults.standard.stringArray(forKey: Self.doneKey) ?? []) }
-        set { UserDefaults.standard.set(Array(newValue.suffix(200)), forKey: Self.doneKey) }
+        get { Set(PrivatePrefs.shared.stringArray(forKey: Self.doneKey) ?? []) }
+        set { PrivatePrefs.shared.set(Array(newValue.suffix(200)), forKey: Self.doneKey) }
     }
 
     /// The switch or the own birthday changed: plan again now.

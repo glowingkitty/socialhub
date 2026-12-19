@@ -185,7 +185,8 @@ enum PostMediaProcessing {
         var item = PreparedPostMedia(id: id, kind: .video, fileExtension: "mp4", width: source.width, height: source.height,
                                      duration: source.duration, hasPoster: true, keyframes: PostMediaLimits.keyframeShares.count)
         try files.prepareFolder(id)
-        let output = files.url(item, .full)
+        // The export writes a protected working copy; it is sealed once complete (PostDraftFiles).
+        let output = try files.writableURL(item, .full)
         do {
             try await rewrite(asset, video: track, audio: audio, plan: plan, duration: source.duration, to: output) { share in
                 progress(PostVideoPolicy.preparingShare(transcoded: share))
@@ -198,6 +199,7 @@ enum PostMediaProcessing {
             item.duration = duration
             item.fileBytes = (try? output.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
             let size = try await stills(processed, duration: duration, item: item, files: files)
+            try files.commit(item, .full)
             item.width = size.width
             item.height = size.height
             try Task.checkCancellation()

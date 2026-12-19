@@ -214,7 +214,7 @@ struct ChatMediaTile: View {
             let bytes = try await model.chatMediaData(chat, message, index: index, part: .full)
             guard !Task.isCancelled else { return }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("chat-inline-\(UUID().uuidString).mp4")
-            try await Task.detached { try bytes.write(to: url, options: .atomic) }.value
+            try await Task.detached { try PrivateTemporaryFiles.write(bytes, to: url) }.value
             guard !Task.isCancelled else {
                 try? FileManager.default.removeItem(at: url)
                 return
@@ -682,7 +682,11 @@ struct ChatMediaViewer: View {
             .padding(.trailing, 16)
         }
         #endif
-        .onChange(of: position) { _, _ in exportURL = nil }
+        .onChange(of: position) { _, _ in
+            AppModel.removeChatMediaExport(exportURL)
+            exportURL = nil
+        }
+        .onDisappear { AppModel.removeChatMediaExport(exportURL) }
     }
 
     private func playbackControls(_ player: AVQueuePlayer) -> some View {
@@ -1001,7 +1005,7 @@ private struct ChatMediaPage: View {
             guard !Task.isCancelled else { return }
             if item.kind == .video {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("chat-video-\(UUID().uuidString).mp4")
-                try data.write(to: url)
+                try PrivateTemporaryFiles.write(data, to: url)
                 player?.pause()
                 if let videoFile { try? FileManager.default.removeItem(at: videoFile) }
                 videoFile = url

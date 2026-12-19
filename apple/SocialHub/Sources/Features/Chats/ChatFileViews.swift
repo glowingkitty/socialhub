@@ -498,6 +498,11 @@ struct FileRowView: View {
             await refreshSyncState()
             if item.thumbnail == true && !requiresExplicitOpen { await loadThumbnail() }
         }
+        // The decrypted export copy goes with the row (made again on the next tap).
+        .onDisappear {
+            AppModel.removeChatMediaExport(exportURL)
+            exportURL = nil
+        }
         .coverPresentation(isPresented: $documentShown, onDismiss: { document = nil }) {
             ChatDocumentViewer(name: name, pdf: document, thumbnail: isPdf ? nil : thumbnail, loading: opening,
                                onClose: { documentShown = false }) {

@@ -1,5 +1,5 @@
 // Records a voice message on this device (docs/specs/chat-files.md): AAC into a CAF file in the
-// drafts folder (AVAudioRecorder), a live level for the recording strip and the pill, pause and
+// protected working folder (AVAudioRecorder; VoiceSession seals it into the drafts), a live level for the recording strip and the pill, pause and
 // resume, and on Stop an `.m4a` with the duration and the 64-bar waveform computed here from the
 // decoded samples (ChatFilesLogic.waveform), so only the bars travel in the encrypted message,
 // never the audio in the clear. CAF stays readable when the app is closed mid-recording, so the

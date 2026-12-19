@@ -1,6 +1,7 @@
 // Reads what the host app shares (NSItemProvider attachments) into `RawSharedItem`s for
-// `ShareIntake.parse` (docs/specs/share-extension.md). Files are copied straight into the share's
-// folder in the App Group (never loaded into memory: the extension's memory limit is small);
+// `ShareIntake.parse` (docs/specs/share-extension.md). Files are sealed straight into the share's
+// folder in the App Group under the share key, streamed in 1 MiB records (never loaded into memory:
+// the extension's memory limit is small; nothing private in the clear, data-inventory section 1);
 // links and text are small values. Web counterpart: the share target's form fields
 // (frontend/static/reminder-sw.js, frontend/src/lib/share-intake.ts).
 import Foundation
@@ -18,8 +19,9 @@ enum ShareLoadError: Error {
 }
 
 enum ShareItemLoader {
-    /// Reads every attachment of the extension's input items. `folder` receives the files.
-    static func load(_ items: [NSExtensionItem], into folder: URL) async throws -> IncomingShare {
+    /// Reads every attachment of the extension's input items. `folder` receives the files, sealed
+    /// with `inbox`'s share key.
+    static func load(_ items: [NSExtensionItem], into folder: URL, inbox: ShareInbox) async throws -> IncomingShare {
         var raw: [RawSharedItem] = []
         var title: String?
         var linkProvider: NSItemProvider?
@@ -31,7 +33,7 @@ enum ShareItemLoader {
                     .trimmingCharacters(in: .whitespacesAndNewlines)
             }
             for provider in item.attachments ?? [] where files < ShareIntake.maxFiles {
-                if let value = try await read(provider, index: index, into: folder) {
+                if let value = try await read(provider, index: index, into: folder, inbox: inbox) {
                     raw.append(value)
                     if case .file = value { files += 1 }
                     index += 1
@@ -67,24 +69,24 @@ enum ShareItemLoader {
         return nil
     }
 
-    private static func read(_ provider: NSItemProvider, index: Int, into folder: URL) async throws -> RawSharedItem? {
+    private static func read(_ provider: NSItemProvider, index: Int, into folder: URL, inbox: ShareInbox) async throws -> RawSharedItem? {
         let types = provider.registeredTypeIdentifiers
         let conforms = { (type: UTType) in types.contains { UTType($0)?.conforms(to: type) == true } }
         if conforms(.fileURL), let url = try await loadURL(provider), url.isFileURL {
-            return try copy(url, provider: provider, types: types, index: index, into: folder)
+            return try copy(url, provider: provider, types: types, index: index, into: folder, inbox: inbox)
         }
         if let fileType = [UTType.pdf, .image, .movie, .video, .audio, .archive, .spreadsheet, .presentation]
             .first(where: conforms) {
-            return try await loadFile(provider, type: fileType, types: types, index: index, into: folder)
+            return try await loadFile(provider, type: fileType, types: types, index: index, into: folder, inbox: inbox)
         }
         if conforms(.url), let url = try await loadURL(provider) {
-            return url.isFileURL ? try copy(url, provider: provider, types: types, index: index, into: folder) : .url(url)
+            return url.isFileURL ? try copy(url, provider: provider, types: types, index: index, into: folder, inbox: inbox) : .url(url)
         }
         if conforms(.plainText) || conforms(.text) {
             if let text = try await loadText(provider) { return .text(text) }
         }
         if conforms(.data) {
-            return try await loadFile(provider, type: .data, types: types, index: index, into: folder)
+            return try await loadFile(provider, type: .data, types: types, index: index, into: folder, inbox: inbox)
         }
         return nil
     }
@@ -108,7 +110,7 @@ enum ShareItemLoader {
     }
 
     private static func loadFile(_ provider: NSItemProvider, type: UTType, types: [String], index: Int,
-                                 into folder: URL) async throws -> RawSharedItem? {
+                                 into folder: URL, inbox: ShareInbox) async throws -> RawSharedItem? {
         // The most specific registered type that conforms (public.jpeg rather than public.image).
         let identifier = types.first { UTType($0)?.conforms(to: type) == true } ?? type.identifier
         return try await withCheckedThrowingContinuation { continuation in
@@ -119,7 +121,7 @@ enum ShareItemLoader {
                     return
                 }
                 do {
-                    continuation.resume(returning: try copy(url, provider: provider, types: types, index: index, into: folder))
+                    continuation.resume(returning: try copy(url, provider: provider, types: types, index: index, into: folder, inbox: inbox))
                 } catch {
                     continuation.resume(throwing: error)
                 }
@@ -127,8 +129,10 @@ enum ShareItemLoader {
         }
     }
 
-    /// Copies a shared file into the share's folder as `<index>-<name>`.
-    private static func copy(_ url: URL, provider: NSItemProvider, types: [String], index: Int, into folder: URL) throws -> RawSharedItem {
+    /// Seals a shared file into the share's folder as `<index>-<name>.sealed` (the app opens it
+    /// with the share key: ShareInbox.fileData / openFile).
+    private static func copy(_ url: URL, provider: NSItemProvider, types: [String], index: Int, into folder: URL,
+                             inbox: ShareInbox) throws -> RawSharedItem {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         var name = url.lastPathComponent
@@ -143,12 +147,7 @@ enum ShareItemLoader {
         let kind = ShareIntake.kind(typeIdentifiers: identifiers, name: name)
         guard size <= ShareIntake.fileSizeLimit(name: name, kind: kind) else { throw ShareLoadError.tooLarge(name) }
         let path = "\(index)-\(name)"
-        let target = folder.appendingPathComponent(path)
-        try? FileManager.default.removeItem(at: target)
-        try FileManager.default.copyItem(at: url, to: target)
-        #if os(iOS)
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: target.path)
-        #endif
+        try inbox.sealFile(from: url, path: path, in: folder)
         return .file(name: name, typeIdentifiers: identifiers, byteCount: size, path: path)
     }
 }

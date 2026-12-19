@@ -42,7 +42,7 @@ enum VoicePauseShortener {
     private static func decode(_ data: Data) throws -> ([[Float]], Double) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-pauses-\(UUID().uuidString).m4a")
         defer { try? FileManager.default.removeItem(at: url) }
-        try data.write(to: url, options: .atomic)
+        try PrivateTemporaryFiles.write(data, to: url)
         let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
               (try? file.read(into: buffer)) != nil, let pointers = buffer.floatChannelData else { throw URLError(.cannotDecodeContentData) }

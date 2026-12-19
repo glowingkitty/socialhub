@@ -156,7 +156,7 @@ extension AppModel {
             mirrorLive()
         } else {
             if joined { joinedListings.insert(id) } else { joinedListings.remove(id) }
-            UserDefaults.standard.set(joinedListings.sorted(), forKey: "joinedListings") // i18n-ignore: defaults key
+            PrivatePrefs.shared.set(joinedListings.sorted(), forKey: "joinedListings") // i18n-ignore: defaults key
             if let index = state.events.firstIndex(where: { $0.id == id }) { state.events[index].going = joined }
         }
         Haptics.like()
