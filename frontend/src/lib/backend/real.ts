@@ -1,7 +1,8 @@
+import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined, interestedIds } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
-import { applyPublicProfile, forgetDirectory, ownPublic, setDirectoryAccount, type DirectoryPage } from "../public-directory";
+import { applyPublicProfile, directoryPerson, forgetDirectory, ownPublic, setDirectoryAccount, type DirectoryEntry, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
 /**
  * The real backend (hidden test build only): the shared Rust client core in a Worker.
@@ -1063,6 +1064,14 @@ function applyPeerEventMarks(received: Record<string, { i: string; s: "g" | "i" 
   for (const [peer, marks] of Object.entries(received)) next[personId(peer)] = marks;
   if (JSON.stringify(next) !== JSON.stringify(demo.peerEventMarks ?? {})) demo.peerEventMarks = next;
 }
+/** Running space check-ins received in peers' sealed cards; People shows those at saved spaces. */
+function applyPeerSpaceCheckins(received: Record<string, PeerSpaceCheckin>) {
+  const next: Record<string, PeerSpaceCheckin> = {};
+  for (const [peer, entry] of Object.entries(received)) next[personId(peer)] = entry;
+  if (JSON.stringify(next) !== JSON.stringify(demo.peerSpaceCheckins ?? {})) demo.peerSpaceCheckins = next;
+}
+type CoreSpaceCheckin = { s: string; u: number; a: CheckinAudience; n: boolean };
+const fromCoreSpaceCheckin = (c: CoreSpaceCheckin): SpaceCheckin => ({ spaceId: c.s, until: c.u, audience: c.a, notify: c.n });
 /** A new RSVP state from the server onto the shown event; an answer that changes who sees the
  * address (a sign-up, leaving) reloads the event so the place matches. */
 async function applyRsvp(id: string, rsvp: CoreItemView["rsvp"]) {
@@ -2151,6 +2160,7 @@ const socialSource = {
     }
     applyPeerHomes(synced.home_addresses ?? {});
     applyPeerEventMarks((synced as { event_marks?: Record<string, { i: string; s: "g" | "i" }[]> }).event_marks ?? {});
+    applyPeerSpaceCheckins((synced as { space_checkins?: Record<string, PeerSpaceCheckin> }).space_checkins ?? {});
     // Connections are shown by their private name; everyone else by their username.
     const names = { ...synced.names, ...synced.private_names };
     const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
@@ -3164,6 +3174,34 @@ const realBackend: Backend = {
       await core("connection_decline", { id });
       social.incoming = social.incoming.filter((request) => request.id !== id);
     },
+  },
+  // Check-ins (docs/specs/check-ins.md): events on the server, spaces only in sealed peer cards.
+  checkins: {
+    async own() {
+      const [event, space] = await Promise.all([
+        core<{ checkin: { event_id: string; ends_at: string } | null }>("event_checkin_own"),
+        core<{ checkin: CoreSpaceCheckin | null }>("space_checkin_own"),
+      ]);
+      return { event: event.checkin ? { eventId: event.checkin.event_id, endsAt: event.checkin.ends_at } : null,
+        space: space.checkin ? fromCoreSpaceCheckin(space.checkin) : null };
+    },
+    async checkInEvent(event) {
+      const out = await core<{ event_id: string; ends_at: string }>("event_checkin", { id: event.id, ...windowOf(event) });
+      return { eventId: out.event_id, endsAt: out.ends_at };
+    },
+    async checkOutEvent(eventId) { await core("event_checkout", { id: eventId }); },
+    async here(eventId) {
+      const out = await core<{ people: (DirectoryEntry & { met: boolean })[]; count: number }>("event_checkins", { id: eventId });
+      return { count: out.count, people: out.people.map((entry) => ({ ...directoryPerson(entry, "account"), met: entry.met })) };
+    },
+    async checkInSpace(space, audience, notify) {
+      const out = await core<{ checkin: CoreSpaceCheckin }>("space_checkin", { space: space.id, title: space.title, audience, notify });
+      return fromCoreSpaceCheckin(out.checkin);
+    },
+    async checkOutSpace() { await core("space_checkout"); },
+    settings: () => core<CheckinSettings>("checkin_settings"),
+    setSettings: (change) => core<CheckinSettings>("checkin_settings_set", { change }),
+    async endAll() { await core("checkins_end_all"); },
   },
   // The public People directory and message requests (docs/specs/message-requests.md).
   directory: {

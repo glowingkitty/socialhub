@@ -332,5 +332,14 @@
   "localSummaries": "Local AI summaries",
   "localSummariesApple": "Built into this device by Apple Intelligence. Nothing to download.",
   "localSummariesNotReady": "Apple’s model is still getting ready on this device.",
-  "localSummariesUses": "Uses {size} on this device"
+  "localSummariesUses": "Uses {size} on this device",
+  "checkinsTitle": "Check-ins",
+  "checkinsEnabled": "Check-ins",
+  "checkinsEnabledHint": "Offer \"I'm here\" at events you joined or are interested in, and at saved spaces.",
+  "checkinsAudience": "Who sees your space check-ins",
+  "checkinsNotify": "Also send a notification",
+  "checkinsNearby": "Suggest check-ins near saved spaces",
+  "checkinsNearbyHint": "Your location is compared on this device and never sent.",
+  "checkinsMuted": "Don't suggest here",
+  "checkinsNoSpaces": "Save a space to check in there."
 }

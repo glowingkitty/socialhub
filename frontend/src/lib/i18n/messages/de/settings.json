@@ -332,5 +332,14 @@
   "localSummaries": "Lokale KI-Zusammenfassungen",
   "localSummariesApple": "Durch Apple Intelligence in dieses Gerät eingebaut. Nichts zu laden.",
   "localSummariesNotReady": "Apples Modell wird auf diesem Gerät noch vorbereitet.",
-  "localSummariesUses": "Belegt {size} auf diesem Gerät"
+  "localSummariesUses": "Belegt {size} auf diesem Gerät",
+  "checkinsTitle": "Check-ins",
+  "checkinsEnabled": "Check-ins",
+  "checkinsEnabledHint": "„Ich bin da“ bei Events anbieten, zu denen du gehst oder die dich interessieren, und bei gespeicherten Spaces.",
+  "checkinsAudience": "Wer deine Space-Check-ins sieht",
+  "checkinsNotify": "Auch eine Benachrichtigung senden",
+  "checkinsNearby": "Check-ins in der Nähe gespeicherter Spaces vorschlagen",
+  "checkinsNearbyHint": "Dein Standort wird auf diesem Gerät verglichen und nie gesendet.",
+  "checkinsMuted": "Hier nicht vorschlagen",
+  "checkinsNoSpaces": "Speichere einen Space, um dort einzuchecken."
 }

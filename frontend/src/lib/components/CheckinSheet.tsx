@@ -1,0 +1,68 @@
+/**
+ * The check-in bottom sheet (docs/specs/check-ins.md): the event or space, one line about who sees
+ * it, and "I'm here". The first space check-in also asks who to tell, Nobody preselected, with an
+ * opt-in notification; the answer becomes the default. Apple: CheckinViews.swift.
+ */
+import { useState } from "react";
+import { t } from "#lib/i18n";
+import { FIRST_ASK_AUDIENCE, type CheckinAudience, type CheckinSettings } from "#lib/checkins";
+import type { EventItem, SpaceItem } from "#lib/types";
+import BottomSheet from "./BottomSheet";
+import ActionIcon from "./ActionIcon";
+import AudienceIcon from "./AudienceIcon";
+import "./Checkins.css";
+
+type Target = { kind: "event"; event: EventItem } | { kind: "space"; space: SpaceItem };
+
+interface Props {
+  target: Target;
+  settings: CheckinSettings;
+  busy: boolean;
+  onClose: () => void;
+  onCheckIn: (choice: { audience: CheckinAudience; notify: boolean }) => void;
+}
+
+const AUDIENCES: { value: CheckinAudience; label: "checkins.audienceNobody" | "checkins.audienceMet" | "checkins.audienceClose";
+  hint: "checkins.audienceNobodyHint" | "checkins.audienceMetHint" | "checkins.audienceCloseHint" }[] = [
+  { value: "nobody", label: "checkins.audienceNobody", hint: "checkins.audienceNobodyHint" },
+  { value: "met", label: "checkins.audienceMet", hint: "checkins.audienceMetHint" },
+  { value: "close", label: "checkins.audienceClose", hint: "checkins.audienceCloseHint" },
+];
+
+export default function CheckinSheet({ target, settings, busy, onClose, onCheckIn }: Props) {
+  const ask = target.kind === "space" && !settings.asked;
+  const [audience, setAudience] = useState<CheckinAudience>(ask ? FIRST_ASK_AUDIENCE : settings.audience);
+  const [notify, setNotify] = useState(ask ? false : settings.notify);
+  const title = target.kind === "event" ? target.event.title : target.space.title;
+  const where = target.kind === "event"
+    ? [target.event.date, target.event.time, target.event.venue].filter(Boolean).join(" · ")
+    : target.space.address;
+  return (
+    <BottomSheet heading={title} onClose={onClose} className="checkin-sheet" data-component="CheckinSheet"
+      footer={<button type="button" className="button primary checkin-sheet-go" disabled={busy}
+        onClick={() => onCheckIn({ audience, notify: audience !== "nobody" && notify })}>
+        <ActionIcon name="here" size={18} />{t("checkins.imHere")}
+      </button>}>
+      {where ? <p className="checkin-sheet-where">{where}</p> : null}
+      <p className="checkin-sheet-explain">{t(target.kind === "event" ? "checkins.eventExplain" : "checkins.spaceExplain")}</p>
+      {ask ? <fieldset className="checkin-sheet-audience">
+        <legend>{t("checkins.whoToTell")}</legend>
+        {AUDIENCES.map((option) => (
+          <label key={option.value} className="checkin-sheet-option" data-selected={audience === option.value ? "" : undefined}>
+            <input type="radio" name="checkin-audience" value={option.value} checked={audience === option.value}
+              onChange={() => setAudience(option.value)} />
+            <span className="checkin-sheet-option-icon">
+              {option.value === "nobody" ? <ActionIcon name="lock" size={18} /> : <AudienceIcon kind={option.value} size={18} />}
+            </span>
+            <span><strong>{t(option.label)}</strong><small>{t(option.hint)}</small></span>
+          </label>
+        ))}
+        <label className="checkin-sheet-notify">
+          <input type="checkbox" role="switch" checked={notify} disabled={audience === "nobody"}
+            onChange={(event) => setNotify(event.currentTarget.checked)} />
+          <span><strong>{t("checkins.alsoNotify")}</strong><small>{t("checkins.alsoNotifyHint")}</small></span>
+        </label>
+      </fieldset> : null}
+    </BottomSheet>
+  );
+}

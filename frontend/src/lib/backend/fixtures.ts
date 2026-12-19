@@ -30,6 +30,7 @@ function hideTarget(id: string, parent?: string) {
 }
 
 import { fixtureEvents, fixtureProjects } from "../gatherings";
+import { demoCheckins } from "../demo-checkins";
 import { demoAppLockPin, demoSecurity } from "../demo-security";
 import { demoHistory } from "../demo-history";
 import { fixtureProfilePictures } from "../profile-pictures";
@@ -127,6 +128,7 @@ export const fixtureBackend: Backend = {
     },
   },
   events: GATHERING_FIXTURES ? fixtureEvents : undefined,
+  checkins: demoCheckins,
   projects: fixtureProjects,
   posts: {
     async poll(id): Promise<PostPollResults> {

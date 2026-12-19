@@ -7,6 +7,7 @@ import type { Person } from "#lib/types";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import PeopleRequests from "#lib/components/PeopleRequests";
+import PeopleCheckins from "#lib/components/PeopleCheckins";
 import DirectoryMore from "#lib/components/DirectoryMore";
 import { directory, directoryAccountId, directoryPeople, loadDirectory, nearOf, ownPublic, publicDirectoryFetch, type DirectoryMode } from "#lib/public-directory";
 import { social, type PendingRequest } from "#lib/social";
@@ -454,6 +455,8 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">{t("people.title")}</h1>
+            {/* Check-ins: at the very top, above the location line and distance sorting (check-ins.md). */}
+            {!state.locationFilter && !guestPreview && !searching ? <PeopleCheckins onOpen={open} /> : null}
             {/* Where you are shown: the very top, above requests and section captions (people-location.md). */}
             {!state.locationFilter && !guestPreview && !searching ? <PeopleLocation /> : null}
             {/* One request stack (docs/specs/message-requests.md, docs/specs/invite-links.md): "Wants
