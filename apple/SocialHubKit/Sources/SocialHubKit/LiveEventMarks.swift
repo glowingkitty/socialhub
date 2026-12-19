@@ -9,7 +9,7 @@ extension LiveSession {
         else {
             _ = try await call("event_mark", ["id": .string(id), "mark": interested ? .string("interested") : .null])
         }
-        let settings = try await loadPreferences()
+        let settings = try await loadPreferences() ?? [:]
         joinedListings = Self.joinedIds(settings)
         interestedEvents = Self.interestedIds(settings)
         if let index = events?.firstIndex(where: { $0.id == id }) {
@@ -21,7 +21,7 @@ extension LiveSession {
 
     public func loadEventAudience() async throws -> EventMarks.Audience {
         guard phase == .signedIn else { return .standard }
-        return Self.audience(try await loadPreferences())
+        return Self.audience(try await loadPreferences() ?? [:])
     }
 
     public func setEventAudience(_ audience: EventMarks.Audience) async throws -> EventMarks.Audience {
