@@ -71,6 +71,14 @@ final class LongChatUITests: SocialHubUITestCase {
         if lateGrowth { sleep(4) }
         let newest = log.buttons.matching(identifier: "voice-play").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }
         XCTAssertTrue(newest?.waitForExistence(timeout: 20) == true, "the last voice message is shown")
+        if lateGrowth {
+            // The transcript made the bubble taller than the play button's row: its end must sit at the log's bottom.
+            let words = log.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Transcript words arriving'")).firstMatch
+            XCTAssertTrue(words.waitForExistence(timeout: 10), "the transcript arrived")
+            XCTAssertTrue(log.frame.intersects(words.frame), "the transcript is in view: \(words.frame) in \(log.frame)")
+            XCTAssertLessThan(log.frame.maxY - words.frame.maxY, 200, "no blank space below the transcript: \(words.frame) in \(log.frame)")
+            return
+        }
         let frame = newest?.frame ?? .zero
         XCTAssertTrue(log.frame.contains(frame), "the voice message is inside the log: \(frame) in \(log.frame)")
         XCTAssertLessThan(log.frame.maxY - frame.maxY, 200, "no blank space below the voice message: \(frame) in \(log.frame)")
