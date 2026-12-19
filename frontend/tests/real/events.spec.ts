@@ -213,6 +213,12 @@ test('creating an event suggests the same public event of someone else: open it 
     const b = await context.newPage();
     await signUp(page, alice);
     await signUp(b, bob);
+    {
+      // A new space needs a validated paid profile (the event itself is at that space).
+      const cli = cliDevice();
+      await cli.login(alice.email);
+      cli.run(['development-entitlement']);
+    }
     // A unique word, so events of other runs on the same server never match.
     const tag = `Lantern${Date.now().toString(36)}`;
     const title = `${tag} walk by the canal`;
@@ -272,6 +278,12 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     for (const p of [page, b]) await p.route('https://photon.komoot.io/api/**', (route) => route.fulfill({ json: place }));
     await signUp(page, alice);
     await signUp(b, bob);
+    {
+      // A new space needs a validated paid profile (the event itself is at that space).
+      const cli = cliDevice();
+      await cli.login(alice.email);
+      cli.run(['development-entitlement']);
+    }
     const tag = `Courtyard${Date.now().toString(36)}`;
     const title = `${tag} party`;
 
