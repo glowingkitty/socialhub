@@ -15,6 +15,7 @@ final class LongChatBenchmark {
     static let lastID = "benchmark-row-9999"
     private var start: TimeInterval?
     private(set) var result = ""
+    private weak var model: AppModel?
 
     /// One set of small, locally generated media files is shared by the synthetic messages.
     /// Generating them before opening the conversation keeps setup outside the measured interval.
@@ -63,14 +64,19 @@ final class LongChatBenchmark {
     }
 
     func install(in model: AppModel) {
-        guard var chat = model.state.conversations.first(where: { $0.id == "christopher" }),
+        self.model = model
+        let args = ProcessInfo.processInfo.arguments
+        // `-SHLongChatGroup`: the same history in a group chat (the first demo group as template).
+        let templateID = args.contains("-SHLongChatGroup")
+            ? model.state.conversations.first(where: { $0.group != nil })?.id ?? "christopher" : "christopher"
+        guard var chat = model.state.conversations.first(where: { $0.id == templateID }),
               let (photo, audio, pdf, thumbnail) = try? media() else { return }
         chat.id = Self.chatID
         chat.pinned = true
         chat.unread = 0
         let date = Date(timeIntervalSince1970: 1_767_225_600)
-        let pagePlayback = ProcessInfo.processInfo.arguments.contains("-SHLongChatReadAloud")
-        let length = ProcessInfo.processInfo.arguments.contains("-SHLongChatShort") ? 200 : 10_000
+        let pagePlayback = args.contains("-SHLongChatReadAloud")
+        let length = args.contains("-SHLongChatShort") ? 200 : 10_000
         chat.messages = (0..<length).map { i in
             var row = Message(id: "benchmark-row-\(i)", authorId: i.isMultiple(of: 2) ? "me" : chat.personIds.first ?? "peer",
                               text: "", time: "09:30", sentAt: date.addingTimeInterval(Double(i * 60)))
@@ -86,6 +92,12 @@ final class LongChatBenchmark {
             case 4:
                 row.call = CallRecord(outcome: .completed, seconds: 45, outgoing: true)
             default: row.text = "Workshop note \(i + 1): meet at the front entrance." // i18n-ignore: UI test fixture
+            }
+            if i == length - 1, args.contains("-SHLongChatLastVoice") {
+                // Marco, 19 Dec 2026: an own voice message last opened to a blank log.
+                row.authorId = "me"
+                row.text = ""
+                row.media = [audio]
             }
             if pagePlayback {
                 if i == 9957 { details.pinnedAt = 1 }
@@ -105,6 +117,19 @@ final class LongChatBenchmark {
     func begin() {
         result = ""
         start = ProcessInfo.processInfo.systemUptime
+        // `-SHLongChatLateTranscript`: a transcript arrives after the chat opened, which makes
+        // the last (voice) bubble taller while the log is pinned to the bottom.
+        if ProcessInfo.processInfo.arguments.contains("-SHLongChatLateTranscript") {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(1500))
+                guard let model = self?.model,
+                      let c = model.state.conversations.firstIndex(where: { $0.id == Self.chatID }),
+                      let m = model.state.conversations[c].messages.indices.last,
+                      model.state.conversations[c].messages[m].media?.isEmpty == false else { return }
+                model.state.conversations[c].messages[m].media?[0].transcript = VoiceTranscript(
+                    text: String(repeating: "Transcript words arriving after the chat opened. ", count: 12)) // i18n-ignore: UI test fixture
+            }
+        }
     }
 
     func visible() {
