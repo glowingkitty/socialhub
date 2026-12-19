@@ -1,8 +1,9 @@
 //! Health of the external check providers (docs/specs/profile-images.md "Provider outages").
 //!
-//! Every profile picture, background and group photo passes Jev (guidelines), Sightengine (nudity,
-//! AI generation, a face) and the CSAM hash lookups before it is saved. When one of them can't
-//! answer, nothing is saved; this module makes that visible instead of silent:
+//! Public posts pass Jev (guidelines), Sightengine (nudity, AI generation) and the CSAM hash
+//! lookups; public profile pictures and backgrounds pass only the CSAM hash lookup (fingerprints
+//! computed on this server; no profile picture goes to any outside service, owner 19 Dec 2026).
+//! When a provider can't answer, this module makes that visible instead of silent:
 //!
 //! - each failure is logged on stderr with the provider, the problem and the provider's message;
 //! - `provider_status` keeps the last outcome per provider and since when it holds;
@@ -125,11 +126,11 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
         "This may be temporary; you get another email if it is still failing in a few hours."
     };
     let meanwhile = if provider == "csam" {
-        "While it fails, public posts and events with pictures stay pending (their authors only see a longer wait; nothing with a picture is published unchecked), new profile pictures, backgrounds and group photos can't be saved, and reported pictures are not matched. Posts are retried every few minutes and publish by themselves once matching works again."
+        "While it fails, public posts and events with pictures stay pending (their authors only see a longer wait; nothing with a picture is published unchecked), new public profile pictures and backgrounds can't be saved (group photos are checked on the device only), and reported pictures are not matched. Posts are retried every few minutes and publish by themselves once matching works again."
     } else if provider == "sightengine" {
-        "Users don't notice: posts and uploads keep working. Nudity checks fall back to Jev (synchronously, as before); a post whose pictures Jev can't read either is held and rechecked for nudity once Sightengine answers. AI-generated detection of public posts, profile pictures and backgrounds goes to the recheck queue; the worker checks it again with back-off once Sightengine answers and adds the AI labels then. You get one recovery email with how many queued items were checked. CSAM hash matching does not depend on Sightengine and is never skipped."
+        "Users don't notice: posts and uploads keep working. Nudity checks fall back to Jev (synchronously, as before); a post whose pictures Jev can't read either is held and rechecked for nudity once Sightengine answers. AI-generated detection of public posts goes to the recheck queue (profile pictures and backgrounds are never sent to it); the worker checks it again with back-off once Sightengine answers and adds the AI labels then. You get one recovery email with how many queued items were checked. CSAM hash matching does not depend on Sightengine and is never skipped."
     } else {
-        "While it fails, new profile pictures, backgrounds and group photos can't be checked, so nothing is saved; people see \"Photo checks are paused\". Public posts wait for their check."
+        "While it fails, public posts wait for their check. Profile pictures, backgrounds and group photos don't depend on it (they never go to an outside service)."
     };
     let body = format!(
         "{} is failing on {}.\n\nProblem: {problem}\nProvider says: {detail}\nFailing since: {since}\n\n{meanwhile}\n\n{effect}\n\nState: GET /health/providers, or `socialhub-server providers --probe` on the server.\n",

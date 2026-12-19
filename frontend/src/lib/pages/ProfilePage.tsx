@@ -1,7 +1,7 @@
 import { startCall } from "#lib/calls/state";
 import ProfileSections from "#lib/components/ProfileSections";
 import AddGlyph from "#lib/components/AddGlyph";
-import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
+import AvatarViewer from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
 import { language, t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
 import ProfilePictureCarousel from "#lib/components/ProfilePictureCarousel";
@@ -198,7 +198,7 @@ export default function ProfilePage({
       : person;
   // Real account, own public view: the public photo (what everyone sees), not the private one.
   if (own && publicProfile && person.publicAvatar !== undefined)
-    displayPerson = { ...displayPerson, avatar: person.publicAvatar, avatarAi: person.publicAvatarAi };
+    displayPerson = { ...displayPerson, avatar: person.publicAvatar };
   // …and the public background.
   if (own && publicProfile && person.publicBackground !== undefined)
     displayPerson = { ...displayPerson, background: person.publicBackground };
@@ -864,7 +864,6 @@ export default function ProfilePage({
               : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}
                   origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)}
                   header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}</h2>
-                    {(state.mediaSheet === "picture" ? displayPerson.avatarAi : shownBackground?.ai) ? <ViewerAiLabel /> : null}
                     <button className="button outline" type="button" onClick={close}>{t("common.close")}</button></div>}>
                   {pictureViewer && shownPictures?.length ? (
                     <ProfilePictureCarousel personId={own ? "me" : person.id} own={own} pictures={shownPictures} alt={displayPerson.name}

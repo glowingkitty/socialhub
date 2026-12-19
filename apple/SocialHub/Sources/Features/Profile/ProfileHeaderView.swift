@@ -327,15 +327,6 @@ struct ProfileHeaderView<Actions: View>: View {
         .padding(.top, compact ? CGFloat(LandscapeLayout.compactProfileHeader(width: 0).topPadding) : topOffset + (wide ? 269 : 82))
         .padding(.bottom, wide ? 28 : 25)
         .background(alignment: .top) { curve }
-        .overlay(alignment: .top) {
-            // A background labelled AI generated (public or private): centred at the top of the
-            // header, level with the back button (web `.header-ai`: top 26 px, centred).
-            if background?.ai == true {
-                AiLabel(compact: true)
-                    .padding(.top, max(4, cornerTop - 46))
-                    .accessibilityIdentifier("profile-header-ai")
-            }
-        }
     }
 
     private var nameText: some View {
@@ -431,12 +422,6 @@ struct ProfileHeaderView<Actions: View>: View {
             }
         }
         .frame(width: 170, height: 170)
-        .overlay(alignment: .bottom) {
-            // Centred on the circle's bottom edge (web `.portrait-ai`: left 50% − 14px, bottom −14px).
-            if photoAi, ProfileImageStore.isPath(photo) {
-                AiLabel(compact: true).offset(y: 14).accessibilityIdentifier("profile-portrait-ai")
-            }
-        }
         .overlay(alignment: .topLeading) {
             if dummy { GuestPreviewLabel(overlay: true).padding(10) }
         }

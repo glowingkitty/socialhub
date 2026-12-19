@@ -3,9 +3,9 @@ import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { acceptProfileSheet, account, cliDevice, guestName, opened, openAccount, startSignUp, type Account } from './backend';
 
 // Profile backgrounds against the real server (WASM core), docs/specs/profile-images.md
-// "Backgrounds". The E2B stack runs mock moderation, AI detection and CSAM matching for the public
-// background, which read generated colour markers: a mostly cyan picture is "AI generated", a
-// mostly pink one "explicit". The private background is checked only in the browser's photo
+// "Backgrounds". The public background goes only to the (mock) known-CSAM matching, never to an
+// outside moderation or AI service (owner, 19 Dec 2026), so a mostly cyan picture is saved without
+// an AI label. The private background is checked only in the browser's photo
 // worker; here the shared stand-in worker (profile-photo-fixture.ts) reads the same pink marker (the real models never see explicit
 // test pictures; tests/components/private-photo-worker.spec.ts runs them). Every picture is
 // drawn on a canvas here (nothing sexual).
@@ -125,7 +125,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   // Own profile: the private background in the circle (what people you've met see).
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await expect(header(page).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
-  await expect(header(page).locator('.header-ai')).toHaveCount(0);
+  await expect(header(page).locator('[data-media-badge="ai"]')).toHaveCount(0);
 
   // Tapping the own picture opens the fullscreen viewer; Escape closes it.
   await header(page).getByRole('button', { name: 'Change profile pictures' }).click();
@@ -148,15 +148,15 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   expect(await natural(header(page).locator('.header-bg img'))).toEqual([1200, 760]);
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // The backgrounds sheet: replace the public one with an AI-generated picture (allowed,
-  // labelled); the private slot stays as it was.
+  // The backgrounds sheet: replace the public one with a picture the old AI check would have
+  // labelled (no outside check any more, so no label); the private slot stays as it was.
   const sheet = await backgroundsSheet(page);
   const privateImg = sheet.getByRole('img', { name: 'Your private background' }).locator('.background-image img');
   const privateSrc = await privateImg.getAttribute('src');
   await sheet.getByRole('button', { name: 'Public', exact: true }).click();
   const publicBefore = await sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img').getAttribute('src');
   const slot = await chooseBackground(page, sheet, 'public', 'cyan');
-  await expect(slot.getByRole('status')).toHaveText('Saved. It’s labelled “AI generated”.', { timeout: 30_000 });
+  await expect(slot.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
   await expect(sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img')).not.toHaveAttribute('src', publicBefore!);
   await sheet.getByRole('button', { name: 'Private', exact: true }).click();
   await expect(privateImg).toHaveAttribute('src', privateSrc!);
@@ -198,22 +198,14 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await bp.screenshot({ path: info.outputPath('friend-people-card.png') });
     await card.click();
     await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
-    // Until A's peer card (with the private background's key) arrives, B sees the public one
-    // (AI labelled); then the private one, which carries no label.
-    await expect.poll(async () => {
-      if (await header(bp).locator('.header-ai').count() === 0) return 0;
-      await bp.goto('/#people');
-      await card.click();
-      await header(bp).locator('.header-bg img').waitFor();
-      await bp.waitForTimeout(1500);
-      return header(bp).locator('.header-ai').count();
-    }, { timeout: 120_000, intervals: [2_000] }).toBe(0);
+    // No background carries an AI label (owner, 19 Dec 2026).
+    await expect(header(bp).locator('[data-media-badge="ai"]')).toHaveCount(0);
     await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/);
     // Someone else's picture and background open no editor.
     await expect(header(bp).getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
     await bp.screenshot({ path: info.outputPath('friend-sees-private.png') });
 
-    // C has not met A but follows them (CLI device of C): A's public background (AI labelled),
+    // C has not met A but follows them (CLI device of C): A's public background (no AI label),
     // reached through A's public post.
     const cliC = cliDevice();
     await cliC.login(c.email);
@@ -233,7 +225,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await expect(post).toBeVisible({ timeout: 60_000 });
     await post.locator('button.author').click();
     await expect(header(cp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
-    await expect(header(cp).locator('.header-ai')).toBeVisible();
+    await expect(header(cp).locator('[data-media-badge="ai"]')).toHaveCount(0);
     await expect(header(cp).getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
     await cp.screenshot({ path: info.outputPath('stranger-sees-public.png') });
     const withBackground = await geometry(cp);

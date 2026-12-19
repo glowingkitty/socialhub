@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { createMediaUploads } from '../../src/lib/backend/post-uploads';
 import type { PreparedPostMedia } from '../../src/lib/demo-post-media';
 
-// Upload-time AI checks (owner decision, 29 Nov 2026): one check per item after its upload, the
+// AI checks (owner decisions 29 Nov and 19 Dec 2026): run only when Post is pressed with Everyone (the
+// composer never asks while drafting); one check per item after its upload, the
 // result cached, dropped when the item is removed or the draft leaves the public audience.
 const item = (id: string): PreparedPostMedia => ({ id, kind: 'image', file: new Blob(['x']), feed: new Blob(['f']), thumbnail: new Blob(['t']), width: 4, height: 3 });
 
@@ -163,4 +164,20 @@ test('posting a public draft waits for the check and posts the marked upload', a
   met.add(a);
   expect(await met.ready([a])).toEqual(['h1']);
   expect(none.some((c) => c.op === 'media_ai_check')).toBe(false);
+});
+
+// Owner, 19 Dec 2026: no check while drafting (the composer only forgets results, PostComposer.tsx);
+// a draft switched to Met before Post sends nothing; Post with Everyone checks each item once.
+test('only posting with Everyone checks; a Met post never sends its picture to the check', async () => {
+  const { core, calls } = fakeCore(async () => ({ ai: false }));
+  const uploads = createMediaUploads(core, () => true);
+  const a = item('a');
+  uploads.add(a);
+  await uploads.ready([a]);
+  uploads.clearAi!('a');
+  await uploads.ready([a], undefined, false);
+  await settle();
+  expect(calls).not.toContain('media_ai_check');
+  await uploads.ready([a], undefined, true);
+  expect(calls.filter((op) => op === 'media_ai_check')).toHaveLength(1);
 });

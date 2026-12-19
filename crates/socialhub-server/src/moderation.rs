@@ -135,7 +135,8 @@ pub struct Image {
 #[derive(Clone, Debug, Default)]
 pub struct Input {
     /// `public_post`, `public_comment`, `report_post`, `report_comment`, `report` (other reported
-    /// content), `profile_image`, `interest_tag` or `group_name`. A report's text may end with a
+    /// content), `public_media`, `interest_tag` or `group_name`. Never a profile picture: those
+    /// go to no outside service (owner, 19 Dec 2026). A report's text may end with a
     /// line `Reported as: <reason>` (the reporter's pick; a hint for the model, not evidence).
     pub context: &'static str,
     pub text: String,
@@ -167,13 +168,13 @@ pub struct Verdict {
     /// "Is this a paid partnership or ad?", never a block or a strike. `None` when not asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paid_promotion: Option<bool>,
-    /// Profile pictures only (`profile_image`, Jev): what the model sees in the photo, the
-    /// fallback when Sightengine can't answer (`profile_images.rs`). `None` when not asked.
+    /// Public post media only (`public_media`, Jev): what the model sees in the photos, the
+    /// fallback when Sightengine can't answer. `None` when not asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<PhotoSignals>,
 }
 
-/// Jev's reading of a profile photo: the probabilities (0–1) that it is AI-generated or a
+/// Jev's reading of a public post's photos: the probabilities (0–1) that it is AI-generated or a
 /// drawing/rendering rather than a camera photo, that it shows explicit nudity or sexual content
 /// (swimwear is fine), and that it shows one person's face clearly.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -481,7 +482,7 @@ fn mock(input: &Input, started: Instant) -> Verdict {
     if input.context == "public_post" {
         v.paid_promotion = Some(MOCK_PROMOTION.iter().any(|p| text.contains(p)));
     }
-    if matches!(input.context, "profile_image" | "public_media") {
+    if input.context == "public_media" {
         // The same generated markers as the AI-detection mock, read from the largest size.
         v.photo = input
             .images
@@ -592,7 +593,7 @@ fn jev_questions(context: &str) -> Value {
             questions["category"]["criteria"][category] = json!(reason_label(category));
         }
     }
-    if matches!(context, "profile_image" | "public_media") {
+    if context == "public_media" {
         for (name, instructions, yes, no) in PHOTO_QUESTIONS {
             questions[name] = json!({
                 "type": "choice",
@@ -614,7 +615,7 @@ fn jev_questions(context: &str) -> Value {
     questions
 }
 
-/// Extra questions for a profile photo (`profile_image`): the same answers Sightengine gives
+/// Extra questions for public post photos (`public_media`): the same answers Sightengine gives
 /// (AI generation, explicit content, a clear face), used when Sightengine can't answer.
 const PHOTO_QUESTIONS: [(&str, &str, &str, &str); 3] = [
     (
@@ -637,7 +638,7 @@ const PHOTO_QUESTIONS: [(&str, &str, &str, &str); 3] = [
     ),
 ];
 
-/// The photo answers (`profile_image`), each as the probability of `yes`.
+/// The photo answers (`public_media`), each as the probability of `yes`.
 pub fn photo_signals(answers: &Value) -> Option<PhotoSignals> {
     let p = |name: &str| -> Option<f64> {
         let (label, table) = choice(answers, name)?;
@@ -681,7 +682,6 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
         return json!({"policy":TAG_POLICY,"kind":"Interest tag","text":tag,"images":[]});
     }
     let kind = match input.context {
-        "profile_image" => "Profile picture or background (the same picture in up to three sizes)",
         "public_media" => {
             "The photos and video frames of a public post (one picture per photo, a video's poster and keyframes)"
         }
@@ -886,7 +886,7 @@ async fn jev(
                         if let Some((outcome, category, p)) = decide_answer(&v["answers"]) {
                             let mut verdict = verdict("jev", outcome, &category, p, started, calls);
                             verdict.paid_promotion = paid_promotion(&v["answers"]);
-                            if matches!(input.context, "profile_image" | "public_media") {
+                            if input.context == "public_media" {
                                 verdict.photo = photo_signals(&v["answers"]);
                             }
                             return Ok(verdict);
@@ -923,7 +923,7 @@ async fn jev(
                         if let Some((outcome, category, p)) = decide_answer(&v["answers"]) {
                             let mut verdict = verdict("jev", outcome, &category, p, started, calls);
                             verdict.paid_promotion = paid_promotion(&v["answers"]);
-                            if matches!(input.context, "profile_image" | "public_media") {
+                            if input.context == "public_media" {
                                 verdict.photo = photo_signals(&v["answers"]);
                             }
                             return Ok(verdict);

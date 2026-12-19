@@ -290,9 +290,6 @@ struct ProfileImagePickerView: View {
             if state.step == "checking" {
                 PickerSpinner().frame(width: 96, height: 96)
             }
-            if state.showsAiLabel(for: kind) {
-                AiLabel(compact: true).offset(x: 2, y: 2)
-            }
         }
         .frame(width: 96, height: 96)
     }
@@ -687,7 +684,6 @@ enum ProfileImagePreviews {
         case "repositioning": return (.private, .cropping(preview: portrait, point: .center, fresh: false), false)
         case "checking": return (.private, .checking(preview: portrait), false)
         case "noFace": return rejected(.noFace)
-        case "aiGenerated": return rejected(.aiGenerated)
         case "explicit": return rejected(.explicit)
         case "guidelines": return rejected(.guidelines, .public)
         case "invalid": return (.private, .rejected(preview: nil, reason: .invalid), false)
@@ -696,8 +692,6 @@ enum ProfileImagePreviews {
         case "suspended": return rejected(.suspended)
         case "done": return (.private, .done(preview: portrait, ai: false), false)
         case "publicDone": return (.public, .done(preview: landscape, ai: false), false)
-        case "privateDoneAi": return (.private, .done(preview: portrait, ai: true), false)
-        case "publicDoneAi": return (.public, .done(preview: landscape, ai: true), false)
         default: return nil
         }
     }
@@ -725,11 +719,10 @@ enum ProfileImagePreviews {
         case "privateCropping": return StepVariant(kind: .private, state: .cropping(preview: portrait, point: .center, fresh: true), name: "Christopher")
         case "privateChecking": return StepVariant(kind: .private, state: .checking(preview: portrait), name: "Christopher")
         case "privateNoFace": return StepVariant(kind: .private, state: .rejected(preview: portrait, reason: .noFace))
-        case "privateAi": return StepVariant(kind: .private, state: .rejected(preview: portrait, reason: .aiGenerated))
         case "privateDone": return StepVariant(kind: .private, state: .done(preview: portrait, ai: false), name: "Christopher")
         case "public": return StepVariant(kind: .public, state: .empty)
         case "publicChecking": return StepVariant(kind: .public, state: .checking(preview: landscape))
-        case "publicDoneAi": return StepVariant(kind: .public, state: .done(preview: landscape, ai: true))
+        case "publicDone": return StepVariant(kind: .public, state: .done(preview: landscape, ai: false))
         default: return nil
         }
     }

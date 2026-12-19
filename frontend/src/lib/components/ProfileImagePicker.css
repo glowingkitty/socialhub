@@ -38,11 +38,6 @@
   width: 100%;
   height: 100%;
 }
-.pip-ai[data-component="MediaBadges"] {
-  position: absolute;
-  inset-inline-end: -2px;
-  bottom: -2px;
-}
 .pip-spinner[data-component="ProfileImagePicker"] {
   position: absolute;
   inset: 30px;

@@ -92,11 +92,6 @@ public enum ProfileImageCopy {
     public static var editLead: String { L10n.Profile.editProfileLead }
     public static var editClose: String { L10n.Profile.a11yCloseEditProfile }
 
-    /// AppShell / ProfileCard accessibility suffixes for a public picture labelled AI generated.
-    public static var ownAvatarAi: String { L10n.Profile.a11yOwnAvatarAi }
-    public static var cardAiSuffix: String { L10n.Profile.a11yPictureAiSuffix }
-    /// People cards: the background is labelled AI generated (web ProfileCard aria-label).
-    public static var cardBackgroundAiSuffix: String { L10n.Profile.a11yBackgroundAiSuffix }
 }
 
 // MARK: Rejections
@@ -104,7 +99,6 @@ public enum ProfileImageCopy {
 /// Why a photo was not saved (web `ProfileImageRejection`), with the sentence under the picker.
 public enum ProfileImageRejection: String, CaseIterable, Sendable {
     case noFace = "no_face"
-    case aiGenerated = "ai_generated"
     case explicit
     case guidelines
     case invalid
@@ -119,7 +113,6 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
     public var text: String {
         switch self {
         case .noFace: L10n.Profile.rejectNoFace
-        case .aiGenerated: L10n.Profile.rejectAiGenerated
         case .explicit: L10n.Profile.rejectExplicit
         case .guidelines: L10n.Profile.rejectGuidelines
         case .invalid: L10n.Profile.rejectInvalid
@@ -140,7 +133,6 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
 
     static let codes: [(String, ProfileImageRejection)] = [
         ("image_no_face", .noFace),
-        ("image_ai_generated", .aiGenerated),
         ("image_explicit", .explicit),
         ("image_guidelines", .guidelines),
         ("image_variants_mismatch", .invalid),
@@ -201,10 +193,10 @@ public enum ProfileImagePickerState: Equatable, Sendable {
 
     public var busy: Bool { self == .preparing || step == "checking" }
     public var isDone: Bool { step == "done" }
-    public var showsAiLabel: Bool { if case .done(_, true) = self { true } else { false } }
-    /// The private picture is never AI generated (the server refuses it, `image_ai_generated`),
-    /// so it never carries the label; only the public picture can.
-    public func showsAiLabel(for kind: ProfileImageKind) -> Bool { kind == .public && showsAiLabel }
+    /// Profile pictures carry no AI label (owner, 19 Dec 2026: no outside service looks at them);
+    /// `ai` of `.done` is ignored.
+    public var showsAiLabel: Bool { false }
+    public func showsAiLabel(for kind: ProfileImageKind) -> Bool { false }
 
     public var rejection: ProfileImageRejection? {
         if case .rejected(_, let reason) = self { reason } else { nil }
@@ -242,7 +234,7 @@ public enum ProfileImagePickerState: Equatable, Sendable {
         case .preparing: L10n.Profile.preparingPhoto
         case .cropping: ProfileCrop.pictureStatus
         case .checking: L10n.Profile.checkingPhoto
-        case .done(_, let ai): ai ? L10n.Profile.savedAiForEveryone : L10n.Profile.saved
+        case .done: L10n.Profile.saved
         default: ""
         }
     }

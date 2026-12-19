@@ -47,9 +47,6 @@ fn pair(bg: [u8; 3], fg: [u8; 3], share: f64) -> (Vec<u8>, Vec<u8>) {
         picture(1280, 960, bg, fg, share),
     )
 }
-fn rejected(c: &mut Sdk, kind: &str, images: (Vec<u8>, Vec<u8>), code: &str) {
-    fail(c.set_profile_image(kind, &images.0, &images.1), code);
-}
 
 #[test]
 fn guests_cannot_upload_profile_images() {
@@ -206,13 +203,17 @@ fn public_and_private_images_are_checked_stored_and_shared() {
     );
     assert_eq!(signed_out.status(), 200);
     assert_eq!(signed_out.bytes().unwrap().as_ref(), t);
-    // An AI-generated public image is allowed and labelled.
+    // Profile pictures go to no outside service (owner, 19 Dec 2026): what the AI mock would
+    // flag is saved like any picture, without an AI label.
     let (t, l) = pair(CYAN, CYAN, 0.0);
     assert_eq!(
         alice.set_profile_image("public", &t, &l).unwrap()["ai"],
-        true
+        false
     );
-    assert_eq!(bob.profile_image_status(&me).unwrap()["public"]["ai"], true);
+    assert_eq!(
+        bob.profile_image_status(&me).unwrap()["public"]["ai"],
+        false
+    );
 
     // Private: the checked variants are encrypted on the client.
     let (t, l) = pair(SKY, SKIN, 0.2);
@@ -393,17 +394,18 @@ fn pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working() {
     );
 }
 
+/// Profile pictures go to no outside service (owner, 19 Dec 2026): what the mocks would flag as
+/// explicit is not looked at by any provider. Only the sizes, the variants' match and the
+/// known-CSAM lookup are checked on the server.
 #[test]
-fn public_images_are_checked_for_explicit_content() {
+fn public_images_are_checked_only_for_size_variants_and_known_csam() {
     let s = system();
     let mut alice = s.user("alice", true);
-    rejected(
-        &mut alice,
-        "public",
-        pair(PINK, PINK, 0.0),
-        "image_explicit",
+    let (t, l) = pair(PINK, PINK, 0.0);
+    assert_eq!(
+        alice.set_profile_image("public", &t, &l).unwrap()["ai"],
+        false
     );
-    // Swimwear is fine (Instagram-like standard).
     let (t, l) = pair(BEIGE, SWIM, 0.25);
     alice.set_profile_image("public", &t, &l).unwrap();
     // A mismatched pair (clean thumbnail, different large image) is refused.
@@ -413,8 +415,13 @@ fn public_images_are_checked_for_explicit_content() {
         alice.set_profile_image("public", &t, &l),
         "image_variants_mismatch",
     );
-    // Rejections store only the outcome and hashes, never the image.
-    assert!(s.count("SELECT count(*) FROM image_checks WHERE NOT ok") >= 1);
+    let me = id(&alice.account);
+    assert_eq!(
+        s.json(&format!(
+            "SELECT coalesce(json_agg(DISTINCT result->>'by'), '[]') FROM image_checks WHERE account_id='{me}' AND kind='public'"
+        )),
+        json!(["none"])
+    );
 }
 
 #[test]
@@ -530,95 +537,51 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     );
 }
 
-/// Staging, 5 Dec 2026: Sightengine's plan was used up and every private picture failed with
-/// "can't be checked right now". Now Jev's reading of the same photo stands in (nudity, AI, a
-/// face), the outage is recorded and the owner alerted, and nothing is saved unchecked.
+/// Staging, 5 Dec 2026: Sightengine's plan was used up and every picture failed with "can't be
+/// checked right now". Profile pictures no longer go to Sightengine or Jev at all (owner, 19 Dec
+/// 2026): with the AI provider out of quota and no moderation provider, pictures are still saved
+/// and neither provider is ever asked.
 #[test]
-fn a_used_up_sightengine_plan_falls_back_to_jev_and_alerts_the_owner() {
-    let s = System::configured(|s| {
-        s.moderation.provider = "mock".into();
-        s.moderation.admin_email = Some("admin@example.test".into());
-        s.ai_detection.provider = "mock_quota".into();
-        s.csam.hash_providers = vec!["mock".into()];
-        s.csam.classifier = "mock".into();
-        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
-    });
-    let mut alice = s.user("alice", true);
-    let me = id(&alice.account);
-
-    // The local check and encrypted upload do not touch the exhausted provider.
-    let [small, medium, large] = three(SKY, SKIN, 0.2);
-    alice
-        .set_private_profile_image_checked(&small, &medium, &large)
-        .unwrap();
-    assert_eq!(
-        alice.profile_image("me", "private", "large").unwrap(),
-        large
-    );
-    rejected(&mut alice, "public", pair(PINK, SKY, 0.1), "image_explicit");
-    // A public picture still gets its AI label.
-    alice
-        .set_profile_image("public", &pair(CYAN, SKY, 0.1).0, &pair(CYAN, SKY, 0.1).1)
-        .unwrap();
-    assert_eq!(
-        alice.profile_image_status("me").unwrap()["public"]["ai"],
-        true
-    );
-
-    // The outage is kept, alerted once (not on every upload) and visible on /health/providers.
-    let row = s.json(
-        "SELECT json_build_object('ok',ok,'problem',problem,'alerted',alerted_at IS NOT NULL) FROM provider_status WHERE provider='sightengine'",
-    );
-    assert_eq!(
-        row,
-        json!({"ok":false,"problem":"quota_exhausted","alerted":true})
-    );
-    // Admin only (tests/fail_loudly.rs covers the refusals): alice is made the admin here.
-    s.sql(&format!(
-        "UPDATE accounts SET email='admin@example.test' WHERE id='{me}'"
-    ));
-    let health = s.request(
-        "GET",
-        "/health/providers",
-        alice.token.as_str(),
-        json!(null),
-    );
-    assert_eq!(health.status(), 200);
-    let health: serde_json::Value = health.json().unwrap();
-    assert_eq!(
-        health["providers"]["sightengine"]["problem"],
-        "quota_exhausted"
-    );
-    assert!(
-        health["providers"]["sightengine"]["detail"].is_null(),
-        "no provider message in public"
-    );
-    // The mock moderation is not Jev: only the configured real providers get a row.
-    assert!(health["providers"]["jev"].is_null());
-}
-
-/// With neither Sightengine nor a photo reading, a private picture is not saved, and the
-/// error says the checks are paused (the owner has to act), not "try again in a few minutes".
-#[test]
-fn without_any_photo_check_the_error_says_checks_are_paused() {
-    let s = System::configured(|s| {
-        s.moderation.provider = "none".into();
-        s.ai_detection.provider = "mock_quota".into();
-        s.csam.hash_providers = vec!["mock".into()];
-        s.csam.classifier = "mock".into();
-        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
-    });
-    let mut alice = s.user("alice", true);
-    rejected(
-        &mut alice,
-        "public",
-        pair(SKY, SKIN, 0.2),
-        "image_check_paused",
-    );
-    assert_eq!(
-        s.count("SELECT count(*) FROM profile_images WHERE kind='public'"),
-        0
-    );
+fn profile_pictures_never_depend_on_sightengine_or_jev() {
+    for moderation in ["mock", "none"] {
+        let s = System::configured(move |s| {
+            s.moderation.provider = moderation.into();
+            s.moderation.admin_email = Some("admin@example.test".into());
+            s.ai_detection.provider = "mock_quota".into();
+            s.csam.hash_providers = vec!["mock".into()];
+            s.csam.classifier = "mock".into();
+            s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        });
+        let mut alice = s.user("alice", true);
+        let [small, medium, large] = three(SKY, SKIN, 0.2);
+        alice
+            .set_private_profile_image_checked(&small, &medium, &large)
+            .unwrap();
+        assert_eq!(
+            alice.profile_image("me", "private", "large").unwrap(),
+            large
+        );
+        for (t, l) in [
+            pair(PINK, SKY, 0.1),
+            pair(CYAN, SKY, 0.1),
+            pair(SKY, SKIN, 0.2),
+        ] {
+            alice.set_profile_image("public", &t, &l).unwrap();
+            assert_eq!(
+                alice.profile_image_status("me").unwrap()["public"]["ai"],
+                false
+            );
+        }
+        assert_eq!(
+            s.count("SELECT count(*) FROM provider_status WHERE provider IN ('sightengine','jev')"),
+            0,
+            "no outside photo check was asked ({moderation})"
+        );
+        assert_eq!(
+            s.count("SELECT count(*) FROM ai_recheck_queue WHERE kind='profile_image'"),
+            0
+        );
+    }
 }
 
 /// The private picture survives a username sync at sign-in, and a device that lost it takes it

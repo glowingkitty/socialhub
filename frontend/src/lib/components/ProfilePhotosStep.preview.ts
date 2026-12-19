@@ -22,9 +22,8 @@ export const variants = {
   privateCropping: { name: "Christopher", state: { step: "cropping", preview: portraitPicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: true } },
   privateChecking: { name: "Christopher", state: { step: "checking", preview: portraitPicture } },
   privateNoFace: { state: { step: "rejected", preview: portraitPicture, reason: "no_face" } },
-  privateAi: { state: { step: "rejected", preview: portraitPicture, reason: "ai_generated" } },
   privateDone: { name: "Christopher", state: { step: "done", preview: portraitPicture } },
   public: { ...publicStep, state: { step: "empty" } },
   publicChecking: { ...publicStep, state: { step: "checking", preview: landscapePicture } },
-  publicDoneAi: { ...publicStep, state: { step: "done", preview: landscapePicture, ai: true } },
+  publicDone: { ...publicStep, state: { step: "done", preview: landscapePicture } },
 };

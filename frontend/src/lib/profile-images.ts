@@ -11,7 +11,6 @@ import { useStore } from "#lib/store";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
-import { mediaProvenance, type AiProvenance } from "./backend/media-provenance";
 import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
 import { CENTER, cropAroundFace, type CropPoint } from "./profile-crop";
 import { t, type MessageKey, type MessageParams } from "./i18n";
@@ -28,10 +27,10 @@ export type ProfileImagePickerState =
   | { step: "cropping"; preview: string; point: CropPoint; fresh: boolean }
   | { step: "checking"; preview: string }
   | { step: "rejected"; preview?: string; reason: ProfileImageRejection }
-  | { step: "done"; preview: string; ai?: boolean };
+  | { step: "done"; preview: string };
 
 export type ProfileImageRejection =
-  | "no_face" | "ai_generated" | "explicit" | "guidelines" | "invalid" | "not_allowed"
+  | "no_face" | "explicit" | "guidelines" | "invalid" | "not_allowed"
   | "unavailable" | "paused" | "suspended" | "account_required" | "failed";
 
 /** A message key without placeholders. */
@@ -46,9 +45,6 @@ export function translatedRecord<K extends string>(keys: Record<K, PlainKey>): R
 
 export const REJECTION_KEYS: Record<ProfileImageRejection, PlainKey> = {
   no_face: "profile.rejectNoFace",
-  // The private picture must be a real photo (the server refuses AI-generated ones): no "Try again",
-  // the same picture would fail again; only "Choose another" and "Cancel".
-  ai_generated: "profile.rejectAiGenerated",
   explicit: "profile.rejectExplicit",
   guidelines: "profile.rejectGuidelines",
   invalid: "profile.rejectInvalid",
@@ -66,7 +62,6 @@ export function profileImageRejection(error: unknown): ProfileImageRejection {
   const raw = error instanceof Error ? error.message : String(error);
   const known: [string, ProfileImageRejection][] = [
     ["image_no_face", "no_face"],
-    ["image_ai_generated", "ai_generated"],
     ["image_explicit", "explicit"],
     ["image_guidelines", "guidelines"],
     ["image_variants_mismatch", "invalid"],
@@ -95,14 +90,13 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   const [editing, setState] = useState<ProfileImagePickerState>();
   // The account can restore its pictures after the viewer has already opened.
   const state: ProfileImagePickerState = editing ??
-    (saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
+    (saved ? { step: "done", preview: saved.url } : { step: "empty" });
   /** The picture being cropped (stays on this device). */
   const source = useRef<CropSource | null>(null);
   /** Reposition: the same picture in a new crop (no past picture; likes kept). */
   const samePicture = useRef(false);
   /** The prepared crop, kept for "Try again". */
   const prepared = useRef<ProfilePicture | null>(null);
-  const provenance = useRef<AiProvenance | undefined>(undefined);
   const urls = useRef<string[]>([]);
   const openVersion = useRef(0);
   useEffect(() => () => {
@@ -122,12 +116,9 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     try {
       dropSource();
       prepared.current = null;
-      const reading = fresh && kind === "public" ? mediaProvenance(blob) : undefined;
       const picture = await openCropSource(blob, { check });
-      const declaration = await reading;
       if (version !== openVersion.current) { picture.dispose(); return; }
       source.current = picture;
-      provenance.current = declaration;
       samePicture.current = !fresh;
       const face = fresh ? await import("./private-photo/check")
         .then(({ locateProfileFace }) => locateProfileFace(blob)).catch(() => undefined) : undefined;
@@ -162,9 +153,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
       const at = point ?? state.point;
       setState({ step: "checking", preview: state.preview });
       try {
-        const declaration = provenance.current;
         prepared.current = await prepareProfilePictureCrop(source.current, at, kind === "public" ? strokes : undefined);
-        prepared.current.aiProvenance = declaration;
       } catch {
         setState({ step: "rejected", reason: "invalid" });
         return;
@@ -180,9 +169,9 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     if (!images) return;
     setState({ step: "checking", preview });
     try {
-      const { ai } = await images.set(kind, photo, { samePicture: samePicture.current });
+      await images.set(kind, photo, { samePicture: samePicture.current });
       prepared.current = null;
-      setState(images.current(kind) ? undefined : { step: "done", preview, ai });
+      setState(images.current(kind) ? undefined : { step: "done", preview });
     } catch (error) {
       setState({ step: "rejected", preview, reason: profileImageRejection(error) });
     }

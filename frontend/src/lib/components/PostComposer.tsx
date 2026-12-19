@@ -616,12 +616,13 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   /** Known and not flagged: only such an item is uploaded or checked (a flagged one is never sent). */
   const sendable = (mediaId: string) => hashes.current.has(mediaId) && !flagOf(mediaId);
   const uploadKey = state.media.map(({ id }) => `${id}:${uploads?.state(id)?.phase ?? ""}:${sendable(id)}`).join("|");
+  // No check while drafting (owner, 19 Dec 2026): a picture goes to the AI and moderation checks
+  // only once Post is pressed with Everyone as the audience (post-uploads.ts `ready`), so a draft
+  // that is switched to Met or close friends first has sent nothing. A result from an earlier
+  // public attempt is forgotten when the audience changes.
   useEffect(() => {
-    if (!uploads?.checkAi) return;
-    for (const { id } of state.media) {
-      if (state.audience === "public" && sendable(id)) uploads.checkAi(id);
-      else uploads.clearAi?.(id);
-    }
+    if (state.audience === "public") return;
+    for (const { id } of state.media) uploads?.clearAi?.(id);
   }, [state.audience, uploadKey, uploads]);
   // Start uploads for attachments that have none yet (after a restore, or once signed in).
   useEffect(() => { for (const item of state.media) if (sendable(item.id)) uploads?.add(item); });

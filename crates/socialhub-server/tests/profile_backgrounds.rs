@@ -52,7 +52,6 @@ fn stripes(w: u32, h: u32) -> Vec<u8> {
 const SKY: [u8; 3] = [90, 150, 210];
 const FIELD: [u8; 3] = [60, 140, 60];
 const CYAN: [u8; 3] = [0, 255, 255]; // the mock's "AI-generated" marker
-const PINK: [u8; 3] = [255, 20, 147]; // the mock's "explicit" marker
 const MAGENTA: [u8; 3] = [255, 0, 255]; // the mock's "against the guidelines" marker
 
 /// Card (≈640 px) and header (≈1600 px) of the same landscape picture.
@@ -105,15 +104,16 @@ fn public_background_is_checked_stored_labelled_repositioned_and_removed() {
     assert_eq!(status["public"]["crop"], crop());
     assert_eq!(status["private"], Value::Null);
 
-    // An AI-generated background is allowed and carries the label.
+    // No outside service looks at a background (owner, 19 Dec 2026): what the AI mock would
+    // flag is saved without an AI label.
     let (c2, h2) = pair(CYAN, CYAN, 0.0);
     let r = alice
         .set_profile_background("public", &c2, &h2, &crop())
         .unwrap();
-    assert_eq!(r["ai"], true);
+    assert_eq!(r["ai"], false);
     assert_eq!(
         carol.profile_background_status(&me).unwrap()["public"]["ai"],
-        true
+        false
     );
 
     // Reposition: only the visible areas change (no new check), the version moves on.
@@ -296,21 +296,11 @@ fn private_background_is_checked_on_the_device_encrypted_and_shared_with_connect
 }
 
 #[test]
-fn backgrounds_breaking_the_rules_are_refused_without_a_strike() {
+fn refused_backgrounds_are_no_strike_and_store_nothing() {
     let s = system();
     let mut alice = s.user("alice", true);
     let me = id(&alice.account);
-    // The public background gets the server's checks.
-    let (c, h) = pair(PINK, PINK, 0.0);
-    fail(
-        alice.set_profile_background("public", &c, &h, &crop()),
-        "image_explicit",
-    );
     let (c, h) = pair(MAGENTA, MAGENTA, 0.0);
-    fail(
-        alice.set_profile_background("public", &c, &h, &crop()),
-        "image_guidelines",
-    );
     // The private one never goes to the server's check: the old plaintext path is refused
     // before anything is decoded (the device checks it; see private_media_providers.rs).
     fail(
