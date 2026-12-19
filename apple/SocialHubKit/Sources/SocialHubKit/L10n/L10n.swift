@@ -48,6 +48,7 @@ public enum L10n {
         var bundle: Bundle?
         var language: String?
         var defaults: UserDefaults = .standard
+        var deviceLocale: Locale?
     }
     private static let state = State()
 
@@ -121,9 +122,23 @@ public enum L10n {
     /// The locale for formatters: the UI language with the device's region (`de` + `AT`).
     public static var locale: Locale {
         let language = language
-        if Locale.current.language.languageCode?.identifier == language { return Locale.current }
-        if let region = Locale.current.region?.identifier { return Locale(identifier: "\(language)_\(region)") }
+        let device = deviceLocale
+        if device.language.languageCode?.identifier == language { return device }
+        if let region = device.region?.identifier { return Locale(identifier: "\(language)_\(region)") }
         return Locale(identifier: language)
+    }
+
+    /// The device's locale: `Locale.current`, unless pinned (tests pin one so date and number text
+    /// does not depend on the machine's region).
+    static var deviceLocale: Locale {
+        state.lock.lock(); defer { state.lock.unlock() }
+        return state.deviceLocale ?? Locale.current
+    }
+
+    /// Pins the device locale (nil: the machine's again). For tests.
+    static func pinDeviceLocale(_ locale: Locale?) {
+        state.lock.lock(); defer { state.lock.unlock() }
+        state.deviceLocale = locale
     }
 
     private static func loadPreferenceLocked() {

@@ -219,7 +219,12 @@ final class LivePostsTests: XCTestCase {
         let outcome = try await session.publishPost(text: "Hi", audience: "public", location: location, media: [photo, video],
                                                     progress: { stages.append($0) })
         XCTAssertEqual(outcome, PublishOutcome(id: "p1", status: "published"))
-        let upload = bridge.lock.withLock { bridge.calls.filter { $0.op.hasPrefix("media_") || $0.op == "post" } }
+        // The AI check of a public post's media runs beside the upload (PostUploads), so its place among
+        // the calls is not fixed: it is checked separately, once per file.
+        let upload = bridge.lock.withLock { bridge.calls.filter { ($0.op.hasPrefix("media_") && $0.op != "media_ai_check") || $0.op == "post" } }
+        let checked = bridge.lock.withLock { bridge.calls.filter { $0.op == "media_ai_check" }.compactMap { $0.args["handle"].string } }
+        XCTAssertEqual(Set(checked), ["h1", "h2"])
+        XCTAssertEqual(checked.count, 2)
         XCTAssertEqual(upload.map(\.op), [
             "media_begin", "media_preview", "media_feed", "media_upload_part", "media_upload_part",
             "media_begin", "media_preview", "media_feed", "media_poster",
@@ -291,7 +296,8 @@ final class LivePostsTests: XCTestCase {
         XCTAssertEqual(comments.first?.text, "Hello r1")
 
         try await session.reply(to: "p1", audience: "close", text: "Nice")
-        XCTAssertEqual(bridge.args(of: "post"), ["text": "Nice", "audience": "met", "parent": "p1"])
+        // A comment inherits the post's own audience (docs/specs/posting.md "Comments"; web `reply`).
+        XCTAssertEqual(bridge.args(of: "post"), ["text": "Nice", "audience": "close", "parent": "p1"])
         try await session.reply(to: "p2", audience: "public", text: String(repeating: "a", count: 1200))
         XCTAssertEqual(bridge.args(of: "post")?["audience"], "public")
         XCTAssertEqual(bridge.args(of: "post")?["text"].string?.count, 1000)

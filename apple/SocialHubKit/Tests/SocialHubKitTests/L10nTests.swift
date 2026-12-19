@@ -20,12 +20,14 @@ final class L10nTests: XCTestCase {
     }
 
     func testSystemLanguagePicksFirstSupported() {
-        XCTAssertEqual(L10n.systemLanguage(preferred: ["it-IT", "fr-CA", "en"]), "fr")
+        // The app's languages are the catalog's (English and German today).
+        XCTAssertEqual(L10n.systemLanguage(preferred: ["it-IT", "de-AT", "en"]), "de")
+        XCTAssertEqual(L10n.systemLanguage(preferred: ["it-IT", "fr-CA"]), "en", "no supported language: English")
         XCTAssertEqual(L10n.systemLanguage(preferred: ["ja"]), "en")
     }
 
     func testLanguagesComeFromTheCatalog() {
-        XCTAssertEqual(L10n.languages.map(\.code), ["en", "de", "es", "fr"])
+        XCTAssertEqual(L10n.languages.map(\.code), ["en", "de"])
         XCTAssertEqual(L10n.languages[1].name, "Deutsch")
     }
 

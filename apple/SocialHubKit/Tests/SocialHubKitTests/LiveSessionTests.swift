@@ -152,7 +152,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
         if op == "chat_send", let gate = sendGate { await gate() }
         await beforeCall?(op)
-        return try lock.withLock {
+        // The scripted answer is read on the main actor, where the tests set the server state up:
+        // reading it from a pool thread raced with those writes (a crash in the dictionary lookup).
+        return try await MainActor.run { try answer(op, args, bytes) }
+    }
+
+    private func answer(_ op: String, _ args: JSONValue, _ bytes: Data?) throws -> JSONValue {
+        try lock.withLock {
             calls.append((op, args, bytes))
             journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
             if op == "chat_reader_restore" {
@@ -319,9 +325,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             // Chat photos and videos (docs/specs/chat-media.md): one chunk per file.
             case "space_create":
                 return ["space": ["id": args["id"], "title": args["title"], "saved": args["save_to_account"]]]
-            case "media_begin": return ["handle": .string("h\(calls.count)"), "chunks": 1]
-            case "media_upload_part": return ["done": 1, "total": 1, "complete": true]
-            case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard": return [:]
+            // (media_begin, media_upload_part and the variants are answered further down, once:
+            // a second `case` for them here would shadow that and break the handle numbering.)
             case "chat_send_media": return ["id": "sent-media-1"]
             // Receiver transcripts (docs/specs/chat-files.md): kept per account by the core.
             case "chat_transcript_save":
@@ -415,6 +420,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "password_login_code":
                 signedIn = true; anonymous = false; masterKey = "master-2"; loginStep = nil
                 return status
+            case "password_login_migrate":
+                // Older account: the core waits for the chosen factor's code (client-core login.rs).
+                return ["step": args["method"].string == "email" ? "email_code" : "authenticator"]
             case "password_login_resend", "second_factor_set", "authenticator_confirm": return [:]
             case "recover_email_code": return ["verification_id": "rv1"]
             case "backup_code_count": return ["count": 2]
@@ -454,6 +462,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 let done = min(mediaChunks, (args["first"].int ?? 0) + (args["count"].int ?? 1))
                 return ["handle": args["handle"], "done": .number(Double(done)), "total": .number(Double(mediaChunks)),
                         "complete": .bool(done >= mediaChunks)]
+            case "media_ai_check": return ["ai": false]
             case "moderation_status": return moderation
             case "moderation_notices_seen": return [:]
             case "post_quota": return quota
@@ -819,6 +828,8 @@ final class LiveSessionTests: XCTestCase {
 
     func testSignOutClearsJournalAndMaster() async throws {
         let session = try await onlineGuest()
+        // Signing in starts background reads; they must be done before the wipe is checked.
+        await session.finishBackgroundWork()
         XCTAssertNotNil(try journal.load())
         XCTAssertNotNil(keys.load())
         try await session.signOut()
@@ -1027,6 +1038,8 @@ final class LiveSessionTests: XCTestCase {
 
     func testOwnPrivateNameIsSetAndClearedThroughTheCore() async throws {
         let session = makeSession(profile: "ari")
+        await session.start()
+        await session.finishBackgroundWork()   // start() syncs the profile name in the background first
         bridge.ownShared = ["phone": "+49 30 5550123"]
         let initial = try await session.privateName()
         XCTAssertEqual(initial, "")
@@ -1537,7 +1550,7 @@ extension LiveSessionTests {
         let message = try XCTUnwrap(state.conversations.first?.messages.first)
         XCTAssertEqual(message.media?.count, 2)
         XCTAssertEqual(message.media?[1].duration, 12.5)
-        XCTAssertEqual(ChatList.preview(state.conversations[0]), "A photo and a video")
+        XCTAssertEqual(ChatList.preview(state.conversations[0]), "📷 🎥 A photo and a video", "icons per kind, like the web list")
     }
 }
 

@@ -563,9 +563,9 @@ public final class LiveSession {
                 if restoredPhoto { recordStartup(.cachedProfilePhoto, started: photoOpening) }
                 if current.anonymous {
                     // Migration of a username-only guest, and the name read back from the core.
-                    Task {
-                        try? await syncProfileName()
-                        try? await refreshConnections(); _ = try? await refreshChats()
+                    background {
+                        try? await self.syncProfileName()
+                        try? await self.refreshConnections(); _ = try? await self.refreshChats()
                     }
                 }
             } else {
@@ -596,24 +596,41 @@ public final class LiveSession {
         if next.anonymous {
             phase = .guest
             if next.guestOnline {
-                Task { _ = try? await self.refreshChats() }
+                background { _ = try? await self.refreshChats() }
                 startPolling()
             }
             // A guest's interests are private only (in the private profile on this device).
-            Task { await self.refreshOwnInterests() }
+            background { await self.refreshOwnInterests() }
         } else {
             phase = .signedIn
             if let name = next.accountUsername { setUsername(name) }
             // First in the core's queue: the chat list (one request), before profile and feed.
-            Task { _ = try? await self.refreshChats() }
+            background { _ = try? await self.refreshChats() }
             startPolling()
-            Task {
+            background {
                 await self.refreshOwnProfileImages()
                 await self.refreshOwnInterests()
                 await self.refreshOwnBackgrounds()
                 try? await self.refreshConnections()
                 try? await self.refreshFeed()
             }
+        }
+    }
+
+    /// The work signing in starts in the background (chat list, own images, connections, feed).
+    @ObservationIgnored private var backgroundWork: [Task<Void, Never>] = []
+
+    private func background(_ work: @escaping @MainActor () async -> Void) {
+        backgroundWork.removeAll { $0.isCancelled }
+        backgroundWork.append(Task { await work() })
+    }
+
+    /// Waits until the work signing in started in the background has finished (tests, and anything
+    /// that must not race with it, such as wiping the device).
+    public func finishBackgroundWork() async {
+        while let task = backgroundWork.first {
+            await task.value
+            backgroundWork.removeAll { $0 == task }
         }
     }
 
@@ -1060,8 +1077,13 @@ public final class LiveSession {
         let username = json["username"].string ?? ""
         let cardName = json["card_name"].text
         let privateName = json["private_name"].text
-        let name = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
-            ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username))
+        let known = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
+            ?? (names[coreId].flatMap { $0.isEmpty ? nil : $0 })
+            ?? cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username)
+        // A view that names nobody (a group member without a username) never replaces a name already shown.
+        let name = known.map { displayName(coreId, fallback: $0) }
+            ?? people.first(where: { $0.id == id })?.name
+            ?? displayName(coreId)
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         // Guests (joined a group by link without an account): the server's person `anonymous`.

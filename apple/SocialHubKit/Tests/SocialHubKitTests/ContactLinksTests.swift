@@ -321,10 +321,12 @@ final class ContactInputTests: XCTestCase {
         let address = HomeAddress(label: "Torstraße 1, Berlin", street: "Torstraße 1", city: "Berlin", country: "Germany",
                                   latitude: 52.53, longitude: 13.40, source: "search")
         let withPhoto = SavedContact(id: "ana", name: "Ana Lopez", addedAt: "2026-11-20T10:00:00Z", photoId: "p1",
-                                     homeCities: ["Berlin, Germany"], homeAddress: address)
+                                     homeCities: ["Berlin, Germany"], homeAddress: address, backgroundId: "b1")
         let without = SavedContact(id: "ben", name: "Ben", addedAt: "2026-11-19T10:00:00Z", homeCities: ["Berlin, Germany"])
         XCTAssertEqual(ContactBook.person(withPhoto).avatar, "contact-photo:p1")
-        XCTAssertEqual(ContactBook.person(withPhoto).cover, "contact-photo:p1")
+        // The cover is the contact's own background photo (web contact-cards.ts), never the profile photo.
+        XCTAssertEqual(ContactBook.person(withPhoto).cover, "contact-photo:b1")
+        XCTAssertEqual(ContactBook.person(without).cover, "")
         XCTAssertEqual(ContactBook.person(without).avatar, "")
         XCTAssertEqual(PeopleDirectory.contactPerson(withPhoto).avatar, "contact-photo:p1")
         XCTAssertEqual(ContactBook.photoId(fromPath: "contact-photo:p1"), "p1")

@@ -11,7 +11,8 @@ final class ChatsTests: XCTestCase {
         XCTAssertEqual(ChatList.recent(all).first?.title, "Christopher")
         XCTAssertEqual(ChatList.earlier(all).map(\.title), ["Sofia"])
         XCTAssertTrue(ChatList.filter(all, search: "", filter: ChatFilter(unread: true)).allSatisfy { $0.unread > 0 })
-        XCTAssertEqual(ChatList.filter(all, search: "CAKE").map(\.title), ["Friday Makers"])
+        // The search reads the title and the last message (web chat list): "extension" is in the group's last one.
+        XCTAssertEqual(ChatList.filter(all, search: "EXTENSION").map(\.title), ["Friday Makers"])
         XCTAssertTrue(ChatList.filter(all, search: "", filter: ChatFilter(who: .groups)).allSatisfy { $0.personIds.count > 1 })
     }
 

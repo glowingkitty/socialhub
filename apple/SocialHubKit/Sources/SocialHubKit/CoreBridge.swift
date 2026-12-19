@@ -307,6 +307,9 @@ public actor CoreClient {
     private var storedMaster: String?
     private var poisoned = false
     private var journalRevision: UInt64 = 0
+    /// Counts the wipes (`forget`): a call that was already running when the device was wiped must
+    /// not write its journal or key back afterwards.
+    private var wipeEpoch: UInt64 = 0
     private var projectingPage = false
     private var pageWaiters: [CheckedContinuation<Void, Never>] = []
     private var localReader: (account: String, bridge: any CoreBridge)?
@@ -324,6 +327,7 @@ public actor CoreClient {
     public func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let result: JSONValue
+        let epoch = wipeEpoch
         do {
             result = try await bridge.call(op, args, bytes: bytes)
         } catch {
@@ -334,13 +338,18 @@ public actor CoreClient {
                 throw error
             }
             // A failed call may still have written (a session refresh): commit it too.
-            try? await commit()
+            if epoch == wipeEpoch { try? await commit() }
             throw error
         }
         if op == "sign_out" || op == "delete_account" {
             forget()
             _ = await bridge.takeJournal()
             return result
+        }
+        // Wiped while this call was running (deleted or signed out elsewhere): drop what it wrote.
+        if epoch != wipeEpoch {
+            _ = await bridge.takeJournal()
+            throw CancellationError()
         }
         try await commit()
         return try await afterCommit(op, result)
@@ -464,6 +473,7 @@ public actor CoreClient {
 
     /// Remove the journal and the master key (account deleted).
     private func forget() {
+        wipeEpoch &+= 1
         localReader = nil
         journalRevision &+= 1
         try? journal.clear()

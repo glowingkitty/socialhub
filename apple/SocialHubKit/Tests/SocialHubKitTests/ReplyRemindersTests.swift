@@ -93,9 +93,11 @@ final class LiveRemindersTests: XCTestCase {
         store.accept(name: "ari")
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
         let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
-        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        // Seed the fake server before signing in: signing in starts a background chat refresh that reads
+        // this state, and writing it afterwards raced with that read (a crash in the dictionary lookup).
         bridge.chatList = [["id": "c1", "sequence": 1, "waiting_since": "2026-11-27T10:00:00.000Z"]]
         bridge.chatInfo["c1"] = ["members": [["id": "me1", "username": "ari"], ["id": "p2", "username": "mika_42"]]]
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         return (session, bridge)
     }
 

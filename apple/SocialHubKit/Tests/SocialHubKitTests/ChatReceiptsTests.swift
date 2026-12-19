@@ -63,7 +63,7 @@ final class ChatReceiptsTests: XCTestCase {
         bridge.chatList = [["id": "c1", "sequence": 2]]
         bridge.chatInfo["c1"] = ["kind": "direct", "members": [["id": "me1", "username": "ari"], ["id": "p2", "username": "mika_42"]]]
         bridge.messages["c1"] = [["id": "m1", "sender": "mika_42", "sender_id": "p2", "text": "Hi", "sequence": 2, "created_at": "2026-12-06T15:00:00Z"]]
-        bridge.receipts["c1"] = ["known": true, "read_receipts": true,
+        bridge.receipts["c1"] = ["known": true, "read_receipts": true, "device_read_through": 0,
                                  "setting": ["scope": "chat", "mine": true, "chosen": true, "default": false, "peer": true],
                                  "others": [["id": "p2", "delivered": 2, "read": 1]]]
         try await session.refreshChats()

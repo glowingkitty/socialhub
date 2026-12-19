@@ -34,7 +34,7 @@ final class ChatMediaLogicTests: XCTestCase {
         var message = Message(id: "m", authorId: "lena", text: "", time: "14:05", sentAt: Date(timeIntervalSince1970: 1_796_000_000),
                               media: [item(.image, 1, 1), ChatMedia(kind: .video, width: 1, height: 1, filename: "clip.mp4")])
         XCTAssertEqual(ChatMediaLogic.filename(message, index: 1), "clip.mp4")
-        XCTAssertEqual(ChatMediaLogic.filename(message, index: 0, timeZone: TimeZone(identifier: "UTC")!), "SocialHub photo 2026-11-29 01-33.jpg")
+        XCTAssertEqual(ChatMediaLogic.filename(message, index: 0, timeZone: TimeZone(identifier: "UTC")!), "SocialHub photo 2026-11-30 00-53.jpg")
         message.media?[0].mime = "image/webp"
         XCTAssertTrue(ChatMediaLogic.filename(message, index: 0).hasSuffix(".webp"))
         XCTAssertEqual(ChatMediaLogic.sendName("Holiday / pic.HEIC", kind: .image, fileExtension: "jpg"), "Holiday  pic.jpg")

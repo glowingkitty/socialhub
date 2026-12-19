@@ -152,6 +152,7 @@ final class LiveSendingTests: XCTestCase {
         LiveMirror.apply(people: [], chats: [chat], openChatId: nil, to: &state)
         let index = try XCTUnwrap(state.conversations.firstIndex { $0.id == "c1" })
         var media = Message(id: "sending-1", authorId: "me", text: "Look", time: "")
+        media.media = [ChatMedia(kind: .image, width: 4, height: 3)]   // a media bubble: it has its files
         media.upload = MessageUpload(phase: .uploading, done: 1, total: 4)
         var text = Message(id: "0c3f7f9e-6a7b-4c1d-9e2f-3a4b5c6d7e8f", authorId: "me", text: "gone", time: "")
         text.upload = MessageUpload(phase: .sending)
