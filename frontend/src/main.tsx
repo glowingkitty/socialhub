@@ -10,6 +10,7 @@ import "#lib/compact.css";
 import "#lib/landscape.css";
 import "#lib/test-motion.css";
 import { exposePrivatePrefsForTests, loadPrivatePrefs } from "#lib/secure-store";
+import { initI18n } from "#lib/i18n";
 
 if (import.meta.env.VITE_SOCIALHUB_TEST) exposePrivatePrefsForTests();
 
@@ -17,7 +18,9 @@ if (/^\/design\/?$/.test(location.pathname)) {
   void import("./design-entry");
 } else {
   // Private values kept sealed in this browser (lib/secure-store.ts) are opened before any app
-  // module reads them; the app itself loads after.
+  // module reads them; the app itself loads after. The language is chosen and its first
+  // translations load meanwhile (in step with them, not after; product-entry awaits the same).
+  void initI18n();
   void loadPrivatePrefs()
     .catch(() => {})
     .then(() => import("./product-entry"))

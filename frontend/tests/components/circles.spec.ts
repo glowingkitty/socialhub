@@ -92,7 +92,7 @@ test('schema 3 migration appends circle seeds and preserves saved relations, edi
  expect(merged.people.find((person:Person)=>person.id==='amina')).toMatchObject({connected:false,following:false});
  expect(merged.posts.slice(0,2)).toEqual([authored,originalPost]);expect(merged.posts).toHaveLength(posts.length+1);
  for(const field of ['me','events','spaces','conversations','contacts','meetingRequests','sectionScroll','sectionQueries'] as const)expect(merged[field]).toEqual(saved[field]);
- await page.reload();expect(await page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')!))).toEqual(merged);
+  await page.evaluate(()=>(globalThis as any).__shFlush());await page.reload();await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();expect(await page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')!))).toEqual(merged);
 });
 
 test('profile origins and post audiences stay explicit in bare profiles',async({page})=>{

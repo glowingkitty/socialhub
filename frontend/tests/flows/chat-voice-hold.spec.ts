@@ -112,15 +112,16 @@ test('locked recording keeps the pill on other tabs', async ({ page }) => {
   else await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
 });
 
-test('soft limit: the timer counts down and the recording stops at 5:00, ready to send', async ({ page }) => {
+test('soft limit: the timer counts down and the recording stops at 10:00, ready to send', async ({ page }) => {
   await page.clock.install();
   await open(page);
   const at = await press(page);
   await slide(page, at, 0, -110);
   await page.mouse.up();
-  await page.clock.fastForward('04:35');
+  // The cap is 10 minutes since 7f64233b9 (MAX_VOICE_SECONDS), with the countdown from 9:30.
+  await page.clock.fastForward('09:35');
   await expect(timer(page)).toHaveText(/0:2\d left/);
   await page.clock.fastForward('00:30');
   await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText('Voice messages can be up to 5 minutes. Yours is ready to send.')).toBeVisible();
+  await expect(page.getByText('Voice messages can be up to 10 minutes. Yours is ready to send.')).toBeVisible();
 });

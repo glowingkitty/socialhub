@@ -251,7 +251,8 @@ test('call bubbles are chronological and align by call direction', async ({ page
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Between the calls');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  // 3. Incoming, declined.
+  // 3. Incoming, declined. Sealing is asynchronous (lib/secure-store.ts): wait before leaving.
+  await page.evaluate(() => (globalThis as any).__shFlush());
   await page.goto('/?call=incoming&caller=Lena#chats');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Decline call from Lena' }).click();
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });

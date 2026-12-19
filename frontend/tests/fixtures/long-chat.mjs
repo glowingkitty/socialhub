@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { expect } from "@playwright/test";
 import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview.ts";
 
 /** A repeatable, browser-local conversation. Every 40 messages include all five rich row types. */
@@ -17,9 +18,15 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
   await page.route("**/__chat_fixture__/plan.pdf", route => route.fulfill({ contentType: "application/pdf", body: samplePdf() }));
   await beforeReload?.(page);
   await page.goto(`${base}/#chats`);
-  await page.addInitScript(({ withTargets, bars, duration, unreadFrom, length }) => {
-    const key = "socialhub-ui-demo-v1";
-    const saved = JSON.parse(localStorage.getItem(key));
+  // The demo state is sealed at rest (lib/secure-store.ts privatePrefs). Read the saved record
+  // through the test hook; the seeded copy goes to clear localStorage before every load, which
+  // the app moves into the sealed store (and removes) before it starts.
+  const key = "socialhub-ui-demo-v1";
+  await expect.poll(() => page.evaluate(key => typeof globalThis.__shStored === "function" && !!globalThis.__shStored(key), key)).toBe(true);
+  await page.evaluate(() => globalThis.__shFlush());
+  const stored = await page.evaluate(key => globalThis.__shStored(key), key);
+  await page.addInitScript(({ withTargets, bars, duration, unreadFrom, length, key, stored }) => {
+    const saved = JSON.parse(stored);
     const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 64 });
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#36817a";
@@ -77,7 +84,7 @@ export async function seedLongChat(page, withTargets = false, base = "", beforeR
     }
     saved.selectedChat = "";
     localStorage.setItem(key, JSON.stringify(saved));
-  }, { withTargets, unreadFrom, length, duration: voice.byteLength / 32_000,
+  }, { withTargets, unreadFrom, length, key, stored, duration: voice.byteLength / 32_000,
     bars: Array.from({ length: 48 }, (_, index) => {
       const offset = Math.min(voice.length - 2, 78 + 2 * Math.floor((voice.length - 80) / 2 * (index / 48)));
       return Math.round(Math.abs(voice.readInt16LE(offset)) / 128);

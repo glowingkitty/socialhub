@@ -30,6 +30,14 @@ export function secureDbName(name: string, container = ""): string {
 
 export const secureStoreAvailable = () => typeof indexedDB !== "undefined" && !!globalThis.crypto?.subtle;
 
+/** Sealed writes in progress anywhere in this module (tests wait for them before a reload). */
+const pendingWrites = new Set<Promise<unknown>>();
+function track<T>(write: Promise<T>): Promise<T> {
+  pendingWrites.add(write);
+  void write.finally(() => pendingWrites.delete(write)).catch(() => {});
+  return write;
+}
+
 type Sealed = { iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer };
 
 function openDb(dbName: string, stores: string[]): Promise<IDBDatabase> {
@@ -50,6 +58,8 @@ function run<T>(db: IDBDatabase, store: string, mode: IDBTransactionMode, body: 
     const request = body(tx.objectStore(store));
     tx.oncomplete = () => resolve(request ? request.result : undefined);
     tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("secure_store_failed"));
+    // Commit at once instead of on the next task: a reload right after a change keeps it.
+    if (mode === "readwrite") tx.commit?.();
   });
 }
 
@@ -57,8 +67,20 @@ async function storeKey(db: IDBDatabase, slot: string, create: boolean): Promise
   const existing = await run<CryptoKey>(db, "keys", "readonly", (s) => s.get(slot));
   if (existing || !create) return existing ?? null;
   const fresh = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-  await run(db, "keys", "readwrite", (s) => void s.put(fresh, slot));
-  return fresh;
+  // Two first writes at once (another tab, or two stores of one page) must agree on one key:
+  // keep a key another write stored meanwhile, in the same transaction.
+  return new Promise<CryptoKey>((resolve, reject) => {
+    const tx = db.transaction("keys", "readwrite");
+    const keys = tx.objectStore("keys");
+    let key = fresh;
+    const read = keys.get(slot);
+    read.onsuccess = () => {
+      if (read.result) key = read.result as CryptoKey;
+      else keys.put(fresh, slot);
+    };
+    tx.oncomplete = () => resolve(key);
+    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("secure_store_failed"));
+  });
 }
 
 async function seal(key: CryptoKey, aad: Uint8Array<ArrayBuffer>, plain: BufferSource): Promise<Sealed> {
@@ -132,7 +154,7 @@ export function sealedRecord<T extends { v: number; account: string; savedAt: st
       }
     },
     /** Seal and store the record (replaces the previous one). */
-    async save(record: Omit<T, "v" | "savedAt">): Promise<void> {
+    save: (record: Omit<T, "v" | "savedAt">): Promise<void> => track((async () => {
       if (!secureStoreAvailable()) return;
       const db = await open();
       try {
@@ -143,7 +165,7 @@ export function sealedRecord<T extends { v: number; account: string; savedAt: st
       } finally {
         db.close();
       }
-    },
+    })()),
     /** Forget the record and its key. */
     clear: () => deleteDatabase(dbName()),
   };
@@ -173,7 +195,7 @@ export function sealedBlobs<M = Record<string, unknown>>(name: string, label: st
 
   return {
     get dbName() { return dbName(); },
-    async put(key: string, meta: M, blob: Blob): Promise<void> {
+    put: (key: string, meta: M, blob: Blob): Promise<void> => track((async () => {
       if (!secureStoreAvailable()) throw new Error("secure_store_unavailable");
       const bytes = await blob.arrayBuffer();
       const db = await open();
@@ -188,7 +210,7 @@ export function sealedBlobs<M = Record<string, unknown>>(name: string, label: st
       } finally {
         db.close();
       }
-    },
+    })()),
     async get(key: string): Promise<SealedBlobEntry<M> | undefined> {
       if (!secureStoreAvailable()) return undefined;
       const db = await open();
@@ -226,7 +248,7 @@ export function sealedBlobs<M = Record<string, unknown>>(name: string, label: st
         db.close();
       }
     },
-    async delete(key: string): Promise<void> {
+    delete: (key: string): Promise<void> => track((async () => {
       if (!secureStoreAvailable()) return;
       const db = await open();
       try {
@@ -234,7 +256,7 @@ export function sealedBlobs<M = Record<string, unknown>>(name: string, label: st
       } finally {
         db.close();
       }
-    },
+    })()),
     /** Forget every entry and the key. */
     clear: () => deleteDatabase(dbName()),
   };
@@ -301,7 +323,7 @@ export function sealedValues<T>(name: string, label: string, options: { containe
   const blobs = sealedBlobs<{ v: 1 }>(name, label, options);
   return {
     get dbName() { return blobs.dbName; },
-    put: async (key: string, value: T) => blobs.put(key, { v: 1 }, await packValue(value)),
+    put: (key: string, value: T) => track(packValue(value).then((packed) => blobs.put(key, { v: 1 }, packed))),
     async get(key: string): Promise<T | undefined> {
       const entry = await blobs.get(key);
       return entry ? unpackValue<T>(entry.blob) : undefined;
@@ -341,9 +363,11 @@ export async function migrateClearDatabase(dbName: string, store: string, move: 
 }
 
 /** Private values small enough for localStorage (a private name, the own coarse location, blocked
- * and catch-up ids) kept sealed instead: one sealed record, loaded once before the app's modules
- * run (main.tsx), then read synchronously; every change is sealed again (coalesced). Values that
- * older builds kept in clear localStorage are moved in on the first load and removed there. */
+ * and catch-up ids, the demo state) kept sealed instead: one sealed row per key, loaded once before
+ * the app's modules run (main.tsx), then read synchronously. A change seals only that key again
+ * (coalesced per microtask, one transaction committed at once, over a connection and key kept
+ * open), so a reload right after a change finds it. Values that older builds kept in clear
+ * localStorage are moved in on the first load and removed there. */
 export const PRIVATE_PREF_KEYS = [
   "socialhub-local-profile",
   "socialhub-own-location-v1",
@@ -360,51 +384,140 @@ export const PRIVATE_PREF_KEYS = [
   "socialhub-demo-moderation-v1",
 ] as const;
 export type PrivatePrefKey = (typeof PRIVATE_PREF_KEYS)[number];
-type PrefsRecord = { v: number; account: string; savedAt: string; values: Record<string, string> };
+
+const PREFS_NAME = "socialhub-private-prefs-v2";
+/** The first build of this store (19 Dec 2026, never released) kept every value in one record. */
+const PREFS_V1 = "socialhub-private-prefs-v1";
+type PrefsV1Record = { v: number; account: string; savedAt: string; values: Record<string, string> };
+const prefsAad = (key: string) => new TextEncoder().encode(`socialhub-private-prefs:${key}`);
 
 let prefsValues: Record<string, string> = {};
-let prefsStore: ReturnType<typeof sealedRecord<PrefsRecord>> | null = null;
+let prefsDbName = "";
+let prefsConnection: Promise<IDBDatabase> | null = null;
+let prefsKey: Promise<CryptoKey> | null = null;
 let prefsWrite: Promise<void> = Promise.resolve();
-let prefsDirty = false;
+const prefsDirty = new Set<string>();
+let prefsScheduled = false;
+
+function prefsDb(): Promise<IDBDatabase> {
+  return prefsConnection ??= openDb(prefsDbName, ["keys", "items"]).then((db) => {
+    // Deleted elsewhere (device wipe, another tab): let go, the next write opens it again.
+    const forget = () => { db.close(); if (prefsConnection === current) { prefsConnection = null; prefsKey = null; } };
+    const current = prefsConnection;
+    db.onversionchange = forget;
+    db.onclose = forget;
+    return db;
+  }, (error) => {
+    prefsConnection = null;
+    throw error;
+  });
+}
+
+async function closePrefs() {
+  const connection = prefsConnection;
+  prefsConnection = null;
+  prefsKey = null;
+  (await connection?.catch(() => null))?.close();
+}
 
 /** Load (and migrate) the sealed values of a container before anything reads them. */
 export async function loadPrivatePrefs(container = ""): Promise<void> {
-  prefsStore = sealedRecord<PrefsRecord>("socialhub-private-prefs-v1", "socialhub-private-prefs", 1, { container });
+  await closePrefs();
+  prefsDbName = secureDbName(PREFS_NAME, container);
   prefsValues = {};
-  prefsValues = (await prefsStore.load().catch(() => null))?.values ?? {};
-  if (container || typeof localStorage === "undefined") return;
-  let moved = false;
-  for (const key of PRIVATE_PREF_KEYS) {
+  prefsDirty.clear();
+  if (secureStoreAvailable()) {
     try {
-      const old = localStorage.getItem(key);
-      if (old === null) continue;
-      // A value in clear was written after the sealed one (an older build, or a test seeding it).
-      prefsValues[key] = old;
-      localStorage.removeItem(key);
-      moved = true;
-    } catch { /* storage blocked */ }
+      const db = await prefsDb();
+      const key = await storeKey(db, "prefs", false);
+      const rows = await new Promise<{ key: string; sealed: Sealed }[]>((resolve, reject) => {
+        const store = db.transaction("items", "readonly").objectStore("items");
+        const keys = store.getAllKeys();
+        const values = store.getAll();
+        values.onsuccess = () => resolve(values.result.map((sealed: Sealed, i) => ({ key: String(keys.result[i]), sealed })));
+        values.onerror = () => reject(values.error);
+      });
+      const unreadable: string[] = [];
+      for (const row of rows) {
+        try {
+          if (!key) throw new Error("secure_store_key_missing");
+          prefsValues[row.key] = new TextDecoder().decode(await unseal(key, prefsAad(row.key), row.sealed));
+        } catch {
+          unreadable.push(row.key);
+        }
+      }
+      if (unreadable.length) await run(db, "items", "readwrite", (s) => { for (const k of unreadable) s.delete(k); }).catch(() => {});
+    } catch {
+      /* Storage blocked: values last for this visit. */
+    }
+    // The never-released single-record format of this store.
+    try {
+      if (indexedDB.databases && (await indexedDB.databases()).some((d) => d.name === secureDbName(PREFS_V1, container))) {
+        const old = sealedRecord<PrefsV1Record>(PREFS_V1, "socialhub-private-prefs", 1, { container });
+        for (const [k, v] of Object.entries((await old.load())?.values ?? {})) {
+          if (!(k in prefsValues)) { prefsValues[k] = v; prefsDirty.add(k); }
+        }
+        await old.clear();
+      }
+    } catch { /* dropped rather than kept */ }
   }
-  if (moved) await flushPrivatePrefs();
+  if (!container && typeof localStorage !== "undefined") {
+    for (const key of PRIVATE_PREF_KEYS) {
+      try {
+        const old = localStorage.getItem(key);
+        if (old === null) continue;
+        // A value in clear was written after the sealed one (an older build, or a test seeding it).
+        prefsValues[key] = old;
+        prefsDirty.add(key);
+        localStorage.removeItem(key);
+      } catch { /* storage blocked */ }
+    }
+  }
+  if (prefsDirty.size) await flushPrivatePrefs();
 }
 
-function schedulePrefsSave() {
-  if (prefsDirty) return;
-  prefsDirty = true;
-  prefsWrite = prefsWrite.then(() => new Promise<void>((resolve) => queueMicrotask(resolve))).then(flushPrivatePrefs);
+function schedulePrefsSave(key: string) {
+  prefsDirty.add(key);
+  if (prefsScheduled) return;
+  prefsScheduled = true;
+  queueMicrotask(() => void flushPrivatePrefs());
+}
+
+async function writeDirtyPrefs(): Promise<void> {
+  prefsScheduled = false;
+  if (!prefsDirty.size || !prefsDbName || !secureStoreAvailable()) return;
+  const changes = [...prefsDirty].map((key) => [key, key in prefsValues ? prefsValues[key] : null] as const);
+  prefsDirty.clear();
+  try {
+    const db = await prefsDb();
+    const key = await (prefsKey ??= storeKey(db, "prefs", true).then((k) => k!));
+    const encoder = new TextEncoder();
+    const sealed = await Promise.all(changes.map(async ([name, value]) =>
+      [name, value === null ? null : await seal(key, prefsAad(name), encoder.encode(value))] as const));
+    await run(db, "items", "readwrite", (s) => {
+      for (const [name, row] of sealed) {
+        if (row) s.put(row, name);
+        else s.delete(name);
+      }
+    });
+  } catch {
+    prefsKey = null;
+    // Not stored (storage full or blocked): try again with the next change; kept for this visit.
+    for (const [name] of changes) prefsDirty.add(name);
+  }
 }
 
 if (typeof window !== "undefined") {
-  // Leaving or hiding the page: seal pending changes now (best effort; IndexedDB usually completes).
-  const now = () => { if (prefsDirty) void flushPrivatePrefs(); };
+  // Leaving or hiding the page: seal pending changes now.
+  const now = () => { if (prefsDirty.size) void flushPrivatePrefs(); };
   window.addEventListener("pagehide", now);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") now(); });
 }
 
-/** Seal the current values now (also before the page hides). */
-export async function flushPrivatePrefs(): Promise<void> {
-  prefsDirty = false;
-  if (!prefsStore || !secureStoreAvailable()) return;
-  await prefsStore.save({ account: "device", values: { ...prefsValues } }).catch(() => {});
+/** Seal pending changes now (in order after any write in progress). */
+export function flushPrivatePrefs(): Promise<void> {
+  prefsWrite = prefsWrite.then(writeDirtyPrefs, writeDirtyPrefs);
+  return prefsWrite;
 }
 
 /** Tests (VITE_SOCIALHUB_TEST builds only) read sealed values the way they read localStorage. */
@@ -412,25 +525,35 @@ export function exposePrivatePrefsForTests() {
   const hooks = globalThis as { __shStored?: (key: string) => string | null; __shFlush?: () => Promise<void> };
   hooks.__shStored = (key) =>
     (PRIVATE_PREF_KEYS as readonly string[]).includes(key) ? privatePrefs.get(key as PrivatePrefKey) : localStorage.getItem(key);
-  // Sealing is asynchronous (WebCrypto): a test that reloads right after a change waits for it.
-  hooks.__shFlush = async () => { await prefsWrite; };
+  // Sealing is asynchronous (WebCrypto): a test that reloads right after a change waits for it,
+  // including a change saved after a sealed blob (a contact photo, then the contact).
+  hooks.__shFlush = async () => {
+    for (let round = 0; round < 20; round++) {
+      await Promise.allSettled([...pendingWrites]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await flushPrivatePrefs();
+      if (!pendingWrites.size && !prefsDirty.size) return;
+    }
+  };
 }
 
 export const privatePrefs = {
   get: (key: PrivatePrefKey): string | null => (key in prefsValues ? prefsValues[key] : null),
   set(key: PrivatePrefKey, value: string) {
     prefsValues[key] = value;
-    schedulePrefsSave();
+    schedulePrefsSave(key);
   },
   remove(key: PrivatePrefKey) {
     if (!(key in prefsValues)) return;
     delete prefsValues[key];
-    schedulePrefsSave();
+    schedulePrefsSave(key);
   },
-  /** Sign-out and account deletion: forget every value and the sealed record. */
+  /** Sign-out and account deletion: forget every value and the sealed store. */
   async clear() {
     prefsValues = {};
+    prefsDirty.clear();
     await prefsWrite.catch(() => {});
-    await prefsStore?.clear();
+    await closePrefs();
+    if (prefsDbName) await deleteDatabase(prefsDbName);
   },
 };

@@ -23,6 +23,8 @@ test('own birthday: day and month, year opt-in, visibility defaults to close fri
   await group.getByLabel('Birthday year').blur();
   await group.getByLabel('Who can see it').selectOption('met');
 
+  // Sealing is asynchronous (lib/secure-store.ts): wait for it before reloading.
+  await page.evaluate(() => (globalThis as any).__shFlush());
   await page.reload();
   await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(group.getByLabel('Birthday month')).toHaveValue('2');

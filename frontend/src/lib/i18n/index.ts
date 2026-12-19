@@ -180,9 +180,13 @@ function applyDocument() {
 /**
  * Before the first render: choose the language and load the core namespaces plus the current
  * section's, so the first paint is already in the right language. Never throws; English stays
- * on failure.
+ * on failure. Runs once (main.tsx starts it while private values unseal; product-entry awaits it).
  */
-export async function initI18n() {
+let started: Promise<void> | null = null;
+export function initI18n(): Promise<void> {
+  return started ??= startI18n();
+}
+async function startI18n() {
   preference = storedPreference();
   const requested = queryLanguage();
   pseudo = requested && PSEUDO_LOCALES.includes(requested) ? requested : null;

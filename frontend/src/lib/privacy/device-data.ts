@@ -8,7 +8,7 @@ import { storedPhotos } from "#lib/photo-store";
 import { storedLocalPosts } from "#lib/demo-post-store";
 
 /** IndexedDB databases the app creates (the encrypted device journal and the demo stores). */
-export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-photos-v2", "socialhub-ui-demo-posts", "socialhub-ui-demo-posts-v2", "socialhub-share-v2", "socialhub-voice-drafts", "socialhub-voice-drafts-v2", "socialhub-post-draft", "socialhub-post-draft-v2", "socialhub-post-drafts", "socialhub-post-drafts-v2", "socialhub-reminders", "socialhub-notify", "socialhub-stickers", "socialhub-private-photo-license", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", "socialhub-own-photo-v1", "socialhub-private-prefs-v1", DIAGNOSTICS_DB] as const;
+export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-photos-v2", "socialhub-ui-demo-posts", "socialhub-ui-demo-posts-v2", "socialhub-share-v2", "socialhub-voice-drafts", "socialhub-voice-drafts-v2", "socialhub-post-draft", "socialhub-post-draft-v2", "socialhub-post-drafts", "socialhub-post-drafts-v2", "socialhub-reminders", "socialhub-notify", "socialhub-stickers", "socialhub-private-photo-license", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", "socialhub-own-photo-v1", "socialhub-private-prefs-v1", "socialhub-private-prefs-v2", DIAGNOSTICS_DB] as const;
 /** Every localStorage / sessionStorage key the app writes starts with this. */
 export const KEY_PREFIX = "socialhub";
 
