@@ -139,8 +139,9 @@ test('three people: public and private events, RSVP and connections going, notic
     expect(JSON.stringify(secret.payload)).not.toContain('Oranienstraße');
     event = await openEvent(b, bob, dinner);
     await expect(event.getByText('People you’ve met', { exact: true })).toBeVisible();
-    await (await openEventRsvp(b, event)).getByRole('button', { name: 'Interested', exact: true }).click();
-    await expect((await openEventRsvp(b, event)).getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // Going reaches the host (who then sends change notices); Interested stays private to Bob and his audience.
+    await event.getByRole('button', { name: 'Join event', exact: true }).click();
+    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const listed = c.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
     await go(c, '/#events', carol);
     expect(await (await listed).text()).not.toContain(dinner);
