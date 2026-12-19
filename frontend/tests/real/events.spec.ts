@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { mockPlaces } from '../contact-helpers';
 import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
@@ -40,7 +39,10 @@ async function go(page: Page, where: string, who: Account) {
 }
 
 async function createEvent(page: Page, who: Account, e: { title: string; address: string; audience: RegExp; external?: string }) {
-  await mockPlaces(page);
+  // Synthetic place search: the first result is the address given (never the real geocoder in tests).
+  const name = e.address.replace(/, Berlin$/, '');
+  await page.route('https://photon.komoot.io/api/**', (route) => route.fulfill({ json: { type: 'FeatureCollection', features: [{
+    type: 'Feature', geometry: { type: 'Point', coordinates: [13.41, 52.52] }, properties: { name, city: 'Berlin', country: 'Germany' } }] } }));
   await go(page, '/#events', who);
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create event' });
