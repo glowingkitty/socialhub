@@ -1018,6 +1018,7 @@ fn creating_events_and_projects_is_rate_limited_per_account() {
         s.limits.account.events = socialhub_server::limits::Window::new(None, None, Some(2));
         s.limits.account.projects = socialhub_server::limits::Window::new(None, None, Some(1));
     });
+    s.seed_space();
     let mut alice = s.user("alice", true);
     create(&mut alice, event("One"), "public", &[]);
     create(&mut alice, event("Two"), "met", &[]);
