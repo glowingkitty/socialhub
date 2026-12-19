@@ -66,6 +66,15 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 
+## Private data at rest (owner rule, 19 Dec 2026)
+
+No private data in clear on any client (web, Apple, Watch, extensions, CLI). Store it in the
+core journal or the sealed stores (`frontend/src/lib/secure-store.ts`,
+`apple/SocialHub/Sources/Core/SecureStore.swift`): non-extractable WebCrypto or Keychain
+`ThisDeviceOnly` keys, no backups, iOS file protection. Only public data and preferences stay
+unencrypted. Migrate old plaintext, then delete it. List new storage in
+`docs/legal/data-inventory.md`; `scripts/check-private-storage.mjs` fails on unreviewed writes.
+
 ## Web and Apple parity: HARD RULE (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
 
 **Every change to the web app MUST also be implemented in the native Apple app (iOS/iPadOS and
