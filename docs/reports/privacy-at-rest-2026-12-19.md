@@ -36,7 +36,7 @@ non-extractable WebCrypto key on the web, a Keychain item `AfterFirstUnlockThisD
 | W2 | Unsent post (text, audience, exact spot, media, audio, transcript, poll); demo/guest drafts | `socialhub-post-draft`, `socialhub-post-drafts` | **clear** (not in the inventory) | sealed `-v2` stores; migrated |
 | W3 | Text, links and files shared into the installed web app | Cache Storage `socialhub-share` (up to 24 h) | **clear** | sealed by the service worker in `socialhub-share-v2`, read once; old cache deleted |
 | W4 | Kept chat photos: file name, sent time, type | `socialhub-media-v1` rows | **clear** next to sealed bytes | sealed with the bytes; only ids and size readable; old rows resealed |
-| W5 | Private name, own coarse location and city point, blocked ids, catch-up marks (contact ids), event and summary marks | localStorage | **clear** | sealed `privatePrefs` (`socialhub-private-prefs-v1`) |
+| W5 | Private name, own coarse location and city point, blocked ids, catch-up marks (contact ids), event and summary marks | localStorage | **clear** | sealed `privatePrefs` (`socialhub-private-prefs-v2`, one row per key) |
 | W6 | Demo state (contacts with phone, email, notes, home address; chats; posts), demo own profile, birthday, scheduled messages, moderation | localStorage `socialhub-ui-demo-v1`, `socialhub.demo*` | **clear** (fixture build, but people type real data into it) | sealed `privatePrefs` |
 | W7 | Demo contact photos, own demo posts with media | `socialhub-ui-demo-photos`, `socialhub-ui-demo-posts` | **clear** | sealed `-v2`; migrated |
 | W8 | Wipe list missed post drafts, reminders, notification key, stickers, photo-check licence (old Firefox without `indexedDB.databases()`) | `DEVICE_DATABASES` | gap | all listed |
