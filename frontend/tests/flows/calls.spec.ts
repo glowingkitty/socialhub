@@ -13,6 +13,8 @@ const pill = (page: Page) => page.locator('[data-component="CallPill"].call-pill
 const headerControl = (page: Page) => page.getByRole('group', { name: 'Call with Lena' });
 
 async function openLena(page: Page) {
+  // Sealing is asynchronous (lib/secure-store.ts): keep what this page just saved (a call line).
+  await page.evaluate(() => (globalThis as any).__shFlush?.());
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Lena(,|$)/ }).first().click();
   await log(page).waitFor();
@@ -252,7 +254,7 @@ test('call bubbles are chronological and align by call direction', async ({ page
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Between the calls');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   // 3. Incoming, declined. Sealing is asynchronous (lib/secure-store.ts): wait before leaving.
-  await page.evaluate(() => (globalThis as any).__shFlush());
+  await page.evaluate(() => (globalThis as any).__shFlush?.());
   await page.goto('/?call=incoming&caller=Lena#chats');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Decline call from Lena' }).click();
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
