@@ -80,7 +80,7 @@ export default function SpaceComposer({ space, onClose, onSave, requirePoint, lo
     <BottomSheet className="space-composer modal" aria-label={heading} onClose={() => { if (!saving) onClose(); }}>
       <button type="button" className="close" disabled={saving} aria-label={t("a11y.closeNewItem")} onClick={onClose}>×</button>
       <h2>{heading}</h2>
-      <form className="space-form" onSubmit={(event) => void save(event)}>
+      <form className="space-form" onSubmit={(event) => { event.stopPropagation(); void save(event); }}>
         <label>{t("shell.spaceName")}<input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <div className="space-location">
           <label>{t("shell.location")}<input type="search" required maxLength={300} value={address} onChange={(event) => {

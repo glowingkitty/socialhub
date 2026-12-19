@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { backend } from "#lib/backend";
 import { demo } from "#lib/demo";
 import { spaceChoices } from "#lib/event-space";
@@ -47,10 +48,10 @@ export default function EventSpacePicker({ value, onChange }: { value: SpaceItem
           <small className="item-hint">{t("events.spaceRequiredHint")}</small>
         </>
       )}
-      {adding && create ? (
+      {/* Outside the event form: a form inside a form would submit the event too. */}
+      {adding && create ? createPortal(
         <SpaceComposer requirePoint onClose={() => setAdding(false)}
-          onSave={async (draft) => { onChange(await create(draft)); }} />
-      ) : null}
+          onSave={async (draft) => { onChange(await create(draft)); }} />, document.body) : null}
     </div>
   );
 }
