@@ -29,17 +29,17 @@ Interested/Going marks are end-to-end keyed by event id (`event-marks`) and the 
 {
   "id": "40c3", "name": "40C3: Chaos Communication Congress", "short_name": "40C3",
   "description": "…", "timezone": "Europe/Berlin",
-  "starts_on": "2026-12-27", "ends_on": "2026-12-30",
+  "starts_at": "2026-12-27T00:00:00+01:00", "ends_at": "2026-12-31T00:00:00+01:00",
   "ticket_required": true,
-  "venue": {"id": "<opaque space id>", "title": "Hamburg Messe", "category": "Event venue",
+  "venue": {"id": "<new UUID>", "title": "Hamburg Messe", "category": "Event venue",
             "address": "Messeplatz 1, 20357 Hamburg", "city": "Hamburg", "country": "DE",
             "lat_e6": 53562300, "lon_e6": 9975600, "website": "https://…", "map_days_around": 1},
-  "source": {"name": "…", "url": "https://…", "licence": "…", "attribution": "Schedule data: …"},
+  "source": {"name": "…", "url": "https://…", "licence": "… (optional)", "attribution": "Schedule data: …"},
   "feeds": [
     {"id": "official", "format": "frab_json|frab_xml|ical", "url": "https://…", "kind": "official",
      "page_url": "https://…/event/{slug}/", "moderation": "check"}
   ],
-  "interval_before_minutes": 60, "interval_during_minutes": 15
+  "interval_before_minutes": 60, "interval_during_minutes": 15, "interests": []
 }
 ```
 
@@ -56,7 +56,7 @@ Interested/Going marks are end-to-end keyed by event id (`event-marks`) and the 
 
 Hourly before the event (`interval_before_minutes`), every 15 minutes from one day before the start
 until one day after the end (`interval_during_minutes`); the worker asks `due()` every cycle and the
-CLI `socialhub-server conference-sync [--force] [--config DIR]` runs the same code. Conditional requests
+CLI `socialhub-server conference-sync [--force] [--config DIR] [--only ID]` (staging: `scripts/staging.sh CONFIG conference-sync --force`) runs the same code. Conditional requests
 (ETag/Last-Modified). A failed or empty fetch changes nothing and is recorded in `conference_feeds`.
 
 - Imported events belong to the feed: read-only in the app, the feed always wins (every field is
