@@ -13,11 +13,13 @@ import "./SpaceComposer.css";
 interface Props {
   space?: SpaceItem;
   onClose: () => void;
-  onSave: (draft: SpaceDraft) => Promise<void>;
+  onSave: (draft: SpaceDraft) => Promise<unknown>;
+  /** Creating a space for an event: its address must be confirmed on the map (a real place). */
+  requirePoint?: boolean;
   lookup?: typeof searchPlaces;
 }
 
-export default function SpaceComposer({ space, onClose, onSave, lookup = searchPlaces }: Props) {
+export default function SpaceComposer({ space, onClose, onSave, requirePoint, lookup = searchPlaces }: Props) {
   const heading = t(space ? "spaces.editSpace" : "shell.addSpace");
   const [draftId] = useState(() => space ? undefined : crypto.randomUUID());
   const [title, setTitle] = useState(space?.title ?? "");
@@ -53,7 +55,7 @@ export default function SpaceComposer({ space, onClose, onSave, lookup = searchP
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !title.trim() || !address.trim()) return;
+    if (saving || !title.trim() || !address.trim() || (requirePoint && !point)) return;
     const places = [...new Set(otherPlaces.split("\n").map((line) => line.trim()).filter(Boolean))].slice(0, 9);
     setSaving(true);
     setError("");
@@ -116,7 +118,8 @@ export default function SpaceComposer({ space, onClose, onSave, lookup = searchP
           <InterestPicker mode="gathering" value={interests} onChange={setInterests} />
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        <button className="button primary" disabled={saving || !title.trim() || !address.trim()}>
+        {requirePoint && !point ? <small className="item-hint" role="status">{t("events.spaceNeedsMapPoint")}</small> : null}
+        <button className="button primary" disabled={saving || !title.trim() || !address.trim() || (requirePoint && !point)}>
           {saving ? t("events.saving") : space ? t("events.saveChanges") : heading}
         </button>
       </form>

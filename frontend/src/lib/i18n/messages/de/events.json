@@ -307,5 +307,18 @@
   "visibilityClose": "Enge Freunde",
   "visibilityNote": "Ende-zu-Ende-verschlüsselt. Nur die Leute, die du wählst, sehen es, in ihrer verschlüsselten Karte. Der Server erfährt nie, für welche Events du dich interessierst.",
   "visibilitySaveFailed": "Konnte nicht gespeichert werden.",
-  "calendarUpdated": "Kalendereintrag aktualisiert."
+  "calendarUpdated": "Kalendereintrag aktualisiert.",
+  "openWebsite": "Website öffnen",
+  "openWebsiteFor": "Website öffnen ({name})",
+  "space": "Space",
+  "spaceSearch": "Spaces nach Name oder Adresse suchen",
+  "spacesNearby": "Spaces in der Nähe",
+  "spacesFound": "Passende Spaces",
+  "spaceAdd": "Neuen Space hinzufügen",
+  "spaceChange": "Ändern",
+  "spaceChosen": "Gewählter Space",
+  "spaceRequiredHint": "Jedes Event findet in einem Space statt. Wähle einen aus oder füge den Space mit seiner echten Adresse hinzu.",
+  "spaceNeedsMapPoint": "Suche die Adresse zuerst auf der Karte: Ein Space braucht eine echte Adresse.",
+  "errorSpaceRequired": "Wähle den Space, in dem das Event stattfindet, oder füge einen neuen Space mit Adresse hinzu.",
+  "atSpace": "In diesem Space"
 }

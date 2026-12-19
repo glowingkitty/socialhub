@@ -32,3 +32,14 @@ test('who sees my events defaults to people I met and is kept', async ({ page })
   await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(group.getByRole('combobox')).toHaveValue('close');
 });
+
+// Events happen at a space (docs/specs/events-projects.md "Spaces"): the event page shows the space card
+// and opens the space; the community listing label became an "Open website" action.
+test('the event page shows its space card and opens the space', async ({ page }) => {
+  await page.goto('/?panel=event:crafting#events');
+  const card = page.getByTestId('event-space-card');
+  await expect(card).toBeVisible();
+  await expect(card.getByText('xHain Hack & Makespace').first()).toBeVisible();
+  await card.getByRole('button').first().click();
+  await expect(page).toHaveURL(/space/);
+});

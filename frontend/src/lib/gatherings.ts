@@ -12,6 +12,7 @@ import { demo, saveDemo } from "./demo";
 import { showFixtureMedia, forgetRemoteMedia, type PostMediaView } from "./demo-post-store";
 import type { PreparedPostMedia } from "./demo-post-media";
 import { similarEvents } from "./similar-events";
+import { placeProblem } from "./event-space";
 import type { EventAttendee, EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
 import type { AddressVisibility, EventArea, EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus, SignupApproval, SignupQuestion } from "./types";
 
@@ -84,6 +85,7 @@ export function checkAnswers(questions: SignupQuestion[], answers: Record<string
 
 const ITEM_ERRORS: [RegExp, PlainKey][] = [
   [/address_required/, "events.errorAddressRequired"],
+  [/space_required/, "events.errorSpaceRequired"],
   [/online_link_required/, "events.errorOnlineLinkRequired"],
   [/invalid_event_place/, "events.errorInvalidPlace"],
   [/invalid_event_time/, "events.errorInvalidTime"],
@@ -311,6 +313,7 @@ function checkEvent(body: EventBody) {
   if (!body.title.trim()) throw new Error("title_required");
   if (!body.place && !body.online) throw new Error("address_required");
   if (body.place && body.place.address.trim().length < 3) throw new Error("address_required");
+  if (placeProblem(body, (id) => demo.spaces.some((space) => space.id === id))) throw new Error("space_required");
   for (const q of body.signup?.questions ?? []) if (!q.text.trim() || q.text.length > MAX_QUESTION) throw new Error("question_required");
   if ((body.signup?.questions?.length ?? 0) > MAX_QUESTIONS) throw new Error("too_many_questions");
   if (body.online && !validHttps(body.online.url)) throw new Error("online_link_required");
@@ -375,6 +378,7 @@ export const fixtureEvents: EventsBackend = {
       time: eventTimeLabel(body.starts_at, body.ends_at),
       address: body.place?.address ?? "",
       venue: body.place?.label ?? "",
+      spaceId: body.place?.space_id ?? "",
       externalUrl: body.external?.url,
       ...(body.place?.lat_e6 !== undefined && body.place.lon_e6 !== undefined ? { latitude: body.place.lat_e6 / 1e6, longitude: body.place.lon_e6 / 1e6 } : { latitude: undefined, longitude: undefined }),
       image: existing && !fresh.length && media.length ? existing.image : "",

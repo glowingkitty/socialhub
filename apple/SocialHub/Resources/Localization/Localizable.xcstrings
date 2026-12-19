@@ -32765,6 +32765,23 @@
         }
       }
     },
+    "events.atSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At this space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In diesem Space"
+          }
+        }
+      }
+    },
     "events.audienceClose": {
       "extractionState": "manual",
       "localizations": {
@@ -33871,6 +33888,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Gastgeber hat deine Anmeldung für dieses Event abgelehnt."
+          }
+        }
+      }
+    },
+    "events.errorSpaceRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick the space where the event happens, or add a new space with its address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle den Space, in dem das Event stattfindet, oder füge einen neuen Space mit Adresse hinzu."
           }
         }
       }
@@ -35431,6 +35465,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video des Projekt-Updates öffnen"
+          }
+        }
+      }
+    },
+    "events.openWebsite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open website"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website öffnen"
+          }
+        }
+      }
+    },
+    "events.openWebsiteFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open website (%1$@)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website öffnen (%1$@)"
           }
         }
       }
@@ -37087,6 +37155,74 @@
         }
       }
     },
+    "events.space": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        }
+      }
+    },
+    "events.spaceAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a new space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuen Space hinzufügen"
+          }
+        }
+      }
+    },
+    "events.spaceChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ändern"
+          }
+        }
+      }
+    },
+    "events.spaceChosen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chosen space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gewählter Space"
+          }
+        }
+      }
+    },
     "events.spaceLink": {
       "extractionState": "manual",
       "localizations": {
@@ -37100,6 +37236,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space-Link"
+          }
+        }
+      }
+    },
+    "events.spaceNeedsMapPoint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the address on the map first: a space needs a real address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche die Adresse zuerst auf der Karte: Ein Space braucht eine echte Adresse."
+          }
+        }
+      }
+    },
+    "events.spaceRequiredHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every event happens at a space. Pick one, or add the space with its real address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Event findet in einem Space statt. Wähle einen aus oder füge den Space mit seiner echten Adresse hinzu."
+          }
+        }
+      }
+    },
+    "events.spaceSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search spaces by name or address"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces nach Name oder Adresse suchen"
+          }
+        }
+      }
+    },
+    "events.spacesFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passende Spaces"
+          }
+        }
+      }
+    },
+    "events.spacesNearby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces nearby"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces in der Nähe"
           }
         }
       }

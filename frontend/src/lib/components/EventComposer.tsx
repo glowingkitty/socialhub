@@ -9,9 +9,10 @@ import { useGuestAccount } from "#lib/backend/guest";
 import { askAt } from "#lib/notification-ask-flow";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
 import { demo, notify } from "#lib/demo";
-import { searchPlaces } from "#lib/places";
+import { placeAt } from "#lib/event-space";
+import EventSpacePicker from "./EventSpacePicker";
 import { useStore } from "#lib/store";
-import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, MeetingPlace, SignupQuestion } from "#lib/types";
+import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, SignupQuestion, SpaceItem } from "#lib/types";
 import {
   ADDRESS_CHOICES, EVENT_AUDIENCES, MAX_QUESTION, MAX_QUESTIONS, fromRfc3339, itemError, localTimeZone, questionId, toRfc3339, validHttps,
 } from "#lib/gatherings";
@@ -117,14 +118,11 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [endDate, setEndDate] = useState(end.date || start.date || tomorrow());
   const [endTime, setEndTime] = useState(end.time || "20:00");
   const [online, setOnline] = useState(preview?.online ?? (!!body?.online || !!prefill?.online));
-  const [address, setAddress] = useState(body?.place?.address ?? event?.address ?? prefill?.place ?? "");
-  const [point, setPoint] = useState<Omit<NonNullable<EventBody["place"]>, "address" | "visibility" | "hidden" | "area"> | null>(() => {
-    const place = body?.place;
-    return place ? { lat_e6: place.lat_e6, lon_e6: place.lon_e6, label: place.label, space_id: place.space_id, osm_id: place.osm_id } : null;
+  const [space, setSpace] = useState<SpaceItem | null>(() => {
+    const id = body?.place?.space_id ?? event?.spaceId;
+    return (id && demo.spaces.find((item) => item.id === id)) || null;
   });
-  const [found, setFound] = useState<MeetingPlace[] | null>(null);
   const tags = useTags(body?.interests ?? event?.interests ?? [], title, text);
-  const [searching, setSearching] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState(body?.online?.url ?? prefill?.externalUrl ?? "");
   const [external, setExternal] = useState(preview?.external ?? !!(body?.external ?? event?.externalUrl ?? prefill?.externalUrl));
   const [externalUrl, setExternalUrl] = useState(body?.external?.url ?? event?.externalUrl ?? prefill?.externalUrl ?? "");
@@ -151,7 +149,8 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const editing = !!event;
 
   const similarStart = dateSet ? toRfc3339(startDate, startTime) : "";
-  const similarPoint = !online && point ? `${point.lat_e6},${point.lon_e6}` : "";
+  const similarPoint = !online && space?.latitude !== undefined && space.longitude !== undefined
+    ? `${Math.round(space.latitude * 1e6)},${Math.round(space.longitude * 1e6)}` : "";
   useEffect(() => {
     if (event || compact || preview || dismissed) return;
     const request = ++similarRequest.current;
@@ -177,27 +176,6 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     (onOpenExisting ?? onSaved)?.(item.id);
   }
 
-  async function findAddress() {
-    if (preview || address.trim().length < 3) return;
-    setSearching(true);
-    try {
-      const query = address.trim().toLocaleLowerCase();
-      const spaces: MeetingPlace[] = demo.spaces
-        .filter(space => space.live && space.address && space.title.toLocaleLowerCase().includes(query))
-        .slice(0, 5)
-        .map(space => ({
-          name: space.title, address: space.address, latitude: space.latitude, longitude: space.longitude,
-          source: "search", spaceId: space.id,
-        }));
-      const nearby = spaces.length === 5 ? [] : await searchPlaces(address.trim()).catch(() => []);
-      setFound([...spaces, ...nearby]);
-    } catch {
-      setFound([]);
-    } finally {
-      setSearching(false);
-    }
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim() || saving || busy) return;
@@ -205,7 +183,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     const starts_at = toRfc3339(startDate, startTime), ends_at = toRfc3339(endDate, endTime);
     if (!starts_at || !ends_at || !(new Date(ends_at) > new Date(starts_at))) return setError(itemError("invalid_event_time"));
     if (!compact && !editing && step === 0) { setStep(1); return; }
-    if (!online && address.trim().length < 3) return setError(itemError("address_required"));
+    if (!online && !space) return setError(itemError("space_required"));
     if (online && !validHttps(onlineUrl)) return setError(itemError("online_link_required"));
     if (external && !validHttps(externalUrl)) return setError(itemError("invalid_external_link"));
     if (!compact && !editing && step === 1) { setStep(2); return; }
@@ -219,7 +197,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     const draft: EventBody = {
       title: title.trim(), text: text.trim(), starts_at, ends_at, timezone: zone,
       ...(parent ? { parent_event_id: parent } : {}),
-      ...(online ? { online: { url: onlineUrl.trim() } } : { place: { address: address.trim(), ...(point ?? {}), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
+      ...(online ? { online: { url: onlineUrl.trim() } } : { place: { ...placeAt(space!), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
       ...(approval || form.length ? { signup: { approval, questions: form } } : {}),
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
       ...(tags.tags.length ? { interests: tags.tags } : {}),
@@ -338,41 +316,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
               </>
             ) : (
               <>
-                <span className="item-address">
-                  <label>{t("events.address")}
-                    <input type="search" required maxLength={300} value={address} autoComplete="street-address"
-                      onChange={(e) => { setAddress(e.currentTarget.value); setPoint(null); setFound(null); }}
-                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void findAddress(); } }} />
-                  </label>
-                    <button type="button" className="button outline" disabled={searching || address.trim().length < 3} onClick={() => void findAddress()}>
-                      {searching ? t("events.searching") : t("events.findOnMap")}
-                    </button>
-                </span>
-                <small className="item-hint">{point ? t("events.onTheMap") : t("events.addressRequiredHint")}</small>
-                {found ? (
-                  found.length ? (
-                    <ul className="item-found" aria-label={t("events.placesFound")}>
-                      {found.slice(0, 5).map((place, index) => {
-                        const label = [place.name, place.address].filter(Boolean).join(", ");
-                        return (
-                          <li key={index}>
-                            <button type="button" onClick={() => {
-                              setAddress(place.address && place.name !== place.address ? `${place.name}, ${place.address}` : label);
-                              setPoint({
-                                ...(place.latitude !== undefined && place.longitude !== undefined ? {
-                                  lat_e6: Math.round(place.latitude * 1e6), lon_e6: Math.round(place.longitude * 1e6),
-                                } : {}),
-                                label: place.name.slice(0, 120), space_id: place.spaceId, osm_id: place.osmId,
-                              });
-                              setFound(null);
-                            }}>{label}</button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : <p className="item-hint">{t("events.nothingFound")}</p>
-                ) : null}
-
+                <EventSpacePicker value={space} onChange={setSpace} />
               </>
             )}
           </fieldset>

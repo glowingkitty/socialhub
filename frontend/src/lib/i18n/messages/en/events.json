@@ -307,5 +307,18 @@
   "visibilityClose": "Close friends",
   "visibilityNote": "End-to-end encrypted. Only the people you choose see it, inside their encrypted card. The server never learns which events you’re interested in.",
   "visibilitySaveFailed": "Couldn’t save.",
-  "calendarUpdated": "Calendar entry updated."
+  "calendarUpdated": "Calendar entry updated.",
+  "openWebsite": "Open website",
+  "openWebsiteFor": "Open website ({name})",
+  "space": "Space",
+  "spaceSearch": "Search spaces by name or address",
+  "spacesNearby": "Spaces nearby",
+  "spacesFound": "Matching spaces",
+  "spaceAdd": "Add a new space",
+  "spaceChange": "Change",
+  "spaceChosen": "Chosen space",
+  "spaceRequiredHint": "Every event happens at a space. Pick one, or add the space with its real address.",
+  "spaceNeedsMapPoint": "Find the address on the map first: a space needs a real address.",
+  "errorSpaceRequired": "Pick the space where the event happens, or add a new space with its address.",
+  "atSpace": "At this space"
 }

@@ -140,7 +140,7 @@ export default function GatheringCard(props: Props) {
             data-component="GatheringCard"
           >
             {item.listingSource ? (
-              <span className="friend-label" data-component="GatheringCard">{t(kind === "space" ? "places.spaceListing" : "places.communityListing")}</span>
+              <span className="friend-label" data-component="GatheringCard">{kind === "space" ? t("places.spaceListing") : item.listingSource.name}</span>
             ) : familiar.length ? (
               <>
                 <span

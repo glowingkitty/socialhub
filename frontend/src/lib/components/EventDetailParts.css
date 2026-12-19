@@ -51,3 +51,4 @@
 .has-selection.sc-eventspage .overview > .event-moderation { grid-column: 1 / -1; justify-content: center; text-align: center; }
 .overview > .event-badges { justify-content: center; margin-bottom: 12px; }
 .panel-only.has-selection.sc-eventspage .overview > .event-badges { justify-content: flex-start; }
+.event-space-card { display: grid; gap: 6px; margin: 8px 0; max-width: 28rem; }

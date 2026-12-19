@@ -3712,6 +3712,8 @@ extension L10n {
         public static var askedHost: String { L10n.string("events.askedHost", "Asked the host. You’ll get a notice when they decide.") }
         /// At an address
         public static var atAddress: String { L10n.string("events.atAddress", "At an address") }
+        /// At this space
+        public static var atSpace: String { L10n.string("events.atSpace", "At this space") }
         /// Close friends
         public static var audienceClose: String { L10n.string("events.audienceClose", "Close friends") }
         /// End-to-end encrypted: only your close friends.
@@ -3842,6 +3844,8 @@ extension L10n {
         public static var errorRsvpRateLimited: String { L10n.string("events.errorRsvpRateLimited", "That was a lot of answers at once. Try again in a moment.") }
         /// The host declined your sign-up for this event.
         public static var errorSignupDeclined: String { L10n.string("events.errorSignupDeclined", "The host declined your sign-up for this event.") }
+        /// Pick the space where the event happens, or add a new space with its address.
+        public static var errorSpaceRequired: String { L10n.string("events.errorSpaceRequired", "Pick the space where the event happens, or add a new space with its address.") }
         /// Your account is suspended, so you can’t create anything right now.
         public static var errorSuspended: String { L10n.string("events.errorSuspended", "Your account is suspended, so you can’t create anything right now.") }
         /// Give it a title.
@@ -4014,6 +4018,10 @@ extension L10n {
         public static var openUpdatePhoto: String { L10n.string("events.openUpdatePhoto", "Open project update photo") }
         /// Open project update video
         public static var openUpdateVideo: String { L10n.string("events.openUpdateVideo", "Open project update video") }
+        /// Open website
+        public static var openWebsite: String { L10n.string("events.openWebsite", "Open website") }
+        /// Open website ({name})
+        public static func openWebsiteFor(name: String) -> String { L10n.format("events.openWebsiteFor", "Open website (%1$@)", [L10n.Arg.string(name)]) }
         /// Organised by {name}
         public static func organisedBy(name: String) -> String { L10n.format("events.organisedBy", "Organised by %1$@", [L10n.Arg.string(name)]) }
         /// Conference or festival (optional)
@@ -4204,8 +4212,26 @@ extension L10n {
         public static var similarHeading: String { L10n.string("events.similarHeading", "Is it one of these?") }
         /// Join an event that already exists instead of creating it twice.
         public static var similarHint: String { L10n.string("events.similarHint", "Join an event that already exists instead of creating it twice.") }
+        /// Space
+        public static var space: String { L10n.string("events.space", "Space") }
+        /// Add a new space
+        public static var spaceAdd: String { L10n.string("events.spaceAdd", "Add a new space") }
+        /// Change
+        public static var spaceChange: String { L10n.string("events.spaceChange", "Change") }
+        /// Chosen space
+        public static var spaceChosen: String { L10n.string("events.spaceChosen", "Chosen space") }
         /// space link
         public static var spaceLink: String { L10n.string("events.spaceLink", "space link") }
+        /// Find the address on the map first: a space needs a real address.
+        public static var spaceNeedsMapPoint: String { L10n.string("events.spaceNeedsMapPoint", "Find the address on the map first: a space needs a real address.") }
+        /// Every event happens at a space. Pick one, or add the space with its real address.
+        public static var spaceRequiredHint: String { L10n.string("events.spaceRequiredHint", "Every event happens at a space. Pick one, or add the space with its real address.") }
+        /// Search spaces by name or address
+        public static var spaceSearch: String { L10n.string("events.spaceSearch", "Search spaces by name or address") }
+        /// Matching spaces
+        public static var spacesFound: String { L10n.string("events.spacesFound", "Matching spaces") }
+        /// Spaces nearby
+        public static var spacesNearby: String { L10n.string("events.spacesNearby", "Spaces nearby") }
         /// Standalone event
         public static var standalone: String { L10n.string("events.standalone", "Standalone event") }
         /// Start date

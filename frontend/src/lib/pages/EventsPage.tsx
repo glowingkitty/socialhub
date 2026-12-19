@@ -379,6 +379,13 @@ export default function EventsPage({
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <EventLinks event={selected} />
+                  {!selected.addressHidden && selected.spaceId && demo.spaces.some((space) => space.id === selected.spaceId) ? (
+                    <div className="event-space-card" data-testid="event-space-card">
+                      <span className="sc-eventspage eyebrow">{t("events.atSpace")}</span>
+                      <GatheringCard kind="space" item={demo.spaces.find((space) => space.id === selected.spaceId)!} compact
+                        onOpen={() => venue(selected.spaceId)} />
+                    </div>
+                  ) : null}
                   {selected.parentEventId && selected.listingSource ? (
                     <div className="sc-eventspage venue">
                       <span className="sc-eventspage eyebrow">{t("events.fieldLocation")}</span>

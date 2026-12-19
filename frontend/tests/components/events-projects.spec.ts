@@ -8,12 +8,12 @@ test('a community listing has a map card and an accessible source link', async (
   }));
   await preview(page, 'GatheringCard', 'community');
   const card = page.getByRole('button', { name: /^View / });
-  await expect(card).toContainText('Community listing');
+  await expect(card).not.toContainText('Community listing');
   await expect(card.getByRole('img', { name: 'Map of the location' })).toBeVisible();
   await expect(card).not.toContainText('Be the first to go');
 
   await preview(page, 'CommunityListingSource');
-  const source = page.getByRole('link', { name: 'Source Community Workshop' });
+  const source = page.getByRole('link', { name: 'Open website (Community Workshop)' });
   await expect(source).toHaveAttribute('href', 'https://example.org/workshop');
   await page.keyboard.press('Tab');
   await expect(source).toBeFocused();
@@ -34,7 +34,8 @@ test('event composer: address by default, online nudge, external link, invited p
   await form.getByLabel('Event name').fill('Community repair night');
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(form.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
-  await form.getByLabel('Address', { exact: true }).fill('5 Workshop Street');
+  await form.getByLabel('Space', { exact: true }).fill('xHain');
+  await form.getByRole('button', { name: /xHain Hack/ }).click();
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(form.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
   await expect(form.getByRole('radio', { name: /Only people who sign up/ })).toBeChecked();
@@ -43,7 +44,7 @@ test('event composer: address by default, online nudge, external link, invited p
   const note = page.getByRole('note', { name: 'Events work noticeably better in person' });
   await expect(note).toBeVisible();
   await expect(page.getByLabel('Link to join online')).toBeVisible();
-  await expect(page.getByLabel('Address', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Space', { exact: true })).toHaveCount(0);
 
   await preview(page, 'EventComposer', 'external');
   await expect(page.getByLabel('Link to the event page')).toBeVisible();
@@ -65,7 +66,8 @@ test('a shared page exposes date, place and creation in one event form', async (
   await expect(form.getByLabel('Event name')).toHaveValue('Sample meetup');
   await expect(form.getByLabel('Link to the event page')).toHaveValue('https://lu.ma/sample-meetup');
   await expect(form.getByRole('radio', { name: /^Close friends/ })).toBeChecked();
-  await form.getByLabel('Address', { exact: true }).fill('5 Workshop Street');
+  await form.getByLabel('Space', { exact: true }).fill('xHain');
+  await form.getByRole('button', { name: /xHain Hack/ }).click();
   await expect(form.getByRole('button', { name: 'Create event', exact: true })).toBeEnabled();
   await expect(form.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
 });

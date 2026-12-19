@@ -1872,6 +1872,7 @@ export interface MessageParams {
   "events.approvalPending": undefined;
   "events.askedHost": undefined;
   "events.atAddress": undefined;
+  "events.atSpace": undefined;
   "events.audienceClose": undefined;
   "events.audienceCloseHint": undefined;
   "events.audienceEveryone": undefined;
@@ -1937,6 +1938,7 @@ export interface MessageParams {
   "events.errorQuestionRequired": undefined;
   "events.errorRsvpRateLimited": undefined;
   "events.errorSignupDeclined": undefined;
+  "events.errorSpaceRequired": undefined;
   "events.errorSuspended": undefined;
   "events.errorTitleRequired": undefined;
   "events.errorTooManyMedia": undefined;
@@ -2023,6 +2025,8 @@ export interface MessageParams {
   "events.openTitle": { "title": string | number };
   "events.openUpdatePhoto": undefined;
   "events.openUpdateVideo": undefined;
+  "events.openWebsite": undefined;
+  "events.openWebsiteFor": { "name": string | number };
   "events.organisedBy": { "name": string | number };
   "events.parentPicker": undefined;
   "events.peopleMaking": undefined;
@@ -2118,7 +2122,16 @@ export interface MessageParams {
   "events.similarDismiss": undefined;
   "events.similarHeading": undefined;
   "events.similarHint": undefined;
+  "events.space": undefined;
+  "events.spaceAdd": undefined;
+  "events.spaceChange": undefined;
+  "events.spaceChosen": undefined;
   "events.spaceLink": undefined;
+  "events.spaceNeedsMapPoint": undefined;
+  "events.spaceRequiredHint": undefined;
+  "events.spaceSearch": undefined;
+  "events.spacesFound": undefined;
+  "events.spacesNearby": undefined;
   "events.standalone": undefined;
   "events.startDate": undefined;
   "events.startTime": undefined;

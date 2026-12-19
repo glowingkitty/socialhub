@@ -33,7 +33,8 @@ test('create an external event: address required, online nudge, link never fetch
   await expect(composer.getByRole('alert')).toHaveText('Add the link people use to join online (starting with https://).');
   await nudge.getByRole('button', { name: 'Meet in person instead' }).click();
   await expect(composer.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
-  await composer.getByLabel('Address', { exact: true }).fill('Spreeufer, Berlin');
+  await composer.getByLabel('Space', { exact: true }).fill('xHain');
+  await composer.getByRole('button', { name: /xHain Hack/ }).click();
   // External platform: the pasted link is kept, nothing is fetched.
   await composer.getByLabel('This event is on an external platform').check();
   await composer.getByLabel('Link to the event page').fill('https://lu.ma/riverside');
@@ -95,7 +96,8 @@ test('an invited-only event lists connections to pick and needs at least one', a
   const composer = await openComposer(page);
   await composer.getByLabel('Event name').fill('Birthday dinner');
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByLabel('Address', { exact: true }).fill('Oranienstraße 10, Berlin');
+  await composer.getByLabel('Space', { exact: true }).fill('xHain');
+  await composer.getByRole('button', { name: /xHain Hack/ }).click();
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('radio', { name: /^Only people I invite/ }).check();
   const invite = composer.getByRole('group', { name: 'Invite' });
@@ -184,7 +186,8 @@ test('creating an event suggests existing ones: picking opens it to join, or cre
   await similar.getByRole('button', { name: 'None of these, create mine' }).click();
   await expect(similar).toHaveCount(0);
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByLabel('Address', { exact: true }).fill('Grünberger Straße 16, Berlin');
+  await composer.getByLabel('Space', { exact: true }).fill('xHain');
+  await composer.getByRole('button', { name: /xHain Hack/ }).click();
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   await composer.getByRole('button', { name: 'Create event', exact: true }).click();
   await expect(composer).toHaveCount(0);

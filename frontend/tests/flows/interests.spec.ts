@@ -152,7 +152,8 @@ test('creating an event suggests shared tags that can filter events', async ({ p
   const form = page.getByRole('form', { name: 'Create event' });
   await form.getByLabel('Event name').fill('Bouldering meetup');
   await form.getByRole('button', { name: 'Continue', exact: true }).click();
-  await form.getByLabel('Address', { exact: true }).fill('Ostbahnhof, Berlin');
+  await form.getByLabel('Space', { exact: true }).fill('xHain');
+  await form.getByRole('button', { name: /xHain Hack/ }).click();
   const group = form.getByRole('group', { name: 'Tags' });
   await expect(group.getByRole('button', { name: 'Remove tag Climbing' })).toBeVisible();
   await form.getByRole('button', { name: 'Continue', exact: true }).click();

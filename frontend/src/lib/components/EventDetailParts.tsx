@@ -146,7 +146,7 @@ export function rsvpSummary(event: EventItem) {
 
 /** The external event page and the online link, opened only when the person taps them. */
 export function EventLinks({ event }: { event: EventItem }) {
-  if (event.listingSource) return <CommunityListingSource source={event.listingSource} />;
+  if (event.listingSource) return <CommunityListingSource source={event.listingSource} website={event.externalUrl} />;
   const external = event.body?.external?.url ?? event.externalUrl;
   const online = event.body?.online?.url;
   if (!external && !online) return null;
