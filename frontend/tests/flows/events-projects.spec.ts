@@ -50,7 +50,7 @@ test('create an external event: address required, online nudge, link never fetch
   await expect(link).toHaveAttribute('href', 'https://lu.ma/riverside');
   await expect(link).toHaveAttribute('rel', /noopener/);
   await expect(pane.getByText('Public', { exact: true })).toBeVisible();
-  await expect(pane.getByText('Spreeufer, Berlin')).toBeVisible();
+  await expect(pane.getByText('Grünberger Straße 16, Berlin')).toBeVisible();
 
   // RSVP: going, interested, not going and leave, with plain counts.
   await pane.getByRole('button', { name: 'Join event', exact: true }).click();
@@ -73,7 +73,7 @@ test('create an external event: address required, online nudge, link never fetch
   expect(file.suggestedFilename()).toBe('riverside-clean-up.ics');
   const ics = await readFile((await file.path())!, 'utf8');
   expect(ics).toContain('SUMMARY:Riverside clean-up');
-  expect(ics).toContain('LOCATION:Spreeufer\\, Berlin');
+  expect(ics).toContain('LOCATION:Grünberger Straße 16\\, Berlin');
 
   // Host: who's coming, edit and delete.
   await pane.getByRole('button', { name: 'See who’s coming', exact: true }).click();
