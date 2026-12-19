@@ -2800,8 +2800,8 @@ const realBackend: Backend = {
       if (session.phase === "signed_in") {
         ({ items } = await core<{ items: CoreItemView[] }>("events_search", { q: query, limit: 50 }));
       } else {
-        const found = await publicCatalog<{ events?: CoreItemView[] } | CoreItemView[]>(`events/search?q=${encodeURIComponent(query)}&limit=50`);
-        items = Array.isArray(found) ? found : found.events ?? [];
+        const found = await publicCatalog<{ results?: CoreItemView[]; events?: CoreItemView[] } | CoreItemView[]>(`events/search?q=${encodeURIComponent(query)}&limit=50`);
+        items = Array.isArray(found) ? found : found.results ?? found.events ?? [];
       }
       return items.map(toEvent).filter((e): e is EventItem => !!e);
     },
