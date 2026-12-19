@@ -316,7 +316,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
               </>
             ) : (
               <>
-                <EventSpacePicker value={space} onChange={setSpace} />
+                <EventSpacePicker value={space} onChange={(chosen) => { setSpace(chosen); setError(""); }} />
               </>
             )}
           </fieldset>
