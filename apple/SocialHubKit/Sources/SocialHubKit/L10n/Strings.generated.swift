@@ -6844,6 +6844,10 @@ extension L10n {
         public static func catchUpReply(name: String, when: String) -> String { L10n.format("notifications.catchUpReply", "%1$@ wrote to you %2$@ – want to reply?", [L10n.Arg.string(name), L10n.Arg.string(when)]) }
         /// Someone wrote to you {when} – want to reply?
         public static func catchUpReplyAnon(when: String) -> String { L10n.format("notifications.catchUpReplyAnon", "Someone wrote to you %1$@ – want to reply?", [L10n.Arg.string(when)]) }
+        /// Resume catch-up reminders for {name}
+        public static func catchUpResumeName(name: String) -> String { L10n.format("notifications.catchUpResumeName", "Resume catch-up reminders for %1$@", [L10n.Arg.string(name)]) }
+        /// Stop catch-up reminders for {name}
+        public static func catchUpStopName(name: String) -> String { L10n.format("notifications.catchUpStopName", "Stop catch-up reminders for %1$@", [L10n.Arg.string(name)]) }
         /// Catch up?
         public static var catchUpSuggestionTitle: String { L10n.string("notifications.catchUpSuggestionTitle", "Catch up?") }
         /// Catch-up reminders
@@ -7538,6 +7542,8 @@ extension L10n {
         public static func inTownVisitors(city: String) -> String { L10n.format("people.inTownVisitors", "Visiting %1$@", [L10n.Arg.string(city)]) }
         /// Invite
         public static var invite: String { L10n.string("people.invite", "Invite") }
+        /// Invite {name}
+        public static func inviteName(name: String) -> String { L10n.format("people.inviteName", "Invite %1$@", [L10n.Arg.string(name)]) }
         /// Invite {name} to SocialHub to see their posts and the events you both went to
         public static func inviteToSee(name: String) -> String { L10n.format("people.inviteToSee", "Invite %1$@ to SocialHub to see their posts and the events you both went to", [L10n.Arg.string(name)]) }
         /// Invite
@@ -7610,6 +7616,8 @@ extension L10n {
         public static var noMessengerForContact: String { L10n.string("people.noMessengerForContact", "No messenger or phone number saved for this contact.") }
         /// Not recorded
         public static var notRecorded: String { L10n.string("people.notRecorded", "Not recorded") }
+        /// Notes
+        public static var notes: String { L10n.string("people.notes", "Notes") }
         /// {name} is now a close friend.
         public static func nowCloseFriend(name: String) -> String { L10n.format("people.nowCloseFriend", "%1$@ is now a close friend.", [L10n.Arg.string(name)]) }
         /// {name} is now a person you’ve met.
@@ -7630,8 +7638,14 @@ extension L10n {
         public static var publicProfile: String { L10n.string("people.publicProfile", "Public profile") }
         /// Couldn’t save your public profile.
         public static var publicProfileSaveFailed: String { L10n.string("people.publicProfileSaveFailed", "Couldn’t save your public profile.") }
+        /// Add {platform}
+        public static func reachAddLabel(platform: String) -> String { L10n.format("people.reachAddLabel", "Add %1$@", [L10n.Arg.string(platform)]) }
         /// {field} {value}. Drag to reorder.
         public static func reachDragLabel(field: String, value: String) -> String { L10n.format("people.reachDragLabel", "%1$@ %2$@. Drag to reorder.", [L10n.Arg.string(field), L10n.Arg.string(value)]) }
+        /// Edit
+        public static var reachEdit: String { L10n.string("people.reachEdit", "Edit") }
+        /// Edit ways to reach
+        public static var reachEditLabel: String { L10n.string("people.reachEditLabel", "Edit ways to reach") }
         /// Move left
         public static var reachMoveLeft: String { L10n.string("people.reachMoveLeft", "Move left") }
         /// Move right

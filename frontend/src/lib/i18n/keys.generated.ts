@@ -3420,6 +3420,8 @@ export interface MessageParams {
   "notifications.catchUpQuiet": { "name": string | number; "span": string | number };
   "notifications.catchUpReply": { "name": string | number; "when": string | number };
   "notifications.catchUpReplyAnon": { "when": string | number };
+  "notifications.catchUpResumeName": { "name": string | number };
+  "notifications.catchUpStopName": { "name": string | number };
   "notifications.catchUpSuggestionTitle": undefined;
   "notifications.catchUpTitle": undefined;
   "notifications.commentFrom": { "name": string | number };
@@ -3764,6 +3766,7 @@ export interface MessageParams {
   "people.inTownVisiting": { "city": string | number };
   "people.inTownVisitors": { "city": string | number };
   "people.invite": undefined;
+  "people.inviteName": { "name": string | number };
   "people.inviteToSee": { "name": string | number };
   "people.inviteToSocialHub": undefined;
   "people.keepAddress": undefined;
@@ -3800,6 +3803,7 @@ export interface MessageParams {
   "people.noMessenger": undefined;
   "people.noMessengerForContact": undefined;
   "people.notRecorded": undefined;
+  "people.notes": undefined;
   "people.nowCloseFriend": { "name": string | number };
   "people.nowMet": { "name": string | number };
   "people.optional": undefined;
@@ -3810,7 +3814,10 @@ export interface MessageParams {
   "people.publicName": undefined;
   "people.publicProfile": undefined;
   "people.publicProfileSaveFailed": undefined;
+  "people.reachAddLabel": { "platform": string | number };
   "people.reachDragLabel": { "field": string | number; "value": string | number };
+  "people.reachEdit": undefined;
+  "people.reachEditLabel": undefined;
   "people.reachMoveLeft": undefined;
   "people.reachMoveRight": undefined;
   "people.reachReorderHint": undefined;

@@ -190,5 +190,7 @@
   "birthdayRemindersTitle": "Birthday reminders",
   "birthdayRemindersNote": "A notification in the morning on a birthday, computed on your device.",
   "birthdayToday": "It’s {name}’s birthday today 🎂",
-  "birthdayMessage": "Message"
+  "birthdayMessage": "Message",
+  "catchUpStopName": "Stop catch-up reminders for {name}",
+  "catchUpResumeName": "Resume catch-up reminders for {name}"
 }

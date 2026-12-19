@@ -60318,6 +60318,40 @@
         }
       }
     },
+    "notifications.catchUpResumeName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume catch-up reminders for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerungen für %1$@ wieder einschalten"
+          }
+        }
+      }
+    },
+    "notifications.catchUpStopName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop catch-up reminders for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Erinnerungen mehr für %1$@"
+          }
+        }
+      }
+    },
     "notifications.catchUpSuggestionTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -66645,6 +66679,23 @@
         }
       }
     },
+    "people.inviteName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ einladen"
+          }
+        }
+      }
+    },
     "people.inviteToSee": {
       "extractionState": "manual",
       "localizations": {
@@ -67263,6 +67314,23 @@
       },
       "comment": "Value when no meeting place was saved"
     },
+    "people.notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen"
+          }
+        }
+      }
+    },
     "people.nowCloseFriend": {
       "extractionState": "manual",
       "localizations": {
@@ -67434,6 +67502,23 @@
         }
       }
     },
+    "people.reachAddLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hinzufügen"
+          }
+        }
+      }
+    },
     "people.reachDragLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -67447,6 +67532,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ %2$@. Zum Sortieren ziehen."
+          }
+        }
+      }
+    },
+    "people.reachEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten"
+          }
+        }
+      }
+    },
+    "people.reachEditLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit ways to reach"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontaktwege bearbeiten"
           }
         }
       }

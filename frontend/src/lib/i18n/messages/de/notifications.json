@@ -190,5 +190,7 @@
   "birthdayRemindersTitle": "Geburtstagserinnerungen",
   "birthdayRemindersNote": "Eine Benachrichtigung am Morgen eines Geburtstags, berechnet auf deinem Gerät.",
   "birthdayToday": "{name} hat heute Geburtstag 🎂",
-  "birthdayMessage": "Nachricht"
+  "birthdayMessage": "Nachricht",
+  "catchUpStopName": "Keine Erinnerungen mehr für {name}",
+  "catchUpResumeName": "Erinnerungen für {name} wieder einschalten"
 }

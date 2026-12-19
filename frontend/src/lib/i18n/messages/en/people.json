@@ -186,5 +186,10 @@
   "lastSeenToday": "Active today",
   "lastSeenWeek": "Active this week",
   "lastSeenOlder": "Active over a week ago",
-  "emptyNone": "No one here yet. Invite people you know, or connect when you meet: they will show up here."
+  "emptyNone": "No one here yet. Invite people you know, or connect when you meet: they will show up here.",
+  "reachEdit": "Edit",
+  "reachEditLabel": "Edit ways to reach",
+  "reachAddLabel": "Add {platform}",
+  "inviteName": "Invite {name}",
+  "notes": "Notes"
 }
