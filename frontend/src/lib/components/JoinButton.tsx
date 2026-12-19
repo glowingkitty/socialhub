@@ -72,15 +72,18 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     if (guest) return notify(t("events.joinNeedsAccount"));
     if (busy) return;
     setBusy(true);
+    const next = !interested;
+    setShown({ going: false, interested: next });
+    tick();
     try {
-      const next = !interested;
       await setInterested(event, next);
       notify(t(next ? "events.rsvpNoticeInterested" : "events.interestCleared"));
-      // Tentative and free: it doesn't block time. The same entry is updated, not added twice.
-      if (next) addEventToCalendar(event, false, "interested");
+      // Tentative and free: the calendar file marks it so (calendar-prompt.ts asks first).
+      if (next) askCalendar(event, "interested");
     } catch (error) {
       notify(itemError(error));
     } finally {
+      setShown(null);
       setBusy(false);
     }
   }
