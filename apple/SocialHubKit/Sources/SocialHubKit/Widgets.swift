@@ -338,7 +338,8 @@ public enum WidgetLink: Equatable, Sendable {
     case event(String)
     case section(Section)
 
-    public enum Section: String, Sendable { case chats, posts, events }
+    /// `people`: the check-in Live Activity opens People with its banner (docs/specs/check-ins.md).
+    public enum Section: String, Sendable { case chats, posts, events, people }
 
     public static let scheme = "socialhub"
     public static let host = "widget"

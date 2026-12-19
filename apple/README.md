@@ -186,6 +186,42 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   and Lock Screen screenshots, and a device check on the build Mac.
 - Parity: native-only (no web widgets); the preview setting exists only in the Apple apps.
 
+## Check-ins (19 Dec 2026)
+
+"I'm here" at events and saved spaces (docs/specs/check-ins.md; web `PeopleCheckins.tsx`).
+Kit `Checkins.swift` mirrors `frontend/src/lib/checkins.ts`; `LiveCheckins.swift` calls the core ops
+(`event_checkin`, `event_checkout`, `event_checkin_own`, `event_checkins`, `space_checkin`,
+`space_checkout`, `space_checkin_own`, `checkin_settings`, `checkin_settings_set`, `checkins_end_all`)
+and reads `space_checkins` from the peer card sync into `LiveSession.peerSpaceCheckins`. App code:
+`Features/Checkins/` (state and actions, People banner, check-in sheet, "At 40C3 now", Settings →
+Privacy → Check-ins, Live Activity, geofences, check-in notifications).
+
+- People, very top (above the location line): the banner (event on now, or near a saved space) with
+  Not now (hidden for today) and Check in; the sheet with venue/time, who sees it and "I'm here"; the
+  first space check-in asks who to tell (Nobody preselected) with an off-by-default notification.
+  "At <event> now": own row ("You're checked in until 14:00", I left), people met first then by shared
+  interests, "Nobody else…", "N more people without a public profile". "At <space> now": own space
+  check-in and people you've met checked in at spaces you saved. Refreshes every 60 s.
+- iPhone Live Activity (`CheckinAttributes`, `CheckInIntent`/`NotNowCheckinIntent`/`LeftCheckinIntent`,
+  `CheckinActivity`): starts only in the foreground, up to 4 h before the window, once per event per
+  day, never after Not now that day; "Starts at 10:00" turns into "on now" by its stale date; at most
+  8 h; ends on check-out, sign-out and account switch. No title with app lock on.
+- Geofences (`CheckinRegions`): only with "Suggest check-ins near saved spaces" on (asks for Always
+  location then), the 20 saved spaces nearest the last position, 150 m; entry in the foreground: the
+  banner and a space Live Activity; in the background: a local notification with I'm here / Not now;
+  exit ends a space check-in there. The position never leaves the device.
+- Space check-in notifications: background push `space_checkin` with a sealed preview, opened with
+  this device's notification key; a local notification only if that space is saved here, not muted,
+  check-ins on and not expired (`CheckinNotices`).
+- Account switch: `AppModel.endCheckinsForAccountSwitch()` ends both check-ins with the outgoing
+  account, its Live Activities and geofences; the multi-account work registers it in its leave hook
+  (not wired yet: there is no Apple account-switch hook).
+- Parity (allowed native-only): Live Activity, geofence region monitoring, local notifications for
+  space check-ins (web shows space check-ins only in People, no push). Web compares the position only
+  when the page opens with location already allowed.
+- Kit tests `CheckinsTests` (11) pass on Linux (Swift 6.2, in E2B). Written but unrun: none of the app
+  views or controllers have UI tests yet; the app target was not compiled in this task.
+
 ## Written but unrun
 
 - Fresh faces on People and the one-time filter tip (19 Dec 2026, docs/specs/people-location.md
@@ -194,6 +230,10 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   filter button's tip overlay) only syntax-checked here, built by the TestFlight build. Parity: no
   differences except the platform-owned ones (the tip sits beside the filter button on both; the sealed
   file replaces IndexedDB). Not covered: a UI test of the tip (needs three visits).
+- Check-ins (19 Dec 2026, docs/specs/check-ins.md): `CheckinsTests` (window, parent, banner, defaults,
+  decoding, saved-space filter, here ordering, Live Activity timing, regions, push notice) pass on
+  Linux; the app views, Live Activity, geofences and push handling are uncompiled and untested.
+
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
   (`poll` retries a chat whose read failed), `OfflineCacheTests` (an unreadable cached page throws, never

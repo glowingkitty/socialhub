@@ -295,6 +295,8 @@ struct DemoMenu: View {
                 ReadReceiptSettingsView()
                 // Rough last seen for people met in person, right after Read receipts (docs/specs/last-seen.md).
                 LastSeenSettingsView()
+                // Check-ins: on/off, default audience, notifications, nearby (docs/specs/check-ins.md).
+                if signedIn || !model.guest.isLive { CheckinSettingsView() }
                 // The one-time public audio decision (docs/specs/posting.md "Audio clips").
                 PublicAudioSettingView()
                 if signedIn { ContactDiscoverySettingsView() }

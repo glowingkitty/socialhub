@@ -947,6 +947,13 @@ private struct ShellDialogLayers: View {
                     .id(scan.token)
                     .zIndex(29)
             }
+            // The check-in sheet from the People banner or a notification (Features/Checkins).
+            if let target = model.checkins.sheet {
+                CheckinSheetView(target: target)
+                    .id(target.id)
+                    .transition(.opacity)
+                    .zIndex(19)
+            }
             if let prompt = model.guest.prompt {
                 LocalProfileSheet(prompt: prompt, keyboardTop: keyboardTop)
                     .id(prompt)

@@ -137,6 +137,8 @@ final class AlertPushes: NSObject {
             ], intentIdentifiers: [], options: []),
             CatchUp.category,
             BirthdayScheduler.notificationCategory,
+            // "At xHain?" while the app was in the background (docs/specs/check-ins.md).
+            CheckinNotices.notificationCategory,
         ])
     }
 
@@ -365,7 +367,8 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String
         // The test push always shows, so "Send test notification" can be checked in the app.
-        if kind == "test" || kind == "profile_photo_confirmation" || kind == MessageNotificationActions.deliveryNotice {
+        if kind == "test" || kind == "profile_photo_confirmation" || kind == MessageNotificationActions.deliveryNotice
+            || info[CheckinNotices.spaceKey] != nil {
             completionHandler([.banner, .list, .sound])
             return
         }
@@ -403,7 +406,15 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let nudge = info["catchup"] != nil ? (key: info["key"] as? String, chat: info["chat"] as? String, contact: info["contact"] as? String) : nil
         // Birthday reminders (docs/specs/birthdays.md): the tap is "Message".
         let birthday = info["birthday"] != nil ? (person: info["person"] as? String, contact: info["contact"] as? String) : nil
+        // Check-ins: a friend's space check-in, or "At xHain?" (I'm here / Not now).
+        let checkinSpace = info[CheckinNotices.spaceKey] as? String
         NotificationResponseCompletion.run({
+            if let checkinSpace {
+                let model = AlertPushes.shared.model
+                if action == UNNotificationDefaultActionIdentifier { model?.select(.people) }
+                Task { await CheckinNotices.respond(space: checkinSpace, action: action, model: model) }
+                return
+            }
             if let birthday {
                 if action != UNNotificationDismissActionIdentifier {
                     BirthdayScheduler.shared.open(person: birthday.person, contact: birthday.contact, model: AlertPushes.shared.model)
@@ -506,6 +517,10 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        // A space check-in from someone you met: shown only if that space is saved here.
+        if userInfo["kind"] as? String == CheckinNotices.kind {
+            return await CheckinNotices.handle(userInfo) ? .newData : .noData
+        }
         guard userInfo["kind"] as? String == "scheduled_messages" else { return .noData }
         do { return try await AlertPushes.shared.resumeSchedules() > 0 ? .newData : .noData }
         catch { return .failed }
@@ -550,6 +565,10 @@ final class SocialHubAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        if userInfo["kind"] as? String == CheckinNotices.kind {
+            Task { _ = await CheckinNotices.handle(userInfo) }
+            return
+        }
         guard userInfo["kind"] as? String == "scheduled_messages" else { return }
         Task { _ = try? await AlertPushes.shared.resumeSchedules() }
     }

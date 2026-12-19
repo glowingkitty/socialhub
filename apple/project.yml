@@ -144,7 +144,7 @@ targets:
           - INSendMessageIntent
         UILaunchScreen:
           UIColorName: LaunchBackground
-        # Model download and voice recording on the Lock Screen and in the Dynamic Island.
+        # Model download, voice recording and check-ins on the Lock Screen and in the Dynamic Island.
         NSSupportsLiveActivities: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
@@ -183,6 +183,9 @@ targets:
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls, records voice messages for your chats and sound with the videos you take for posts. Recordings are encrypted on this device.
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
+        # Check-ins near saved spaces (Features/Checkins/CheckinRegions.swift): asked only when
+        # "Suggest check-ins near saved spaces" is turned on; the position never leaves the device.
+        NSLocationAlwaysAndWhenInUseUsageDescription: SocialHub suggests "I'm here" when you arrive at a space you saved. Your location stays on this device and is never sent.
         NSContactsUsageDescription: Pick contacts to add to SocialHub. Imported details stay on this device.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
         NSPhotoLibraryAddUsageDescription: SocialHub saves the photos and videos you choose to your library.

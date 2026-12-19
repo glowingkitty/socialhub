@@ -2453,6 +2453,75 @@ extension L10n {
         public static func youMetAtWhen(place: String, when: String) -> String { L10n.format("chats.youMetAtWhen", "You met at %1$@ · %2$@", [L10n.Arg.string(place), L10n.Arg.string(when)]) }
     }
 
+    public enum Checkins {
+        /// Also send a notification
+        public static var alsoNotify: String { L10n.string("checkins.alsoNotify", "Also send a notification") }
+        /// On their iPhone or iPad, only if they saved this space.
+        public static var alsoNotifyHint: String { L10n.string("checkins.alsoNotifyHint", "On their iPhone or iPad, only if they saved this space.") }
+        /// at the event
+        public static var atTheEvent: String { L10n.string("checkins.atTheEvent", "at the event") }
+        /// at the space
+        public static var atTheSpace: String { L10n.string("checkins.atTheSpace", "at the space") }
+        /// Close friends
+        public static var audienceClose: String { L10n.string("checkins.audienceClose", "Close friends") }
+        /// Close friends who saved this space.
+        public static var audienceCloseHint: String { L10n.string("checkins.audienceCloseHint", "Close friends who saved this space.") }
+        /// People I've met
+        public static var audienceMet: String { L10n.string("checkins.audienceMet", "People I've met") }
+        /// People you've met who saved this space.
+        public static var audienceMetHint: String { L10n.string("checkins.audienceMetHint", "People you've met who saved this space.") }
+        /// Nobody
+        public static var audienceNobody: String { L10n.string("checkins.audienceNobody", "Nobody") }
+        /// Only you see it.
+        public static var audienceNobodyHint: String { L10n.string("checkins.audienceNobodyHint", "Only you see it.") }
+        /// Your event is on now – did you arrive?
+        public static var bannerEvent: String { L10n.string("checkins.bannerEvent", "Your event is on now – did you arrive?") }
+        /// You're near {space} – did you arrive?
+        public static func bannerSpace(space: String) -> String { L10n.format("checkins.bannerSpace", "You're near %1$@ – did you arrive?", [L10n.Arg.string(space)]) }
+        /// Check in
+        public static var checkIn: String { L10n.string("checkins.checkIn", "Check in") }
+        /// Checked in at {place}.
+        public static func checkedIn(place: String) -> String { L10n.format("checkins.checkedIn", "Checked in at %1$@.", [L10n.Arg.string(place)]) }
+        /// Checked out.
+        public static var checkedOut: String { L10n.string("checkins.checkedOut", "Checked out.") }
+        /// Check-in isn't open for this event right now.
+        public static var closed: String { L10n.string("checkins.closed", "Check-in isn't open for this event right now.") }
+        /// People at this event can see you're here; people you've met see it first.
+        public static var eventExplain: String { L10n.string("checkins.eventExplain", "People at this event can see you're here; people you've met see it first.") }
+        /// Couldn't check in. Try again.
+        public static var failed: String { L10n.string("checkins.failed", "Couldn't check in. Try again.") }
+        /// At {place} now
+        public static func hereNow(place: String) -> String { L10n.format("checkins.hereNow", "At %1$@ now", [L10n.Arg.string(place)]) }
+        /// I left
+        public static var iLeft: String { L10n.string("checkins.iLeft", "I left") }
+        /// I'm here
+        public static var imHere: String { L10n.string("checkins.imHere", "I'm here") }
+        /// At {space}?
+        public static func liveNear(space: String) -> String { L10n.format("checkins.liveNear", "At %1$@?", [L10n.Arg.string(space)]) }
+        /// On now – did you arrive?
+        public static var liveOnNow: String { L10n.string("checkins.liveOnNow", "On now – did you arrive?") }
+        /// Starts at {time}
+        public static func liveUpcoming(time: String) -> String { L10n.format("checkins.liveUpcoming", "Starts at %1$@", [L10n.Arg.string(time)]) }
+        /// Nobody else has checked in yet.
+        public static var nobodyElse: String { L10n.string("checkins.nobodyElse", "Nobody else has checked in yet.") }
+        /// Not now
+        public static var notNow: String { L10n.string("checkins.notNow", "Not now") }
+        /// Checked in just now.
+        public static var notifyBody: String { L10n.string("checkins.notifyBody", "Checked in just now.") }
+        /// {name} is at {space}
+        public static func notifyTitle(name: String, space: String) -> String { L10n.format("checkins.notifyTitle", "%1$@ is at %2$@", [L10n.Arg.string(name), L10n.Arg.string(space)]) }
+        /// {count, plural, one {# more person without a public profile is here} other {# more people without a public profile are here}}
+        public static func othersHidden(count: Int) -> String { L10n.plural("checkins.othersHidden", count: count, english: L10n.Forms(one: "%1$lld more person without a public profile is here", other: "%1$lld more people without a public profile are here"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Only people you choose who also saved this space see it, for up to 3 hours.
+        public static var spaceExplain: String { L10n.string("checkins.spaceExplain", "Only people you choose who also saved this space see it, for up to 3 hours.") }
+        /// Who should know you're here?
+        public static var whoToTell: String { L10n.string("checkins.whoToTell", "Who should know you're here?") }
+        /// You're checked in
+        public static var youreHere: String { L10n.string("checkins.youreHere", "You're checked in") }
+        /// You're checked in until {time}
+        public static func youreHereUntil(time: String) -> String { L10n.format("checkins.youreHereUntil", "You're checked in until %1$@", [L10n.Arg.string(time)]) }
+    }
+
     public enum Common {
         /// Add
         public static var add: String { L10n.string("common.add", "Add") }
@@ -10163,6 +10232,24 @@ extension L10n {
         public static var cardBackgroundPortrait: String { L10n.string("settings.cardBackgroundPortrait", "Background with portrait") }
         /// Full portrait · reveal background
         public static var cardFullPortrait: String { L10n.string("settings.cardFullPortrait", "Full portrait · reveal background") }
+        /// Who sees your space check-ins
+        public static var checkinsAudience: String { L10n.string("settings.checkinsAudience", "Who sees your space check-ins") }
+        /// Check-ins
+        public static var checkinsEnabled: String { L10n.string("settings.checkinsEnabled", "Check-ins") }
+        /// Offer "I'm here" at events you joined or are interested in, and at saved spaces.
+        public static var checkinsEnabledHint: String { L10n.string("settings.checkinsEnabledHint", "Offer \"I'm here\" at events you joined or are interested in, and at saved spaces.") }
+        /// Don't suggest here
+        public static var checkinsMuted: String { L10n.string("settings.checkinsMuted", "Don't suggest here") }
+        /// Suggest check-ins near saved spaces
+        public static var checkinsNearby: String { L10n.string("settings.checkinsNearby", "Suggest check-ins near saved spaces") }
+        /// Your location is compared on this device and never sent.
+        public static var checkinsNearbyHint: String { L10n.string("settings.checkinsNearbyHint", "Your location is compared on this device and never sent.") }
+        /// Save a space to check in there.
+        public static var checkinsNoSpaces: String { L10n.string("settings.checkinsNoSpaces", "Save a space to check in there.") }
+        /// Also send a notification
+        public static var checkinsNotify: String { L10n.string("settings.checkinsNotify", "Also send a notification") }
+        /// Check-ins
+        public static var checkinsTitle: String { L10n.string("settings.checkinsTitle", "Check-ins") }
         /// These choices are for this device.
         public static var choicesNoteApple: String { L10n.string("settings.choicesNoteApple", "These choices are for this device.") }
         /// These choices are for this browser.

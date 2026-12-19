@@ -105,6 +105,10 @@ struct PeopleScreen: View {
                     MapLocationFilterChip(filter: locationFilter) { self.locationFilter = nil }
                         .padding(.top, TopBar.height)
                 }
+                // Check-ins: at the very top, above the location line (docs/specs/check-ins.md).
+                if locationFilter == nil && !showsIntro && (model.searches[.people] ?? "").isEmpty {
+                    PeopleCheckinsView(columns: columns, open: open)
+                }
                 if locationFilter == nil && !showsIntro && (model.searches[.people] ?? "").isEmpty && model.peopleFilter != .discover {
                     PeopleLocationView(open: $locationOpen, pull: pull)
                 }

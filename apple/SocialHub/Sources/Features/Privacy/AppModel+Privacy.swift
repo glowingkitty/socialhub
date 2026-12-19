@@ -136,6 +136,12 @@ extension AppModel {
         joinedListings = []
         interestedEvents = []
         peerEventMarks = [:]
+        // Check-ins belong to the account: forget them and stop the Lock Screen nudge and geofences.
+        checkins = CheckinState()
+        #if os(iOS)
+        CheckinActivity.shared.endAll()
+        CheckinRegions.shared.stop()
+        #endif
         UserDefaults.standard.removeObject(forKey: "interestedEvents") // i18n-ignore: defaults key
         UserDefaults.standard.removeObject(forKey: "joinedListings") // i18n-ignore: defaults key
         forgetLivePosts()
