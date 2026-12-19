@@ -120,7 +120,15 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [online, setOnline] = useState(preview?.online ?? (!!body?.online || !!prefill?.online));
   const [space, setSpace] = useState<SpaceItem | null>(() => {
     const id = body?.place?.space_id ?? event?.spaceId;
-    return (id && demo.spaces.find((item) => item.id === id)) || null;
+    const known = id ? demo.spaces.find((item) => item.id === id) : undefined;
+    if (known) return known;
+    // Editing: the event's own place stays its space even when the list doesn't have it right now.
+    const place = body?.place;
+    if (id && place?.address) {
+      return { id, title: place.label || place.address, address: place.address, x: 0, y: 0,
+        ...(place.lat_e6 !== undefined && place.lon_e6 !== undefined ? { latitude: place.lat_e6 / 1e6, longitude: place.lon_e6 / 1e6 } : {}) } as SpaceItem;
+    }
+    return null;
   });
   const tags = useTags(body?.interests ?? event?.interests ?? [], title, text);
   const [onlineUrl, setOnlineUrl] = useState(body?.online?.url ?? prefill?.externalUrl ?? "");
