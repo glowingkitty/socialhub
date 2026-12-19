@@ -7,7 +7,7 @@ import { settled } from '../settle';
 
 const row = (page: Page, id: string) => page.locator(`.chat-swipe-row[data-chat-id="${id}"]`);
 const item = (page: Page, id: string) => row(page, id).locator('.chat-item');
-const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('socialhub-ui-demo-v1') ?? '{"conversations":[]}'));
+const stored = (page: Page) => page.evaluate(() => JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1') ?? '{"conversations":[]}'));
 
 /** A pointer drag across a row (mouse pointer events; touch moves the same way). */
 async function drag(page: Page, target: Locator, dx: number, { release = true, dy = 0 } = {}) {

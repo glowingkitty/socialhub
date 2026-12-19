@@ -1,3 +1,4 @@
+import { migrateClearDatabase, sealedValues } from "./secure-store";
 import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { PostAudioTranscript, PreparedPostAudio } from "./post-audio";
@@ -65,29 +66,19 @@ function registerAudio(id: string, duration: number, transcript: PostAudioTransc
 export function postAudio(id: string): PostAudioView | undefined {
   return audioByPost.get(id);
 }
-let pending: Promise<unknown> = Promise.resolve();
-
-function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const result = pending.then(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      return await new Promise<T>((resolve, reject) => {
-        const transaction = db.transaction(STORE, mode);
-        const request = action(transaction.objectStore(STORE));
-        transaction.oncomplete = () => resolve(request.result);
-        transaction.onabort = () => reject(request.error ?? transaction.error);
-      });
-    } finally {
-      db.close();
-    }
-  });
+// Sealed at rest (lib/secure-store.ts). Builds before 19 Dec 2026 kept own demo posts in clear in
+// `socialhub-ui-demo-posts`; they are moved in once and that database is deleted.
+const sealedPosts = sealedValues<StoredLocalPost>("socialhub-ui-demo-posts-v2", "socialhub-ui-demo-post");
+let pending: Promise<unknown> = migrateClearDatabase(DB_NAME, STORE, (id, value) => sealedPosts.put(id, value as StoredLocalPost));
+function serial<T>(action: () => Promise<T>): Promise<T> {
+  const result = pending.then(action);
   pending = result.catch(() => {});
   return result;
+}
+
+/** Every stored own post (the data export). */
+export function storedLocalPosts(): Promise<StoredLocalPost[]> {
+  return serial(() => sealedPosts.list()).then((rows) => rows.map((r) => r.value));
 }
 
 function register({ post, media, audio }: LocalPost) {
@@ -347,7 +338,7 @@ function unpackLocalPost(record: StoredLocalPost): LocalPost {
 }
 
 export async function loadLocalPosts() {
-  const records = await transact<StoredLocalPost[]>("readonly", (store) => store.getAll());
+  const records = await storedLocalPosts();
   const posts = records.filter(({ scheduledAt }) => !scheduledAt || Date.parse(scheduledAt) <= Date.now());
   for (const record of posts) {
     if (!mediaByPost.has(record.post.id)) register(unpackLocalPost(record));
@@ -359,31 +350,22 @@ export async function storeLocalPost(post: Post, media: PreparedPostMedia[], aud
   const clip = audio && { id: audio.id, kind: audio.kind, duration: audio.duration, transcript: audio.transcript,
     bytes: await audio.file.arrayBuffer() };
   const record = { post, media, audio: clip, scheduledAt };
-  try {
-    await transact("readwrite", (store) => store.add(record, post.id));
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "QuotaExceededError") throw error;
-    const packed = await Promise.all(media.map(packPostMedia));
-    await transact("readwrite", (store) => store.add({ ...record, media: packed }, post.id));
-  }
+  const packed = await Promise.all(media.map(packPostMedia));
+  await serial(() => sealedPosts.put(post.id, { ...record, media: packed } as StoredLocalPost));
   if (!scheduledAt) register({ post, media, audio });
 }
 
 export async function editLocalSchedule(id: string, changes?: { text: string; due_at: string }) {
-  await transact("readwrite", (store) => {
-    const read = store.get(id);
-    read.onsuccess = () => {
-      const row = read.result as StoredLocalPost | undefined;
-      if (!row?.scheduledAt || Date.parse(row.scheduledAt) <= Date.now()) return;
-      if (!changes) store.delete(id);
-      else store.put({ ...row, scheduledAt: changes.due_at,
-        post: { ...row.post, text: changes.text, createdAt: changes.due_at } }, id);
-    };
-    return read;
+  await serial(async () => {
+    const row = await sealedPosts.get(id);
+    if (!row?.scheduledAt || Date.parse(row.scheduledAt) <= Date.now()) return;
+    if (!changes) await sealedPosts.delete(id);
+    else await sealedPosts.put(id, { ...row, scheduledAt: changes.due_at,
+      post: { ...row.post, text: changes.text, createdAt: changes.due_at } });
   });
 }
 
 export async function clearLocalPosts() {
-  await transact("readwrite", (store) => store.clear());
+  await serial(() => sealedPosts.clear());
   forgetRemoteMedia();
 }

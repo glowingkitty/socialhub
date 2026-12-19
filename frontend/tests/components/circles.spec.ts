@@ -86,13 +86,13 @@ test('schema 3 migration appends circle seeds and preserves saved relations, edi
  const saved={schemaVersion:3,people:savedPeople,me:structuredClone(me),posts:[authored,originalPost],events:[],spaces:[],conversations:[],contacts:[{id:'saved',name:'Keep contact',email:'friend@example.test',phone:'',notes:'My note'}],meetingRequests:{amina:'Keep consent pending'},sectionScroll:{people:123},sectionQueries:{people:'my query'}};
  await preview(page,'ProfileCard');await page.evaluate(saved=>localStorage.setItem('socialhub-ui-demo-v1',JSON.stringify(saved)),saved);
  await preview(page,'pages/PeoplePage');
- const merged=await page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')!));
+ const merged=await page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')!));
  expect(merged.schemaVersion).toBe(5);expect(merged.people).toHaveLength(people.length);
  expect(merged.people.find((person:Person)=>person.id==='marco')).toEqual(marco);
  expect(merged.people.find((person:Person)=>person.id==='amina')).toMatchObject({connected:false,following:false});
  expect(merged.posts.slice(0,2)).toEqual([authored,originalPost]);expect(merged.posts).toHaveLength(posts.length+1);
  for(const field of ['me','events','spaces','conversations','contacts','meetingRequests','sectionScroll','sectionQueries'] as const)expect(merged[field]).toEqual(saved[field]);
- await page.reload();expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')!))).toEqual(merged);
+ await page.reload();expect(await page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')!))).toEqual(merged);
 });
 
 test('profile origins and post audiences stay explicit in bare profiles',async({page})=>{
@@ -156,7 +156,7 @@ test('synthetic profiles open correctly and only interactions persist across red
  await card.getByRole('button').click();
  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Following',exact:true}).or(page.getByRole('button',{name:'Follow',exact:true})).click();
- const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')!));
+ const stored=await page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')!));
  expect(stored.people.filter((person:Person)=>person.id.startsWith('example-person-'))).toHaveLength(1);
  expect(stored.people.find((person:Person)=>person.id===id)?.name).toBe(name);
  await page.getByRole('button',{name:'Back to people',exact:true}).click();

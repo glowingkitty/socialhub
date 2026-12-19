@@ -1,3 +1,4 @@
+import { privatePrefs } from "./secure-store";
 import type { PreparedPostAudio } from "./post-audio";
 import { clearLocalPosts, loadLocalPosts, storeLocalPost } from "./demo-post-store";
 import { curatedEntry, curatedFor, isCustom } from "./interests";
@@ -152,7 +153,7 @@ export function saveDemo() {
   const changed = changedPopulationPeople(demo.people);
   if (changed.length) demo.people.push(...changed);
   try {
-    localStorage.setItem(KEY, JSON.stringify(demo));
+    privatePrefs.set(KEY, JSON.stringify(demo));
   } catch {
     notify(t("shell.demoSaveFailed"));
   }
@@ -211,7 +212,7 @@ export function initDemo() {
     demo.posts = [...local, ...others];
   }).catch(() => notify(t("shell.localPostsLoadFailed")));
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = privatePrefs.get(KEY);
     if (!raw) return;
     const data = JSON.parse(raw);
     if (

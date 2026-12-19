@@ -9,10 +9,17 @@ import "#lib/themes.css";
 import "#lib/compact.css";
 import "#lib/landscape.css";
 import "#lib/test-motion.css";
-import { startProduct } from "./product-entry";
+import { exposePrivatePrefsForTests, loadPrivatePrefs } from "#lib/secure-store";
+
+if (import.meta.env.VITE_SOCIALHUB_TEST) exposePrivatePrefsForTests();
 
 if (/^\/design\/?$/.test(location.pathname)) {
   void import("./design-entry");
 } else {
-  void startProduct();
+  // Private values kept sealed in this browser (lib/secure-store.ts) are opened before any app
+  // module reads them; the app itself loads after.
+  void loadPrivatePrefs()
+    .catch(() => {})
+    .then(() => import("./product-entry"))
+    .then(({ startProduct }) => startProduct());
 }

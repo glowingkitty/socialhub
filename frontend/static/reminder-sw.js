@@ -26,10 +26,32 @@ try {
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-// Web Share Target (manifest `share_target`). The page reads and deletes the entry
-// (src/lib/share-intake.ts `takeCachedShare`); entries older than a day are dropped here.
-const SHARE_CACHE = "socialhub-share";
+// Web Share Target (manifest `share_target`). The shared form is kept sealed (AES-GCM under a
+// non-extractable key in IndexedDB `socialhub-share-v2`, the scheme of src/lib/secure-store.ts)
+// until the page reads and deletes it (src/lib/share-intake.ts `takeCachedShare`); entries older
+// than a day are dropped here. Builds before 19 Dec 2026 kept it in clear in the
+// `socialhub-share` cache, which is deleted.
+const SHARE_DB = "socialhub-share-v2";
 const SHARE_LIFETIME = 24 * 60 * 60 * 1000;
+function shareDb() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(SHARE_DB, 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore("keys");
+      open.result.createObjectStore("items");
+    };
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+function shareTx(db, store, mode, run) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const request = run(tx.objectStore(store));
+    tx.oncomplete = () => resolve(request && request.result);
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
 async function receiveShare(request) {
   const id = crypto.randomUUID();
   try {
@@ -42,17 +64,37 @@ async function receiveShare(request) {
     for (const file of form.getAll("files").slice(0, 10)) {
       if (file instanceof File && file.size) kept.append("files", file, file.name);
     }
-    const cache = await caches.open(SHARE_CACHE);
-    for (const key of await cache.keys()) {
-      const stamp = Number((await cache.match(key))?.headers.get("x-shared-at"));
-      if (!stamp || Date.now() - stamp > SHARE_LIFETIME) await cache.delete(key);
+    const body = new Response(kept);
+    const type = body.headers.get("content-type") || "";
+    const plain = await body.arrayBuffer();
+    const db = await shareDb();
+    try {
+      let key = await shareTx(db, "keys", "readonly", (s) => s.get("share"));
+      if (!key) {
+        key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+        await shareTx(db, "keys", "readwrite", (s) => void s.put(key, "share"));
+      }
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const aad = new TextEncoder().encode(`socialhub-share:${id}`);
+      const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, plain);
+      const typeIv = crypto.getRandomValues(new Uint8Array(12));
+      const sealedType = await crypto.subtle.encrypt({ name: "AES-GCM", iv: typeIv, additionalData: aad }, key, new TextEncoder().encode(type));
+      const now = Date.now();
+      const rows = (await shareTx(db, "items", "readonly", (s) => s.getAll())) || [];
+      const keys = (await shareTx(db, "items", "readonly", (s) => s.getAllKeys())) || [];
+      for (let i = 0; i < keys.length; i++) {
+        if (!rows[i]?.at || now - rows[i].at > SHARE_LIFETIME) await shareTx(db, "items", "readwrite", (s) => void s.delete(keys[i]));
+      }
+      await shareTx(db, "items", "readwrite", (s) => void s.put({ at: now, iv, data, typeIv, type: sealedType }, id));
+    } finally {
+      db.close();
     }
-    await cache.put(`/share-target/${id}`, new Response(kept, { headers: { "x-shared-at": String(Date.now()) } }));
   } catch {
-    // The app says the share couldn't be read (no cache entry).
+    // The app says the share couldn't be read (no entry).
   }
   return Response.redirect(`/?share=${id}#chats`, 303);
 }
+self.addEventListener("activate", (event) => event.waitUntil(caches.delete("socialhub-share").catch(() => {})));
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "POST") return;

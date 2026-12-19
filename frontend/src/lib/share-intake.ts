@@ -30,6 +30,8 @@ export const MAX_SHARE_FILES = 10;
 export const SHARE_CACHE = "socialhub-share";
 /** The cache key of one share (`/share-target/<id>`, written by static/reminder-sw.js). */
 export const shareCacheKey = (id: string) => `/share-target/${id}`;
+/** Where the service worker keeps shared forms, sealed (static/reminder-sw.js). */
+export const SHARE_DB = "socialhub-share-v2";
 
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp"]);
 const VIDEO_EXT = new Set(["mov", "mp4", "m4v", "avi", "3gp", "webm"]);
@@ -206,17 +208,44 @@ export function shareList(targets: ShareTarget[], query = ""): ShareTarget[] {
 
 const validId = (id: string) => /^[a-zA-Z0-9-]{8,64}$/.test(id);
 
-/** Reads and removes one shared form; undefined when missing or expired. */
+/** Reads and removes one shared form (sealed by the service worker in `socialhub-share-v2`);
+ * undefined when missing, expired or unreadable. */
 export async function takeCachedShare(id: string): Promise<IncomingShare | undefined> {
-  if (!validId(id) || typeof caches === "undefined") return undefined;
-  const cache = await caches.open(SHARE_CACHE);
-  const response = await cache.match(shareCacheKey(id));
-  if (!response) return undefined;
-  await cache.delete(shareCacheKey(id));
-  const form = await response.formData();
-  const files = form.getAll("files").filter((entry): entry is File => entry instanceof File && entry.size > 0);
-  const field = (name: string) => { const value = form.get(name); return typeof value === "string" ? value : undefined; };
-  return parseIncomingShare({ title: field("title"), text: field("text"), url: field("url"), files });
+  if (!validId(id) || typeof indexedDB === "undefined" || !globalThis.crypto?.subtle) return undefined;
+  // Builds before 19 Dec 2026 kept shares in clear Cache Storage: gone.
+  if (typeof caches !== "undefined") void caches.delete(SHARE_CACHE).catch(() => {});
+  const db = await new Promise<IDBDatabase | null>((resolve) => {
+    const open = indexedDB.open(SHARE_DB, 1);
+    open.onupgradeneeded = () => { open.result.createObjectStore("keys"); open.result.createObjectStore("items"); };
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => resolve(null);
+  });
+  if (!db) return undefined;
+  const tx = <T>(store: string, mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T> | void) => new Promise<T | undefined>((resolve, reject) => {
+    const t = db.transaction(store, mode);
+    const request = run(t.objectStore(store));
+    t.oncomplete = () => resolve(request ? request.result : undefined);
+    t.onerror = t.onabort = () => reject(t.error);
+  });
+  try {
+    type Row = { at: number; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer; typeIv: Uint8Array<ArrayBuffer>; type: ArrayBuffer };
+    const row = await tx<Row>("items", "readonly", (s) => s.get(id));
+    if (!row) return undefined;
+    await tx("items", "readwrite", (s) => void s.delete(id));
+    const key = await tx<CryptoKey>("keys", "readonly", (s) => s.get("share"));
+    if (!key || Date.now() - row.at > 24 * 60 * 60 * 1000) return undefined;
+    const aad = new TextEncoder().encode(`socialhub-share:${id}`);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.iv, additionalData: aad }, key, row.data);
+    const type = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.typeIv, additionalData: aad }, key, row.type));
+    const form = await new Response(plain, { headers: { "content-type": type } }).formData();
+    const files = form.getAll("files").filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    const field = (name: string) => { const value = form.get(name); return typeof value === "string" ? value : undefined; };
+    return parseIncomingShare({ title: field("title"), text: field("text"), url: field("url"), files });
+  } catch {
+    return undefined;
+  } finally {
+    db.close();
+  }
 }
 
 /** Shares containing files omit host-supplied text and URLs. The user's own caption is kept. */

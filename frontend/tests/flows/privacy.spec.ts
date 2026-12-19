@@ -160,7 +160,7 @@ test('a guest deletes everything this device stored', async ({ page, context }, 
   // Starting over is a fresh device: the sample data is back, the guest's own data is not.
   await done.getByRole('button', { name: 'Start over' }).click();
   await expect(page.locator('[data-person-id]').first()).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('socialhub-local-profile'))).toBeNull();
-  expect(await page.evaluate(() => (localStorage.getItem('socialhub-ui-demo-v1') ?? '').includes('Robin Privacy'))).toBe(false);
+  expect(await page.evaluate(() => (globalThis as any).__shStored('socialhub-local-profile'))).toBeNull();
+  expect(await page.evaluate(() => ((globalThis as any).__shStored('socialhub-ui-demo-v1') ?? '').includes('Robin Privacy'))).toBe(false);
   void context;
 });

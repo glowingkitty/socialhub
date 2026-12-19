@@ -1,22 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
+import { plaintextAt } from "../at-rest";
 
 // Several drafts (docs/specs/posting.md "Drafts"): the demo keeps them in this browser, with the
 // same list, "New draft", open and delete as an account's synced drafts.
 const composer = (page: Page) => page.locator("[data-post-composer]");
 const field = (page: Page) => composer(page).getByRole("textbox", { name: "Your post" });
 
-/** The text of this browser's copy of the open draft (restored after a reload). */
-const openCopy = (page: Page) => page.evaluate(() => new Promise<string>((resolve) => {
-  const request = indexedDB.open("socialhub-post-draft", 1);
-  request.onerror = () => resolve("");
-  request.onsuccess = () => {
-    const db = request.result;
-    if (!db.objectStoreNames.contains("drafts")) { db.close(); resolve(""); return; }
-    const all = db.transaction("drafts").objectStore("drafts").getAll();
-    all.onsuccess = () => { db.close(); resolve((all.result as { text?: string }[]).map(({ text }) => text ?? "").join("|")); };
-    all.onerror = () => { db.close(); resolve(""); };
-  };
-}));
+/** The text of this browser's copy of the open draft (restored after a reload), read through the
+ * app's own sealed store. */
+const openCopy = (page: Page) => page.evaluate(async () => {
+  const store = await import("/src/lib/post-draft-store.ts");
+  return (await store.loadPostDraft())?.text ?? "";
+});
 
 async function drafts(page: Page) {
   await composer(page).getByRole("button", { name: "Add", exact: true }).click();
@@ -61,6 +56,8 @@ test("the demo keeps several drafts: start another, switch back, delete, and a r
 
   // This browser's copy of the open draft follows a moment after the change.
   await expect.poll(() => openCopy(page)).toBe("First idea for the weekend");
+  // Sealed at rest: the draft text is in no browser store in clear.
+  expect(await plaintextAt(page, "First idea for the weekend")).toEqual([]);
   await page.reload();
   await expect(field(page)).toHaveValue("First idea for the weekend");
   sheet = await drafts(page);

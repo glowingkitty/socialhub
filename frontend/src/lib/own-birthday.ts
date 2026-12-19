@@ -4,13 +4,14 @@
  * it is an end-to-end encrypted record synced between your devices; the fixtures demo keeps the
  * same shape in this browser. Native: `OwnBirthdayView.swift`.
  */
+import { privatePrefs } from "./secure-store";
 import { backend, REAL_BACKEND } from "./backend";
 import { t } from "./i18n";
 import { DEFAULT_OWN_BIRTHDAY, validDay, type OwnBirthday } from "./birthdays";
 
 const KEY = "socialhub.demoOwnBirthday";
 const demoLoad = (): OwnBirthday => {
-  try { return { ...DEFAULT_OWN_BIRTHDAY, ...(JSON.parse(localStorage.getItem(KEY) ?? "null") ?? {}) }; } catch { return { ...DEFAULT_OWN_BIRTHDAY }; }
+  try { return { ...DEFAULT_OWN_BIRTHDAY, ...(JSON.parse(privatePrefs.get(KEY) ?? "null") ?? {}) }; } catch { return { ...DEFAULT_OWN_BIRTHDAY }; }
 };
 
 export async function loadOwnBirthday(): Promise<OwnBirthday> {
@@ -23,7 +24,7 @@ export async function saveOwnBirthday(change: Partial<OwnBirthday>): Promise<Own
   if (change.day && !validDay(change.day)) throw new Error(t("profile.birthdayInvalid"));
   if (!REAL_BACKEND) {
     const next = { ...demoLoad(), ...change };
-    localStorage.setItem(KEY, JSON.stringify(next));
+    privatePrefs.set(KEY, JSON.stringify(next));
     return next;
   }
   const api = backend().birthdays;

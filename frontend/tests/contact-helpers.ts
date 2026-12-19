@@ -83,4 +83,4 @@ export async function trackGeolocation(page: Page) {
   });
 }
 export const geoCalls = (page: Page) => page.evaluate(() => (window as unknown as { __geoCalls: number }).__geoCalls);
-export const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('socialhub-ui-demo-v1') || '{}'));
+export const stored = (page: Page) => page.evaluate(() => JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1') || '{}'));

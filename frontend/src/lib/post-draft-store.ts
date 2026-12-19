@@ -1,9 +1,10 @@
 /**
  * The unfinished post of this browser (real backend): text, audience, location choice and the
- * processed media (all variants and keyframes), kept in IndexedDB so closing the tab mid-draft or
- * mid-post loses nothing. Its own database, separate from the demo's local posts.
+ * processed media (all variants and keyframes), kept sealed in IndexedDB so closing the tab
+ * mid-draft or mid-post loses nothing. Its own database, separate from the demo's local posts.
  */
 import type { PreparedPostAudio } from "./post-audio";
+import { migrateClearDatabase, sealedValues } from "./secure-store";
 import type { PublishAudience } from "./backend/types";
 import { packPostMedia, unpackPostMedia, type StoredPostMedia } from "./stored-post-media";
 import type { PreparedPostMedia } from "./demo-post-media";
@@ -45,33 +46,21 @@ export interface StoredPostDraft {
   savedAt: string;
 }
 
-const DB_NAME = "socialhub-post-draft";
-const STORE = "drafts";
+// Sealed at rest (lib/secure-store.ts: AES-GCM under a non-extractable key, media included).
+// Builds before 19 Dec 2026 kept drafts in clear (`socialhub-post-draft`, `socialhub-post-drafts`);
+// they are moved into the sealed stores once and the old databases deleted.
 const KEY = "current";
+const current = sealedValues<DraftRecord>("socialhub-post-draft-v2", "socialhub-post-draft");
+const local = sealedValues<DraftRecord>("socialhub-post-drafts-v2", "socialhub-post-drafts");
 /** Fired when the draft was discarded elsewhere (sign-out), so open composers clear too. */
 export const POST_DRAFT_DISCARDED = "socialhub:post-draft-discarded";
-let pending: Promise<unknown> = Promise.resolve();
+let pending: Promise<unknown> = Promise.all([
+  migrateClearDatabase("socialhub-post-draft", "drafts", (key, value) => current.put(key, value as DraftRecord)),
+  migrateClearDatabase("socialhub-post-drafts", "drafts", (key, value) => local.put(key, value as DraftRecord)),
+]);
 
-function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>, prepare?: () => Promise<void>, name = DB_NAME): Promise<T> {
-  const result = pending.then(async () => {
-    await prepare?.();
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      return await new Promise<T>((resolve, reject) => {
-        const transaction = db.transaction(STORE, mode);
-        const request = action(transaction.objectStore(STORE));
-        transaction.oncomplete = () => resolve(request.result);
-        transaction.onabort = () => reject(request.error ?? transaction.error);
-      });
-    } finally {
-      db.close();
-    }
-  });
+function serial<T>(action: () => Promise<T>): Promise<T> {
+  const result = pending.then(action);
   pending = result.catch(() => {});
   return result;
 }
@@ -91,7 +80,7 @@ const empty = (draft: { text: string; media?: unknown[]; audio?: unknown; poll?:
 
 export async function loadPostDraft(): Promise<StoredPostDraft | null> {
   try {
-    const draft = await transact<DraftRecord | undefined>("readonly", (store) => store.get(KEY));
+    const draft = await serial(() => current.get(KEY));
     if (!draft || empty(draft)) return null;
     return unpackDraft(draft);
   } catch {
@@ -117,10 +106,9 @@ function packDraft(draft: Omit<StoredPostDraft, "savedAt">) {
  * The demo's (and a guest's) drafts: several unfinished posts kept in this browser only, the
  * local stand-in for an account's synced drafts (docs/specs/posting.md "Drafts").
  */
-const LOCAL_DRAFTS = "socialhub-post-drafts";
 export const localDrafts = {
   async list(): Promise<(StoredPostDraft & { draftId: string })[]> {
-    const all = await transact<DraftRecord[]>("readonly", (store) => store.getAll(), undefined, LOCAL_DRAFTS).catch(() => []);
+    const all = await serial(() => local.list()).then((rows) => rows.map((r) => r.value), () => [] as DraftRecord[]);
     return all.filter((d) => d.draftId && !empty(d)).map((d) => ({ ...unpackDraft(d), draftId: d.draftId! }))
       .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
   },
@@ -128,11 +116,11 @@ export const localDrafts = {
     const draftId = id ?? crypto.randomUUID();
     const { prepare, record } = packDraft({ ...draft, draftId, revision: revision + 1 });
     let stored = 0;
-    await transact("readwrite", (store) => store.put(record(), draftId), async () => { await prepare(); stored = revision + 1; }, LOCAL_DRAFTS);
+    await serial(async () => { await prepare(); await local.put(draftId, record() as DraftRecord); stored = revision + 1; });
     return { id: draftId, revision: stored, forked: false, dropped: 0 };
   },
   remove(id: string) {
-    return transact("readwrite", (store) => store.delete(id), undefined, LOCAL_DRAFTS).then(() => {}, () => {});
+    return serial(() => local.delete(id)).then(() => {}, () => {});
   },
 };
 
@@ -146,11 +134,11 @@ export function savePostDraft(draft: Omit<StoredPostDraft, "savedAt">) {
       audio = { ...metadata, bytes: await file.arrayBuffer() };
     }
   };
-  return transact("readwrite", (store) => store.put({ ...draft, media, audio, savedAt: new Date().toISOString() }, KEY), prepare).catch(() => {});
+  return serial(async () => { await prepare(); await current.put(KEY, { ...draft, media, audio, savedAt: new Date().toISOString() } as DraftRecord); }).catch(() => {});
 }
 
 export function clearPostDraft() {
-  return transact("readwrite", (store) => store.delete(KEY)).catch(() => {});
+  return serial(() => current.delete(KEY)).catch(() => {});
 }
 
 /** Sign-out: forget the draft and clear composers that show it. */

@@ -18,7 +18,7 @@ test("imports Telegram offline and adds links to a matching Signal contact", asy
   await page.getByRole("checkbox", { name: /Juniper Vale/ }).check();
   await page.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(page.getByRole("status")).toHaveText("1 contact added.");
-  const contacts = () => page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  const contacts = () => page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts);
   const [signal] = await contacts();
 
   await page.getByRole("button", { name: "Change source" }).click();
@@ -154,7 +154,7 @@ for (const order of [["signal", "telegram"], ["telegram", "signal"]] as const) {
         await expect(row).toBeVisible();
         return row;
       }
-      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+      const stored = () => page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts);
 
       await (await load(first)).check();
       await page.getByRole("button", { name: "Import selected (1)" }).click();

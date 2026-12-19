@@ -79,7 +79,7 @@ test('use my location: only a rounded point is looked up and only the area name 
   expect(reverse[0].searchParams.get('lon')).toBe('13.40');
   await expect(page.getByTestId('people-location-auto')).toBeChecked();
   // Nothing finer than the rounded point is kept on the device either.
-  const stored = await page.evaluate(() => localStorage.getItem('socialhub-own-location-v1') ?? '');
+  const stored = await page.evaluate(() => (globalThis as any).__shStored('socialhub-own-location-v1') ?? '');
   expect(stored).not.toContain('52.5208');
 });
 

@@ -3,9 +3,12 @@
  * read for the data export and wiped for "Delete account". Storage names are listed here once.
  */
 import { DIAGNOSTICS_DB, stopDiagnosticsForDeviceWipe } from "#lib/diagnostics/log";
+import { PRIVATE_PREF_KEYS, privatePrefs } from "#lib/secure-store";
+import { storedPhotos } from "#lib/photo-store";
+import { storedLocalPosts } from "#lib/demo-post-store";
 
 /** IndexedDB databases the app creates (the encrypted device journal and the demo stores). */
-export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-posts", "socialhub-voice-drafts", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", "socialhub-own-photo-v1", DIAGNOSTICS_DB] as const;
+export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-photos-v2", "socialhub-ui-demo-posts", "socialhub-ui-demo-posts-v2", "socialhub-share-v2", "socialhub-voice-drafts", "socialhub-voice-drafts-v2", "socialhub-post-draft", "socialhub-post-draft-v2", "socialhub-post-drafts", "socialhub-post-drafts-v2", "socialhub-reminders", "socialhub-notify", "socialhub-stickers", "socialhub-private-photo-license", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", "socialhub-own-photo-v1", "socialhub-private-prefs-v1", DIAGNOSTICS_DB] as const;
 /** Every localStorage / sessionStorage key the app writes starts with this. */
 export const KEY_PREFIX = "socialhub";
 
@@ -78,12 +81,19 @@ export interface DeviceSnapshot {
 
 export async function readDevice(): Promise<DeviceSnapshot> {
   const [photos, posts, journal] = await Promise.all([
-    readStore<Blob>("socialhub-ui-demo-photos", "photos").catch(() => []),
-    readStore<LocalPostRecord>("socialhub-ui-demo-posts", "posts").catch(() => []),
+    storedPhotos().catch(() => [] as [string, Blob][]),
+    storedLocalPosts().then((rows) => rows.map((r) => [r.post.id, r as unknown as LocalPostRecord] as [string, LocalPostRecord]), () => [] as [string, LocalPostRecord][]),
     readStore<unknown>("socialhub-device-v1", "journal").catch(() => []),
   ]);
+  // Private values are kept sealed (lib/secure-store.ts); the export shows them with the rest.
+  const sealed: Record<string, unknown> = {};
+  for (const key of PRIVATE_PREF_KEYS) {
+    const raw = privatePrefs.get(key);
+    if (raw === null) continue;
+    try { sealed[key] = JSON.parse(raw); } catch { sealed[key] = raw; }
+  }
   return {
-    localStorage: storageEntries(typeof localStorage === "undefined" ? undefined : localStorage),
+    localStorage: { ...storageEntries(typeof localStorage === "undefined" ? undefined : localStorage), ...sealed },
     sessionStorage: storageEntries(typeof sessionStorage === "undefined" ? undefined : sessionStorage),
     contactPhotos: photos.filter(([, blob]) => blob instanceof Blob),
     localPosts: posts.map(([, record]) => record).filter((r) => r?.post?.id),
@@ -118,6 +128,7 @@ export async function wipeDevice(): Promise<{ keys: number; databases: string[] 
       /* Blocked storage holds nothing of ours. */
     }
   }
+  await privatePrefs.clear();
   const databases = new Set<string>(DEVICE_DATABASES);
   if (typeof indexedDB !== "undefined") {
     try {

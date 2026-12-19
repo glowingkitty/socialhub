@@ -125,6 +125,18 @@ test('photos load from the browser’s media store after a reload', async ({ pag
       request.onsuccess = () => { resolve(request.result); open.result.close(); };
     };
   }))).toBeGreaterThan(5);
+  // Only ids and the size are readable: the type, time and file name are sealed too.
+  const clearFields = await page.evaluate(() => new Promise<string[]>((resolve) => {
+    const open = indexedDB.open('socialhub-media-v1');
+    open.onsuccess = () => {
+      const request = open.result.transaction('parts').objectStore('parts').getAll();
+      request.onsuccess = () => {
+        open.result.close();
+        resolve([...new Set((request.result as Record<string, unknown>[]).flatMap((row) => Object.keys(row)))].sort());
+      };
+    };
+  }));
+  expect(clearFields).toEqual(['bytes', 'chat', 'iv', 'key', 'metaIv', 'metaSealed', 'sealed']);
   await page.reload();
   await page.getByRole('log', { name: 'Messages' }).waitFor();
   await expect(tile()).toHaveAttribute('data-state', 'ready');

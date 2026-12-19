@@ -216,6 +216,23 @@ test('a reload mid-recording keeps the recorded part as a draft in that chat', a
   await openChat(page, /^Open conversation with Christopher/);
   await startRecording(page);
   await page.waitForTimeout(2500);
+  // Kept sealed (lib/secure-store.ts): no clear-text drafts database, one sealed row whose chat
+  // title and audio type are not readable.
+  const stored = await page.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    const rows = await new Promise<unknown[]>((resolve) => {
+      const open = indexedDB.open('socialhub-voice-drafts-v2');
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains('items')) { db.close(); resolve([]); return; }
+        const all = db.transaction('items').objectStore('items').getAll();
+        all.onsuccess = () => { db.close(); resolve(all.result); };
+      };
+      open.onerror = () => resolve([]);
+    });
+    return { legacy: names.includes('socialhub-voice-drafts'), rows: rows.length, clear: JSON.stringify(rows).includes('Christopher') };
+  });
+  expect(stored).toEqual({ legacy: false, rows: 1, clear: false });
   await page.reload();
   await expect(pill(page)).toHaveCount(0);
   await openChat(page, /^Open conversation with Christopher/);

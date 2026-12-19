@@ -24,7 +24,7 @@ test("reads and crops a synthetic profile locally and saves it without a meeting
   await expect(flow.getByRole("checkbox", { name: "Keep the cropped photo" })).toBeChecked();
   await flow.getByRole("button", { name: "Add contact", exact: true }).click();
   await expect(flow.getByRole("status")).toHaveText("Contact added.");
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts[0]);
+  const saved = await page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts[0]);
   expect(saved).toMatchObject({
     name: "Juniper Vale",
     meetingPlace: null,

@@ -11,6 +11,7 @@
  *
  * The Apple app mirrors this in `OwnLocation.swift` (CoreLocation with reduced accuracy).
  */
+import { privatePrefs } from "./secure-store";
 import { backend } from "./backend";
 import { t } from "./i18n";
 import { demo } from "./demo";
@@ -53,7 +54,7 @@ const KNOWN_CITY_KM = 30;
 
 function load(): Stored {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Stored> | null;
+    const saved = JSON.parse(privatePrefs.get(KEY) ?? "null") as Partial<Stored> | null;
     if (saved) return { current: saved.current ?? null, auto: saved.auto ?? false, hints: saved.hints ?? 0, lastCheck: saved.lastCheck ?? 0 };
   } catch {
     /* Storage unavailable: keep this visit's state in memory. */
@@ -65,7 +66,7 @@ export const ownLocation = observable<Stored>(load());
 
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(ownLocation));
+    privatePrefs.set(KEY, JSON.stringify(ownLocation));
   } catch {
     /* Storage unavailable. */
   }

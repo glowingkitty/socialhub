@@ -1,3 +1,4 @@
+import { plaintextAt } from "../at-rest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
@@ -72,15 +73,18 @@ test("recorded post audio survives reload and is published through the encrypted
   await expect(composer.getByRole("slider", { name: "Voice message position" })).toBeVisible();
   captions.endStep("Record a clip and review its editable transcript.");
   await expect(composer.getByRole("checkbox", { name: "Include audio" })).toBeChecked();
+  // The draft (with the clip) is kept sealed: one sealed row, and its transcript nowhere in clear.
   await expect.poll(() => page.evaluate(async () => new Promise<boolean>((resolve) => {
-    const db = indexedDB.open("socialhub-post-draft");
+    const db = indexedDB.open("socialhub-post-draft-v2");
     db.onsuccess = () => {
       const connection = db.result;
-      const read = connection.transaction("drafts").objectStore("drafts").get("current");
-      read.onsuccess = () => { resolve(!!read.result?.audio?.bytes); connection.close(); };
+      if (!connection.objectStoreNames.contains("items")) { connection.close(); resolve(false); return; }
+      const read = connection.transaction("items").objectStore("items").get("current");
+      read.onsuccess = () => { resolve(!!read.result?.blob?.data?.byteLength); connection.close(); };
     };
     db.onerror = () => resolve(false);
   }))).toBe(true);
+  expect(await plaintextAt(page, spoken)).toEqual([]);
   await page.reload();
   await expect(transcript).toHaveValue(spoken);
   captions.endStep("The recording and transcript return after reloading the draft.");

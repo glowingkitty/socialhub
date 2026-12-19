@@ -1,3 +1,4 @@
+import { privatePrefs } from "./secure-store";
 import { releaseDemoPostSchedules } from "./demo";
 import { editLocalSchedule, storeLocalPost } from "./demo-post-store";
 import type { PreparedPostAudio } from "./post-audio";
@@ -25,7 +26,7 @@ const rows: ScheduledMessage[] = [];
 const storageKey = "socialhub.demo.scheduled-messages";
 
 try {
-  const saved = localStorage.getItem(storageKey);
+  const saved = privatePrefs.get(storageKey);
   if (saved) rows.push(...JSON.parse(saved));
 } catch {
   // Demo storage can be unavailable in private browsing.
@@ -33,7 +34,7 @@ try {
 
 function saveDemoRows() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(rows));
+    privatePrefs.set(storageKey, JSON.stringify(rows));
   } catch {
     // The current page still has the fixture state.
   }

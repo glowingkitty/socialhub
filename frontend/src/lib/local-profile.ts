@@ -9,6 +9,7 @@
  * the core's private profile is the source of truth; edits there update this copy.
  * The Apple app keeps the same record in UserDefaults (`LocalProfileStore.swift`).
  */
+import { privatePrefs } from "./secure-store";
 import { observable } from "./store";
 import { t } from "./i18n";
 
@@ -36,7 +37,8 @@ export interface StoredProfile {
 
 function read<T>(key: string): T | null {
   try {
-    const raw = localStorage.getItem(key);
+    // The private name is kept sealed (lib/secure-store.ts); consent is not personal data.
+    const raw = key === PROFILE_KEY ? privatePrefs.get(PROFILE_KEY) : localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
@@ -44,7 +46,8 @@ function read<T>(key: string): T | null {
 }
 function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    if (key === PROFILE_KEY) privatePrefs.set(PROFILE_KEY, JSON.stringify(value));
+    else localStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* Private mode: the profile still works for this page load. */
   }
@@ -61,7 +64,7 @@ export function migrateStoredProfile(stored: StoredProfile | null): { name: stri
   return { name, username };
 }
 
-const stored = migrateStoredProfile(typeof localStorage === "undefined" ? null : read<StoredProfile>(PROFILE_KEY));
+const stored = migrateStoredProfile(read<StoredProfile>(PROFILE_KEY));
 
 export const localProfile = observable({
   /** The private name (required for a guest identity). */
@@ -141,7 +144,7 @@ export function forgetLocalProfile() {
   localProfile.username = "";
   localProfile.consent = null;
   try {
-    localStorage.removeItem(PROFILE_KEY);
+    privatePrefs.remove(PROFILE_KEY);
     localStorage.removeItem(CONSENT_KEY);
   } catch {
     /* Nothing stored. */
