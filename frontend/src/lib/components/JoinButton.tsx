@@ -92,7 +92,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
   const star = !own && !pending && !declined && !over ? (
     <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={busy || !!event.dummy}
-      aria-label={compact ? t(RSVP_LABELS.interested) : undefined}
+      aria-label={compact ? `${t(RSVP_LABELS.interested)}, ${event.title}` : undefined} // i18n-ignore: translated parts
       className={["interest-button", compact ? "compact" : "", interested ? "on" : ""].filter(Boolean).join(" ")}
       onClick={toggleInterest}>
       <ActionIcon name="star" size={compact ? 16 : 20} />

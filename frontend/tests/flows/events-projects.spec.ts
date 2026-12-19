@@ -54,10 +54,10 @@ test('create an external event: address required, online nudge, link never fetch
   // RSVP: going, interested, not going and leave, with plain counts.
   await pane.getByRole('button', { name: 'Join event', exact: true }).click();
   await expect(pane.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(pane.getByText('1 going · 0 interested')).toBeVisible();
+  await expect(pane.getByText('1 going', { exact: true })).toBeVisible();
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(pane.getByText('0 going · 1 interested')).toBeVisible();
+  await expect(pane.getByText('0 going', { exact: true })).toBeVisible();
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true }).click();

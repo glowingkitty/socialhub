@@ -134,7 +134,7 @@ export default function EventsPage({
   const items = allItems.filter(
     (item) =>
       (!item.parentEventId || !visibleParentIds.has(item.parentEventId)) &&
-      (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.rsvp?.mine === "interested"))) &&
+      (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.interested || item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
