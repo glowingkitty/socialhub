@@ -152,6 +152,7 @@ fn assert_journal_private(path: &Path, plaintexts: &[&str]) {
 #[test]
 fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
     let system = System::new();
+    system.seed_space();
     let alice = Cli::new(&system, "alice");
     let bob = Cli::new(&system, "bob");
     let alice_account = alice.signup(&system, "cli_alice");
@@ -350,6 +351,8 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
         "Meet at noon",
         "--address",
         "Alexanderplatz, Berlin",
+        "--space",
+        SPACE,
     ]);
     let event_id = id(&event);
     assert!(bob

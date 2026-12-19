@@ -14,7 +14,7 @@ use socialhub_server::limits::{Limits, Window};
 /// A server whose limits come from a `SOCIALHUB_LIMITS` JSON, as `Settings::from_env` reads it.
 fn system(limits: &str) -> System {
     let limits: Limits = serde_json::from_str(limits).unwrap();
-    System::configured(move |s| {
+    let system = System::configured(move |s| {
         // Only the given limits replace the harness's: keep its namespace and its per-address
         // signup, proof-of-work spike and lookup settings (off), which count on the wall clock and
         // are tested in tests/rate_limits.rs. Otherwise the default 3 signups a minute refuses a
@@ -28,7 +28,9 @@ fn system(limits: &str) -> System {
         // Only the plan quotas are under test; the short-window post limit stays out of the way.
         s.limits.account.posts = Window::default();
         s.anonymous_pow_bits = 0;
-    })
+    });
+    system.seed_space();
+    system
 }
 
 fn png(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
@@ -424,7 +426,7 @@ fn free_accounts_reply_and_join_but_publishing_needs_plus() {
     // Root posts of any audience, events, projects and communities: 402 plan_required.
     fail(hana.post("hello", "public", None), "402: plan_required");
     fail(hana.post("hello", "met", None), "402: plan_required");
-    let r = hana.item_write("event", json!({"title":"Picnic","text":"Bring food.","starts_at":(chrono::Utc::now() + chrono::Duration::days(3)).to_rfc3339(),"ends_at":(chrono::Utc::now() + chrono::Duration::days(3) + chrono::Duration::hours(2)).to_rfc3339(),"timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":["picnics"]}), "public", &[], None);
+    let r = hana.item_write("event", json!({"title":"Picnic","text":"Bring food.","starts_at":(chrono::Utc::now() + chrono::Duration::days(3)).to_rfc3339(),"ends_at":(chrono::Utc::now() + chrono::Duration::days(3) + chrono::Duration::hours(2)).to_rfc3339(),"timezone":"Europe/Berlin","place":{"space_id":SPACE,"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":["picnics"]}), "public", &[], None);
     fail(r, "402: plan_required");
     fail(
         hana.post_json(
@@ -460,7 +462,7 @@ fn events_follow_the_plans_planning_horizon_and_do_not_count_as_posts() {
         let start = chrono::Utc::now() + chrono::Duration::days(days);
         json!({"title":"Picnic","text":"Bring food.","starts_at":start.to_rfc3339(),
             "ends_at":(start + chrono::Duration::hours(2)).to_rfc3339(),"timezone":"Europe/Berlin",
-            "place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},
+            "place":{"space_id":SPACE,"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},
             "interests":["picnics"]})
     };
     // Plus plans 92 days ahead.

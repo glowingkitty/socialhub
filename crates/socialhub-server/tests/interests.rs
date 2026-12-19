@@ -462,10 +462,11 @@ fn private_interests_stay_inside_the_encrypted_private_profile() {
 #[test]
 fn events_and_spaces_carry_curated_interests() {
     let s = system();
+    s.seed_space();
     let mut alice = s.user("alice", true);
     // Events (docs/specs/events-projects.md) keep their curated ids in the plain index.
     let when = (chrono::Utc::now() + chrono::Duration::days(5)).format("%Y-%m-%d");
-    let event = |tags: Value| json!({"title":"Bouldering meetup","text":"Bring shoes.","starts_at":format!("{when}T10:00:00+01:00"),"ends_at":format!("{when}T12:00:00+01:00"),"timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":tags});
+    let event = |tags: Value| json!({"title":"Bouldering meetup","text":"Bring shoes.","starts_at":format!("{when}T10:00:00+01:00"),"ends_at":format!("{when}T12:00:00+01:00"),"timezone":"Europe/Berlin","place":{"space_id":SPACE,"address":"Tempelhofer Feld, Berlin","lat_e6":52_473_000,"lon_e6":13_401_000},"interests":tags});
     let created = alice
         .item_write(
             "event",

@@ -362,6 +362,10 @@ pub(crate) fn settings_of(
         (None, None) => None,
         (Some(d), Some(h)) => {
             check_place(h, &["nonce"])?;
+            // Even an address kept for attendees belongs to an existing space.
+            if h.get("space_id").and_then(Value::as_str).is_none() {
+                return Err(ApiError::invalid("space_required"));
+            }
             if h["nonce"]
                 .as_str()
                 .is_none_or(|n| n.len() < 16 || n.len() > 64)
@@ -959,6 +963,34 @@ async fn answered(tx: &mut PgConnection, post: &str) -> Result<Vec<String>> {
     .await?)
 }
 
+/// Every in-person event happens at an existing, visible space: the one it names, or the one its
+/// place matches. Free-text-only places are refused (`space_required`).
+pub(crate) async fn require_space(
+    tx: &mut PgConnection,
+    place: Option<&Value>,
+    by_id: bool,
+) -> Result<()> {
+    let ok: bool = match place {
+        None => false,
+        Some(p) if by_id => match p.get("space_id").and_then(Value::as_str) {
+            Some(id) => sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM spaces WHERE id=$1 AND hidden_at IS NULL)")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?,
+            None => false,
+        },
+        Some(p) => sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM spaces s WHERE s.id=event_space($1) AND s.hidden_at IS NULL)")
+            .bind(p)
+            .fetch_one(&mut *tx)
+            .await?,
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(ApiError::invalid("space_required"))
+    }
+}
+
 /// After an item was stored (created or edited): the public index, the invites and, for an
 /// edit that is visible right away (private items), the "changed" notices.
 pub(crate) async fn after_write(
@@ -995,6 +1027,9 @@ pub(crate) async fn after_write(
                 }
             }
             let w = event_when(&p.payload, None)?;
+            if !w.online && p.payload["place"]["visibility"] != "attendees" {
+                require_space(&mut *tx, p.payload.get("place"), false).await?;
+            }
             sqlx::query("INSERT INTO event_index(post_id,starts_at,ends_at,online,lat_e6,lon_e6,interests,space_id)VALUES($1,$2,$3,$4,$5,$6,$7,event_space($8))")
                 .bind(&p.id).bind(w.starts_at).bind(w.ends_at).bind(w.online)
                 .bind(w.lat_e6.map(|x| x as i32)).bind(w.lon_e6.map(|x| x as i32)).bind(&tags)
@@ -2022,6 +2057,9 @@ async fn item_update(
         d.hidden_place.as_ref(),
         d.signup.as_ref(),
     )?;
+    if let Some(place) = &settings.place {
+        require_space(&mut tx, Some(place), true).await?;
+    }
     crate::limits::check_actor(
         &s,
         &a,

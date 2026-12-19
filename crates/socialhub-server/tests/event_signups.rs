@@ -15,11 +15,13 @@ const LAT: i64 = 52_538_100;
 const LON: i64 = 13_410_200;
 
 fn system() -> System {
-    System::configured(|s| {
+    let system = System::configured(|s| {
         s.moderation.provider = "mock".into();
         s.ai_detection.provider = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
-    })
+    });
+    system.seed_space();
+    system
 }
 
 fn at(days: i64, hour: u32) -> String {
@@ -30,7 +32,7 @@ fn at(days: i64, hour: u32) -> String {
 /// A public house party whose address only attendees see.
 fn party(title: &str, extra: Value) -> Value {
     let mut e = json!({"title":title,"text":"Bring a snack.","starts_at":at(4,19),"ends_at":at(4,23),"timezone":"Europe/Berlin",
-        "place":{"address":ADDRESS,"label":"Hinterhof","lat_e6":LAT,"lon_e6":LON,"visibility":"attendees"}});
+        "place":{"space_id":SPACE,"address":ADDRESS,"label":"Hinterhof","lat_e6":LAT,"lon_e6":LON,"visibility":"attendees"}});
     for (k, v) in extra.as_object().unwrap() {
         e[k] = v.clone();
     }

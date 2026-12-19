@@ -233,6 +233,7 @@ fn fails(r: anyhow::Result<Value>, detail: &str) {
 #[test]
 fn account_export_reauthenticated_deletion_and_what_others_keep() {
     let s = System::new();
+    s.seed_space();
     assert_inventory_complete(&s);
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bob", true);
@@ -284,7 +285,7 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     let event = id(&alice
         .item_write(
             "event",
-            json!({"title":"Seed swap","text":"","starts_at":"2027-03-01T10:00:00Z","ends_at":"2027-03-01T12:00:00Z","timezone":"Europe/Berlin","place":{"address":"Prinzessinnengarten, Berlin"}}),
+            json!({"title":"Seed swap","text":"","starts_at":"2027-03-01T10:00:00Z","ends_at":"2027-03-01T12:00:00Z","timezone":"Europe/Berlin","place":{"space_id":SPACE,"address":"Prinzessinnengarten, Berlin"}}),
             "public",
             &[],
             None,

@@ -461,6 +461,9 @@ enum Command {
         coordinates: Option<String>,
         #[arg(long, requires = "address")]
         venue: Option<String>,
+        /// The id of the space the event happens at (required for a physical event).
+        #[arg(long, requires = "address")]
+        space: Option<String>,
         #[arg(long)]
         online_url: Option<String>,
         #[arg(long, default_value = "")]
@@ -1759,6 +1762,7 @@ fn run() -> Result<()> {
             address,
             coordinates,
             venue,
+            space,
             online_url,
             description,
             external_url,
@@ -1785,6 +1789,9 @@ fn run() -> Result<()> {
                     let mut place = json!({"address": a});
                     if let Some(label) = venue {
                         place["label"] = json!(label);
+                    }
+                    if let Some(space) = space {
+                        place["space_id"] = json!(space);
                     }
                     if let Some(coordinates) = coordinates {
                         let (lat, lon) = contact_model::parse_coordinates(&coordinates)?;

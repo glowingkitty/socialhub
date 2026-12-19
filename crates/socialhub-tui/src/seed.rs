@@ -655,9 +655,14 @@ pub fn seed(o: SeedOptions) -> Result<Value> {
                     r % 3600 / 60
                 )
             };
+            // Every event happens at a space: the member adds the place as one.
+            let space = client.create_space(
+                pick(PLACES, i).0,
+                json!({"category":"Community space","city":"Berlin","address":pick(PLACES,i).0,"description":pick(POSTS, i),"lat_e6":52_500_000,"lon_e6":13_400_000}),
+            )?;
             client.item_write(
                 "event",
-                json!({"title":format!("{} at {}", ["Crafting night","Garden afternoon","Drawing circle","Shared dinner"][i%4], pick(PLACES,i).0),"text":pick(POSTS,i),"starts_at":iso(s),"ends_at":iso(s+3*3600),"timezone":"UTC","place":{"address":pick(PLACES,i).0}}),
+                json!({"title":format!("{} at {}", ["Crafting night","Garden afternoon","Drawing circle","Shared dinner"][i%4], pick(PLACES,i).0),"text":pick(POSTS,i),"starts_at":iso(s),"ends_at":iso(s+3*3600),"timezone":"UTC","place":{"address":pick(PLACES,i).0,"space_id":space}}),
                 "public",
                 &[],
                 None,

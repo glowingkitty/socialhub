@@ -193,6 +193,9 @@ impl Transport for Http {
     }
 }
 
+/// The space of `System::seed_space`.
+pub const SPACE: &str = "7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
 pub struct System {
     pub runtime: Runtime,
     pub state: AppState,
@@ -306,6 +309,12 @@ impl System {
                 .unwrap();
         }
         client
+    }
+    /// A visible space for events to happen at (every in-person event names one).
+    pub fn seed_space(&self) -> &'static str {
+        self.sql(&format!("INSERT INTO spaces(id,title,category,description,address,city,lat_e6,lon_e6,source_name,source_url,source_licence,sources)
+            VALUES('{SPACE}','Test Hall','Hall','A hall for tests.','Tempelhofer Feld, Berlin','Berlin',52473000,13401000,'Test','https://example.org/','operator-published facts','[]') ON CONFLICT DO NOTHING"));
+        SPACE
     }
     pub fn sql(&self, sql: &str) {
         self.runtime

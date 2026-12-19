@@ -1866,6 +1866,9 @@ async fn post_create(
         d.hidden_place.as_ref(),
         d.signup.as_ref(),
     )?;
+    if let Some(place) = &settings.place {
+        crate::gatherings::require_space(&mut tx, Some(place), true).await?;
+    }
     if d.paid_partnership.is_some() && (h["visibility"] != "public" || kind != "post") {
         // A met or close-friends post keeps the label inside its encrypted body.
         return Err(ApiError::invalid("paid_partnership_in_body"));

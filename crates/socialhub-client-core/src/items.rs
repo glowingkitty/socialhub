@@ -153,6 +153,11 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
                     .is_some_and(|a| a.trim().chars().count() >= 3 && a.chars().count() <= 300),
                 "address_required"
             );
+            // An in-person event happens at an existing space (the server checks it exists).
+            ensure!(
+                place["space_id"].is_string(),
+                "space_required"
+            );
             ensure!(
                 place
                     .get("visibility")
@@ -917,7 +922,7 @@ mod tests {
     use super::*;
 
     fn event() -> Value {
-        json!({"title":"Picnic, with friends","text":"Bring food;\nand a blanket","starts_at":"2026-12-05T14:00:00+01:00","ends_at":"2026-12-05T17:30:00+01:00","timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","lat_e6":52473000,"lon_e6":13401000},"external":{"url":"https://lu.ma/abc"}})
+        json!({"title":"Picnic, with friends","text":"Bring food;\nand a blanket","starts_at":"2026-12-05T14:00:00+01:00","ends_at":"2026-12-05T17:30:00+01:00","timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","space_id":"7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d","lat_e6":52473000,"lon_e6":13401000},"external":{"url":"https://lu.ma/abc"}})
     }
 
     #[test]

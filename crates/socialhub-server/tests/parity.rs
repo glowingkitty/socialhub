@@ -444,6 +444,7 @@ fn malformed_inputs_fail_without_echoing_secrets_or_replacing_keys() {
 #[test]
 fn production_moderation_gate_and_event_entitlements() {
     let s = System::new();
+    s.seed_space();
     let mut a = s.user("alice", true);
     let mut b = s.user("bobby", false);
     let fixture = id(&a.post("fixture public post", "public", None).unwrap());
@@ -452,7 +453,7 @@ fn production_moderation_gate_and_event_entitlements() {
         "fixture public post"
     );
     let start = chrono::Utc::now() + chrono::Duration::days(1);
-    let event = id(&a.item_write("event",json!({"title":"A walk","text":"Public meetup","starts_at":start.to_rfc3339(),"ends_at":(start+chrono::Duration::hours(1)).to_rfc3339(),"timezone":"UTC","place":{"address":"Tiergarten, Berlin"}}),"public",&[],None).unwrap());
+    let event = id(&a.item_write("event",json!({"title":"A walk","text":"Public meetup","starts_at":start.to_rfc3339(),"ends_at":(start+chrono::Duration::hours(1)).to_rfc3339(),"timezone":"UTC","place":{"space_id":SPACE,"address":"Tiergarten, Berlin"}}),"public",&[],None).unwrap());
     assert_eq!(b.get("/events").unwrap()["events"][0]["id"], event);
     // Like posting, answering is open to every signed-up account (free too).
     b.rsvp(&event, "going").unwrap();
