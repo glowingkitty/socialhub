@@ -188,6 +188,10 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
+  merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
+  (`poll` retries a chat whose read failed), `OfflineCacheTests` (an unreadable cached page throws, never
+  an empty page). Not tested: the opening scroll retry and reply-clears-unread in `ChatScreen`.
 - Birthdays (18 Dec 2026, docs/specs/birthdays.md): `BirthdaysTests` (rules, horizon, 29 Feb → 28 Feb, reminder ids, lease, catch-up occasions), `OwnBirthdayUITests` (About me Birthday group, reminders switch; screenshots `own-birthday`, `birthday-reminders-setting`). Differences from the web: local notifications and the Contacts-card birthday read are native-only; web has no reminder. Not built yet: the optional “Birthday today” hint in People and Chats.
 - Interested and who sees it (19 Dec 2026, docs/specs/events-projects.md): `EventMarksTests`
   (ordering, softer reminder, tentative/free calendar file, people met). Allowed differences from the

@@ -688,6 +688,14 @@ struct ChatScreen: View {
         }
     }
 
+    /// Writing back means the conversation was read: no unread line and no "speak new messages".
+    private func readAfterOwnSend() {
+        firstUnread = nil
+        openingUnreadCount = 0
+        unreadSpoken = true
+        model.markChatRead(conversationId)
+    }
+
     private func sharePlace(_ place: ChatPlace) {
         model.guest.require(.chat) {
             Haptics.tap()
@@ -716,6 +724,7 @@ struct ChatScreen: View {
     /// The first message sent is the `message` moment for notification permission
     /// (docs/specs/notification-permission.md; NotificationAskFlow decides whether a card shows).
     private func askAfterSend() {
+        readAfterOwnSend()
         NotificationAskFlow.shared.messageSent(in: model.conversation(conversationId))
     }
 
@@ -957,6 +966,8 @@ struct ChatMessageLog: View {
     @State private var viewportHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
     @State private var started = false
+    /// The first seconds after opening: a replaced message list re-issues the opening scroll.
+    @State private var holdOpening = false
     @State private var resumedTabScroll = false
     @State private var handledNotificationTap: UUID?
 
@@ -1017,6 +1028,30 @@ struct ChatMessageLog: View {
                 await Task.yield()
                 scrollPosition.scrollTo(edge: .bottom)
             }
+        }
+    }
+
+    /// The opening position (first unread, else the bottom) is asked again after layout and
+    /// whenever the loaded list is replaced, until the reader has had time to scroll on their own.
+    private func settleOpening() {
+        holdOpening = true
+        Task { @MainActor in
+            for delay in [80, 300] {
+                try? await Task.sleep(for: .milliseconds(delay))
+                guard !Task.isCancelled, holdOpening else { return }
+                reissueOpening()
+            }
+            try? await Task.sleep(for: .milliseconds(3700))
+            holdOpening = false
+        }
+    }
+
+    private func reissueOpening() {
+        guard holdOpening, retainedAnchor == nil else { return }
+        if let firstUnread {
+            if page.contains(where: { $0.id == firstUnread }) { requestScroll(rowID(for: firstUnread, in: page), .top) }
+        } else if pageIDs == nil {
+            scrollPosition.scrollTo(edge: .bottom)
         }
     }
 
@@ -1398,12 +1433,16 @@ struct ChatMessageLog: View {
                     else { scrollPosition.scrollTo(y: saved.top) }
                 } else if let firstUnread {
                     reveal(firstUnread, anchor: .top)
+                    settleOpening()
                 } else {
                     reader.scrollTo(Self.bottomId, anchor: .bottom)
                     pinnedToBottom = true
+                    settleOpening()
                 }
                 started = true
             }
+            .onChange(of: conversation.messages.first?.id) { _, _ in reissueOpening() }
+            .onChange(of: conversation.messages.count) { _, _ in reissueOpening() }
             // A new message keeps you at the newest only when you were there or sent it; reading
             // older messages is never interrupted (web ChatsPage `stick`).
             .onScrollGeometryChange(for: LogGeometry.self) { g in
