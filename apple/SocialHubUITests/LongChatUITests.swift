@@ -30,7 +30,14 @@ final class LongChatUITests: SocialHubUITestCase {
         let log = app.descendants(matching: .any)["chat-messages"].firstMatch
         let composer = app.descendants(matching: .any)["message-composer"].firstMatch
         snapshot(app, "chat-after-send")
-        let detail = "sent \(sent.frame) log \(log.frame) composer \(composer.frame)"
+        let all = app.descendants(matching: .any).allElementsBoundByIndex
+        let around = all.compactMap { e -> (CGFloat, String)? in
+            let f = e.frame
+            guard f.width > 0, f.height > 0, f.minY >= sent.frame.minY - 60, f.minY <= log.frame.maxY + 80,
+                  e.elementType != .other || !e.identifier.isEmpty else { return nil }
+            return (f.minY, "\(e.elementType.rawValue):\(e.identifier.prefix(24)):\(e.label.prefix(18)):y\(Int(f.minY))-\(Int(f.maxY))")
+        }.sorted { $0.0 < $1.0 }.prefix(24).map(\.1).joined(separator: " | ")
+        let detail = "sent \(sent.frame) log \(log.frame) composer \(composer.frame) keyboard \(app.keyboards.firstMatch.exists) around [\(around)]"
         // The newest message sits at the bottom of the log: no blank gap below it.
         XCTAssertTrue(log.frame.contains(sent.frame), "the sent message is inside the log: \(detail)", file: file, line: line)
         XCTAssertLessThan(log.frame.maxY - sent.frame.maxY, 120, "no blank space below the sent message: \(detail)", file: file, line: line)
