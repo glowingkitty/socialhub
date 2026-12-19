@@ -23,3 +23,27 @@ test("the Congress schedule switches days and searches sessions across the progr
   await schedule.getByRole("searchbox", { name: "Find a session" }).fill("gentrification meetup");
   await expect(schedule.getByText("No sessions found.")).toBeVisible();
 });
+
+test("the schedule groups sessions by room, strikes cancelled ones through and flags tickets", async ({ page }) => {
+  await preview(page, "EventSchedule", "states");
+  const schedule = page.getByRole("region", { name: "Schedule" });
+  // Rooms in order, the unknown room last.
+  const rooms = await schedule.getByRole("heading", { level: 3 }).allTextContents();
+  expect(rooms).toEqual([...rooms].sort((a, b) => (a === "Room to be announced" ? 1 : 0) - (b === "Room to be announced" ? 1 : 0) || a.localeCompare(b)));
+  expect(rooms).toContain("Hall A");
+  expect(rooms.at(-1)).toBe("Room to be announced");
+  const cancelled = schedule.getByRole("listitem").filter({ hasText: "Cancelled sample talk" });
+  await expect(cancelled.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(cancelled.locator("strong")).toHaveCSS("text-decoration-line", "line-through");
+  await expect(cancelled.getByText("Ticket required", { exact: true })).toBeVisible();
+  const hallB = schedule.getByRole("listitem").filter({ hasText: "Sample talk in Hall B" });
+  await expect(hallB.getByText("Ticket required")).toHaveCount(0);
+  await expect(schedule.getByRole("link", { name: "Schedule data: Chaos Computer Club" })).toHaveAttribute("href", /^https:\/\//);
+});
+
+test("the schedule tells people to mark the conference before starring sessions", async ({ page }) => {
+  await preview(page, "EventSchedule", "locked");
+  await expect(page.getByRole("note")).toHaveText("Mark 40C3 as Going or Interested first to star sessions");
+  await preview(page, "EventSchedule");
+  await expect(page.getByRole("note")).toHaveCount(0);
+});

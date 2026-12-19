@@ -7,6 +7,7 @@ import { t } from "#lib/i18n";
 import type { EventItem } from "#lib/types";
 import { useGuestAccount } from "#lib/backend/guest";
 import { setInterested } from "#lib/event-interest";
+import { conferenceLabel, starLocked } from "#lib/conference";
 import { addEventToCalendar, SignupForm } from "./EventDetailParts";
 import ActionIcon from "./ActionIcon";
 import "./JoinButton.css";
@@ -26,6 +27,8 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   const declined = approval === "declined";
   const own = !!event.own || event.hostId === "me";
   const going = !!event.going && !pending && !declined;
+  // A conference session is starred only once the conference itself is marked (docs/specs/conference-schedules.md).
+  const locked = starLocked(event);
   const over = !!event.endsAt && new Date(event.endsAt).getTime() < Date.now();
   // Sample events: no button on the card, a disabled one on the page.
   if (compact && (event.dummy || own || over)) return null;
@@ -91,7 +94,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     ? t(pending ? RSVP_LABELS.pending : going ? "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
   const star = !own && !pending && !declined && !over ? (
-    <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={busy || !!event.dummy}
+    <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={busy || !!event.dummy || locked}
       aria-label={compact ? `${t(RSVP_LABELS.interested)}, ${event.title}` : undefined} // i18n-ignore: translated parts
       className={["interest-button", compact ? "compact" : "", interested ? "on" : ""].filter(Boolean).join(" ")}
       onClick={toggleInterest}>
@@ -100,7 +103,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     </button>
   ) : null;
   const main = (
-    <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={busy || over || declined || !!event.dummy}
+    <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={busy || over || declined || !!event.dummy || locked}
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
       onClick={press}>
       {!compact && <ActionIcon name={going ? "select" : "calendar"} size={20} />}
@@ -109,6 +112,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   );
   return <>
     {compact ? <span className="join-actions">{star}{main}</span> : <>{main}{star}</>}
+    {!compact && locked ? <small className="event-muted" role="note">{t("events.starNeedsConference", { name: conferenceLabel(event) })}</small> : null}
     {!compact && declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}
     {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}
   </>;

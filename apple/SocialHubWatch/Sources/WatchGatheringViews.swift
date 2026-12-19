@@ -136,7 +136,13 @@ struct EventDetailScreen: View {
                                      approximate: event.body?.place?.visibility == .attendees,
                                      title: event.venue.isEmpty ? event.title : event.venue, height: 130)
                         .watchCard(radius: 16)
-                    Text(event.title).font(WatchFont.lexend(17, .bold))
+                    Text(event.title).font(WatchFont.lexend(17, .bold)).strikethrough(event.cancelled == true)
+                    if event.cancelled == true || ConferenceCopy.isTicketed(event) {
+                        Text([event.cancelled == true ? ConferenceText.cancelled : "", ConferenceCopy.isTicketed(event) ? ConferenceText.ticketRequired : ""]
+                            .filter { !$0.isEmpty }.joined(separator: " · ")) // i18n-ignore: no words (translated parts)
+                            .font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                            .accessibilityIdentifier("watch-conference-badges")
+                    }
                     if !event.attendees.isEmpty { StackedAvatars(people: event.attendees.map { model.person($0) }, size: 22) }
                     Text(Gatherings.detailLabel(kind: .event, names: model.names(event.attendees), going: event.going))
                         .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)

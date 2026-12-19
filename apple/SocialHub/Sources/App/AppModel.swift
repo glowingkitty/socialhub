@@ -285,6 +285,11 @@ final class AppModel: DemoStateHolder {
     var sharedPostStates: [String: SharedPostState] = [:]
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
+    /// Conference programmes from the server by parent event id, the sessions the last server
+    /// search found, and the state of marked sessions last announced (AppModel+Conference.swift).
+    var conferenceProgrammes: [String: ConferenceProgramme] = [:]
+    var searchedSessions: [EventItem] = []
+    var conferenceSeen: [String: ConferenceSeen] = ConferenceChanges.load()
     /// Joined community listings: the account's synced list, mirrored from the live session
     /// (the demo keeps its own in the defaults).
     var joinedListings = Set(UserDefaults.standard.stringArray(forKey: "joinedListings") ?? []) // i18n-ignore: defaults key

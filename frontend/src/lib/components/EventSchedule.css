@@ -17,3 +17,10 @@
 .event-schedule li span { font-size: .85rem; }
 
 .conference-back { justify-self: start; }
+.event-schedule-room { display: grid; gap: .5rem; }
+.event-schedule-room h3 { margin: 0; font-size: 1rem; }
+.event-schedule li.cancelled strong { text-decoration: line-through; }
+.event-schedule-flags { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.event-cancelled { font-weight: 600; font-size: .75rem; }
+.event-schedule-hint, .event-schedule-source { margin: 0; font-size: .85rem; }
+.event-schedule-source a { color: inherit; }

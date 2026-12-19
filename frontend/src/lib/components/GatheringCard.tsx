@@ -13,6 +13,7 @@ import { avatarSrc, catalogPhotosOff, picturePlaceholder, pictureSrc } from "#li
 import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
+import TicketBadge from "./TicketBadge";
 import JoinButton from "./JoinButton";
 import { goingPeople } from "#lib/event-people";
 import type { Post } from "#lib/types";
@@ -115,6 +116,10 @@ export default function GatheringCard(props: Props) {
         >
           <strong data-component="GatheringCard"><Highlight text={item.title} query={query} /></strong>
           {props.dummy ? <DummyLabel /> : null}
+          {isEvent(item) && item.cancelled ? <span className="gathering-search-detail event-cancelled">{t("events.cancelled")}</span> : null}
+          {isEvent(item) && item.parentEventId && item.conference
+            ? <span className="gathering-search-detail" data-testid="session-tag">{t(item.ticketRequired ? "events.atConferenceTicket" : "events.atConference", { name: item.conference.shortName })}</span>
+            : isEvent(item) && item.ticketRequired ? <TicketBadge /> : null}
           {details.map((detail) => <span className="gathering-search-detail" key={detail}><Highlight text={detail} query={query} /></span>)}
           <span
             className={["metadata"].filter(Boolean).join(" ")}

@@ -915,6 +915,12 @@ export interface EventsBackend {
    * matches its own events.
    */
   similar?(query: import("../similar-events").SimilarQuery): Promise<import("../types").EventItem[]>;
+  /** A conference's programme from the server (parent event id): the sessions, cancelled ones included. */
+  schedule?(id: string): Promise<{ conference: import("../types").ConferenceSummary; sessions: import("../types").EventItem[] }>;
+  /** Upcoming events matching the words (2+ characters), conference sessions included. */
+  search?(query: string): Promise<import("../types").EventItem[]>;
+  /** One event by id (a session opened from a link or a reminder). */
+  get?(id: string): Promise<import("../types").EventItem | null>;
   /** "lu.ma" for "https://www.lu.ma/…" (computed locally; the link is never opened). */
   linkHost(url: string): string | null;
   report?: (id: string, reason: ReportReason, note: string) => Promise<void>;

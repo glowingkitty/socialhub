@@ -1,0 +1,3 @@
+.imported-footer { display: grid; gap: .35rem; font-size: .85rem; }
+.imported-footer p { margin: 0; }
+.imported-footer a { color: inherit; justify-self: start; }

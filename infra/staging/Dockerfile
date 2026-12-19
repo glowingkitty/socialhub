@@ -70,6 +70,9 @@ COPY --from=video-tools /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=rust-build /runtime/socialhub-server /runtime/staging_review_fixture /runtime/staging_call_pair /usr/local/bin/
 COPY --from=rust-build --chown=65534:65534 /runtime/review-state/ /var/lib/socialhub-review/
 COPY --from=rust-build /runtime/models/whistle.cact /usr/local/share/socialhub/whistle.cact
+# Conference schedule configs read by the worker (docs/specs/conference-schedules.md).
+COPY catalog/conferences/ /usr/local/share/socialhub/conferences/
+ENV SOCIALHUB_CONFERENCE_DIR=/usr/local/share/socialhub/conferences
 USER 65534:65534
 ENTRYPOINT ["socialhub-server"]
 

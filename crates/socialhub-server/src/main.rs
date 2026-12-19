@@ -56,6 +56,18 @@ enum Command {
         port: u16,
     },
     Maintain,
+    /// Fetch the configured conference schedule feeds (docs/specs/conference-schedules.md): the ones
+    /// that are due, or all with --force. The worker does the same on its own.
+    ConferenceSync {
+        #[arg(long)]
+        force: bool,
+        /// The folder with the conference configs (default: SOCIALHUB_CONFERENCE_DIR or catalog/conferences).
+        #[arg(long)]
+        config: Option<std::path::PathBuf>,
+        /// Only this conference id.
+        #[arg(long)]
+        only: Option<String>,
+    },
     /// Create or update the Stripe sandbox catalog (products, gross prices per plan and interval,
     /// the Customer Portal) idempotently, and check the webhook endpoint
     /// (docs/specs/subscriptions.md "Payments"). Needs SOCIALHUB_STRIPE_SECRET_KEY (sandbox).
@@ -620,6 +632,27 @@ async fn main() -> anyhow::Result<()> {
                     }
                 }
             }
+        }
+        Command::ConferenceSync {
+            force,
+            config,
+            only,
+        } => {
+            let dir = config.unwrap_or_else(socialhub_server::conference_feeds::config_dir);
+            let mut configs = socialhub_server::conference_feeds::load_dir(&dir)?;
+            if let Some(only) = only {
+                configs.retain(|c| c.id == only);
+                anyhow::ensure!(
+                    !configs.is_empty(),
+                    "no conference {only} in {}",
+                    dir.display()
+                );
+            }
+            let done = socialhub_server::conference_feeds::run(&state, &configs, force).await?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&socialhub_server::conference_feeds::report(&done))?
+            );
         }
         Command::Maintain => println!(
             "{}",

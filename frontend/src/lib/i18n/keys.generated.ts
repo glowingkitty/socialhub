@@ -1872,6 +1872,8 @@ export interface MessageParams {
   "events.approvalPending": undefined;
   "events.askedHost": undefined;
   "events.atAddress": undefined;
+  "events.atConference": { "name": string | number };
+  "events.atConferenceTicket": { "name": string | number };
   "events.atSpace": undefined;
   "events.audienceClose": undefined;
   "events.audienceCloseHint": undefined;
@@ -1888,6 +1890,16 @@ export interface MessageParams {
   "events.badgePublic": undefined;
   "events.beFirst": undefined;
   "events.calendarUpdated": undefined;
+  "events.cancelled": undefined;
+  "events.changeCancelled": undefined;
+  "events.changeDismiss": undefined;
+  "events.changeLine": { "title": string | number; "change": string | number };
+  "events.changeMoved": { "time": string | number };
+  "events.changeMovedRoom": { "time": string | number; "room": string | number };
+  "events.changeNotificationTitle": undefined;
+  "events.changeRestored": undefined;
+  "events.changeRoom": { "room": string | number };
+  "events.changesHeading": undefined;
   "events.closeNewItem": undefined;
   "events.closeSharing": undefined;
   "events.communityEvents": undefined;
@@ -1976,6 +1988,7 @@ export interface MessageParams {
   "events.hiddenAfterReport": undefined;
   "events.hostListHint": undefined;
   "events.hostOnlyList": undefined;
+  "events.importedFooter": undefined;
   "events.interestCleared": undefined;
   "events.interestsOptional": undefined;
   "events.invite": undefined;
@@ -2022,6 +2035,7 @@ export interface MessageParams {
   "events.onlineLink": undefined;
   "events.onlineNudge": undefined;
   "events.onlineNudgeTitle": undefined;
+  "events.openAtSource": undefined;
   "events.openTitle": { "title": string | number };
   "events.openUpdatePhoto": undefined;
   "events.openUpdateVideo": undefined;
@@ -2134,10 +2148,13 @@ export interface MessageParams {
   "events.spacesFound": undefined;
   "events.spacesNearby": undefined;
   "events.standalone": undefined;
+  "events.starNeedsConference": { "name": string | number };
   "events.startDate": undefined;
   "events.startTime": undefined;
   "events.statusGoing": undefined;
   "events.statusInterested": undefined;
+  "events.ticketRequired": undefined;
+  "events.ticketRequiredCheck": undefined;
   "events.timesAreIn": { "zone": string | number };
   "events.unavailableBody": undefined;
   "events.unavailableTitle": undefined;

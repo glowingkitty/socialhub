@@ -26,7 +26,10 @@ final class EventReminders {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 // Joins and changes from other devices: on launch and every 15 minutes.
-                if tick % 180 == 1 { self?.model?.refreshEvents() }
+                if tick % 180 == 1 {
+                    self?.model?.refreshEvents()
+                    self?.model?.refreshConferences()
+                }
                 tick += 1
                 self?.update()
             }
@@ -75,6 +78,26 @@ final class EventReminders {
                 let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.date)
                 try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content,
                                                             trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            }
+        }
+    }
+
+    /// A starred session was moved, got a new room or was cancelled (ConferenceChanges): tell the person
+    /// now. Tapping the notification opens the session.
+    func announce(_ notices: [ConferenceNotice], locked: Bool) {
+        guard enabled else { return }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let status = await center.notificationSettings().authorizationStatus
+            guard status != .denied, status != .notDetermined else { return }
+            for notice in notices {
+                let content = UNMutableNotificationContent()
+                content.title = ConferenceText.changeTitle
+                content.body = locked ? "" : notice.text
+                content.sound = .default
+                content.userInfo = [Self.eventKey: notice.eventId]
+                try? await center.add(UNNotificationRequest(identifier: "conference-change:\(notice.id)", content: content, // i18n-ignore: notification id
+                                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))
             }
         }
     }

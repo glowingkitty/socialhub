@@ -1,0 +1,10 @@
+.ticket-badge {
+  display: inline-block;
+  width: fit-content;
+  padding: .1rem .5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}

@@ -474,6 +474,7 @@ public enum ItemViews {
         item.interests = body.interests ?? []
         item.live = true
         item.parentEventId = body.parentEventId
+        ConferenceViews.apply(view, body: body, to: &item)
         return item
     }
 
@@ -590,6 +591,7 @@ public enum ItemFixtures {
         item.rsvp = existing?.rsvp ?? EventRsvp()
         item.cover = cover ?? (keepCover ? existing?.cover : nil)
         item.interests = body.interests ?? []
+        item.ticketRequired = body.ticketRequired
         if let index { state.events[index] = item } else { state.events.insert(item, at: 0) }
         item.parentEventId = body.parentEventId
         return item.id

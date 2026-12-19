@@ -18,6 +18,7 @@ pub mod community;
 pub mod community_catalog;
 pub mod community_quorum;
 pub mod community_review;
+pub mod conference_feeds;
 mod connection_codes;
 mod contact_buckets;
 mod contact_discovery;
@@ -130,6 +131,7 @@ pub fn app(state: AppState) -> Router {
         .merge(profile_pictures::router())
         .merge(interests::router())
         .merge(spaces::router())
+        .merge(conference_feeds::router())
         .merge(space_photos::router())
         .merge(chat::router())
         .merge(relay::router())

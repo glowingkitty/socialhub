@@ -3712,6 +3712,10 @@ extension L10n {
         public static var askedHost: String { L10n.string("events.askedHost", "Asked the host. You’ll get a notice when they decide.") }
         /// At an address
         public static var atAddress: String { L10n.string("events.atAddress", "At an address") }
+        /// At {name}
+        public static func atConference(name: String) -> String { L10n.format("events.atConference", "At %1$@", [L10n.Arg.string(name)]) }
+        /// At {name} · ticket required
+        public static func atConferenceTicket(name: String) -> String { L10n.format("events.atConferenceTicket", "At %1$@ · ticket required", [L10n.Arg.string(name)]) }
         /// At this space
         public static var atSpace: String { L10n.string("events.atSpace", "At this space") }
         /// Close friends
@@ -3744,6 +3748,26 @@ extension L10n {
         public static var beFirst: String { L10n.string("events.beFirst", "Be the first to go") }
         /// Calendar entry updated.
         public static var calendarUpdated: String { L10n.string("events.calendarUpdated", "Calendar entry updated.") }
+        /// Cancelled
+        public static var cancelled: String { L10n.string("events.cancelled", "Cancelled") }
+        /// Cancelled
+        public static var changeCancelled: String { L10n.string("events.changeCancelled", "Cancelled") }
+        /// Got it
+        public static var changeDismiss: String { L10n.string("events.changeDismiss", "Got it") }
+        /// {title}: {change}
+        public static func changeLine(title: String, change: String) -> String { L10n.format("events.changeLine", "%1$@: %2$@", [L10n.Arg.string(title), L10n.Arg.string(change)]) }
+        /// Moved to {time}
+        public static func changeMoved(time: String) -> String { L10n.format("events.changeMoved", "Moved to %1$@", [L10n.Arg.string(time)]) }
+        /// Moved to {time}, {room}
+        public static func changeMovedRoom(time: String, room: String) -> String { L10n.format("events.changeMovedRoom", "Moved to %1$@, %2$@", [L10n.Arg.string(time), L10n.Arg.string(room)]) }
+        /// Schedule change
+        public static var changeNotificationTitle: String { L10n.string("events.changeNotificationTitle", "Schedule change") }
+        /// Back on the schedule
+        public static var changeRestored: String { L10n.string("events.changeRestored", "Back on the schedule") }
+        /// Room changed to {room}
+        public static func changeRoom(room: String) -> String { L10n.format("events.changeRoom", "Room changed to %1$@", [L10n.Arg.string(room)]) }
+        /// Schedule changes
+        public static var changesHeading: String { L10n.string("events.changesHeading", "Schedule changes") }
         /// Close new item
         public static var closeNewItem: String { L10n.string("events.closeNewItem", "Close new item") }
         /// Close sharing
@@ -3920,6 +3944,8 @@ extension L10n {
         public static var hostListHint: String { L10n.string("events.hostListHint", "Only you as the host see this list and the answers.") }
         /// Only you as the host see this list.
         public static var hostOnlyList: String { L10n.string("events.hostOnlyList", "Only you as the host see this list.") }
+        /// Imported automatically. Organising this? Change it at the source, and updates appear here within about 15 minutes.
+        public static var importedFooter: String { L10n.string("events.importedFooter", "Imported automatically. Organising this? Change it at the source, and updates appear here within about 15 minutes.") }
         /// No longer interested.
         public static var interestCleared: String { L10n.string("events.interestCleared", "No longer interested.") }
         /// Interests (optional)
@@ -4012,6 +4038,8 @@ extension L10n {
         public static var onlineNudge: String { L10n.string("events.onlineNudge", "People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join.") }
         /// Events work noticeably better in person
         public static var onlineNudgeTitle: String { L10n.string("events.onlineNudgeTitle", "Events work noticeably better in person") }
+        /// Open this event at the source
+        public static var openAtSource: String { L10n.string("events.openAtSource", "Open this event at the source") }
         /// Open {title}
         public static func openTitle(title: String) -> String { L10n.format("events.openTitle", "Open %1$@", [L10n.Arg.string(title)]) }
         /// Open project update photo
@@ -4236,6 +4264,8 @@ extension L10n {
         public static var spacesNearby: String { L10n.string("events.spacesNearby", "Spaces nearby") }
         /// Standalone event
         public static var standalone: String { L10n.string("events.standalone", "Standalone event") }
+        /// Mark {name} as Going or Interested first to star sessions
+        public static func starNeedsConference(name: String) -> String { L10n.format("events.starNeedsConference", "Mark %1$@ as Going or Interested first to star sessions", [L10n.Arg.string(name)]) }
         /// Start date
         public static var startDate: String { L10n.string("events.startDate", "Start date") }
         /// Start time
@@ -4244,6 +4274,10 @@ extension L10n {
         public static var statusGoing: String { L10n.string("events.statusGoing", "Going") }
         /// Interested
         public static var statusInterested: String { L10n.string("events.statusInterested", "Interested") }
+        /// Ticket required
+        public static var ticketRequired: String { L10n.string("events.ticketRequired", "Ticket required") }
+        /// Ticket required
+        public static var ticketRequiredCheck: String { L10n.string("events.ticketRequiredCheck", "Ticket required") }
         /// Times are in {zone}.
         public static func timesAreIn(zone: String) -> String { L10n.format("events.timesAreIn", "Times are in %1$@.", [L10n.Arg.string(zone)]) }
         /// It may be private, cancelled or deleted, or it isn’t shared with you.

@@ -414,6 +414,14 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var addressHidden: Bool? = nil
     public var area: EventAreaCircle? = nil
     public var parentEventId: String? = nil
+    /// "Ticket required" badge (any event; docs/specs/conference-schedules.md). Missing in older stores.
+    public var ticketRequired: Bool? = nil
+    /// Imported sessions: the room (nil: "Room to be announced"), cancelled, and the feed's details.
+    public var room: String? = nil
+    public var cancelled: Bool? = nil
+    public var imported: ImportedInfo? = nil
+    /// A parent event's conference, or the conference of a search result.
+    public var conference: ConferenceSummary? = nil
 }
 
 /// The circle shown instead of a hidden address: a randomly offset centre and its radius.
@@ -473,6 +481,8 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var meetingPlaces: [CommunityPlace]? = nil
     public var photos: [SpacePhoto]? = nil
     public var own: Bool? = nil
+    /// "community" or "venue" (a conference venue is only listed while it is active); nil: community.
+    public var kind: String? = nil
     public var communityPlaces: [CommunityPlace] {
         if let meetingPlaces { return meetingPlaces }
         guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
@@ -872,13 +882,15 @@ public struct EventBody: Codable, Hashable, Sendable {
     public var interests: [String]?
     public var signup: EventSignup?
     public var parentEventId: String?
+    public var ticketRequired: Bool?
     enum CodingKeys: String, CodingKey {
         case title, text, timezone, place, online, external, interests, signup
-        case startsAt = "starts_at", endsAt = "ends_at", parentEventId = "parent_event_id"
+        case startsAt = "starts_at", endsAt = "ends_at", parentEventId = "parent_event_id", ticketRequired = "ticket_required"
     }
     public init(title: String, text: String, startsAt: String, endsAt: String, timezone: String,
                 place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil,
-                signup: EventSignup? = nil, parentEventId: String? = nil) {
+                signup: EventSignup? = nil, parentEventId: String? = nil, ticketRequired: Bool? = nil) {
+        self.ticketRequired = ticketRequired
         self.title = title; self.text = text; self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone
         self.place = place; self.online = online; self.external = external; self.interests = interests; self.signup = signup; self.parentEventId = parentEventId
     }

@@ -97,7 +97,7 @@ fn bounded(text: &str, max: usize) -> bool {
 }
 
 /// A separate ID space from the version 4 UUIDs accepted for account events.
-pub(crate) fn is_event_id(id: &str) -> bool {
+pub fn is_event_id(id: &str) -> bool {
     uuid::Uuid::parse_str(id)
         .is_ok_and(|value| value.get_version_num() == 5 && value.to_string() == id)
 }
@@ -193,10 +193,12 @@ pub async fn import(pool: &PgPool, input: &[u8]) -> anyhow::Result<(usize, usize
             .iter()
             .map(|s| s.id.clone())
             .collect::<Vec<_>>();
-        sqlx::query("DELETE FROM spaces WHERE owner_id IS NULL AND NOT (id = ANY($1))")
-            .bind(&keep)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "DELETE FROM spaces WHERE owner_id IS NULL AND kind='community' AND NOT (id = ANY($1))",
+        )
+        .bind(&keep)
+        .execute(&mut *tx)
+        .await?;
     }
     sqlx::query("SELECT refresh_event_spaces()")
         .execute(&mut *tx)
@@ -227,17 +229,25 @@ pub(crate) async fn events(
     space: Option<&str>,
 ) -> Result<Vec<Value>> {
     let rows = sqlx::query_as("SELECT id,source_name,source_url,payload,space_id,space_photo_list(space_id,1) FROM community_events
-        WHERE hidden_at IS NULL AND ends_at>now() AND ($2::text[] IS NULL OR interests && $2) AND ($3::text IS NULL OR (space_id=$3 AND EXISTS (SELECT 1 FROM spaces WHERE id=$3 AND hidden_at IS NULL))) ORDER BY starts_at,id LIMIT $1")
-        .bind(limit).bind(tags).bind(space).fetch_all(c).await?;
-    Ok(rows.into_iter().map(event_view).collect())
+        WHERE hidden_at IS NULL AND parent_id IS NULL AND scheduled AND moderation_state='allowed' AND ends_at>now() AND ($2::text[] IS NULL OR interests && $2) AND ($3::text IS NULL OR (space_id=$3 AND EXISTS (SELECT 1 FROM spaces WHERE id=$3 AND hidden_at IS NULL))) ORDER BY starts_at,id LIMIT $1")
+        .bind(limit).bind(tags).bind(space).fetch_all(&mut *c).await?;
+    let mut views: Vec<Value> = rows.into_iter().map(event_view).collect();
+    crate::conference_feeds::decorate(c, &mut views).await?;
+    Ok(views)
 }
 
 pub(crate) async fn event(c: &mut PgConnection, id: &str) -> Result<Option<Value>> {
+    if let Some(view) = crate::conference_feeds::event(c, id).await? {
+        return Ok(Some(view));
+    }
     let row = sqlx::query_as(
         "SELECT id,source_name,source_url,payload,space_id,space_photo_list(space_id,1) FROM community_events WHERE id=$1 AND hidden_at IS NULL",
     )
     .bind(id)
-    .fetch_optional(c)
+    .fetch_optional(&mut *c)
     .await?;
-    Ok(row.map(event_view))
+    let Some(row) = row else { return Ok(None) };
+    let mut views = vec![event_view(row)];
+    crate::conference_feeds::decorate(c, &mut views).await?;
+    Ok(views.pop())
 }

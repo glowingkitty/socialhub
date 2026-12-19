@@ -14,7 +14,7 @@ import type { PreparedPostMedia } from "./demo-post-media";
 import { similarEvents } from "./similar-events";
 import { placeProblem } from "./event-space";
 import type { EventAttendee, EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
-import type { AddressVisibility, EventArea, EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus, SignupApproval, SignupQuestion } from "./types";
+import type { AddressVisibility, ConferenceSummary, EventArea, ImportedChange, EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus, SignupApproval, SignupQuestion } from "./types";
 
 // ---- wording (the Apple app uses the same copy) ---------------------------------------------
 
@@ -197,9 +197,25 @@ export interface CoreItemView {
   /** Signed-out catalog: the area circle of a hidden address (signed in, the core puts it into `item.place.area`). */
   area?: EventArea | null;
   invitees?: string[] | null;
+  imported?: { feed_kind?: string; revision?: number; cancelled?: boolean; change?: ImportedChange | null; page_url?: string } | null;
+  conference?: ConferenceWire | null;
   revision?: number;
   status?: string | null;
   moderation?: { reason?: string } | null;
+}
+
+/** The conference summary as the server sends it (snake_case). */
+export interface ConferenceWire {
+  id: string; name: string; short_name: string; parent_event_id: string; ticket_required?: boolean; timezone: string;
+  starts_on: string; ends_on: string; session_count?: number;
+  source: { name: string; url: string; licence?: string; attribution: string };
+}
+export function toConference(wire: ConferenceWire): ConferenceSummary {
+  return {
+    id: wire.id, name: wire.name, shortName: wire.short_name, parentEventId: wire.parent_event_id,
+    ticketRequired: wire.ticket_required === true, timezone: wire.timezone, startsOn: wire.starts_on, endsOn: wire.ends_on,
+    sessionCount: wire.session_count ?? 0, source: wire.source,
+  };
 }
 
 export function audienceOf(view: CoreItemView): ItemAudience {
@@ -236,7 +252,18 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     ...(area ? { area: { latitude: area.lat_e6 / 1e6, longitude: area.lon_e6 / 1e6, radiusM: area.radius_m } } : {}),
     listingSource: view.listing_source,
     hostId: hostPerson,
-    host: own || view.listing_source ? undefined : view.author,
+    host: own || view.listing_source ? (body.speakers?.length ? body.speakers.join(", ") : undefined) : view.author,
+    ...((body.ticket_required ?? view.conference?.ticket_required) === true ? { ticketRequired: true } : {}),
+    ...(typeof body.room === "string" && body.room ? { room: body.room } : {}),
+    ...(body.cancelled === true || view.imported?.cancelled === true ? { cancelled: true } : {}),
+    ...(view.imported ? { imported: {
+      feedKind: view.imported.feed_kind === "self_organised" ? "self_organised" as const : "official" as const,
+      revision: view.imported.revision ?? 0,
+      change: view.imported.change ?? null,
+      cancelled: view.imported.cancelled === true || body.cancelled === true,
+      pageUrl: view.imported.page_url ?? view.listing_source?.url,
+    } } : {}),
+    ...(view.conference ? { conference: toConference(view.conference) } : {}),
     spaceId: view.space_id ?? "",
     photos: view.space_photos ?? undefined,
     image: "",
@@ -380,6 +407,7 @@ export const fixtureEvents: EventsBackend = {
       venue: body.place?.label ?? "",
       spaceId: body.place?.space_id ?? "",
       externalUrl: body.external?.url,
+      ticketRequired: body.ticket_required === true,
       ...(body.place?.lat_e6 !== undefined && body.place.lon_e6 !== undefined ? { latitude: body.place.lat_e6 / 1e6, longitude: body.place.lon_e6 / 1e6 } : { latitude: undefined, longitude: undefined }),
       image: existing && !fresh.length && media.length ? existing.image : "",
       body,

@@ -13,6 +13,8 @@
 !scripts/pack-face-model.sh
 !catalog/
 !catalog/congress-40c3.json
+!catalog/conferences/
+!catalog/conferences/*.json
 !apple/
 !apple/SocialHub/
 !apple/SocialHub/Resources/

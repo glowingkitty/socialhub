@@ -2174,6 +2174,18 @@ impl<T: Transport + Clone> Session<T> {
                 let list = self.authed(|c| c.similar_events(&title, starts.as_deref(), point))?;
                 self.item_page(list)?
             }
+            // `{id}`: a conference's programme `{conference, sessions, generated_at}`.
+            "event_schedule" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.event_schedule(&id))?
+            }
+            // `{q, limit?}`: upcoming events matching every word (sessions of conferences included).
+            "events_search" => {
+                let q = arg(args, "q")?.to_owned();
+                let limit = args["limit"].as_u64().map(|n| n as u32);
+                let list = self.authed(|c| c.events_search(&q, limit))?;
+                self.item_page(list)?
+            }
             "event_get" => {
                 let id = arg(args, "id")?.to_owned();
                 let view = self.authed(|c| c.event_get(&id))?;
