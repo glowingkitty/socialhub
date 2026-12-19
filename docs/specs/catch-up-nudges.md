@@ -59,6 +59,16 @@ notifications** (Apple). The server learns nothing about who talks to whom.
 takes the slot. A birthday reminder that is shown instead of a nudge should call
 `State.noteNudged(key, at:, now:)` so it counts toward the two a week.
 
+## Routine photo questions share the cap
+
+The routine peer question "Does this photo look like them?" (server
+`photo_confirmation.rs`, kit `PhotoQuestions.swift`, web `frontend/src/lib/photo-questions.ts`)
+counts as one of the week's two nudges: it is noted as the mark `photo:<person id>` (Apple: when it
+is booked, at its time; web: when its card first shows), never lands on a day with another nudge
+or a booked birthday reminder, and never shows 21:00–08:00 local time. Apple books it as a local
+notification between 11:00 and 18:00 (minute spread by person and day) with the photo attached
+and Yes / No / Not sure actions; the web shows it as a card above the catch-up card in Chats.
+
 ## Web
 
 Local scheduled notifications aren't possible in a browser, so the web gets the settings, "Don't

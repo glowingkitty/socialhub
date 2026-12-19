@@ -139,6 +139,12 @@ final class CatchUpScheduler {
         let birthdays = await BirthdayScheduler.shared.run(model: model, isBooker: claim.isBooker,
                                                            permitted: ChatReminders.shared.permission == .granted, now: now)
         for item in birthdays.shown { state.noteNudged(item.key, at: item.date, now: now); changed = true }
+        // Routine photo questions (PhotoQuestionScheduler.swift) share the lease and the cap: a
+        // booked one counts toward the week's two at its time and avoids days with other nudges.
+        let questions = await PhotoQuestionScheduler.shared.run(
+            model: model, isBooker: claim.isBooker, permitted: ChatReminders.shared.permission == .granted,
+            state: state, busy: queue.booked.map(\.date) + birthdays.occasions.map(\.day), now: now)
+        for item in questions { state.noteNudged(item.key, at: item.date, now: now); changed = true }
         if changed { persist(); pushSettings() }
         let center = UNUserNotificationCenter.current()
         guard claim.isBooker, state.enabled, ChatReminders.shared.permission == .granted else {

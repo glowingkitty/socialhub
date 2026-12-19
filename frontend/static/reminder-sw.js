@@ -160,7 +160,6 @@ async function onPush(event) {
   if (data && data.comment && typeof data.comment === "object") return onActivityPush("comment", data.comment);
   if (data && data.request === true) return onRequestPush();
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
-  if (data && data.profile_photo_confirmation === true) return onPhotoConfirmation(data.person);
   if (data && data.test === true) return onTestPush();
   if (data && data.security && typeof data.security === "object") return onSecurityPush(data.security);
   if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
@@ -354,15 +353,6 @@ async function onGroupJoinPush(chat) {
   });
 }
 
-async function onPhotoConfirmation(person) {
-  if (typeof person !== "string" || !/^[a-f0-9-]{36}$/i.test(person)) return;
-  const tr = await texts();
-  await self.registration.showNotification(tr("photoConfirmationTitle", "Does this photo look like them?"), {
-    body: tr("photoConfirmationBody", "Open their profile to answer privately."),
-    tag: `profile-photo-confirmation-${person}`,
-    data: { href: `/people?person=${encodeURIComponent(`acct:${person}`)}#people` },
-  });
-}
 /**
  * A security alert (docs/specs/account-security.md): a new device, a key release, a changed
  * password, passkey or recovery key. The text is short and plain (no IP or location); always

@@ -45,8 +45,6 @@ extension L10n {
         public static var openSettings: String { L10n.string("a11y.openSettings", "Open settings") }
         /// Your profile
         public static var ownProfile: String { L10n.string("a11y.ownProfile", "Your profile") }
-        /// Your profile, picture AI generated
-        public static var ownProfileAi: String { L10n.string("a11y.ownProfileAi", "Your profile, picture AI generated") }
         /// Post details
         public static var postDetails: String { L10n.string("a11y.postDetails", "Post details") }
         /// Profile details
@@ -6825,10 +6823,40 @@ extension L10n {
         public static var newMessageGroup: String { L10n.string("notifications.newMessageGroup", "New message in a group") }
         /// Open
         public static var `open`: String { L10n.string("notifications.open", "Open") }
-        /// Open their profile to answer privately.
-        public static var photoConfirmationBody: String { L10n.string("notifications.photoConfirmationBody", "Open their profile to answer privately.") }
-        /// Does this photo look like them?
-        public static var photoConfirmationTitle: String { L10n.string("notifications.photoConfirmationTitle", "Does this photo look like them?") }
+        /// Just a routine check, nothing's wrong. Does this photo look like the person you met?
+        public static var photoQuestionAnon: String { L10n.string("notifications.photoQuestionAnon", "Just a routine check, nothing's wrong. Does this photo look like the person you met?") }
+        /// Just a routine check, nothing's wrong. You met {name} at {place}. Does this photo look like them?
+        public static func photoQuestionAt(name: String, place: String) -> String { L10n.format("notifications.photoQuestionAt", "Just a routine check, nothing's wrong. You met %1$@ at %2$@. Does this photo look like them?", [L10n.Arg.string(name), L10n.Arg.string(place)]) }
+        /// This is a routine, random check. It doesn't mean anyone was reported or that anything is wrong with {name}. To keep SocialHub a place for real people, without sending anyone's photos to outside services, we ask people who've met each other in person instead.
+        public static func photoQuestionExplainer(name: String) -> String { L10n.format("notifications.photoQuestionExplainer", "This is a routine, random check. It doesn't mean anyone was reported or that anything is wrong with %1$@. To keep SocialHub a place for real people, without sending anyone's photos to outside services, we ask people who've met each other in person instead.", [L10n.Arg.string(name)]) }
+        /// This is a routine, random check. It doesn't mean anyone was reported or that anything is wrong. To keep SocialHub a place for real people, without sending anyone's photos to outside services, we ask people who've met each other in person instead.
+        public static var photoQuestionExplainerAnon: String { L10n.string("notifications.photoQuestionExplainerAnon", "This is a routine, random check. It doesn't mean anyone was reported or that anything is wrong. To keep SocialHub a place for real people, without sending anyone's photos to outside services, we ask people who've met each other in person instead.") }
+        /// We couldn’t save your answer. Try again.
+        public static var photoQuestionFailed: String { L10n.string("notifications.photoQuestionFailed", "We couldn’t save your answer. Try again.") }
+        /// Learn more
+        public static var photoQuestionLearnMore: String { L10n.string("notifications.photoQuestionLearnMore", "Learn more") }
+        /// Just a routine check, nothing's wrong. You met {name} {when}. Does this photo look like them?
+        public static func photoQuestionMet(name: String, when: String) -> String { L10n.format("notifications.photoQuestionMet", "Just a routine check, nothing's wrong. You met %1$@ %2$@. Does this photo look like them?", [L10n.Arg.string(name), L10n.Arg.string(when)]) }
+        /// Just a routine check, nothing's wrong. You met {name} at {place} {when}. Does this photo look like them?
+        public static func photoQuestionMetAt(name: String, place: String, when: String) -> String { L10n.format("notifications.photoQuestionMetAt", "Just a routine check, nothing's wrong. You met %1$@ at %2$@ %3$@. Does this photo look like them?", [L10n.Arg.string(name), L10n.Arg.string(place), L10n.Arg.string(when)]) }
+        /// Just a routine check, nothing's wrong. You met {name} in person. Does this photo look like them?
+        public static func photoQuestionNamed(name: String) -> String { L10n.format("notifications.photoQuestionNamed", "Just a routine check, nothing's wrong. You met %1$@ in person. Does this photo look like them?", [L10n.Arg.string(name)]) }
+        /// No
+        public static var photoQuestionNo: String { L10n.string("notifications.photoQuestionNo", "No") }
+        /// Answer
+        public static var photoQuestionOpen: String { L10n.string("notifications.photoQuestionOpen", "Answer") }
+        /// Profile photo of {name}
+        public static func photoQuestionPhotoAlt(name: String) -> String { L10n.format("notifications.photoQuestionPhotoAlt", "Profile photo of %1$@", [L10n.Arg.string(name)]) }
+        /// Their profile photo
+        public static var photoQuestionPhotoAltAnon: String { L10n.string("notifications.photoQuestionPhotoAltAnon", "Their profile photo") }
+        /// Thanks! Your answer stays private.
+        public static var photoQuestionThanks: String { L10n.string("notifications.photoQuestionThanks", "Thanks! Your answer stays private.") }
+        /// Quick routine check
+        public static var photoQuestionTitle: String { L10n.string("notifications.photoQuestionTitle", "Quick routine check") }
+        /// Not sure
+        public static var photoQuestionUnsure: String { L10n.string("notifications.photoQuestionUnsure", "Not sure") }
+        /// Yes, looks like them
+        public static var photoQuestionYes: String { L10n.string("notifications.photoQuestionYes", "Yes, looks like them") }
         /// “{post}”
         public static func quotedPost(post: String) -> String { L10n.format("notifications.quotedPost", "“%1$@”", [L10n.Arg.string(post)]) }
         /// Couldn't save your reaction. Open SocialHub to try again.
@@ -8900,8 +8928,6 @@ extension L10n {
         public static var a11yAnyoneCanMessage: String { L10n.string("profile.a11yAnyoneCanMessage", "Anyone you send it to can message you.") }
         /// Back to {label}
         public static func a11yBackTo(label: String) -> String { L10n.format("profile.a11yBackTo", "Back to %1$@", [L10n.Arg.string(label)]) }
-        /// , background AI generated
-        public static var a11yBackgroundAiSuffix: String { L10n.string("profile.a11yBackgroundAiSuffix", ", background AI generated") }
         /// Change background
         public static var a11yChangeBackground: String { L10n.string("profile.a11yChangeBackground", "Change background") }
         /// Change profile pictures
@@ -8972,10 +8998,6 @@ extension L10n {
         public static func a11yOpenMessenger(name: String) -> String { L10n.format("profile.a11yOpenMessenger", "Open %1$@", [L10n.Arg.string(name)]) }
         /// Opens People
         public static var a11yOpensPeople: String { L10n.string("profile.a11yOpensPeople", "Opens People") }
-        /// Your profile, picture AI generated
-        public static var a11yOwnAvatarAi: String { L10n.string("profile.a11yOwnAvatarAi", "Your profile, picture AI generated") }
-        /// , profile picture AI generated
-        public static var a11yPictureAiSuffix: String { L10n.string("profile.a11yPictureAiSuffix", ", profile picture AI generated") }
         /// Picture audience
         public static var a11yPictureAudience: String { L10n.string("profile.a11yPictureAudience", "Picture audience") }
         /// QR code for {name}’s public profile
@@ -9392,12 +9414,8 @@ extension L10n {
         public static var photoCheckUnverified: String { L10n.string("profile.photoCheckUnverified", "On-device check unverified") }
         /// Choose a recent photo that clearly looks like you.
         public static var photoChooseRecent: String { L10n.string("profile.photoChooseRecent", "Choose a recent photo that clearly looks like you.") }
-        /// We couldn’t save your answer. Try again.
-        public static var photoConfirmationFailed: String { L10n.string("profile.photoConfirmationFailed", "We couldn’t save your answer. Try again.") }
         /// Profile photo confirmation
         public static var photoConfirmationLabel: String { L10n.string("profile.photoConfirmationLabel", "Profile photo confirmation") }
-        /// Does this photo look like them?
-        public static var photoConfirmationQuestion: String { L10n.string("profile.photoConfirmationQuestion", "Does this photo look like them?") }
         /// A clear photo of you helps people you’ve met recognise you.
         public static var photoIntroPrivate: String { L10n.string("profile.photoIntroPrivate", "A clear photo of you helps people you’ve met recognise you.") }
         /// This is the picture everyone sees on your profile.
@@ -9498,8 +9516,6 @@ extension L10n {
         public static var rejectAccountRequired: String { L10n.string("profile.rejectAccountRequired", "Create an account to add profile photos.") }
         /// Create an account to add a background.
         public static var rejectAccountRequiredBackground: String { L10n.string("profile.rejectAccountRequiredBackground", "Create an account to add a background.") }
-        /// AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.
-        public static var rejectAiGenerated: String { L10n.string("profile.rejectAiGenerated", "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.") }
         /// This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.
         public static var rejectExplicit: String { L10n.string("profile.rejectExplicit", "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.") }
         /// This picture couldn’t be saved. Try again.
@@ -9562,12 +9578,6 @@ extension L10n {
         public static var savePosition: String { L10n.string("profile.savePosition", "Save position") }
         /// Saved.
         public static var saved: String { L10n.string("profile.saved", "Saved.") }
-        /// Saved. It’s labelled “AI generated” for everyone.
-        public static var savedAiForEveryone: String { L10n.string("profile.savedAiForEveryone", "Saved. It’s labelled “AI generated” for everyone.") }
-        /// Saved. It’s labelled “AI generated”.
-        public static var savedAiLabelled: String { L10n.string("profile.savedAiLabelled", "Saved. It’s labelled “AI generated”.") }
-        /// Saved. Labelled “AI generated”.
-        public static var savedAiShort: String { L10n.string("profile.savedAiShort", "Saved. Labelled “AI generated”.") }
         /// Saved. Your connections see it end-to-end encrypted.
         public static var savedNotice: String { L10n.string("profile.savedNotice", "Saved. Your connections see it end-to-end encrypted.") }
         /// Saving…

@@ -97,6 +97,7 @@ import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
 import PhotoConfirmation from "#lib/components/PhotoConfirmation";
+import { questionContext } from "#lib/photo-question-context";
 import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
@@ -766,8 +767,9 @@ export default function ProfilePage({
             confirmation={shownConfirmation}
             own={own}
             onUpdate={own && ownMediaEditable ? () => { state.mediaSheet = "picture"; } : undefined}
-            onAnswer={profileImages?.confirmPhoto ? async (check, yes) => {
-              await profileImages.confirmPhoto?.(personId, check, yes);
+            context={questionContext(personId).context}
+            onAnswer={profileImages?.confirmPhoto ? async (check, answer) => {
+              await profileImages.confirmPhoto?.(personId, check, answer);
               const value = await profileImages.confirmation?.(personId).catch(() => null);
               setPhotoConfirmation({ person: personId, value: value ?? null });
             } : undefined}

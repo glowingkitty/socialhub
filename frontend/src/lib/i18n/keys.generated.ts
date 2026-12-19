@@ -21,7 +21,6 @@ export interface MessageParams {
   "a11y.openMenu": undefined;
   "a11y.openSettings": undefined;
   "a11y.ownProfile": undefined;
-  "a11y.ownProfileAi": undefined;
   "a11y.postDetails": undefined;
   "a11y.profileDetails": undefined;
   "a11y.projectDetails": undefined;
@@ -3412,8 +3411,23 @@ export interface MessageParams {
   "notifications.newMessage": undefined;
   "notifications.newMessageGroup": undefined;
   "notifications.open": undefined;
-  "notifications.photoConfirmationBody": undefined;
-  "notifications.photoConfirmationTitle": undefined;
+  "notifications.photoQuestionAnon": undefined;
+  "notifications.photoQuestionAt": { "name": string | number; "place": string | number };
+  "notifications.photoQuestionExplainer": { "name": string | number };
+  "notifications.photoQuestionExplainerAnon": undefined;
+  "notifications.photoQuestionFailed": undefined;
+  "notifications.photoQuestionLearnMore": undefined;
+  "notifications.photoQuestionMet": { "name": string | number; "when": string | number };
+  "notifications.photoQuestionMetAt": { "name": string | number; "place": string | number; "when": string | number };
+  "notifications.photoQuestionNamed": { "name": string | number };
+  "notifications.photoQuestionNo": undefined;
+  "notifications.photoQuestionOpen": undefined;
+  "notifications.photoQuestionPhotoAlt": { "name": string | number };
+  "notifications.photoQuestionPhotoAltAnon": undefined;
+  "notifications.photoQuestionThanks": undefined;
+  "notifications.photoQuestionTitle": undefined;
+  "notifications.photoQuestionUnsure": undefined;
+  "notifications.photoQuestionYes": undefined;
   "notifications.quotedPost": { "post": string | number };
   "notifications.reactionNotSaved": undefined;
   "notifications.reactionWillRetry": undefined;
@@ -4439,7 +4453,6 @@ export interface MessageParams {
   "profile.a11yAddMessenger": undefined;
   "profile.a11yAnyoneCanMessage": undefined;
   "profile.a11yBackTo": { "label": string | number };
-  "profile.a11yBackgroundAiSuffix": undefined;
   "profile.a11yChangeBackground": undefined;
   "profile.a11yChangePictures": undefined;
   "profile.a11yChoosePrivateBackground": undefined;
@@ -4475,8 +4488,6 @@ export interface MessageParams {
   "profile.a11yOpenHomeAddress": { "name": string | number };
   "profile.a11yOpenMessenger": { "name": string | number };
   "profile.a11yOpensPeople": undefined;
-  "profile.a11yOwnAvatarAi": undefined;
-  "profile.a11yPictureAiSuffix": undefined;
   "profile.a11yPictureAudience": undefined;
   "profile.a11yQrFor": { "name": string | number };
   "profile.a11yRemoveMessenger": { "field": string | number; "value": string | number };
@@ -4685,9 +4696,7 @@ export interface MessageParams {
   "profile.photoCheckAttested": undefined;
   "profile.photoCheckUnverified": undefined;
   "profile.photoChooseRecent": undefined;
-  "profile.photoConfirmationFailed": undefined;
   "profile.photoConfirmationLabel": undefined;
-  "profile.photoConfirmationQuestion": undefined;
   "profile.photoIntroPrivate": undefined;
   "profile.photoIntroPublic": undefined;
   "profile.photoNotConfirmed": undefined;
@@ -4738,7 +4747,6 @@ export interface MessageParams {
   "profile.qrUnavailable": undefined;
   "profile.rejectAccountRequired": undefined;
   "profile.rejectAccountRequiredBackground": undefined;
-  "profile.rejectAiGenerated": undefined;
   "profile.rejectExplicit": undefined;
   "profile.rejectFailed": undefined;
   "profile.rejectGuidelines": undefined;
@@ -4770,9 +4778,6 @@ export interface MessageParams {
   "profile.savePictureFailed": undefined;
   "profile.savePosition": undefined;
   "profile.saved": undefined;
-  "profile.savedAiForEveryone": undefined;
-  "profile.savedAiLabelled": undefined;
-  "profile.savedAiShort": undefined;
   "profile.savedNotice": undefined;
   "profile.saving": undefined;
   "profile.scanToConnect": undefined;
@@ -5076,7 +5081,6 @@ export interface MessageParams {
   "server.pushNewComment": undefined;
   "server.pushNewGroupMessage": undefined;
   "server.pushNewMessage": undefined;
-  "server.pushPhotoConfirmation": undefined;
   "server.pushTest": undefined;
   "server.reportAllowed": undefined;
   "server.reportRemoved": undefined;

@@ -137,6 +137,7 @@ final class AlertPushes: NSObject {
             ], intentIdentifiers: [], options: []),
             CatchUp.category,
             BirthdayScheduler.notificationCategory,
+            PhotoQuestions.category,
         ])
     }
 
@@ -365,7 +366,8 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let info = notification.request.content.userInfo
         let kind = info["kind"] as? String
         // The test push always shows, so "Send test notification" can be checked in the app.
-        if kind == "test" || kind == "profile_photo_confirmation" || kind == MessageNotificationActions.deliveryNotice {
+        if kind == "test" || kind == "profile_photo_confirmation" || kind == MessageNotificationActions.deliveryNotice
+            || notification.request.content.categoryIdentifier == PhotoQuestions.categoryId {
             completionHandler([.banner, .list, .sound])
             return
         }
@@ -401,9 +403,18 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let event = info[EventReminders.eventKey] as? String
         // Catch-up nudges (docs/specs/catch-up-nudges.md): the tap is "Message", plus two buttons.
         let nudge = info["catchup"] != nil ? (key: info["key"] as? String, chat: info["chat"] as? String, contact: info["contact"] as? String) : nil
+        // Routine photo questions: the tap opens the sheet; Yes / No / Not sure answer at once.
+        let question = (info[PhotoQuestions.personKey] as? String).flatMap { person in
+            (info[PhotoQuestions.checkKey] as? String).map { (person: person, check: $0) }
+        }
         // Birthday reminders (docs/specs/birthdays.md): the tap is "Message".
         let birthday = info["birthday"] != nil ? (person: info["person"] as? String, contact: info["contact"] as? String) : nil
         NotificationResponseCompletion.run({
+            if let question {
+                PhotoQuestionScheduler.shared.handle(action: action, person: question.person, check: question.check,
+                                                     model: AlertPushes.shared.model)
+                return
+            }
             if let birthday {
                 if action != UNNotificationDismissActionIdentifier {
                     BirthdayScheduler.shared.open(person: birthday.person, contact: birthday.contact, model: AlertPushes.shared.model)
@@ -506,6 +517,10 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        if userInfo["kind"] as? String == "photo_questions" {
+            await MainActor.run { PhotoQuestionScheduler.shared.wake() }
+            return .newData
+        }
         guard userInfo["kind"] as? String == "scheduled_messages" else { return .noData }
         do { return try await AlertPushes.shared.resumeSchedules() > 0 ? .newData : .noData }
         catch { return .failed }
@@ -550,6 +565,10 @@ final class SocialHubAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        if userInfo["kind"] as? String == "photo_questions" {
+            Task { @MainActor in PhotoQuestionScheduler.shared.wake() }
+            return
+        }
         guard userInfo["kind"] as? String == "scheduled_messages" else { return }
         Task { _ = try? await AlertPushes.shared.resumeSchedules() }
     }

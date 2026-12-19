@@ -6,21 +6,18 @@ struct PhotoConfirmationView: View {
     @Environment(\.theme) private var theme
     let confirmation: ProfilePhotoConfirmation
     let own: Bool
-    var onAnswer: ((String, Bool) async throws -> Void)?
+    /// Where and when you met them, from this device's own data.
+    var context = PhotoQuestions.Context(name: "")
+    var onAnswer: ((String, PhotoQuestions.Answer) async throws -> Void)?
     var onUpdate: (() -> Void)?
-    @State private var sending = false
+    var learnMore: (() -> Void)?
     @State private var answered = false
-    @State private var failed = false
 
     var body: some View {
         VStack(spacing: 6) {
             if !own, let prompt = confirmation.prompt, let onAnswer, !answered {
-                Text(L10n.Profile.photoConfirmationQuestion)
-                HStack(spacing: 8) {
-                    choice(L10n.Common.yes, check: prompt, yes: true, onAnswer: onAnswer)
-                    choice(L10n.Common.no, check: prompt, yes: false, onAnswer: onAnswer)
-                }
-                if failed { Text(L10n.Profile.photoConfirmationFailed) }
+                PhotoQuestionView(context: context, onAnswer: { try await onAnswer(prompt, $0) },
+                                  onDone: { _ in answered = true }, learnMore: learnMore)
             }
             if confirmation.state == .notConfirmed {
                 Text(L10n.Profile.photoNotConfirmed)
@@ -45,24 +42,6 @@ struct PhotoConfirmationView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile-photo-confirmation")
     }
-
-    private func choice(_ label: String, check: String, yes: Bool,
-                        onAnswer: @escaping (String, Bool) async throws -> Void) -> some View {
-        ProfileButton(title: label, kind: .outline, identifier: yes ? "profile-photo-yes" : "profile-photo-no") {
-            sending = true
-            failed = false
-            Task {
-                defer { sending = false }
-                do {
-                    try await onAnswer(check, yes)
-                    answered = true
-                } catch {
-                    failed = true
-                }
-            }
-        }
-        .disabled(sending)
-    }
 }
 
 enum PhotoConfirmationPreview {
@@ -75,6 +54,24 @@ enum PhotoConfirmationPreview {
 
     @ViewBuilder
     static func view(_ variant: String) -> some View {
+        if variant == "sheet" {
+            let week = Date().addingTimeInterval(-8 * 86_400)
+            VStack {
+                PhotoQuestionView(context: PhotoQuestions.Context(name: "Alex", place: "Café Linde", metAt: week), // i18n-ignore: preview person
+                                  photo: "", personId: "acct:preview", onAnswer: { _ in }, learnMore: {})
+                    .padding(.horizontal, 18)
+                Spacer()
+            }
+            .padding(.top, 30)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+        } else {
+            confirmation(variant)
+        }
+    }
+
+    @ViewBuilder
+    private static func confirmation(_ variant: String) -> some View {
         let own = variant != "question"
         let attested = variant == "owner-attested"
         let state = own ? (attested ? "verified" : "not_confirmed") : "pending"

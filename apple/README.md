@@ -188,6 +188,12 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Routine photo questions (19 Dec 2026): `PhotoQuestionsTests` (quiet hours 21:00–08:00, the shared
+  catch-up cap, daytime slot, words, offered list, notification actions) and the `sheet` and
+  three-answer cases in `PhotoConfirmationUITests` (screenshot `photo-question-sheet`, web
+  `/dev/preview/PhotoQuestionSheet`). Parity: Apple books a local notification with the photo
+  attached and Yes / No / Not sure actions; the web shows the same question as a card in Chats
+  (allowed difference 3, local notifications).
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
   (`poll` retries a chat whose read failed), `OfflineCacheTests` (an unreadable cached page throws, never
@@ -3715,7 +3721,27 @@ code; Vision is the OS's own face framework, list item "System frameworks" is no
 list, so this is recorded here as an existing, accepted platform difference from 28 Nov 2026);
 toast vs native notice wording "this device" (platform convention). Defects: none known; the
 native screenshot `verify-card-replaced` is compared when the UI test first runs on the Mac.
-## AI labels on profile media (5 Dec 2026)
+## No outside checks and no AI labels on profile media (19 Dec 2026)
+
+Owner decision: no profile picture, public or private, background or group photo goes to any
+outside service, so none is refused as AI-generated or carries the AI label. Kit:
+`ProfileImageRejection.aiGenerated` is gone (an old server's `image_ai_generated` reads as
+`.failed`), `ProfileImagePickerState.showsAiLabel`, `BackgroundPickerState.ai` and
+`ProfileBackgroundStatus.shownAi` are always false and the saved status is plain "Saved.". App: the
+AI icons in `ProfileHeaderView` (`profile-portrait-ai`, `profile-header-ai`), `ProfileCard`
+(`profile-card-portrait-ai`, `profile-card-background-ai`), `TopBar`, the pickers and
+`ProfileMediaSheet` are removed, and the preview variants `aiGenerated`, `privateDoneAi`,
+`publicDoneAi` (pictures and backgrounds) and `privateAi` with them (`publicDone` replaces the step
+variant `publicDoneAi`). Post composer: `PostComposerModel.syncAiChecks` now calls
+`PostUploadQueue.draftAudienceChanged`, which never starts a check; the check runs only from
+`ready(publicDraft: true)` when Post is pressed with Everyone (web PostComposer.tsx effect).
+Tests (written, not run here): `ProfileImagesTests.testProfilePicturesAreNeverRefusedOrLabelledAsAi`,
+`PostComposerTests.testDraftingNeverChecksOnlyPostingWithEveryoneDoes`, updated
+`ProfileImagesUITests`/`ProfileBackgroundsUITests`. Parity: web removed the same labels, variants
+and the draft-time check (`profile-image-picker.spec.ts`, `post-uploads-ai.spec.ts`); allowed
+differences: none. The section below is history.
+
+## AI labels on profile media (5 Dec 2026, superseded on 19 Dec 2026)
 
 Owner rule: the private profile picture is always a real photo (the server refuses an AI-generated
 one, `422: image_ai_generated`); the public picture and both backgrounds may be AI generated and
