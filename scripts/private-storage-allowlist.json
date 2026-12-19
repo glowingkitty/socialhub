@@ -650,9 +650,9 @@
   },
   "crates/socialhub-client-core/src/native.rs": {
    "class": "sealed",
-   "reason": "CLI/TUI device journal (core-sealed, 0600) and media chunk cache (ciphertext, 0600).",
+   "reason": "CLI/TUI device journal (core-sealed, 0600), media chunk cache (ciphertext, 0600), and zeroing the journal before deleting it on logout.",
    "kinds": {
-    "fileWrite": 2
+    "fileWrite": 3
    }
   },
   "frontend/src/App.tsx": {

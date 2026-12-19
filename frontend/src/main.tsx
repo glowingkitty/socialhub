@@ -12,7 +12,8 @@ import "#lib/test-motion.css";
 import { exposePrivatePrefsForTests, loadPrivatePrefs } from "#lib/secure-store";
 import { initI18n } from "#lib/i18n";
 
-if (import.meta.env.VITE_SOCIALHUB_TEST) exposePrivatePrefsForTests();
+// Test builds and the dev server (apple-reference captures, fixtures) read sealed values through these hooks.
+if (import.meta.env.VITE_SOCIALHUB_TEST || import.meta.env.DEV) exposePrivatePrefsForTests();
 
 if (/^\/design\/?$/.test(location.pathname)) {
   void import("./design-entry");

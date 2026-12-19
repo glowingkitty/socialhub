@@ -122,7 +122,8 @@ run_suite() {
         scripts/build-signal-import.sh
         pn exec vite build
       else
-        pn build
+        # The long-chat fixture seeds the sealed demo state through the test hooks (__shStored).
+        VITE_SOCIALHUB_TEST=1 pn build
       fi
       local result=0
       SH_CHAT_BENCH_BUILD=1 pn exec playwright test "$spec" \
