@@ -36,7 +36,7 @@ test('event check-in: banner, sheet, who is here (met first), I left', async ({ 
   await expect(here).toContainText(/You're checked in until (21:00|9:00\sPM)/);
   await expect(banner).toBeHidden();
   // People you've met first, never a place: only "at the event".
-  const ids = await here.locator('[data-person-id]').evaluateAll((nodes) => nodes.map((n) => [n.getAttribute('data-person-id'), n.hasAttribute('data-met')]));
+  const ids = await here.locator('[data-here-id]').evaluateAll((nodes) => nodes.map((n) => [n.getAttribute('data-here-id'), n.hasAttribute('data-met')]));
   expect(ids.slice(0, 2).every(([, met]) => met)).toBe(true);
   expect(ids.slice(2).every(([, met]) => !met)).toBe(true);
   await expect(here.locator('.here-now-caption').first()).toHaveText('at the event');
@@ -60,7 +60,7 @@ test('space check-in: near a saved space, ask once with Nobody preselected, save
   await expect(banner).toContainText("You're near The Open Studio – did you arrive?");
   // A connection checked in at a space this account saved shows; one at an unsaved space never does.
   const studio = page.locator('[data-component="HereNow"][data-kind="space"]', { hasText: 'At The Open Studio now' });
-  await expect(studio.locator('[data-person-id="lena"]')).toBeVisible();
+  await expect(studio.locator('[data-here-id="lena"]')).toBeVisible();
   await expect(page.getByText('At Neighbourhood Garden now')).toHaveCount(0);
 
   await banner.getByRole('button', { name: 'Check in' }).click();

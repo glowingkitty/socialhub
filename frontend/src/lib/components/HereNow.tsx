@@ -39,7 +39,7 @@ export default function HereNow({ kind, place, until, people, count, busy, onLea
       </div> : null}
       {people.length ? <div className="here-now-grid">
         {people.map((person) => (
-          <div key={person.id} className="here-now-person" data-person-id={person.id} data-met={person.met ? "" : undefined}>
+          <div key={person.id} className="here-now-person" data-here-id={person.id} data-met={person.met ? "" : undefined}>
             <ProfileCard person={person} firstNameOnly compact onOpen={() => onOpen(person.id)} />
             <p className="here-now-caption">
               {person.met ? <AudienceIcon kind="met" size={13} /> : null}{caption}
