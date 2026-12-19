@@ -26,8 +26,4 @@ export default async (page, { checkpoint }) => {
   await composer.getByRole("button", { name: /xHain Hack/ }).click();
   await pause(1200);
   await checkpoint("composer-space-chosen");
-  await composer.getByRole("button", { name: "Change", exact: true }).click();
-  await composer.getByRole("button", { name: "Add a new space" }).click();
-  await pause(1500);
-  await checkpoint("composer-new-space");
 };
