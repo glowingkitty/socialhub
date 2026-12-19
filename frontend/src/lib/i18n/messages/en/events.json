@@ -320,5 +320,6 @@
   "spaceRequiredHint": "Every event happens at a space. Pick one, or add the space with its real address.",
   "spaceNeedsMapPoint": "Find the address on the map first: a space needs a real address.",
   "errorSpaceRequired": "Pick the space where the event happens, or add a new space with its address.",
-  "atSpace": "At this space"
+  "atSpace": "At this space",
+  "spaceInApp": "You choose the space in SocialHub next."
 }

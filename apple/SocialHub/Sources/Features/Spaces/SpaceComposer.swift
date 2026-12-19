@@ -6,6 +6,9 @@ struct SpaceComposer: View {
     @Environment(AppModel.self) private var model
     let space: SpaceItem?
     let close: () -> Void
+    /// Creating a space for an event: its address must be confirmed on the map (a real place).
+    var requirePoint = false
+    var onCreated: ((SpaceItem) -> Void)? = nil
     @State private var title: String
     @State private var address: String
     @State private var city: String
@@ -21,9 +24,11 @@ struct SpaceComposer: View {
     @State private var saving = false
     @State private var error = ""
 
-    init(space: SpaceItem?, close: @escaping () -> Void) {
+    init(space: SpaceItem?, close: @escaping () -> Void, requirePoint: Bool = false, onCreated: ((SpaceItem) -> Void)? = nil) {
         self.space = space
         self.close = close
+        self.requirePoint = requirePoint
+        self.onCreated = onCreated
         _title = State(initialValue: space?.title ?? "")
         _address = State(initialValue: space?.address ?? "")
         _city = State(initialValue: space?.city ?? "")
@@ -37,7 +42,7 @@ struct SpaceComposer: View {
     }
 
     private var heading: String { space == nil ? L10n.Shell.addSpace : L10n.Spaces.editSpace }
-    private var canSave: Bool { !trimmed(title).isEmpty && !trimmed(address).isEmpty && !saving }
+    private var canSave: Bool { !trimmed(title).isEmpty && !trimmed(address).isEmpty && !saving && (!requirePoint || point != nil) }
 
     var body: some View {
         ItemComposerCard(label: heading, identifier: "space-composer", close: { if !saving { close() } },
@@ -58,6 +63,7 @@ struct SpaceComposer: View {
                 ItemLegend(text: L10n.Shell.interestsOptional)
                 InterestPickerView(value: $interests, gathering: true)
             }
+            if requirePoint && point == nil { ItemHint(text: L10n.Events.spaceNeedsMapPoint) }
             if !error.isEmpty { ItemError(text: error) }
             ItemButton(title: saving ? L10n.Events.saving : space == nil ? heading : L10n.Events.saveChanges,
                        kind: .primary, identifier: "space-submit", fill: true, action: save)
@@ -133,7 +139,8 @@ struct SpaceComposer: View {
         Task {
             defer { saving = false }
             do {
-                try await model.writeSpace(draft, editing: space?.id)
+                let saved = try await model.writeSpace(draft, editing: space?.id)
+                if space == nil { onCreated?(saved) }
                 model.notify(space == nil ? L10n.Shell.spaceAdded : L10n.Spaces.spaceUpdated)
                 close()
             } catch {

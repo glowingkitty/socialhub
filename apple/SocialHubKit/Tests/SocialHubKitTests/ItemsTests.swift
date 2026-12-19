@@ -99,7 +99,7 @@ final class ItemsTests: XCTestCase {
 
     func testValidationMatchesTheComposer() {
         let ok = EventBody(title: "Picnic", text: "", startsAt: "2030-12-05T14:00:00+01:00", endsAt: "2030-12-05T17:00:00+01:00",
-                           timezone: "Europe/Berlin", place: EventPlace(address: "Tempelhofer Feld"))
+                           timezone: "Europe/Berlin", place: EventPlace(address: "Tempelhofer Feld", spaceId: "space-1"))
         XCTAssertNoThrow(try ItemValidation.check(ok, audience: .everyone, invitees: []))
         var noPlace = ok; noPlace.place = nil
         XCTAssertThrowsError(try ItemValidation.check(noPlace, audience: .everyone, invitees: [])) { XCTAssertEqual("\($0)", "address_required") }
@@ -229,7 +229,7 @@ final class ItemsTests: XCTestCase {
         XCTAssertNil(plain.approval)
 
         var body = EventBody(title: "Party", text: "", startsAt: "2030-12-05T20:00:00+01:00", endsAt: "2030-12-06T02:00:00+01:00",
-                             timezone: "Europe/Berlin", place: EventPlace(address: "Kastanienallee 12", visibility: .attendees),
+                             timezone: "Europe/Berlin", place: EventPlace(address: "Kastanienallee 12", visibility: .attendees, spaceId: "space-1"),
                              signup: EventSignup(approval: true, questions: [SignupQuestion(id: "q1", text: " ", required: true)]))
         XCTAssertThrowsError(try ItemValidation.check(body, audience: .everyone, invitees: [])) {
             XCTAssertEqual(($0 as? ItemValidationError)?.code, "question_required")
@@ -260,7 +260,7 @@ final class ItemsTests: XCTestCase {
         state.events = []
         state.projects = []
         let body = EventBody(title: " Picnic ", text: "Food", startsAt: "2030-12-05T14:00:00+01:00", endsAt: "2030-12-05T17:00:00+01:00",
-                             timezone: "Europe/Berlin", place: EventPlace(address: "Tempelhofer Feld", latE6: 52_473_000, lonE6: 13_401_000))
+                             timezone: "Europe/Berlin", place: EventPlace(address: "Tempelhofer Feld", latE6: 52_473_000, lonE6: 13_401_000, spaceId: "space-1"))
         let id = try ItemFixtures.saveEvent(body, audience: .met, invitees: [], cover: "image", keepCover: false, id: nil, meId: "me", in: &state, timeZone: berlin)
         XCTAssertEqual(state.events.first?.title, "Picnic")
         XCTAssertEqual(state.events.first?.own, true)
@@ -365,7 +365,7 @@ final class ItemsLiveTests: XCTestCase {
         let bridge = FakeBridge()
         let live = try await signedIn(bridge)
         let body = EventBody(title: "Surprise", text: "", startsAt: "2030-12-05T14:00:00+01:00", endsAt: "2030-12-05T17:00:00+01:00",
-                             timezone: "Europe/Berlin", place: EventPlace(address: "Somewhere 1"))
+                             timezone: "Europe/Berlin", place: EventPlace(address: "Somewhere 1", spaceId: "space-1"))
         let outcome = try await live.saveEvent(body, audience: .invited, invitees: ["acct:p2"], media: [.keep(0)], id: nil)
         XCTAssertEqual(outcome, ItemSaveOutcome(id: "ev1", status: "published", reason: nil))
         let args = try XCTUnwrap(bridge.args(of: "item_create"))

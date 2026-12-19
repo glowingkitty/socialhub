@@ -8,6 +8,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Events at a space (new): Add event > pick a space (search or nearby) or add a new one with its address. The event page shows the space card; tap it. Imported events: Open website.
 - Events (new): Join on a card or event page, confirm the calendar entry, allow notifications. It tops "My upcoming events"; reminders come in the morning and an hour before. Leave removes them.
 - Interested (new): the star beside Join. It offers the calendar as free time, and switching to Going updates that entry. Settings > About me: who sees your events. "Options" is gone; "Request removal" is a link.
 - Spaces: saved ones come first and have a bookmark pin on the map.
@@ -32,5 +33,4 @@ New group: Next, Skip and Create stay at the bottom of the sheet, above the tab 
 - Last active (fixed): today / this week (since Monday) / over a week ago under a met person's name. Chats list: no meeting place.
 - Widgets (new): Recent chats (tap, call, write), posts from people you've met, your next events; Home and Lock Screen, Mac desktop. Message text off by default (Settings > Privacy).
 - Share into SocialHub (new): Share > SocialHub in Safari, Photos or Files. Send a link, photo, video, PDF or text to a chat, start a post, or make an event from a Luma, Meetup, RA or Eventbrite link (check the details).
-- Voice messages: long stretches where nobody speaks (even with background noise) are cut before sending, with no extra step. Record with a long pause and tap Send to see “Removing pauses…” briefly in the composer. Transcripts say "Transcribed on device:".
 <!-- what-to-test:end -->

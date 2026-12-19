@@ -69,29 +69,9 @@ struct ShareComposer: View {
             DatePicker(L10n.Events.endDate, selection: $end).accessibilityIdentifier("share-event-end")
             optionRow(L10n.Events.online, selected: online) { online.toggle() }
             if !online {
-                field(L10n.Events.address, text: $address).accessibilityIdentifier("share-event-address")
-                    .onChange(of: address) { _, value in
-                        if point?.address != value { point = nil }
-                    }
-                Button {
-                    search = address.trimmingCharacters(in: .whitespacesAndNewlines)
-                } label: {
-                    Label(L10n.Places.postSearch, systemImage: "magnifyingglass")
-                }
-                .buttonStyle(ShareSheetPress())
-                .disabled(address.trimmingCharacters(in: .whitespacesAndNewlines).count < 3)
-                .accessibilityIdentifier("share-event-search")
-                ForEach(Array(matches.enumerated()), id: \.offset) { _, match in
-                    let name = match.name ?? match.placemark.title ?? ""
-                    optionRow(name, selected: point?.label == name) {
-                        let coordinate = match.placemark.coordinate
-                        let selected = match.placemark.title ?? name
-                        point = EventPlace(address: selected, label: name, latE6: Int((coordinate.latitude * 1_000_000).rounded()),
-                                           lonE6: Int((coordinate.longitude * 1_000_000).rounded()))
-                        address = selected
-                        matches = []
-                    }
-                }
+                // An event happens at a space: the app's composer opens with this prefilled and you choose it there.
+                Text(L10n.Events.spaceInApp).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("share-event-space-hint")
             }
             if let lookup { Text(lookup).font(.lexend(12.8)).foregroundStyle(theme.muted) }
             ForEach(ItemCopy.projectAudiences, id: \.audience) { option in
@@ -141,6 +121,7 @@ struct ShareComposer: View {
 
     private func submitEvent() {
         guard let link = share.url else { return }
+        if !online { finish(.event); return }
         let zone = TimeZone.current
         let cleanAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
         var place = online ? nil : point ?? EventPlace(address: cleanAddress)

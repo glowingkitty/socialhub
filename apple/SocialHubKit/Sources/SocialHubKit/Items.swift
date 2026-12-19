@@ -181,6 +181,7 @@ public enum ItemCopy {
 
     static var errors: [(String, String)] { [
         ("address_required", L10n.Events.errorAddressRequired),
+        ("space_required", L10n.Events.errorSpaceRequired),
         ("online_link_required", L10n.Events.errorOnlineLinkRequired),
         ("invalid_event_place", L10n.Events.errorInvalidPlace),
         ("invalid_event_time", L10n.Events.errorInvalidTime),
@@ -306,6 +307,8 @@ public enum ItemValidation {
         if let place = body.place, place.address.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
             throw ItemValidationError("address_required")
         }
+        // An in-person event happens at an existing space (the server checks it exists).
+        if let place = body.place, (place.spaceId ?? "").isEmpty { throw ItemValidationError("space_required") }
         if let online = body.online, !ItemLinks.validHttps(online.url) { throw ItemValidationError("online_link_required") }
         if let external = body.external, !ItemLinks.validHttps(external.url) { throw ItemValidationError("invalid_external_link") }
         if audience == .invited && invitees.isEmpty { throw ItemValidationError("invites_required") }

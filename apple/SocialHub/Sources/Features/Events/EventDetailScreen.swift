@@ -288,7 +288,16 @@ struct EventDetailScreen: View {
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (event.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
-            if let source = event.listingSource { CommunityListingSource(source: source) }
+            if let source = event.listingSource { CommunityListingSource(source: source, website: event.externalUrl) }
+            // The space it happens at: the same card as in the Spaces tab; it opens the space page.
+            if event.addressHidden != true, !event.spaceId.isEmpty, let space = model.space(event.spaceId) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.Events.atSpace).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    GatheringCard(card: model.gatheringCard(space))
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("event-space-card")
+            }
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [event.host, event.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in

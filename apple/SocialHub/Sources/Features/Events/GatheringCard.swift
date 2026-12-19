@@ -37,7 +37,7 @@ extension AppModel {
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image.isEmpty ? photo?.url(api: publicAPI)?.absoluteString ?? "" : event.image, line1: event.date, line2: event.time,
                                   status: event.going ? L10n.Events.statusGoing : event.interested ? L10n.Events.statusInterested : nil,
                                   faces: familiar.prefix(3).compactMap { person($0) },
-                                  label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : L10n.Places.communityListing,
+                                  label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : event.listingSource?.name ?? "", // i18n-ignore: the source name
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
                                   ai: event.ai == true,

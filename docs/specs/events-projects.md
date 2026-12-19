@@ -160,6 +160,29 @@ Owner request (16 Dec 2026). **Join** / **Leave** is a button on the event page 
 - `KnownNames.current()` / `knownNames()`: names of saved spaces and joined events, on the
   device only, for on-device summaries.
 
+## Spaces: every event happens at one
+
+An in-person event names an existing, visible space (`place.space_id`); free-text-only places are
+refused with `space_required`. The shared core refuses a place without a space id before sending, and
+the server checks that the space exists and is not taken down: for public events from the payload
+(the id, or a unique match of the place by OSM identity or name and address within 75 m, as for
+imported listings), for events whose address is kept for sign-ups from the hidden place. Online events
+need no space. Private events (met, close friends, invited) keep their place inside the ciphertext, so
+only the clients enforce the rule there.
+
+- Creation (web `EventSpacePicker`, Apple `spacePicker`): search the spaces by name, address or city
+  (or see the ones nearby, saved first), or "Add a new space" on the spot. A new space needs an
+  address confirmed on the map and goes through the unchanged space creation, with the same
+  moderation and verification. The event only stores the space id, address, label and point.
+- Event page: the same space card as in the Spaces tab (photo, name, address, type) below the
+  description; it opens the space page with its info and its other events. Events without their own
+  picture show the space photo. Events whose address is for sign-ups only show no card.
+- A community listing's old "Community listing" label became an "Open website" action
+  (the event's own page, else the listing's source); the data credit stays below it.
+- Existing events: migration 0128 matches them to spaces once more (`refresh_event_spaces()`); the
+  view `events_without_space` lists the public events and catalog events that still have none, for review.
+- The share extension on Apple hands in-person events to the app's composer (the space is chosen there).
+
 ## Address and sign-ups
 
 Owner decision (7 Dec 2026, misuse fix 6, `docs/reports/misuse-threat-assessment.md` 3.5 and

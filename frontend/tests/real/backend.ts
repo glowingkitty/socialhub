@@ -376,3 +376,18 @@ export async function acceptRequest(page: Page, name: string, timeout = 30_000) 
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name, { timeout });
   await page.getByRole('button', { name: 'Back to people' }).click();
 }
+
+/**
+ * Event creation names a space: add a new one on the spot with a real address (found on the
+ * map; the first result), which the event then uses.
+ */
+export async function addEventSpace(page: Page, composer: ReturnType<Page['locator']>, name: string, query: string) {
+  await composer.getByRole('button', { name: 'Add a new space' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add space' }).or(page.locator('.space-composer'));
+  await sheet.getByLabel('Space name').fill(name);
+  await sheet.getByLabel('Location', { exact: true }).fill(query);
+  await sheet.getByRole('button', { name: 'Find on the map' }).click();
+  await sheet.locator('.space-place-results button').first().click();
+  await sheet.getByRole('button', { name: 'Add space', exact: true }).click();
+  await expect(composer.getByRole('group', { name: 'Chosen space' })).toContainText(name);
+}

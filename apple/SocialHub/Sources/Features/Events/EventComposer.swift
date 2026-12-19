@@ -255,37 +255,64 @@ struct EventComposer: View {
                 nudge
                 ItemTextField(label: L10n.Events.onlineLink, identifier: "event-online-url", text: $onlineUrl, limit: 2000, url: true)
             } else {
-                HStack(alignment: .bottom, spacing: 10) {
-                    ItemTextField(label: L10n.Events.address, identifier: "event-address", text: $address, limit: 300)
-                        .onSubmit(find)
-                    ItemButton(title: searching ? L10n.Events.searching : L10n.Events.findOnMap, kind: .outline, identifier: "event-find") { find() }
-                        .disabled(searching || address.trimmingCharacters(in: .whitespaces).count < 3)
-                        .opacity(address.trimmingCharacters(in: .whitespaces).count < 3 ? 0.5 : 1)
-                }
-                .onChange(of: address) { _, _ in if !settingAddress { point = nil; found = nil } }
-                ItemHint(text: point != nil ? ItemCopy.onMap : ItemCopy.addressHint, identifier: "event-address-hint")
-                if let found {
-                    if found.isEmpty {
-                        ItemHint(text: ItemCopy.nothingFound)
-                    } else {
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(Array(found.prefix(5).enumerated()), id: \.offset) { entry in
-                                let place = entry.element
-                                let label = [place.name, place.address ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
-                                Button { choose(place, label: label) } label: {
-                                    Text(label).font(.lexend(14.4)).foregroundStyle(theme.ink)
-                                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                                        .padding(.horizontal, 10)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(theme.surfaceSoft))
-                                }
-                                .buttonStyle(.pressableFlat)
-                                .accessibilityIdentifier("event-place-\(entry.offset)")
-                            }
-                        }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityLabel(L10n.Events.placesFound)
+                spacePicker
+            }
+        }
+        .sheet(isPresented: $addingSpace) {
+            SpaceComposer(space: nil, close: { addingSpace = false }, requirePoint: true) { created in choose(created) }
+        }
+    }
+
+    @State private var spaceQuery = ""
+    @State private var addingSpace = false
+
+    /// The space an in-person event happens at: search or nearby, or a new space with a real address.
+    @ViewBuilder private var spacePicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let id = point?.spaceId, !id.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "mappin.circle.fill").foregroundStyle(theme.ink).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(point?.label ?? address).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
+                        Text(address).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    }
+                    Spacer(minLength: 8)
+                    ItemButton(title: L10n.Events.spaceChange, kind: .outline, identifier: "event-space-change") {
+                        point = nil
+                        address = ""
                     }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(L10n.Events.spaceChosen)
+                .accessibilityIdentifier("event-space-chosen")
+            } else {
+                ItemTextField(label: L10n.Events.space, identifier: "event-space-search", text: $spaceQuery, limit: 120)
+                ItemHint(text: spaceQuery.trimmingCharacters(in: .whitespaces).isEmpty ? L10n.Events.spacesNearby : L10n.Events.spacesFound)
+                let choices = EventSpace.choices(model.catalogSpaces, query: spaceQuery, from: model.hereCenter)
+                if choices.isEmpty {
+                    ItemHint(text: ItemCopy.nothingFound)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(choices) { space in
+                            Button { choose(space) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(space.title).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                                    Text([space.address, space.city ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+                                        .font(.lexend(13)).foregroundStyle(theme.muted)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.horizontal, 10)
+                                .background(RoundedRectangle(cornerRadius: 10).fill(theme.surfaceSoft))
+                            }
+                            .buttonStyle(.pressableFlat)
+                            .accessibilityIdentifier("event-space-\(space.id)")
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(L10n.Events.spacesNearby)
+                }
+                ItemButton(title: L10n.Events.spaceAdd, kind: .outline, identifier: "event-space-add") { addingSpace = true }
+                ItemHint(text: L10n.Events.spaceRequiredHint)
             }
         }
     }
@@ -501,31 +528,11 @@ struct EventComposer: View {
         lookupStatus = L10n.ShareIn.lookupDone
     }
 
-    private func find() {
-        let query = address.trimmingCharacters(in: .whitespaces)
-        guard query.count >= 3, !searching else { return }
-        searching = true
-        Task {
-            defer { searching = false }
-            let spaces = model.catalogSpaces.lazy.filter {
-                $0.live == true && !$0.address.isEmpty && $0.title.localizedCaseInsensitiveContains(query)
-            }.prefix(5).map {
-                MeetingPlace(name: $0.title, address: $0.address, latitude: $0.latitude, longitude: $0.longitude,
-                             source: "search", spaceId: $0.id)
-            }
-            let results = spaces.count == 5 ? [] : (try? await PlaceLookup.search(query, near: model.hereCenter)) ?? []
-            if query == address.trimmingCharacters(in: .whitespaces) { found = Array(spaces) + results }
-        }
-    }
-
-    private func choose(_ place: MeetingPlace, label: String) {
+    private func choose(_ space: SpaceItem) {
         settingAddress = true
-        if let street = place.address, !street.isEmpty, place.name != street { address = "\(place.name), \(street)" } else { address = label } // i18n-ignore: no words (ids, values or translated parts)
-        point = EventPlace(address: address, label: place.name.isEmpty ? nil : String(place.name.prefix(120)),
-                           latE6: place.latitude.map { Int(($0 * 1e6).rounded()) },
-                           lonE6: place.longitude.map { Int(($0 * 1e6).rounded()) },
-                           spaceId: place.spaceId, osmId: place.osmId)
-        found = nil
+        let place = EventSpace.place(at: space)
+        address = place.address
+        point = place
         DispatchQueue.main.async { settingAddress = false }
     }
 
@@ -534,7 +541,9 @@ struct EventComposer: View {
         error = ""
         guard end > start else { error = ItemCopy.message("invalid_event_time"); return }
         if !editing && step == 0 { step = 1; return }
-        if !online && address.trimmingCharacters(in: .whitespaces).count < 3 { error = ItemCopy.message("address_required"); return }
+        if let problem = EventSpace.problem(place: point, online: online, known: { id in model.space(id) != nil }) {
+            error = ItemCopy.message(problem); return
+        }
         if online && !ItemLinks.validHttps(onlineUrl) { error = ItemCopy.message("online_link_required"); return }
         if external && !ItemLinks.validHttps(externalUrl) { error = ItemCopy.message("invalid_external_link"); return }
         if !editing && step == 1 { step = 2; return }

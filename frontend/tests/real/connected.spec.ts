@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
+import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 import { HERE, mockPlaces } from '../contact-helpers';
 
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
@@ -283,11 +283,11 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await event.getByLabel('End time').fill('18:00');
   await event.getByLabel('Description').fill('Meet on the riverbank.');
   await event.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(event.getByLabel('Address', { exact: true })).toHaveValue('');
+  await expect(event.getByRole('button', { name: 'Add a new space' })).toBeVisible();
   await expect(event.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
   await event.getByLabel('Search interests').fill('cycling');
   await event.getByRole('button', { name: 'Cycling', exact: true }).click();
-  await event.getByLabel('Address', { exact: true }).fill('Maybachufer, Berlin');
+  await addEventSpace(page, event, 'Riverbank hall', 'Maybachufer, Berlin');
   await page.screenshot({ path: info.outputPath('event-creation.png'), scale: 'css' });
   await event.getByRole('button', { name: 'Continue', exact: true }).click();
   await event.getByRole('button', { name: 'Create event', exact: true }).click();

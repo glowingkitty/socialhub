@@ -167,7 +167,7 @@ final class ShareSheetUITests: XCTestCase {
         wait(for: [prefilled], timeout: 10)
         XCTAssertTrue(element(app, "share-event-start").exists)
         XCTAssertTrue(element(app, "share-event-end").exists)
-        XCTAssertTrue(element(app, "share-event-search").exists)
+        XCTAssertTrue(element(app, "share-event-space-hint").exists)
         XCTAssertFalse(app.buttons["share-voice"].exists)
         snapshot(app, "share-sheet-compact-event")
     }

@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
+import { mockPlaces } from '../contact-helpers';
+import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
 // Alice has met Bob, Bob has met Carol (Alice and Carol are strangers).
@@ -39,6 +40,7 @@ async function go(page: Page, where: string, who: Account) {
 }
 
 async function createEvent(page: Page, who: Account, e: { title: string; address: string; audience: RegExp; external?: string }) {
+  await mockPlaces(page);
   await go(page, '/#events', who);
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create event' });
@@ -51,7 +53,7 @@ async function createEvent(page: Page, who: Account, e: { title: string; address
   await composer.getByLabel('End date').fill(date);
   await composer.getByLabel('End time').fill('17:00');
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByLabel('Address', { exact: true }).fill(e.address);
+  await addEventSpace(page, composer, `Hall ${e.title}`.slice(0, 60), e.address);
   if (e.external) {
     await composer.getByLabel('This event is on an external platform').check();
     await composer.getByLabel('Link to the event page').fill(e.external);
@@ -286,9 +288,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await composer.getByLabel('End date').fill(date);
     await composer.getByLabel('End time').fill('23:00');
     await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-    await composer.getByLabel('Address', { exact: true }).fill('Kastanienallee 12');
-    await composer.getByRole('button', { name: 'Find on the map' }).click();
-    await composer.getByRole('button', { name: 'Kastanienallee 12, Berlin' }).click();
+    await addEventSpace(page, composer, 'Courtyard hall', 'Kastanienallee 12');
     await composer.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(composer.getByRole('radio', { name: /^Only people who sign up/ })).toBeChecked();
     await composer.getByLabel('Approve each sign-up').check();
