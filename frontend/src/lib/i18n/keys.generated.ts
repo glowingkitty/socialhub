@@ -1886,6 +1886,7 @@ export interface MessageParams {
   "events.badgeInvited": undefined;
   "events.badgePublic": undefined;
   "events.beFirst": undefined;
+  "events.calendarUpdated": undefined;
   "events.closeNewItem": undefined;
   "events.closeSharing": undefined;
   "events.communityEvents": undefined;

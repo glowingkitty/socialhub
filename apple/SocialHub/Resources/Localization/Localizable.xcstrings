@@ -33007,6 +33007,23 @@
         }
       }
     },
+    "events.calendarUpdated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar entry updated."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalendereintrag aktualisiert."
+          }
+        }
+      }
+    },
     "events.closeNewItem": {
       "extractionState": "manual",
       "localizations": {

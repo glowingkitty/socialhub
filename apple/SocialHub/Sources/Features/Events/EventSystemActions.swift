@@ -18,6 +18,17 @@ enum CalendarAdded {
         guard !contains(event) else { return }
         UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: key) ?? []) + [id(event)], forKey: key)
     }
+
+    /// The calendar entry's identifier per event, so Going and Interested update one entry.
+    private static let entriesKey = "calendarEntries" // i18n-ignore: defaults key
+    static func entry(_ event: EventItem) -> String? {
+        (UserDefaults.standard.dictionary(forKey: entriesKey) as? [String: String])?[event.id]
+    }
+    static func remember(entry: String?, for event: EventItem) {
+        var all = (UserDefaults.standard.dictionary(forKey: entriesKey) as? [String: String]) ?? [:]
+        all[event.id] = entry
+        UserDefaults.standard.set(all, forKey: entriesKey)
+    }
 }
 
 #if os(iOS)
@@ -26,18 +37,33 @@ final class CalendarEditor: NSObject, EKEventEditViewDelegate {
     private static var active: CalendarEditor?
     private let saved: () -> Void
     private let closed: () -> Void
+    let event: EKEvent
 
-    private init(saved: @escaping () -> Void, closed: @escaping () -> Void) {
+    private init(saved: @escaping () -> Void, closed: @escaping () -> Void, event: EKEvent) {
         self.saved = saved
         self.closed = closed
+        self.event = event
     }
 
-    static func present(_ prefill: CalendarPrefill, saved: @escaping () -> Void, closed: @escaping () -> Void = {}) {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
-        guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController ?? scene?.windows.first?.rootViewController else { return }
-        while let presented = top.presentedViewController { top = presented }
+    /// The identifier of the entry the editor saved (nil until saved).
+    static var lastSavedIdentifier: String? { active?.event.eventIdentifier }
 
+    /// An entry this app added before, found again by its identifier (needs the calendar's full
+    /// access, asked once, only when switching between Going and Interested).
+    static func existing(_ identifier: String) async -> (EKEventStore, EKEvent)? {
+        let store = EKEventStore()
+        guard (try? await store.requestFullAccessToEvents()) == true, let event = store.event(withIdentifier: identifier) else { return nil }
+        return (store, event)
+    }
+
+    /// Opens the editor on an entry added earlier with the new availability (free when interested,
+    /// busy when going), so the same entry changes instead of a second one appearing.
+    static func update(_ store: EKEventStore, _ event: EKEvent, interested: Bool, saved: @escaping () -> Void, closed: @escaping () -> Void = {}) {
+        event.availability = interested ? .free : .busy
+        presentEditor(store: store, event: event, saved: saved, closed: closed)
+    }
+
+    static func present(_ prefill: CalendarPrefill, interested: Bool = false, saved: @escaping () -> Void, closed: @escaping () -> Void = {}) {
         let store = EKEventStore()
         let event = EKEvent(eventStore: store)
         event.title = prefill.title
@@ -53,11 +79,20 @@ final class CalendarEditor: NSObject, EKEventEditViewDelegate {
         }
         event.url = prefill.url
         event.notes = prefill.notes
+        // Interested doesn't block time; going does.
+        event.availability = interested ? .free : .busy
+        presentEditor(store: store, event: event, saved: saved, closed: closed)
+    }
 
+    private static func presentEditor(store: EKEventStore, event: EKEvent, saved: @escaping () -> Void, closed: @escaping () -> Void) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
+        guard var top = scene?.windows.first(where: { $0.isKeyWindow })?.rootViewController ?? scene?.windows.first?.rootViewController else { return }
+        while let presented = top.presentedViewController { top = presented }
         let editor = EKEventEditViewController()
         editor.eventStore = store
         editor.event = event
-        let delegate = CalendarEditor(saved: saved, closed: closed)
+        let delegate = CalendarEditor(saved: saved, closed: closed, event: event)
         editor.editViewDelegate = delegate
         active = delegate
         top.present(editor, animated: true)

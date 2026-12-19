@@ -133,6 +133,9 @@ extension AppModel {
         ChatReminders.shared.withdrawAll()
         EventReminders.shared.forget()
         joinedListings = []
+        interestedEvents = []
+        peerEventMarks = [:]
+        UserDefaults.standard.removeObject(forKey: "interestedEvents") // i18n-ignore: defaults key
         UserDefaults.standard.removeObject(forKey: "joinedListings") // i18n-ignore: defaults key
         forgetLivePosts()
         guest.forgetLocalProfile()

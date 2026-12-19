@@ -126,9 +126,9 @@ public enum ItemCopy {
         host.map { L10n.Events.externalLinkOn(host: $0) } ?? L10n.Events.externalLink
     }
 
-    /// "3 going · 1 interested": plain counts, the same for everyone.
+    /// "3 going": the plain count, the same for everyone (interested people stay private).
     public static func summary(_ rsvp: EventRsvp?) -> String? {
-        rsvp.map { L10n.Events.rsvpSummary(going: "\($0.going)", interested: "\($0.interested)") }
+        rsvp.map { L10n.Events.rsvpSummary(going: "\($0.going)") }
     }
 
     public static func notice(_ kind: ItemNoticeKind, title: String) -> String {
@@ -447,6 +447,7 @@ public enum ItemViews {
             item.area = area.map { EventAreaCircle(latitude: Double($0.latE6) / 1e6, longitude: Double($0.lonE6) / 1e6, radiusM: Double($0.radiusM)) }
         }
         if let approval = view["rsvp"]["approval"].string, approval == "pending" || approval == "declined" { item.going = false }
+        item.interested = !item.going && (view["interested"].bool == true || view["rsvp"]["mine"].string == "interested")
         if item.latitude == nil || item.longitude == nil { item.latitude = nil; item.longitude = nil }
         if let publicAPI, view["visibility"].string == "public",
            let variant = view["card_cover"].string.flatMap(PostMediaPart.init(rawValue:)), variant != .feed {
@@ -626,6 +627,7 @@ public enum ItemFixtures {
         if status == .interested { rsvp.interested += 1 }
         item.rsvp = rsvp
         item.going = status == .going
+        item.interested = status == .interested
         state.events[index] = item
     }
 

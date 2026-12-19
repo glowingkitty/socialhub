@@ -56,17 +56,24 @@ struct EventDetailScreen: View {
 
     /// Your connections going (real events) or the sample's familiar faces (web `familiar`).
     private func familiar(_ event: EventItem) -> [String] {
-        event.rsvp.map { $0.connectionsGoing.map(\.id) } ?? event.attendees
+        EventMarks.going(event, marks: model.peerEventMarks)
+    }
+
+    /// People you met who are interested (their sealed cards; only if they chose you as audience).
+    private func interestedMet(_ event: EventItem) -> [String] {
+        let going = Set(familiar(event))
+        return EventMarks.interested(event, marks: model.peerEventMarks).filter { !going.contains($0) }
     }
 
     private func names(_ event: EventItem) -> [String] {
-        if let rsvp = event.rsvp {
-            return rsvp.connectionsGoing.map { model.person($0.id)?.name ?? $0.name }
-        }
-        return model.names(event.attendees)
+        model.names(familiar(event))
     }
 
     private func attendingText(_ event: EventItem) -> String {
+        let maybe = interestedMet(event)
+        if !maybe.isEmpty {
+            return Gatherings.interestedLabel(names: model.names(maybe), going: max(familiar(event).count, event.rsvp?.going ?? 0))
+        }
         let shown = names(event)
         if shown.isEmpty, let summary = ItemCopy.summary(event.rsvp) { return summary }
         let base = Gatherings.detailLabel(kind: .event, names: shown, going: event.going)
@@ -91,7 +98,7 @@ struct EventDetailScreen: View {
             Text([event.date, event.time, event.venue].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.lexend(16)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
             if event.listingSource == nil {
-                FamiliarRow(personIds: familiar(event), text: attendingText(event))
+                FamiliarRow(personIds: interestedMet(event) + familiar(event), text: attendingText(event))
                     .padding(.top, 8)
                     .accessibilityIdentifier("event-attending")
             }
@@ -107,9 +114,6 @@ struct EventDetailScreen: View {
                 if !model.isFiller(event: event) {
                     GatheringShareButton(kind: "event", id: event.id, audience: event.audience ?? .everyone,
                                          authorId: event.hostId, own: isOwn(event), round: true)
-                    GatheringRoundAction(title: L10n.Requests.catalogOptions, symbol: "ellipsis", identifier: "catalog-options") {
-                    removal = .options(CatalogRemovalTarget(kind: .event, id: event.id))
-                }
                 }
                 if event.addressHidden != true, event.body?.online == nil, event.parentEventId == nil, !event.address.isEmpty {
                     NavigateAction(place: MapDestination(name: event.venue, address: event.address,
@@ -127,6 +131,12 @@ struct EventDetailScreen: View {
             .padding(.vertical, 16)
             if !model.calendarEntry.isEmpty {
                 Text(model.calendarEntry).font(.lexend(1)).opacity(0.01).accessibilityIdentifier("event-calendar-entry")
+            }
+            // A quiet link straight to the removal request (no generic Options menu).
+            if !model.isFiller(event: event) {
+                CatalogRemovalButton(target: CatalogRemovalTarget(kind: .event, id: event.id), identifier: "catalog-request-removal") {
+                    removal = .form(CatalogRemovalTarget(kind: .event, id: event.id))
+                }
             }
             if model.isFiller(event: event) { DummyHint(DemoFiller.Hint.event).padding(.bottom, 20) }
             if event.listingSource == nil {
@@ -542,7 +552,7 @@ struct SignupSheet: View {
                 try await model.signup(event.id, answers: answers)
                 model.notify(approval ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
                 close()
-                if !approval { model.openCalendar(afterJoining: event) }
+                if !approval { model.openCalendar(afterJoining: event, interested: false) }
             } catch {
                 self.error = ItemCopy.error(error)
             }

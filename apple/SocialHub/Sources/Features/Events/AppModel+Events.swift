@@ -19,10 +19,11 @@ extension AppModel {
 
     var catalogEvents: [EventItem] {
         let events = !guest.isLive ? state.events : guest.active ? publicEvents : state.events.filter { $0.live == true }
-        guard !joinedListings.isEmpty else { return events + Self.congressEvents }
+        guard !joinedListings.isEmpty || !interestedEvents.isEmpty else { return events + Self.congressEvents }
         return events + Self.congressEvents.map { event in
             var event = event
             event.going = joinedListings.contains(event.id)
+            event.interested = !event.going && interestedEvents.contains(event.id)
             return event
         }
     }

@@ -306,5 +306,6 @@
   "visibilityMet": "People I’ve met",
   "visibilityClose": "Close friends",
   "visibilityNote": "End-to-end encrypted. Only the people you choose see it, inside their encrypted card. The server never learns which events you’re interested in.",
-  "visibilitySaveFailed": "Couldn’t save."
+  "visibilitySaveFailed": "Couldn’t save.",
+  "calendarUpdated": "Calendar entry updated."
 }

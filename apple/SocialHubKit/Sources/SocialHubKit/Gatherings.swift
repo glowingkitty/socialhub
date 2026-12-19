@@ -119,6 +119,15 @@ public enum Gatherings {
     }
 
     /// Detail line: "Christopher and 2 others are going" / "Amina and 1 other were here".
+    /// "Alex and 2 others you met are interested · 1 going" (web `metInterestedMore` + `rsvpSummary`).
+    public static func interestedLabel(names: [String], going: Int) -> String {
+        guard let first = names.first else { return "" }
+        let name = firstName(first)
+        let people = names.count == 1 ? L10n.Events.metInterestedOne(name: name)
+            : L10n.Events.metInterestedMore(count: names.count - 1, name: name)
+        return "\(people) · \(L10n.Events.rsvpSummary(going: "\(going)"))" // i18n-ignore: no words (translated parts)
+    }
+
     public static func detailLabel(kind: GatheringKind, names: [String], going: Bool) -> String {
         guard let first = names.first else {
             switch kind {

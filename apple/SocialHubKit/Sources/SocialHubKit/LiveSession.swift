@@ -337,6 +337,10 @@ public final class LiveSession {
     public internal(set) var events: [EventItem]?
     /// Community listings this account joined (the private, synced list).
     public internal(set) var joinedListings: Set<String> = []
+    /// Events this account is interested in (private; EventMarks.swift) and what the people it
+    /// met are going to or interested in, by person id (their sealed cards).
+    public internal(set) var interestedEvents: Set<String> = []
+    public internal(set) var peerEventMarks: [String: [EventMarks.Mark]] = [:]
     /// Projects per person id ("me" for one's own), loaded with the profile Projects tab.
     public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
@@ -964,6 +968,13 @@ public final class LiveSession {
         if let shared = result["birthdays"].object {
             let next = shared.compactMapValues { BirthdayDay($0) }
             if next != peerBirthdays { peerBirthdays = next; onChange?() }
+        }
+        if let marks = result["event_marks"].object {
+            var next: [String: [EventMarks.Mark]] = [:]
+            for person in people {
+                if let raw = marks[person.coreId] { next[person.id] = EventMarks.parse(raw) }
+            }
+            if next != peerEventMarks { peerEventMarks = next; onChange?() }
         }
         if let places = result["meeting_places"].object {
             var changed = false

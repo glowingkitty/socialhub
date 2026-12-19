@@ -306,5 +306,6 @@
   "visibilityMet": "Leute, die ich getroffen habe",
   "visibilityClose": "Enge Freunde",
   "visibilityNote": "Ende-zu-Ende-verschlüsselt. Nur die Leute, die du wählst, sehen es, in ihrer verschlüsselten Karte. Der Server erfährt nie, für welche Events du dich interessierst.",
-  "visibilitySaveFailed": "Konnte nicht gespeichert werden."
+  "visibilitySaveFailed": "Konnte nicht gespeichert werden.",
+  "calendarUpdated": "Kalendereintrag aktualisiert."
 }

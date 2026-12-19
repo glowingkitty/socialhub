@@ -3740,6 +3740,8 @@ extension L10n {
         public static var badgePublic: String { L10n.string("events.badgePublic", "Public") }
         /// Be the first to go
         public static var beFirst: String { L10n.string("events.beFirst", "Be the first to go") }
+        /// Calendar entry updated.
+        public static var calendarUpdated: String { L10n.string("events.calendarUpdated", "Calendar entry updated.") }
         /// Close new item
         public static var closeNewItem: String { L10n.string("events.closeNewItem", "Close new item") }
         /// Close sharing

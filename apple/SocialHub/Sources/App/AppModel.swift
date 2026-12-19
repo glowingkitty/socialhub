@@ -288,6 +288,10 @@ final class AppModel: DemoStateHolder {
     /// Joined community listings: the account's synced list, mirrored from the live session
     /// (the demo keeps its own in the defaults).
     var joinedListings = Set(UserDefaults.standard.stringArray(forKey: "joinedListings") ?? []) // i18n-ignore: defaults key
+    /// Interested events (private, synced) and the marks of people met: mirrored from the live
+    /// session; the demo keeps its own in the defaults.
+    var interestedEvents = Set(UserDefaults.standard.stringArray(forKey: "interestedEvents") ?? []) // i18n-ignore: defaults key
+    var peerEventMarks: [String: [EventMarks.Mark]] = [:]
     var liveSpaces: [SpaceItem] = []
     var spaceCatalogRevision = 0
     var publicPreviewFailed = false
@@ -587,6 +591,8 @@ final class AppModel: DemoStateHolder {
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil,
                          fixtures: repository.loadState().events, to: &next)
         if live.isSignedIn, joinedListings != live.joinedListings { joinedListings = live.joinedListings }
+        if live.isSignedIn, interestedEvents != live.interestedEvents { interestedEvents = live.interestedEvents }
+        if live.isSignedIn, peerEventMarks != live.peerEventMarks { peerEventMarks = live.peerEventMarks }
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)

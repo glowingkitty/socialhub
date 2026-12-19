@@ -64,6 +64,11 @@ struct SpaceDetailScreen: View {
             }
             actions(space)
                 .padding(.vertical, 16)
+            if !model.isFiller(space: space) {
+                CatalogRemovalButton(target: CatalogRemovalTarget(kind: .space, id: space.id), identifier: "catalog-request-removal") {
+                    removal = .form(CatalogRemovalTarget(kind: .space, id: space.id))
+                }
+            }
             if model.isFiller(space: space) { DummyHint(DemoFiller.Hint.space).padding(.bottom, 16) }
             ProfileSections(tabs: Tab.allCases, selected: tab, barWidth: sectionWidth, width: sectionWidth, fitTabs: true,
                             title: { $0.title }, identifier: { "space-tab-" + $0.rawValue }, select: { tab = $0 }) { section, _ in
@@ -97,9 +102,6 @@ struct SpaceDetailScreen: View {
             .disabled(model.isFiller(space: space) || (space.listingSource != nil && model.guest.active))
             if !model.isFiller(space: space) {
                 GatheringShareButton(kind: "space", id: space.id, round: true)
-                GatheringRoundAction(title: L10n.Requests.catalogOptions, symbol: "ellipsis", identifier: "catalog-options") {
-                    removal = .options(CatalogRemovalTarget(kind: .space, id: space.id))
-                }
             }
             if let website = space.website, let url = URL(string: website) {
                 GatheringRoundAction(title: L10n.Spaces.website, symbol: "globe", identifier: "space-website") { openURL(url) }

@@ -47,6 +47,7 @@ struct OwnAboutView: View {
             nameGroup(me)
             // Birthday (OwnBirthdayView.swift): end-to-end encrypted, only the chosen audience gets it.
             if audience == .met, !model.guest.isLive || account { OwnBirthdayView() }
+            if audience == .met, !model.guest.isLive || account { EventVisibilityView() }
             // Accounts keep it in its own encrypted record; guests have none (web OwnAbout).
             if !model.guest.isLive || (account && model.guest.live?.isSignedIn == true) { OwnHomeAddressView() }
             interestsGroup(me)

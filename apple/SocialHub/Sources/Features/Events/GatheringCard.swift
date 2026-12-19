@@ -31,11 +31,11 @@ struct GatheringCardModel: Identifiable, Hashable {
 extension AppModel {
     func gatheringCard(_ event: EventItem) -> GatheringCardModel {
         // Your connections going (real events) or the sample's familiar faces.
-        let familiar = event.rsvp.map { $0.connectionsGoing.map(\.id) } ?? event.attendees
+        let familiar = EventMarks.going(event, marks: peerEventMarks)
         let photo = DemoMediaMode.catalogPhotosOff ? nil : event.photos?.first
-        let shown = event.rsvp.map { $0.connectionsGoing.map { person($0.id)?.name ?? $0.name } } ?? names(event.attendees)
+        let shown = names(familiar)
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image.isEmpty ? photo?.url(api: publicAPI)?.absoluteString ?? "" : event.image, line1: event.date, line2: event.time,
-                                  status: event.going ? L10n.Events.statusGoing : nil,
+                                  status: event.going ? L10n.Events.statusGoing : event.interested ? L10n.Events.statusInterested : nil,
                                   faces: familiar.prefix(3).compactMap { person($0) },
                                   label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : L10n.Places.communityListing,
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },

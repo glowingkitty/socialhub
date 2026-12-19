@@ -3,7 +3,6 @@ import SwiftUI
 import SocialHubKit
 
 enum CatalogRemovalPresentation {
-    case options(CatalogRemovalTarget)
     case form(CatalogRemovalTarget)
 }
 
@@ -12,12 +11,6 @@ struct CatalogRemovalView: View {
 
     var body: some View {
         switch presentation {
-        case .options(let target):
-            BottomSheet(title: L10n.Requests.catalogOptions, close: { presentation = nil }) {
-                CatalogRemovalButton(target: target, identifier: "catalog-request-removal") {
-                    presentation = .form(target)
-                }
-            }
         case .form(let target):
             BottomSheet(title: target.label, close: { presentation = nil }) {
                 RemovalRequestFormView(target: target)

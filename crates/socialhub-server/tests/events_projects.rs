@@ -474,8 +474,9 @@ fn create_edit_rsvp_leave_and_delete_a_public_event() {
     assert_eq!(for_stranger["mine"], "not_going");
     assert_eq!(for_stranger["connections_going"], json!([]));
     // The host sees attendees; nobody else gets a list.
+    // Only bob answered going: not-going answers and private interest are not on the host list.
     let list = alice.attendees(&e).unwrap();
-    assert_eq!(list.as_array().unwrap().len(), 2);
+    assert_eq!(list.as_array().unwrap().len(), 1);
     fail(bob.attendees(&e), "403: host_only");
     fail(stranger.rsvp(&e, "maybe"), "invalid_rsvp");
 

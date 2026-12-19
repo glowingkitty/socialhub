@@ -43,7 +43,10 @@ extension LiveSession {
         events = mapEvents(result["items"].array ?? [])
         onChange?()
         // The built-in conference schedule isn't in the server's list: it needs the same ids.
-        if let preferences = try? await loadPreferences() { joinedListings = Self.joinedIds(preferences) }
+        if let preferences = try? await loadPreferences() {
+            joinedListings = Self.joinedIds(preferences)
+            interestedEvents = Self.interestedIds(preferences)
+        }
         onChange?()
     }
 
@@ -54,8 +57,13 @@ extension LiveSession {
     /// Join or leave a community listing: private to the account, synced, unknown to the server.
     public func joinListing(_ id: String, joined: Bool) async throws {
         guard phase == .signedIn else { throw CoreError.accountRequired }
-        joinedListings = Self.joinedIds(try await call("listing_join", ["id": .string(id), "joined": .bool(joined)]))
-        if let index = events?.firstIndex(where: { $0.id == id }) { events?[index].going = joined }
+        let settings = try await call("listing_join", ["id": .string(id), "joined": .bool(joined)])
+        joinedListings = Self.joinedIds(settings)
+        interestedEvents = Self.interestedIds(settings)
+        if let index = events?.firstIndex(where: { $0.id == id }) {
+            events?[index].going = joined
+            if joined { events?[index].interested = false }
+        }
         onChange?()
     }
 
@@ -143,6 +151,15 @@ extension LiveSession {
     /// Going, interested, not going; nil leaves. The event's counts update in place.
     public func rsvp(_ id: String, status: RsvpStatus?) async throws {
         guard phase == .signedIn else { throw CoreError.accountRequired }
+        // Interested is private (never sent to the server); not going and leaving clear it.
+        if status == .interested {
+            try await setInterested(id, true, listing: events?.first { $0.id == id }?.listingSource != nil)
+            return
+        }
+        if events?.first(where: { $0.id == id })?.interested == true || interestedEvents.contains(id) {
+            try await setInterested(id, false, listing: events?.first { $0.id == id }?.listingSource != nil)
+            if status == nil { return }
+        }
         let result = try await call(status == nil ? "event_leave" : "event_rsvp",
                                     status.map { ["id": .string(id), "status": .string($0.rawValue)] } ?? ["id": .string(id)])
         try await applyRsvp(id, result)

@@ -18,21 +18,23 @@ public enum Joined {
     }
 
     /// Joined events that aren't over, soonest first.
+    /// Going first, then interested, then the rest.
+    private static func rank(_ event: EventItem) -> Int { event.going ? 0 : event.interested ? 1 : 2 }
+
+    /// Events going to or interested in that aren't over: going first, then interested, soonest first.
     public static func upcoming(_ events: [EventItem], now: Date = Date(),
                                 startOf: (EventItem) -> Date? = { Joined.start($0) }) -> [EventItem] {
         events.filter { event in
-            guard event.going else { return false }
+            guard event.going || event.interested else { return false }
             guard let end = end(event, start: startOf(event)) else { return true }
             return end > now
-        }.sorted { soonest($0, $1, startOf) }
+        }.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : soonest(a, b, startOf) }
     }
 
-    /// "Events nearby": joined ones first, the rest by date. Place grouping keeps this order.
     public static func joinedFirst(_ events: [EventItem], startOf: (EventItem) -> Date? = { Joined.start($0) }) -> [EventItem] {
-        events.sorted { a, b in a.going != b.going ? a.going : soonest(a, b, startOf) }
+        events.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : soonest(a, b, startOf) }
     }
 
-    /// "Spaces nearby": saved ones first, then by distance from `from` (unknown last).
     public static func savedFirst(_ spaces: [SpaceItem], from: GeoPoint?, pointOf: (SpaceItem) -> GeoPoint?) -> [SpaceItem] {
         let ranked = spaces.enumerated().map { index, space -> (space: SpaceItem, distance: Double, index: Int) in
             var distance = Double.infinity
@@ -53,6 +55,8 @@ public enum Joined {
         public var date: Date
         public var title: String
         public var body: String
+        /// A softer reminder for an event you are only interested in.
+        public var interested = false
     }
 
     /// Every reminder id starts with this, so left events can be withdrawn after a relaunch.
@@ -75,16 +79,20 @@ public enum Joined {
             guard let start = start(event) else { return [] }
             let place = locked ? "" : reminderPlace(event)
             let title = locked ? L10n.Events.reminderPrivate : event.title
+            let soft = !event.going
             func make(_ kind: Reminder.Kind, _ date: Date) -> Reminder {
-                let text = kind == .morning ? L10n.Events.reminderToday(title: title, time: time(start))
+                let text = soft ? L10n.Events.reminderTodayInterested(title: title, time: time(start))
+                    : kind == .morning ? L10n.Events.reminderToday(title: title, time: time(start))
                     : L10n.Events.reminderSoon(title: title, time: time(start))
                 return Reminder(id: "\(reminderPrefix)\(event.id):\(kind.rawValue)", eventId: event.id, kind: kind, // i18n-ignore: id
-                                date: date, title: text, body: place)
+                                date: date, title: text, body: place, interested: soft)
             }
             var out: [Reminder] = []
             if let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: start),
                start.timeIntervalSince(morning) >= 5400 { out.append(make(.morning, morning)) }
             out.append(make(.soon, start.addingTimeInterval(-3600)))
+            // Interested: one softer reminder (the morning one, else the hour before).
+            if soft { out = Array(out.prefix(1)) }
             return out.filter { $0.date > now }
         }
         .sorted { $0.date < $1.date }

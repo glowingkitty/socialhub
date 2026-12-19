@@ -358,6 +358,8 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var category: String
     public var attendees: [String]
     public var going: Bool
+    /// Interested: private, shared only with the chosen audience (EventMarks.swift).
+    public var interested = false
     public var address: String
     /// Curated interest ids (Interests.swift).
     public var interests: [String]? = nil

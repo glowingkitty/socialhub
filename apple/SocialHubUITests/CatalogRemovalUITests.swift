@@ -15,11 +15,10 @@ final class CatalogRemovalUITests: SocialHubUITestCase {
         waitFor(app.buttons["space-event-crafting"])
         snapshot(app, "\(device)-light-space-linked-events")
 
-        let options = app.buttons["catalog-options"]
-        for _ in 0..<4 where !options.isHittable { app.scrollViews.firstMatch.swipeDown() }
-        waitFor(options)
-        options.tap()
+        // No generic "Options" button: a quiet link opens the removal request directly.
+        XCTAssertFalse(app.buttons["catalog-options"].exists)
         let request = app.buttons["catalog-request-removal"]
+        for _ in 0..<4 where !request.isHittable { app.scrollViews.firstMatch.swipeDown() }
         waitFor(request)
         request.tap()
         waitFor(app.buttons["removal-reason-wrong_information"])
