@@ -15,9 +15,9 @@ export type PeerMark = { i: string; s: "g" | "i" };
 
 /** The fixtures demo's people: a few interested, so the line shows. */
 const FIXTURE_MARKS: Record<string, PeerMark[]> = {
-  amina: [{ i: "crafting", s: "i" }, { i: "garden-afternoon", s: "g" }],
+  amina: [{ i: "crafting", s: "i" }],
   lena: [{ i: "crafting", s: "i" }],
-  sofia: [{ i: "crafting", s: "i" }, { i: "community-supper", s: "g" }],
+  sofia: [{ i: "crafting", s: "i" }],
 };
 
 const marks = (): Record<string, PeerMark[]> => (REAL_BACKEND ? demo.peerEventMarks ?? {} : demo.peerEventMarks ?? FIXTURE_MARKS);
