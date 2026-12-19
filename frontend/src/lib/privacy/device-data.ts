@@ -5,7 +5,7 @@
 import { DIAGNOSTICS_DB, stopDiagnosticsForDeviceWipe } from "#lib/diagnostics/log";
 
 /** IndexedDB databases the app creates (the encrypted device journal and the demo stores). */
-export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-posts", "socialhub-voice-drafts", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", "socialhub-own-photo-v1", DIAGNOSTICS_DB] as const;
+export const DEVICE_DATABASES = ["socialhub-device-v1", "socialhub-device", "socialhub-ui-demo-photos", "socialhub-ui-demo-posts", "socialhub-voice-drafts", "socialhub-chat-list-v1", "socialhub-media-v1", "socialhub-feed-v1", "socialhub-discovery-v1", "socialhub-own-photo-v1", DIAGNOSTICS_DB] as const;
 /** Every localStorage / sessionStorage key the app writes starts with this. */
 export const KEY_PREFIX = "socialhub";
 

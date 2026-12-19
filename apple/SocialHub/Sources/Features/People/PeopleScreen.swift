@@ -70,6 +70,10 @@ struct PeopleScreen: View {
         }
         .animation(Motion.small(reduced: reduced), value: mapOn)
         .task { try? await model.guest.live?.refreshConnections() }
+        // Count the visit and remember what it showed (this device only; PeopleDiscoveryStore).
+        .onChange(of: result.shownNewPeople, initial: true) {
+            model.peopleDiscovery.listed(shown: result.shownNewPeople, hasList: !result.groups.isEmpty)
+        }
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
         // The public People directory for this viewer and city (a new key starts over).
         .task(id: "\(model.directoryMode?.rawValue ?? "-"):\(model.guest.live?.isSignedIn == true):\(model.directoryNear ?? "")") { await model.loadDirectory() }

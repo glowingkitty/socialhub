@@ -50,6 +50,7 @@ import { clearChatList, loadChatList, saveChatList, sealedRecord, type CachedCha
 import type { PageQuery } from "./chat-page-store";
 import { chatReadAt, onReconnect } from "../offline";
 import { lastPreviewMessage } from "../message-summary";
+import { forgetDiscovery } from "../people-discovery";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
@@ -2210,6 +2211,7 @@ export async function signOut() {
   stopSocial();
   saverStop?.();
   await clearFeed().catch(() => {});
+  await forgetDiscovery();
   forgetDirectory();
   setDirectoryAccount(null);
   void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
@@ -3774,6 +3776,7 @@ function checkCachedAccount(started: Started) {
     if (!started.signed_in && !started.locked_elsewhere) {
       void clearChatList();
       void clearFeed();
+      void forgetDiscovery();
       void clearOwnPhotos();
     }
     return;

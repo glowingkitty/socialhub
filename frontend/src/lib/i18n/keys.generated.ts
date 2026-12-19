@@ -3693,6 +3693,8 @@ export interface MessageParams {
   "people.filterNearby": undefined;
   "people.filterOnline": undefined;
   "people.filterShared": undefined;
+  "people.filterTip": undefined;
+  "people.filterTipDismiss": undefined;
   "people.groupConnections": undefined;
   "people.guestAccountDialog": undefined;
   "people.guestAccountOptions": undefined;

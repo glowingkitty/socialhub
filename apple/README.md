@@ -188,6 +188,12 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Fresh faces on People and the one-time filter tip (19 Dec 2026, docs/specs/people-location.md
+  "Fresh faces"): `PeopleDiscoveryTests` (9 cases, run on Linux with the kit: mix, sinking, stable
+  visit, bounded log, tip trigger). App side (`PeopleDiscoveryStore`, `PeopleFilterTipView`, the
+  filter button's tip overlay) only syntax-checked here, built by the TestFlight build. Parity: no
+  differences except the platform-owned ones (the tip sits beside the filter button on both; the sealed
+  file replaces IndexedDB). Not covered: a UI test of the tip (needs three visits).
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
   (`poll` retries a chat whose read failed), `OfflineCacheTests` (an unreadable cached page throws, never

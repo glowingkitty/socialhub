@@ -8,6 +8,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- People (new): fresh faces each visit; a one-time tip points at the filter button.
 - Events at a space (new): Add event > pick a space (search or nearby) or add a new one with its address. The event page shows the space card; tap it. Imported events: Open website.
 - Events (new): Join on a card or event page, confirm the calendar entry, allow notifications. It tops "My upcoming events"; reminders come in the morning and an hour before. Leave removes them.
 - Interested (new): the star beside Join. It offers the calendar as free time, and switching to Going updates that entry. Settings > About me: who sees your events. "Options" is gone; "Request removal" is a link.

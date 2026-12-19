@@ -8,7 +8,7 @@ import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import PeopleRequests from "#lib/components/PeopleRequests";
 import DirectoryMore from "#lib/components/DirectoryMore";
-import { directory, directoryPeople, loadDirectory, nearOf, ownPublic, publicDirectoryFetch, type DirectoryMode } from "#lib/public-directory";
+import { directory, directoryAccountId, directoryPeople, loadDirectory, nearOf, ownPublic, publicDirectoryFetch, type DirectoryMode } from "#lib/public-directory";
 import { social, type PendingRequest } from "#lib/social";
 import { acceptDemoRequest, demoRequests, rejectDemoRequest } from "#lib/demo-requests";
 import { handOverAccepted } from "#lib/accepted-contact";
@@ -64,7 +64,7 @@ import { knownCity } from "#lib/places";
 import SectionList from "#lib/components/SectionList";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import { flatList, type ListGroup } from "#lib/list-groups";
-import { floating, setMapView, sortOf } from "#lib/floating";
+import { filterPanelId, floating, setMapView, sortOf } from "#lib/floating";
 import PeopleFilterFields from "#lib/components/PeopleFilterFields";
 import PeopleFilterSetup, { type SetupField } from "#lib/components/PeopleFilterSetup";
 import {
@@ -78,6 +78,8 @@ import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matc
 import PeopleMap from "#lib/components/PeopleMap";
 import { translateCircleGroup } from "#lib/components/PeopleGroup";
 import { peopleDefaultGroups, whereaboutsOf } from "#lib/people-order";
+import { countVisit, discovery, enterPeople, freshenNewPeople, openDiscovery, recordEngaged, recordShown, setTip, shownNewPeople, tipVisible } from "#lib/people-discovery";
+import PeopleFilterTip from "#lib/components/PeopleFilterTip";
 import PeopleLocation from "#lib/components/PeopleLocation";
 import { locatedMe } from "#lib/own-location";
 import { t } from "#lib/i18n";
@@ -138,6 +140,19 @@ export default function PeoplePage({
   useEffect(() => {
     void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
   }, []);
+  // Impressions of this device (people-discovery.ts): sealed here, never sent. Not for guests.
+  const discoveryAccount = directoryAccountId() ?? "local";
+  useEffect(() => {
+    if (!guestPreview) void openDiscovery(discoveryAccount);
+  }, [discoveryAccount, guestPreview]);
+  // Idempotent: the visit goes on, or a new one starts after People was out of sight for a while.
+  const visit = !guestPreview && discovery.ready ? enterPeople() : null;
+  useEffect(() => () => { enterPeople(); }, []);
+  // Opening the filters at any time means they found the button: no tip needed.
+  const filtersOpen = !!floating.filters[filterPanelId("people")]?.open;
+  useEffect(() => {
+    if (filtersOpen && !guestPreview) setTip("dismissed");
+  }, [filtersOpen, guestPreview]);
   const connections = backend().connectionCodes;
   const incomingRequests = REAL_BACKEND ? social.incoming : demoRequests();
   /** "We've met": connect (the same key exchange as a QR scan), then "where you met". */
@@ -273,11 +288,16 @@ export default function PeoplePage({
         ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, privateAllowed(person))),
     }));
     // In town now, new people, met locally, met elsewhere (lib/people-order.ts).
-    return [...peopleDefaultGroups(groups, (person) => person, where, {
+    const arranged = peopleDefaultGroups(groups, (person) => person, where, {
       inTown: t("people.inTownNow"),
       inTownKicker: ({ here, visiting }) => visiting ? t("people.inTownVisiting", { city: here }) : t("people.inTownVisitors", { city: here }),
       metLocal: t("people.metLocal"),
-    }),
+    });
+    // Fresh faces: seen-enough profiles sink, 2–3 never-seen ones join the top of the new people
+    // (only the new-people sections; stable for the whole visit; lib/people-discovery.ts).
+    const fresh = visit && !filterCount ? freshenNewPeople(arranged, (person) => person, visit.log, visit.seed, visit.mix) : null;
+    if (visit && fresh) visit.mix = fresh.mix;
+    return [...(fresh?.groups ?? arranged),
       ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city).map(translateCircleGroup))];
   };
   const listGroups: ListGroup<Person>[] = searching
@@ -285,6 +305,14 @@ export default function PeoplePage({
     : sort === "name"
       ? [...flatList(shown, byName), ...fillerGroups(flatList(filler, byName))]
       : nearbyGroups();
+  // Count the visit once the list has something, and remember what it showed (this device only).
+  const shownIds = visit && !searching && !filterCount ? shownNewPeople(listGroups, (person) => person) : [];
+  const hasList = listGroups.length > 0;
+  useEffect(() => {
+    if (!visit || !hasList) return;
+    countVisit();
+    recordShown(shownIds);
+  });
   const entries = [...shown, ...filler];
   // The full map (map button): real home addresses (house) and where you met (handshake), as
   // round photo pins; the legend toggles each kind (docs/specs/people-map.md).
@@ -307,6 +335,7 @@ export default function PeoplePage({
   ];
 
   function open(id: string) {
+    if (!guestPreview) recordEngaged(id);
     if (inAddContact) {
       const panel = id.startsWith(CONTACT_PREFIX) ? `contact:${id.slice(CONTACT_PREFIX.length)}` : `profile:${id}`;
       void goto(sectionHref("people", { preservePanel: false, query: { panel, edit: null } }));
@@ -385,6 +414,7 @@ export default function PeoplePage({
           refs.layoutNode = node ?? undefined;
         }}
       >
+        {!guestPreview && !mapOn && !selected && tipVisible(filterCount > 0) ? <PeopleFilterTip /> : null}
         <FilterPanel section="people" count={(mapOn ? located : entries).length} activeCount={filterCount}
           active={filterCount > 0} onReset={() => changeFilters(emptyPeopleFilters)}>
           <div>

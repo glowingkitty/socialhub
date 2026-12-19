@@ -7393,6 +7393,10 @@ extension L10n {
         public static var filterOnline: String { L10n.string("people.filterOnline", "Met online") }
         /// Shared spaces or events
         public static var filterShared: String { L10n.string("people.filterShared", "Shared spaces or events") }
+        /// Tap here to find people who share your interests
+        public static var filterTip: String { L10n.string("people.filterTip", "Tap here to find people who share your interests") }
+        /// Got it
+        public static var filterTipDismiss: String { L10n.string("people.filterTipDismiss", "Got it") }
         /// Close friends & people you met
         public static var groupConnections: String { L10n.string("people.groupConnections", "Close friends & people you met") }
         /// SocialHub account

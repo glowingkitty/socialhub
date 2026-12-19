@@ -385,6 +385,8 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var chatListSaved: ChatListSnapshot?
     /// Offline (App/AppModel+Offline.swift): the network state and the sealed feed.
     let connectivity = Connectivity()
+    /// Fresh faces and the one-time filter tip on People (Features/People/PeopleDiscoveryStore.swift).
+    let peopleDiscovery = PeopleDiscoveryStore()
     @ObservationIgnored var feedCacheSaveTask: Task<Void, Never>?
     @ObservationIgnored var feedCacheSaved: FeedSnapshot?
     @ObservationIgnored var feedCacheRestored = false

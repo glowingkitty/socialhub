@@ -1,0 +1,47 @@
+/* Sits beside the round filter button (ViewControls.css, bottom left) and points at it. */
+.people-filter-tip {
+  position: fixed;
+  bottom: var(--filter-control-bottom);
+  inset-inline-start: calc(var(--filter-control-left) + 48px + 14px);
+  min-height: 48px;
+  box-sizing: border-box;
+  align-content: center;
+  z-index: 26;
+  display: grid;
+  gap: 8px;
+  max-width: min(240px, calc(100vw - var(--filter-control-left) - 48px - 14px - 12px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-strong);
+  color: inherit;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+}
+.people-filter-tip::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  inset-inline-start: -7px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border-inline-start: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+.people-filter-tip p { margin: 0; font-size: .92rem; line-height: 1.35; }
+.people-filter-tip button {
+  justify-self: end;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .people-filter-tip { animation: people-filter-tip-in 220ms ease-out; }
+}
+@keyframes people-filter-tip-in { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
