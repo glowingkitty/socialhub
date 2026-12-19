@@ -23,14 +23,34 @@ extension AppModel {
     /// nil: the fixture demo (sample people only).
     var directoryMode: DirectoryMode? {
         guard let live = guest.live else { return nil }
-        return live.isSignedIn ? .account : .visitor
+        if live.isSignedIn { return .account }
+        // Restoring a stored account: it stays an account (no visitor fetch, no sample profiles).
+        if live.phase == .starting, DirectoryMemory.recall() != nil { return .account }
+        return .visitor
+    }
+
+    /// The remembered city point of this account, while the session may still be restoring.
+    private var rememberedDirectoryNear: String? {
+        guard let remembered = DirectoryMemory.recall() else { return nil }
+        if let account = guest.live?.status?.accountId, account != remembered.account { return nil }
+        return remembered.near
+    }
+
+    /// Keep the own city point for the next launch (cleared on sign-out).
+    private func rememberDirectoryCity() {
+        guard let profile = ownPublicProfile, let account = guest.live?.status?.accountId else { return }
+        DirectoryMemory.remember(account: account, near: PublicDirectory.near(profile.cityPoint))
     }
 
     /// The viewer's city as `lat,lon` (one decimal): an account's own public city, else the city
     /// People orders around (Berlin by default).
     var directoryNear: String? {
-        let own = directoryMode == .account ? ownPublicProfile?.cityPoint : nil
-        return PublicDirectory.near(ownCityPoint: own, contextCity: PeopleDirectory.context(for: state.me).city, grouper: grouper)
+        let context = PeopleDirectory.context(for: state.me).city
+        guard directoryMode == .account else {
+            return PublicDirectory.near(ownCityPoint: nil, contextCity: context, grouper: grouper)
+        }
+        return PublicDirectory.near(ownCityPoint: ownPublicProfile?.cityPoint, profileLoaded: ownPublicProfile != nil,
+                                    remembered: rememberedDirectoryNear, contextCity: context, grouper: grouper)
     }
 
     /// More pages to load, or the last load failed: the loading row (or "Try again") stands at the
@@ -64,17 +84,39 @@ extension AppModel {
         guard let mode = directoryMode else { return }
         // Another viewer (signed in or out): their own public city is fetched again.
         if !directoryKey.isEmpty && !directoryKey.hasPrefix(mode.rawValue + ":") { ownPublicProfile = nil }
-        if mode == .account, ownPublicProfile == nil, let live = guest.live {
-            ownPublicProfile = try? await live.publicProfile()
+        let signedIn = guest.live?.isSignedIn == true
+        if mode == .account, signedIn {
+            rememberDirectoryCity()
+            if ownPublicProfile == nil, let live = guest.live {
+                // In the background: the list starts from the remembered city meanwhile.
+                Task { @MainActor in
+                    guard self.ownPublicProfile == nil, let fetched = try? await live.publicProfile() else { return }
+                    self.ownPublicProfile = fetched
+                    self.rememberDirectoryCity()
+                }
+            }
         }
         let near = directoryNear
         let key = "\(mode.rawValue):\(near ?? "")" // i18n-ignore: cache key
         var refresh = !more
         if key != directoryKey {
+            let previous = directory
+            let sameViewer = directoryKey.hasPrefix(mode.rawValue + ":")
             directoryKey = key
-            directory = Self.cachedDirectory(near: near, signedIn: mode == .account) ?? PublicDirectoryState(near: near)
+            if let cached = Self.cachedDirectory(near: near, signedIn: mode == .account) {
+                directory = cached
+            } else if sameViewer, !previous.people.isEmpty {
+                // Another city: the old cards stay until the new first page arrives.
+                directory = PublicDirectoryState(near: near)
+                directory.people = previous.people
+                directory.replacing = true
+            } else {
+                directory = PublicDirectoryState(near: near)
+            }
             refresh = true
         }
+        // A restoring account shows its cache only; the fetch waits for the signed-in session.
+        if mode == .account, !signedIn { return }
         guard let offset = directory.begin(refresh: refresh) else { return }
         do {
             let page: DirectoryPage
@@ -147,24 +189,27 @@ extension AppModel {
 
     // MARK: Cache (Caches folder)
 
-    private static var directoryCacheURL: URL? {
+    private static func directoryCacheURL(signedIn: Bool) -> URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent(PublicDirectory.cacheFile)
+            .appendingPathComponent(PublicDirectory.cacheFile(signedIn: signedIn))
     }
 
     static func cachedDirectory(near: String?, signedIn: Bool) -> PublicDirectoryState? {
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"),
-              let url = directoryCacheURL, let data = try? Data(contentsOf: url) else { return nil }
+              let url = directoryCacheURL(signedIn: signedIn), let data = try? Data(contentsOf: url) else { return nil }
         return PublicDirectory.decodeCache(data, near: near, signedIn: signedIn)
     }
 
     static func clearDirectoryCache() {
-        guard let url = directoryCacheURL else { return }
-        try? FileManager.default.removeItem(at: url)
+        DirectoryMemory.forget()
+        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        for name in [PublicDirectory.accountCacheFile, PublicDirectory.visitorCacheFile, PublicDirectory.legacyCacheFile] {
+            if let url = base?.appendingPathComponent(name) { try? FileManager.default.removeItem(at: url) }
+        }
     }
 
     static func storeDirectory(_ state: PublicDirectoryState, signedIn: Bool) {
-        guard let url = directoryCacheURL, let data = try? PublicDirectory.encodeCache(state, signedIn: signedIn) else { return }
+        guard let url = directoryCacheURL(signedIn: signedIn), let data = try? PublicDirectory.encodeCache(state, signedIn: signedIn) else { return }
         try? data.write(to: url, options: .atomic)
     }
 }

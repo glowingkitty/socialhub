@@ -54,11 +54,13 @@ extension AppModel {
                                           sort: listSort(for: .people), filters: peopleFilterPreferences.filters)
         let guestPreview = GuestPreviewLabel.fixtureGuest || (guest.isLive && guest.active)
         let connections = guest.isLive && guestPreview ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
-        let available = guest.isLive
+        // A signed-in or restoring account never sees the sample profiles (guests and the demo do).
+        let accountView = guest.isLive && directoryMode == .account
+        let available = (guest.isLive
             ? allPeople.filter { person in
                 if !person.id.hasPrefix(LiveMirror.personPrefix) { return true }
                 return !guestPreview && (person.connected || person.following)
-            } : allPeople
+            } : allPeople).filter { !accountView || !DemoFiller.isDemoFiller($0) }
         // Every signed-up account with a public profile (docs/specs/message-requests.md): after
         // your own circles, nearest city first, before any dummy profile (AppModel+Directory.swift).
         let publicProfiles = directoryProfiles(filter: filter, interests: interests, search: query.search)

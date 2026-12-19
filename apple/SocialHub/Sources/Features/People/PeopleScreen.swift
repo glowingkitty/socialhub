@@ -72,7 +72,7 @@ struct PeopleScreen: View {
         .task { try? await model.guest.live?.refreshConnections() }
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
         // The public People directory for this viewer and city (a new key starts over).
-        .task(id: "\(model.directoryMode?.rawValue ?? "-"):\(model.directoryNear ?? "")") { await model.loadDirectory() }
+        .task(id: "\(model.directoryMode?.rawValue ?? "-"):\(model.guest.live?.isSignedIn == true):\(model.directoryNear ?? "")") { await model.loadDirectory() }
     }
 
     // MARK: Layout
