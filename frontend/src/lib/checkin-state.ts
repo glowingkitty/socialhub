@@ -54,7 +54,10 @@ export async function loadCheckins() {
     checkinState.space = own.space;
     checkinState.settings = settings;
     checkinState.loaded = true;
-    if (!REAL_BACKEND && !demo.peerSpaceCheckins) demo.peerSpaceCheckins = demoPeerSpaceCheckins(Date.now());
+    // Demo: connections checked in at saved spaces appear once you use check-ins (suggestions near
+    // saved spaces on, or checked in yourself), so the default People screen stays as it was.
+    if (!REAL_BACKEND && !demo.peerSpaceCheckins && (settings.nearby || own.space))
+      demo.peerSpaceCheckins = demoPeerSpaceCheckins(Date.now());
     if (own.event) await refreshHere();
     void locateIfAllowed();
   } catch {
@@ -185,6 +188,7 @@ export async function setCheckinSettings(change: Partial<CheckinSettings>) {
   if (!checkins) return;
   checkinState.settings = { ...checkinState.settings, ...change };
   checkinState.settings = await checkins.setSettings(change);
+  if (!REAL_BACKEND && change.nearby && !demo.peerSpaceCheckins) demo.peerSpaceCheckins = demoPeerSpaceCheckins(Date.now());
   if (change.nearby || change.enabled) void locateIfAllowed();
 }
 
