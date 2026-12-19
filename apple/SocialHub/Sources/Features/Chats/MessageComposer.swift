@@ -702,7 +702,8 @@ struct MessageComposer: View {
         return HStack(spacing: 8) {
             Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).accessibilityHidden(true)
             Text(timer.text).font(.lexend(12, timer.warn ? .semibold : .regular)).monospacedDigit()
-                .foregroundStyle(timer.warn ? Color.hex(0xc0392b) : theme.muted)
+                .foregroundStyle(timer.warn ? Color.hex(0xc0392b) : (VoiceSessionLogic.pulseMinute(elapsed: live.elapsed) != nil ? theme.accent : theme.muted))
+                .voiceMinutePulse(elapsed: live.elapsed)
                 .accessibilityLabel(L10n.Chats.a11yRecordingTime).accessibilityValue(timer.text)
                 .accessibilityIdentifier("voice-timer")
             Text("‹ " + L10n.Chats.slideToCancel).font(.lexend(13)).foregroundStyle(theme.muted).lineLimit(1)

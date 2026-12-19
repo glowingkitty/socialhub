@@ -461,6 +461,20 @@ textarea[data-component="MessageComposer"]:focus { outline: none; }
   color: #c0392b;
   font-weight: 600;
 }
+/* A full minute: the time swells and takes the accent colour for a moment, as the haptic pulses. */
+.voice-time[data-pulse][data-component="MessageComposer"] {
+  display: inline-block;
+  transform-origin: left center;
+  animation: voice-minute-pulse 1.2s ease-out;
+}
+@keyframes voice-minute-pulse {
+  0%, 60% { transform: scale(1.35); color: var(--accent, #3b6df0); font-weight: 700; }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-time[data-pulse][data-component="MessageComposer"] { animation: voice-minute-color 1.2s ease-out; }
+  @keyframes voice-minute-color { 0%, 60% { color: var(--accent, #3b6df0); font-weight: 700; } }
+}
 .mic-hint.shown[data-component="MessageComposer"] {
   inset-inline-start: auto;
   inset-inline-end: 8px;

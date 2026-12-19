@@ -4,7 +4,7 @@
  * button belongs to the host. Native: VoiceStrip.swift.
  */
 import { useRef, useState } from "react";
-import { MAX_VOICE_SECONDS, VOICE_WARN_SECONDS } from "#lib/chat-files";
+import { MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, voicePulseMinute } from "#lib/chat-files";
 import { mediaClock } from "#lib/chat-media";
 import { pauseRecording, resumeRecording, useVoice, type VoiceLive, type VoicePreview } from "#lib/voice-session";
 import { t } from "#lib/i18n";
@@ -13,8 +13,9 @@ import "./MessageComposer.css";
 export function VoiceTimer({ elapsed }: { elapsed: number }) {
   const left = MAX_VOICE_SECONDS - elapsed;
   const warn = left <= VOICE_WARN_SECONDS;
+  const pulse = voicePulseMinute(elapsed);
   return (
-    <span className="voice-time" role="timer" aria-label={t("chats.a11yRecordingTime")} data-warn={warn || undefined} data-component="MessageComposer">
+    <span className="voice-time" role="timer" aria-label={t("chats.a11yRecordingTime")} data-warn={warn || undefined} data-pulse={pulse ?? undefined} data-component="MessageComposer">
       {warn ? t("chats.voiceTimeLeft", { time: mediaClock(Math.max(0, left)) }) : mediaClock(elapsed)}
     </span>
   );

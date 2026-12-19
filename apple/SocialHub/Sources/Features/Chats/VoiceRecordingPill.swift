@@ -25,6 +25,7 @@ struct VoiceRecordingPill: View {
                     HStack(spacing: 6) {
                         Circle().fill(Self.red).frame(width: 9, height: 9).opacity(paused ? 0.5 : 1)
                         Text(ChatMediaLogic.clock(live.elapsed)).font(.lexend(13, .semibold)).monospacedDigit()
+                            .voiceMinutePulse(elapsed: live.elapsed)
                         Text("· \(live.title)").font(.lexend(13)).opacity(0.85).lineLimit(1).truncationMode(.tail)
                     }
                     .padding(.leading, 8).padding(.trailing, 6)

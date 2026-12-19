@@ -14,6 +14,7 @@ import {
   cancelRecording, dismissVoiceBlock, openRecordingChat, pauseRecording, resumeRecording, stopRecording, useVoice,
 } from "#lib/voice-session";
 import { notify } from "#lib/demo";
+import { voicePulseMinute } from "#lib/chat-files";
 import { t } from "#lib/i18n";
 import "./VoiceRecordingPill.css";
 

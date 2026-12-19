@@ -32,6 +32,24 @@ public enum VoiceSessionLogic {
         L10n.Voice.limitNote(minutes: Int(ChatFilesLogic.maxVoiceSeconds / 60))
     }
     /// The recording timer: the time, or the time left near the soft limit ("0:30 left").
+    /// How long the timer's accent pulse lasts after a full minute.
+    public static let pulseSeconds = 1.2
+    /// Minute feedback: one haptic pulse at 1:00, two at 2:00, three at 3:00 and so on. Returns the
+    /// minute reached when `elapsed` crossed a full minute since `previous` (the latest if several
+    /// passed at once), else nil. None at the limit itself: the recording stops there.
+    public static func minuteMark(previous: Double, elapsed: Double) -> Int? {
+        let minute = Int(elapsed / 60)
+        guard minute >= 1, minute > Int(previous / 60), elapsed < ChatFilesLogic.maxVoiceSeconds else { return nil }
+        return minute
+    }
+    /// The minute whose pulse the timer shows right now (the first moments after a full minute).
+    public static func pulseMinute(elapsed: Double) -> Int? {
+        let minute = Int(elapsed / 60)
+        guard minute >= 1, elapsed < ChatFilesLogic.maxVoiceSeconds, elapsed - Double(minute * 60) < pulseSeconds else { return nil }
+        return minute
+    }
+    /// Seconds between the pulses of a minute mark (web: 40 ms pulses, 140 ms gaps).
+    public static let pulseGap = 0.18
     public static func timerText(elapsed: Double) -> (text: String, warn: Bool) {
         let left = ChatFilesLogic.maxVoiceSeconds - elapsed
         if left <= ChatFilesLogic.voiceWarnSeconds {

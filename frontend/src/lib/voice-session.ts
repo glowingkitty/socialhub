@@ -12,7 +12,7 @@
  * Apple: `VoiceSession.swift`.
  */
 import { useSyncExternalStore } from "react";
-import { MAX_VOICE_SECONDS, prepareVoice, startVoice, type PreparedChatFile, type VoiceRecording } from "./chat-files";
+import { MAX_VOICE_SECONDS, prepareVoice, voiceMinuteHaptic, voiceMinuteMark, startVoice, type PreparedChatFile, type VoiceRecording } from "./chat-files";
 import { openPanel } from "./panels";
 import { notify } from "./demo";
 import { t } from "./i18n";
@@ -146,6 +146,9 @@ function tick() {
     void stopRecording().then((preview) => { if (preview) notify(voiceLimitNote()); });
     return;
   }
+  // A full minute: the haptic pulses (the timer pulses from the same `elapsed`, VoiceTimer).
+  const minute = voiceMinuteMark(live.elapsed, elapsed);
+  if (minute && !recording.paused()) voiceMinuteHaptic(minute);
   if (!recording.paused()) set({ live: { ...live, elapsed, levels: [...live.levels.slice(-39), recording.level()] } });
 }
 

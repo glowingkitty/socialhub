@@ -3239,6 +3239,15 @@ fn check_document_send_size(item: &Value) -> Result<()> {
     Ok(())
 }
 
+/// Longest voice message: the apps stop recording at 10:00 (docs/specs/chat-files.md); one
+/// second of rounding in the recorded length is allowed. The server only sees ciphertext, so the
+/// limit is enforced here, on the way out and again on the way in.
+pub const MAX_VOICE_MS: u64 = 10 * 60 * 1000 + 1000;
+
+fn voice_duration_ok(ms: u64) -> bool {
+    ms > 0 && ms <= MAX_VOICE_MS
+}
+
 fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
     let file = &item["file"];
     crate::media::validate_manifest(file)?;
@@ -3254,9 +3263,7 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
             ensure!(
                 file["scope"] == "chat_file"
                     && file["conversation_id"] == chat_id
-                    && item["duration_ms"]
-                        .as_u64()
-                        .is_some_and(|d| d > 0 && d <= 4 * 3600 * 1000)
+                    && item["duration_ms"].as_u64().is_some_and(voice_duration_ok)
                     && waveform.is_some_and(|w| w.len() <= MAX_WAVEFORM
                         && w.iter().all(|v| v.as_u64().is_some_and(|n| n <= 255)))
                     && mime_ok(&item["mime"])
@@ -3352,6 +3359,16 @@ fn journal_part_context(base: &Value, write: &str, index: usize, parts: usize) -
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn voice_messages_are_capped_at_ten_minutes() {
+        assert!(super::voice_duration_ok(1));
+        assert!(super::voice_duration_ok(600_000));
+        assert!(super::voice_duration_ok(601_000));
+        assert!(!super::voice_duration_ok(601_001));
+        assert!(!super::voice_duration_ok(0));
+        assert!(!super::voice_duration_ok(4 * 3600 * 1000));
+    }
+
     use super::*;
     use std::sync::{Arc, Mutex};
 
