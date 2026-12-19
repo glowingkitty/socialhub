@@ -3,7 +3,7 @@
 > **19 December 2026 (owner decision): no profile picture, public or private, background or group
 > photo is ever sent to any outside service.** The public picture and the public background no
 > longer go to Jev or Sightengine: no guideline model, no nudity or AI-generated detection, no AI
-> label (migration 0130 cleared the stored labels and queued rechecks). What remains: the face and
+> label (migration 0132 cleared the stored labels and queued rechecks). What remains: the face and
 > nudity check on the owner's device (private picture, private background, group photo), the
 > known-CSAM check (public kinds: this server computes the PDQ fingerprints of the pictures it holds
 > in plaintext anyway and only those go to Shield; private kinds: only client-computed SHA-256
