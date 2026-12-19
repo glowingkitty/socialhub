@@ -166,6 +166,7 @@ impl<T: Transport> Client<T> {
         if let Value::Object(map) = settings {
             self.cache_event_marks(map);
         }
+        self.cache_space_checkin(settings);
     }
 
     /// Remember what peers may see; a change bumps the card version.

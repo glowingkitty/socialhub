@@ -141,6 +141,8 @@ struct OpenedCard {
     birthday: Value,
     /// Events the sender is going to or interested in, for peers in their audience.
     event_marks: Value,
+    /// The sender's running space check-in `{"s","u"}`, for peers in its audience.
+    space_checkin: Value,
 }
 
 /// The card plaintext without the connection-only extras: the username when the person has one
@@ -461,6 +463,10 @@ impl<T: Transport> Client<T> {
             if let Some(marks) = self.event_marks_for_peer(peer_id) {
                 plain["event_marks"] = marks;
             }
+            // A running space check-in, only for its audience (docs/specs/check-ins.md).
+            if let Some(entry) = self.space_checkin_for_peer(peer_id) {
+                plain["space_checkin"] = entry;
+            }
         }
         let grant = self.wrap_for(
             &peer,
@@ -577,6 +583,7 @@ impl<T: Transport> Client<T> {
                 home,
                 birthday,
                 event_marks,
+                space_checkin,
             }) = self.open_peer_card(&me, &from, &card["packet"])
             {
                 self.peer_card_profile_key(&from, &profile_key);
@@ -613,6 +620,7 @@ impl<T: Transport> Client<T> {
                 };
                 self.store_peer_birthday(&from, &birthday);
                 self.store_peer_event_marks(&from, &event_marks);
+                self.store_peer_space_checkin(&from, &space_checkin);
                 self.state["peer_images"][&from] = image;
                 self.state["peer_backgrounds"][&from] = background;
                 self.state["peer_history"][&from] = history;
@@ -777,6 +785,7 @@ impl<T: Transport> Client<T> {
             profile_key: plain["profile_key"].clone(),
             birthday: plain["birthday"].clone(),
             event_marks: plain["event_marks"].clone(),
+            space_checkin: plain["space_checkin"].clone(),
             meeting_place: if crate::contact_model::validate_field("met", &plain["meeting_place"])
                 .is_ok()
             {
