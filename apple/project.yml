@@ -17,7 +17,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: targeted
-    MARKETING_VERSION: "0.2.0"
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: 1
     CODE_SIGN_STYLE: Automatic
     # Set your team for device builds/TestFlight (CI builds for the simulator without signing).
