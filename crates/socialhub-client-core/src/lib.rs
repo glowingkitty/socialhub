@@ -28,6 +28,7 @@ pub mod contact_sync;
 pub mod contacts;
 pub mod crosspost;
 pub mod disappearing;
+pub mod event_marks;
 pub mod group_links;
 pub mod grouping;
 pub mod groups;

@@ -669,29 +669,39 @@ impl<T: Transport> Client<T> {
         Ok(json!(self.item_views(&response["events"].take())?))
     }
 
-    /// This account's joined listings; empty for guests or when the record can't be read.
-    fn joined_listings(&mut self) -> Vec<String> {
-        self.preferences()
-            .map(|p| joined_ids(&p[JOINED_LISTINGS]))
-            .unwrap_or_default()
+    /// This account's joined listings and the events it is interested in (both private and
+    /// synced); empty for guests or when the record can't be read.
+    fn marked_events(&mut self) -> (Vec<String>, Vec<String>) {
+        let settings = self.preferences().unwrap_or_default();
+        let interested = crate::event_marks::parse(&settings[crate::event_marks::MARKS])
+            .into_iter()
+            .filter(|(kind, _)| *kind == 'i')
+            .map(|(_, id)| id)
+            .collect();
+        (joined_ids(&settings[JOINED_LISTINGS]), interested)
     }
 
     fn mark_joined(&mut self, views: &mut Vec<Value>, fetch_missing: bool) {
-        let mut missing = self.joined_listings();
+        let (mut missing, mut missing_interested) = self.marked_events();
         for view in views.iter_mut() {
-            if let Some(at) = view["id"]
-                .as_str()
-                .and_then(|id| missing.iter().position(|joined| joined == id))
-            {
+            let Some(id) = view["id"].as_str().map(str::to_owned) else {
+                continue;
+            };
+            if let Some(at) = missing.iter().position(|joined| *joined == id) {
                 view["joined"] = json!(true);
                 missing.remove(at);
+            }
+            if let Some(at) = missing_interested.iter().position(|marked| *marked == id) {
+                view["interested"] = json!(true);
+                missing_interested.remove(at);
             }
         }
         if !fetch_missing {
             return;
         }
-        // Newest joins first; a removed listing answers 404 and is left out.
-        for id in missing.iter().rev().take(MAX_JOINED_FETCH) {
+        // Newest first; a removed listing or event answers 404 and is left out.
+        let mut room = MAX_JOINED_FETCH;
+        for id in missing.iter().rev().take(room) {
             if let Ok(mut record) = self.get(&format!("/events/{id}")) {
                 if record["listing_source"].is_object() {
                     record["joined"] = json!(true);
@@ -699,17 +709,42 @@ impl<T: Transport> Client<T> {
                 }
             }
         }
+        room = room.saturating_sub(missing.len());
+        for id in missing_interested.iter().rev().take(room) {
+            let Ok(record) = self.get(&format!("/events/{id}")) else {
+                continue;
+            };
+            if record["listing_source"].is_object() {
+                let mut record = record;
+                record["interested"] = json!(true);
+                views.push(record);
+            } else if let Ok(mut found) = self.item_views(&json!([record])) {
+                if let Some(mut view) = found.pop() {
+                    view["interested"] = json!(true);
+                    views.push(view);
+                }
+            }
+        }
     }
 
     pub fn event_get(&mut self, id: &str) -> Result<Value> {
         let mut record = self.get(&format!("/events/{id}"))?;
+        let (joined, interested) = self.marked_events();
+        let marked = interested.iter().any(|known| known == id);
         if record["listing_source"].is_object() {
-            if self.joined_listings().iter().any(|joined| joined == id) {
+            if joined.iter().any(|known| known == id) {
                 record["joined"] = json!(true);
+            }
+            if marked {
+                record["interested"] = json!(true);
             }
             return Ok(record);
         }
-        Ok(self.item_views(&json!([record]))?.remove(0))
+        let mut view = self.item_views(&json!([record]))?.remove(0);
+        if marked {
+            view["interested"] = json!(true);
+        }
+        Ok(view)
     }
 
     pub fn item_get(&mut self, id: &str) -> Result<Value> {
@@ -729,25 +764,49 @@ impl<T: Transport> Client<T> {
         Ok(json!(self.item_views(&page["posts"])?))
     }
 
-    /// Going, interested or not going. Returns the event's new `rsvp` state.
+    /// Going, interested or not going. Returns the event's new `rsvp` state. Interested is
+    /// private to this account and its chosen audience (`event_marks.rs`): the server is not
+    /// told, and an earlier sign-up for the same event goes.
     pub fn rsvp(&mut self, id: &str, status: &str) -> Result<Value> {
         ensure!(RSVP.contains(&status), "invalid_rsvp");
-        self.call(
+        if status == "interested" {
+            let state = self.drop_rsvp(id).unwrap_or(Value::Null);
+            ensure!(!self.is_anonymous(), "403: account_required");
+            self.set_event_mark(id, Some("interested"))?;
+            return Ok(state);
+        }
+        let state = self.call(
             "PUT",
             &format!("/events/{id}/rsvp"),
             Some(json!({"status":status})),
             BTreeMap::new(),
-        )
+        )?;
+        self.mark_going(id, status == "going" && state["approval"] != "pending")?;
+        Ok(state)
     }
 
-    /// Leave: the answer is removed.
-    pub fn leave_event(&mut self, id: &str) -> Result<Value> {
+    fn drop_rsvp(&mut self, id: &str) -> Result<Value> {
         self.call(
             "DELETE",
             &format!("/events/{id}/rsvp"),
             None,
             BTreeMap::new(),
         )
+    }
+
+    /// Going, for the audience: set, or cleared when this account is no longer going.
+    fn mark_going(&mut self, id: &str, going: bool) -> Result<()> {
+        if !self.is_anonymous() {
+            self.set_event_mark(id, going.then_some("going"))?;
+        }
+        Ok(())
+    }
+
+    /// Leave: the answer is removed.
+    pub fn leave_event(&mut self, id: &str) -> Result<Value> {
+        let state = self.drop_rsvp(id)?;
+        self.mark_going(id, false)?;
+        Ok(state)
     }
 
     /// Sign up ("going") with the event's sign-up form: `answers` is `{question id: text}`.
@@ -791,12 +850,14 @@ impl<T: Transport> Client<T> {
                     json!((end + chrono::Duration::days(ANSWERS_DAYS_AFTER_END)).to_rfc3339());
             }
         }
-        self.call(
+        let state = self.call(
             "PUT",
             &format!("/events/{id}/rsvp"),
             Some(body),
             BTreeMap::new(),
-        )
+        )?;
+        self.mark_going(id, state["approval"] != "pending")?;
+        Ok(state)
     }
 
     /// The host's attendees: `[{id, username, status, approval, answers}]`, with each

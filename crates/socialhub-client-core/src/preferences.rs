@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 11] = [
+const KEYS: [&str; 13] = [
     // Catch-up nudge choices (docs/specs/catch-up-nudges.md).
     CATCH_UP,
     // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
@@ -18,6 +18,9 @@ const KEYS: [&str; 11] = [
     "blocked_people",
     // Joined community listings (docs/specs/events-projects.md "Joining").
     JOINED_LISTINGS,
+    // Events this account is going to or interested in, and who sees that (event_marks.rs).
+    crate::event_marks::MARKS,
+    crate::event_marks::AUDIENCE,
     "post_composer_audience",
     "public_post_audio",
     crate::crosspost::SETTING,
@@ -62,7 +65,7 @@ pub fn joined_ids(value: &Value) -> Vec<String> {
 }
 
 /// The list after joining or leaving `id`; null when nothing is left.
-fn with_joined(value: &Value, id: &str, joined: bool) -> Value {
+pub(crate) fn with_joined(value: &Value, id: &str, joined: bool) -> Value {
     let mut ids = joined_ids(value);
     ids.retain(|known| known != id);
     if joined {
@@ -97,6 +100,8 @@ fn valid(key: &str, value: &Value) -> bool {
         }
         "blocked_people" => id_list(value, MAX_BLOCKED),
         JOINED_LISTINGS => id_list(value, MAX_JOINED),
+        crate::event_marks::MARKS => crate::event_marks::valid_marks(value),
+        crate::event_marks::AUDIENCE => crate::event_marks::valid_audience(value),
         _ => value.is_boolean() || value.is_null(),
     }
 }
@@ -135,9 +140,12 @@ impl<T: Transport> Client<T> {
     /// Join or leave a community listing on every device of this account.
     pub fn join_listing(&mut self, id: &str, joined: bool) -> Result<Value> {
         ensure!(!id.is_empty() && id.len() <= MAX_ID, "invalid_preference");
-        self.update_preference(JOINED_LISTINGS, |current| {
+        let settings = self.update_preference(JOINED_LISTINGS, |current| {
             Ok(with_joined(current, id, joined))
-        })
+        })?;
+        // Joining replaces "interested"; leaving a listing leaves no mark.
+        self.set_event_mark(id, joined.then_some("going"))?;
+        Ok(settings)
     }
 
     pub(crate) fn update_preference(

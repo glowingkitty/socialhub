@@ -458,16 +458,20 @@ fn create_edit_rsvp_leave_and_delete_a_public_event() {
     assert_eq!(v["item"]["place"]["address"], "Tempelhofer Feld, Berlin");
     assert_eq!(v["rsvp"]["going"], 0);
 
-    // RSVPs: plain counts for everyone; connections going only for the reader's connections.
+    // RSVPs: plain counts for everyone; the server names nobody (peer cards carry who is going).
     bob.rsvp(&e, "going").unwrap();
-    stranger.rsvp(&e, "interested").unwrap();
+    stranger.rsvp(&e, "not_going").unwrap();
+    // "Interested" is private (event_marks.rs): the server is never told, so it counts nobody.
+    carol.rsvp(&e, "interested").unwrap();
     let for_carol = find(&mut carol, &e)["rsvp"].clone();
     assert_eq!(for_carol["going"], 1);
-    assert_eq!(for_carol["interested"], 1);
-    assert_eq!(for_carol["connections_going"][0]["username"], "bob");
-    assert_eq!(for_carol["connections_going"].as_array().unwrap().len(), 1);
+    assert_eq!(for_carol["interested"], 0);
+    assert!(for_carol["mine"].is_null());
+    assert_eq!(find(&mut carol, &e)["interested"], true);
+    // Who among connections is going is not the server's to say (peer cards carry it).
+    assert_eq!(for_carol["connections_going"], json!([]));
     let for_stranger = find(&mut stranger, &e)["rsvp"].clone();
-    assert_eq!(for_stranger["mine"], "interested");
+    assert_eq!(for_stranger["mine"], "not_going");
     assert_eq!(for_stranger["connections_going"], json!([]));
     // The host sees attendees; nobody else gets a list.
     let list = alice.attendees(&e).unwrap();
@@ -689,7 +693,7 @@ fn private_events_reach_exactly_their_audience_and_stay_ciphertext() {
         "audience_change_not_allowed",
     );
     // A private edit is visible at once and tells those who answered.
-    bob.rsvp(&met, "interested").unwrap();
+    bob.rsvp(&met, "going").unwrap();
     alice
         .item_write(
             "event",

@@ -573,6 +573,7 @@ impl<T: Transport + Clone> Session<T> {
                 synced["home_addresses"] = self.client.peer_home_addresses();
                 synced["meeting_places"] = self.client.peer_meeting_places();
                 synced["birthdays"] = self.client.peer_birthdays();
+                synced["event_marks"] = self.client.peer_event_marks();
                 synced["private_image_versions"] = self.client.peer_private_image_versions();
                 synced
             }
@@ -2060,6 +2061,17 @@ impl<T: Transport + Clone> Session<T> {
                 let key = arg(args, "key")?.to_owned();
                 let value = args["value"].clone();
                 self.authed(|c| c.set_preference(&key, value.clone()))?
+            }
+            // `{id, mark}`: going, interested or cleared, for any event (private, synced; the
+            // audience sees it in the peer cards). `{audience}`: who sees it.
+            "event_mark" => {
+                let id = arg(args, "id")?.to_owned();
+                let mark = args["mark"].as_str().map(str::to_owned);
+                self.authed(|c| c.set_event_mark(&id, mark.as_deref()))?
+            }
+            "event_audience" => {
+                let audience = arg(args, "audience")?.to_owned();
+                self.authed(|c| c.set_event_audience(&audience))?
             }
             // `{id, joined}`: join or leave a community listing (private, synced).
             "listing_join" => {

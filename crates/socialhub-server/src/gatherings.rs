@@ -1184,7 +1184,9 @@ fn hundred() -> i64 {
     100
 }
 
-/// Counts, the reader's answer and the reader's connections who are going, per event.
+/// Counts and the reader's answer, per event. Who among a reader's connections is going or
+/// interested is not the server's to say: it travels in end-to-end encrypted peer cards, for the
+/// audience each person chose (`event_marks.rs`), so `connections_going` stays empty.
 async fn rsvp_extras(
     c: &mut PgConnection,
     reader: &str,
@@ -1229,14 +1231,6 @@ async fn rsvp_extras(
         } else {
             json!(approval)
         };
-    }
-    // Only the reader's own active connections: never a list of strangers.
-    let friends: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT r.post_id,a.id,a.username FROM event_rsvps r JOIN connections c ON c.owner_id=$1 AND c.peer_id=r.account_id AND c.active JOIN accounts a ON a.id=r.account_id WHERE r.post_id=ANY($2) AND r.status='going' AND r.approval IN('none','accepted') ORDER BY r.updated_at")
-        .bind(reader).bind(ids).fetch_all(&mut *c).await?;
-    for (id, account, username) in friends {
-        if let Some(list) = out.get_mut(&id).unwrap()["connections_going"].as_array_mut() {
-            list.push(json!({"id":account,"username":username.unwrap_or_default()}));
-        }
     }
     Ok(out)
 }
