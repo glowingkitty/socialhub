@@ -426,6 +426,39 @@ if (( mac )); then
     NSLocationUsageDescription
 fi
 
+# --- 7b. launch smoke test ------------------------------------------------------------------------
+# Builds 202612191215 and 202612191509 stopped at every start (a fixture decode failed before the
+# first screen). The iOS and macOS apps share that start-up code, so the signed macOS app from this
+# archive is started on the build Mac with the data it already has (as an update would find it)
+# and must still run after the wait. A crash or early stop refuses the upload.
+launch_smoke() {
+  step="7b. launch smoke test"; log="$out/launch-smoke.log"
+  local app exe pid waited=0 seconds="${SOCIALHUB_LAUNCH_SMOKE_SECONDS:-25}" reports_before status
+  app="$(app_in SocialHub-macOS)"; [[ -n "$app" ]] || die "no .app in the macOS archive for the launch smoke test"
+  exe="$app/Contents/MacOS/$(plist "$app/Contents/Info.plist" CFBundleExecutable)"
+  [[ -x "$exe" ]] || die "the macOS app has no executable for the launch smoke test"
+  reports_before="$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -c '^SocialHub' || true)"
+  "$exe" >"$log" 2>&1 &
+  pid=$!
+  while (( waited < seconds )) && kill -0 "$pid" 2>/dev/null; do sleep 1; waited=$((waited + 1)); done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true
+    say "launch smoke test: the macOS app was still running after ${seconds}s"
+    return 0
+  fi
+  status=0; wait "$pid" || status=$?
+  tail -20 "$log" >&2 || true
+  ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | grep '^SocialHub' | head -3 >&2 || true
+  (( $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -c '^SocialHub' || true) > reports_before )) \
+    && say "a new SocialHub crash report is in ~/Library/Logs/DiagnosticReports"
+  die "launch smoke test: the macOS app stopped after ${waited}s (exit $status); not uploading a build that crashes at start (log: $log)"
+}
+if (( mac )) && [[ "${SOCIALHUB_SKIP_LAUNCH_SMOKE:-}" != 1 ]]; then
+  launch_smoke
+elif (( ! mac )); then
+  say "launch smoke test skipped: no macOS archive in this run (--ios-only)"
+fi
+
 # --- 8. export + upload ---------------------------------------------------------------------------
 if (( ! upload )); then
   trap - EXIT
