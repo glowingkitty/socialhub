@@ -37,8 +37,8 @@ test('starring asks first: calendar file, Google Calendar link or not now', asyn
 });
 
 test('the setting turns the question off', async ({ page }) => {
-  await page.goto('/#settings');
-  await page.getByRole("button", { name: /Notifications/ }).first().click();
+  await page.goto('/');
+  await openSettings(page, 'Notifications and reminders');
   await page.getByRole('switch', { name: 'Add joined events to my calendar' }).uncheck();
   await page.goto('/?panel=event:crafting#events');
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
