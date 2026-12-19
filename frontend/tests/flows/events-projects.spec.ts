@@ -24,7 +24,7 @@ test('create an external event: address required, online nudge, link never fetch
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   // The address is required by default.
   await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(composer.getByRole('alert')).toHaveText('Add the address where you’ll meet. Events are about meeting in person.');
+  await expect(composer.getByRole('alert')).toHaveText('Pick the space where the event happens, or add a new space with its address.');
   // Online first suggests meeting in person, then asks for a link instead.
   await composer.getByRole('radio', { name: 'Online', exact: true }).check();
   const nudge = composer.getByRole('note', { name: 'Events work noticeably better in person' });
