@@ -56,7 +56,7 @@ test('event composer: address by default, online nudge, external link, invited p
   await preview(page, 'EventComposer', 'editing');
   const edit = page.getByRole('form', { name: 'Edit event' });
   await expect(edit.getByLabel('Event name')).toHaveValue('Picnic on the field');
-  await expect(edit.getByText('On the map.', { exact: true })).toBeVisible();
+  await expect(edit.getByRole('group', { name: 'Chosen space' })).toContainText('xHain Hack');
   await expect(edit.getByRole('radio', { name: /^Close friends/ })).toBeDisabled();
 });
 
