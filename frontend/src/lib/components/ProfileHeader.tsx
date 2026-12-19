@@ -22,6 +22,8 @@ import type { Person, SavedContact } from "#lib/types";
 import { UploadIcon } from "./ImageUpload";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import { importedWithoutMeeting } from "#lib/contact-cards";
+import Glyph from "./ProfileGlyphs";
+import { catchUp, contactKey, isNever, setCatchUpNever } from "#lib/catch-up";
 import { relationOf } from "#lib/circle-order";
 import { displayProfileBackground } from "#lib/profile-backgrounds";
 import { backend } from "#lib/backend";
@@ -45,6 +47,8 @@ interface Props {
   pending?: boolean;
   onFollow?: () => void;
   onMessage?: () => void;
+  /** A saved contact who is not on SocialHub: the icon-only Invite button left of Message. */
+  onInvite?: () => void;
   onCall?: () => void;
   onConfirmMet?: () => void;
   onDeferMet?: () => void;
@@ -151,7 +155,7 @@ const RELATION_NAME = { met: "profile.relationMet", "close-friend": "profile.rel
  * "Met ▾" / "Close friend ▾": the connection once you've met. A menu with the two states
  * (current one checked) and, for SocialHub people, "Remove connection" (confirmed first).
  */
-function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; onRelation?: (relation: Relation) => void; onRemove?: () => void }) {
+function RelationMenu({ relation, onRelation, onRemove, extra, onlyExtra }: { relation: Relation; onRelation?: (relation: Relation) => void; onRemove?: () => void; extra?: { label: string; onSelect: () => void }; onlyExtra?: boolean }) {
   const [open, setOpen] = useState(false);
   // The header clips its oversized curve, so the menu is placed against the viewport,
   // under the button's right edge.
@@ -228,21 +232,24 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
         }}
         className="side-action relation-trigger"
         data-relation={relation}
+        aria-label={onlyExtra ? t("common.more") : undefined}
         data-component="ProfileHeader"
       >
-        <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={22} />
-        <span className="side-label" data-component="ProfileHeader">
-          <span className="sr-only">{t("profile.a11yConnectionState", { status: t(RELATION_NAME[relation]) })}</span>
-          <span aria-hidden="true">{t(RELATION_LABEL[relation])}</span>
-          {icons.chevron}
-        </span>
+        {onlyExtra ? <span className="more-dots" aria-hidden="true" data-component="ProfileHeader">…</span> : <>
+          <AudienceIcon kind={relation === "close-friend" ? "close" : "met"} size={22} />
+          <span className="side-label" data-component="ProfileHeader">
+            <span className="sr-only">{t("profile.a11yConnectionState", { status: t(RELATION_NAME[relation]) })}</span>
+            <span aria-hidden="true">{t(RELATION_LABEL[relation])}</span>
+            {icons.chevron}
+          </span>
+        </>}
       </button>
       {open
         ? createPortal(
         <>
         <div aria-hidden="true" className="relation-menu-backdrop" onClick={() => close()} />
         <div id={menuId} role="menu" aria-label={t("profile.connectionMenu")} className="relation-menu" style={place ? { top: place.top, right: place.right } : undefined} data-component="ProfileHeader">
-          {(["met", "close-friend"] as Relation[]).map((value) => (
+          {(onlyExtra ? [] : ["met", "close-friend"] as Relation[]).map((value) => (
             <button
               key={value}
               type="button"
@@ -259,6 +266,16 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
               <AudienceIcon kind={value === "close-friend" ? "close" : "met"} size={16} />{t(RELATION_NAME[value])}
             </button>
           ))}
+          {extra ? (
+            <>
+              {onlyExtra ? null : <div role="separator" className="relation-separator" data-component="ProfileHeader" />}
+              <button type="button" role="menuitem" tabIndex={-1} className="relation-item" data-component="ProfileHeader"
+                onClick={() => { close(false); extra.onSelect(); }}>
+                <span className="relation-check" data-component="ProfileHeader" />
+                {extra.label}
+              </button>
+            </>
+          ) : null}
           {onRemove ? (
             <>
               <div role="separator" className="relation-separator" data-component="ProfileHeader" />
@@ -335,7 +352,7 @@ export function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, 
 
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onShare, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onInvite, onMeet, onWithdraw, onRelation, onRemoveConnection, onShare, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
   // Own profile (owner request, 5 Dec 2026): small camera badges show the picture and the
   // background can be replaced. Never on other people's profiles.
   const badges = props.mediaEditable === true;
@@ -388,6 +405,12 @@ export default function ProfileHeader(props: Props) {
   const first = name.split(" ")[0];
   // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
   const messenger = contact ? messageTarget(contact) : null;
+  const catchUpKey = contact ? contactKey(contact.id) : person && !own ? person.id : undefined;
+  const catchUpItem = catchUpKey ? {
+    label: isNever(catchUp.state, catchUpKey) ? t("notifications.catchUpResumeName", { name: (contact ? contactDisplayName(contact) : person?.name ?? "").split(" ")[0] })
+      : t("notifications.catchUpStopName", { name: (contact ? contactDisplayName(contact) : person?.name ?? "").split(" ")[0] }),
+    onSelect: () => setCatchUpNever(catchUpKey, !isNever(catchUp.state, catchUpKey)),
+  } : undefined;
   const messageTitle = contact ? (messenger ? t("people.messageOn", { name: first, platform: messenger.label }) : t("people.noMessenger")) : undefined;
   const lives = contact
     ? contact.homeCities?.length
@@ -480,11 +503,16 @@ export default function ProfileHeader(props: Props) {
       {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
+            {onInvite ? (
+              <button type="button" onClick={onInvite} className="side-action invite-action" aria-label={t("profile.invite")} title={t("people.a11yInviteName", { name: first })} data-component="ProfileHeader">
+                <Glyph name="invite" size={22} />
+              </button>
+            ) : null}
             <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
               <span data-component="ProfileHeader">{t("profile.message")}</span>
             </button>
-            {!importedWithoutMeeting(contact) && <RelationMenu relation={relation} onRelation={onRelation} />}
+            {!importedWithoutMeeting(contact) ? <RelationMenu relation={relation} onRelation={onRelation} extra={catchUpItem} /> : <RelationMenu relation={relation} extra={catchUpItem} onlyExtra />}
           </>
         ) : person ? (
           <>
@@ -509,7 +537,7 @@ export default function ProfileHeader(props: Props) {
               <span data-component="ProfileHeader">{pendingMessage ? t("profile.requestSent") : messageLabel ?? t("profile.message")}</span>
             </button> : null}
             {met ? (
-              <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
+              <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} extra={catchUpItem} />
             ) : props.onConfirmMet ? (
               <div className="pending-met-actions" data-component="ProfileHeader">
                 <button className="button primary" type="button" onClick={props.onConfirmMet}>{t("profile.confirmMet")}</button>

@@ -563,3 +563,15 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   border-radius: 0.75rem;
   background: var(--surface);
 }
+
+/* Saved contact not on SocialHub: an icon-only Invite left of Message, and a "…" menu. */
+.side-action.invite-action[data-component="ProfileHeader"],
+.relation-trigger[aria-label][data-component="ProfileHeader"] {
+  min-width: 56px;
+  justify-content: center;
+}
+.more-dots[data-component="ProfileHeader"] {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+}

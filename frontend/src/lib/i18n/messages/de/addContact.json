@@ -354,5 +354,14 @@
   "birthdayDay": "Geburtstag (Tag)",
   "birthdayDayOption": "Tag",
   "birthdayYear": "Geburtsjahr (optional)",
-  "birthdayYearOption": "Jahr"
+  "birthdayYearOption": "Jahr",
+  "formPhoto": "Foto",
+  "formName": "Name",
+  "formWays": "Kontaktwege",
+  "formMet": "Wo ihr euch getroffen habt",
+  "formHome": "Heimatorte",
+  "formBirthday": "Geburtstag",
+  "formNotes": "Notizen",
+  "photoChange": "Foto ändern",
+  "photoAdd": "Foto hinzufügen"
 }

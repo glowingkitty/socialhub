@@ -60,6 +60,10 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 - Go directly to the requested screen. Add an intermediate chooser only when Marco explicitly
   asks for one. The People plus opens Add contact. Contact import starts at Import instead
   inside Add contact.
+- Design rules (owner, 19 Dec 2026), web and native: group content into sections, each with a heading
+  that has an icon (shared `SectionHeader`, icon required); build screens from shared components
+  (SectionHeader, info row, messenger tile, bottom sheet, buttons), same on both; no one-off layouts.
+  `frontend/tests/unit/section-headers.spec.ts` checks the profile and form screens.
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 

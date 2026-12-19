@@ -219,3 +219,5 @@ h2[data-component="ProfileCards"] {
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-underline-offset: 3px;
 }
+
+.about-rows .contact-notes { margin: 0; white-space: pre-wrap; }

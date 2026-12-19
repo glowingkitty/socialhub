@@ -5,6 +5,8 @@ import { forwardRef, useState, type Ref } from "react";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
 import "./ProfileCards.css";
+import { type ProfileGlyph } from "./ProfileGlyphs";
+import SectionHeader from "./SectionHeader";
 import PrivateMessengers from "./PrivateMessengers";
 import { mapsHref } from "#lib/places";
 import { sharedProfileAddress } from "#lib/people-map";
@@ -30,6 +32,10 @@ const LAST_CONTACT = /^Last contact on Signal: (\d{4})-(\d{2})-(\d{2})$/gm; // i
 export const localizedNotes = (notes: string) =>
   notes.replace(LAST_CONTACT, (_all, y: string, m: string, d: string) =>
     t("addContact.importNote", { date: formatDate(new Date(Number(y), Number(m) - 1, Number(d)), { dateStyle: "long" }) }));
+
+const RowTitle = ({ id, glyph, children }: { id?: string; glyph: ProfileGlyph; children: string }) => (
+  <SectionHeader id={id} glyph={glyph}>{children}</SectionHeader>
+);
 
 const PencilIcon = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -66,20 +72,26 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
       <ul className="about-rows" data-component="ProfileCards">
         {cities.length ? (
           <li data-component="ProfileCards">
-            <h3 className="row-label" id="home-cities-title">{t("people.homeCities")}</h3>
+            <RowTitle id="home-cities-title" glyph="home">{t("people.homeCities")}</RowTitle>
             <span className="row-value">{cities.join(" · ")}</span>
           </li>
         ) : null}
         {address ? (
           <li data-component="ProfileCards">
-            <h3 className="row-label" id="home-address-title">{t("people.homeAddress")}</h3>
+            <RowTitle id="home-address-title" glyph="home">{t("people.homeAddress")}</RowTitle>
             <a className="row-value address-link" href={addressHref} target={addressHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
               title={t("people.a11yOpenHomeAddress", { name })}>{address.label}</a>
           </li>
         ) : null}
+        {contact?.birthday ? (
+          <li data-component="ProfileCards">
+            <RowTitle id="birthday-title" glyph="cake">{t("addContact.birthdayLabel")}</RowTitle>
+            <span className="row-value">{formatDate(new Date(contact.birthday.y ?? 2000, contact.birthday.m - 1, contact.birthday.d), contact.birthday.y ? { dateStyle: "long" } : { month: "long", day: "numeric" })}</span>
+          </li>
+        ) : null}
         {contact || place ? (
           <li ref={metHere as Ref<HTMLLIElement>} tabIndex={-1} className="met-here" data-component="ProfileCards">
-            <h3 className="row-label" id="met-here-title">{t("people.weMetHere")}</h3>
+            <RowTitle id="met-here-title" glyph="pin">{t("people.weMetHere")}</RowTitle>
             {place ? (
               <>
                 {place.date && meetingDetail(place.date) ? <time className="row-value" dateTime={place.date}>{meetingDetail(place.date)}</time> : null}
@@ -95,9 +107,14 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
         ) : null}
       </ul>
       {contact?.notes ? (
-        <p className="contact-notes" data-component="ProfileCards">
-          {localizedNotes(contact.notes)}
-        </p>
+        <ul className="about-rows" data-component="ProfileCards">
+          <li data-component="ProfileCards">
+            <RowTitle id="notes-title" glyph="notes">{t("people.notes")}</RowTitle>
+            <p className="contact-notes row-value" aria-labelledby="notes-title" data-component="ProfileCards">
+              {localizedNotes(contact.notes)}
+            </p>
+          </li>
+        </ul>
       ) : null}
       {contact ? (
         <>

@@ -63,6 +63,10 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 - Go directly to the requested screen. Add an intermediate chooser only when Marco explicitly
   asks for one. The People plus opens Add contact. Contact import starts at Import instead
   inside Add contact.
+- Design rules (owner, 19 Dec 2026), web and native: group content into sections, each with a heading
+  that has an icon (shared `SectionHeader`, icon required); build screens from shared components
+  (SectionHeader, info row, messenger tile, bottom sheet, buttons), same on both; no one-off layouts.
+  `frontend/tests/unit/section-headers.spec.ts` checks the profile and form screens.
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 
@@ -188,6 +192,11 @@ the newest main, batches requests, and schedules the full UI lane when main adva
 three of the five shared slots for this project and can borrow idle slots. One hosted job shares its
 runner across iPhone, iPad, Watch and macOS. The connector leaves running jobs in place and wakes
 each requesting chat when its run ends.
+
+**Daily tests** run every night (E2B suites plus the sharded Apple suite on GitHub macOS) and a morning
+job starts one fix chat when anything failed. Setup, result files, reruns and the quarantine rule:
+[docs/runbooks/daily-tests.md](docs/runbooks/daily-tests.md). A chat that fixes a failure verifies it with
+`scripts/e2b.sh` or `node scripts/daily/daily.mjs rerun …`.
 
 **Linux suites run in E2B**, never on the dev server, the same way OpenMates runs its CI: a fresh
 Linux E2B sandbox (Debian, 8 vCPU / 8 GB, Rust, Node 24, Playwright Chromium; slot and budget

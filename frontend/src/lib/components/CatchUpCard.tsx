@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef } from "react";
 import { backend } from "#lib/backend";
-import { applyCatchUp, catchUp, copy, inAppSuggestion, syncCatchUp, type Candidate } from "#lib/catch-up";
+import { applyCatchUp, catchUp, copy, inAppSuggestion, setCatchUpNever, syncCatchUp, type Candidate } from "#lib/catch-up";
 import { chatMetAt } from "#lib/chat-met";
 import { demo, notify } from "#lib/demo";
 import { t } from "#lib/i18n";
@@ -45,6 +45,7 @@ export default function CatchUpCard({ onOpenChat }: { onOpenChat: (chatId: strin
         <button type="button" className="button primary" onClick={() => message(pick)}>{t("notifications.catchUpActionMessage")}</button>
         <button type="button" className="button outline" onClick={() => applyCatchUp("inTouch", pick.key)}>{t("notifications.catchUpActionInTouch")}</button>
         <button type="button" className="button outline" onClick={() => applyCatchUp("notNow", pick.key)}>{t("notifications.catchUpActionNotNow")}</button>
+        <button type="button" className="button outline" onClick={() => setCatchUpNever(pick.key, true)}>{t("notifications.catchUpStopName", { name: pick.name.split(" ")[0] })}</button>
       </div>
     </section>
   );

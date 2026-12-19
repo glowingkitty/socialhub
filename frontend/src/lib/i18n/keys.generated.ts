@@ -145,9 +145,16 @@ export interface MessageParams {
   "addContact.fieldPhone": undefined;
   "addContact.fieldRemoved": { "field": string | number };
   "addContact.fieldType": undefined;
+  "addContact.formBirthday": undefined;
+  "addContact.formHome": undefined;
+  "addContact.formMet": undefined;
+  "addContact.formName": undefined;
   "addContact.formNoteAccount": undefined;
   "addContact.formNoteBrowser": undefined;
   "addContact.formNoteDevice": undefined;
+  "addContact.formNotes": undefined;
+  "addContact.formPhoto": undefined;
+  "addContact.formWays": undefined;
   "addContact.importAddedToExisting": { "count": number; "source": string | number };
   "addContact.importCallingCodeInvalid": undefined;
   "addContact.importChooseSignalFile": undefined;
@@ -280,8 +287,10 @@ export interface MessageParams {
   "addContact.peopleNearby": undefined;
   "addContact.peopleNearbyIn": { "city": string | number };
   "addContact.phone": undefined;
+  "addContact.photoAdd": undefined;
   "addContact.photoAlt": undefined;
   "addContact.photoCapture": undefined;
+  "addContact.photoChange": undefined;
   "addContact.photoInput": undefined;
   "addContact.pictureSaveFailed": undefined;
   "addContact.placeholderInternationalPhone": undefined;

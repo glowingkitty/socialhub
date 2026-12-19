@@ -296,12 +296,26 @@ extension L10n {
         public static func fieldRemoved(field: String) -> String { L10n.format("addContact.fieldRemoved", "%1$@ removed.", [L10n.Arg.string(field)]) }
         /// Type
         public static var fieldType: String { L10n.string("addContact.fieldType", "Type") }
+        /// Birthday
+        public static var formBirthday: String { L10n.string("addContact.formBirthday", "Birthday") }
+        /// Home cities
+        public static var formHome: String { L10n.string("addContact.formHome", "Home cities") }
+        /// Where you met
+        public static var formMet: String { L10n.string("addContact.formMet", "Where you met") }
+        /// Name
+        public static var formName: String { L10n.string("addContact.formName", "Name") }
         /// Saved to your account with end-to-end encryption. Place and address search send what you type to OpenStreetMap services.
         public static var formNoteAccount: String { L10n.string("addContact.formNoteAccount", "Saved to your account with end-to-end encryption. Place and address search send what you type to OpenStreetMap services.") }
         /// Saved only in this browser. Place and address search send what you type to OpenStreetMap services.
         public static var formNoteBrowser: String { L10n.string("addContact.formNoteBrowser", "Saved only in this browser. Place and address search send what you type to OpenStreetMap services.") }
         /// Saved only on this device. Place and address search send what you type to Apple Maps.
         public static var formNoteDevice: String { L10n.string("addContact.formNoteDevice", "Saved only on this device. Place and address search send what you type to Apple Maps.") }
+        /// Notes
+        public static var formNotes: String { L10n.string("addContact.formNotes", "Notes") }
+        /// Photo
+        public static var formPhoto: String { L10n.string("addContact.formPhoto", "Photo") }
+        /// Ways to reach
+        public static var formWays: String { L10n.string("addContact.formWays", "Ways to reach") }
         /// {count, plural, one {Added {source} to # existing contact.} other {Added {source} to # existing contacts.}}
         public static func importAddedToExisting(count: Int, source: String) -> String { L10n.plural("addContact.importAddedToExisting", count: count, english: L10n.Forms(one: "Added %2$@ to %1$lld existing contact.", other: "Added %2$@ to %1$lld existing contacts."), [L10n.Arg.int(count), L10n.Arg.string(source)], countIndex: 0) }
         /// Enter a country calling code such as +49, or leave it empty.
@@ -566,10 +580,14 @@ extension L10n {
         public static func peopleNearbyIn(city: String) -> String { L10n.format("addContact.peopleNearbyIn", "People nearby\nin %1$@", [L10n.Arg.string(city)]) }
         /// Phone number
         public static var phone: String { L10n.string("addContact.phone", "Phone number") }
+        /// Add photo
+        public static var photoAdd: String { L10n.string("addContact.photoAdd", "Add photo") }
         /// Contact photo
         public static var photoAlt: String { L10n.string("addContact.photoAlt", "Contact photo") }
         /// Capture a photo of you two
         public static var photoCapture: String { L10n.string("addContact.photoCapture", "Capture a photo\nof you two") }
+        /// Change photo
+        public static var photoChange: String { L10n.string("addContact.photoChange", "Change photo") }
         /// Take or choose a photo of you two
         public static var photoInput: String { L10n.string("addContact.photoInput", "Take or choose a photo of you two") }
         /// Couldn’t save the picture. Try again.
