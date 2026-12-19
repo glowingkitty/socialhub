@@ -114,7 +114,7 @@ public struct PostDraftFiles: Sendable, Equatable {
         case .feed: "feed.jpg"
         case .poster: "poster.jpg"
         case .document: "document"
-        case .keyframe(let index): "key-\(index).jpg"
+        case .keyframe(let index): "key-" + String(index) + ".jpg"
         }
         return media.id + "/" + name
     }
