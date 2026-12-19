@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect the daily SocialHub test results once the Apple run and the E2B suites have ended
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/socialhub-daily-run.sh collect
+TimeoutStartSec=20min
+Nice=5

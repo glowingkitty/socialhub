@@ -1,0 +1,9 @@
+[Unit]
+Description=Collect the daily SocialHub test results, every 20 minutes (a no-op when nothing is open)
+
+[Timer]
+OnCalendar=*:0/20
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,348 @@
+"""Daily Apple test run: plan shards, run one shard on a macOS runner, merge the results.
+
+    apple-daily.py plan    [--tests-per-shard N]          print the shard matrix (JSON)
+    apple-daily.py kit     --out DIR                      SocialHubKit unit tests (swift test)
+    apple-daily.py run     --device D --shard I/N --out DIR   one UI shard (build, run, retry failures once)
+    apple-daily.py summary --results DIR --out FILE       merge every shard result into one JSON file
+
+Used only by .github/workflows/apple-daily.yml. Every command writes plain JSON; a failed test is
+never dropped: a test that fails and then passes on the single retry is reported as `flaky`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APPLE = ROOT / "apple"
+
+# name -> scheme, destination, test target and the sources that define its test classes.
+DEVICES = {
+    "iphone": {"scheme": "SocialHub_iOS", "destination": "platform=iOS Simulator,name=iPhone 17",
+               "target": "SocialHubUITests", "dirs": ["SocialHubUITests"]},
+    "ipad": {"scheme": "SocialHub_iOS", "destination": "platform=iOS Simulator,name=iPad Air 11-inch (M4)",
+             "target": "SocialHubUITests", "dirs": ["SocialHubUITests"]},
+    "macos": {"scheme": "SocialHub_macOS", "destination": "platform=macOS", "target": "SocialHubMacUITests",
+              "dirs": ["SocialHubMacUITests"],
+              "files": ["LiveCallPairUITests", "CommunityReviewUITests", "ChatMessageMenuUITests",
+                        "ComposerSurfaceUITests", "ImageCropGestureUITests", "ContactInviteUITests"]},
+    "watch": {"scheme": "SocialHubWatch", "destination": "platform=watchOS Simulator,name=Apple Watch Series 11 (46mm)",
+              "target": "SocialHubWatchUITests", "dirs": ["SocialHubWatchUITests"]},
+}
+# Extra phone models that the Billing screen is checked on (same tests as apple-ci-run.py).
+EXTRA_PHONES = {
+    "iphone-mini": ("iPhone 13 mini", ["PlansUITests/testTheBillingPageShowsUsageTiersAndPurchases",
+                                       "UpgradeSheetUITests/testTheWelcomeNoteShowsOnce"]),
+    "iphone-promax": ("iPhone 17 Pro Max", ["PlansUITests/testTheBillingPageShowsUsageTiersAndPurchases",
+                                            "UpgradeSheetUITests/testTheWelcomeNoteShowsOnce"]),
+}
+# Classes that take several times longer than the others count more when shards are balanced.
+HEAVY = {"LongChatUITests": 6}
+CLASS_RE = re.compile(r"^\s*(?:final\s+)?class\s+(\w+)\s*:", re.M)
+TEST_RE = re.compile(r"func\s+(test\w+)\s*\(")
+CHUNK_TESTS = 12           # tests per xcodebuild call (own result bundle, so a hang loses one chunk)
+BUDGET_SECONDS = 95 * 60   # a shard stops starting new chunks after this; the rest is reported as not run
+
+
+def classes_of(device: str) -> dict[str, list[str]]:
+    """Test class -> its test method names, for one device's UI test target."""
+    cfg = DEVICES[device]
+    paths = []
+    for directory in cfg["dirs"]:
+        paths += sorted((APPLE / directory).glob("*.swift"))
+    for stem in cfg.get("files", []):
+        paths.append(APPLE / "SocialHubUITests" / f"{stem}.swift")
+    found: dict[str, list[str]] = {}
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        marks = [(m.start(), m.group(1)) for m in CLASS_RE.finditer(text)]
+        for i, (start, name) in enumerate(marks):
+            end = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+            tests = TEST_RE.findall(text[start:end])
+            if tests and name.endswith("Tests"):
+                found[name] = tests
+    return found
+
+
+def shard_classes(device: str, index: int, count: int) -> list[str]:
+    """Greedy balance: heaviest classes first, each to the currently lightest shard (deterministic)."""
+    classes = classes_of(device)
+    weight = {name: len(tests) * HEAVY.get(name, 1) for name, tests in classes.items()}
+    bins: list[list[str]] = [[] for _ in range(count)]
+    load = [0] * count
+    for name in sorted(classes, key=lambda n: (-weight[n], n)):
+        i = min(range(count), key=lambda k: (load[k], k))
+        bins[i].append(name)
+        load[i] += weight[name]
+    return sorted(bins[index])
+
+
+def plan(per_shard: int, only: str = "") -> dict:
+    """The shard matrix. `only` ("kit,iphone:ChatsUITests,macos:LongChatUITests/testX") limits it to a rerun."""
+    if only:
+        wanted: dict[str, list[str]] = {}
+        for item in (i.strip() for i in only.split(",") if i.strip()):
+            if item == "kit":
+                continue
+            device, _, test = item.partition(":")
+            if device not in DEVICES or not test:
+                raise SystemExit(f"bad --only item {item!r}: use kit or <iphone|ipad|macos|watch>:<Class[/test]>")
+            wanted.setdefault(device, []).append(test)
+        include = [{"device": d, "shard": "1/1", "key": f"{d}-rerun", "runner": "macos-26", "only": ",".join(t)}
+                   for d, t in wanted.items()]
+        return {"include": include, "ui": "true" if include else "false"}
+    include = []
+    for device in DEVICES:
+        total = sum(len(t) * HEAVY.get(n, 1) for n, t in classes_of(device).items())
+        count = max(1, math.ceil(total / per_shard))
+        include += [{"device": device, "shard": f"{i + 1}/{count}", "key": f"{device}-{i + 1}-of-{count}",
+                     "runner": "macos-26", "only": ""} for i in range(count)]
+    include += [{"device": name, "shard": "1/1", "key": f"{name}-1-of-1", "runner": "macos-26", "only": ""}
+                for name in EXTRA_PHONES]
+    return {"include": include, "ui": "true"}
+
+
+# ---------------------------------------------------------------- running tests
+
+
+def sh(argv: list[str], **kw) -> subprocess.CompletedProcess:
+    print("+ " + " ".join(argv), flush=True)
+    return subprocess.run(argv, check=False, **kw)
+
+
+def simulator_id(kind: str, model: str) -> str | None:
+    inventory = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True))
+    best = None
+    for runtime, sims in inventory["devices"].items():
+        platform, _, version = runtime.rsplit(".", 1)[-1].partition("-")
+        if platform != kind:
+            continue
+        key = tuple(int(p) for p in version.split("-") if p.isdigit())
+        for sim in sims:
+            if sim["isAvailable"] and sim["name"] == model and (best is None or key > best[0]):
+                best = (key, sim["udid"])
+    return best[1] if best else None
+
+
+def destination(spec: str) -> str | None:
+    if not spec.startswith("platform="):
+        return spec
+    platform = spec.split(",")[0].removeprefix("platform=")
+    if platform == "macOS":
+        return spec
+    kind = platform.removesuffix(" Simulator")
+    model = spec.split("name=", 1)[1]
+    udid = simulator_id(kind, model)
+    if not udid and kind == "iOS":
+        created = subprocess.run(["xcrun", "simctl", "create", model, model], capture_output=True, text=True)
+        udid = created.stdout.strip() if created.returncode == 0 else None
+    return f"{platform},id={udid}" if udid else None
+
+
+def parse_xcresult(bundle: Path) -> list[dict]:
+    """Every test case of one result bundle: id (Class/test), status, seconds, first failure message."""
+    out = subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", str(bundle)],
+                         capture_output=True, text=True)
+    if out.returncode:
+        return []
+    cases: list[dict] = []
+
+    def walk(node: dict, trail: list[str]):
+        kind, name = node.get("nodeType", ""), node.get("name", "")
+        if kind == "Test Case":
+            messages = []
+
+            def collect(n):
+                if n.get("nodeType") == "Failure Message":
+                    messages.append(n.get("name", ""))
+                for c in n.get("children", []):
+                    collect(c)
+            collect(node)
+            suite = trail[-1] if trail else ""
+            status = {"Passed": "passed", "Failed": "failed", "Skipped": "skipped"}.get(node.get("result", ""), "failed")
+            cases.append({"id": f"{suite}/{re.sub(r'[(][)]$', '', name)}", "status": status,
+                          "seconds": _seconds(node.get("duration")), "message": (messages[0] if messages else "")[:400]})
+            return
+        for child in node.get("children", []):
+            walk(child, trail + ([name] if kind == "Test Suite" else []))
+
+    for root in json.loads(out.stdout).get("testNodes", []):
+        walk(root, [])
+    return cases
+
+
+def _seconds(text) -> float:
+    m = re.search(r"([\d.]+)", str(text or ""))
+    return float(m.group(1)) if m else 0.0
+
+
+def xcodebuild(common: list[str], derived: str, action: str, selection: list[str], bundle: Path | None, settings: list[str]) -> int:
+    argv = [*common, "-derivedDataPath", derived, action, *selection, *settings]
+    if bundle:
+        argv += ["-resultBundlePath", str(bundle), "-parallel-testing-enabled", "NO",
+                 "-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "300"]
+    return sh(argv).returncode
+
+
+def run_shard(device: str, shard: str, out: Path, only: str = "") -> int:
+    index, count = (int(x) for x in shard.split("/"))
+    index -= 1
+    temp = Path(os.environ.get("RUNNER_TEMP", "/tmp"))
+    result = {"device": device, "shard": shard, "tests": [], "build": "ok", "not_run": []}
+    out.mkdir(parents=True, exist_ok=True)
+    if device in EXTRA_PHONES:
+        model, wanted = EXTRA_PHONES[device]
+        cfg = {**DEVICES["iphone"], "destination": f"platform=iOS Simulator,name={model}"}
+        selection_ids = wanted
+    else:
+        cfg = DEVICES[device]
+        selection_ids = [i for i in only.split(",") if i] if only else shard_classes(device, index, count)
+    dest = destination(cfg["destination"])
+    if not dest:
+        result.update(build="failed", error=f"required simulator unavailable ({cfg['destination']})")
+        (out / "result.json").write_text(json.dumps(result, indent=1))
+        return 1
+    target = cfg["target"]
+    common = ["xcodebuild", "-project", str(APPLE / "SocialHub.xcodeproj"), "-scheme", cfg["scheme"], "-destination", dest]
+    settings = ["CODE_SIGNING_ALLOWED=NO"]
+    derived = str(temp / f"products-{device}")
+    if xcodebuild(common, derived, "build-for-testing", [], None, settings):
+        result.update(build="failed", error="build-for-testing failed")
+        (out / "result.json").write_text(json.dumps(result, indent=1))
+        return 1
+    journal = temp / "long-chat-journal.json"
+    if journal.exists():
+        os.environ["SOCIALHUB_CHAT_BENCH_JOURNAL"] = str(journal)
+    # Chunks of about CHUNK_TESTS tests, each with its own result bundle.
+    sizes = {n: len(t) for n, t in classes_of(device).items()} if device not in EXTRA_PHONES else {}
+    chunks, current, size = [], [], 0
+    for item in selection_ids:
+        current.append(item)
+        size += sizes.get(item, 1)
+        if size >= CHUNK_TESTS:
+            chunks.append(current)
+            current, size = [], 0
+    if current:
+        chunks.append(current)
+    started = time.time()
+    seen: dict[str, dict] = {}
+    for n, chunk in enumerate(chunks):
+        if time.time() - started > BUDGET_SECONDS:
+            result["not_run"] += [c for rest in chunks[n:] for c in rest]
+            break
+        bundle = out / f"chunk-{n}.xcresult"
+        xcodebuild(common, derived, "test-without-building", [f"-only-testing:{target}/{c}" for c in chunk], bundle, settings)
+        cases = parse_xcresult(bundle)
+        if not cases:  # the bundle is missing or unreadable: the chunk crashed before reporting
+            result["not_run"] += chunk
+        for case in cases:
+            seen[case["id"]] = case
+        if not any(c["status"] == "failed" for c in cases):
+            sh(["rm", "-rf", str(bundle)])  # keep only the bundles that have a failure
+    failed = [c for c in seen.values() if c["status"] == "failed"]
+    if failed and time.time() - started < BUDGET_SECONDS + 15 * 60:
+        # One retry of the failed tests only: passing now means flaky, never silently green.
+        bundle = out / "retry.xcresult"
+        ids = [c["id"] for c in failed]
+        xcodebuild(common, derived, "test-without-building", [f"-only-testing:{target}/{i}" for i in ids], bundle, settings)
+        for case in parse_xcresult(bundle):
+            before = seen.get(case["id"])
+            if before and before["status"] == "failed":
+                if case["status"] == "passed":
+                    before.update(status="flaky", first_failure=before["message"], message="failed once, passed on the retry")
+                else:
+                    before["retried"] = True
+    result["tests"] = sorted(seen.values(), key=lambda c: c["id"])
+    result["seconds"] = round(time.time() - started)
+    (out / "result.json").write_text(json.dumps(result, indent=1))
+    hard = [c for c in result["tests"] if c["status"] == "failed"]
+    print(f"{device} {shard}: {len(result['tests'])} tests, {len(hard)} failed, "
+          f"{sum(c['status'] == 'flaky' for c in result['tests'])} flaky, {len(result['not_run'])} not run", flush=True)
+    return 1 if hard or result["not_run"] else 0
+
+
+# ---------------------------------------------------------------- kit
+
+
+KIT_CASE = re.compile(r"Test Case '-\[(?:\w+\.)?(\w+) (\w+)\]' (passed|failed|skipped) \(([\d.]+) seconds\)")
+KIT_ERROR = re.compile(r"error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)")
+
+
+def run_kit(out: Path) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    log = out / "kit.log"
+    with log.open("w") as handle:
+        proc = subprocess.run(["swift", "test", "--package-path", str(APPLE / "SocialHubKit")],
+                              stdout=handle, stderr=subprocess.STDOUT, text=True)
+    text = log.read_text(errors="replace")
+    messages: dict[str, str] = {}
+    for m in KIT_ERROR.finditer(text):
+        messages.setdefault(f"{m.group(1)}/{m.group(2)}", m.group(3)[:400])
+    tests = [{"id": f"{m.group(1)}/{m.group(2)}", "status": m.group(3), "seconds": float(m.group(4)),
+              "message": messages.get(f"{m.group(1)}/{m.group(2)}", "")} for m in KIT_CASE.finditer(text)]
+    result = {"device": "kit", "shard": "1/1", "tests": tests, "build": "ok" if tests else "failed", "not_run": []}
+    if not tests:
+        result["error"] = "no test result in the swift test output (build failure?): " + " | ".join(text.strip().splitlines()[-5:])[:600]
+    (out / "result.json").write_text(json.dumps(result, indent=1))
+    failed = [t for t in tests if t["status"] == "failed"]
+    print(f"kit: {len(tests)} tests, {len(failed)} failed (exit {proc.returncode})", flush=True)
+    return 1 if failed or not tests or proc.returncode else 0
+
+
+# ---------------------------------------------------------------- summary
+
+
+def summarize(results: Path) -> dict:
+    areas: dict[str, dict] = {}
+    failed: list[dict] = []
+    flaky: list[dict] = []
+    problems: list[str] = []
+    for path in sorted(results.rglob("result.json")):
+        data = json.loads(path.read_text())
+        area = "apple-" + re.sub(r"-\d+-of-\d+$", "", data["device"]) if data["device"] != "kit" else "apple-kit"
+        a = areas.setdefault(area, {"passed": 0, "failed": 0, "flaky": 0, "skipped": 0, "not_run": 0, "collected": 0})
+        for t in data["tests"]:
+            a["collected"] += 1
+            a[{"passed": "passed", "failed": "failed", "flaky": "flaky", "skipped": "skipped"}[t["status"]]] += 1
+            row = {"area": area, "id": t["id"], "message": t.get("message", "")}
+            (failed if t["status"] == "failed" else flaky if t["status"] == "flaky" else []).append(row)
+        a["not_run"] += len(data.get("not_run", []))
+        if data.get("build") != "ok":
+            problems.append(f"{area} {data['shard']}: {data.get('error', 'build failed')}")
+        if data.get("not_run"):
+            problems.append(f"{area} {data['shard']}: {len(data['not_run'])} test classes not run (time budget or crash)")
+    return {"areas": areas, "failed_tests": failed, "flaky_tests": flaky, "problems": problems}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan"); p.add_argument("--tests-per-shard", type=int, default=45); p.add_argument("--only", default="")
+    k = sub.add_parser("kit"); k.add_argument("--out", type=Path, required=True)
+    r = sub.add_parser("run"); r.add_argument("--device", required=True); r.add_argument("--shard", required=True)
+    r.add_argument("--out", type=Path, required=True); r.add_argument("--only", default="")
+    s = sub.add_parser("summary"); s.add_argument("--results", type=Path, required=True); s.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    if args.cmd == "plan":
+        print(json.dumps(plan(args.tests_per_shard, args.only), separators=(",", ":")))
+        return 0
+    if args.cmd == "kit":
+        return run_kit(args.out)
+    if args.cmd == "run":
+        return run_shard(args.device, args.shard, args.out, args.only)
+    summary = summarize(args.results)
+    args.out.write_text(json.dumps(summary, indent=1))
+    for area, c in summary["areas"].items():
+        print(f"{area}: {c['passed']} passed, {c['failed']} failed, {c['flaky']} flaky, {c['skipped']} skipped, {c['not_run']} not run")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
