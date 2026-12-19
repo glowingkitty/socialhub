@@ -180,17 +180,9 @@ public struct EventPageMetadata: Equatable, Sendable {
     /// a date alone (local midnight).
     static func date(_ text: String) -> Date? {
         let text = text.trimmingCharacters(in: .whitespaces)
-        for options: ISO8601DateFormatter.Options in [[.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime]] {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = options
-            if let date = formatter.date(from: text) { return date }
-        }
-        let local = DateFormatter()
-        local.locale = Locale(identifier: "en_US_POSIX")
-        local.timeZone = .current
+        if let date = SharedFormatters.parseISO(text) { return date }
         for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mmZZZZZ", "yyyy-MM-dd"] {
-            local.dateFormat = format
-            if let date = local.date(from: text) { return date }
+            if let date = SharedFormatters.date(text, .format(format), locale: Locale(identifier: "en_US_POSIX")) { return date }
         }
         return nil
     }

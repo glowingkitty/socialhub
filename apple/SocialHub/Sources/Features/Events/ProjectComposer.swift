@@ -156,7 +156,7 @@ struct ProjectComposer: View {
         let body = project?.body
         title = body?.title ?? project?.title ?? ""
         text = body?.text ?? project?.description ?? ""
-        if let date = body?.startsAt.flatMap({ ISO8601DateFormatter().date(from: $0) }) { start = date; hasDate = true }
+        if let date = body?.startsAt.flatMap({ SharedFormatters.parseISO($0) }) { start = date; hasDate = true }
         place = body?.location ?? ""
         links = (body?.links ?? []).map { EditableLink(url: $0.url, label: $0.label ?? "") }
         audience = project?.audience ?? .everyone
@@ -182,7 +182,7 @@ struct ProjectComposer: View {
                                links: kept.isEmpty ? nil : kept.map { ItemLink(url: $0.url.trimmingCharacters(in: .whitespaces),
                                                                                label: $0.label.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.label.trimmingCharacters(in: .whitespaces)) },
                                interests: tags.isEmpty ? nil : tags,
-                               startsAt: hasDate ? ISO8601DateFormatter().string(from: start) : nil,
+                               startsAt: hasDate ? SharedFormatters.isoSeconds(start) : nil,
                                location: place.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : place.trimmingCharacters(in: .whitespacesAndNewlines))
         saving = true
         Task {

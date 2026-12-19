@@ -20,16 +20,13 @@ public enum CongressSchedule {
     }
 
     public static func day(_ startsAt: String?) -> String? {
-        guard let startsAt, let instant = ISO8601DateFormatter().date(from: startsAt) else { return nil }
-        return localFormatter("yyyy-MM-dd").string(from: instant)
+        guard let startsAt, let instant = SharedFormatters.parseISO(startsAt) else { return nil }
+        return local(instant, "yyyy-MM-dd")
     }
 
-    private static func localFormatter(_ pattern: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = TimeZone(identifier: "Europe/Berlin")
-        formatter.dateFormat = pattern
-        return formatter
+    /// The conference's own day and clock (Hamburg), whatever this device's zone is.
+    private static func local(_ date: Date, _ pattern: String) -> String {
+        SharedFormatters.string(date, .format(pattern), locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "Europe/Berlin") ?? .current)
     }
 
     public static func events(from data: Data) throws -> [EventItem] {
@@ -42,14 +39,11 @@ public enum CongressSchedule {
                                startsAt: "2026-12-27T00:00:00+01:00", endsAt: "2026-12-31T00:00:00+01:00",
                                listingSource: ListingSource(name: "Chaos Computer Club", url: feed.scheduleUrl)) // i18n-ignore: organisation name
         parent.ticketRequired = true
-        let iso = ISO8601DateFormatter()
-        let date = localFormatter("EEE d MMM") // i18n-ignore: canonical date format for imported records
-        let time = localFormatter("HH:mm")
         return [parent] + feed.sessions.compactMap { session in
-            guard let start = iso.date(from: session.startsAt), let end = iso.date(from: session.endsAt) else { return nil }
+            guard let start = SharedFormatters.parseISO(session.startsAt), let end = SharedFormatters.parseISO(session.endsAt) else { return nil }
             return EventItem(host: session.organizer, id: "\(id)-\(session.id)", title: session.title,
-                             venue: session.room ?? "", spaceId: "", date: date.string(from: start),
-                             time: "\(time.string(from: start))–\(time.string(from: end))",
+                             venue: session.room ?? "", spaceId: "", date: local(start, "EEE d MMM"), // i18n-ignore: canonical date format for imported records
+                             time: "\(local(start, "HH:mm"))–\(local(end, "HH:mm"))",
                              image: "", description: "", category: "Session", attendees: [], going: false,
                              address: session.room == nil ? "" : parent.venue, x: 0, y: 0,
                              startsAt: session.startsAt, endsAt: session.endsAt,

@@ -259,11 +259,8 @@ public enum ComposerCopy {
     /// "11 December 2026" in the UI language (English keeps the day-month order; web `longDate`).
     public static func date(_ date: Date?, timeZone: TimeZone = .current, withYear: Bool = true) -> String {
         guard let date else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = L10n.language == "en" ? Locale(identifier: "en_GB") : L10n.locale
-        formatter.timeZone = timeZone
-        formatter.setLocalizedDateFormatFromTemplate(withYear ? "dMMMMyyyy" : "dMMMM")
-        return formatter.string(from: date)
+        return SharedFormatters.string(date, .template(withYear ? "dMMMMyyyy" : "dMMMM"),
+                                       locale: L10n.language == "en" ? Locale(identifier: "en_GB") : L10n.locale, timeZone: timeZone)
     }
 
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {

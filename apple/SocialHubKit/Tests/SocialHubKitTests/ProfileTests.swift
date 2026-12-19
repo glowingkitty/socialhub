@@ -16,7 +16,7 @@ final class ProfileTests: XCTestCase {
     func testHeaderLines() {
         let lena = person("lena", name: "Lena Berg")
         XCTAssertEqual(ProfileInfo.livesIn(lena), "Hamburg, Germany")
-        XCTAssertEqual(ProfileInfo.metAt(lena), "Neighbourhood Garden")
+        XCTAssertEqual(ProfileInfo.metAt(lena), "You met at Neighbourhood Garden", "the place, worded like the web profile")
         XCTAssertNil(ProfileInfo.metAt(person("x", name: "X", connected: false)))
         XCTAssertEqual(ProfileInfo.firstName(lena.name), "Lena")
         XCTAssertEqual(ProfileInfo.initials("Lena Berg"), "LB")

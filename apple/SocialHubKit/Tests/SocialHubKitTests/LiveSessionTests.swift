@@ -1038,8 +1038,8 @@ final class LiveSessionTests: XCTestCase {
 
     func testOwnPrivateNameIsSetAndClearedThroughTheCore() async throws {
         let session = makeSession(profile: "ari")
-        await session.start()
-        await session.finishBackgroundWork()   // start() syncs the profile name in the background first
+        try await session.connectDevice(.share)
+        await session.finishBackgroundWork()   // creating the identity syncs the profile name in the background first
         bridge.ownShared = ["phone": "+49 30 5550123"]
         let initial = try await session.privateName()
         XCTAssertEqual(initial, "")
@@ -1121,6 +1121,7 @@ final class LiveSessionTests: XCTestCase {
         bridge.chatList = [["id": "c1", "sequence": 140]]
         bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2"]]]
         try await session.refreshChats()
+        await session.finishBackgroundWork()   // sign-in reads must not land in the counted calls below
         bridge.localMessages["c1"] = (1...140).map { seq in
             ["id": .string("m\(seq)"), "sequence": .number(Double(seq)), "sender_id": "p2", "text": "row",
              "created_at": "2026-11-27T10:00:00Z"]

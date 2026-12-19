@@ -18,11 +18,7 @@ public enum L10nFormat {
 
     /// A date from a template of fields (`"EEEMMMd"`, `"MMMMy"`), ordered for the language.
     public static func date(_ date: Date, template: String, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = L10n.locale
-        formatter.timeZone = timeZone
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
+        SharedFormatters.string(date, .template(template), locale: L10n.locale, timeZone: timeZone)
     }
 
     /// "3 min ago", "in 2 days", "yesterday"; under 45 seconds "now".

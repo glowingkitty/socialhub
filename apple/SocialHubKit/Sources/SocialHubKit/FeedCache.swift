@@ -25,11 +25,8 @@ public enum OfflineNotice {
         let time: String
         if L10n.language == "en" {
             // English keeps "02:31" / "7 Dec, 02:31" (web offline-copy.ts).
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_GB")
-            formatter.timeZone = timeZone
-            formatter.dateFormat = sameDay ? "HH:mm" : "d MMM, HH:mm" // i18n-ignore: date pattern
-            time = formatter.string(from: date)
+            time = SharedFormatters.string(date, .format(sameDay ? "HH:mm" : "d MMM, HH:mm"), // i18n-ignore: date pattern
+                                           locale: Locale(identifier: "en_GB"), timeZone: timeZone)
         } else {
             time = L10nFormat.date(date, template: sameDay ? "HHmm" : "dMMMHHmm", timeZone: timeZone)
         }
