@@ -976,6 +976,12 @@ struct ChatMessageLog: View {
     @State private var pendingScroll: (id: String, anchor: UnitPoint)?
     @State private var loadTask: Task<Void, Never>?
     @State private var stickingUntil = Date.distantPast
+    // Following the newest message: set when the chat opens at the bottom or after a send, cleared
+    // by the reader's own scrolling. While set, any change of the content height (an audio bubble
+    // loading its waveform or transcript, a summary, an image) keeps the bottom in view.
+    @State private var pinnedToBottom = false
+    @State private var repinning = false
+    @State private var lastDistance: CGFloat = 0
 
     private var page: [Message] {
         guard let pageIDs else { return Array(conversation.messages.suffix(40)) }
@@ -999,6 +1005,7 @@ struct ChatMessageLog: View {
         // While the swapped rows settle, a transient scroll offset near the top must not page
         // older rows in (that dropped the newest rows, the sent one included, from the window).
         stickingUntil = Date().addingTimeInterval(1.2)
+        pinnedToBottom = true
         requestScroll(Self.bottomId, .bottom)
         Task { @MainActor in
             for delay in [60, 200, 450, 900] {
@@ -1386,13 +1393,14 @@ struct ChatMessageLog: View {
                     if let firstUnread { reveal(firstUnread, anchor: .top) } else { reveal(notificationMessage) }
                 } else if model.returningToTab, let saved = model.chatScrolls[conversation.id] {
                     resumedTabScroll = true
-                    if saved.atBottom { scrollPosition.scrollTo(edge: .bottom) }
+                    if saved.atBottom { scrollPosition.scrollTo(edge: .bottom); pinnedToBottom = true }
                     else if let id = saved.message { reveal(id, anchor: .top) }
                     else { scrollPosition.scrollTo(y: saved.top) }
                 } else if let firstUnread {
                     reveal(firstUnread, anchor: .top)
                 } else {
                     reader.scrollTo(Self.bottomId, anchor: .bottom)
+                    pinnedToBottom = true
                 }
                 started = true
             }
@@ -1404,6 +1412,23 @@ struct ChatMessageLog: View {
                             underfilled: g.containerSize.height > 0 && g.contentSize.height <= g.containerSize.height + 1)
             } action: { _, geometry in
                 currentTop = geometry.top
+                lastDistance = geometry.distanceFromBottom
+                // The content grew or shrank under a reader who follows the newest message (a
+                // negative distance is an offset past the end: the blank viewport).
+                if pinnedToBottom, started, retainedAnchor == nil, !repinning, abs(geometry.distanceFromBottom) > 2,
+                   visibleRows.last?.id == conversation.messages.last?.id {
+                    repinning = true
+                    Task { @MainActor in
+                        defer { repinning = false }
+                        for delay in [0, 120] {
+                            try? await Task.sleep(for: .milliseconds(delay))
+                            guard pinnedToBottom, !Task.isCancelled else { return }
+                            scrollPosition = ScrollPosition()
+                            await Task.yield()
+                            scrollPosition.scrollTo(edge: .bottom)
+                        }
+                    }
+                }
                 let atLatest = visibleRows.last?.id == conversation.messages.last?.id
                 nearBottom = atLatest && geometry.distanceFromBottom < 120
                 showLatest = !atLatest || geometry.distanceFromBottom > 24
@@ -1418,6 +1443,10 @@ struct ChatMessageLog: View {
                     let first = rowFrames.filter { $0.value >= 0 }.min { $0.value < $1.value }?.key
                     model.chatScrolls[conversation.id] = (geometry.top, atLatest && geometry.distanceFromBottom <= 2, first)
                 }
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { pinnedToBottom = false }
+                else if phase == .idle { pinnedToBottom = lastDistance < 24 && visibleRows.last?.id == conversation.messages.last?.id }
             }
             .onChange(of: conversation.messages.last?.id) { old, new in
                 guard playingMessage == nil, notificationTap == handledNotificationTap,

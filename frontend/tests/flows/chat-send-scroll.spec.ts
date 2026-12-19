@@ -36,3 +36,21 @@ for (const scrolledUp of [false, true]) {
     expect(await shownRows(page)).toBeGreaterThanOrEqual(3);
   });
 }
+
+// Marco, 19 Dec 2026 (iOS): a voice message last opened to a blank log because its bubble changed
+// height after the first scroll. A last row that grows after opening (waveform, transcript, summary)
+// keeps the newest message in view while the reader is at the bottom.
+test('a last message that grows after the chat opened stays in view', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { log } = await longChat(page);
+  await page.waitForTimeout(500);
+  await log.evaluate(el => {
+    const rows = el.querySelectorAll('[data-message-id]');
+    const last = rows[rows.length - 1] as HTMLElement;
+    const extra = document.createElement('div');
+    extra.style.height = '260px'; extra.textContent = 'Transcript arriving late';
+    last.appendChild(extra);
+  });
+  await expect.poll(() => log.evaluate(el => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThanOrEqual(2);
+  await expect(log.getByText('Transcript arriving late')).toBeInViewport();
+});

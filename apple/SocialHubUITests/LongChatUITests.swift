@@ -60,6 +60,34 @@ final class LongChatUITests: SocialHubUITestCase {
         app.buttons["send-message"].tap()
     }
 
+    /// Marco, 19 Dec 2026: with his own voice message last, opening the chat showed a blank log.
+    private func assertOpensAtTheVoiceMessage(_ extra: [String], lateGrowth: Bool = false) {
+        let app = launch(section: "chats", extra: ["-SHLongChatBenchmark", "-SHLongChatLastVoice"] + extra)
+        app.buttons["chat-benchmark-10k"].tap()
+        let log = app.descendants(matching: .any)["chat-messages"].firstMatch
+        waitFor(log)
+        let voice = log.buttons.matching(identifier: "voice-play").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }
+        XCTAssertNotNil(voice)
+        if lateGrowth { sleep(4) }
+        let newest = log.buttons.matching(identifier: "voice-play").allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }
+        XCTAssertTrue(newest?.waitForExistence(timeout: 20) == true, "the last voice message is shown")
+        let frame = newest?.frame ?? .zero
+        XCTAssertTrue(log.frame.contains(frame), "the voice message is inside the log: \(frame) in \(log.frame)")
+        XCTAssertLessThan(log.frame.maxY - frame.maxY, 200, "no blank space below the voice message: \(frame) in \(log.frame)")
+    }
+
+    func testOpeningAChatWhoseLastMessageIsYourVoiceMessageShowsIt() {
+        assertOpensAtTheVoiceMessage([])
+    }
+
+    func testOpeningAGroupWhoseLastMessageIsYourVoiceMessageShowsIt() {
+        assertOpensAtTheVoiceMessage(["-SHLongChatGroup"])
+    }
+
+    func testATranscriptArrivingAfterOpeningKeepsTheVoiceMessageInView() {
+        assertOpensAtTheVoiceMessage(["-SHLongChatLateTranscript"], lateGrowth: true)
+    }
+
     func testSendingInALongChatKeepsTheNewestMessagesVisible() {
         let app = openLongChat()
         typeAndSend(app, "Sent from a long chat")
