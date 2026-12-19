@@ -9,14 +9,13 @@ Update the text for every new version.
 
 <!-- what-to-test:start -->
 - Events (new): Join on a card or event page, confirm the calendar entry, allow notifications. It tops "My upcoming events"; reminders come in the morning and an hour before. Leave removes them.
+- Interested (new): the star beside Join. It offers the calendar as free time, and switching to Going updates that entry. Settings > About me: who sees your events. "Options" is gone; "Request removal" is a link.
 - Spaces: saved ones come first and have a bookmark pin on the map.
 - Read state (fixed): read a chat on one device; its unread count and notifications clear on your others.
 - Show AI summaries (new): Settings > AI. Off hides summaries; transcripts stay.
 - Long chats (fixed): scroll up in your longest chat on Mac and iPhone (trackpad, mouse wheel, scrollbar). It keeps loading to the first message, with "Loading earlier messages" while it works.
 - Chat start (new): large picture and name, how you met with a map (tap it to navigate), a lock line, and the chat settings (tap to open).
 - Bottom sheets (redone): every menu, filter and chooser slides up over the blurred app, fits its content, has a handle and close button, and the main button sits at the bottom.
-- Events: Filter, then Search events. The keyboard opens and the sheet stays.
-- New post > microphone: the same recorder as in chats (waveform, pause, playback, pauses shortened).
 - Posts (new): a card offers Connect accounts (Buffer); close it or connect and it stays gone.
 - Add to calendar (fixed): on an event, tap the calendar icon. The calendar editor opens filled in; tap Add. No more .ics share sheet.
 - Navigate (new): on an event or space, choose Apple Maps or Google Maps.

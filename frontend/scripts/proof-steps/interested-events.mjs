@@ -1,0 +1,26 @@
+export default async (page, { checkpoint }) => {
+  const pause = (ms = 900) => page.waitForTimeout(ms);
+  await pause(1500);
+  await page.goto(new URL("/?panel=event:crafting#events", page.url()).toString());
+  await pause(2000);
+  await checkpoint("event-people-met");
+  await page.getByRole("button", { name: "Interested", exact: true }).click();
+  await pause(1500);
+  await checkpoint("interested");
+  await page.getByRole("button", { name: /^Join/ }).first().click();
+  await pause(1500);
+  await checkpoint("going");
+  await page.getByRole("button", { name: /^Leave/ }).first().click();
+  await page.getByRole("button", { name: "Interested", exact: true }).click();
+  await pause();
+  await page.goto(new URL("/#events", page.url()).toString());
+  await pause(2000);
+  await checkpoint("my-upcoming-interested");
+  await page.goto(new URL("/profile", page.url()).toString());
+  await pause(1500);
+  await page.getByRole("tab", { name: "About me", exact: true }).click();
+  await pause(1200);
+  await page.getByRole("region", { name: /Who sees which events/ }).evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await pause(1200);
+  await checkpoint("who-sees");
+};

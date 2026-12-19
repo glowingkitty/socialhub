@@ -96,11 +96,33 @@ visibility and audience (`409 audience_change_not_allowed`; delete and recreate 
 
 `PUT /events/{id}/rsvp {status: going | interested | not_going}`, `DELETE` to leave.
 
-- **Counts are plain**: everyone who can see an event sees how many are going and interested.
-- **Connections going**: each reader gets only *their own active connections* who answered
-  "going" (`rsvp.connections_going`), computed by the server, which already knows the
-  connection graph and the RSVPs. Nothing new is revealed to the server, and nobody gets a list
-  of strangers.
+- **Counts are plain**: everyone who can see an event sees how many are going. "Interested" is
+  private and never counted by the server (see below).
+- **Connections going / interested**: not the server's to say. `rsvp.connections_going` is always
+  empty; people you met who are going or interested come from their sealed peer cards (below).
+
+### Interested and who sees it (18 Dec 2026)
+
+States: none → **Interested** (star) ↔ **Going** → leave. Switching replaces the other state.
+
+- **Interested is end-to-end only.** It is stored as `i:<event id>` in the encrypted `preferences`
+  record (`event_marks`, going is `g:<id>`; the newest 200), synced across the account's devices,
+  and never sent to the server. "Going" on a member event still does the server RSVP (the host
+  and the join flow need it); "going" on a community listing is only `joined_listings`.
+  Consequence: hosts cannot notify interested people of a change or a cancellation.
+- **Audience** (`event_audience` in the same record): `met` People I've met (default), `close`
+  Close friends, `nobody` Only me. The newest 40 marks (joined listings count as going) travel in the
+  sealed peer card (`event_marks: [{i, s: "g"|"i"}]`, like birthdays) to people in the audience only.
+  Changing the audience re-issues the cards. Received marks stay on the device; the event page shows
+  "Alex and 2 others you met are interested · 1 going" with avatars.
+- **Calendar**: Interested also offers the calendar as tentative and free (Apple: editor with
+  availability *free*; web: `.ics` with `STATUS:TENTATIVE`, `TRANSP:TRANSPARENT`). Going is busy.
+  Apple finds the entry it added (stored identifier, asks for calendar access once) and updates it;
+  the `.ics` keeps one UID and a higher `SEQUENCE`, so importing it again updates the entry.
+- **Reminders**: Interested gets one softer reminder (the morning one; the hour before when the event
+  starts early). "My upcoming events" lists Interested after Going.
+- Tests: `crates/socialhub-server/tests/event_marks.rs`, `event_marks` unit tests in the core,
+  `joined.spec.ts`, `event-people.spec.ts`, Apple `EventMarksTests`.
 - **The host** sees everyone who answered going or interested (`GET /events/{id}/attendees`,
   `403 host_only` for anyone else).
 - The server knows who answered, also for private events. That metadata is the price of plain
