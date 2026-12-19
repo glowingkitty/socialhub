@@ -27,12 +27,44 @@ export function chatFileSizeError(file: File): string | undefined {
 /** Bars in a voice message's waveform. */
 export const WAVEFORM_BARS = 64;
 /**
- * Soft limit of a voice message: at 5:00 the recording stops by itself and stays as a preview,
- * ready to send (nothing is lost). The core accepts up to four hours; a chat note stays short.
+ * Limit of a voice message: at 10:00 the recording stops by itself and stays as a preview,
+ * ready to send (nothing is lost). The core refuses longer ones when sending and when receiving
+ * (`MAX_VOICE_MS`, one second of rounding allowed); the server only sees ciphertext.
  */
-export const MAX_VOICE_SECONDS = 5 * 60;
-/** The timer counts down ("0:30 left") for the last seconds before the soft limit. */
+export const MAX_VOICE_SECONDS = 10 * 60;
+/** The timer counts down ("0:30 left") from 9:30, the last seconds before the limit. */
 export const VOICE_WARN_SECONDS = 30;
+/** How long the timer's accent pulse lasts after a full minute (matches the CSS animation). */
+export const VOICE_PULSE_SECONDS = 1.2;
+
+/**
+ * Minute feedback (docs/specs/chat-files.md "Minute marks"): one haptic pulse at 1:00, two at
+ * 2:00, three at 3:00 and so on, with the timer pulsing at the same moment. Returns the minute
+ * reached when `elapsed` crossed a full minute since `previous` (the latest one if several
+ * passed at once), else null. No mark at the limit itself: the recording stops there.
+ */
+export function voiceMinuteMark(previous: number, elapsed: number): number | null {
+  const minute = Math.floor(elapsed / 60);
+  if (minute < 1 || minute <= Math.floor(previous / 60) || elapsed >= MAX_VOICE_SECONDS) return null;
+  return minute;
+}
+/** The minute whose pulse the timer shows right now (the first moments after a full minute). */
+export function voicePulseMinute(elapsed: number): number | null {
+  const minute = Math.floor(elapsed / 60);
+  return minute >= 1 && elapsed < MAX_VOICE_SECONDS && elapsed - minute * 60 < VOICE_PULSE_SECONDS ? minute : null;
+}
+/** `navigator.vibrate` pattern for a minute mark: `minute` short pulses, 180 ms apart. */
+export function voiceMinutePattern(minute: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < minute; i++) out.push(...(i ? [140, 40] : [40]));
+  return out;
+}
+/** Buzz where the browser supports it (it follows the device's own vibration settings). */
+export function voiceMinuteHaptic(minute: number) {
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    try { navigator.vibrate(voiceMinutePattern(minute)); } catch { /* not allowed here */ }
+  }
+}
 
 export interface PreparedChatFile {
   id: string;

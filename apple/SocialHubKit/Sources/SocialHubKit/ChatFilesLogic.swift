@@ -67,8 +67,9 @@ public enum ChatFilesLogic {
     }
 
     public static let waveformBars = 64
-    /// Soft limit: at 5:00 the recording stops by itself and stays ready to send (web MAX_VOICE_SECONDS).
-    public static let maxVoiceSeconds = 5.0 * 60
+    /// Limit: at 10:00 the recording stops by itself and stays ready to send (web MAX_VOICE_SECONDS;
+    /// the core refuses longer voice messages, `MAX_VOICE_MS`).
+    public static let maxVoiceSeconds = 10.0 * 60
     /// The timer counts down for the last seconds before the soft limit.
     public static let voiceWarnSeconds = 30.0
     static let chunk = 1024 * 1024

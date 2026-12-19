@@ -52,6 +52,15 @@
   font-variant-numeric: tabular-nums;
   flex: 0 0 auto;
 }
+.voice-pill-time[data-pulse][data-component="VoiceRecordingPill"] {
+  display: inline-block;
+  transform-origin: left center;
+  animation: voice-pill-minute 1.2s ease-out;
+}
+@keyframes voice-pill-minute { 0%, 60% { transform: scale(1.3); font-weight: 800; text-shadow: 0 0 8px currentColor; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-pill-time[data-pulse][data-component="VoiceRecordingPill"] { animation: none; font-weight: 800; }
+}
 .voice-pill-name[data-component="VoiceRecordingPill"] {
   min-width: 0;
   overflow: hidden;

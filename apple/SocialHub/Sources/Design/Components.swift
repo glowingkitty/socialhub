@@ -8,6 +8,9 @@ import SocialHubKit
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(AppKit)
+import AppKit
+#endif
 
 // MARK: Buttons
 
@@ -325,10 +328,47 @@ enum Haptics {
         soft.prepare()
         #endif
     }
+    /// A full minute of voice recording: `minute` short pulses (one at 1:00, two at 2:00 …). iOS
+    /// UIKit generators follow the system haptics setting; a Mac with a Force Touch trackpad gets
+    /// the generic alignment feedback; elsewhere (or in the background) nothing happens.
+    static func minuteMark(_ minute: Int) {
+        Task { @MainActor in
+            for i in 0..<max(1, minute) {
+                if i > 0 { try? await Task.sleep(for: .seconds(VoiceSessionLogic.pulseGap)) }
+                #if os(iOS)
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.prepare()
+                generator.impactOccurred(intensity: 0.9)
+                #elseif os(macOS)
+                NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+                #endif
+            }
+        }
+    }
     /// A row snapped open to show its buttons.
     static func snapOpen() {
         #if os(iOS)
         selection.selectionChanged()
         #endif
     }
+}
+
+// MARK: Voice minute pulse
+
+/// A full minute of voice recording: the time swells and takes the accent colour for a moment, as
+/// the haptic pulses (web `.voice-time[data-pulse]`). Driven by the elapsed time itself, so the
+/// pulse and the haptic always belong together; reduced motion keeps the colour only.
+struct VoiceMinutePulse: ViewModifier {
+    let elapsed: Double
+    @Environment(\.reducedMotion) private var reduced
+    func body(content: Content) -> some View {
+        let on = VoiceSessionLogic.pulseMinute(elapsed: elapsed) != nil
+        content
+            .scaleEffect(on && !reduced ? 1.35 : 1, anchor: .leading)
+            .fontWeight(on ? .bold : nil)
+            .animation(reduced ? nil : .easeOut(duration: 0.4), value: on)
+    }
+}
+extension View {
+    func voiceMinutePulse(elapsed: Double) -> some View { modifier(VoiceMinutePulse(elapsed: elapsed)) }
 }

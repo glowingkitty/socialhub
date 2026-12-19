@@ -157,6 +157,10 @@ final class VoiceSession {
             if await stop() != nil { notify(VoiceSessionLogic.limitNote) }
             return
         }
+        // A full minute: the haptic pulses (the timer pulses from the same elapsed time).
+        if let minute = VoiceSessionLogic.minuteMark(previous: live?.elapsed ?? 0, elapsed: current.elapsed) {
+            Haptics.minuteMark(minute)
+        }
         current.levels = Array((current.levels + [sample.level]).suffix(40))
         live = current
     }

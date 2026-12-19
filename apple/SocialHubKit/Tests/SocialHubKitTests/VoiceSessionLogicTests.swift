@@ -50,14 +50,51 @@ final class VoiceHoldTests: XCTestCase {
         XCTAssertFalse(VoiceHold.isTap(held: 0.6))
     }
 
+    func testMinuteMarks() {
+        XCTAssertNil(VoiceSessionLogic.minuteMark(previous: 0, elapsed: 59.9))
+        XCTAssertEqual(VoiceSessionLogic.minuteMark(previous: 59.9, elapsed: 60), 1)
+        XCTAssertNil(VoiceSessionLogic.minuteMark(previous: 60, elapsed: 60.1))
+        XCTAssertEqual(VoiceSessionLogic.minuteMark(previous: 119.95, elapsed: 120.05), 2)
+        XCTAssertEqual(VoiceSessionLogic.minuteMark(previous: 539.9, elapsed: 540), 9)
+        // A late tick gives the latest minute once; the limit gives none.
+        XCTAssertEqual(VoiceSessionLogic.minuteMark(previous: 59, elapsed: 181), 3)
+        XCTAssertNil(VoiceSessionLogic.minuteMark(previous: 599.9, elapsed: 600))
+        var marks: [Int] = []
+        var previous = 0.0
+        var t = 0.0
+        while t <= 600 {
+            if let m = VoiceSessionLogic.minuteMark(previous: previous, elapsed: t) { marks.append(m) }
+            previous = t; t += 0.1
+        }
+        XCTAssertEqual(marks, Array(1...9), "every minute pulses exactly once, none at the limit")
+    }
+
+    func testTimerPulseOnlyJustAfterAFullMinute() {
+        XCTAssertNil(VoiceSessionLogic.pulseMinute(elapsed: 59.9))
+        XCTAssertEqual(VoiceSessionLogic.pulseMinute(elapsed: 60), 1)
+        XCTAssertEqual(VoiceSessionLogic.pulseMinute(elapsed: 61.1), 1)
+        XCTAssertNil(VoiceSessionLogic.pulseMinute(elapsed: 61.3))
+        XCTAssertEqual(VoiceSessionLogic.pulseMinute(elapsed: 180.4), 3)
+        XCTAssertNil(VoiceSessionLogic.pulseMinute(elapsed: 600))
+    }
+
+    func testTenMinuteCapAndCountdown() {
+        XCTAssertEqual(ChatFilesLogic.maxVoiceSeconds, 600)
+        XCTAssertEqual(VoiceSessionLogic.timerText(elapsed: 569).text, "9:29")
+        XCTAssertFalse(VoiceSessionLogic.timerText(elapsed: 569).warn)
+        XCTAssertEqual(VoiceSessionLogic.timerText(elapsed: 570).text, "0:30 left")
+        XCTAssertTrue(VoiceSessionLogic.timerText(elapsed: 570).warn)
+        XCTAssertEqual(VoiceSessionLogic.timerText(elapsed: 600).text, "0:00 left")
+    }
+
     func testSoftLimitTimer() {
-        XCTAssertEqual(ChatFilesLogic.maxVoiceSeconds, 300)
+        XCTAssertEqual(ChatFilesLogic.maxVoiceSeconds, 600)
         XCTAssertEqual(VoiceSessionLogic.timerText(elapsed: 42).text, "0:42")
         XCTAssertFalse(VoiceSessionLogic.timerText(elapsed: 42).warn)
-        let near = VoiceSessionLogic.timerText(elapsed: 275)
+        let near = VoiceSessionLogic.timerText(elapsed: 575)
         XCTAssertEqual(near.text, "0:25 left")
         XCTAssertTrue(near.warn)
-        XCTAssertEqual(VoiceSessionLogic.limitNote, "Voice messages can be up to 5 minutes. Yours is ready to send.")
+        XCTAssertEqual(VoiceSessionLogic.limitNote, "Voice messages can be up to 10 minutes. Yours is ready to send.")
     }
 
     func testWaveformFitsTheSpace() {

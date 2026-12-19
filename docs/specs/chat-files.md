@@ -14,9 +14,20 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
   - If the system takes the touch mid-hold, the recording stays locked. It keeps running while
     switching chats or tabs, and the recording pill brings the user back to their chat.
   - On Watch, hold and release to send, or tap to record and tap Send when finished.
-- **Soft limit: 5 minutes.** The timer counts down for the last 30 s ("0:25 left", red); at 5:00
-  the recording stops by itself and stays as the preview, with "Voice messages can be up to
-  5 minutes. Yours is ready to send." (The core accepts up to four hours.)
+- **Limit: 10 minutes.** The timer counts down for the last 30 s from 9:30 ("0:30 left", red); at
+  10:00 the recording stops by itself and stays as the preview, with "Voice messages can be up to
+  10 minutes. Yours is ready to send." The core refuses a longer voice message when sending and
+  when receiving (`MAX_VOICE_MS`, 10:00 plus one second of rounding); the server only sees
+  ciphertext and cannot check the length itself.
+- **Minute marks.** At each full minute the device gives one haptic pulse at 1:00, two at 2:00,
+  three at 3:00 … nine at 9:00 (none at 10:00, the recording stops). At the same moment the timer
+  swells and takes the accent colour for 1.2 s (colour only with reduced motion). iPhone/iPad use
+  UIImpactFeedbackGenerator (follows the system haptics setting), Mac the Force Touch trackpad
+  (`NSHapticFeedbackManager`), the web `navigator.vibrate` where supported; elsewhere only the
+  visual pulse. Paused time does not count. Pure logic: `voiceMinuteMark`, `voicePulseMinute`
+  (web) and `VoiceSessionLogic.minuteMark`, `pulseMinute` (Apple). iOS gives no haptics to an app
+  in the background (Live Activity, locked screen); the schedule, countdown and auto-stop
+  still run there. A call's "Leave a voice message" uses the same chat recorder.
 - The waveform is resampled to fit its space (the loudest of each slice, 3 px/pt bars with 2 gaps),
   so it is never squeezed to nothing or cut off (Marco, 5 Dec 2026: invisible in the Apple bubble).
 - A failed send shows "Not sent · Retry" with the reason and its code below.
