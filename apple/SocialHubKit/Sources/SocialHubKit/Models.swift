@@ -740,6 +740,16 @@ public struct EventRsvp: Codable, Hashable, Sendable {
         self.going = going; self.interested = interested; self.mine = mine; self.connectionsGoing = connectionsGoing
         self.approval = approval; self.pending = pending
     }
+    /// Older payloads and fixtures have no `interested` count: read it as 0 instead of failing the whole decode.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        going = try c.decodeIfPresent(Int.self, forKey: .going) ?? 0
+        interested = try c.decodeIfPresent(Int.self, forKey: .interested) ?? 0
+        mine = try c.decodeIfPresent(RsvpStatus.self, forKey: .mine)
+        connectionsGoing = try c.decodeIfPresent([ItemPerson].self, forKey: .connectionsGoing) ?? []
+        approval = try c.decodeIfPresent(SignupApproval.self, forKey: .approval)
+        pending = try c.decodeIfPresent(Int.self, forKey: .pending)
+    }
 }
 
 /// A sign-up the host approves: waiting, accepted or declined.
