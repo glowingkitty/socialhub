@@ -3,7 +3,7 @@ import { placeAt, placeProblem, spaceChoices } from "../../src/lib/event-space";
 import type { SpaceItem } from "../../src/lib/types";
 
 const space = (id: string, title: string, address: string, extra: Partial<SpaceItem> = {}) =>
-  ({ id, title, address, city: "Berlin", x: 0, y: 0, ...extra }) as SpaceItem;
+  ({ id, title, address, city: "Berlin", x: 0, y: 0, saved: false, ...extra }) as SpaceItem;
 const spaces = [
   space("a", "Art Hall", "Kunststraße 1, Berlin"),
   space("b", "Bike Shed", "Radweg 2, Berlin", { saved: true }),
