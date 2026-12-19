@@ -9,7 +9,8 @@ const field = (page: Page) => composer(page).getByRole("textbox", { name: "Your 
 /** The text of this browser's copy of the open draft (restored after a reload), read through the
  * app's own sealed store. */
 const openCopy = (page: Page) => page.evaluate(async () => {
-  const store = await import("/src/lib/post-draft-store.ts");
+  const path = "/src/lib/post-draft-store.ts";
+  const store = (await import(/* @vite-ignore */ path)) as { loadPostDraft(): Promise<{ text?: string } | null> };
   return (await store.loadPostDraft())?.text ?? "";
 });
 
