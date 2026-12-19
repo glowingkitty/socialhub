@@ -140,12 +140,12 @@ impl<T: Transport> Client<T> {
     /// Join or leave a community listing on every device of this account.
     pub fn join_listing(&mut self, id: &str, joined: bool) -> Result<Value> {
         ensure!(!id.is_empty() && id.len() <= MAX_ID, "invalid_preference");
-        let settings = self.update_preference(JOINED_LISTINGS, |current| {
+        self.update_preference(JOINED_LISTINGS, |current| {
             Ok(with_joined(current, id, joined))
         })?;
-        // Joining replaces "interested"; leaving a listing leaves no mark.
-        self.set_event_mark(id, joined.then_some("going"))?;
-        Ok(settings)
+        // Joining replaces "interested"; leaving a listing leaves no mark. The settings returned
+        // are the whole record, marks included.
+        self.set_event_mark(id, joined.then_some("going"))
     }
 
     pub(crate) fn update_preference(

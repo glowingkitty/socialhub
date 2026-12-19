@@ -143,7 +143,7 @@
   "signupFormHintApproval": "Nur der Gastgeber sieht deine Antworten. Der Gastgeber bestätigt jede Anmeldung.",
   "sending": "Wird gesendet …",
   "signUp": "Anmelden",
-  "rsvpSummary": "{going} dabei · {interested} interessiert",
+  "rsvpSummary": "{going} dabei",
   "externalNote": "Der Gastgeber hat diesen Link hinzugefügt. SocialHub prüft diese Seite nicht.",
   "joinOnline": "Online teilnehmen",
   "waitingReview": "Wartet auf Prüfung",
@@ -295,5 +295,16 @@
   "joinNeedsAccount": "Erstelle ein Konto, um an Events teilzunehmen.",
   "reminderToday": "Heute: {title} um {time}",
   "reminderSoon": "In 1 Stunde: {title} um {time}",
-  "reminderPrivate": "Ein Event, an dem du teilnimmst"
+  "reminderPrivate": "Ein Event, an dem du teilnimmst",
+  "interestCleared": "Nicht mehr interessiert.",
+  "statusInterested": "Interessiert",
+  "metInterestedOne": "{name} ist interessiert",
+  "metInterestedMore": "{count, plural, one {{name} und # weitere Person, die du getroffen hast, sind interessiert} other {{name} und # weitere Personen, die du getroffen hast, sind interessiert}}",
+  "reminderTodayInterested": "Heute, falls du hingehen willst: {title} um {time}",
+  "visibilityHeading": "Wer sieht, zu welchen Events ich gehe oder die mich interessieren",
+  "visibilityNobody": "Nur ich",
+  "visibilityMet": "Leute, die ich getroffen habe",
+  "visibilityClose": "Enge Freunde",
+  "visibilityNote": "Ende-zu-Ende-verschlüsselt. Nur die Leute, die du wählst, sehen es, in ihrer verschlüsselten Karte. Der Server erfährt nie, für welche Events du dich interessierst.",
+  "visibilitySaveFailed": "Konnte nicht gespeichert werden."
 }

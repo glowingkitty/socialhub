@@ -1973,6 +1973,7 @@ export interface MessageParams {
   "events.hiddenAfterReport": undefined;
   "events.hostListHint": undefined;
   "events.hostOnlyList": undefined;
+  "events.interestCleared": undefined;
   "events.interestsOptional": undefined;
   "events.invite": undefined;
   "events.join": undefined;
@@ -1988,6 +1989,8 @@ export interface MessageParams {
   "events.loadingEvent": undefined;
   "events.loadingOlder": undefined;
   "events.meetInPerson": undefined;
+  "events.metInterestedMore": { "count": number; "name": string | number };
+  "events.metInterestedOne": { "name": string | number };
   "events.myUpcoming": undefined;
   "events.nearby": undefined;
   "events.noConnectionsGoing": undefined;
@@ -2066,6 +2069,7 @@ export interface MessageParams {
   "events.reminderPrivate": undefined;
   "events.reminderSoon": { "title": string | number; "time": string | number };
   "events.reminderToday": { "title": string | number; "time": string | number };
+  "events.reminderTodayInterested": { "title": string | number; "time": string | number };
   "events.removeLink": { "number": string | number };
   "events.removeQuestion": { "number": string | number };
   "events.reportEvent": undefined;
@@ -2086,7 +2090,7 @@ export interface MessageParams {
   "events.rsvpNoticeLeave": undefined;
   "events.rsvpNoticeNotGoing": undefined;
   "events.rsvpPending": undefined;
-  "events.rsvpSummary": { "going": string | number; "interested": string | number };
+  "events.rsvpSummary": { "going": string | number };
   "events.saveChanges": undefined;
   "events.saving": undefined;
   "events.schedule": undefined;
@@ -2118,6 +2122,7 @@ export interface MessageParams {
   "events.startDate": undefined;
   "events.startTime": undefined;
   "events.statusGoing": undefined;
+  "events.statusInterested": undefined;
   "events.timesAreIn": { "zone": string | number };
   "events.unavailableBody": undefined;
   "events.unavailableTitle": undefined;
@@ -2128,6 +2133,12 @@ export interface MessageParams {
   "events.viewProfile": { "name": string | number };
   "events.viewProject": { "title": string | number };
   "events.viewTitle": { "title": string | number };
+  "events.visibilityClose": undefined;
+  "events.visibilityHeading": undefined;
+  "events.visibilityMet": undefined;
+  "events.visibilityNobody": undefined;
+  "events.visibilityNote": undefined;
+  "events.visibilitySaveFailed": undefined;
   "events.waitingReview": undefined;
   "events.when": undefined;
   "events.where": undefined;

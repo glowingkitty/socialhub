@@ -3,3 +3,10 @@
 .join-button.pending{background:var(--accent-soft);color:var(--accent);border:1.5px dashed var(--accent)}
 .join-button:disabled{opacity:.55;cursor:default}
 .join-button.compact{width:auto;min-height:32px;padding:0 .9rem;font-size:.8rem;box-shadow:none}
+/* Interested: a quiet star beside Join; filled when on. */
+.interest-button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:56px;padding:0 1.1rem;border:1.5px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:700 1rem/1.2 inherit;font-family:inherit;cursor:pointer}
+.interest-button.on{background:var(--accent-soft)}
+.interest-button.on svg{fill:currentColor}
+.interest-button:disabled{opacity:.55;cursor:default}
+.interest-button.compact{min-height:32px;width:32px;padding:0}
+.join-actions{display:inline-flex;align-items:center;gap:.4rem}

@@ -102,6 +102,7 @@ import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { openContactChat, messageTarget } from "#lib/invite";
 import type { HomeAddress, Post, SavedContact } from "#lib/types";
+import { goingPeople } from "#lib/event-people";
 interface Props {
   personId?: string;
   /** A manually saved contact: same profile, About me first, invite states elsewhere. */
@@ -377,7 +378,7 @@ export default function ProfilePage({
     if ((realEvents && (event.dummy || !event.body)) || (publicProfile && event.audience !== "public")) return false;
     return event.hostId === person.id || (own
       ? event.going && event.rsvp?.approval !== "pending" && event.rsvp?.approval !== "declined"
-      : event.attendees.includes(person.id) || event.rsvp?.connectionsGoing.some(({ id }) => id === person.id));
+      : goingPeople(event).includes(person.id));
   });
 
   function follow() {

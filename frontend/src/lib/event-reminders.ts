@@ -15,7 +15,8 @@ let started = false;
 
 export function reminderText(reminder: EventReminder) {
   const params = { title: reminder.title, time: reminder.time };
-  return { title: t(reminder.kind === "morning" ? "events.reminderToday" : "events.reminderSoon", params), body: reminder.place };
+  const key = reminder.interested ? "events.reminderTodayInterested" : reminder.kind === "morning" ? "events.reminderToday" : "events.reminderSoon";
+  return { title: t(key, params), body: reminder.place };
 }
 
 const read = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? "[]") as string[]; } catch { return []; } };

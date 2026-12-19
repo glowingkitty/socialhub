@@ -34535,6 +34535,23 @@
         }
       }
     },
+    "events.interestCleared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer interested."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht mehr interessiert."
+          }
+        }
+      }
+    },
     "events.interestsOptional": {
       "extractionState": "manual",
       "localizations": {
@@ -34787,6 +34804,84 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lieber persönlich treffen"
+          }
+        }
+      }
+    },
+    "events.metInterestedMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ and %arg other you met are interested"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ and %arg others you met are interested"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ und %arg weitere Person, die du getroffen hast, sind interessiert"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ und %arg weitere Personen, die du getroffen hast, sind interessiert"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "events.metInterestedOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is interested"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist interessiert"
           }
         }
       }
@@ -36142,6 +36237,23 @@
         }
       }
     },
+    "events.reminderTodayInterested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today, if you want to go: %1$@ at %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute, falls du hingehen willst: %1$@ um %2$@"
+          }
+        }
+      }
+    },
     "events.removeLink": {
       "extractionState": "manual",
       "localizations": {
@@ -36492,13 +36604,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ going · %2$@ interested"
+            "value": "%1$@ going"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ dabei · %2$@ interessiert"
+            "value": "%1$@ dabei"
           }
         }
       }
@@ -37044,6 +37156,23 @@
       },
       "comment": "Host's list: this person is going"
     },
+    "events.statusInterested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interested"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interessiert"
+          }
+        }
+      }
+    },
     "events.timesAreIn": {
       "extractionState": "manual",
       "localizations": {
@@ -37211,6 +37340,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ ansehen"
+          }
+        }
+      }
+    },
+    "events.visibilityClose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close friends"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enge Freunde"
+          }
+        }
+      }
+    },
+    "events.visibilityHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who sees which events I’m going to or interested in"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer sieht, zu welchen Events ich gehe oder die mich interessieren"
+          }
+        }
+      }
+    },
+    "events.visibilityMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People I’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute, die ich getroffen habe"
+          }
+        }
+      }
+    },
+    "events.visibilityNobody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only me"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ich"
+          }
+        }
+      }
+    },
+    "events.visibilityNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End-to-end encrypted. Only the people you choose see it, inside their encrypted card. The server never learns which events you’re interested in."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende-zu-Ende-verschlüsselt. Nur die Leute, die du wählst, sehen es, in ihrer verschlüsselten Karte. Der Server erfährt nie, für welche Events du dich interessierst."
+          }
+        }
+      }
+    },
+    "events.visibilitySaveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konnte nicht gespeichert werden."
           }
         }
       }

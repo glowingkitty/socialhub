@@ -4,6 +4,7 @@ import BottomSheet from "./BottomSheet";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
+import { setInterested } from "#lib/event-interest";
 import { notify } from "#lib/demo";
 import type { EventAttendee, ReportReason } from "#lib/backend/types";
 import type { EventItem, RsvpStatus } from "#lib/types";
@@ -11,14 +12,14 @@ import { t } from "#lib/i18n";
 import type { PlainKey } from "#lib/gatherings";
 import {
   APPROVAL_TEXT, AUDIENCE_BADGE, MAX_ANSWER, RSVP_LABELS,
-  checkAnswers, demoIcs, downloadIcs, externalLabel, fileName, itemError, needsApproval, questionsOf,
+  checkAnswers, demoIcs, downloadIcs, withAvailability, externalLabel, fileName, itemError, needsApproval, questionsOf,
 } from "#lib/gatherings";
 import EventComposer from "./EventComposer";
 import ReportDialog from "./ReportDialog";
 import CommunityListingSource from "./CommunityListingSource";
 import "./EventDetailParts.css";
 
-const mineOf = (event: EventItem): RsvpStatus | null => event.rsvp?.mine ?? (event.going ? "going" : null);
+const mineOf = (event: EventItem): RsvpStatus | null => event.interested ? "interested" : event.rsvp?.mine ?? (event.going ? "going" : null);
 
 const RSVP_NOTICE: Record<RsvpStatus | "leave", PlainKey> = {
   going: "events.rsvpNoticeGoing",
@@ -40,7 +41,12 @@ export function EventRsvp({ event, disabled }: { event: EventItem; disabled?: bo
     if (busy) return;
     setBusy(true);
     try {
-      await backend().events!.rsvp(event.id, status);
+      // Interested is private (never sent to the server); "not going" and leaving clear it.
+      if (status === "interested") await setInterested(event, true);
+      else {
+        if (event.interested) await setInterested(event, false);
+        if (status || event.rsvp?.mine) await backend().events!.rsvp(event.id, status);
+      }
       notify(t(RSVP_NOTICE[status ?? "leave"]));
     } catch (error) {
       notify(itemError(error));
@@ -66,12 +72,13 @@ export function EventRsvp({ event, disabled }: { event: EventItem; disabled?: bo
 }
 
 /** Downloads the calendar file, which the system calendar opens prefilled. */
-export function addEventToCalendar(event: EventItem, sample: boolean) {
+export function addEventToCalendar(event: EventItem, sample: boolean, status: "going" | "interested" = "going") {
+  const sealed = (file: { ics: string; filename: string }) => downloadIcs({ ...file, ics: withAvailability(file.ics, status) });
   if (sample || event.listingSource || !backend().events) {
-    downloadIcs({ ics: demoIcs(event), filename: fileName(event.title) });
+    sealed({ ics: demoIcs(event), filename: fileName(event.title) });
     return;
   }
-  void backend().events!.ics(event.id).then(downloadIcs).catch(error => notify(itemError(error)));
+  void backend().events!.ics(event.id).then(sealed).catch(error => notify(itemError(error)));
 }
 
 export function EventCalendar({ event, sample }: { event: EventItem; sample: boolean }) {
@@ -134,8 +141,7 @@ export function hiddenAddressText(event: EventItem) {
 /** "3 going · 1 interested": plain counts, the same for everyone. */
 export function rsvpSummary(event: EventItem) {
   if (!event.rsvp) return null;
-  const { going, interested } = event.rsvp;
-  return t("events.rsvpSummary", { going, interested });
+  return t("events.rsvpSummary", { going: event.rsvp.going });
 }
 
 /** The external event page and the online link, opened only when the person taps them. */

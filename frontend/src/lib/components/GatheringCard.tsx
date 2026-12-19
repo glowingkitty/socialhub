@@ -14,6 +14,7 @@ import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
 import MediaBadges from "./MediaBadges";
 import JoinButton from "./JoinButton";
+import { goingPeople } from "#lib/event-people";
 import type { Post } from "#lib/types";
 import { t } from "#lib/i18n";
 import { spacePhotoUrl } from "./SpacePhotos";
@@ -30,7 +31,7 @@ export default function GatheringCard(props: Props) {
   const { kind, item, onOpen, compact = false, query } = props;
   const isEvent = (record: EventItem | SpaceItem): record is EventItem =>
     "attendees" in record;
-  const familiar = (isEvent(item) ? (item.rsvp ? item.rsvp.connectionsGoing.map((p) => p.id) : item.attendees) : item.visitors).map(
+  const familiar = (isEvent(item) ? goingPeople(item) : item.visitors).map(
     personById,
   );
   // Real and composed events keep their cover in the post media store.
@@ -90,6 +91,8 @@ export default function GatheringCard(props: Props) {
                 {t("events.statusGoing")}
               </span>
             </>
+          ) : isEvent(item) && item.interested ? (
+            <span className="status" data-component="GatheringCard">{t("events.statusInterested")}</span>
           ) : (
             <>
               {" "}

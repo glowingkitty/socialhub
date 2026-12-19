@@ -889,6 +889,16 @@ export interface EventsBackend {
   join?(id: string, joined: boolean): Promise<void>;
   /** `null`: leave (remove the answer). */
   rsvp(id: string, status: import("../types").RsvpStatus | null): Promise<void>;
+  /**
+   * Interested, or not any more: private to the account and the audience it chose (the server is
+   * not told); it replaces "going". A listing is only an entry in the encrypted preferences.
+   */
+  interest?(id: string, interested: boolean, listing: boolean): Promise<void>;
+  /** Who sees which events the account is going to or interested in. */
+  audience?: {
+    get(): Promise<import("../event-people").EventAudience>;
+    set(audience: import("../event-people").EventAudience): Promise<import("../event-people").EventAudience>;
+  };
   /** Sign up ("going") with the event's sign-up form; the answers are sealed to the host. */
   signup(id: string, answers: Record<string, string>): Promise<void>;
   /** The host's attendee list (going, sign-ups waiting for approval or declined, and interested). */

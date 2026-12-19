@@ -1,5 +1,5 @@
 import { events, record } from "#lib/diagnostics/log";
-import { applyJoined } from "../join-state";
+import { applyJoined, interestedIds } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
 import { applyPublicProfile, forgetDirectory, ownPublic, setDirectoryAccount, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
@@ -1044,6 +1044,23 @@ function rememberProject(view: CoreItemView): Project | null {
   const project = toProject(view, session.status?.account?.id, personId(view.author_id));
   if (project) itemProjects.set(project.id, project);
   return project;
+}
+/** The private marks in the encrypted preferences: joined listings, interested events, who sees them. */
+type MarkedPreferences = { joined_listings?: string[]; event_marks?: string[]; event_audience?: string };
+function applyAudience(value: string | undefined) {
+  demo.eventAudience = value === "nobody" || value === "close" ? value : "met";
+  return demo.eventAudience;
+}
+function applyMarked(settings: MarkedPreferences) {
+  applyJoined(settings.joined_listings ?? [], interestedIds(settings.event_marks));
+  applyAudience(settings.event_audience);
+  demo.events = [...demo.events];
+}
+/** The marks received in peers' sealed cards: who is going to or interested in what. */
+function applyPeerEventMarks(received: Record<string, { i: string; s: "g" | "i" }[]>) {
+  const next: Record<string, { i: string; s: "g" | "i" }[]> = {};
+  for (const [peer, marks] of Object.entries(received)) next[personId(peer)] = marks;
+  if (JSON.stringify(next) !== JSON.stringify(demo.peerEventMarks ?? {})) demo.peerEventMarks = next;
 }
 /** A new RSVP state from the server onto the shown event; an answer that changes who sees the
  * address (a sign-up, leaving) reloads the event so the place matches. */
@@ -2132,6 +2149,7 @@ const socialSource = {
       if (connected && JSON.stringify(connected.meetingPlace) !== JSON.stringify(place)) connected.meetingPlace = place;
     }
     applyPeerHomes(synced.home_addresses ?? {});
+    applyPeerEventMarks((synced as { event_marks?: Record<string, { i: string; s: "g" | "i" }[]> }).event_marks ?? {});
     // Connections are shown by their private name; everyone else by their username.
     const names = { ...synced.names, ...synced.private_names };
     const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
@@ -2736,9 +2754,9 @@ const realBackend: Backend = {
       demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
       // The built-in conference schedule isn't in the server's list: mark it from the same list.
       if (session.phase === "signed_in") {
-        const settings = await core<{ joined_listings?: string[] }>("preferences").catch(() => null);
-        if (settings) applyJoined(settings.joined_listings ?? []);
-      } else applyJoined([]);
+        const settings = await core<MarkedPreferences>("preferences").catch(() => null);
+        if (settings) applyMarked(settings);
+      } else applyJoined([], []);
       if (session.phase === "signed_in" && !tags) {
         eventRows = items;
         saveFeedSoon();
@@ -2789,11 +2807,28 @@ const realBackend: Backend = {
       demo.events = demo.events.filter((event) => event.id !== id);
     },
     async join(id, joined) {
-      const settings = await core<{ joined_listings?: string[] }>("listing_join", { id, joined });
-      applyJoined(settings.joined_listings ?? []);
+      const settings = await core<MarkedPreferences>("listing_join", { id, joined });
+      applyMarked(settings);
       const row = eventRows.find((item) => item.id === id);
-      if (row) row.joined = joined;
+      if (row) { row.joined = joined; if (joined) row.interested = false; }
       saveFeedSoon();
+    },
+    // Interested never reaches the server: a member event's sign-up goes, the mark stays private.
+    async interest(id, interested, listing) {
+      const settings = interested && !listing
+        ? (await core("event_rsvp", { id, status: "interested" }), await core<MarkedPreferences>("preferences"))
+        : await core<MarkedPreferences>("event_mark", { id, mark: interested ? "interested" : null });
+      applyMarked(settings);
+      const event = demo.events.find((entry) => entry.id === id);
+      if (event && interested && event.rsvp?.mine) { event.rsvp = { ...event.rsvp, going: event.rsvp.mine === "going" ? event.rsvp.going - 1 : event.rsvp.going, mine: null }; }
+      const row = eventRows.find((item) => item.id === id);
+      if (row) { row.interested = interested; if (interested) { row.joined = false; if (row.rsvp) row.rsvp = { ...row.rsvp, mine: null }; } }
+      demo.events = [...demo.events];
+      saveFeedSoon();
+    },
+    audience: {
+      async get() { return applyAudience((await core<MarkedPreferences>("preferences")).event_audience); },
+      async set(audience) { return applyAudience((await core<MarkedPreferences>("event_audience", { audience })).event_audience); },
     },
     async rsvp(id, status) {
       const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });

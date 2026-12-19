@@ -189,6 +189,8 @@ export interface CoreItemView {
   labels?: { index: number; ai: boolean }[] | null;
   /** A community listing this account joined (its private, synced list). */
   joined?: boolean;
+  /** Interested: private, kept in the encrypted preferences, never sent to the server. */
+  interested?: boolean;
   rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number } | null;
   /** Signed-out catalog: the area circle of a hidden address (signed in, the core puts it into `item.place.area`). */
   area?: EventArea | null;
@@ -239,6 +241,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     category: "",
     attendees: [],
     going: view.rsvp?.mine === "going" || view.joined === true,
+    interested: view.interested === true || view.rsvp?.mine === "interested",
     x: 0,
     y: 0,
     body: body as EventBody,
@@ -329,6 +332,22 @@ export function demoIcs(item: EventItem): string {
   ].join("\r\n");
 }
 
+/**
+ * The calendar file for a going or an interested answer: interested is tentative and free, so it
+ * doesn't block time; the sequence goes up, so importing it again updates the same entry (same UID)
+ * instead of adding a second one.
+ */
+export function withAvailability(ics: string, status: "going" | "interested", now = Date.now()): string {
+  const lines = ics.split(/\r?\n/).filter((line) => !/^(STATUS|TRANSP|SEQUENCE):/.test(line));
+  const end = lines.indexOf("END:VEVENT");
+  if (end < 0) return ics;
+  lines.splice(end, 0,
+    status === "interested" ? "STATUS:TENTATIVE" : "STATUS:CONFIRMED",
+    status === "interested" ? "TRANSP:TRANSPARENT" : "TRANSP:OPAQUE",
+    `SEQUENCE:${Math.floor(now / 60000)}`);
+  return lines.join("\r\n");
+}
+
 export function fileName(title: string) {
   return `${title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "event"}.ics`;
 }
@@ -408,6 +427,17 @@ export const fixtureEvents: EventsBackend = {
     if (status === "interested") rsvp.interested++;
     item.rsvp = rsvp;
     item.going = status === "going";
+    saveDemo();
+  },
+  async interest(id, interested) {
+    const item = demo.events.find((e) => e.id === id);
+    if (!item) return;
+    if (interested && item.going) {
+      item.going = false;
+      if (item.rsvp?.mine === "going") { item.rsvp.going--; item.rsvp.mine = null; }
+      if (item.listingSource) demo.joinedListings = (demo.joinedListings ?? []).filter((known) => known !== id);
+    }
+    item.interested = interested;
     saveDemo();
   },
   async attendees(id): Promise<EventAttendee[]> {

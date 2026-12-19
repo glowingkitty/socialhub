@@ -143,7 +143,7 @@
   "signupFormHintApproval": "Only the host sees your answers. The host accepts each sign-up.",
   "sending": "Sending…",
   "signUp": "Sign up",
-  "rsvpSummary": "{going} going · {interested} interested",
+  "rsvpSummary": "{going} going",
   "externalNote": "The host added this link. SocialHub doesn’t check that page.",
   "joinOnline": "Join online",
   "waitingReview": "Waiting for review",
@@ -295,5 +295,16 @@
   "joinNeedsAccount": "Create an account to join events.",
   "reminderToday": "Today: {title} at {time}",
   "reminderSoon": "In 1 hour: {title} at {time}",
-  "reminderPrivate": "An event you joined"
+  "reminderPrivate": "An event you joined",
+  "interestCleared": "No longer interested.",
+  "statusInterested": "Interested",
+  "metInterestedOne": "{name} is interested",
+  "metInterestedMore": "{count, plural, one {{name} and # other you met are interested} other {{name} and # others you met are interested}}",
+  "reminderTodayInterested": "Today, if you want to go: {title} at {time}",
+  "visibilityHeading": "Who sees which events I’m going to or interested in",
+  "visibilityNobody": "Only me",
+  "visibilityMet": "People I’ve met",
+  "visibilityClose": "Close friends",
+  "visibilityNote": "End-to-end encrypted. Only the people you choose see it, inside their encrypted card. The server never learns which events you’re interested in.",
+  "visibilitySaveFailed": "Couldn’t save."
 }

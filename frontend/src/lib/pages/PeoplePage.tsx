@@ -81,6 +81,7 @@ import { peopleDefaultGroups, whereaboutsOf } from "#lib/people-order";
 import PeopleLocation from "#lib/components/PeopleLocation";
 import { locatedMe } from "#lib/own-location";
 import { t } from "#lib/i18n";
+import { goingPeople } from "#lib/event-people";
 interface Props {
   view?: "nearby" | "travel";
   inShell?: boolean;
@@ -182,7 +183,7 @@ export default function PeoplePage({
   const activeFilters = activePeopleFilters(savedFilters, myProfile, mine.size > 0);
   const filterCount = peopleFilterCount(activeFilters);
   const sharedEvents = new Set(demo.events.flatMap((event) => {
-    if (event.live) return event.going ? event.rsvp?.connectionsGoing.map(({ id }) => id) ?? [] : [];
+    if (event.live) return event.going ? goingPeople(event) : [];
     return event.going ? event.attendees : [];
   }));
   const sharedCommunities = new Set([

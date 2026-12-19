@@ -3914,6 +3914,8 @@ extension L10n {
         public static var hostListHint: String { L10n.string("events.hostListHint", "Only you as the host see this list and the answers.") }
         /// Only you as the host see this list.
         public static var hostOnlyList: String { L10n.string("events.hostOnlyList", "Only you as the host see this list.") }
+        /// No longer interested.
+        public static var interestCleared: String { L10n.string("events.interestCleared", "No longer interested.") }
         /// Interests (optional)
         public static var interestsOptional: String { L10n.string("events.interestsOptional", "Interests (optional)") }
         /// Invite
@@ -3944,6 +3946,10 @@ extension L10n {
         public static var loadingOlder: String { L10n.string("events.loadingOlder", "Loading older posts…") }
         /// Meet in person instead
         public static var meetInPerson: String { L10n.string("events.meetInPerson", "Meet in person instead") }
+        /// {count, plural, one {{name} and # other you met are interested} other {{name} and # others you met are interested}}
+        public static func metInterestedMore(count: Int, name: String) -> String { L10n.plural("events.metInterestedMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other you met are interested", other: "%2$@ and %1$lld others you met are interested"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
+        /// {name} is interested
+        public static func metInterestedOne(name: String) -> String { L10n.format("events.metInterestedOne", "%1$@ is interested", [L10n.Arg.string(name)]) }
         /// My upcoming events
         public static var myUpcoming: String { L10n.string("events.myUpcoming", "My upcoming events") }
         /// Events nearby
@@ -4100,6 +4106,8 @@ extension L10n {
         public static func reminderSoon(title: String, time: String) -> String { L10n.format("events.reminderSoon", "In 1 hour: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
         /// Today: {title} at {time}
         public static func reminderToday(title: String, time: String) -> String { L10n.format("events.reminderToday", "Today: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
+        /// Today, if you want to go: {title} at {time}
+        public static func reminderTodayInterested(title: String, time: String) -> String { L10n.format("events.reminderTodayInterested", "Today, if you want to go: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
         /// Remove link {number}
         public static func removeLink(number: String) -> String { L10n.format("events.removeLink", "Remove link %1$@", [L10n.Arg.string(number)]) }
         /// Remove question {number}
@@ -4140,8 +4148,8 @@ extension L10n {
         public static var rsvpNoticeNotGoing: String { L10n.string("events.rsvpNoticeNotGoing", "Thanks for letting the host know.") }
         /// Waiting for the host · Withdraw
         public static var rsvpPending: String { L10n.string("events.rsvpPending", "Waiting for the host · Withdraw") }
-        /// {going} going · {interested} interested
-        public static func rsvpSummary(going: String, interested: String) -> String { L10n.format("events.rsvpSummary", "%1$@ going · %2$@ interested", [L10n.Arg.string(going), L10n.Arg.string(interested)]) }
+        /// {going} going
+        public static func rsvpSummary(going: String) -> String { L10n.format("events.rsvpSummary", "%1$@ going", [L10n.Arg.string(going)]) }
         /// Save changes
         public static var saveChanges: String { L10n.string("events.saveChanges", "Save changes") }
         /// Saving…
@@ -4204,6 +4212,8 @@ extension L10n {
         public static var startTime: String { L10n.string("events.startTime", "Start time") }
         /// Going
         public static var statusGoing: String { L10n.string("events.statusGoing", "Going") }
+        /// Interested
+        public static var statusInterested: String { L10n.string("events.statusInterested", "Interested") }
         /// Times are in {zone}.
         public static func timesAreIn(zone: String) -> String { L10n.format("events.timesAreIn", "Times are in %1$@.", [L10n.Arg.string(zone)]) }
         /// It may be private, cancelled or deleted, or it isn’t shared with you.
@@ -4224,6 +4234,18 @@ extension L10n {
         public static func viewProject(title: String) -> String { L10n.format("events.viewProject", "View project %1$@", [L10n.Arg.string(title)]) }
         /// View {title}
         public static func viewTitle(title: String) -> String { L10n.format("events.viewTitle", "View %1$@", [L10n.Arg.string(title)]) }
+        /// Close friends
+        public static var visibilityClose: String { L10n.string("events.visibilityClose", "Close friends") }
+        /// Who sees which events I’m going to or interested in
+        public static var visibilityHeading: String { L10n.string("events.visibilityHeading", "Who sees which events I’m going to or interested in") }
+        /// People I’ve met
+        public static var visibilityMet: String { L10n.string("events.visibilityMet", "People I’ve met") }
+        /// Only me
+        public static var visibilityNobody: String { L10n.string("events.visibilityNobody", "Only me") }
+        /// End-to-end encrypted. Only the people you choose see it, inside their encrypted card. The server never learns which events you’re interested in.
+        public static var visibilityNote: String { L10n.string("events.visibilityNote", "End-to-end encrypted. Only the people you choose see it, inside their encrypted card. The server never learns which events you’re interested in.") }
+        /// Couldn’t save.
+        public static var visibilitySaveFailed: String { L10n.string("events.visibilitySaveFailed", "Couldn’t save.") }
         /// Waiting for review
         public static var waitingReview: String { L10n.string("events.waitingReview", "Waiting for review") }
         /// When

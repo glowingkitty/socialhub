@@ -36,6 +36,7 @@ import { goto } from "#lib/router";
 import { demo, ui, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import JoinButton from "#lib/components/JoinButton";
+import { goingPeople, interestedPeople } from "#lib/event-people";
 import { joinedFirst, upcomingJoined, UPCOMING_SHOWN } from "#lib/joined";
 import { applyJoined } from "#lib/join-state";
 import CommunityMap from "#lib/components/CommunityMap";
@@ -115,7 +116,8 @@ export default function EventsPage({
   const sessions = selected
     ? allItems.filter((item) => item.parentEventId === selected.id).sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))
     : [];
-  const familiar = selected ? (selected.rsvp ? selected.rsvp.connectionsGoing.map((p) => p.id) : selected.attendees) : [];
+  const familiar = selected ? goingPeople(selected) : [];
+  const interestedMet = selected ? interestedPeople(selected).filter((id) => !familiar.includes(id)) : [];
   const cover = selected ? (selected.cover ? postMedia({ id: selected.id } as Post)[0]?.feed : selected.image ? pictureSrc(`event/${selected.id}`, selected.image) : undefined) : undefined;
   const spacePhotos = catalogPhotosOff ? [] : selected?.photos ?? [];
   const snapshot = selected?.live && selected.audience === "public" && selected.latitude !== undefined && selected.longitude !== undefined
@@ -302,7 +304,7 @@ export default function EventsPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    {familiar.slice(0, 3).map((id, __index) => (
+                    {[...interestedMet, ...familiar].slice(0, 3).map((id, __index) => (
                       <Fragment key={__index}>
                         <a
                           href={sectionHref("people", {
@@ -332,7 +334,9 @@ export default function EventsPage({
                     <span
                       className={["sc-eventspage"].filter(Boolean).join(" ")}
                     >
-                      {familiar.length ? (
+                      {interestedMet.length ? (
+                        <>{interestedMet.length > 1 ? t("events.metInterestedMore", { name: personById(interestedMet[0]).name.split(" ")[0], count: interestedMet.length - 1 }) : t("events.metInterestedOne", { name: personById(interestedMet[0]).name.split(" ")[0] })}{/* i18n-ignore: separator */}{` · ${t("events.rsvpSummary", { going: familiar.length || selected.rsvp?.going || 0 })}`}</>
+                      ) : familiar.length ? (
                         <>{/* i18n-ignore: separator */}{familiar.length > 1 ? t("events.familiarGoingMore", { name: personById(familiar[0]).name.split(" ")[0], count: familiar.length - 1 }) : t("events.familiarGoingOne", { name: personById(familiar[0]).name.split(" ")[0] })}{selected.rsvp ? ` · ${rsvpSummary(selected)}` : ""}</>
                       ) : selected.rsvp ? (
                         <>{rsvpSummary(selected)}</>

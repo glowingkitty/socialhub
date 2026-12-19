@@ -6,8 +6,9 @@ import { itemError, needsApproval, needsSignupForm, RSVP_LABELS } from "#lib/gat
 import { t } from "#lib/i18n";
 import type { EventItem } from "#lib/types";
 import { useGuestAccount } from "#lib/backend/guest";
+import { setInterested } from "#lib/event-interest";
 import { addEventToCalendar, SignupForm } from "./EventDetailParts";
-import Icon from "./Icon";
+import ActionIcon from "./ActionIcon";
 import "./JoinButton.css";
 
 /**
@@ -54,6 +55,24 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
       setBusy(false);
     }
   }
+  const interested = !!event.interested && !going && !pending && !declined;
+  async function toggleInterest(click: MouseEvent) {
+    click.stopPropagation();
+    if (guest) return notify(t("events.joinNeedsAccount"));
+    if (busy) return;
+    setBusy(true);
+    try {
+      const next = !interested;
+      await setInterested(event, next);
+      notify(t(next ? "events.rsvpNoticeInterested" : "events.interestCleared"));
+      // Tentative and free: it doesn't block time. The same entry is updated, not added twice.
+      if (next) addEventToCalendar(event, false, "interested");
+    } catch (error) {
+      notify(itemError(error));
+    } finally {
+      setBusy(false);
+    }
+  }
   const asks = !own && !listing && needsApproval(event);
   async function signUp(answers: Record<string, string>) {
     await backend().events!.signup(event.id, answers);
@@ -71,13 +90,25 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   const label = compact
     ? t(pending ? RSVP_LABELS.pending : going ? "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
-  return <>
+  const star = !own && !pending && !declined && !over ? (
+    <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={busy || !!event.dummy}
+      aria-label={compact ? t(RSVP_LABELS.interested) : undefined}
+      className={["interest-button", compact ? "compact" : "", interested ? "on" : ""].filter(Boolean).join(" ")}
+      onClick={toggleInterest}>
+      <ActionIcon name="star" size={compact ? 16 : 20} />
+      {compact ? null : t(RSVP_LABELS.interested)}
+    </button>
+  ) : null;
+  const main = (
     <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={busy || over || declined || !!event.dummy}
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
       onClick={press}>
-      {!compact && <Icon name={going ? "check" : "calendar"} width={18} height={18} />}
+      {!compact && <ActionIcon name={going ? "select" : "calendar"} size={20} />}
       {label}
     </button>
+  );
+  return <>
+    {compact ? <span className="join-actions">{star}{main}</span> : <>{main}{star}</>}
     {!compact && declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}
     {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}
   </>;
