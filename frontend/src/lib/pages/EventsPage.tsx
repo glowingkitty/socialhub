@@ -360,8 +360,8 @@ export default function EventsPage({
                         latitude: selected.latitude, longitude: selected.longitude }} />
                     )}
                     {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
-                    {!fillerSelected && <CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} />}
                   </div>
+                  {!fillerSelected && <CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   {!selected.listingSource ? <AudienceBadge event={selected} /> : null}
                   {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}

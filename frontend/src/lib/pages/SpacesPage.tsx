@@ -307,11 +307,11 @@ export default function SpacesPage({
                         else toggleSpace(selected!.id);
                       }} />
                     {!selected.dummy && <GatheringShare kind="space" id={selected.id} round />}
-                    {!selected.dummy && <CatalogRemoval key={selected.id} target={{ kind: "space", id: selected.id }} />}
                     {selected.website && <GatheringAction icon="audience" label={t("spaces.website")} href={selected.website} />}
                     {selected.own && !sample && <GatheringAction icon="edit" label={t("spaces.editSpace")}
                       onClick={() => { state.editingSpace = selected!; }} />}
                   </div>
+                  {!selected.dummy && <CatalogRemoval key={selected.id} target={{ kind: "space", id: selected.id }} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
                 </div>
                 <div className="gathering-sections">

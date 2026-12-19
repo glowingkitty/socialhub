@@ -31,3 +31,27 @@ test("reminders: the morning and an hour before, moved by a change and gone afte
   expect(planReminders([event("early", "2026-12-17T09:00:00")], now, time).map((r) => r.kind)).toEqual(["soon"]);
   expect(planReminders([{ ...joined, audience: "met" }], now, time)[0].place).toBe("");
 });
+
+test("interested events follow the going ones and get one softer reminder", () => {
+  const time = (at: number) => new Date(at).toTimeString().slice(0, 5);
+  const events = [event("maybe", "2026-12-16T18:00:00", false, { interested: true }), event("later", "2026-12-20T18:00:00"),
+    event("neither", "2026-12-17T18:00:00", false)];
+  expect(upcomingJoined(events, now).map((e) => e.id)).toEqual(["later", "maybe"]);
+  expect(joinedFirst(events).map((e) => e.id)).toEqual(["later", "maybe", "neither"]);
+  const reminders = planReminders([events[0]], now, time);
+  expect(reminders.map((r) => [r.kind, time(r.at), r.interested])).toEqual([["morning", "08:00", true]]);
+});
+
+test("the calendar file is tentative and free for interested, busy for going, and updates one entry", async () => {
+  const { withAvailability } = await import("../../src/lib/gatherings");
+  const base = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x@socialhub.events\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+  const maybe = withAvailability(base, "interested", 60_000);
+  expect(maybe).toContain("STATUS:TENTATIVE");
+  expect(maybe).toContain("TRANSP:TRANSPARENT");
+  const going = withAvailability(maybe, "going", 120_000);
+  expect(going).toContain("STATUS:CONFIRMED");
+  expect(going).toContain("TRANSP:OPAQUE");
+  expect(going).not.toContain("TENTATIVE");
+  expect(going.match(/UID:/g)).toHaveLength(1);
+  expect(going).toContain("SEQUENCE:2");
+});

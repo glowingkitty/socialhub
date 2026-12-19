@@ -88,7 +88,7 @@ test('a space links to its event card and both menus lead to the targeted reques
   const linked = page.locator('.space-linked-events');
   const event = linked.getByRole('button', { name: 'View Neurodivergent Crafting Night' });
   await expect(event).toBeVisible();
-  await page.getByRole('button', { name: 'Options', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Request removal', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Request removal' });
   await expect(form.getByRole('textbox', { name: /Contact email/ })).toHaveValue('');
@@ -101,6 +101,5 @@ test('a space links to its event card and both menus lead to the targeted reques
   await form.getByRole('button', { name: 'Close', exact: true }).click();
   await event.click();
   await expect(page.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Options', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Request removal', exact: true })).toBeVisible();
 });
