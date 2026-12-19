@@ -311,10 +311,16 @@ fn events_at_a_space_match_by_id_osm_or_nearby_text() {
     wrong["place"] =
         json!({"address":"Other venue nearby","lat_e6":52_512_780,"lon_e6":13_449_798});
     // No existing space matches: free-text-only places are refused.
-    fail(host.item_write("event", wrong, "public", &[], None), "space_required");
+    fail(
+        host.item_write("event", wrong, "public", &[], None),
+        "space_required",
+    );
 
     nearby["place"]["lat_e6"] = json!(52_560_000);
-    fail(host.item_write("event", nearby.clone(), "public", &[], None), "space_required");
+    fail(
+        host.item_write("event", nearby.clone(), "public", &[], None),
+        "space_required",
+    );
     nearby["place"]["lat_e6"] = json!(52_512_781);
     nearby["place"]["space_id"] = json!(berlin);
     nearby["place"]["visibility"] = json!("attendees");
@@ -781,8 +787,7 @@ fn the_map_index_and_interest_filter() {
     let picnic = create(&mut alice, event("Picnic"), "public", &[]);
     let mut climb = event("Bouldering");
     climb["interests"] = json!(["climbing"]);
-    climb["place"] =
-        json!({"address":"Boulderklub Kreuzberg, Berlin","space_id":SPACE,"lat_e6":52_495_000,"lon_e6":13_421_000});
+    climb["place"] = json!({"address":"Boulderklub Kreuzberg, Berlin","space_id":SPACE,"lat_e6":52_495_000,"lon_e6":13_421_000});
     let climb = create(&mut alice, climb, "public", &[]);
     let only = |c: &mut Sdk, tags: &str| -> Vec<String> {
         c.events_list(Some(tags))
@@ -1265,22 +1270,39 @@ fn an_in_person_event_needs_an_existing_visible_space() {
     let mut host = s.user("space_rule_host", true);
     let mut free_text = event("Free text");
     free_text["place"] = json!({"address":"Nowhere in particular 12, Berlin"});
-    fail(raw_public(&mut host, "event", free_text.clone()), "space_required");
-    fail(host.item_write("event", free_text, "public", &[], None), "space_required");
+    fail(
+        raw_public(&mut host, "event", free_text.clone()),
+        "space_required",
+    );
+    fail(
+        host.item_write("event", free_text, "public", &[], None),
+        "space_required",
+    );
     let mut unknown = event("Unknown space");
     unknown["place"]["space_id"] = json!("3e9d4d4a-1b2c-4d3e-8f4a-5b6c7d8e9fa0");
-    fail(raw_public(&mut host, "event", unknown.clone()), "space_required");
+    fail(
+        raw_public(&mut host, "event", unknown.clone()),
+        "space_required",
+    );
     // Address kept for attendees: still at a space.
     let mut hidden_address = event("Hidden address");
     hidden_address["place"]["visibility"] = json!("attendees");
     create(&mut host, hidden_address.clone(), "public", &[]);
     hidden_address["place"]["space_id"] = json!("3e9d4d4a-1b2c-4d3e-8f4a-5b6c7d8e9fa0");
-    fail(host.item_write("event", hidden_address, "public", &[], None), "space_required");
+    fail(
+        host.item_write("event", hidden_address, "public", &[], None),
+        "space_required",
+    );
     // A space taken down no longer hosts new events.
     let ok = create(&mut host, event("At the hall"), "public", &[]);
     assert_eq!(host.event_get(&ok).unwrap()["space_id"], SPACE);
-    s.sql(&format!("UPDATE spaces SET hidden_at=now() WHERE id='{SPACE}'"));
-    fail(host.item_write("event", event("After takedown"), "public", &[], None), "space_required");
+    s.sql(&format!(
+        "UPDATE spaces SET hidden_at=now() WHERE id='{SPACE}'"
+    ));
+    fail(
+        host.item_write("event", event("After takedown"), "public", &[], None),
+        "space_required",
+    );
     // Online events need no space.
     let mut online = event("Online");
     online.as_object_mut().unwrap().remove("place");

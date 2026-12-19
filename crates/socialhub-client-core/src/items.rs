@@ -154,10 +154,7 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
                 "address_required"
             );
             // An in-person event happens at an existing space (the server checks it exists).
-            ensure!(
-                place["space_id"].is_string(),
-                "space_required"
-            );
+            ensure!(place["space_id"].is_string(), "space_required");
             ensure!(
                 place
                     .get("visibility")
