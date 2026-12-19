@@ -362,16 +362,16 @@ pub(crate) fn settings_of(
         (None, None) => None,
         (Some(d), Some(h)) => {
             check_place(h, &["nonce"])?;
-            // Even an address kept for attendees belongs to an existing space.
-            if h.get("space_id").and_then(Value::as_str).is_none() {
-                return Err(ApiError::invalid("space_required"));
-            }
             if h["nonce"]
                 .as_str()
                 .is_none_or(|n| n.len() < 16 || n.len() > 64)
                 || digest(h) != d
             {
                 return Err(ApiError::invalid("invalid_hidden_place"));
+            }
+            // Even an address kept for attendees belongs to an existing space.
+            if h.get("space_id").and_then(Value::as_str).is_none() {
+                return Err(ApiError::invalid("space_required"));
             }
             Some(h.clone())
         }
