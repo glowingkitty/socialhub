@@ -9,12 +9,12 @@
 // failed upload continues from its last chunk when the post is sent. Removing an attachment or
 // abandoning the draft discards its handle (`media_discard`).
 //
-// Upload-time AI check (owner decision, 29 Nov 2026; docs/specs/posting.md "AI labels"): while a
-// draft is PUBLIC, the composer asks for each item's check right after its upload is complete
-// (`media_ai_check {handle}` → `{ai: true|false}`, or `{ai: null}` when it could not run). One
-// check per item, cached; a Met or close-friends draft never checks and drops the result;
-// removing the item drops it too; a failure or a check slower than 30 s shows nothing (posting
-// checks again). Chat media are never checked.
+// AI check (docs/specs/posting.md "AI labels"): only once Post is pressed with Everyone as the
+// audience (`ready(publicDraft: true)`; owner, 19 Dec 2026), never while drafting, so a draft
+// switched to Met or close friends before posting has sent nothing (`media_ai_check {handle}` →
+// `{ai: true|false}`, or `{ai: null}` when it could not run). One check per item, cached; a Met or
+// close-friends draft drops an earlier result; removing the item drops it too; a failure or a
+// check slower than 30 s shows nothing (the server checks again). Chat media are never checked.
 //
 // Web counterparts: frontend/src/lib/backend/post-uploads.ts, frontend/src/lib/demo-post-media.ts
 // (PreparedPostMedia)
@@ -455,8 +455,16 @@ public final class PostUploadQueue {
         setAi(entry, nil)
     }
 
-    /// The composer's rule (web PostComposer.tsx effect): a public draft checks each uploaded
-    /// item; any other audience forgets the results and never checks.
+    /// The composer's rule while drafting (web PostComposer.tsx effect; owner, 19 Dec 2026):
+    /// nothing is checked before Post is pressed with Everyone; any other audience forgets an
+    /// earlier result.
+    public func draftAudienceChanged(_ ids: [String], publicDraft: Bool) {
+        guard !publicDraft else { return }
+        for id in ids { clearAi(id) }
+    }
+
+    /// Check (public) or forget (any other audience) each uploaded item's result now. Only the
+    /// posting path and tests use it; the composer never checks while drafting.
     public func syncAi(_ ids: [String], publicDraft: Bool) {
         for id in ids {
             if publicDraft { checkAi(id) } else { clearAi(id) }

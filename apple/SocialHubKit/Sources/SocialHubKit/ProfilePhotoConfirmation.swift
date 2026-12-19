@@ -22,8 +22,6 @@ extension LiveSession {
     }
 
     public func confirmProfilePhoto(person: String, check: String, yes: Bool) async throws {
-        _ = try await call("profile_photo_confirm", [
-            "person": .string(person), "check_id": .string(check), "looks_like_them": .bool(yes),
-        ])
+        try await answerPhotoQuestion(person: person, check: check, answer: yes ? .yes : .no)
     }
 }

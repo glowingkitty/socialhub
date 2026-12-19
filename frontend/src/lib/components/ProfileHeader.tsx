@@ -5,7 +5,6 @@ import { meetingSummary } from "#lib/meeting-date";
 import VerifiedBadge from "./VerifiedBadge";
 import AudienceIcon from "./AudienceIcon";
 import { privateNameOf, usernameOf } from "#lib/display-name";
-import { AiLabel } from "./MediaBadges";
 import DummyLabel, { DummyHint } from "./DummyLabel";
 import { FILLER_HINT } from "#lib/demo-filler";
 import PersonIcon from "./PersonIcon";
@@ -415,7 +414,6 @@ export default function ProfileHeader(props: Props) {
             : <BackgroundImage src={background.header} crop={background.crop.header} />}
         </div>
       ) : null}
-      {background?.ai ? <AiLabel compact className="header-ai" /> : null}
       {onEditBackground ? (
         <button type="button" className="header-bg-edit" data-pinch-open onClick={onEditBackground} aria-label={props.mediaEditable === false ? t("profile.viewProfileBackground") : t("profile.a11yChangeBackground")} title={props.mediaEditable === false ? t("profile.viewProfileBackground") : t("profile.a11yChangeBackground")} data-component="ProfileHeader" />
       ) : null}
@@ -436,7 +434,6 @@ export default function ProfileHeader(props: Props) {
             </span>
           )
         )}
-        {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {onEditPicture ? (
           <button type="button" className="portrait-edit" data-pinch-open onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? t("profile.viewProfilePicture") : t("profile.a11yChangePictures")} title={props.mediaEditable === false ? t("profile.viewProfilePicture") : t("profile.a11yChangePictures")} data-component="ProfileHeader" />
         ) : null}

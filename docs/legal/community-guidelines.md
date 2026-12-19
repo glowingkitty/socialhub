@@ -90,10 +90,11 @@ Events and projects follow the same rules as posts: their title, description, ad
 
 ## Profile photos
 
-Profile photos need an account. Every profile photo is checked once when you upload it:
+Profile photos need an account. They follow these guidelines like everything else, but we never send a profile photo or background to an outside service to check it:
 
-- **Public photo:** anything these guidelines allow, for example you, a place or an object. If it looks AI-generated, it shows an "AI generated" label.
-- **Private photo** (only people you've met see it): it must be a real, clear photo of your face, so people you've met can recognise you. AI-generated pictures aren't allowed.
+- **Public photo:** anything these guidelines allow, for example you, a place or an object. We check it only against known child abuse material, using a fingerprint our server makes.
+- **Private photo** (only people you've met see it): it must be a real, clear photo of your face, so people you've met can recognise you. Your device checks that it shows a face and no nudity before it is encrypted. From time to time, people who have met you are asked whether it looks like you.
+- Anyone who sees a profile photo that breaks these guidelines can report it.
 
 ## Interests and tags
 

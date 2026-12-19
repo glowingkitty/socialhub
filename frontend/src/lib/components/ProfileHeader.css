@@ -395,14 +395,6 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   color: var(--accent);
 }
 .portrait.person-glyph[data-component="ProfileHeader"] .person-icon { width: 72%; height: 72%; margin-top: 18%; }
-/* A public profile picture labelled AI generated (owner, 5 Dec 2026): icon-only, centred on the
-   circle's bottom edge. The private picture is never AI generated, so it never carries it. */
-.portrait-wrap[data-component="ProfileHeader"] .portrait-ai[data-component="MediaBadges"] {
-  position: absolute;
-  z-index: 1;
-  inset-inline-start: calc(50% - 14px);
-  bottom: -14px;
-}
 /* Own profile: @username small under the private name (lib/display-name.ts). */
 .profile-handle[data-component="ProfileHeader"] { margin: -6px 0 8px; color: var(--muted); font-size: 0.85rem; text-align: center; }
 .profile-last-seen[data-component="ProfileHeader"] { margin: -4px 0 8px; color: var(--muted); font-size: 0.85rem; text-align: center; }
@@ -426,17 +418,6 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 }
 .header-bg[data-component="ProfileHeader"] .background-image[data-component="BackgroundImage"] {
   background: transparent;
-}
-/* A background labelled AI generated (public or private; owner, 5 Dec 2026): icon-only, centred
-   at the top of the header, level with the back button and clear of the top bar's corners. */
-.profile-header[data-component="ProfileHeader"] > .header-ai[data-component="MediaBadges"] {
-  position: absolute;
-  z-index: 1;
-  inset-inline-start: calc(50% - 14px);
-  top: 26px;
-}
-@media (max-width: 260px) {
-  .profile-header[data-component="ProfileHeader"] > .header-ai[data-component="MediaBadges"] { top: 4px; }
 }
 .contact-background { width: 100%; height: 100%; object-fit: cover; }
 .header-bg-edit[data-component="ProfileHeader"] {

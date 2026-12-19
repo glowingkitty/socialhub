@@ -1,13 +1,11 @@
 //! The "check later" queue for AI-generated detection (docs/specs/trust-moderation.md "When
 //! Sightengine is down").
 //!
-//! When Sightengine is down, out of quota or slow, nobody waits for it: posts and pictures are
-//! accepted with the synchronous checks (Jev for the guidelines and nudity, the CSAM hash lookups,
-//! which never depend on Sightengine). Only the AI-generated detection of media the server can
-//! read again later is queued here: public post media (the server holds their keys) and public
-//! profile pictures and backgrounds (stored in plaintext). Private pictures, private backgrounds
-//! and group photos are encrypted after the check, so they are decided up front by Jev's reading
-//! of the photo (a private picture that looks AI-generated is refused, as before).
+//! When Sightengine is down, out of quota or slow, nobody waits for it: posts are accepted with
+//! the synchronous checks (Jev for the guidelines and nudity, the CSAM hash lookups, which never
+//! depend on Sightengine). Only the AI-generated detection of public post media (the server holds
+//! their keys) is queued here. Profile pictures, backgrounds and group photos never go to an
+//! outside service at all (owner, 19 Dec 2026), so they are never queued.
 //!
 //! Nudity is rechecked here too (owner, 6 Dec 2026): a post whose pictures neither Sightengine nor
 //! Jev could read for nudity is held (never published as "not explicit") and queued as
@@ -16,9 +14,9 @@
 //!
 //! The worker drains the queue with back-off once Sightengine answers again and then applies the
 //! same rules as a check up front: an AI-generated item gets the AI label (the post's `labels`,
-//! read by the feed icon and the full-screen marker; a picture's `ai`). An item whose post was
-//! edited or deleted, or whose picture was replaced, is dropped as stale. The queue keeps no
-//! content, only ids and fingerprints, and forgets finished entries after [`KEEP_DAYS`].
+//! read by the feed icon and the full-screen marker). An item whose post was edited or deleted is
+//! dropped as stale. The queue keeps no content, only ids and fingerprints, and forgets finished
+//! entries after [`KEEP_DAYS`].
 use crate::{ai_detect, error::Result, moderation::Image, provider_health, state::AppState};
 use serde_json::{json, Value};
 
@@ -56,17 +54,6 @@ pub async fn enqueue_nudity(
     enqueue(s, "post_nudity", post, "nudity", fingerprint, problem).await
 }
 
-/// Queue the AI check of a public profile picture or background (`check_id` of its check).
-pub async fn enqueue_picture(
-    s: &AppState,
-    account: &str,
-    kind: &str,
-    check_id: &str,
-    problem: &str,
-) -> Result<()> {
-    enqueue(s, "profile_image", account, kind, check_id, problem).await
-}
-
 async fn enqueue(
     s: &AppState,
     kind: &str,
@@ -96,7 +83,7 @@ enum Outcome {
     Done(bool),
     /// Nothing to check any more (edited, replaced, deleted, already labelled, unreadable).
     Stale,
-    /// Not yet (a picture checked but not saved yet): try again later without counting.
+    /// Not yet: try again later without counting.
     Later,
 }
 
@@ -137,7 +124,6 @@ pub async fn drain(s: &AppState) -> Result<Value> {
         for (id, kind, target, item, fingerprint, attempts) in rest.by_ref() {
             let outcome = match kind.as_str() {
                 "post" => recheck_post(s, &target, &item, &fingerprint).await,
-                "profile_image" => recheck_picture(s, &target, &item, &fingerprint).await,
                 "post_nudity" => {
                     use crate::moderation_flow::{recheck_nudity, NudityRecheck};
                     match recheck_nudity(s, &target, &fingerprint).await {
@@ -149,6 +135,8 @@ pub async fn drain(s: &AppState) -> Result<Value> {
                         Err(f) => Err(f),
                     }
                 }
+                // Includes `profile_image` items an older server queued: profile pictures no
+                // longer go to any outside service (owner, 19 Dec 2026).
                 _ => Ok(Outcome::Stale),
             };
             match outcome {
@@ -357,82 +345,6 @@ async fn recheck_post(
         .await
         .map_err(db)?;
     tx.commit().await.map_err(db)?;
-    Ok(Outcome::Done(is_ai))
-}
-
-async fn recheck_picture(
-    s: &AppState,
-    account: &str,
-    kind: &str,
-    check_id: &str,
-) -> std::result::Result<Outcome, ai_detect::Failure> {
-    let db = |e: sqlx::Error| ai_detect::Failure::BadResponse(format!("database: {e}"));
-    if !matches!(kind, "public" | crate::profile_images::BACKGROUND) {
-        return Ok(Outcome::Stale);
-    }
-    let row: Option<(String, Vec<String>)> = sqlx::query_as(
-        "SELECT check_id,objects FROM profile_images WHERE account_id=$1 AND kind=$2",
-    )
-    .bind(account)
-    .bind(kind)
-    .fetch_optional(&s.pool)
-    .await
-    .map_err(db)?;
-    let saved = row.as_ref().is_some_and(|(id, _)| id == check_id);
-    if !saved {
-        // Checked but not saved yet (the upload follows the check): wait for the check's hour.
-        let fresh: Option<bool> = sqlx::query_scalar(
-            "SELECT created_at>now()-interval '1 hour' FROM image_checks WHERE id=$1 AND ok",
-        )
-        .bind(check_id)
-        .fetch_optional(&s.pool)
-        .await
-        .map_err(db)?;
-        return Ok(if fresh == Some(true) {
-            Outcome::Later
-        } else {
-            Outcome::Stale
-        });
-    }
-    let (_, objects) = row.expect("saved");
-    // The largest stored size, as the check up front looked at.
-    let Some(key) = objects.last() else {
-        return Ok(Outcome::Stale);
-    };
-    let Ok(bytes) = s.objects.get(key).await else {
-        return Ok(Outcome::Stale);
-    };
-    let Some(image) = crate::moderation::rendition(&bytes) else {
-        return Ok(Outcome::Stale);
-    };
-    let p = ai_score(s, std::slice::from_ref(&image)).await?;
-    let is_ai = s.settings.ai_detection.labels(p);
-    let score = (p * 1000.0).round() / 1000.0;
-    // Public pictures and backgrounds may be AI-generated: they get the label, nothing else.
-    let updated = sqlx::query(
-        "UPDATE profile_images SET ai=$4,ai_generated=$5 WHERE account_id=$1 AND kind=$2 AND check_id=$3",
-    )
-    .bind(account)
-    .bind(kind)
-    .bind(check_id)
-    .bind(is_ai)
-    .bind(score)
-    .execute(&s.pool)
-    .await
-    .map_err(db)?
-    .rows_affected();
-    if updated == 0 {
-        return Ok(Outcome::Stale);
-    }
-    sqlx::query(
-        "UPDATE image_checks SET result=result||jsonb_build_object('ai',$2::bool,'ai_generated',$3::float8,'ai_by','sightengine','ai_rechecked',true) WHERE id=$1",
-    )
-    .bind(check_id)
-    .bind(is_ai)
-    .bind(score)
-    .execute(&s.pool)
-    .await
-    .map_err(db)?;
     Ok(Outcome::Done(is_ai))
 }
 

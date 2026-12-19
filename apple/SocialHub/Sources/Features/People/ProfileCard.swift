@@ -37,9 +37,7 @@ struct ProfileCardButton: View {
             }
             .onPinchOpen(enabled: !compact, action)
             .onHover { hovered = $0 }
-            .accessibilityLabel(L10n.People.a11yViewProfile(name: person.name) + (person.avatarAi == true ? ProfileImageCopy.cardAiSuffix : "")
-                                + (ProfileBackgrounds.shown(for: person)?.ai == true ? ProfileImageCopy.cardBackgroundAiSuffix : "")
-                                + (dummy ? L10n.People.a11yDummySuffix : ""))
+            .accessibilityLabel(L10n.People.a11yViewProfile(name: person.name) + (dummy ? L10n.People.a11yDummySuffix : ""))
             .accessibilityValue(person.guest == true ? L10n.Profile.guestTag : PersonPhotoState.value(id: person.id, avatar: person.avatar))
             .accessibilityIdentifier("person-\(person.id)")
     }
@@ -111,28 +109,8 @@ struct ProfileCardFace: View {
             if showsLargePortrait {
                 shade(from: 0.35).opacity(revealed ? 0 : 1)
             }
-            if ProfileBackgrounds.shown(for: person)?.ai == true {
-                // A background labelled AI generated: icon only, centred at the card's top; where
-                // the picture covers the background at rest, it shows with it (web `.background-ai`).
-                AiLabel(compact: true)
-                    .padding(.top, 8)
-                    .frame(width: side, height: side, alignment: .top)
-                    .opacity(showsLargePortrait && !revealed ? 0 : 1)
-                    .accessibilityHidden(true)
-                    .accessibilityIdentifier("profile-card-background-ai")
-            }
             let inset: CGFloat = large ? 14 : 10
-            // The picture's centre: the card's centre while the picture fills it, else the 49%
-            // avatar's centre at the bottom left (web `--pic-centre`).
-            let pictureCentre = side * (showsLargePortrait && !revealed ? 0.5 : 0.245)
             VStack(alignment: .leading, spacing: 3) {
-                if person.avatarAi == true {
-                    // A public profile picture labelled AI generated: icon only, centred under the
-                    // picture, just above the name (web `.identity .portrait-ai`).
-                    AiLabel(compact: true)
-                        .padding(.leading, max(0, pictureCentre - 14 - inset))
-                        .accessibilityIdentifier("profile-card-portrait-ai")
-                }
                 Text(SearchHighlight.text(firstNameOnly ? ProfileInfo.firstName(person.name) : person.name, query: query, theme: theme))
                     .font(.lexend(nameSize(side: side), .bold))
                     .foregroundStyle(.white)

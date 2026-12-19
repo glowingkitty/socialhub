@@ -1,5 +1,4 @@
 import DummyLabel from "./DummyLabel";
-import { AiLabel } from "./MediaBadges";
 import { t } from "#lib/i18n";
 import { Highlight } from "#lib/search";
 import {
@@ -42,15 +41,12 @@ export default function ProfileCard(props: Props) {
   const background = displayProfileBackground(person);
   // The picture fills most of the card: the medium size (docs/specs/profile-images.md "Sizes").
   const portrait = useAvatarSrc(person, "medium");
-  // AI labels (owner, 5 Dec 2026): a background at the card's top centre, the (public) picture
-  // centred at its bottom, just above the name.
-  const backgroundAi = !!background?.ai && !background.generated;
   return (
     <>
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={[t("profile.a11yViewProfile", { name: fullName }), person.avatarAi ? t("profile.a11yPictureAiSuffix") : "", backgroundAi ? t("profile.a11yBackgroundAiSuffix") : "", props.dummy ? t("profile.a11yDummySuffix") : ""].join("")}
+        aria-label={[t("profile.a11yViewProfile", { name: fullName }), props.dummy ? t("profile.a11yDummySuffix") : ""].join("")}
         aria-description={person.guest ? t("profile.guestTag") : undefined}
         data-node-id={"3:334"}
         className={[
@@ -111,13 +107,11 @@ export default function ProfileCard(props: Props) {
             ></div>
           </>
         ) : null}
-        {backgroundAi ? <AiLabel compact className="background-ai" /> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
         <div
           className={["identity"].filter(Boolean).join(" ")}
           data-component="ProfileCard"
         >
-          {person.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
           <strong data-component="ProfileCard"><Highlight text={displayName} query={query} /></strong>
           {person.guest && <span className="card-guest-status" data-component="ProfileCard">{t("profile.guestTag")}</span>}
         </div>

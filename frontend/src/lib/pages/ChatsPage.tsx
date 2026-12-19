@@ -55,6 +55,7 @@ import { lastSeenLine } from "#lib/last-seen";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
 import CatchUpCard from "#lib/components/CatchUpCard";
+import PhotoQuestionCard from "#lib/components/PhotoQuestionCard";
 import { ProtectAccountHost } from "#lib/components/AccountProtection";
 import ActionIcon from "#lib/components/ActionIcon";
 import CommunityChatRow from "#lib/components/CommunityChatRow";
@@ -1316,6 +1317,7 @@ export default function ChatsPage({
             <HistoryBanner onChoose={() => { state.historySetup = true; historySetupDone(); }} onClose={historySetupDone} />
           ) : null}
           {state.historySetup && backend().history ? <HistorySetup history={backend().history!} onClose={() => { state.historySetup = false; }} /> : null}
+          {!state.showArchived ? <PhotoQuestionCard /> : null}
           {!state.showArchived ? <CatchUpCard onOpenChat={select} /> : null}
           {listLoading ? <ChatListSkeleton /> : null}
           <div

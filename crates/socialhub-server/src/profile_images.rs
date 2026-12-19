@@ -1,13 +1,16 @@
 //! Profile images (docs/specs/profile-images.md). Accounts only; guests show the person icon.
 //!
-//! Clients resize images and strip metadata on the device. Public images go to
-//! `POST /images/check` for community guidelines, nudity, AI generation and known CSAM checks.
-//! The check stores only the result and the SHA-256 of each variant.
+//! Clients resize images and strip metadata on the device. No profile picture, background or
+//! group photo is ever sent to an outside service (owner, 19 Dec 2026). Public images go to
+//! `POST /images/check`, which checks the sizes and runs only the known-CSAM lookup: this server
+//! computes the PDQ fingerprints and only those reach the hash provider. The check stores only
+//! the result and the SHA-256 of each variant.
 //!
 //! - Public image: uploaded in plaintext with the check id (the hashes must match), shown to
-//!   everyone, labelled "AI generated" when likely generated.
+//!   everyone. No AI label (`ai` stays false; kept in the responses for older clients).
 //! - Private picture, private background and group photo: checked only on the uploader's device
-//!   (face and nudity for the picture, nudity for the background and the group photo). The device registers the variants'
+//!   (face and nudity for the picture, nudity for the background and the group photo). The
+//!   device registers the variants'
 //!   SHA-256 digests with `POST /images/private-check`, with App Attest proof from the official
 //!   Apple apps ("attested") or without it from the web ("unverified"), then uploads the
 //!   variants end-to-end encrypted. The server never receives their plaintext, so it can't send
@@ -17,7 +20,7 @@
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
-    moderation::{self, Outcome},
+    moderation,
     security::{current_device, opaque_id},
     state::AppState,
 };
@@ -105,8 +108,9 @@ struct CheckRequest {
     /// medium ≈1024, large ≈2048]` (older clients: `[thumb ≈480, large ≈1280]`), backgrounds
     /// `[card, header]`, group photos `[thumb, large]`.
     variants: Vec<String>,
-    #[serde(default)]
-    ai_provenance: Value,
+    /// Sent by older clients and ignored: profile pictures carry no AI label any more.
+    #[serde(default, rename = "ai_provenance")]
+    _ai_provenance: Value,
 }
 
 fn reject(code: &str) -> ApiError {
@@ -256,8 +260,10 @@ async fn check(
         images
             .push(moderation::rendition(bytes).ok_or_else(|| ApiError::invalid("invalid_image"))?);
     }
-    // Known-CSAM checks apply to public profile media only.
-    if matches!(d.kind.as_str(), "public" | BACKGROUND) {
+    // Known-CSAM check (public kinds only, the others were refused above): this server holds
+    // these pictures in plaintext anyway, computes their PDQ fingerprints itself and only those
+    // go to the hash provider, never the image (csam.rs).
+    {
         let csam = crate::csam::check_recorded(&s, &images).await;
         if csam.matched {
             let context = if d.kind == BACKGROUND {
@@ -281,141 +287,21 @@ async fn check(
             return Err(ApiError::new(503, "image_check_unavailable"));
         }
     }
-    // Each check calls paid providers (≈ €0.016): a small monthly allowance on every plan
-    // (docs/specs/subscriptions.md "Limits").
+    // A small monthly allowance of checks on every plan (docs/specs/subscriptions.md "Limits").
     {
         let mut c = s.pool.acquire().await?;
         crate::quota::charge(&mut c, &s, &a, &[(crate::limits::Metric::ProfileChecks, 1)]).await?;
     }
-    // 2. Community guidelines (Jev): a profile image is never held for later review. Jev also
-    //    reads the photo (AI-generated, explicit, a clear face): the fallback for step 3.
-    let verdict = match crate::moderation_flow::check(&s, "profile_image", "", images.clone()).await
-    {
-        Ok(v) => {
-            if v.provider == "jev" {
-                crate::provider_health::worked(&s, "jev").await;
-            }
-            v
-        }
-        Err(e) => {
-            let cause = e
-                .extra
-                .as_ref()
-                .and_then(|x| x.get("cause"))
-                .and_then(Value::as_str)
-                .unwrap_or("moderation_unavailable")
-                .to_owned();
-            crate::provider_health::failed(&s, "jev", &cause, &e.detail).await;
-            return Err(unavailable("jev", &cause));
-        }
-    };
-    if verdict.outcome == Outcome::Review && verdict.provider == "none" {
-        // No guideline checker configured: nothing is saved unchecked.
-        crate::provider_health::failed(&s, "jev", "not_configured", "no moderation provider").await;
-        return Err(unavailable("jev", "not_configured"));
-    }
-    if verdict.outcome != Outcome::Allow {
-        let result =
-            json!({"code":"image_guidelines","category":verdict.category,"reason":verdict.reason});
-        record(&s, &a.id, &d.kind, &hashes, false, &result).await?;
-        return Err(reject("image_guidelines"));
-    }
-    // 3. Nudity and AI generation on the largest variant: Sightengine,
-    //    or Jev's reading of the same photo when Sightengine can't answer.
-    let declared = matches!(d.kind.as_str(), "public" | BACKGROUND)
-        && crate::moderation_flow::positive_provenance(&d.ai_provenance);
-    let ai_settings = &s.settings.ai_detection;
-    let largest = images.last().expect("one variant");
-    let models = "genai,nudity-2.1";
-    let analysis = if declared || ai_settings.provider == "none" {
-        Err(crate::ai_detect::Failure::NotConfigured)
-    } else if let Some(problem) = crate::provider_health::paused(&s, "sightengine").await {
-        // It failed moments ago: don't make this upload wait for it again.
-        Err(crate::ai_detect::paused_failure(&problem))
-    } else {
-        crate::ai_detect::analyze_checked(ai_settings, largest, models).await
-    };
-    // Sightengine's problem when Jev's reading decided instead: a public picture or background
-    // is then checked for AI generation again later (ai_recheck.rs) and its label updated.
-    let mut deferred: Option<&'static str> = None;
-    let (ai_generated, explicit, checked_by) = match analysis {
-        _ if declared => {
-            // A positive declaration changes the AI label only. Jev still has to answer
-            // the independent nudity check before this public image can be saved.
-            let explicit = verdict
-                .photo
-                .as_ref()
-                .ok_or_else(|| unavailable("jev", "moderation_unavailable"))?
-                .explicit;
-            (None, explicit, "jev")
-        }
-        Ok(analysis) => {
-            crate::provider_health::worked(&s, "sightengine").await;
-            (
-                Some(analysis.ai_generated),
-                analysis.explicit,
-                "sightengine",
-            )
-        }
-        Err(failure) => {
-            if ai_settings.provider != "none" {
-                deferred = Some(failure.problem());
-            }
-            if ai_settings.provider != "none" && failure.asked() {
-                crate::provider_health::failed(
-                    &s,
-                    "sightengine",
-                    failure.problem(),
-                    &failure.detail(),
-                )
-                .await;
-            }
-            match &verdict.photo {
-                Some(p) => (Some(p.ai_generated), p.explicit, "jev"),
-                None if ai_settings.provider == "none" => {
-                    // Public images without the AI/nudity service and no photo reading:
-                    // guideline check only, no label.
-                    let result = json!({"ai_generated":null,"ai":false});
-                    let id = record(&s, &a.id, &d.kind, &hashes, true, &result).await?;
-                    return Ok(Json(
-                        json!({"check_id":id,"ok":true,"ai":false,"ai_generated":null,"sha256s":hashes}),
-                    ));
-                }
-                None => return Err(unavailable("sightengine", failure.problem())),
-            }
-        }
-    };
-    let ai = declared || ai_generated.is_some_and(|g| ai_settings.labels(g));
-    let code = if explicit >= crate::ai_detect::EXPLICIT_AT {
-        Some("image_explicit")
-    } else {
-        None
-    };
-    let result = json!({"ai_generated":ai_generated,"ai":ai,"explicit":explicit,"face":true,"by":checked_by,"code":code});
-    let id = record(&s, &a.id, &d.kind, &hashes, code.is_none(), &result).await?;
-    if let Some(code) = code {
-        return Err(reject(code));
-    }
-    // Only pictures stored readable by the server can be checked again later.
-    if let (Some(problem), "public" | BACKGROUND) = (deferred, d.kind.as_str()) {
-        if let Err(e) = crate::ai_recheck::enqueue_picture(&s, &a.id, &d.kind, &id, problem).await {
-            eprintln!("ai recheck: could not queue a picture: {}", e.detail);
-        }
-    }
+    // Profile pictures, backgrounds and group photos never go to an outside service (owner,
+    // 19 Dec 2026): no guideline model, no AI-generated or nudity detection and no AI label.
+    // What remains is the known-CSAM lookup above (only the fingerprints this server computes
+    // leave it), the face check on the owner's device and the routine check by people who met
+    // them (photo_confirmation.rs).
+    let result = json!({"ai":false,"ai_generated":null,"by":"none"});
+    let id = record(&s, &a.id, &d.kind, &hashes, true, &result).await?;
     Ok(Json(
-        json!({"check_id":id,"ok":true,"ai":ai,"ai_generated":ai_generated,"sha256s":hashes}),
+        json!({"check_id":id,"ok":true,"ai":false,"ai_generated":null,"sha256s":hashes}),
     ))
-}
-
-/// The picture could not be checked. A provider that needs the owner (a used-up plan, a refused
-/// key, none configured) gives `image_check_paused`: the owner is alerted and people are told the
-/// checks are paused, not to keep trying. Anything else may pass: `image_check_unavailable`.
-fn unavailable(provider: &str, problem: &str) -> ApiError {
-    if crate::provider_health::is_persistent(provider, problem) {
-        ApiError::new(503, "image_check_paused")
-    } else {
-        ApiError::new(503, "image_check_unavailable").retry_after(60)
-    }
 }
 
 /// A passed check of this account and kind that is still fresh.
@@ -449,7 +335,7 @@ async fn check_record(
             .bind(&id)
             .fetch_optional(&s.pool)
             .await?;
-    let (owner, kind, hashes, ok, result) = row.ok_or_else(ApiError::unavailable)?;
+    let (owner, kind, hashes, ok, _) = row.ok_or_else(ApiError::unavailable)?;
     // Group photos are verified by the group's members, who need not be connected to the
     // admin who set it; the record holds only hashes and the outcome.
     if owner != a.id && kind != "group" {
@@ -458,9 +344,9 @@ async fn check_record(
             return Err(ApiError::unavailable());
         }
     }
-    // The AI label of a private background comes from here, not from the owner's card.
+    // `ai` stays for older clients: profile pictures carry no AI label any more.
     Ok(Json(
-        json!({"id":id,"account_id":owner,"kind":kind,"sha256s":hashes,"ok":ok,"ai":result["ai"] == true}),
+        json!({"id":id,"account_id":owner,"kind":kind,"sha256s":hashes,"ok":ok,"ai":false}),
     ))
 }
 
@@ -490,7 +376,7 @@ async fn set_public(
     if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
-    let (hashes, result) = passed(&s, &a.id, "public", &d.check_id).await?;
+    let (hashes, _) = passed(&s, &a.id, "public", &d.check_id).await?;
     let raw = decode_variants(&d.variants)?;
     if raw.iter().map(|b| sha(b)).collect::<Vec<_>>() != hashes {
         return Err(ApiError::new(409, "image_not_checked"));
@@ -522,7 +408,7 @@ async fn set_public(
         .flatten()
         .map(|e| e as i32);
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,updated_at,medium_edge)VALUES($1,'public',$2,$3,$4,$5,$6,$7) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,version=profile_images.version+1,updated_at=excluded.updated_at,medium_edge=excluded.medium_edge RETURNING version")
-        .bind(&a.id).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(s.now()).bind(medium_edge)
+        .bind(&a.id).bind(&d.check_id).bind(&objects).bind(None::<f64>).bind(false).bind(s.now()).bind(medium_edge)
         .fetch_one(&s.pool).await?;
     let (retired, picture) = if same {
         (
@@ -535,7 +421,7 @@ async fn set_public(
         crate::profile_pictures::replaced(&s, &a.id, "public", previous, &d.check_id).await?
     };
     Ok(Json(
-        json!({"kind":"public","version":v.0,"ai":result["ai"] == true,"retired":retired,"picture":picture}),
+        json!({"kind":"public","version":v.0,"ai":false,"retired":retired,"picture":picture}),
     ))
 }
 
@@ -852,7 +738,7 @@ async fn set_public_background(
     if !valid_crop(&d.crop) {
         return Err(ApiError::invalid("invalid_crop"));
     }
-    let (hashes, result) = passed(&s, &a.id, BACKGROUND, &d.check_id).await?;
+    let (hashes, _) = passed(&s, &a.id, BACKGROUND, &d.check_id).await?;
     let raw = decode_variants(&d.variants)?;
     if raw.iter().map(|b| sha(b)).collect::<Vec<_>>() != hashes {
         return Err(ApiError::new(409, "image_not_checked"));
@@ -863,10 +749,10 @@ async fn set_public_background(
         objects.push(background_key(&a.id, i));
     }
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,crop,updated_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,crop=excluded.crop,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
-        .bind(&a.id).bind(BACKGROUND).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(&d.crop).bind(s.now())
+        .bind(&a.id).bind(BACKGROUND).bind(&d.check_id).bind(&objects).bind(None::<f64>).bind(false).bind(&d.crop).bind(s.now())
         .fetch_one(&s.pool).await?;
     Ok(Json(
-        json!({"kind":BACKGROUND,"version":v.0,"ai":result["ai"] == true,"crop":d.crop}),
+        json!({"kind":BACKGROUND,"version":v.0,"ai":false,"crop":d.crop}),
     ))
 }
 

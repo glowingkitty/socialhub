@@ -1,11 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-test("the private question disappears after an answer", async ({ page }) => {
+test("the private question says it is routine, offers three answers and disappears after one", async ({ page }) => {
   await page.goto("/dev/preview/PhotoConfirmation?chrome=0");
-  await expect(page.getByText("Does this photo look like them?")).toBeVisible();
+  await expect(page.getByText("Just a routine check, nothing's wrong.", { exact: false })).toBeVisible();
+  await expect(page.getByText("It doesn't mean anyone was reported", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "No", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect(page.getByText("Does this photo look like them?")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Not sure", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Yes, looks like them", exact: true }).click();
+  await expect(page.getByText("Just a routine check", { exact: false })).toHaveCount(0);
 });
 
 test("the owner sees the photo status and can update it", async ({ page }) => {

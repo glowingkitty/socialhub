@@ -173,7 +173,7 @@ impl<T: Transport> Client<T> {
 
     /// Check and save a profile picture in the three sizes (small ≈160, medium ≈1024, large
     /// ≈2048 px), all already processed on the device. A rejected picture fails with the
-    /// server's reason (`422: image_no_face`, `image_ai_generated`, `image_explicit`, …).
+    /// server's reason (`422: image_too_large`, `image_variants_mismatch`, `image_not_allowed`, …).
     pub fn set_profile_image_sizes(
         &mut self,
         kind: &str,
@@ -667,13 +667,30 @@ impl<T: Transport> Client<T> {
         check_id: &str,
         looks_like_them: bool,
     ) -> Result<Value> {
+        self.answer_photo_question(person, check_id, if looks_like_them { "yes" } else { "no" })
+    }
+
+    /// Answer a routine photo question: `yes`, `no` or `unsure` ("Not sure", no vote).
+    pub fn answer_photo_question(
+        &mut self,
+        person: &str,
+        check_id: &str,
+        answer: &str,
+    ) -> Result<Value> {
         anyhow::ensure!(uuid::Uuid::parse_str(person).is_ok(), "invalid_person");
+        anyhow::ensure!(matches!(answer, "yes" | "no" | "unsure"), "invalid_answer");
         self.call(
             "PUT",
             &format!("/people/{person}/profile-photo-confirmation"),
-            Some(json!({"check_id":check_id,"looks_like_them":looks_like_them})),
+            Some(json!({"check_id":check_id,"answer":answer})),
             BTreeMap::new(),
         )
+    }
+
+    /// The photo questions the server offered this account (rate-limited, routine and random):
+    /// `{"questions":[{"person","check_id","offered_at"}]}`. The device words and times them.
+    pub fn photo_questions(&mut self) -> Result<Value> {
+        self.get("/me/photo-questions")
     }
 }
 
@@ -956,14 +973,11 @@ fn qr_thumbnail(bytes: &[u8]) -> Result<Vec<u8>> {
     anyhow::bail!("photo_too_large")
 }
 
-fn image_check_request(kind: &str, variants: &[String], source: Option<&str>) -> Value {
-    let mut request = json!({"kind":kind,"variants":variants});
-    if matches!(kind, "public" | "background") {
-        if let Some(source @ ("c2pa" | "iptc")) = source {
-            request["ai_provenance"] = json!({"version":1,"source":source});
-        }
-    }
-    request
+/// The check request of a public picture or background. A declared AI provenance (C2PA, IPTC)
+/// is no longer sent: profile pictures carry no AI label (owner, 19 Dec 2026), and nothing of a
+/// profile picture goes to an outside service. The parameter stays for the bindings.
+fn image_check_request(kind: &str, variants: &[String], _source: Option<&str>) -> Value {
+    json!({"kind":kind,"variants":variants})
 }
 
 #[cfg(test)]

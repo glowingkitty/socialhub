@@ -2734,9 +2734,15 @@ impl<T: Transport + Clone> Session<T> {
             "profile_photo_confirm" => {
                 let person = arg(args, "person")?.to_owned();
                 let check = arg(args, "check_id")?.to_owned();
-                let answer = args["looks_like_them"].as_bool().context("missing_answer")?;
-                self.authed(|c| c.confirm_profile_photo(&person, &check, answer))?
+                // `answer`: yes, no or unsure; older callers send `looks_like_them`.
+                let answer = match (args["answer"].as_str(), args["looks_like_them"].as_bool()) {
+                    (Some(a), _) => a.to_owned(),
+                    (None, Some(yes)) => if yes { "yes" } else { "no" }.to_owned(),
+                    _ => bail!("missing_answer"),
+                };
+                self.authed(|c| c.answer_photo_question(&person, &check, &answer))?
             }
+            "photo_questions" => self.authed(|c| c.photo_questions())?,
             // Interests (docs/specs/interests.md): check a custom tag before saving it, and
             // replace the public interests. Private interests are the shared field `interests`.
             "interest_check" => {

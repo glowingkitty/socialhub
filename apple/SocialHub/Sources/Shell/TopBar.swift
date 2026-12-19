@@ -74,16 +74,10 @@ struct TopBar: View {
                             }
                         }
                         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                        .overlay(alignment: .bottomTrailing) {
-                            // Own public picture labelled AI generated (no private photo): icon only.
-                            if model.person("me")?.avatarAi == true {
-                                AiLabel(compact: true, side: 24).offset(x: 4, y: 2).accessibilityHidden(true)
-                            }
-                        }
                     }
                     .buttonStyle(.pressable)
                     .shellControlFocus("profile")
-                    .accessibilityLabel(model.person("me")?.avatarAi == true ? ProfileImageCopy.ownAvatarAi : L10n.A11y.ownProfile)
+                    .accessibilityLabel(L10n.A11y.ownProfile)
                     .accessibilityIdentifier("my-profile")
                     .padding(.top, 6.5)
                     .zIndex(1)

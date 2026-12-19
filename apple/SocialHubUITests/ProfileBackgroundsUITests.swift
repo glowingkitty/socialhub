@@ -125,10 +125,6 @@ final class ProfileBackgroundsUITests: SocialHubUITestCase {
             app.buttons["Remove private background"].tap()
             XCTAssertEqual(element(app, "preview-action").label, "remove")
         }
-        picker("publicDoneAi") { app in
-            XCTAssertTrue(text(app, containing: "Saved. It’s labelled “AI generated”.").exists)
-            XCTAssertEqual(element(app, "media-ai-label").label, "AI generated")
-        }
         picker("compactEmpty") { app in
             XCTAssertTrue(text(app, containing: "Private · seen by people you’ve met").exists)
             XCTAssertFalse(text(app, containing: "Checked once").exists, "the compact slot has no note")

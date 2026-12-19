@@ -437,13 +437,14 @@ final class PostComposerModel {
         audience + "|" + media.map { "\($0.id):\(upload($0.id)?.phase.rawValue ?? ""):\(sendable($0.id))" }.joined(separator: "|") // i18n-ignore: debug key
     }
 
-    /// Start each public draft item's AI check as soon as its upload is complete (in the
-    /// background; typing and adding media go on); a Met or close-friends draft forgets them. A
-    /// flagged item is never checked again.
+    /// No AI or moderation check while drafting (owner, 19 Dec 2026; web PostComposer.tsx): a
+    /// picture is checked only once Post is pressed with Everyone (`ready(publicDraft: true)`), so
+    /// a draft switched to Met or close friends first has sent nothing. A Met or close-friends
+    /// draft forgets a result from an earlier public attempt; a flagged item is never checked.
     func syncAiChecks() {
         guard live, let uploads = app?.guest.live?.uploads else { return }
-        uploads.syncAi(media.filter { sendable($0.id) }.map(\.id), publicDraft: audience == "public")
-        uploads.syncAi(media.filter { !sendable($0.id) }.map(\.id), publicDraft: false)
+        uploads.draftAudienceChanged(media.filter { sendable($0.id) }.map(\.id), publicDraft: audience == "public")
+        uploads.draftAudienceChanged(media.filter { !sendable($0.id) }.map(\.id), publicDraft: false)
     }
 
     /// Shared into SocialHub (Features/Share): adds the text (after any unfinished draft text) and

@@ -510,6 +510,22 @@ final class PostComposerTests: XCTestCase {
         XCTAssertFalse(core.ops().contains("media_ai_check"))
     }
 
+    /// Owner, 19 Dec 2026: nothing goes to the AI check while drafting, even with Everyone as the
+    /// audience; a draft switched to Met before Post has sent nothing. Post with Everyone checks.
+    func testDraftingNeverChecksOnlyPostingWithEveryoneDoes() async throws {
+        let core = FakeUploadCore()
+        let uploads = queue(core)
+        let item = try Self.prepared(uploads.files, kind: .image)
+        _ = try await uploads.ready([item])
+        uploads.draftAudienceChanged([item.id], publicDraft: true)
+        try await Task.sleep(nanoseconds: 20_000_000)
+        uploads.draftAudienceChanged([item.id], publicDraft: false)
+        _ = try await uploads.ready([item])
+        XCTAssertFalse(core.ops().contains("media_ai_check"), "a Met post never sends its picture")
+        _ = try await uploads.ready([item], publicDraft: true)
+        XCTAssertEqual(core.ops().filter { $0 == "media_ai_check" }.count, 1)
+    }
+
     // MARK: Drafts
 
     func testDraftRoundTripRestoresTextAudienceLocationAndMedia() throws {

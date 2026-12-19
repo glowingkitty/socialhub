@@ -3,7 +3,6 @@ import { useEffect, useId, useState } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import ImageUpload from "./ImageUpload";
 import { REJECTION_TEXT, type ProfileImageKind, type ProfileImagePickerState } from "#lib/profile-images";
-import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import { CENTER, type CropPoint } from "#lib/profile-crop";
@@ -69,7 +68,6 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
         ) : (
           <span className="pip-empty" aria-hidden="true" data-component="ProfileImagePicker"><PersonIcon /></span>
         )}
-        {kind === "public" && state.step === "done" && state.ai ? <AiLabel compact className="pip-ai" /> : null}
         {state.step === "checking" ? <span className="pip-spinner" aria-hidden="true" data-component="ProfileImagePicker" /> : null}
       </div>
       <div className="pip-body" data-component="ProfileImagePicker">
@@ -79,7 +77,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
           {state.step === "preparing" ? t("profile.preparingPhoto")
             : state.step === "cropping" ? t("profile.cropPictureStatus")
             : state.step === "checking" ? t("profile.checkingPhoto")
-            : state.step === "done" ? (state.ai ? t("profile.savedAiForEveryone") : t("profile.saved"))
+            : state.step === "done" ? t("profile.saved")
             : ""}
         </p>
         {state.step === "rejected" ? (

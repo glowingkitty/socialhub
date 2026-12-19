@@ -172,6 +172,7 @@ export const STATES = [
   { id: "profile-photo-question", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0" } },
   { id: "profile-photo-owner-not-confirmed", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-not-confirmed" } },
   { id: "profile-photo-owner-attested", path: "/dev/preview/PhotoConfirmation", query: { chrome: "0", variant: "owner-attested" } },
+  { id: "photo-question-sheet", path: "/dev/preview/PhotoQuestionSheet", query: { chrome: "0" } },
   { id: "posts-connect-card", path: "/dev/preview/pages/PostsPage", query: { chrome: "0", variant: "connectCard" },
     measure: [".connect-accounts-card", ".connect-accounts-card .button"] },
   { id: "crosspost-direct-settings", path: "/dev/preview/BufferSettings", query: { chrome: "0", variant: "direct" },
@@ -251,26 +252,14 @@ export const STATES = [
     measure: [".met-at", ".met-here", ".met-here time", ".met-here .map-preview"] },
   { id: "fullscreen-profile-picture", path: "/dev/preview/AvatarViewer", query: { chrome: "0" },
     devices: composerDevices, measure: ["dialog.avatar-viewer", "img[data-avatar-image]", ".av-top"] },
-  // AI labels on profile media (owner, 5 Dec 2026): an AI public picture's icon centred on the
-  // circle's bottom edge, an AI background's at the header's top centre; People cards: the picture's
-  // icon centred under the picture above the name, the background's at the card's top centre; full
-  // screen: the post viewer's "AI generated" label top right next to Close. Apple: ProfileHeaderView
-  // (`profile-portrait-ai`, `profile-header-ai`), ProfileCard (`profile-card-portrait-ai`,
-  // `profile-card-background-ai`), FullProfileMediaViewer (`media-ai-label`), same names.
-  ...["connectedAi", "backgroundAi", "bothAi"].map((variant) => ({
-    id: `profile-header-ai-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
-    explicit: true, measure: [".portrait-wrap", ".portrait-wrap .portrait-ai", ".profile-header > .header-ai", ".profile-header h1"] })),
+  // No AI labels on profile media (owner, 19 Dec 2026): the AI header, card and full-screen
+  // states of 5 Dec 2026 are gone on web and Apple.
   // A private picture and background still on their way to this device (Marco, 7 Dec 2026;
   // docs/specs/profile-images.md "Own devices"): the loading fill, never the public ones. Apple:
   // `-SHProfileHeaderPreview <variant>`, ProfileImagesUITests, same names.
   ...["ownPrivateLoading", "connectedPrivateLoading"].map((variant) => ({
     id: `profile-header-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".portrait-wrap", ".portrait[data-loading]", ".header-bg[data-loading]", ".profile-header h1"] })),
-  ...["aiPicture", "aiBoth", "aiBothReveal"].map((variant) => ({
-    id: `profile-card-ai-${variant}`, path: "/dev/preview/ProfileCard", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
-    explicit: true, measure: [".profile-card", ".profile-card .portrait", ".profile-card .portrait-ai", ".profile-card > .background-ai", ".profile-card .identity strong"] })),
-  { id: "fullscreen-profile-picture-ai", path: "/dev/preview/AvatarViewer", query: { chrome: "0", variant: "ai" }, explicit: true,
-    devices: composerDevices, measure: ["dialog.avatar-viewer", ".av-heading", ".av-heading .viewer-ai", ".av-heading .button"] },
   // Call transcription (docs/specs/voice-transcription.md "D. Calls"): the consent prompt, the
   // glowing toggle while it runs, the stopped note, and the transcript item in the chat. Apple:
   // CallTranscriptionViews.swift (`call-transcribe`, `call-transcribe-prompt`,
@@ -1632,12 +1621,12 @@ STATES.push(
 // Crop before upload (5 Dec 2026, docs/specs/profile-images.md): "cropping" and "repositioning"
 // show the crop editor (ProfileCropEditor; Apple `ProfileCropEditor` in ProfileCropViews.swift).
 const cropEditorMeasure = [".profile-crop-editor", ".pce-stage", ".pce-frame", ".pce-zoom", ".pce-zoom input"];
-const profileImageMeasure = [".profile-image-picker", ".pip-avatar", ".pip-avatar img", ".pip-empty", ".pip-spinner", ".pip-ai",
+const profileImageMeasure = [".profile-image-picker", ".pip-avatar", ".pip-avatar img", ".pip-empty", ".pip-spinner",
   ".pip-body h3", ".pip-intro", ".pip-status", ".pip-error", ".pip-link", ".pip-actions .button", ".pip-note", ".pip-crop",
   ...cropEditorMeasure];
 const variantQuery = (variant) => (variant === "default" ? { chrome: "0" } : { chrome: "0", variant });
-STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "faceCrop", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
-  "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "privateDoneAi", "publicDone", "publicDoneAi"].map((variant) => ({
+STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "faceCrop", "repositioning", "checking", "noFace", "explicit",
+  "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "publicDone"].map((variant) => ({
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));
@@ -1654,7 +1643,7 @@ STATES.push(
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
 const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
 STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissing", "privateSaving", "privateCropping", "privateChecking",
-  "privateNoFace", "privateAi", "privateDone", "public", "publicChecking", "publicDoneAi"].map((variant) => ({
+  "privateNoFace", "privateDone", "public", "publicChecking", "publicDone"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
   measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button",
@@ -1663,7 +1652,7 @@ STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissi
 // Backgrounds (29 Nov 2026; crop before upload 5 Dec 2026): ProfileBackgroundPicker.preview.ts
 // variants; Apple `-SHProfileBackgroundPreview <variant>` in ProfileBackgroundsUITests, same names.
 STATES.push(...["default", "publicEmpty", "preparing", "cropping", "repositioning", "checking", "explicit", "guidelines",
-  "unavailable", "done", "publicDoneAi", "compactEmpty", "compactDone"].map((variant) => ({
+  "unavailable", "done", "compactEmpty", "compactDone"].map((variant) => ({
   id: `profile-background-picker-${variant}`, path: "/dev/preview/ProfileBackgroundPicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
   measure: [".profile-background-picker", ".pbp-preview", ".pbp-status", ".pbp-error", ".pbp-actions .button", ...cropEditorMeasure],

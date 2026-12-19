@@ -1,0 +1,49 @@
+.photo-question {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.photo-question p {
+  margin: 0;
+}
+
+.photo-question-explainer {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+.photo-question-learn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.photo-question-photo {
+  width: min(14rem, 60vw);
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.photo-question-text {
+  font-weight: 600;
+}
+
+.photo-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.photo-question-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}

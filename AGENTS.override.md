@@ -198,6 +198,11 @@ three of the five shared slots for this project and can borrow idle slots. One h
 runner across iPhone, iPad, Watch and macOS. The connector leaves running jobs in place and wakes
 each requesting chat when its run ends.
 
+**Daily tests** run every night (E2B suites plus the sharded Apple suite on GitHub macOS) and a morning
+job starts one fix chat when anything failed. Setup, result files, reruns and the quarantine rule:
+[docs/runbooks/daily-tests.md](docs/runbooks/daily-tests.md). A chat that fixes a failure verifies it with
+`scripts/e2b.sh` or `node scripts/daily/daily.mjs rerun …`.
+
 **Linux suites run in E2B**, never on the dev server, the same way OpenMates runs its CI: a fresh
 Linux E2B sandbox (Debian, 8 vCPU / 8 GB, Rust, Node 24, Playwright Chromium; slot and budget
 accounting shared with the dev server's other E2B work) gets one committed revision via `git archive`.

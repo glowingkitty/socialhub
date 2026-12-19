@@ -178,10 +178,95 @@ fn private_pictures_and_backgrounds_never_reach_any_external_provider() {
     );
 
     // The wiring works: a public picture does go to the providers (which answer 503 here).
-    let _ = alice.set_profile_image_sizes("public", &small, &medium, &large);
+}
+
+/// The capture server answers the CSAM hash lookup too: a 200 with "no known match" for every
+/// hash, so public pictures can be saved; everything else gets 503.
+fn capture_with_hash_lookup() -> (String, Seen) {
+    let seen: Seen = Arc::default();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async move {
+            let app = axum::Router::new()
+                .fallback(move |uri: axum::http::Uri, body: axum::body::Bytes| {
+                    let log = log.clone();
+                    async move {
+                        let path = uri.path().to_owned();
+                        log.lock().unwrap().push((path.clone(), body.to_vec()));
+                        if path != "/arachnid" {
+                            return (axum::http::StatusCode::SERVICE_UNAVAILABLE, String::new());
+                        }
+                        let hashes: serde_json::Value =
+                            serde_json::from_slice(&body).unwrap_or_default();
+                        let scanned: serde_json::Map<String, serde_json::Value> = hashes["hashes"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|h| h.as_str())
+                            .map(|h| (h.to_owned(), json!({"classification":"no-known-match"})))
+                            .collect();
+                        (
+                            axum::http::StatusCode::OK,
+                            json!({"scanned_hashes": scanned}).to_string(),
+                        )
+                    }
+                })
+                .layer(axum::extract::DefaultBodyLimit::disable());
+            axum::serve(tokio::net::TcpListener::from_std(listener).unwrap(), app)
+                .await
+                .unwrap();
+        });
+    });
+    (base, seen)
+}
+
+/// Owner, 19 Dec 2026: public profile pictures and backgrounds don't go to any outside service
+/// either. Jev and Sightengine are configured, yet only the known-CSAM lookup is asked, and it
+/// gets fingerprints this server computed, never the picture.
+#[test]
+fn public_pictures_and_backgrounds_reach_only_the_hash_lookup_and_only_as_hashes() {
+    let (base, seen) = capture_with_hash_lookup();
+    let s = system(&base);
+    let mut alice = s.user("publicmedia", true);
+    let small = picture(160, 160, SKY, SKIN);
+    let medium = picture(1024, 1024, SKY, SKIN);
+    let large = picture(2048, 2048, SKY, SKIN);
+    let card = picture(640, 400, FIELD, SKY);
+    let header = picture(1600, 1000, FIELD, SKY);
+
+    let r = alice
+        .set_profile_image_sizes("public", &small, &medium, &large)
+        .unwrap();
+    assert_eq!(r["ai"], false);
+    let r = alice
+        .set_profile_background("public", &card, &header, &crop())
+        .unwrap();
+    assert_eq!(r["ai"], false);
+
+    let calls = seen.lock().unwrap().clone();
+    let paths: Vec<&str> = calls.iter().map(|(p, _)| p.as_str()).collect();
+    assert!(!paths.is_empty(), "the hash lookup was asked");
     assert!(
-        !seen.lock().unwrap().is_empty(),
-        "the capture server stands in for the providers"
+        paths.iter().all(|p| *p == "/arachnid"),
+        "a public picture reached a provider other than the hash lookup: {paths:?}"
+    );
+    for (_, body) in &calls {
+        let body: serde_json::Value = serde_json::from_slice(body).unwrap();
+        let keys: Vec<&String> = body.as_object().unwrap().keys().collect();
+        assert_eq!(keys, ["hashes"], "only hashes: {body}");
+        for hash in body["hashes"].as_array().unwrap() {
+            // A PDQ fingerprint: 256 bits, base64.
+            assert_eq!(hash.as_str().unwrap().len(), 44, "{hash}");
+        }
+        assert!(body.to_string().len() < 2_000, "no image bytes");
+    }
+    assert_eq!(
+        s.count("SELECT count(*) FROM provider_status WHERE provider IN ('sightengine','jev')"),
+        0
     );
 }
 

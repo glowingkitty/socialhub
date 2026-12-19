@@ -80,7 +80,6 @@ final class ProfileImagesTests: XCTestCase {
     func testCoreErrorsMapToTheWebRejections() {
         let cases: [(String, ProfileImageRejection)] = [
             ("422: image_no_face", .noFace),
-            ("422: image_ai_generated", .aiGenerated),
             ("422: image_explicit", .explicit),
             ("422: image_guidelines", .guidelines),
             ("422: image_variants_mismatch", .invalid),
@@ -101,7 +100,6 @@ final class ProfileImagesTests: XCTestCase {
 
     func testRejectionTextsAreTheWebSentences() {
         XCTAssertEqual(ProfileImageRejection.noFace.text, "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.")
-        XCTAssertEqual(ProfileImageRejection.aiGenerated.text, "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.")
         XCTAssertEqual(ProfileImageRejection.explicit.text, "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.")
         XCTAssertEqual(ProfileImageRejection.guidelines.text, "This picture breaks the community guidelines.")
         XCTAssertEqual(ProfileImageRejection.invalid.text, "This picture couldn’t be prepared. Try another one.")
@@ -145,32 +143,21 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertTrue(done.showsRemove)
         XCTAssertFalse(done.showsAiLabel)
         let ai = ProfileImagePickerState.done(preview: "p", ai: true)
-        XCTAssertEqual(ai.statusText, "Saved. It’s labelled “AI generated” for everyone.")
-        XCTAssertTrue(ai.showsAiLabel)
+        XCTAssertEqual(ai.statusText, "Saved.")
+        XCTAssertFalse(ai.showsAiLabel)
         XCTAssertEqual(ai.step, "done")
     }
 
-    /// Owner rule (5 Dec 2026): the private picture is never AI generated. The server refuses it
-    /// (`422: image_ai_generated`); the picker says why and offers only "Choose another" and
-    /// "Cancel" (no "Try again": the same picture would fail again); it never carries the AI label.
-    func testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain() {
-        XCTAssertEqual(ProfileImageRejection.from(raw: "422: image_ai_generated"), .aiGenerated)
-        XCTAssertEqual(ProfileImageRejection.aiGenerated.text,
-                       "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.")
-        XCTAssertFalse(ProfileImageRejection.aiGenerated.retryable)
-        XCTAssertFalse(ProfileImageRejection.aiGenerated.linksGuidelines)
-        let rejected = ProfileImagePickerState.rejected(preview: "p", reason: .aiGenerated)
-        XCTAssertFalse(rejected.showsRetry)
-        XCTAssertEqual(rejected.chooseLabel, "Choose another")
-        XCTAssertTrue(rejected.showsChoose)
-        XCTAssertEqual(rejected.rejection, .aiGenerated, "the views offer Cancel for every rejection")
-        XCTAssertFalse(rejected.showsRemove)
-        XCTAssertFalse(rejected.showsReposition)
+    /// Owner, 19 Dec 2026: no outside service looks at a profile picture, so no picture is refused
+    /// as AI-generated (an old server's `image_ai_generated` reads as a plain failure) and none
+    /// carries the AI label, whatever an older state says.
+    func testProfilePicturesAreNeverRefusedOrLabelledAsAi() {
+        XCTAssertEqual(ProfileImageRejection.from(raw: "422: image_ai_generated"), .failed)
+        XCTAssertFalse(ProfileImageRejection.allCases.map(\.rawValue).contains("ai_generated"))
         let ai = ProfileImagePickerState.done(preview: "p", ai: true)
-        XCTAssertFalse(ai.showsAiLabel(for: .private), "never on the private picture")
-        XCTAssertTrue(ai.showsAiLabel(for: .public))
-        XCTAssertFalse(ProfileImagePickerState.done(preview: "p", ai: false).showsAiLabel(for: .public))
-        XCTAssertEqual(ProfileImageCopy.cardBackgroundAiSuffix, ", background AI generated")
+        XCTAssertFalse(ai.showsAiLabel(for: .private))
+        XCTAssertFalse(ai.showsAiLabel(for: .public))
+        XCTAssertEqual(ai.statusText, "Saved.")
     }
 
     func testCopyIsTheWebWording() {

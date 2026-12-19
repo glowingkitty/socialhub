@@ -109,7 +109,7 @@ Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the App
   the core for posts (the apps convert them first); as chat files they are cleaned in place
   ([chat files](chat-files.md) "Metadata"). The canvas re-encode already drops EXIF; the core makes
   it hold for every browser and for the Apple app.
-- **One field: the AI marker.** A public draft's item that the upload-time check
+- **One field: the AI marker.** A public post's item that the check at Post
   (`POST /media/ai-check`) finds AI-generated is uploaded once more with `media_begin {ai: true}`:
   the core writes IPTC Digital Source Type in XMP (`Iptc4xmpExt:DigitalSourceType` =
   `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia`) into the file and
@@ -334,16 +334,20 @@ Deployments may raise the cutoff. The previous default was 0.80. Below the cutof
 or while a retry is pending, the UI shows no AI label. Met and close-friends media are
 end-to-end encrypted and never sent to Sightengine.
 
-**At upload, not only at Post** (owner decision, 29 Nov 2026): the public composer shows
-a local declaration directly. For the other items the composer asks for each item's check as soon as its upload is complete
-(`POST /media/ai-check` with the item's manifest; web-core and Apple op `media_ai_check`). The tile
-shows a quiet "checking" dot, then, for AI media, the same AI label as published posts with the
-hint "This looks AI-generated. It will be labelled as AI on your post." Typing and adding media
-go on meanwhile.
+**At Post, never while drafting** (owner decision, 19 Dec 2026; replaces "at upload" of
+29 Nov 2026, where a draft that was Everyone for a moment had already disclosed its pictures
+before the author switched to Met): the composer shows a local declaration directly, but asks
+for no check while the post is written. Only when Post is pressed with Everyone as the audience
+does each item go to its check (`POST /media/ai-check` with the item's manifest; web-core and
+Apple op `media_ai_check`, from the posting path `ready(publicDraft: true)` in
+`frontend/src/lib/backend/post-uploads.ts` and `PostUploads.swift`). The tile shows the quiet
+"checking" dot while posting, then, for AI media, the same AI label as published posts.
 
-- **Only public drafts.** The server sees public media anyway; the manifest (with its key) is
-  sent for this check only while the audience is Everyone. A Met or close-friends draft is never
-  checked; switching to them drops the label, switching to Everyone starts the check then.
+- **Only public posts, only at Post.** The server sees public media anyway; the manifest (with its
+  key) is sent only once Post is pressed with Everyone. A Met or close-friends post is never
+  checked, also when the draft was Everyone before; switching audience drops a label from an
+  earlier public attempt. Tests: `frontend/tests/unit/post-uploads-ai.spec.ts` ("only posting with
+  Everyone checks"), `PostComposerTests.testDraftingNeverChecksOnlyPostingWithEveryoneDoes`.
 - The upload also starts the independent explicit-content check. A short-lived, account-scoped
   verdict is keyed to the exact renditions and safety policy. Posting reuses verifiable matches,
   including when the same rendition was uploaded as a different object. For the beta Jev check,

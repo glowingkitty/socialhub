@@ -983,6 +983,14 @@ private struct ShellDialogLayers: View {
                     .id(sheet.id)
                     .zIndex(35)
             }
+            // A routine photo question opened from its notification (PhotoQuestionView.swift).
+            if let question = PhotoQuestionScheduler.shared.presented {
+                PhotoQuestionSheet(question: question, close: {
+                    animate(reduced, Motion.small(reduced:)) { PhotoQuestionScheduler.shared.presented = nil }
+                })
+                .id(question.id)
+                .zIndex(36)
+            }
             if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
                 LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
                     animate(reduced, Motion.small(reduced:)) { model.guest.closeLegal() }

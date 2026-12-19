@@ -640,7 +640,8 @@ pub struct PlanQuota {
     pub video_minutes: Allowance,
     /// Encrypted bytes uploaded (`POST /media`, chat attachments), every purpose.
     pub upload_bytes: Allowance,
-    /// Public profile image and background checks (`POST /images/check`, ≈ €0.016 each).
+    /// Public profile image and background checks (`POST /images/check`: the known-CSAM hash
+    /// lookup only; no image goes to an outside service).
     #[serde(default)]
     pub profile_checks: Allowance,
     /// Everything the account stores at once (media objects that have not expired: post media,

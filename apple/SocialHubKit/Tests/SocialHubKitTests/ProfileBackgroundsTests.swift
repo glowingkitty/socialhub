@@ -160,7 +160,7 @@ final class ProfileBackgroundsTests: XCTestCase {
         XCTAssertEqual(pub.shownKind, .public)
         XCTAssertEqual(pub.shownKey, "public:3")
         XCTAssertEqual(pub.shownCrop, Self.moved)
-        XCTAssertTrue(pub.shownAi)
+        XCTAssertFalse(pub.shownAi, "no AI label on backgrounds (owner, 19 Dec 2026)")
         let none = ProfileBackgroundStatus(["public": .null, "private": .null])
         XCTAssertNil(none.shownKind)
         XCTAssertEqual(none.shownKey, "none")
@@ -184,7 +184,6 @@ final class ProfileBackgroundsTests: XCTestCase {
 
     func testRejectionTextsAndCopyMatchTheWeb() {
         XCTAssertEqual(ProfileImageRejection.noFace.backgroundText, "This picture can’t be used.")
-        XCTAssertEqual(ProfileImageRejection.aiGenerated.backgroundText, "This picture can’t be used.")
         XCTAssertEqual(ProfileImageRejection.explicit.backgroundText, "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.")
         XCTAssertEqual(ProfileImageRejection.guidelines.backgroundText, "This picture breaks the community guidelines.")
         XCTAssertEqual(ProfileImageRejection.unavailable.backgroundText, "Pictures can’t be checked right now. Try again in a few minutes.")
@@ -206,7 +205,7 @@ final class ProfileBackgroundsTests: XCTestCase {
         XCTAssertEqual(ProfileMediaKind.pictureChooseLabel(.empty), "Add")
         XCTAssertEqual(ProfileMediaKind.pictureChooseLabel(.done(preview: "p", ai: false)), "Replace")
         XCTAssertEqual(ProfileMediaKind.pictureChooseLabel(.rejected(preview: nil, reason: .invalid)), "Choose another")
-        XCTAssertEqual(ProfileMediaKind.pictureStatus(.done(preview: "p", ai: true)), "Saved. Labelled “AI generated”.")
+        XCTAssertEqual(ProfileMediaKind.pictureStatus(.done(preview: "p", ai: true)), "Saved.")
     }
 
     func testPickerStateLabels() {
@@ -216,7 +215,7 @@ final class ProfileBackgroundsTests: XCTestCase {
         let done = BackgroundPickerState.done(preview: "h", card: "c", crop: .default, ai: true)
         XCTAssertEqual(done.chooseLabel(compact: false), "Change picture")
         XCTAssertEqual(done.chooseLabel(compact: true), "Replace")
-        XCTAssertEqual(done.statusText, "Saved. It’s labelled “AI generated”.")
+        XCTAssertEqual(done.statusText, "Saved.")
         let cropping = BackgroundPickerState.cropping(preview: "h", point: .center, fresh: true)
         XCTAssertTrue(cropping.editing)
         XCTAssertFalse(cropping.showsChoose)
