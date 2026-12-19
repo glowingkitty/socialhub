@@ -275,6 +275,33 @@ impl SessionGuard {
     pub fn save<T: Transport>(&self, client: &Client<T>) -> Result<()> {
         self.save_record(&client.encrypted_record()?)
     }
+    /// Sign-out on this device (AGENTS.md "Private data at rest"): the sealed journal and the
+    /// media chunk cache (`<session>.media-cache`, ciphertext) are removed. The journal is
+    /// overwritten with zeros first (best effort; it is ciphertext under the master key anyway).
+    /// The lock file stays while the guard is held and holds no data.
+    pub fn wipe(&self) -> Result<()> {
+        let path = self.path().to_path_buf();
+        if let Ok(meta) = fs::metadata(&path) {
+            if let Ok(mut file) = OpenOptions::new().write(true).open(&path) {
+                let zeros = vec![0u8; 64 * 1024];
+                let mut left = meta.len();
+                while left > 0 {
+                    let n = left.min(zeros.len() as u64) as usize;
+                    if file.write_all(&zeros[..n]).is_err() {
+                        break;
+                    }
+                    left -= n as u64;
+                }
+                let _ = file.sync_all();
+            }
+            fs::remove_file(&path).with_context(|| format!("remove {}", path.display()))?;
+        }
+        let cache = path.with_extension("media-cache");
+        if cache.exists() {
+            fs::remove_dir_all(&cache).with_context(|| format!("remove {}", cache.display()))?;
+        }
+        Ok(())
+    }
     fn save_record(&self, record: &Value) -> Result<()> {
         let parent = self
             .path()

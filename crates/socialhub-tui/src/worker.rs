@@ -805,9 +805,13 @@ impl Worker {
             Job::Logout => {
                 if let Some(c) = self.client.as_mut() {
                     let _ = c.post_json("/auth/logout", json!({}));
+                    c.journal = None;
                 }
                 self.client = None;
-                self.guard = None;
+                // Private data at rest: signing out removes this device's journal and media cache.
+                if let Some(guard) = self.guard.take() {
+                    let _ = guard.wipe();
+                }
                 emit(Reply::Auth(Auth::Locked {
                     path: self.store().path.display().to_string(),
                 }));
