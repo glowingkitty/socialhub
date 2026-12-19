@@ -260,10 +260,11 @@ test('adjustments and a filter change the uploaded pixels; Reset restores the or
   expect(close(reset.file.at.topRight, original.file.at.topRight, 2)).toBe(true);
 });
 
-test('the AI check runs on the edited photo, not on the replaced one', async ({ page }) => {
+test('no AI check while drafting, also after an edit; the replaced photo is discarded', async ({ page }) => {
+  // Owner, 19 Dec 2026: pictures go to the checks only once Post is pressed with Everyone
+  // (post-uploads.ts `ready`, tests/unit/post-uploads-ai.spec.ts), never from the open draft.
   const form = await openComposer(page);
   const first = (await added(page))[0];
-  await expect.poll(() => log(page).then(({ checked }) => checked)).toEqual([first]);
   const original = await uploaded(page);
   const { editor } = await openEditor(page, form);
   await editor.getByRole('tab', { name: 'Filters' }).click();
@@ -272,7 +273,7 @@ test('the AI check runs on the edited photo, not on the replaced one', async ({ 
   const edited = await uploaded(page);
   expect(edited.id).not.toBe(first);
   expect(distance(edited.file.fingerprint, original.file.fingerprint)).toBeGreaterThan(5);
-  await expect.poll(() => log(page)).toEqual({ added: [first, edited.id], discarded: [first], checked: [first, edited.id] });
+  await expect.poll(() => log(page)).toEqual({ added: [first, edited.id], discarded: [first], checked: [] });
 });
 
 test('Cancel and Escape leave the attachment as it was', async ({ page }) => {
