@@ -393,6 +393,13 @@ function schedulePrefsSave() {
   prefsWrite = prefsWrite.then(() => new Promise<void>((resolve) => queueMicrotask(resolve))).then(flushPrivatePrefs);
 }
 
+if (typeof window !== "undefined") {
+  // Leaving or hiding the page: seal pending changes now (best effort; IndexedDB usually completes).
+  const now = () => { if (prefsDirty) void flushPrivatePrefs(); };
+  window.addEventListener("pagehide", now);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") now(); });
+}
+
 /** Seal the current values now (also before the page hides). */
 export async function flushPrivatePrefs(): Promise<void> {
   prefsDirty = false;
@@ -402,8 +409,11 @@ export async function flushPrivatePrefs(): Promise<void> {
 
 /** Tests (VITE_SOCIALHUB_TEST builds only) read sealed values the way they read localStorage. */
 export function exposePrivatePrefsForTests() {
-  (globalThis as { __shStored?: (key: string) => string | null }).__shStored = (key) =>
+  const hooks = globalThis as { __shStored?: (key: string) => string | null; __shFlush?: () => Promise<void> };
+  hooks.__shStored = (key) =>
     (PRIVATE_PREF_KEYS as readonly string[]).includes(key) ? privatePrefs.get(key as PrivatePrefKey) : localStorage.getItem(key);
+  // Sealing is asynchronous (WebCrypto): a test that reloads right after a change waits for it.
+  hooks.__shFlush = async () => { await prefsWrite; };
 }
 
 export const privatePrefs = {

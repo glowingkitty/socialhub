@@ -145,12 +145,14 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
   expect(stored[0].name).toBe("� " + repairedName);
   expect(stored[0].notes).toBe("� private synthetic note");
   await expect.poll(() => page.evaluate(() => new Promise<unknown>((resolve, reject) => {
-    const open = indexedDB.open("socialhub-ui-demo-photos", 1);
+    // The unreadable photo was dropped when the clear store was moved into the sealed one.
+    const open = indexedDB.open("socialhub-ui-demo-photos-v2", 1);
     open.onerror = reject;
+    open.onupgradeneeded = () => { open.result.createObjectStore("keys"); open.result.createObjectStore("items"); };
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction("photos");
-      const request = tx.objectStore("photos").get("synthetic-corrupt-photo");
+      const tx = db.transaction("items");
+      const request = tx.objectStore("items").get("synthetic-corrupt-photo");
       tx.oncomplete = () => { db.close(); resolve(request.result); };
       tx.onerror = reject;
     };

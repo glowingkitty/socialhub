@@ -87,8 +87,11 @@ test('pull hint shows the first two visits only; scrolling up past the top opens
   await mockMap(page);
   await page.goto('/#people');
   await expect(page.getByTestId('people-location-hint')).toHaveText("Pull down to change where you're shown");
+  // The visit count is sealed asynchronously (lib/secure-store.ts).
+  await page.evaluate(() => (globalThis as any).__shFlush());
   await page.reload();
   await expect(page.getByTestId('people-location-hint')).toBeVisible();
+  await page.evaluate(() => (globalThis as any).__shFlush());
   await page.reload();
   await expect(page.getByTestId('people-location-line')).toBeVisible();
   await expect(page.getByTestId('people-location-hint')).toHaveCount(0);

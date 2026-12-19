@@ -12,10 +12,12 @@ const ADDRESS = 'Musterstraße 12, 10115 Berlin, Germany';
 
 const sources = (scope: Locator) => scope.locator('img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).src));
 const photoIds = (page: Page) => page.evaluate(() => new Promise<string[]>((resolve, reject) => {
-  const request = indexedDB.open('socialhub-ui-demo-photos', 1);
+  // Sealed store (lib/secure-store.ts): only the photo ids are readable.
+  const request = indexedDB.open('socialhub-ui-demo-photos-v2', 1);
   request.onerror = () => reject(request.error);
+  request.onupgradeneeded = () => { request.result.createObjectStore('keys'); request.result.createObjectStore('items'); };
   request.onsuccess = () => {
-    const keys = request.result.transaction('photos').objectStore('photos').getAllKeys();
+    const keys = request.result.transaction('items').objectStore('items').getAllKeys();
     keys.onsuccess = () => { resolve(keys.result.map(String)); request.result.close(); };
   };
 }));
@@ -96,6 +98,7 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
   await healthy(page);
 
   // Cold start: the photo comes back from IndexedDB in the grid and on the map.
+  await page.evaluate(() => (globalThis as any).__shFlush());
   await page.reload();
   await expectPhotoEverywhere(page);
 
@@ -154,6 +157,7 @@ test('portrait-reveal and background card styles both show the contact photo', a
       const key = 'socialhub-demo-settings-v1';
       const settings = JSON.parse(localStorage.getItem(key) || '{}');
       localStorage.setItem(key, JSON.stringify({ ...settings, profileCards: value }));
+      return (globalThis as any).__shFlush();
     }, style);
     await page.reload();
     await expect(card).toBeVisible();

@@ -85,6 +85,7 @@ async function seedGuestData(page: Page) {
     localStorage.setItem('socialhub-local-profile', JSON.stringify({ username: 'robin_guest' }));
     localStorage.setItem('socialhub-consent', JSON.stringify({ acceptedAt: '2026-11-28T10:00:00.000Z', terms: '2026-12-07-draft', privacy: '2026-12-07-draft' }));
     localStorage.setItem('socialhub-appearance', 'dark');
+    await (globalThis as any).__shFlush();
   });
   await page.reload();
   await expect(page.locator('[data-person-id]').first()).toBeVisible();
