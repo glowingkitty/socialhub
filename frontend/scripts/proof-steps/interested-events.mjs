@@ -13,7 +13,8 @@ export default async (page, { checkpoint }) => {
   await page.getByRole("button", { name: /Leave event/ }).first().click();
   await page.getByRole("button", { name: "Interested", exact: true }).click();
   await pause();
-  await page.goto(new URL("/#events", page.url()).toString());
+  await pause(1200);
+  await page.goBack();
   await pause(2000);
   await checkpoint("my-upcoming-interested");
   await page.goto(new URL("/profile", page.url()).toString());
