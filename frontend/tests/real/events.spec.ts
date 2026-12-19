@@ -116,12 +116,13 @@ test('three people: public and private events, RSVP and connections going, notic
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     event = await openEvent(c, carol, walk);
-    await expect(event.getByText('1 going · 0 interested')).toBeVisible();
-    // Carol sees Bob (her connection) going; never a list of strangers.
-    await expect(event.getByRole('link', { name: new RegExp(bob.username) }).first()).toBeVisible();
+    await expect(event.getByText('1 going')).toBeVisible();
+    // The server no longer lists who is going: people you met show up from their sealed cards
+    // (docs/specs/events-projects.md "Interested and who sees it"); strangers never.
+    await expect(event.getByRole('link', { name: new RegExp(bob.username) })).toHaveCount(0);
     await settled(c);
     await c.screenshot({ path: info.outputPath('connections-going.png'), scale: 'css' });
-    captions.endStep('Bob joins. Carol, who has met Bob, sees that Bob is going and the plain counts.');
+    captions.endStep('Bob joins. Carol sees the plain count, never a list of strangers.');
 
     const download = c.waitForEvent('download');
     await event.getByRole('button', { name: 'Add to calendar', exact: true }).click();
