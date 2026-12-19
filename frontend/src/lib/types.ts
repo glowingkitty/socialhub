@@ -91,7 +91,7 @@ export interface SpacePhoto {
   attribution: string;
 }
 
-export interface EventItem { photos?: SpacePhoto[]; parentEventId?: string; live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
+export interface EventItem { photos?: SpacePhoto[]; parentEventId?: string; live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; /** Interested: private, shared with the chosen audience only (event-marks). */ interested?: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
   body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
   /** The address is shown only to people who signed up and this reader doesn't see it: the map shows `area` instead. */

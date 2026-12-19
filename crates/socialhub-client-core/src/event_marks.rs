@@ -217,7 +217,10 @@ impl<T: Transport> Client<T> {
             .into_iter()
             .filter_map(|id| {
                 let marks = &self.state["peer_event_marks"][&id];
-                marks.as_array().is_some_and(|m| !m.is_empty()).then(|| (id, marks.clone()))
+                marks
+                    .as_array()
+                    .is_some_and(|m| !m.is_empty())
+                    .then(|| (id, marks.clone()))
             })
             .collect();
         Value::Object(map)

@@ -45,6 +45,10 @@ interface DemoData {
   selectedEvent: string;
   /** Joined community listings (the account's private, synced list). */
   joinedListings?: string[];
+  /** What people you met are going to or interested in (their sealed cards); the demo has fixtures. */
+  peerEventMarks?: Record<string, { i: string; s: "g" | "i" }[]>;
+  /** Who sees which events you are going to or interested in (default: people you met). */
+  eventAudience?: "nobody" | "close" | "met";
   selectedSpace: string;
   selectedChat: string;
   selectedPerson: string;
