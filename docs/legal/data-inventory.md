@@ -108,7 +108,7 @@ real data into the demo too).
 | Reminder snapshot for the service worker (chat names, reminder → chat); shown-reminder ids | `socialhub-reminders` | snapshot sealed; ids in clear (opaque) | — | sign-out, deletion |
 | Notification key (X25519) | `socialhub-notify` | non-extractable | — | sign-out, deletion |
 | Demo sticker packs (own images; demo build only) | `socialhub-stickers` | **clear (open item)** | — | deletion |
-| Public directory (public profiles, 24 h) | localStorage `socialhub-directory-v1` | clear (public) | — | sign-out |
+| Public directory (public profiles, 24 h) | localStorage `socialhub-directory-v1` | clear (public profiles); the lookup key (account and coarse own point) only as a salted hash | — | sign-out |
 | Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | clear (no personal data) | — | sign-out, deletion (`wipeDevice`) |
 | App lock: on/off, delay, check value of the PIN (salt + Argon2id) | localStorage `socialhub-app-lock` | hash only | — | lock off, sign-out, deletion |
 | Preferences (appearance, palette, language, demo settings, recent emoji and stickers, people view and filters, map layers, notification switches, reply-reminder delay, auto-download, video muted, last-seen on/off, composer defaults keyed by account id, one-time notes) | localStorage `socialhub-*` (reviewed in `scripts/private-storage-allowlist.json`) | clear (no personal data) | — | sign-out, deletion |
@@ -155,8 +155,8 @@ and Watch (F6).
 
 | Data | Where | At rest | Removed by |
 |---|---|---|---|
-| Device journal | `$SOCIALHUB_SESSION` (default `.local/client/default.json`), 0600 | sealed by the core (header with the password-wrapped master key in clear, as on web/Apple) | **never: a logout that deletes it is an open item** |
-| Media chunk cache | `<session>.media-cache/`, 0600 | ciphertext | size cap (512 MiB); **not on logout (open item)** |
+| Device journal | `$SOCIALHUB_SESSION` (default `.local/client/default.json`), 0600 | sealed by the core (header with the password-wrapped master key in clear, as on web/Apple) | `socialhub logout` / TUI Logout (zeroed, then deleted) |
+| Media chunk cache | `<session>.media-cache/`, 0600 | ciphertext | size cap (512 MiB); `socialhub logout` / TUI Logout |
 | Exports the person asks for (`--export`, `download-file`, `event-ics`) | the path they give, 0600 | clear (user-directed output) | the person |
 
 ## 2. On the server (PostgreSQL)
@@ -388,7 +388,7 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | F21 | Hosting not decided | Hetzner Cloud + Object Storage in SocialHub's own account (decided 18 Dec 2026); conclude the DPA, then run the migration ([checklist](../runbooks/hetzner-checklist.md)); record the DPA date here | Marco |
 | F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | automatic reverse-geocode **removed**; disclosed; proxy is an open question |
 | F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |
-| F24 | Private data in clear on clients: web voice and post drafts, shared forms, media metadata, private name/location/ids in localStorage, demo state; Apple chat media, voice and post drafts, transcripts and private values in UserDefaults, catch-up queue, shared files, temp leftovers, Spotlight friends-only posts | seal everything private (owner rule 19 Dec 2026), migrate, add a CI check | **fixed** ([report](../reports/privacy-at-rest-2026-12-19.md)); open: web session-only invite tokens, demo stickers, Apple demo chat media copies, CLI logout wipe |
+| F24 | Private data in clear on clients: web voice and post drafts, shared forms, media metadata, private name/location/ids in localStorage, demo state; Apple chat media, voice and post drafts, transcripts and private values in UserDefaults, catch-up queue, shared files, temp leftovers, Spotlight friends-only posts | seal everything private (owner rule 19 Dec 2026), migrate, add a CI check | **fixed** ([report](../reports/privacy-at-rest-2026-12-19.md)); open: web session-only invite tokens, demo stickers, Apple demo chat media copies |
 | F25 | Composer AI check sends a picture to Sightengine while the audience is Everyone, also when the post is then switched to Met | check only when posting publicly | open: Marco to decide (report, "Review only") |
 
 ## 9. Added by the deletion feature (migration 0016)

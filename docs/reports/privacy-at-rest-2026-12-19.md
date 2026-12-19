@@ -71,7 +71,7 @@ The exact Apple file list is in the commit and in the data inventory.
 
 | # | What | Before | Now |
 |---|---|---|---|
-| C1 | Device journal file (sealed, 0600) and media chunk cache (ciphertext, 0600) stay after "log out" | kept | **open**: a `logout` that deletes both is a follow-up |
+| C1 | Device journal file (sealed, 0600) and media chunk cache (ciphertext, 0600) stay after "log out" | kept | **fixed**: `socialhub logout [--local-only]` and the TUI's Logout delete both (journal zeroed first) |
 | C2 | The journal header holds the password-wrapped master key | Argon2id 64 MiB | unchanged (by design; same as web/Apple journal header) |
 | C3 | Exports the user asks for (`--export`, `download-file`, `event-ics`) | clear, 0600, user's path | unchanged: user-directed output |
 
