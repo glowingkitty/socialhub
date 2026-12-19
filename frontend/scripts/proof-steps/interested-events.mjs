@@ -11,8 +11,10 @@ export default async (page, { checkpoint }) => {
   await pause(1500);
   await checkpoint("going");
   await page.getByRole("button", { name: /Leave event/ }).first().click();
+  await pause(1500);
   await page.getByRole("button", { name: "Interested", exact: true }).click();
-  await pause();
+  await pause(1500);
+  await checkpoint("interested-again");
   await pause(1200);
   await page.goBack();
   await pause(2000);
