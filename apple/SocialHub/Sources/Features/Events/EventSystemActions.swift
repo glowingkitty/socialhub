@@ -50,19 +50,6 @@ final class CalendarEditor: NSObject, EKEventEditViewDelegate {
 
     /// An entry this app added before, found again by its identifier (needs the calendar's full
     /// access, asked once, only when switching between Going and Interested).
-    static func existing(_ identifier: String) async -> (EKEventStore, EKEvent)? {
-        let store = EKEventStore()
-        guard (try? await store.requestFullAccessToEvents()) == true, let event = store.event(withIdentifier: identifier) else { return nil }
-        return (store, event)
-    }
-
-    /// Opens the editor on an entry added earlier with the new availability (free when interested,
-    /// busy when going), so the same entry changes instead of a second one appearing.
-    static func update(_ store: EKEventStore, _ event: EKEvent, interested: Bool, saved: @escaping () -> Void, closed: @escaping () -> Void = {}) {
-        event.availability = interested ? .free : .busy
-        presentEditor(store: store, event: event, saved: saved, closed: closed)
-    }
-
     static func present(_ prefill: CalendarPrefill, interested: Bool = false, saved: @escaping () -> Void, closed: @escaping () -> Void = {}) {
         let store = EKEventStore()
         let event = EKEvent(eventStore: store)

@@ -125,11 +125,11 @@ targets:
       properties:
         CFBundleDisplayName: SocialHub
         LSApplicationQueriesSchemes: [comgooglemaps]
-        # "Add to calendar" uses the system editor, which needs no access and shows no prompt;
-        # these texts are there because the app links EventKit. The app never reads the calendar.
-        NSCalendarsUsageDescription: SocialHub adds the events you choose to your calendar.
-        NSCalendarsWriteOnlyAccessUsageDescription: SocialHub adds the events you choose to your calendar.
-        NSCalendarsFullAccessUsageDescription: SocialHub finds the entry it added for an event, so changing between Going and Interested updates it instead of adding a second one.
+        # Events you join or star are added in the background with add-only access (CalendarSync.swift);
+        # the app never reads the calendar. The manual "Add to calendar" uses the system editor.
+        NSCalendarsUsageDescription: SocialHub adds the events you join or star to your calendar.
+        NSCalendarsWriteOnlyAccessUsageDescription: SocialHub adds the events you join or star to your calendar. It cannot read your calendar.
+        NSCalendarsFullAccessUsageDescription: SocialHub updates or removes the entries it added when you change or leave an event.
         CFBundleURLTypes:
           - CFBundleURLName: dev.socialhub.app.own-post
             CFBundleURLSchemes: [socialhub]

@@ -10,11 +10,13 @@ struct JoinButton: View {
     let event: EventItem
     var compact = false
     @State private var busy = false
+    /// The answer as soon as it is pressed; the server's answer replaces it, a failure puts it back.
+    @State private var shown: (going: Bool, interested: Bool)?
 
     private var pending: Bool { event.rsvp?.approval == .pending }
     private var declined: Bool { event.rsvp?.approval == .declined }
-    private var going: Bool { event.going && !pending && !declined }
-    private var interested: Bool { event.interested && !going && !pending && !declined }
+    private var going: Bool { (shown?.going ?? event.going) && !pending && !declined }
+    private var interested: Bool { (shown?.interested ?? event.interested) && !going && !pending && !declined }
     private var over: Bool { ItemDates.isOver(event.endsAt) }
     private var asks: Bool {
         !event.isListingLike && event.own != true && event.body?.signup?.approval == true
@@ -55,7 +57,6 @@ struct JoinButton: View {
                 .overlay(Capsule().strokeBorder(theme.accent, lineWidth: 1.5))
             }
             .buttonStyle(.pressable)
-            .disabled(busy)
             .accessibilityLabel(compact ? "\(L10n.Events.rsvpInterested), \(event.title)" : L10n.Events.rsvpInterested) // i18n-ignore: translated parts
             .accessibilityAddTraits(interested ? .isSelected : [])
             .accessibilityIdentifier(compact ? "event-card-interested-\(event.id)" : "event-interested")
@@ -65,8 +66,11 @@ struct JoinButton: View {
     private func toggleInterest() {
         guard !busy else { return }
         busy = true
+        let next = !interested
+        if !model.joinNeedsAccount { shown = (false, next); Haptics.like() }
         Task {
-            await model.setInterested(event, !interested)
+            await model.setInterested(event, next)
+            shown = nil
             busy = false
         }
     }
@@ -86,25 +90,36 @@ struct JoinButton: View {
                 .overlay(Capsule().strokeBorder(pending ? theme.accent : .clear, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
             }
             .buttonStyle(.pressable)
-            .disabled(busy || over || declined)
+            .disabled(over || declined)
             .accessibilityLabel(compact ? "\(label), \(event.title)" : label) // i18n-ignore: translated parts
             .accessibilityAddTraits(going || pending ? .isSelected : [])
             .accessibilityIdentifier(compact ? "event-card-join-\(event.id)" : "event-going")
         }
     }
 
+    /// Joining needs a form or an approval first (nothing to show yet), or an account.
+    private var answersAtOnce: Bool {
+        if model.joinNeedsAccount { return false }
+        if going || pending { return true }
+        return event.isListingLike || event.own == true
+            || ((event.body?.signup?.questions ?? []).isEmpty && event.body?.signup?.approval != true)
+    }
+
     private func press() {
         guard !busy else { return }
         busy = true
+        let leaving = going || pending
+        if answersAtOnce { shown = (!leaving, false); Haptics.like() }
         Task {
-            if going || pending { await model.leave(event) } else { await model.join(event) }
+            if leaving { await model.leave(event) } else { await model.join(event) }
+            shown = nil
             busy = false
         }
     }
 }
 
 extension AppModel {
-    private var joinNeedsAccount: Bool { guest.isLive && guest.live?.isSignedIn != true }
+    var joinNeedsAccount: Bool { guest.isLive && guest.live?.isSignedIn != true }
 
     func join(_ event: EventItem) async {
         if joinNeedsAccount { notify(L10n.Events.joinNeedsAccount); return }
@@ -135,7 +150,7 @@ extension AppModel {
             try await answer(event.id, on ? .interested : nil)
             if on { seedConferenceChange(event.id) }
             notify(on ? ItemCopy.rsvpNotice(.interested) : L10n.Events.interestCleared)
-            if on { openCalendar(afterJoining: event, interested: true) } else { EventReminders.shared.update() }
+            if on { openCalendar(afterJoining: event, interested: true) } else { syncCalendar(event, answer: nil) }
         } catch {
             notify(ItemCopy.error(error))
         }
@@ -146,7 +161,7 @@ extension AppModel {
             if event.isListingLike { try await setListing(event.id, joined: false) }
             else { try await answer(event.id, nil) }
             notify(ItemCopy.rsvpNotice(nil))
-            EventReminders.shared.update()
+            syncCalendar(event, answer: nil)
         } catch {
             notify(ItemCopy.error(error))
         }
@@ -165,26 +180,25 @@ extension AppModel {
     }
 
     /// Joining opens the calendar entry to confirm; notifications are asked for once it closes.
+    /// After a join or a star: the calendar entry is added or changed in the background (add-only
+    /// access), then the reminders are set up. Nothing opens in the way.
     func openCalendar(afterJoining event: EventItem, interested: Bool) {
-        let remind = {
-            ChatReminders.shared.askPermission()
+        if ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+            let prefill = CalendarPrefill(event: event, link: SharedPostLink.gathering(kind: "event", id: event.id))
+            calendarEntry = "\(prefill.title) | \(prefill.timeZone.identifier) | \(prefill.location) | \(interested ? "free" : "busy")" // i18n-ignore: test marker
+        }
+        syncCalendar(event, answer: interested ? .interested : .going)
+    }
+
+    func syncCalendar(_ event: EventItem, answer: CalendarSync.Answer?) {
+        let link = SharedPostLink.gathering(kind: "event", id: event.id)
+        Task {
+            if !ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+                await CalendarSync.shared.sync(event, answer: answer, link: link)
+            }
+            if answer != nil { ChatReminders.shared.askPermission() }
             EventReminders.shared.update()
         }
-        // Going after Interested (or the other way round): the same calendar entry changes.
-        #if os(iOS)
-        if let entry = CalendarAdded.entry(event) {
-            Task { [weak self] in
-                if let (store, found) = await CalendarEditor.existing(entry) {
-                    CalendarEditor.update(store, found, interested: interested, saved: { [weak self] in
-                        Haptics.like()
-                        self?.notify(L10n.Events.calendarUpdated)
-                    }, closed: remind)
-                } else { remind() }
-            }
-            return
-        }
-        #endif
-        if CalendarAdded.contains(event) { remind() } else { addToCalendar(event, interested: interested, closed: remind) }
     }
 
     func addToCalendar(_ event: EventItem, interested: Bool = false, closed: @escaping () -> Void = {}) {
