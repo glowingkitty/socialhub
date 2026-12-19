@@ -257,6 +257,7 @@ targets:
       - path: SocialHub/Sources/Core/FFICore.swift
       - path: SocialHub/Sources/Core/CoreStores.swift
       - path: SocialHub/Sources/Core/ChatListVault.swift
+      - path: SocialHub/Sources/Core/SecureStore.swift
       - path: SocialHub/Resources/Assets.xcassets
         buildPhase: resources
       # The same sample data, fonts, demo videos and legal texts as the iOS app (Figma WATCH

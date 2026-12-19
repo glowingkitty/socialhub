@@ -18,6 +18,7 @@
  * own WebCrypto is used (no cryptography of our own).
  */
 import type { Conversation, Message, Person } from "../types";
+import { sealedRecord } from "../secure-store";
 
 export const CHAT_LIST_DB = "socialhub-chat-list-v1";
 const VERSION = 2;
@@ -32,102 +33,9 @@ export type CachedChat = Omit<Conversation, "messages" | "group"> & {
 };
 export type ChatListSnapshot = { v: number; account: string; savedAt: string; chats: CachedChat[]; people: CachedPerson[] };
 
-/** One AES-GCM sealed record in its own IndexedDB database under a non-extractable key (the
- * chat list here; the offline feed in feed-cache.ts). */
-export function sealedRecord<T extends { v: number; account: string; savedAt: string }>(dbName: string, label: string, version: number) {
-  const aad = new TextEncoder().encode(`${label}:${version}`);
-  function open(): Promise<IDBDatabase> {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(dbName, 1);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore("keys");
-        request.result.createObjectStore("lists");
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error("sealed_record_unavailable"));
-      request.onblocked = () => reject(new Error("sealed_record_blocked"));
-    });
-  }
-  async function key(db: IDBDatabase, create: boolean): Promise<CryptoKey | null> {
-    const existing = await run<CryptoKey>(db, "keys", "readonly", (s) => s.get("list"));
-    if (existing || !create) return existing ?? null;
-    const fresh = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-    await run(db, "keys", "readwrite", (s) => void s.put(fresh, "list"));
-    return fresh;
-  }
-  return {
-    /** The sealed record, or null (none yet, storage blocked, or it doesn't open: then it is dropped). */
-    async load(): Promise<T | null> {
-      if (typeof indexedDB === "undefined" || !globalThis.crypto?.subtle) return null;
-      let db: IDBDatabase | undefined;
-      try {
-        db = await open();
-        const sealed = await run<{ iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer }>(db, "lists", "readonly", (s) => s.get(RECORD));
-        if (!sealed) return null;
-        const k = await key(db, false);
-        if (!k) throw new Error("sealed_record_key_missing");
-        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.iv, additionalData: aad }, k, sealed.data);
-        const record = decode<T>(new TextDecoder().decode(plain));
-        if (record.v !== version || !record.account) throw new Error("sealed_record_version");
-        return record;
-      } catch {
-        // Tampered, from an older version or a lost key: never shown, and gone.
-        if (db) await run(db, "lists", "readwrite", (s) => void s.delete(RECORD)).catch(() => {});
-        return null;
-      } finally {
-        db?.close();
-      }
-    },
-    /** Seal and store the record (replaces the previous one). */
-    async save(record: Omit<T, "v" | "savedAt">): Promise<void> {
-      if (typeof indexedDB === "undefined" || !globalThis.crypto?.subtle) return;
-      const db = await open();
-      try {
-        const k = (await key(db, true))!;
-        const iv = crypto.getRandomValues(new Uint8Array(12));
-        const plain = new TextEncoder().encode(encode({ ...record, v: version, savedAt: new Date().toISOString() }));
-        const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, k, plain);
-        await run(db, "lists", "readwrite", (s) => void s.put({ iv, data }, RECORD));
-      } finally {
-        db.close();
-      }
-    },
-    /** Forget the record and its key. */
-    async clear(): Promise<void> {
-      if (typeof indexedDB === "undefined") return;
-      await new Promise<void>((resolve) => {
-        const request = indexedDB.deleteDatabase(dbName);
-        request.onsuccess = request.onerror = () => resolve();
-        request.onblocked = () => setTimeout(resolve, 1500);
-      });
-    },
-  };
-}
-
-function run<T>(db: IDBDatabase, store: string, mode: IDBTransactionMode, body: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode);
-    const request = body(tx.objectStore(store));
-    tx.oncomplete = () => resolve(request ? request.result : undefined);
-    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("sealed_record_failed"));
-  });
-}
-
-/** Uint8Arrays survive JSON as base64 strings tagged `{ $b }`. */
-function encode(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) => {
-    if (!(v instanceof Uint8Array)) return v;
-    let s = "";
-    for (const b of v) s += String.fromCharCode(b);
-    return { $b: btoa(s) };
-  });
-}
-function decode<T>(text: string): T {
-  return JSON.parse(text, (_key, v: unknown) =>
-    v && typeof v === "object" && typeof (v as { $b?: unknown }).$b === "string" && Object.keys(v).length === 1
-      ? Uint8Array.from(atob((v as { $b: string }).$b), (c) => c.charCodeAt(0))
-      : v) as T;
-}
+/** The sealed record now lives in the shared secure store (lib/secure-store.ts); re-exported
+ * for its earlier callers (feed-cache.ts, real.ts). */
+export { sealedRecord };
 
 const chatList = sealedRecord<ChatListSnapshot>(CHAT_LIST_DB, "socialhub-chat-list", VERSION);
 
