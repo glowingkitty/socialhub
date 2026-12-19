@@ -3,6 +3,8 @@ import { Highlight } from "#lib/search";
 import { matchesSearch } from "#lib/search-text";
 import {
   Fragment,
+  useLayoutEffect,
+  useRef,
   useState,
 } from "react";
 import { useStore } from "#lib/store";
@@ -43,6 +45,18 @@ export default function GatheringCard(props: Props) {
     && item.latitude !== undefined && item.longitude !== undefined
     ? `${API_URL}/public/map-images/${kind}/${encodeURIComponent(item.id)}`
     : undefined;
+  // The Join and star buttons sit over the card's bottom row: the row keeps clear of their real width.
+  const slot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = slot.current;
+    const actions = node?.querySelector<HTMLElement>(":scope > .join-actions");
+    if (!node || !actions || typeof ResizeObserver === "undefined") return;
+    const measure = () => node.style.setProperty("--join-actions-width", `${actions.offsetWidth}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(actions);
+    return () => observer.disconnect();
+  });
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const photo = !catalogPhotosOff ? item.photos?.[0] : undefined;
   const photoSrc = photo && spacePhotoUrl(photo);
@@ -52,7 +66,7 @@ export default function GatheringCard(props: Props) {
     item.host, item.hostId ? personById(item.hostId).name : undefined, item.listingSource?.name])]
     .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
   return (
-    <div className="gathering-slot" data-component="GatheringCard">
+    <div className="gathering-slot" data-component="GatheringCard" ref={slot}>
       <button
         data-pinch-open
         onClick={onOpen}

@@ -1931,6 +1931,17 @@ export interface MessageParams {
   "events.badgeInvited": undefined;
   "events.badgePublic": undefined;
   "events.beFirst": undefined;
+  "events.calendarAccessAllow": undefined;
+  "events.calendarAccessBody": undefined;
+  "events.calendarAccessSkip": undefined;
+  "events.calendarAccessTitle": undefined;
+  "events.calendarPromptDownload": undefined;
+  "events.calendarPromptGoogle": undefined;
+  "events.calendarPromptNotNow": undefined;
+  "events.calendarPromptTitle": undefined;
+  "events.calendarSetting": undefined;
+  "events.calendarSettingNoteApp": undefined;
+  "events.calendarSettingNoteWeb": undefined;
   "events.calendarUpdated": undefined;
   "events.cancelled": undefined;
   "events.changeCancelled": undefined;

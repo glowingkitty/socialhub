@@ -33796,6 +33796,193 @@
         }
       }
     },
+    "events.calendarAccessAllow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter"
+          }
+        }
+      }
+    },
+    "events.calendarAccessBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub adds events you join or star to your calendar in the background. It only adds and updates its own entries and cannot read your calendar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub trägt Events, denen du beitrittst oder die du markierst, im Hintergrund in deinen Kalender ein. Es fügt nur eigene Einträge hinzu und aktualisiert sie, deinen Kalender kann es nicht lesen."
+          }
+        }
+      }
+    },
+    "events.calendarAccessSkip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt nicht"
+          }
+        }
+      }
+    },
+    "events.calendarAccessTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add events to your calendar?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events zu deinem Kalender hinzufügen?"
+          }
+        }
+      }
+    },
+    "events.calendarPromptDownload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download calendar file (.ics)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalenderdatei laden (.ics)"
+          }
+        }
+      }
+    },
+    "events.calendarPromptGoogle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Google Calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Google Kalender öffnen"
+          }
+        }
+      }
+    },
+    "events.calendarPromptNotNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt nicht"
+          }
+        }
+      }
+    },
+    "events.calendarPromptTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to your calendar?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Kalender hinzufügen?"
+          }
+        }
+      }
+    },
+    "events.calendarSetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add joined events to my calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beigetretene Events zu meinem Kalender hinzufügen"
+          }
+        }
+      }
+    },
+    "events.calendarSettingNoteApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events you join or star are added to your calendar automatically: busy when you are going, free when you are interested. SocialHub can only add events, never read your calendar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, denen du beitrittst oder die du markierst, kommen automatisch in deinen Kalender: als beschäftigt, wenn du dabei bist, als frei, wenn du interessiert bist. SocialHub kann nur Events hinzufügen, nie deinen Kalender lesen."
+          }
+        }
+      }
+    },
+    "events.calendarSettingNoteWeb": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After you join or star an event, ask whether to add it to your calendar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach dem Beitreten oder Markieren eines Events fragen, ob es in deinen Kalender soll."
+          }
+        }
+      }
+    },
     "events.calendarUpdated": {
       "extractionState": "manual",
       "localizations": {

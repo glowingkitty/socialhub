@@ -87,6 +87,8 @@ import NotificationTypeSettings from "./NotificationTypeSettings";
 import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
 import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BirthdayReminderSetting } from "./OwnBirthday";
+import CalendarSetting from "./CalendarSetting";
+import CalendarPrompt from "./CalendarPrompt";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
@@ -879,6 +881,7 @@ export default function AppShell({
               />
               <CatchUpSettings />
               <BirthdayReminderSetting />
+              <CalendarSetting />
               <NotificationTypeSettings
                 switches={notificationSwitches.value}
                 mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}
@@ -1261,6 +1264,7 @@ export default function AppShell({
         {privacyDialog === "delete" ? (
           <DeleteAccountDialog backend={backend().privacy} onClose={() => setPrivacyDialog(null)} onExport={() => setPrivacyDialog("export-now")} />
         ) : null}
+        <CalendarPrompt />
         {ui.toast ? (
           <>
             <div

@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { tick } from "#lib/haptics";
 import { backend } from "#lib/backend";
 import { demo, notify, saveDemo } from "#lib/demo";
 import { applyJoined } from "#lib/join-state";
@@ -8,7 +9,8 @@ import type { EventItem } from "#lib/types";
 import { useGuestAccount } from "#lib/backend/guest";
 import { setInterested } from "#lib/event-interest";
 import { conferenceLabel, starLocked } from "#lib/conference";
-import { addEventToCalendar, SignupForm } from "./EventDetailParts";
+import { SignupForm } from "./EventDetailParts";
+import { askCalendar } from "#lib/calendar-prompt";
 import ActionIcon from "./ActionIcon";
 import "./JoinButton.css";
 
@@ -21,12 +23,14 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   const guest = !!useGuestAccount();
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(false);
+  // Optimistic answer: the button changes the moment it is pressed; a failure puts it back.
+  const [shown, setShown] = useState<{ going: boolean; interested: boolean } | null>(null);
   const listing = !!event.listingSource;
   const approval = event.rsvp?.approval ?? null;
   const pending = approval === "pending";
   const declined = approval === "declined";
   const own = !!event.own || event.hostId === "me";
-  const going = !!event.going && !pending && !declined;
+  const going = (shown ? shown.going : !!event.going) && !pending && !declined;
   // A conference session is starred only once the conference itself is marked (docs/specs/conference-schedules.md).
   const locked = starLocked(event);
   const over = !!event.endsAt && new Date(event.endsAt).getTime() < Date.now();
@@ -48,17 +52,21 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   async function run(action: () => Promise<void>, notice: "events.rsvpNoticeGoing" | "events.rsvpNoticeLeave" | "events.askedHost", calendar: boolean) {
     if (busy) return;
     setBusy(true);
+    // Joining and leaving show at once; "asking the host" has no answer to show yet.
+    const optimistic = notice !== "events.askedHost";
+    if (optimistic) { setShown({ going: calendar, interested: false }); tick(); }
     try {
       await action();
       notify(t(notice));
-      if (calendar) addEventToCalendar(event, false);
+      if (calendar) askCalendar(event, "going");
     } catch (error) {
       notify(itemError(error));
     } finally {
+      setShown(null);
       setBusy(false);
     }
   }
-  const interested = !!event.interested && !going && !pending && !declined;
+  const interested = (shown ? shown.interested : !!event.interested) && !going && !pending && !declined;
   async function toggleInterest(click: MouseEvent) {
     click.stopPropagation();
     if (guest) return notify(t("events.joinNeedsAccount"));
@@ -80,7 +88,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   async function signUp(answers: Record<string, string>) {
     await backend().events!.signup(event.id, answers);
     notify(t(asks ? "events.askedHost" : "events.rsvpNoticeGoing"));
-    if (!asks) addEventToCalendar(event, false);
+    if (!asks) askCalendar(event, "going");
   }
   function press(click: MouseEvent) {
     click.stopPropagation();
@@ -94,7 +102,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     ? t(pending ? RSVP_LABELS.pending : going ? "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
   const star = !own && !pending && !declined && !over ? (
-    <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={busy || !!event.dummy || locked}
+    <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={!!event.dummy || locked}
       aria-label={compact ? `${t(RSVP_LABELS.interested)}, ${event.title}` : undefined} // i18n-ignore: translated parts
       className={["interest-button", compact ? "compact" : "", interested ? "on" : ""].filter(Boolean).join(" ")}
       onClick={toggleInterest}>
@@ -103,7 +111,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     </button>
   ) : null;
   const main = (
-    <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={busy || over || declined || !!event.dummy || locked}
+    <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={over || declined || !!event.dummy || locked}
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
       onClick={press}>
       {!compact && <ActionIcon name={going ? "select" : "calendar"} size={20} />}
