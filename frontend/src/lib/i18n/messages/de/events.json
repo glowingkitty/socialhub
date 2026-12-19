@@ -321,5 +321,22 @@
   "spaceNeedsMapPoint": "Suche die Adresse zuerst auf der Karte: Ein Space braucht eine echte Adresse.",
   "errorSpaceRequired": "Wähle den Space, in dem das Event stattfindet, oder füge einen neuen Space mit Adresse hinzu.",
   "atSpace": "In diesem Space",
-  "spaceInApp": "Den Space wählst du als Nächstes in SocialHub."
+  "spaceInApp": "Den Space wählst du als Nächstes in SocialHub.",
+  "ticketRequired": "Ticket erforderlich",
+  "cancelled": "Abgesagt",
+  "starNeedsConference": "Markiere zuerst {name} als „Dabei“ oder „Interessiert“, um Programmpunkte zu merken",
+  "atConference": "Bei {name}",
+  "atConferenceTicket": "Bei {name} · Ticket erforderlich",
+  "changeCancelled": "Abgesagt",
+  "changeMoved": "Verschoben auf {time}",
+  "changeRoom": "Raum geändert: {room}",
+  "changeMovedRoom": "Verschoben auf {time}, {room}",
+  "changeRestored": "Wieder im Programm",
+  "changeLine": "{title}: {change}",
+  "changesHeading": "Programmänderungen",
+  "changeDismiss": "Verstanden",
+  "changeNotificationTitle": "Programmänderung",
+  "ticketRequiredCheck": "Ticket erforderlich",
+  "importedFooter": "Automatisch importiert. Du veranstaltest das? Ändere es an der Quelle, die Änderungen erscheinen hier nach etwa 15 Minuten.",
+  "openAtSource": "Dieses Event an der Quelle öffnen"
 }

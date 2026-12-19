@@ -153,16 +153,21 @@ extension LiveSession {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         // Interested is private (never sent to the server); not going and leaving clear it.
         if status == .interested {
-            try await setInterested(id, true, listing: events?.first { $0.id == id }?.listingSource != nil)
+            try await setInterested(id, true, listing: isListing(id))
             return
         }
         if events?.first(where: { $0.id == id })?.interested == true || interestedEvents.contains(id) {
-            try await setInterested(id, false, listing: events?.first { $0.id == id }?.listingSource != nil)
+            try await setInterested(id, false, listing: isListing(id))
             if status == nil { return }
         }
         let result = try await call(status == nil ? "event_leave" : "event_rsvp",
                                     status.map { ["id": .string(id), "status": .string($0.rawValue)] } ?? ["id": .string(id)])
         try await applyRsvp(id, result)
+    }
+
+    /// A community listing or an imported session: marks live in the private list only.
+    func isListing(_ id: String) -> Bool {
+        events?.first { $0.id == id }?.listingSource != nil || knownListingIds.contains(id)
     }
 
     /// Sign up ("going") with the event's form; the core seals the answers to the host (web

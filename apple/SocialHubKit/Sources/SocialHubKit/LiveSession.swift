@@ -341,6 +341,8 @@ public final class LiveSession {
     /// met are going to or interested in, by person id (their sealed cards).
     public internal(set) var interestedEvents: Set<String> = []
     public internal(set) var peerEventMarks: [String: [EventMarks.Mark]] = [:]
+    /// Imported sessions the app loaded (not in `events`): marked like community listings, never signed up for.
+    public var knownListingIds: Set<String> = []
     /// Projects per person id ("me" for one's own), loaded with the profile Projects tab.
     public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).

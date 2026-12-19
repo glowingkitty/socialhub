@@ -1,0 +1,159 @@
+name: Apple daily
+run-name: Apple daily ${{ inputs.date }} ${{ inputs.source_commit }}
+
+# The full Apple suite, once a day: SocialHubKit unit tests and every UI test on iPhone, iPad,
+# Mac and Watch (docs/runbooks/daily-tests.md). Started by the dev host's daily timer
+# (scripts/daily/daily.py start); never by a push. The UI suite is split into shards of about 45
+# tests so that no job gets near the time limit that used to cancel the single big UI run.
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Full 40-character commit of main to test
+        type: string
+        required: true
+      date:
+        description: Report date (YYYY-MM-DD)
+        type: string
+        required: true
+      tests_per_shard:
+        type: string
+        default: '45'
+      only:
+        description: 'Rerun only these (comma list): kit, iphone:ChatsUITests, macos:LongChatUITests/testX. Empty = everything'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-daily
+  cancel-in-progress: false
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      ui: ${{ steps.plan.outputs.ui }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - id: plan
+        env:
+          PER_SHARD: ${{ inputs.tests_per_shard }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          plan="$(python3 -I .github/apple-daily.py plan --tests-per-shard "$PER_SHARD" --only "$ONLY")"
+          echo "matrix=$plan" >> "$GITHUB_OUTPUT"
+          echo "ui=$(echo "$plan" | python3 -c 'import json,sys; print(json.load(sys.stdin)["ui"])')" >> "$GITHUB_OUTPUT"
+
+  # Needs no Rust core: the kit tests use their own test doubles.
+  kit:
+    if: inputs.only == '' || contains(inputs.only, 'kit')
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - run: python3 -I .github/apple-daily.py kit --out "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: result-kit
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  # The Rust core and the summary runtime are built once (about 35 minutes) and shared.
+  prepare:
+    needs: plan
+    if: needs.plan.outputs.ui == 'true'
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - name: Build the core and the summary runtime
+        env:
+          APPLE_CI_MODE: apple-ui   # also writes the long-chat journal that LongChatUITests read
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          ./apple/scripts/build-core.sh --hosted-ci
+          ./apple/scripts/prepare-summary-runtime.sh --with-simulator
+          mkdir -p "$RUNNER_TEMP/share"
+          tar -C apple -cf "$RUNNER_TEMP/share/prepared.tar" build/core/SocialHubCore.xcframework build/summary-runtime
+          cp "$RUNNER_TEMP/long-chat-journal.json" "$RUNNER_TEMP/share/" 2>/dev/null || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prepared
+          path: ${{ runner.temp }}/share
+          retention-days: 2
+          compression-level: 0
+
+  ui:
+    needs: [plan, prepare]
+    if: needs.plan.outputs.ui == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.key }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: prepared
+          path: ${{ runner.temp }}/share
+      - name: Unpack and generate the project
+        run: |
+          tar -C apple -xf "$RUNNER_TEMP/share/prepared.tar"
+          cp "$RUNNER_TEMP/share/long-chat-journal.json" "$RUNNER_TEMP/" 2>/dev/null || true
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec apple/project.yml
+      - name: Build, run the shard, retry its failures once
+        run: python3 -I .github/apple-daily.py run --device "${{ matrix.device }}" --shard "${{ matrix.shard }}" --only "${{ matrix.only }}" --out "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: result-${{ matrix.key }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  summary:
+    needs: [kit, ui]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: result-*
+          path: results
+      - name: Merge
+        run: |
+          python3 -I .github/apple-daily.py summary --results results --out apple-daily-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-daily-summary
+          path: apple-daily-summary.json
+          retention-days: 30

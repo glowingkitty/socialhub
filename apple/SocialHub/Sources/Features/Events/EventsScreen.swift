@@ -33,6 +33,9 @@ struct EventsScreen: View {
         let mine: Set<String>
         let locationFilter: MapLocationFilter?
         let allUpcoming: Bool
+        /// Starred sessions (shown under "My upcoming events") and the server's search results.
+        let sessions: [EventItem]
+        let found: [EventItem]
     }
 
     private struct Derived {
@@ -50,10 +53,12 @@ struct EventsScreen: View {
         let events = model.catalogEvents
         let parents = Set(events.filter { $0.parentEventId == nil }.map(\.id))
         let topLevel = events.filter { item in item.parentEventId.map { !parents.contains($0) } ?? true }
+        let starred = events.filter { $0.parentEventId != nil && ($0.going || $0.interested) }
+        let searching = ConferenceViews.searchPath(model.searches[.events] ?? "") != nil
         let inputs = Inputs(events: topLevel, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                             interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
                             here: model.here, mine: model.myInterestKeys, locationFilter: locationFilter,
-                            allUpcoming: allUpcoming)
+                            allUpcoming: allUpcoming, sessions: starred, found: searching ? model.searchedSessions : [])
         return cache.value(for: inputs) {
             let events = Gatherings.filterEvents(inputs.events, search: inputs.search, goingOnly: goingOnly,
                                                  interests: inputs.interests, hostName: { model.person($0)?.name })
@@ -64,7 +69,7 @@ struct EventsScreen: View {
             // "My upcoming events" tops the unfiltered tab, whatever city they are in.
             let unfiltered = inputs.locationFilter == nil && inputs.search.isEmpty && !inputs.goingOnly
                 && !inputs.interestedOnly && inputs.interests.isEmpty
-            let upcoming = unfiltered ? Joined.upcoming(events.filter { !model.isFiller(event: $0) }) : []
+            let upcoming = unfiltered ? Joined.upcoming((events + inputs.sessions).filter { !model.isFiller(event: $0) }) : []
             let shown = inputs.allUpcoming ? upcoming : Array(upcoming.prefix(Joined.upcomingShown))
             let mine = Set(shown.map(\.id))
             let nearby = events.filter { !mine.contains($0.id) }
@@ -75,6 +80,12 @@ struct EventsScreen: View {
             }
             if !shown.isEmpty {
                 groups.insert(ListGroup(key: "mine", heading: ListHeading(title: L10n.Events.myUpcoming), items: shown), at: 0)
+            }
+            // Sessions the server's search found (never on the map or in the plain lists).
+            let listed = Set(groups.flatMap { $0.items.map(\.id) })
+            let sessions = inputs.found.filter { !listed.contains($0.id) }
+            if !sessions.isEmpty {
+                groups.append(ListGroup(key: "sessions", heading: ListHeading(title: ConferenceText.sessions), items: sessions))
             }
             return Derived(groups: groups, upcoming: upcoming.count, places: model.mapPlaces(events),
                            interestOptions: Interests.options(inputs.events.map(\.interests), mine: inputs.mine))
@@ -107,6 +118,8 @@ struct EventsScreen: View {
                 model.loadItemNotices()
             }
             .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
+            // From two characters the events search also asks the server for sessions.
+            .task(id: model.searches[.events] ?? "") { await model.searchSessions(model.searches[.events] ?? "") }
             .task {
                 // New invitations and changes also arrive while the page stays open (web: 30 s).
                 while !Task.isCancelled {

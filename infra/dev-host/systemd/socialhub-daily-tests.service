@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily SocialHub tests: dispatch the sharded Apple run on GitHub, run the E2B suites, collect
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/socialhub-daily-run.sh start
+TimeoutStartSec=6h
+Nice=5

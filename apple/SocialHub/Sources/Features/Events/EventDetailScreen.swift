@@ -40,7 +40,10 @@ struct EventDetailScreen: View {
 
     var body: some View {
         GatheringDetailPage(identifier: "event-detail") {
-            if let event = model.event(eventId) { content(event) }
+            if let event = model.event(eventId) {
+                content(event)
+                    .task(id: eventId) { if event.conference != nil && event.parentEventId == nil { model.loadConference(event.id) } }
+            }
             else { GatheringUnavailable(kind: .event) }
         }
         .overlay { CatalogRemovalView(presentation: $removal) }
@@ -71,6 +74,8 @@ struct EventDetailScreen: View {
 
     private func attendingText(_ event: EventItem) -> String {
         let maybe = interestedMet(event)
+        // A session: "Alex is interested in this talk".
+        if !maybe.isEmpty, event.parentEventId != nil { return ConferenceCopy.talkInterest(names: model.names(maybe)) }
         if !maybe.isEmpty {
             return Gatherings.interestedLabel(names: model.names(maybe), going: max(familiar(event).count, event.rsvp?.going ?? 0))
         }
@@ -89,6 +94,7 @@ struct EventDetailScreen: View {
             }
             Text(SearchHighlight.text(event.title, query: query, theme: theme))
                 .font(.lexend(24, .bold))
+                .strikethrough(event.cancelled == true)
                 .lineSpacing(0)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(theme.ink)
@@ -97,14 +103,20 @@ struct EventDetailScreen: View {
                 .accessibilityAddTraits(.isHeader)
             Text([event.date, event.time, event.venue].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.lexend(16)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
-            if event.listingSource == nil {
+            ConferenceBadges(event: event).padding(.top, 8)
+            if event.listingSource == nil || event.parentEventId != nil {
                 FamiliarRow(personIds: interestedMet(event) + familiar(event), text: attendingText(event))
                     .padding(.top, 8)
                     .accessibilityIdentifier("event-attending")
             }
-            JoinButton(event: event)
-                .padding(.top, 16)
-                .disabled(model.isFiller(event: event))
+            if model.canStar(event) {
+                JoinButton(event: event)
+                    .padding(.top, 16)
+                    .disabled(model.isFiller(event: event))
+            } else {
+                // A session is starred only while its conference is marked.
+                ItemHint(text: model.starHint(forParent: event.parentEventId ?? ""), identifier: "conference-star-hint").padding(.top, 16)
+            }
             FlowLayout(spacing: 12, alignCenter: true) {
                 if event.listingSource == nil {
                     GatheringRoundAction(title: L10n.Events.rsvpControl, symbol: "checkmark.circle", identifier: "event-rsvp-open") {
@@ -275,6 +287,10 @@ struct EventDetailScreen: View {
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if event.imported != nil, model.isMarked(event.id),
+               let banner = ConferenceChanges.banner(event, timeZone: sessionZone(event)) {
+                ConferenceBanner(text: banner)
+            }
             if let parent = event.parentEventId, model.event(parent) != nil {
                 ItemButton(title: L10n.Events.viewConferenceSchedule, identifier: "conference-back") {
                     if case let .event(previous)? = model.currentRoutes.dropLast().last, previous == parent { model.pop() }
@@ -283,7 +299,7 @@ struct EventDetailScreen: View {
             }
             let sessions = model.sessions(of: event.id)
             if !sessions.isEmpty {
-                EventScheduleView(sessions: sessions) { model.push(.event($0)) }
+                EventScheduleView(parent: event, sessions: sessions, conference: model.conference(of: event.id)) { model.push(.event($0)) }
             }
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (event.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
@@ -367,7 +383,12 @@ struct EventDetailScreen: View {
                 FamiliarPeople(title: L10n.Events.knownGoing, personIds: familiar(event),
                                empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : L10n.Events.noFamiliarFaces)
             }
+            ImportedFooter(event: event)
         }
+    }
+
+    private func sessionZone(_ event: EventItem) -> TimeZone {
+        event.conference?.zone ?? event.body.flatMap { TimeZone(identifier: $0.timezone) } ?? model.conference(of: event.parentEventId ?? "")?.zone ?? .current
     }
 
     // MARK: Actions

@@ -17,7 +17,7 @@ struct JoinButton: View {
     private var interested: Bool { event.interested && !going && !pending && !declined }
     private var over: Bool { ItemDates.isOver(event.endsAt) }
     private var asks: Bool {
-        event.listingSource == nil && event.own != true && event.body?.signup?.approval == true
+        !event.isListingLike && event.own != true && event.body?.signup?.approval == true
     }
     private var label: String {
         if pending { return ItemCopy.pending }
@@ -109,7 +109,7 @@ extension AppModel {
     func join(_ event: EventItem) async {
         if joinNeedsAccount { notify(L10n.Events.joinNeedsAccount); return }
         let own = event.own == true || event.hostId == state.me.id
-        let listing = event.listingSource != nil
+        let listing = event.isListingLike
         if !own && !listing && !(event.body?.signup?.questions ?? []).isEmpty {
             withAnimation(Motion.fade) { itemSheet = .signup(event) }
             return
@@ -119,6 +119,7 @@ extension AppModel {
             if listing { try await setListing(event.id, joined: true) }
             else if asks { try await signup(event.id, answers: [:]) }
             else { try await answer(event.id, .going) }
+            seedConferenceChange(event.id)
             notify(asks ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
             if !asks { openCalendar(afterJoining: event, interested: false) }
         } catch {
@@ -132,6 +133,7 @@ extension AppModel {
         if joinNeedsAccount { notify(L10n.Events.joinNeedsAccount); return }
         do {
             try await answer(event.id, on ? .interested : nil)
+            if on { seedConferenceChange(event.id) }
             notify(on ? ItemCopy.rsvpNotice(.interested) : L10n.Events.interestCleared)
             if on { openCalendar(afterJoining: event, interested: true) } else { EventReminders.shared.update() }
         } catch {
@@ -141,7 +143,7 @@ extension AppModel {
 
     func leave(_ event: EventItem) async {
         do {
-            if event.listingSource != nil { try await setListing(event.id, joined: false) }
+            if event.isListingLike { try await setListing(event.id, joined: false) }
             else { try await answer(event.id, nil) }
             notify(ItemCopy.rsvpNotice(nil))
             EventReminders.shared.update()

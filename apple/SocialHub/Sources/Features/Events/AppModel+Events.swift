@@ -19,8 +19,15 @@ extension AppModel {
 
     var catalogEvents: [EventItem] {
         let events = !guest.isLive ? state.events : guest.active ? publicEvents : state.events.filter { $0.live == true }
-        guard !joinedListings.isEmpty || !interestedEvents.isEmpty else { return events + Self.congressEvents }
-        return events + Self.congressEvents.map { event in
+        // Sessions from the server (the schedule of a conference, the last search); the bundled
+        // snapshot only when the server has told nothing about the conference (demo, offline).
+        var known = Set(events.map(\.id))
+        var extra = (conferenceProgrammes.values.flatMap(\.sessions) + searchedSessions).filter { known.insert($0.id).inserted }
+        if conferenceProgrammes.isEmpty && !events.contains(where: { $0.conference != nil }) {
+            extra += Self.congressEvents.filter { known.insert($0.id).inserted }
+        }
+        guard !joinedListings.isEmpty || !interestedEvents.isEmpty else { return events + extra }
+        return events + extra.map { event in
             var event = event
             event.going = joinedListings.contains(event.id)
             event.interested = !event.going && interestedEvents.contains(event.id)

@@ -130,6 +130,8 @@
   "filterMinAge": "Mindestalter",
   "filterMaxAge": "Höchstalter",
   "filterKm": "Im Umkreis von {distance} km",
+  "filterTip": "Tippe hier, um Leute mit gemeinsamen Interessen zu finden",
+  "filterTipDismiss": "Verstanden",
   "setupInterests": "Füge zuerst deine Interessen hinzu, um nach Interessen zu filtern",
   "setupCity": "Füge zuerst deinen ungefähren Standort hinzu, um nach Entfernung zu filtern",
   "setupBirthYear": "Füge zuerst dein Geburtsjahr hinzu, um nach Alter zu filtern",

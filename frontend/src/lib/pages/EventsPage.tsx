@@ -3,6 +3,12 @@ import SpacePhotos from "#lib/components/SpacePhotos";
 import { catalogPhotosOff } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
 import { congressEvents } from "#lib/conference-schedule";
+import { sessionCache } from "#lib/conference-cache";
+import { loadSchedule, rememberSessions } from "#lib/conference";
+import ConferenceChanges from "#lib/components/ConferenceChanges";
+import ImportedFooter from "#lib/components/ImportedFooter";
+import TicketBadge from "#lib/components/TicketBadge";
+
 import EventSchedule from "#lib/components/EventSchedule";
 import NavigateAction from "#lib/components/NavigateAction";
 import GatheringShare from "#lib/components/GatheringShare";
@@ -76,10 +82,13 @@ export default function EventsPage({
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
   // The live catalog is public. Filler is only used in demo mode.
-  const allItems = profile?.items ?? [
-    ...(REAL_BACKEND ? demo.events.filter(item => !!item.body) : withFiller(demo.events, fillerEvents)),
-    ...congressEvents,
+  const base = profile?.items ?? [
+    ...(REAL_BACKEND ? demo.events.filter(item => !!item.body || !!item.imported) : withFiller(demo.events, fillerEvents)),
+    // The built-in 40C3 snapshot is the demo's; the real backend sends the programme (conference.ts).
+    ...(REAL_BACKEND ? [] : congressEvents),
   ];
+  const known = new Set(base.map((item) => item.id));
+  const allItems = profile ? base : [...base, ...[...sessionCache.values()].filter((item) => !known.has(item.id))];
   useEffect(() => {
     if (!panel && (!sample || REAL_BACKEND)) void backend().events?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, inProfile, sample]);
@@ -111,6 +120,17 @@ export default function EventsPage({
         (inShell ? "" : demo.selectedEvent)),
   ) : undefined;
 
+  // A conference's programme comes from the server (sessions are never in the events list).
+  const conferenceParent = !!selected?.conference && !selected.parentEventId && REAL_BACKEND;
+  const selectedId = selected?.id;
+  useEffect(() => {
+    if (conferenceParent && selectedId) void loadSchedule(selectedId).catch((error: Error) => notify(error.message));
+  }, [conferenceParent, selectedId]);
+  // A session opened by id (a reminder, a link) that no list has yet.
+  const wanted = panel && REAL_BACKEND && !selected ? initialSelectedId : undefined;
+  useEffect(() => {
+    if (wanted) void backend().events?.get?.(wanted).then((event) => { if (event) rememberSessions([event]); }).catch(() => {});
+  }, [wanted]);
   // Your connections who are going (real events), or the sample's familiar faces.
   const fillerSelected = !!selected?.dummy;
   const sessions = selected
@@ -129,19 +149,42 @@ export default function EventsPage({
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
+  // Conference sessions are only found by searching (the server's search, the demo's own programme).
+  const searchText = query.trim();
+  const [found, setFound] = useState<EventItem[]>([]);
+  useEffect(() => {
+    const search = backend().events?.search;
+    if (!REAL_BACKEND || profile || searchText.length < 2 || !search) { setFound([]); return; }
+    let current = true;
+    const timer = setTimeout(() => {
+      void search(searchText).then((list) => {
+        if (!current) return;
+        const sessionsFound = list.filter((item) => item.parentEventId);
+        rememberSessions(sessionsFound);
+        setFound(sessionsFound);
+      }).catch(() => {});
+    }, 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [searchText, profile]);
+  const sessionResults = profile || searchText.length < 2 ? []
+    : REAL_BACKEND ? found
+      : congressEvents.filter((item) => item.parentEventId && matchesGathering(searchText, item, item.host));
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
   const visibleParentIds = new Set(allItems.filter((item) => !item.parentEventId).map((item) => item.id));
-  const items = allItems.filter(
+  const listed = allItems.filter(
     (item) =>
       (!item.parentEventId || !visibleParentIds.has(item.parentEventId)) &&
       (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.interested || item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
+  const items = filters.filter === "all" && !state.interests.length
+    ? [...listed, ...sessionResults.filter((session) => !listed.some((item) => item.id === session.id))] : listed;
 
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
   // Created and real events are on the map only with a found place (never a made-up spot).
-  const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
+  // Sessions of a conference are never pins: the conference is one.
+  const mapItems = items.filter((item) => !item.parentEventId && (!item.body || item.latitude !== undefined));
   const itemEventDate = (event: EventItem) => event.startsAt ? new Date(event.startsAt) : eventDate(event.date, event.time);
   const sort = profileView?.sort ?? sortOf("events");
   const here = circleContext(sample ? sampleMe : demo.me).city;
@@ -159,7 +202,7 @@ export default function EventsPage({
   const startOf = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
   const now = (REAL_BACKEND ? new Date() : DEMO_TODAY).getTime();
   const upcoming = !profile && !state.locationFilter && !query.trim() && filters.filter === "all" && !state.interests.length
-    ? upcomingJoined(items, now, startOf) : [];
+    ? upcomingJoined([...items, ...allItems.filter((item) => item.parentEventId && !items.some((other) => other.id === item.id))], now, startOf) : [];
   const shownMine = state.allUpcoming ? upcoming : upcoming.slice(0, UPCOMING_SHOWN);
   const mineGroup: ListGroup<EventItem>[] = shownMine.length ? [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }] : [];
   const mineIds = new Set(shownMine.map((item) => item.id));
@@ -299,7 +342,12 @@ export default function EventsPage({
                   </h1>
                   {fillerSelected ? <DummyLabel /> : null}
                   <p className="gathering-subtitle">{[selected.date, selected.time, selected.venue].filter(Boolean).join(" · ")}</p>
-                  {!selected.listingSource ? <><div
+                  {(selected.ticketRequired || selected.cancelled) && <p className="event-flags">
+                    {selected.cancelled && <span className="event-cancelled">{t("events.cancelled")}</span>}
+                    {selected.ticketRequired && <TicketBadge />}
+                  </p>}
+                  {selected.imported && <ConferenceChanges eventId={selected.id} />}
+                  {!selected.listingSource || (selected.imported && (interestedMet.length || familiar.length)) ? <><div
                     className={["sc-eventspage", "attending"]
                       .filter(Boolean)
                       .join(" ")}
@@ -335,7 +383,7 @@ export default function EventsPage({
                       className={["sc-eventspage"].filter(Boolean).join(" ")}
                     >
                       {interestedMet.length ? (
-                        <>{interestedMet.length > 1 ? t("events.metInterestedMore", { name: personById(interestedMet[0]).name.split(" ")[0], count: interestedMet.length - 1 }) : t("events.metInterestedOne", { name: personById(interestedMet[0]).name.split(" ")[0] })}{/* i18n-ignore: separator */}{` · ${t("events.rsvpSummary", { going: familiar.length || selected.rsvp?.going || 0 })}`}</>
+                        <>{interestedMet.length > 1 ? t("events.metInterestedMore", { name: personById(interestedMet[0]).name.split(" ")[0], count: interestedMet.length - 1 }) : t("events.metInterestedOne", { name: personById(interestedMet[0]).name.split(" ")[0] })}{/* i18n-ignore: separator */}{selected.imported && !selected.rsvp && !familiar.length ? "" : ` · ${t("events.rsvpSummary", { going: familiar.length || selected.rsvp?.going || 0 })}`}</>
                       ) : familiar.length ? (
                         <>{/* i18n-ignore: separator */}{familiar.length > 1 ? t("events.familiarGoingMore", { name: personById(familiar[0]).name.split(" ")[0], count: familiar.length - 1 }) : t("events.familiarGoingOne", { name: personById(familiar[0]).name.split(" ")[0] })}{selected.rsvp ? ` · ${rsvpSummary(selected)}` : ""}</>
                       ) : selected.rsvp ? (
@@ -375,7 +423,7 @@ export default function EventsPage({
                   {selected.parentEventId && visibleParentIds.has(selected.parentEventId) && <button type="button" className="button outline conference-back" onClick={() => openScheduleItem(selected.parentEventId!)}>
                     {t("events.viewConferenceSchedule")}
                   </button>}
-                  {!!sessions.length && <EventSchedule key={selected.id} sessions={sessions} onOpen={openScheduleItem} />}
+                  {!!sessions.length && <EventSchedule key={selected.id} sessions={sessions} conference={selected.conference} locked={!selected.going && !selected.interested} onOpen={openScheduleItem} />}
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <EventLinks event={selected} />
@@ -439,6 +487,7 @@ export default function EventsPage({
                     onSelect={select}
                   ></CommunityMap>
                   </>)}
+                  {selected.imported && <ImportedFooter event={selected} />}
                   {!selected.listingSource ? <><h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {t("events.knownGoing")}
                   </h3>
@@ -595,6 +644,7 @@ export default function EventsPage({
                     mine={mine} onChange={(selected) => (state.interests = selected)} />
                 </FilterPanel>}
               {!state.locationFilter && !inProfile && !sample ? <ItemNotices onOpen={select} /> : null}
+              {!state.locationFilter && !inProfile ? <ConferenceChanges onOpen={select} /> : null}
               <SectionList
                 section="events"
                 idPrefix={profile ? filterId : undefined}

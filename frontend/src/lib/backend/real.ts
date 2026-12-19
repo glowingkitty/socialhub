@@ -43,13 +43,14 @@ import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResul
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem, SpacePhoto } from "../types";
-import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
+import { itemProjects, linkHost, toConference, toEventItem, toProject, type ConferenceWire, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
 import { createSyncedDrafts } from "./post-drafts-real";
 import { clearChatList, loadChatList, saveChatList, sealedRecord, type CachedChat, type CachedPerson } from "./chat-list-cache";
 import type { PageQuery } from "./chat-page-store";
 import { chatReadAt, onReconnect } from "../offline";
 import { lastPreviewMessage } from "../message-summary";
+import { forgetDiscovery } from "../people-discovery";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
@@ -996,13 +997,13 @@ function registerItemMedia(view: CoreItemView) {
 type SpaceRow = {
   id: string; title: string; category: string; description: string; address: string | null;
   hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-  listing_source?: ListingSource | null; website?: string | null; own?: boolean;
+  listing_source?: ListingSource | null; website?: string | null; own?: boolean; kind?: "community" | "venue";
   photos?: SpacePhoto[];
   meeting_places?: { id: string; address: string; city: string | null; latitude: number | null; longitude: number | null }[];
 };
 function toSpace(space: SpaceRow): SpaceItem {
   return {
-    id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true, own: space.own,
+    id: space.id, kind: space.kind, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true, own: space.own,
     address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
     latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
     distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
@@ -2210,6 +2211,7 @@ export async function signOut() {
   stopSocial();
   saverStop?.();
   await clearFeed().catch(() => {});
+  await forgetDiscovery();
   forgetDirectory();
   setDirectoryAccount(null);
   void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
@@ -2784,6 +2786,30 @@ const realBackend: Backend = {
         ({ events: items } = await publicCatalog<{ events: CoreItemView[] }>(`events/similar?${query}`));
       }
       return items.map(toEvent).filter((e): e is EventItem => !!e);
+    },
+    // A conference's programme (docs/specs/conference-schedules.md): the server's, never a built-in copy.
+    async schedule(id) {
+      const response = session.phase === "signed_in"
+        ? await core<{ conference: ConferenceWire; sessions: CoreItemView[] }>("event_schedule", { id })
+        : await publicCatalog<{ conference: ConferenceWire; sessions: CoreItemView[] }>(`events/${encodeURIComponent(id)}/schedule`);
+      const sessions = response.sessions.map(toEvent).filter((e): e is EventItem => !!e);
+      return { conference: toConference(response.conference), sessions };
+    },
+    async search(query) {
+      let items: CoreItemView[];
+      if (session.phase === "signed_in") {
+        ({ items } = await core<{ items: CoreItemView[] }>("events_search", { q: query, limit: 50 }));
+      } else {
+        const found = await publicCatalog<{ results?: CoreItemView[]; events?: CoreItemView[] } | CoreItemView[]>(`events/search?q=${encodeURIComponent(query)}&limit=50`);
+        items = Array.isArray(found) ? found : found.results ?? found.events ?? [];
+      }
+      return items.map(toEvent).filter((e): e is EventItem => !!e);
+    },
+    async get(id) {
+      const view = session.phase === "signed_in"
+        ? await core<CoreItemView>("event_get", { id }).catch(() => null)
+        : await publicCatalog<CoreItemView>(`events/${encodeURIComponent(id)}`).catch(() => null);
+      return view ? toEvent(view) : null;
     },
     async save(save, progress) {
       const result = await saveItem("event", save, progress);
@@ -3774,6 +3800,7 @@ function checkCachedAccount(started: Started) {
     if (!started.signed_in && !started.locked_elsewhere) {
       void clearChatList();
       void clearFeed();
+      void forgetDiscovery();
       void clearOwnPhotos();
     }
     return;

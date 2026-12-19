@@ -41,7 +41,11 @@ struct FloatingButtons: View {
                 filterOpen: model.overlay == .filter, filterActive: filterActive, filterCount: filterCount,
                 mapOn: mapOn, gridOn: model.postsGrid,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
+                tipVisible: section == .people && !mapOn && model.overlay != .filter
+                    && model.peopleDiscovery.tipVisible(filtering: filterCount > 0),
+                dismissTip: { model.peopleDiscovery.dismissTip() },
                 toggleFilter: {
+                    if section == .people { model.peopleDiscovery.dismissTip() }
                     model.overlay = model.overlay == .filter ? .none : .filter
                 }
             )
@@ -121,6 +125,9 @@ struct SectionViewButtons: View {
     var gridOn = false
     var toggleMap: (() -> Void)?
     var toggleGrid: (() -> Void)?
+    /// The one-time People tip beside the filter button (PeopleFilterTipView).
+    var tipVisible = false
+    var dismissTip: (() -> Void)?
     let toggleFilter: () -> Void
 
     static let spacing: CGFloat = 8
@@ -167,6 +174,12 @@ struct SectionViewButtons: View {
         .accessibilityIdentifier("open-filter")
         .fabVisibility(visible && !folded, scales: !reduced)
         .animation(reveal(at: 0), value: folded)
+        .overlay(alignment: .leading) {
+            if tipVisible, visible, !folded, let dismissTip {
+                PeopleFilterTipView(dismiss: dismissTip)
+                    .offset(x: Self.buttonSize + 6)
+            }
+        }
     }
 
     @ViewBuilder private var mapButton: some View {

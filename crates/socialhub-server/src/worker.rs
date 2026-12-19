@@ -226,6 +226,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     // Due chat reminders (content-free pushes; sending happens outside the transaction).
     let reminders = crate::reminders::deliver(state, state.now()).await?;
     // Calls that rang out, old sealed signals and call records (docs/specs/calls.md).
+    crate::conference_feeds::tick(state);
     let calls = crate::calls::maintain(state).await?;
     let likes = crate::notifications::maintain(state).await?;
     crate::photo_confirmation::notify_due(state).await?;

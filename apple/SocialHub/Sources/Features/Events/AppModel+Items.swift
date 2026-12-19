@@ -119,7 +119,7 @@ extension AppModel {
         if let live = liveItems {
             try await live.rsvp(id, status: status)
             mirrorLive()
-        } else if catalogEvents.first(where: { $0.id == id })?.listingSource != nil {
+        } else if catalogEvents.first(where: { $0.id == id })?.isListingLike == true {
             // The demo's community listings: interested is a private mark on this device.
             if status == .interested { interestedEvents.insert(id); joinedListings.remove(id) } else { interestedEvents.remove(id) }
             PrivatePrefs.shared.set(interestedEvents.sorted(), forKey: "interestedEvents") // i18n-ignore: defaults key

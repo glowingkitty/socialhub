@@ -19,7 +19,7 @@ export function circleVisitSeed():string {
  try{if(typeof sessionStorage!=='undefined')sessionStorage.setItem(key,visitSeed);}catch{/* Keep this visit's in-memory seed. */}
  return visitSeed;
 }
-function rank(id:string,seed:string):number {let result=2166136261;for(const char of `${seed}:${id}`){result^=char.charCodeAt(0);result=Math.imul(result,16777619);}return result>>>0;}
+export function rank(id:string,seed:string):number {let result=2166136261;for(const char of `${seed}:${id}`){result^=char.charCodeAt(0);result=Math.imul(result,16777619);}return result>>>0;}
 export function orderPeople(people:Person[],seed=circleVisitSeed()):Person[]{return [...people].sort((a,b)=>rank(a.id,seed)-rank(b.id,seed)||a.id.localeCompare(b.id));}
 
 export function relationMatches(person:Person,filter:CircleFilter):boolean {

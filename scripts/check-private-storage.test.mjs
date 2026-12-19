@@ -24,6 +24,13 @@ test("a new localStorage write of private data fails", () => {
   assert.match(problems[0], /frontend\/src\/lib\/notes\.ts: 1 direct localStorage write, 0 reviewed/);
 });
 
+test("a write through an injected Storage counts too", () => {
+  const root = repo({ "frontend/src/lib/seen.ts": 'export const save = (v, storage = localStorage) => storage.setItem("socialhub-seen", v);' });
+  const { problems } = check(root);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /1 direct storageSetItem write/);
+});
+
 test("new Apple file, UserDefaults and @AppStorage writes fail", () => {
   const root = repo({
     "apple/SocialHub/Sources/Features/X.swift": [

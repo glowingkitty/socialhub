@@ -76,6 +76,7 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             "interests",
             "signup",
             "parent_event_id",
+            "ticket_required",
         ],
         "project" => &[
             "title",
@@ -125,6 +126,10 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
         }
         return Ok(());
     }
+    ensure!(
+        p.get("ticket_required").is_none_or(Value::is_boolean),
+        "invalid_item"
+    );
     if let Some(parent) = p.get("parent_event_id") {
         ensure!(
             parent
@@ -669,6 +674,39 @@ impl<T: Transport> Client<T> {
         }
         let mut response = self.call("GET", "/events/similar", None, q)?;
         Ok(json!(self.item_views(&response["events"].take())?))
+    }
+
+    /// A conference's whole programme (docs/specs/conference-schedules.md): `{conference, sessions,
+    /// generated_at}`. Sessions are community listings (read as they are); this account's joined and
+    /// interested marks are applied to them.
+    pub fn event_schedule(&mut self, id: &str) -> Result<Value> {
+        let mut response = self.get(&format!("/events/{id}/schedule"))?;
+        let mut sessions = response["sessions"].as_array().cloned().unwrap_or_default();
+        self.mark_joined(&mut sessions, false);
+        response["sessions"] = json!(sessions);
+        Ok(response)
+    }
+
+    /// Upcoming events matching every word of `q` (2+ characters), conference sessions included.
+    pub fn events_search(&mut self, q: &str, limit: Option<u32>) -> Result<Value> {
+        let mut query = BTreeMap::from([("q".to_string(), q.to_string())]);
+        if let Some(limit) = limit {
+            query.insert("limit".into(), limit.to_string());
+        }
+        let response = self.call("GET", "/events/search", None, query)?;
+        let found = response["results"]
+            .as_array()
+            .or_else(|| response["events"].as_array())
+            .or_else(|| response.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let (listings, members): (Vec<Value>, Vec<Value>) = found
+            .into_iter()
+            .partition(|view| view["listing_source"].is_object());
+        let mut views = self.item_views(&json!(members))?;
+        views.extend(listings);
+        self.mark_joined(&mut views, false);
+        Ok(json!(views))
     }
 
     /// This account's joined listings and the events it is interested in (both private and

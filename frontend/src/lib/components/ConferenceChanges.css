@@ -1,0 +1,5 @@
+.conference-changes { display: grid; gap: .5rem; padding: .75rem; border-radius: .75rem; background: var(--surface); box-shadow: var(--button-shadow); }
+.conference-changes h2 { margin: 0; font-size: 1rem; }
+.conference-changes ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.conference-changes li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; font-weight: 600; }
+.conference-changes button { border-radius: .65rem; padding: .4rem .7rem; background: var(--surface); color: inherit; font: inherit; box-shadow: var(--button-shadow); text-align: left; }

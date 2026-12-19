@@ -339,6 +339,10 @@ public enum PeopleDirectory {
         public var interests: [String]
         /// The filler is held back until the directory's last page: show a loading row at the end.
         public var fillerPending: Bool = false
+        /// The new people this visit mixed in (kept for the visit; PeopleDiscovery).
+        public var discoveryMix: [String] = []
+        /// The new people the list shows first, to count as seen once per visit.
+        public var shownNewPeople: [String] = []
     }
 
     static func matchesSearch(_ search: String, person: Person, met: Bool, includeInterests: Bool) -> Bool {
@@ -355,7 +359,8 @@ public enum PeopleDirectory {
                              grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = [],
                              publicProfiles: [Person] = [], publicDistances: [String: Int] = [:],
                              fillerLast: Bool = false, fillerReady: Bool = true,
-                             events: [EventItem] = [], spaces: [SpaceItem] = [], conversations: [Conversation] = []) -> Result {
+                             events: [EventItem] = [], spaces: [SpaceItem] = [], conversations: [Conversation] = [],
+                             discovery: PeopleDiscovery.Visit? = nil) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         // Your interests (public and private), compared with others' on this device only.
         let mine = Interests.ownMatchKeys(me)
@@ -425,6 +430,7 @@ public enum PeopleDirectory {
         let distanceOf: (Person) -> Int? = { publicDistances[$0.id] ?? $0.distanceKm }
 
         let groups: [ListGroup<PeopleEntry>]
+        var discoveryMix: [String] = []
         if searching {
             let title = search.isEmpty ? L10n.People.toDiscover : L10n.People.matching(query: search)
             groups = entries.isEmpty ? [] : [ListGroup(key: "discover", heading: ListHeading(title: title), items: entries)]
@@ -451,13 +457,22 @@ public enum PeopleDirectory {
                     return group
                 }
                 // In town now, new people, met here, met elsewhere (PeopleOrder.swift).
-                return PeopleOrder.groups(ranked, personOf: { $0.person }, where: where_, grouper: grouper)
+                let arranged = PeopleOrder.groups(ranked, personOf: { $0.person }, where: where_, grouper: grouper)
+                // Fresh faces: seen-enough profiles sink, 2–3 never-seen ones join the top of the new
+                // people (new-people sections only; stable for the whole visit; PeopleDiscovery.swift).
+                guard let discovery, query.filter == .all, active.count == 0, query.interests.isEmpty else { return arranged }
+                let fresh = PeopleDiscovery.freshen(arranged, personOf: { $0.person }, log: discovery.log,
+                                                    seed: discovery.seed, mix: discovery.mix)
+                discoveryMix = fresh.mix
+                return fresh.groups
             }
         }
         let pins = mapPins(shown, contacts: contacts, cityPoint: { grouper.knownCity($0) })
         let interests = Interests.options((available + connections + publicProfiles).map { Interests.keys(of: $0, met: maySeePrivate($0)) }, mine: mine)
         return Result(groups: groups, pins: pins, interests: interests,
-                      fillerPending: !fillerReady && ordered.contains(where: fillerOf))
+                      fillerPending: !fillerReady && ordered.contains(where: fillerOf),
+                      discoveryMix: discoveryMix,
+                      shownNewPeople: discovery == nil || searching ? [] : PeopleDiscovery.shownNewPeople(groups, personOf: { $0.person }))
     }
 }
 

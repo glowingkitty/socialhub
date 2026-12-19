@@ -26,6 +26,9 @@ struct GatheringCardModel: Identifiable, Hashable {
     var mapImage: URL? = nil
     var approximateLocation = false
     var live = false
+    /// "Ticket required" badge on the photo; a cancelled session is struck through.
+    var ticket = false
+    var cancelled = false
 }
 
 extension AppModel {
@@ -35,14 +38,16 @@ extension AppModel {
         let photo = DemoMediaMode.catalogPhotosOff ? nil : event.photos?.first
         let shown = names(familiar)
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image.isEmpty ? photo?.url(api: publicAPI)?.absoluteString ?? "" : event.image, line1: event.date, line2: event.time,
-                                  status: event.going ? L10n.Events.statusGoing : event.interested ? L10n.Events.statusInterested : nil,
+                                  status: event.cancelled == true ? ConferenceText.cancelled
+                                      : event.going ? L10n.Events.statusGoing : event.interested ? L10n.Events.statusInterested : nil,
                                   faces: familiar.prefix(3).compactMap { person($0) },
-                                  label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : event.listingSource?.name ?? "", // i18n-ignore: the source name
+                                  label: ConferenceCopy.resultLabel(event) ?? (event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : event.listingSource?.name ?? ""), // i18n-ignore: the source name
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
                                   ai: event.ai == true,
                                   mapImage: CatalogMapImages.url(api: publicAPI, event: event),
-                                  approximateLocation: event.body?.place?.visibility == .attendees, live: event.live == true)
+                                  approximateLocation: event.body?.place?.visibility == .attendees, live: event.live == true,
+                                  ticket: ConferenceCopy.isTicketed(event), cancelled: event.cancelled == true)
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
@@ -73,7 +78,7 @@ struct GatheringCard: View {
     /// The event this card shows, when it carries a Join button (not your own, not over).
     private var joinable: EventItem? {
         guard card.kind == .event, let event = model.event(card.id), !model.isFiller(event: event),
-              event.own != true, !ItemDates.isOver(event.endsAt) else { return nil }
+              event.own != true, !ItemDates.isOver(event.endsAt), model.canStar(event) else { return nil }
         return event
     }
 
@@ -103,6 +108,7 @@ struct GatheringCard: View {
                     .clipped()
                     .overlay(alignment: .bottomLeading) { statusChip }
                     .overlay(alignment: .topTrailing) { if card.ai && card.cover != nil { AiLabel(compact: true).padding(6) } }
+                    .overlay(alignment: .topLeading) { if card.ticket { ticketBadge } }
                     .overlay(alignment: .topLeading) {
                         if GuestPreviewLabel.enabled,
                            model.fixtures.events.contains(where: { $0.id == card.id }) ||
@@ -139,6 +145,16 @@ struct GatheringCard: View {
         }
     }
 
+    private var ticketBadge: some View {
+        Text(ConferenceText.ticketRequired)
+            .font(.lexendFixed(large ? 11.2 : 9.6, .bold))
+            .foregroundStyle(theme.accent)
+            .padding(.horizontal, 6.4).padding(.vertical, 2.4)
+            .background(Capsule().fill(theme.accentSoft))
+            .padding(8)
+            .accessibilityIdentifier("ticket-badge-\(card.id)")
+    }
+
     @ViewBuilder
     private var statusChip: some View {
         if let status = card.status {
@@ -158,6 +174,7 @@ struct GatheringCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(SearchHighlight.text(card.title, query: query, theme: theme))
                 .font(.lexend(16.8, .bold))
+                .strikethrough(card.cancelled)
                 .lineSpacing(1)
                 .lineLimit(2)
                 .foregroundStyle(theme.ink)

@@ -353,7 +353,8 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
     // Equirectangular distance is enough to order places around a city; without a point the
     // newest first, as before.
     let query = format!("{SPACE_SELECT}
-        WHERE s.hidden_at IS NULL AND ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
+        WHERE s.hidden_at IS NULL AND (s.kind='community' OR now() BETWEEN s.active_from AND s.active_until)
+          AND ($2::text IS NULL OR lower(s.city)=lower($2) OR EXISTS(
              SELECT 1 FROM community_meeting_places p WHERE p.community_id=s.id AND lower(p.city)=lower($2)))
         ORDER BY own DESC, CASE WHEN $4::float8 IS NULL THEN NULL ELSE
             (SELECT min(power(p.lat_e6/1e6-$4, 2) + power((p.lon_e6/1e6-$5)*cos(radians($4)), 2))
@@ -394,6 +395,8 @@ fn space_view(r: &sqlx::postgres::PgRow) -> Value {
     let e6 = |v: Option<i64>| v.map(|x| x as f64 / 1e6);
     json!({
         "own": r.get::<bool,_>("own"),
+        "kind": r.get::<String,_>("kind"),
+        "active_until": r.get::<Option<chrono::DateTime<chrono::Utc>>,_>("active_until").map(|t| t.to_rfc3339()),
         "id": r.get::<String,_>("id"),
         "title": r.get::<String,_>("title"),
         "category": r.get::<String,_>("category"),

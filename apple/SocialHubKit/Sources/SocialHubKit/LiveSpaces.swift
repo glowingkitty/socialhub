@@ -14,7 +14,7 @@ public enum SpaceViews {
                          website: value["website"].text, live: true,
                          meetingPlaces: ItemViews.decode(value["meeting_places"], as: [CommunityPlace].self),
                          photos: ItemViews.decode(value["photos"], as: [SpacePhoto].self),
-                         own: value["own"].bool)
+                         own: value["own"].bool, kind: value["kind"].text)
     }
 
     /// Open directories list thousands of places: ask for the 500 nearest to `near`

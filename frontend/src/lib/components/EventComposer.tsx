@@ -112,6 +112,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [text, setText] = useState(body?.text ?? event?.description ?? prefill?.description ?? "");
   const [startDate, setStartDate] = useState(start.date || tomorrow());
   const [parent, setParent] = useState(body?.parent_event_id ?? "");
+  const [ticket, setTicket] = useState(body?.ticket_required === true || event?.ticketRequired === true);
   const parentEvents = demo.events.filter((item) => item.id !== event?.id && !item.parentEventId
     && (item.own || item.hostId === demo.me.id) && item.body);
   const [startTime, setStartTime] = useState(start.time || "18:00");
@@ -205,6 +206,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     const draft: EventBody = {
       title: title.trim(), text: text.trim(), starts_at, ends_at, timezone: zone,
       ...(parent ? { parent_event_id: parent } : {}),
+      ...(ticket ? { ticket_required: true } : {}),
       ...(online ? { online: { url: onlineUrl.trim() } } : { place: { ...placeAt(space!), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
       ...(approval || form.length ? { signup: { approval, questions: form } } : {}),
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
@@ -328,6 +330,10 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
               </>
             )}
           </fieldset>
+          {!compact && <label className="item-check">
+            <input type="checkbox" checked={ticket} onChange={(e) => setTicket(e.currentTarget.checked)} />
+            {t("events.ticketRequiredCheck")}
+          </label>}
           {!compact && <label className="item-check">
             <input type="checkbox" checked={external} onChange={(e) => setExternal(e.currentTarget.checked)} />
             {t("events.externalCheck")}

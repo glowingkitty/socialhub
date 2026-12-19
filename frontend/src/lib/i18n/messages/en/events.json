@@ -321,5 +321,22 @@
   "spaceNeedsMapPoint": "Find the address on the map first: a space needs a real address.",
   "errorSpaceRequired": "Pick the space where the event happens, or add a new space with its address.",
   "atSpace": "At this space",
-  "spaceInApp": "You choose the space in SocialHub next."
+  "spaceInApp": "You choose the space in SocialHub next.",
+  "ticketRequired": "Ticket required",
+  "cancelled": "Cancelled",
+  "starNeedsConference": "Mark {name} as Going or Interested first to star sessions",
+  "atConference": "At {name}",
+  "atConferenceTicket": "At {name} · ticket required",
+  "changeCancelled": "Cancelled",
+  "changeMoved": "Moved to {time}",
+  "changeRoom": "Room changed to {room}",
+  "changeMovedRoom": "Moved to {time}, {room}",
+  "changeRestored": "Back on the schedule",
+  "changeLine": "{title}: {change}",
+  "changesHeading": "Schedule changes",
+  "changeDismiss": "Got it",
+  "changeNotificationTitle": "Schedule change",
+  "ticketRequiredCheck": "Ticket required",
+  "importedFooter": "Imported automatically. Organising this? Change it at the source, and updates appear here within about 15 minutes.",
+  "openAtSource": "Open this event at the source"
 }

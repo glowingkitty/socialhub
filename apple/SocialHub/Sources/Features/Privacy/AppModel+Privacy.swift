@@ -100,6 +100,7 @@ extension AppModel {
         TranscriptStore.shared.clearNotices()
         NameCorrections.shared.clear()
         clearChatListCache()
+        peopleDiscovery.forget()
         guest.live?.clearOwnPhotoCache()
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
         ContactPhotoStore.shared.clearMemory()

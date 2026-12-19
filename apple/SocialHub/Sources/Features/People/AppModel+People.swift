@@ -73,9 +73,18 @@ extension AppModel {
         // Your home city for people you've met, and the city you are shown around (people-location.md).
         me.privateHomeCity = me.privateHomeCity ?? ownPerson.privateHomeCity
         me = locatedMe(me)
-        return PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
+        // Impressions of this device (PeopleDiscoveryStore): not for guests; the visit stays the
+        // same while People is in view (so the order is stable), and mixes in new faces.
+        let discoveryAccount = guest.live == nil ? "local" : guest.live?.chatListAccount
+        let discoveryOn = !guestPreview && discoveryAccount != nil
+        if let discoveryAccount, discoveryOn { peopleDiscovery.open(account: discoveryAccount) }
+        let visit = discoveryOn ? peopleDiscovery.enter() : nil
+        let result = PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
-                                     connections: connections, publicProfiles: publicProfiles, events: state.events, spaces: state.spaces, conversations: state.conversations)
+                                     connections: connections, publicProfiles: publicProfiles, events: state.events, spaces: state.spaces, conversations: state.conversations,
+                                     discovery: visit)
+        if visit != nil { peopleDiscovery.remember(mix: result.discoveryMix) }
+        return result
     }
 
     /// The detail page of a card: a saved contact ("contact:<id>") or a person.
@@ -88,6 +97,7 @@ extension AppModel {
 
     /// Open a card: slides in on phones; replaces the context pane on large screens.
     func openPeopleCard(_ id: String, replacesPane: Bool) {
+        peopleDiscovery.engaged(id)
         let route = peopleRoute(for: id)
         if replacesPane { show(route) } else { push(route) }
     }

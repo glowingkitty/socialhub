@@ -55,6 +55,8 @@ struct EventComposer: View {
     @State private var addressFor: AddressVisibility = .attendees
     @State private var parentEventId = ""
     @State private var approval = false
+    /// "Ticket required" (any event; shown as a badge).
+    @State private var ticketRequired = false
     @State private var questions: [SignupQuestion] = []
     /// Shared into SocialHub (Features/Share): the link whose page this device reads for title,
     /// date and place, and what that read says.
@@ -83,6 +85,7 @@ struct EventComposer: View {
             if editing || step == 1 {
                 ItemMediaField(label: L10n.Events.addCover, max: 1, entries: $media, busy: $busy)
                 where_
+                ItemCheck(label: L10n.Events.ticketRequiredCheck, checked: ticketRequired, identifier: "event-ticket-required") { ticketRequired.toggle() }
                 ItemCheck(label: ItemCopy.externalCheck, checked: external, identifier: "event-external") { external.toggle() }
                 if external {
                     ItemTextField(label: L10n.Events.externalPageLink, identifier: "event-external-url", text: $externalUrl, limit: 2000, url: true)
@@ -485,6 +488,7 @@ struct EventComposer: View {
         addressFor = editing ? (body?.place?.visibility ?? .everyone) : .attendees
         parentEventId = body?.parentEventId ?? ""
         approval = body?.signup?.approval ?? false
+        ticketRequired = body?.ticketRequired ?? event?.ticketRequired ?? false
         questions = body?.signup?.questions ?? []
         if let event, event.cover != nil {
             let attachment = model.itemAttachments(event.id).first
@@ -562,7 +566,8 @@ struct EventComposer: View {
                              startsAt: ItemDates.rfc3339(start, timeZone: tz), endsAt: ItemDates.rfc3339(end, timeZone: tz), timezone: zone,
                              place: place, online: online ? ItemLink(url: onlineUrl.trimmingCharacters(in: .whitespaces)) : nil,
                              external: external ? ItemLink(url: externalUrl.trimmingCharacters(in: .whitespaces)) : nil,
-                             interests: tagDraft.tags(title: title, description: text), signup: signup, parentEventId: parentEventId.isEmpty ? nil : parentEventId)
+                             interests: tagDraft.tags(title: title, description: text), signup: signup, parentEventId: parentEventId.isEmpty ? nil : parentEventId,
+                             ticketRequired: ticketRequired ? true : nil)
         saving = true
         Task {
             defer { saving = false; stage = nil }

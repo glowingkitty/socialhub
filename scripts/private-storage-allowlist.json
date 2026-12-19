@@ -746,6 +746,13 @@
     "localStorage": 1
    }
   },
+  "frontend/src/lib/conference-notices.ts": {
+   "class": "sealed",
+   "reason": "Writes through an injected Storage whose default is the sealed privatePrefs (starred session ids); tests pass a memory store.",
+   "kinds": {
+    "storageSetItem": 1
+   }
+  },
   "frontend/src/lib/connect-accounts-card.ts": {
    "class": "preference",
    "reason": "Preferences without personal data (reviewed 19 Dec 2026).",

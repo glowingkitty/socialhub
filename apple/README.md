@@ -188,6 +188,12 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
 
 ## Written but unrun
 
+- Fresh faces on People and the one-time filter tip (19 Dec 2026, docs/specs/people-location.md
+  "Fresh faces"): `PeopleDiscoveryTests` (9 cases, run on Linux with the kit: mix, sinking, stable
+  visit, bounded log, tip trigger). App side (`PeopleDiscoveryStore`, `PeopleFilterTipView`, the
+  filter button's tip overlay) only syntax-checked here, built by the TestFlight build. Parity: no
+  differences except the platform-owned ones (the tip sits beside the filter button on both; the sealed
+  file replaces IndexedDB). Not covered: a UI test of the tip (needs three visits).
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
   (`poll` retries a chat whose read failed), `OfflineCacheTests` (an unreadable cached page throws, never
@@ -5259,3 +5265,42 @@ queue when a message push arrives for a booked person's chat. Tests (written, ru
 queue): `CatchUpTests`. Differences from web (allowed): the web has no notification, it shows the same
 suggestion as a card above the chat list. Open: the filtering entitlement is not requested; on the Mac
 the app re-plans when it runs (the extension queue is iOS only, like the other notification caches).
+
+## Conference schedules (19 Dec 2026; docs/specs/conference-schedules.md)
+
+Kit `Conference.swift` (models `ConferenceSummary`, `ImportedInfo`, tolerant decoding from the server
+views, `Programme.days` (days, rooms, "Room to be announced" last), local schedule search, the
+"At 40C3 · ticket required" result label), `ConferenceChanges.swift` (change notices; the announced
+revision per starred session is remembered in UserDefaults), `ConferenceText.swift` (words, English and
+German). `EventItem` gets `ticketRequired`, `room`, `cancelled`, `imported`, `conference`, `SpaceItem`
+gets `kind` (community|venue), `EventBody` gets `ticket_required`. App: `AppModel+Conference.swift`
+(schedule `GET /public/events/{id}/schedule`, search `GET /public/events/search?q=` from two characters,
+starring, change check on launch and every 15 minutes through the reminders loop),
+`EventScheduleView.swift`, `ConferenceParts.swift` (badges, change banner, imported footer, attribution).
+The bundled `congress-40c3.json` snapshot is only the demo and offline fallback (used while the server told
+nothing about a conference). Sessions are marked like community listings (the private Going and Interested
+lists, never a server sign-up), so reminders, "My upcoming events" and peer marks ("Alex is interested in this
+talk") work by event id. Reminders skip cancelled sessions. The Watch lists starred sessions in its events
+(read one by one with `event_get`) with a cancelled/ticket line.
+
+Strings: the shared words are the web's catalog entries in `events.json` (ticketRequired, cancelled,
+atConference, atConferenceTicket, starNeedsConference, change*, importedFooter, openAtSource,
+ticketRequiredCheck). A few Apple-only texts are not in the catalog yet (it lives under `frontend/`, which
+this change did not touch): `ConferenceText` carries English and German itself and the bundle wins once
+the key `conference.<name>` exists. Keys to add (namespace `conference`): selfOrganised, sessions,
+interestedTalkOne, interestedTalkMoreOne, interestedTalkMoreOther, wasAt, sessionCancelled, scheduleSource.
+
+Written but unrun (Mac runs no tests): `ConferenceTests` (kit: contract decoding with missing keys, ticket
+payload key, days and rooms, midnight in the conference zone, cancelled, room pending, search, result label,
+talk-interest wording, change notices, banner, reminders, peer marks, venue kind): 18 tests passed on Linux in a separate package with `CongressScheduleTests` (the full package's test discovery crashes there, existing); the kit and its tests build (`swift build --build-tests`, Swift 6.2); app, Watch and UI test files `swiftc -parse` only;
+`CongressScheduleUITests.testSessionsAreStarredOnlyOnceTheConferenceIsMarked` and
+`testImportedSessionPageHasTheFooterAndTicketBadge` (screenshots `conference-star-hint`,
+`conference-starred`, `imported-footer`; the matching web states in `frontend/scripts/apple-reference.mjs`
+still have to be added there).
+
+Parity pass. Same as web: schedule days and rooms, pending rooms, cancelled and ticket labels, search,
+attribution, star gate, footer, change banner, ticket toggle on any event, venue spaces. Allowed
+differences: the change notification is a local notification (web: banner only, as in-app notices);
+Watch shows the starred sessions (web has no Watch). Open: the web states for the new screenshots (above)
+and the `conference` catalog keys (above).
+

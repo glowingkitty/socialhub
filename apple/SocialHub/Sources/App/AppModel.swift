@@ -285,6 +285,11 @@ final class AppModel: DemoStateHolder {
     var sharedPostStates: [String: SharedPostState] = [:]
     var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicEvents: [EventItem] = []
+    /// Conference programmes from the server by parent event id, the sessions the last server
+    /// search found, and the state of marked sessions last announced (AppModel+Conference.swift).
+    var conferenceProgrammes: [String: ConferenceProgramme] = [:]
+    var searchedSessions: [EventItem] = []
+    var conferenceSeen: [String: ConferenceSeen] = ConferenceChanges.load()
     /// Joined community listings: the account's synced list, mirrored from the live session
     /// (the demo keeps its own in the sealed private settings).
     var joinedListings = Set(PrivatePrefs.shared.stringArray(forKey: "joinedListings") ?? []) // i18n-ignore: defaults key
@@ -385,6 +390,8 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var chatListSaved: ChatListSnapshot?
     /// Offline (App/AppModel+Offline.swift): the network state and the sealed feed.
     let connectivity = Connectivity()
+    /// Fresh faces and the one-time filter tip on People (Features/People/PeopleDiscoveryStore.swift).
+    let peopleDiscovery = PeopleDiscoveryStore()
     @ObservationIgnored var feedCacheSaveTask: Task<Void, Never>?
     @ObservationIgnored var feedCacheSaved: FeedSnapshot?
     @ObservationIgnored var feedCacheRestored = false

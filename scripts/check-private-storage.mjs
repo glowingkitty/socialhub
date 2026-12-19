@@ -28,6 +28,8 @@ export const RULES = [
   { client: "web", dirs: ["frontend/src", "frontend/static", "web"], ext: /\.(ts|tsx|js|mjs)$/, kinds: {
     localStorage: /\blocalStorage\.setItem\s*\(/g,
     sessionStorage: /\bsessionStorage\.setItem\s*\(/g,
+    // An injected Storage (a `storage = localStorage` default) hides the real target.
+    storageSetItem: /\b(?!localStorage\b|sessionStorage\b)\w+\.setItem\s*\(/g,
     indexedDB: /\bindexedDB\.open\s*\(/g,
     cacheStorage: /\bcaches\.open\s*\(/g,
     cookie: /\bdocument\.cookie\s*=/g,

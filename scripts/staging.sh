@@ -22,12 +22,13 @@ case "${2:-}" in
   sweep-test-accounts) command=(run --rm --no-deps server sweep-test-accounts "${@:3}") ;;
   space-photo-import) command=(run --rm -T --no-deps server space-photo-import) ;;
   catalog-import) command=(run --rm -T --no-deps server catalog-import) ;;
+  conference-sync) command=(run --rm -T --no-deps server conference-sync "${@:3}") ;;
   # Operator check after an APNs change: the test push to one account's Apple devices.
   push-test) command=(run --rm --no-deps server push-test "${@:3}") ;;
   community-cloud-costs) command=(run --rm -T --no-deps server community-cloud-costs "${@:3}") ;;
   # Paid plans: create/update the Stripe sandbox catalog and check the webhook endpoint.
   billing-setup) command=(run --rm -T --no-deps server billing-setup "${@:3}") ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|space-photo-import|push-test|community-cloud-costs|billing-setup" >&2; exit 2 ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|conference-sync|space-photo-import|push-test|community-cloud-costs|billing-setup" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"

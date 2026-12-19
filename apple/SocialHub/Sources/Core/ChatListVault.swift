@@ -30,6 +30,14 @@ struct SealedChatListVault: ChatListVault {
                             context: Data("socialhub-feed:1".utf8))
     }
 
+    /// What People has shown this device (impressions, visit count, the one-time filter tip;
+    /// kit PeopleDiscovery.swift): the same sealing under its own key. Never leaves the device.
+    static func discovery(container: String? = nil) -> SealedChatListVault {
+        SealedChatListVault(file: SecureStore.folder(container: container).appendingPathComponent("people-discovery.sealed"),
+                            service: SecureStore.service("people-discovery", container: container),
+                            context: Data("socialhub-discovery:1".utf8))
+    }
+
     static func ownProfilePhoto(container: String? = nil) -> SealedChatListVault {
         SealedChatListVault(file: SecureStore.folder(container: container).appendingPathComponent("own-profile-photo.sealed"),
                             service: SecureStore.service("own-profile-photo", container: container),

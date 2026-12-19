@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily SocialHub tests, 21:00 UTC (22:00 Berlin in winter)
+
+[Timer]
+OnCalendar=*-*-* 21:00:00 UTC
+Persistent=true
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

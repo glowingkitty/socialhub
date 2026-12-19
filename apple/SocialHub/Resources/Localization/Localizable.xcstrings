@@ -32765,6 +32765,40 @@
         }
       }
     },
+    "events.atConference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei %1$@"
+          }
+        }
+      }
+    },
+    "events.atConferenceTicket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At %1$@ · ticket required"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei %1$@ · Ticket erforderlich"
+          }
+        }
+      }
+    },
     "events.atSpace": {
       "extractionState": "manual",
       "localizations": {
@@ -33037,6 +33071,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kalendereintrag aktualisiert."
+          }
+        }
+      }
+    },
+    "events.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgesagt"
+          }
+        }
+      }
+    },
+    "events.changeCancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgesagt"
+          }
+        }
+      }
+    },
+    "events.changeDismiss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verstanden"
+          }
+        }
+      }
+    },
+    "events.changeLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "events.changeMoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschoben auf %1$@"
+          }
+        }
+      }
+    },
+    "events.changeMovedRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to %1$@, %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschoben auf %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "events.changeNotificationTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule change"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmänderung"
+          }
+        }
+      }
+    },
+    "events.changeRestored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back on the schedule"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wieder im Programm"
+          }
+        }
+      }
+    },
+    "events.changeRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room changed to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raum geändert: %1$@"
+          }
+        }
+      }
+    },
+    "events.changesHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule changes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programmänderungen"
           }
         }
       }
@@ -34586,6 +34790,23 @@
         }
       }
     },
+    "events.importedFooter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported automatically. Organising this? Change it at the source, and updates appear here within about 15 minutes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch importiert. Du veranstaltest das? Ändere es an der Quelle, die Änderungen erscheinen hier nach etwa 15 Minuten."
+          }
+        }
+      }
+    },
     "events.interestCleared": {
       "extractionState": "manual",
       "localizations": {
@@ -35413,6 +35634,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events funktionieren persönlich spürbar besser"
+          }
+        }
+      }
+    },
+    "events.openAtSource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this event at the source"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Event an der Quelle öffnen"
           }
         }
       }
@@ -37359,6 +37597,23 @@
         }
       }
     },
+    "events.starNeedsConference": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark %1$@ as Going or Interested first to star sessions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markiere zuerst %1$@ als „Dabei“ oder „Interessiert“, um Programmpunkte zu merken"
+          }
+        }
+      }
+    },
     "events.startDate": {
       "extractionState": "manual",
       "localizations": {
@@ -37424,6 +37679,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Interessiert"
+          }
+        }
+      }
+    },
+    "events.ticketRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket required"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket erforderlich"
+          }
+        }
+      }
+    },
+    "events.ticketRequiredCheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket required"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket erforderlich"
           }
         }
       }
@@ -65407,6 +65696,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gemeinsame Spaces oder Veranstaltungen"
+          }
+        }
+      }
+    },
+    "people.filterTip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap here to find people who share your interests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe hier, um Leute mit gemeinsamen Interessen zu finden"
+          }
+        }
+      }
+    },
+    "people.filterTipDismiss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verstanden"
           }
         }
       }

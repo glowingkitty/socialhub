@@ -75,7 +75,8 @@ public enum Joined {
     /// left out. `locked` (app lock on): no title or place.
     public static func reminders(_ events: [EventItem], now: Date, calendar: Calendar = .current,
                                  locked: Bool = false, time: (Date) -> String) -> [Reminder] {
-        upcoming(events, now: now).flatMap { event -> [Reminder] in
+        // A cancelled session gets no reminder (the change notice says so).
+        upcoming(events, now: now).filter { $0.cancelled != true }.flatMap { event -> [Reminder] in
             guard let start = start(event) else { return [] }
             let place = locked ? "" : reminderPlace(event)
             let title = locked ? L10n.Events.reminderPrivate : event.title

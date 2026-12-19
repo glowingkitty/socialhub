@@ -146,7 +146,7 @@ public final class PrivatePrefs: @unchecked Sendable {
     public static let migratedKeys: [String] = [
         "socialhub-local-profile", "socialhub.ownLocation.v1", "socialhub-blocked-people", "knownNames",
         "joinedListings", "interestedEvents", "calendarAdded", "calendarEntries", "socialhub.directory.remembered",
-        "demo-transcripts", "voice-transcription-notices",
+        "demo-transcripts", "voice-transcription-notices", "conferenceChangesSeen",
     ]
     public static let migratedPrefixes: [String] = ["socialhub-catch-up-", "socialhub-birthday-"]
 

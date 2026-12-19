@@ -744,8 +744,12 @@ pub(crate) fn valid_public_at(
                     "interests",
                     "signup",
                     "parent_event_id",
+                    "ticket_required",
                 ],
             ) || !media_ok(1)
+                || payload
+                    .get("ticket_required")
+                    .is_some_and(|t| !t.is_boolean())
             {
                 return Err(bad());
             }

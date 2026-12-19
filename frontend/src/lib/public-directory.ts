@@ -93,6 +93,8 @@ export const ownPublic = observable({ name: null as string | null, city: null as
 const OWN_POINT = "socialhub-own-point-v1";
 let directoryAccount: string | null = null;
 /** The signed-in account whose list is shown (part of the cache key); restores its last city. */
+/** The signed-in account the lists belong to (null: none, or the demo). */
+export const directoryAccountId = () => directoryAccount;
 export function setDirectoryAccount(id: string | null) {
   directoryAccount = id;
   if (!id || ownPublic.loaded || ownPublic.point) return;

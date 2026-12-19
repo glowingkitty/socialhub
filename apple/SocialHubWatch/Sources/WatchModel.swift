@@ -91,6 +91,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     let settings = DemoSettings()
     private(set) var live: LiveSession?
     private var publicEvents: [EventItem] = []
+    /// Conference sessions this account starred: they are not in its event list, so they are read
+    /// one by one (the same private Going and Interested lists as the phone).
+    private var joinedSessions: [EventItem] = []
     /// Sample data only (UI tests, screenshots): no network.
     let fixtureMode: Bool
     let testing: Bool
@@ -363,6 +366,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             if live.isSignedIn {
                 try await live.refreshFeed()
                 try await live.refreshEvents()
+                await refreshJoinedSessions(live)
                 if let contacts = try? await live.loadContacts() { state.contacts = contacts }
                 await refreshOwnIdentity(live)
             }
@@ -374,6 +378,19 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         peopleSettled = true
         if spaces == nil { await refreshSpaces() }
         if tab == .events && !signedIn { await refreshPublicEvents() }
+    }
+
+    /// Starred sessions that haven't ended (at most 30), marked Going or Interested.
+    func refreshJoinedSessions(_ live: LiveSession) async {
+        let known = Set((live.events ?? []).map(\.id))
+        var found: [EventItem] = []
+        for id in live.joinedListings.union(live.interestedEvents).subtracting(known).sorted().prefix(30) {
+            guard var event = try? await live.event(id), event.parentEventId != nil, !ItemDates.isOver(event.endsAt) else { continue }
+            event.going = live.joinedListings.contains(id)
+            event.interested = !event.going && live.interestedEvents.contains(id)
+            found.append(event)
+        }
+        joinedSessions = found
     }
 
     func refreshPublicEvents() async {
@@ -902,7 +919,10 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var allEvents: [EventItem] {
         guard live != nil else { return state.events }
         let events = state.events.filter { !$0.id.hasPrefix("watch-") }
-        guard !signedIn else { return events }
+        guard !signedIn else {
+            let ids = Set(events.map(\.id))
+            return events + joinedSessions.filter { !ids.contains($0.id) }
+        }
         let sampleIDs = Set(fixtures.events.map(\.id))
         return publicEvents + events.filter { $0.live != true && !sampleIDs.contains($0.id) }
     }
