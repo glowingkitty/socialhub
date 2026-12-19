@@ -111,7 +111,7 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
 
   const corrupted = await page.evaluate(async () => {
     const key = "socialhub-ui-demo-v1";
-    const state = JSON.parse(localStorage.getItem(key)!);
+    const state = JSON.parse((globalThis as any).__shStored(key)!);
     state.contacts[0].name = "\ud83c " + state.contacts[0].name;
     state.contacts[0].notes = "\ud83c private synthetic note";
     state.contacts[0].photoId = "synthetic-corrupt-photo";

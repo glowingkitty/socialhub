@@ -104,7 +104,7 @@ test("recognizes an existing Telegram link even when two saved contacts share it
 
   await page.evaluate(() => {
     const key = "socialhub-ui-demo-v1";
-    const state = JSON.parse(localStorage.getItem(key)!);
+    const state = JSON.parse((globalThis as any).__shStored(key)!);
     state.contacts = [
       { id: "manual-synthetic", name: "First copy", phone: "+1 202-555-0106", notes: "" },
       { id: "linked-synthetic", name: "Second copy", phone: "", notes: "", accounts: [{
