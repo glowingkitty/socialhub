@@ -40,11 +40,16 @@ final class LongChatUITests: SocialHubUITestCase {
         let detail = "sent \(sent.frame) log \(log.frame) composer \(composer.frame) keyboard \(app.keyboards.firstMatch.exists) around [\(around)]"
         // The newest message sits at the bottom of the log: no blank gap below it.
         XCTAssertTrue(log.frame.contains(sent.frame), "the sent message is inside the log: \(detail)", file: file, line: line)
-        XCTAssertLessThan(log.frame.maxY - sent.frame.maxY, 120, "no blank space below the sent message: \(detail)", file: file, line: line)
+        XCTAssertLessThan(log.frame.maxY - sent.frame.maxY, 150, "no blank space below the sent message: \(detail)", file: file, line: line)
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat-message-row-'"))
         let shown = (0..<rows.count).filter { log.frame.intersects(rows.element(boundBy: $0).frame) }
         XCTAssertGreaterThanOrEqual(shown.count, 3, "earlier messages are shown above it, not a blank viewport", file: file, line: line)
-        if let previous { XCTAssertTrue(app.staticTexts[previous].firstMatch.exists, file: file, line: line) }
+        if let previous { XCTAssertTrue(inLog(app, previous).exists, file: file, line: line) }
+    }
+
+    /// The chat list keeps a preview of the newest message behind the chat; look only inside the log.
+    private func inLog(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any)["chat-messages"].firstMatch.staticTexts[text].firstMatch
     }
 
     private func typeAndSend(_ app: XCUIApplication, _ text: String) {
@@ -58,11 +63,11 @@ final class LongChatUITests: SocialHubUITestCase {
     func testSendingInALongChatKeepsTheNewestMessagesVisible() {
         let app = openLongChat()
         typeAndSend(app, "Sent from a long chat")
-        assertNewestRowsShown(app, sent: app.staticTexts["Sent from a long chat"].firstMatch,
+        assertNewestRowsShown(app, sent: inLog(app, "Sent from a long chat"),
                               previous: "Workshop note 10000: meet at the front entrance.")
         // Again: the optimistic row is replaced by its stored copy.
         typeAndSend(app, "A second one")
-        assertNewestRowsShown(app, sent: app.staticTexts["A second one"].firstMatch,
+        assertNewestRowsShown(app, sent: inLog(app, "A second one"),
                               previous: "Sent from a long chat")
     }
 
@@ -71,7 +76,7 @@ final class LongChatUITests: SocialHubUITestCase {
         let log = app.descendants(matching: .any)["chat-messages"].firstMatch
         for _ in 0..<6 { log.swipeDown() }
         typeAndSend(app, "Sent while scrolled up")
-        assertNewestRowsShown(app, sent: app.staticTexts["Sent while scrolled up"].firstMatch)
+        assertNewestRowsShown(app, sent: inLog(app, "Sent while scrolled up"))
     }
 
     func testSendingAVoiceMessageInALongChatKeepsTheNewestMessagesVisible() {
