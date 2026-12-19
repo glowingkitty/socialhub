@@ -186,6 +186,42 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   and Lock Screen screenshots, and a device check on the build Mac.
 - Parity: native-only (no web widgets); the preview setting exists only in the Apple apps.
 
+## Check-ins (19 Dec 2026)
+
+"I'm here" at events and saved spaces (docs/specs/check-ins.md; web `PeopleCheckins.tsx`).
+Kit `Checkins.swift` mirrors `frontend/src/lib/checkins.ts`; `LiveCheckins.swift` calls the core ops
+(`event_checkin`, `event_checkout`, `event_checkin_own`, `event_checkins`, `space_checkin`,
+`space_checkout`, `space_checkin_own`, `checkin_settings`, `checkin_settings_set`, `checkins_end_all`)
+and reads `space_checkins` from the peer card sync into `LiveSession.peerSpaceCheckins`. App code:
+`Features/Checkins/` (state and actions, People banner, check-in sheet, "At 40C3 now", Settings →
+Privacy → Check-ins, Live Activity, geofences, check-in notifications).
+
+- People, very top (above the location line): the banner (event on now, or near a saved space) with
+  Not now (hidden for today) and Check in; the sheet with venue/time, who sees it and "I'm here"; the
+  first space check-in asks who to tell (Nobody preselected) with an off-by-default notification.
+  "At <event> now": own row ("You're checked in until 14:00", I left), people met first then by shared
+  interests, "Nobody else…", "N more people without a public profile". "At <space> now": own space
+  check-in and people you've met checked in at spaces you saved. Refreshes every 60 s.
+- iPhone Live Activity (`CheckinAttributes`, `CheckInIntent`/`NotNowCheckinIntent`/`LeftCheckinIntent`,
+  `CheckinActivity`): starts only in the foreground, up to 4 h before the window, once per event per
+  day, never after Not now that day; "Starts at 10:00" turns into "on now" by its stale date; at most
+  8 h; ends on check-out, sign-out and account switch. No title with app lock on.
+- Geofences (`CheckinRegions`): only with "Suggest check-ins near saved spaces" on (asks for Always
+  location then), the 20 saved spaces nearest the last position, 150 m; entry in the foreground: the
+  banner and a space Live Activity; in the background: a local notification with I'm here / Not now;
+  exit ends a space check-in there. The position never leaves the device.
+- Space check-in notifications: background push `space_checkin` with a sealed preview, opened with
+  this device's notification key; a local notification only if that space is saved here, not muted,
+  check-ins on and not expired (`CheckinNotices`).
+- Account switch: `AppModel.endCheckinsForAccountSwitch()` ends both check-ins with the outgoing
+  account, its Live Activities and geofences; the multi-account work registers it in its leave hook
+  (not wired yet: there is no Apple account-switch hook).
+- Parity (allowed native-only): Live Activity, geofence region monitoring, local notifications for
+  space check-ins (web shows space check-ins only in People, no push). Web compares the position only
+  when the page opens with location already allowed.
+- Kit tests `CheckinsTests` (11) pass on Linux (Swift 6.2, in E2B). Written but unrun: none of the app
+  views or controllers have UI tests yet; the app target was not compiled in this task.
+
 ## Written but unrun
 
 - Fresh faces on People and the one-time filter tip (19 Dec 2026, docs/specs/people-location.md
@@ -200,6 +236,10 @@ accessories on iPhone and iPad (unread count; next event). StandBy shows the sma
   `/dev/preview/PhotoQuestionSheet`). Parity: Apple books a local notification (no photo in it:
   the system would keep a clear copy; the sheet shows it) and Yes / No / Not sure actions; the web shows the same question as a card in Chats
   (allowed difference 3, local notifications).
+- Check-ins (19 Dec 2026, docs/specs/check-ins.md): `CheckinsTests` (window, parent, banner, defaults,
+  decoding, saved-space filter, here ordering, Live Activity timing, regions, push notice) pass on
+  Linux; the app views, Live Activity, geofences and push handling are uncompiled and untested.
+
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
   (`poll` retries a chat whose read failed), `OfflineCacheTests` (an unreadable cached page throws, never
@@ -5330,3 +5370,25 @@ differences: the change notification is a local notification (web: banner only, 
 Watch shows the starred sessions (web has no Watch). Open: the web states for the new screenshots (above)
 and the `conference` catalog keys (above).
 
+
+### Contact profile and Edit contact rework (19 Dec 2026, owner feedback after TestFlight)
+
+About me of a saved contact: the "Don't suggest this person again" row is gone; "Stop catch-up reminders for
+<name>" lives in the "…" menus (connection menu; the imported contact's "…" next to the messenger row).
+The messenger row is ONE horizontally scrolling row (`PrivateMessengersView` / `MessengerCirclesView`
+`tiles: true`): the added ways (brown tiles, long press: jiggle, ×, drag to reorder, hint, Done; the row does not
+scroll while editing), then the supported ones not added yet as greyed dotted tiles with a "+"; tapping one opens
+the inline editor below (left-aligned field, keyboard per type, Save, Cancel; WhatsApp/Signal/Telegram prefill
+the contact's phone). No Add tile, no type chips, no Edit tile (the pencil at the bottom edits). Invite: icon-only
+person-plus button left of Message (`ProfileInviteAction`, `AppModel.inviteContact`, kit
+`ContactInvite.inviteURL`): WhatsApp, SMS and email open with the text filled in, other messengers copy it and
+toast "Invite copied – paste it in the chat"; Message (and the tiles, and Spotlight/Siri) only opens the chat.
+Empty tab states carry a tab icon and an "Invite <name>" button; About rows use the shared `SectionHeader`.
+Edit contact (`ContactFormView`): the profile's background in the header circle, labelled photo buttons under the
+portrait, sections Name / Ways to reach (same tiles, phone and email included) / Where you met / Home / Birthday /
+Notes, Save pinned as a bottom inset.
+Written but unrun: `ProfileTests.testInviteFillsTextWhereTheMessengerAllows`; the UI tests adapted in
+`ConnectFlowUITests`, `WideningCirclesUITests`, `ContactProfileUITests`, `ContactInviteUITests`, `AddContactUITests`.
+Differences from web: the row scrolls horizontally in edit mode only via drag of tiles (web scrolls natively);
+no Telegram prefill (its user links take no text); screenshots for the new states still have to be named in
+`frontend/scripts/apple-reference.mjs`.

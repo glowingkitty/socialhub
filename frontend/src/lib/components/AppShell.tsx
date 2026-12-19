@@ -90,6 +90,7 @@ import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./Co
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
 import LastSeenSettings from "./LastSeenSettings";
+import CheckinSettings from "./CheckinSettings";
 import PublicAudioSetting from "./PublicAudioSetting";
 import ContactDiscoverySettings from "./ContactDiscoverySettings";
 import SecuritySettings from "./SecuritySettings";
@@ -848,6 +849,7 @@ export default function AppShell({
                     <MessageRequestSettings />
                     <ReadReceiptSettings />
                     <LastSeenSettings />
+                    {signedIn || !REAL_BACKEND ? <CheckinSettings /> : null}
                     <PublicAudioSetting />
                     {signedIn ? <ContactDiscoverySettings /> : null}
                   </>}</SettingsSubpage>,

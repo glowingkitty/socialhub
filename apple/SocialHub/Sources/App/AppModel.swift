@@ -156,6 +156,8 @@ final class AppModel: DemoStateHolder {
     /// Where you are shown to people you've met, on this device (AppModel+Location.swift).
     var ownLocation = ProcessInfo.processInfo.arguments.contains("-SHResetOwnLocation")
         ? OwnLocation.Stored() : OwnLocation.Stored.load(PrivatePrefs.shared.data(forKey: OwnLocation.storageKey))
+    /// Check-ins: settings, own check-ins, "At 40C3 now" (Features/Checkins).
+    var checkins = CheckinState()
     var postsGrid = false
     var postsLoudMode = false
     var profileViews: [String: ProfileViews] = [:]
@@ -612,6 +614,8 @@ final class AppModel: DemoStateHolder {
         if live.isSignedIn, joinedListings != live.joinedListings { joinedListings = live.joinedListings }
         if live.isSignedIn, interestedEvents != live.interestedEvents { interestedEvents = live.interestedEvents }
         if live.isSignedIn, peerEventMarks != live.peerEventMarks { peerEventMarks = live.peerEventMarks }
+        // Received space check-ins (peer cards) feed "At <space> now"; nothing to copy, the
+        // People views read `live.peerSpaceCheckins` directly (AppModel+Checkins.swift).
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)

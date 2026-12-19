@@ -279,6 +279,53 @@ async fn one(
     Ok(Json(row.ok_or_else(ApiError::unavailable)?.view(true)))
 }
 
+/// Listed people checked in at `event` (docs/specs/check-ins.md), for a viewer who is checked in
+/// there too: public fields only, plus `met` (an active connection of the viewer). People the
+/// viewer met come first, then the earliest check-ins; the client orders the rest by shared
+/// interests. Connections are not hidden here, unlike the directory list.
+pub(crate) async fn checked_in(
+    s: &AppState,
+    viewer: &str,
+    event: &str,
+    now: chrono::DateTime<chrono::Utc>,
+    limit: i64,
+) -> Result<Vec<Value>> {
+    let rows: Vec<(bool, Row)> = sqlx::query_as::<_, MetRow>(&format!(
+        "SELECT entry.*,
+                EXISTS (SELECT 1 FROM connections c WHERE c.owner_id = $1 AND c.peer_id = entry.id AND c.active) AS met
+           FROM ({SELECT}) entry
+           JOIN event_checkins k ON k.account_id = entry.id AND k.event_id = $5 AND k.ends_at > $4
+          ORDER BY met DESC, k.checked_in_at, entry.id
+          LIMIT $6"
+    ))
+    .bind(viewer)
+    .bind(None::<f64>)
+    .bind(None::<f64>)
+    .bind(now)
+    .bind(event)
+    .bind(limit)
+    .fetch_all(&s.pool)
+    .await?
+    .into_iter()
+    .map(|r| (r.met, r.row))
+    .collect();
+    Ok(rows
+        .into_iter()
+        .map(|(met, row)| {
+            let mut v = row.view(false);
+            v["met"] = json!(met);
+            v
+        })
+        .collect())
+}
+
+#[derive(sqlx::FromRow)]
+struct MetRow {
+    met: bool,
+    #[sqlx(flatten)]
+    row: Row,
+}
+
 /// A person's public profile reached through their profile link (docs/specs/profile-links.md):
 /// like [`one`], with the receiving keys, but also when they hide from People discovery (the link
 /// is their own choice to share). Blocks either way, suspended and synthetic accounts (for

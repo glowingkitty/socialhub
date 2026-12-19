@@ -148,6 +148,8 @@ public final class PrivatePrefs: @unchecked Sendable {
         "joinedListings", "interestedEvents", "calendarAdded", "calendarEntries", "socialhub.directory.remembered",
         "demo-transcripts", "voice-transcription-notices", "conferenceChangesSeen",
         "socialhub-photo-question-booked", "socialhub-photo-question-notified",
+        "socialhub-demo-checkin-settings", "socialhub-checkin-dismissed", "socialhub-checkin-activity-started",
+        "socialhub-checkin-saved-spaces", "socialhub-checkin-settings",
     ]
     public static let migratedPrefixes: [String] = ["socialhub-catch-up-", "socialhub-birthday-"]
 

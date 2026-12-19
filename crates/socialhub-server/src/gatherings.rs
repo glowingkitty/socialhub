@@ -1625,7 +1625,12 @@ async fn public_similar_events(
 }
 
 /// A readable event or project with its RSVP state.
-async fn readable(c: &mut PgConnection, id: &str, reader: &str, kind: &str) -> Result<Post> {
+pub(crate) async fn readable(
+    c: &mut PgConnection,
+    id: &str,
+    reader: &str,
+    kind: &str,
+) -> Result<Post> {
     opaque_id(id)?;
     let p = social::fetch_post(c, id)
         .await?

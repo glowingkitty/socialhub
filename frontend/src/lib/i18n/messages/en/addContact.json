@@ -354,5 +354,14 @@
   "birthdayDay": "Birthday day",
   "birthdayDayOption": "Day",
   "birthdayYear": "Birthday year (optional)",
-  "birthdayYearOption": "Year"
+  "birthdayYearOption": "Year",
+  "formPhoto": "Photo",
+  "formName": "Name",
+  "formWays": "Ways to reach",
+  "formMet": "Where you met",
+  "formHome": "Home cities",
+  "formBirthday": "Birthday",
+  "formNotes": "Notes",
+  "photoChange": "Change photo",
+  "photoAdd": "Add photo"
 }

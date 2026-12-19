@@ -1,0 +1,41 @@
+/* Check-ins at the top of People (docs/specs/check-ins.md). */
+.checkin-banner[data-component="CheckinBanner"] {
+  display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center;
+  margin: 12px 0 10px; padding: 14px 16px; border-radius: var(--radius, .875rem);
+  background: var(--accent-soft, var(--surface-soft)); color: var(--ink);
+}
+.checkin-banner-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--inverse); }
+.checkin-banner-text { min-width: 0; display: grid; gap: 2px; }
+.checkin-banner-title { font-weight: var(--weight-semibold, 600); line-height: 1.35; }
+.checkin-banner-place { font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checkin-banner-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+@media (min-width: 700px) {
+  .checkin-banner[data-component="CheckinBanner"] { grid-template-columns: auto 1fr auto; }
+  .checkin-banner-actions { grid-column: auto; }
+}
+
+.checkin-sheet-where { color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+.checkin-sheet-explain { margin-bottom: 14px; }
+.checkin-sheet-audience { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checkin-sheet-audience legend { font-weight: var(--weight-semibold, 600); margin-bottom: 8px; padding: 0; }
+.checkin-sheet-option, .checkin-sheet-notify {
+  display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: center; padding: 10px 12px;
+  border-radius: .75rem; border: 1px solid var(--line); background: var(--page); cursor: pointer; font-size: .95rem;
+}
+.checkin-sheet-notify { grid-template-columns: auto 1fr; margin-top: 4px; }
+.checkin-sheet-option[data-selected] { border-color: var(--accent); background: var(--accent-soft, var(--surface-soft)); }
+.checkin-sheet-option input, .checkin-sheet-notify input { width: 1.1rem; height: 1.1rem; margin: 0; }
+.checkin-sheet-option-icon { display: grid; place-items: center; color: var(--accent); }
+.checkin-sheet-option small, .checkin-sheet-notify small { display: block; color: var(--muted); font-size: .8rem; }
+.checkin-sheet-go { width: 100%; }
+
+.here-now[data-component="HereNow"] { margin: 12px 0 18px; display: grid; gap: 10px; }
+.here-now-title { display: flex; align-items: center; gap: 6px; font-size: var(--font-group-title, 1.05rem); }
+.here-now-own {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: .75rem; background: var(--surface-soft); font-size: .9rem;
+}
+.here-now-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.here-now-person { display: grid; gap: 4px; min-width: 0; }
+.here-now-caption { display: flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); }
+.here-now-empty, .here-now-hidden { font-size: .85rem; color: var(--muted); }

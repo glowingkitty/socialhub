@@ -1,6 +1,10 @@
 import MeetingDateInput from "./MeetingDateInput";
 import ContactImageCrop from "./ContactImageCrop";
-import { ImageFileInput, UploadIcon } from "./ImageUpload";
+import ImageUpload, { ImageFileInput, UploadIcon } from "./ImageUpload";
+import PrivateMessengers from "./PrivateMessengers";
+import SectionHeader from "./SectionHeader";
+import type { ProfileGlyph } from "./ProfileGlyphs";
+import { displayProfileBackground } from "#lib/profile-backgrounds";
 import BirthdayInput from "./BirthdayInput";
 import { useGuestAccount } from "#lib/backend/guest";
 import { REAL_BACKEND } from "#lib/backend";
@@ -16,7 +20,7 @@ import { platformInfo, type TypedPlatform } from "#lib/contact-links";
 import { addressCity, cityAt, cityPoint, knownCity } from "#lib/places";
 import { photoUrl } from "#lib/photo-store";
 import { demo, type ContactDraft } from "#lib/demo";
-import type { HomeAddress, MeetingPlace } from "#lib/types";
+import type { HomeAddress, MeetingPlace, SavedContact } from "#lib/types";
 
 export const formPlatforms: TypedPlatform[] = ["signal", "telegram", "instagram", "whatsapp"];
 
@@ -27,6 +31,8 @@ type DraftProps =
   | { initialDraft: ContactDraft; draft?: never; onChange?: never };
 type Props = DraftProps & {
   editing?: boolean;
+  /** The contact being edited (its profile background shows at the top). */
+  contactId?: string;
   /** Focus the name field on mount (after a scan). */
   focusName?: boolean;
   onAddPlatform: (platform: TypedPlatform) => void;
@@ -42,10 +48,20 @@ type Props = DraftProps & {
   autoLocate?: boolean;
 };
 
+/** One titled group of the Edit contact form (shared SectionHeader, icon required). */
+function Section({ id, glyph, title, children }: { id: string; glyph: ProfileGlyph; title: string; children: ReactNode }) {
+  return (
+    <section className="form-section" aria-labelledby={id} data-component="ContactForm">
+      <SectionHeader id={id} glyph={glyph}>{title}</SectionHeader>
+      {children}
+    </section>
+  );
+}
+
 /** Contact form: photo, linked platforms, name, where you met, home cities, home address, phone. */
 export default function ContactForm(props: Props) {
   const guest = useGuestAccount();
-  const { editing = false, focusName = false, onAddPlatform, onSave, onCancel, notice } = props;
+  const { editing = false, contactId, focusName = false, onAddPlatform, onSave, onCancel, notice } = props;
   useStore();
   const [ownDraft, setOwnDraft] = useState<ContactDraft | undefined>(props.initialDraft);
   const draft = props.draft ?? ownDraft!;
@@ -156,40 +172,89 @@ export default function ContactForm(props: Props) {
   }
 
   // The profile link and the SocialHub peer link are bookkeeping, not accounts to show.
+  const header = editing && contactId
+    ? displayProfileBackground(undefined, demo.contacts.find(({ id }) => id === contactId) ?? ({ id: contactId } as SavedContact))?.header : undefined;
+  const nameField = (
+            <label data-component="ContactForm">
+      <span className="sr-only">{t("addContact.name")}</span>
+      <input
+        ref={nameRef}
+        autoComplete="off"
+        autoCapitalize="words"
+        enterKeyHint="next"
+        placeholder={draft.accounts.find((account) => account.handle)?.label ? t("addContact.nameWithHandle", { handle: linkText(draft.accounts.find((account) => account.handle)!.label) }) : t("addContact.name")}
+        aria-invalid={!!error && !draft.name.trim()}
+        value={draft.name}
+        onChange={(event) => {
+          const name = event.currentTarget.value;
+          onChange((current) => ({ ...current, name }));
+          setError("");
+        }}
+        data-component="ContactForm"
+      />
+    </label>
+  );
+  const placeFields = (
+    <>
+            <PlacePicker
+        previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])}
+        value={draft.meetingPlace}
+        onChange={changePlace}
+        autoLocate={props.autoLocate}
+        gatherings={gatherings}
+        fallback={placeFallback}
+      />
+      {draft.meetingPlace ? <MeetingDateInput key={draft.meetingPlace.name} value={draft.meetingPlace.date}
+        onChange={(date) => onChange((current) => current.meetingPlace
+          ? { ...current, meetingPlace: { ...current.meetingPlace, date } } : current)} /> : null}
+    </>
+  );
   const otherAccounts = draft.accounts.filter((account) => !formPlatforms.includes(account.platform as TypedPlatform) &&
     account.kind !== "socialhub-profile" && account.kind !== "socialhub-peer");
 
   return (
-    <section aria-labelledby="contact-form-title" className="contact-form" data-component="ContactForm">
-      <div aria-hidden="true" className="top-circle" data-component="ContactForm"></div>
+    <section aria-labelledby="contact-form-title" className={["contact-form", editing ? "editing" : ""].filter(Boolean).join(" ")} data-component="ContactForm">
+      <div aria-hidden="true" className="top-circle" data-component="ContactForm">{header ? <img className="top-background" src={header} alt="" /> : null}</div>
       <h1 id="contact-form-title" className="sr-only" data-component="ContactForm">
         {editing ? t("addContact.editTitle") : t("addContact.enterTitle")}
       </h1>
       <form onSubmit={submit} noValidate data-component="ContactForm">
+        {editing ? (
         <div className="photo-picker" data-component="ContactForm">
-          {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
-          <label className="photo-circle" data-component="ContactForm">
-            <ImageFileInput label={t("addContact.photoInput")} disabled={!!photoFile || saving} onChoose={setPhotoFile} />
+          <div className="photo-circle" data-component="ContactForm">
             {shownPhoto ? (
               <img src={shownPhoto} alt={t("addContact.photoAlt")} className="selected-photo" data-component="ContactForm" />
             ) : (
-              <>
-                <span className="camera" data-component="ContactForm">
-                  <UploadIcon />
-                </span>
-                <span className="photo-text" data-component="ContactForm">
-                  {t("addContact.photoCapture").split("\n").map((line, i) => <Fragment key={i}>{i ? <br /> : null}{line}</Fragment>)}
-                </span>
-              </>
+              <span className="camera" data-component="ContactForm"><UploadIcon /></span>
             )}
-            {shownPhoto ? <span className="photo-upload-badge" aria-hidden="true"><UploadIcon /></span> : null}
-          </label>
-          {shownPhoto ? (
-            <button type="button" className="photo-remove" aria-label={t("addContact.removePhoto")} disabled={!!photoFile || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
-              ×
-            </button>
-          ) : null}
+          </div>
         </div>
+        ) : (
+        <div className="photo-picker" data-component="ContactForm">
+            {/* The only photo entry point: phones offer the camera or the library from this one picker. */}
+            <label className="photo-circle" data-component="ContactForm">
+              <ImageFileInput label={t("addContact.photoInput")} disabled={!!photoFile || saving} onChoose={setPhotoFile} />
+              {shownPhoto ? (
+                <img src={shownPhoto} alt={t("addContact.photoAlt")} className="selected-photo" data-component="ContactForm" />
+              ) : (
+                <>
+                  <span className="camera" data-component="ContactForm">
+                    <UploadIcon />
+                  </span>
+                  <span className="photo-text" data-component="ContactForm">
+                    {t("addContact.photoCapture").split("\n").map((line, i) => <Fragment key={i}>{i ? <br /> : null}{line}</Fragment>)}
+                  </span>
+                </>
+              )}
+              {shownPhoto ? <span className="photo-upload-badge" aria-hidden="true"><UploadIcon /></span> : null}
+            </label>
+            {shownPhoto ? (
+              <button type="button" className="photo-remove" aria-label={t("addContact.removePhoto")} disabled={!!photoFile || saving} data-component="ContactForm" onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
+                ×
+              </button>
+            ) : null}
+          </div>
+        )}
         <div className="scroll-fields" data-component="ContactForm">
           <div className="fields" data-component="ContactForm">
             {notice ? (
@@ -197,6 +262,49 @@ export default function ContactForm(props: Props) {
                 {notice}
               </div>
             ) : null}
+            {editing ? (
+              <>
+            <Section id="form-photo-title" glyph="posts" title={t("addContact.formPhoto")}>
+              <div className="photo-actions" data-component="ContactForm">
+                <ImageUpload label={t("addContact.photoInput")} className="chip-button" disabled={!!photoFile || saving} onChoose={setPhotoFile}>
+                  {shownPhoto ? t("addContact.photoChange") : t("addContact.photoAdd")}
+                </ImageUpload>
+                {shownPhoto ? (
+                  <button type="button" className="chip-button danger" disabled={!!photoFile || saving} data-component="ContactForm"
+                    onClick={() => onChange((current) => ({ ...current, photo: undefined, photoId: undefined }))}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+                    {t("addContact.removePhoto")}
+                  </button>
+                ) : null}
+              </div>
+            </Section>
+            <Section id="form-name-title" glyph="mutual" title={t("addContact.formName")}>
+              {nameField}
+            </Section>
+            <Section id="form-ways-title" glyph="invite" title={t("addContact.formWays")}>
+              <PrivateMessengers draftEdit={{ draft, onChange }} />
+            </Section>
+            <Section id="form-met-title" glyph="pin" title={t("addContact.formMet")}>
+              {placeFields}
+            </Section>
+            <Section id="form-home-title" glyph="home" title={t("addContact.formHome")}>
+              <HomeAddressInput
+                allowCity
+                value={draft.homeAddress ?? null}
+                onChange={changeAddress}
+                near={draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined}
+              />
+            </Section>
+            <Section id="form-birthday-title" glyph="cake" title={t("addContact.formBirthday")}>
+              <BirthdayInput value={draft.birthday} onChange={(birthday) => onChange((current) => ({ ...current, birthday }))} />
+            </Section>
+            <Section id="form-notes-title" glyph="notes" title={t("addContact.formNotes")}>
+              <textarea className="notes-field" rows={3} aria-labelledby="form-notes-title" placeholder={t("addContact.notes")} value={draft.notes ?? ""} data-component="ContactForm"
+                onChange={(event) => { const notes = event.currentTarget.value; onChange((current) => ({ ...current, notes })); }} />
+            </Section>
+              </>
+            ) : (
+              <>
             <div className="platforms" role="group" aria-label={t("addContact.linkedAccounts")} data-component="ContactForm">
               {formPlatforms.map((platform) => {
                 const linked = draft.accounts.filter((account) => account.platform === platform);
@@ -330,6 +438,8 @@ export default function ContactForm(props: Props) {
             {props.onScanSocialHub && !draft.accounts.some(({ kind }) => kind === "socialhub-peer") ? (
               <button type="button" className="button outline" onClick={props.onScanSocialHub}>{t("addContact.scanSocialHubQr")}</button>
             ) : null}
+              </>
+            )}
             <p className="form-note" data-component="ContactForm">
               {REAL_BACKEND && !guest ? t("addContact.formNoteAccount") : t("addContact.formNoteBrowser")}
             </p>

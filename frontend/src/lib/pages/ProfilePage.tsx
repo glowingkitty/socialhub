@@ -102,6 +102,8 @@ import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { openContactChat, messageTarget } from "#lib/invite";
+import { canInviteContact, inviteContact } from "#lib/contact-invite";
+import Glyph, { type ProfileGlyph } from "#lib/components/ProfileGlyphs";
 import type { HomeAddress, Post, SavedContact } from "#lib/types";
 import { goingPeople } from "#lib/event-people";
 interface Props {
@@ -139,6 +141,7 @@ type PlainKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : ne
 const TAB_LABELS: Record<string, PlainKey> = {
   Posts: "common.posts", "About me": "profile.tabAbout", [MUTUAL_TAB]: "profile.tabMutual", Events: "common.events", Projects: "profile.tabProjects",
 };
+const TAB_GLYPHS: Record<string, ProfileGlyph> = { Posts: "posts", Events: "events", Projects: "projects", [MUTUAL_TAB]: "mutual" };
 const tabLabel = (tab: string) => (TAB_LABELS[tab] ? t(TAB_LABELS[tab]) : tab);
 
 export default function ProfilePage({
@@ -546,9 +549,16 @@ export default function ProfilePage({
             <ProfileCards ref={active ? metHere : undefined} contact={contact} onEdit={onEdit} onDelete={onDelete} />
           ) : (
             <section className="sc-profilepage panel invite-state" aria-label={t("profile.a11yTabInvite", { tab: tabLabel(section) })}>
+              <span className="invite-state-icon" aria-hidden="true"><Glyph name={TAB_GLYPHS[section] ?? "posts"} size={30} /></span>
               <p className="sc-profilepage">
                 {t("profile.inviteToSee", { name: contactDisplayName(contact).split(" ")[0] })}
               </p>
+              {canInviteContact(contact) ? (
+                <button type="button" className="button primary invite-state-action" onClick={() => inviteContact(contact)}>
+                  <Glyph name="invite" size={20} />
+                  {t("people.inviteName", { name: contactDisplayName(contact).split(" ")[0] })}
+                </button>
+              ) : null}
             </section>
           )
         ) : section === "Posts" ? (
@@ -779,6 +789,7 @@ export default function ProfilePage({
           hideMeet={!!guestAccount && !linkedChat}
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
+          onInvite={contact && canInviteContact(contact) ? () => inviteContact(contact) : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
           onCall={otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
           onMeet={sendMeetingRequest}

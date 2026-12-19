@@ -1,4 +1,4 @@
-import type { SpaceItem } from "../types";
+import type { EventItem, SpaceItem } from "../types";
 import type { PushApi } from "../web-push";
 import type { PostQuota } from "../post-quota";
 /**
@@ -707,6 +707,23 @@ export interface CommunityBackend {
   settings(id: string, join_mode: CommunityView["join_mode"], questions: string[], history_policy: CommunityView["history_policy"]): Promise<void>;
 }
 
+/** Check-ins (docs/specs/check-ins.md): "I'm here" at events (server) and saved spaces (sealed peer
+ * cards only). Accounts only. */
+export interface CheckinsBackend {
+  own(): Promise<{ event: import("../checkins").EventCheckin | null; space: import("../checkins").SpaceCheckin | null }>;
+  /** The event to check in to: already the parent of a sub-event. */
+  checkInEvent(event: EventItem): Promise<import("../checkins").EventCheckin>;
+  checkOutEvent(eventId: string): Promise<void>;
+  /** Who else is here (only while checked in here): public profiles, `met` marks connections. */
+  here(eventId: string): Promise<{ people: import("../checkins").HerePerson[]; count: number }>;
+  checkInSpace(space: SpaceItem, audience: import("../checkins").CheckinAudience, notify: boolean): Promise<import("../checkins").SpaceCheckin>;
+  checkOutSpace(): Promise<void>;
+  settings(): Promise<import("../checkins").CheckinSettings>;
+  setSettings(change: Partial<import("../checkins").CheckinSettings>): Promise<import("../checkins").CheckinSettings>;
+  /** Switching accounts: only the active account can be checked in. */
+  endAll(): Promise<void>;
+}
+
 export interface Backend {
   /** Reads the original on this device. The result is a positive-only media declaration. */
   readAiProvenance?(file: Blob, signal?: AbortSignal): Promise<import("./media-provenance").AiProvenance | undefined>;
@@ -814,6 +831,7 @@ export interface Backend {
   removalRequest: (request: RemovalRequest) => Promise<RemovalReceipt>;
   /** Events (docs/specs/events-projects.md): the list lives in `demo.events`. */
   events?: EventsBackend;
+  checkins?: CheckinsBackend;
   /** Projects: a person's projects (profile tab) and one's own composer. */
   projects?: ProjectsBackend;
   spaces?: {

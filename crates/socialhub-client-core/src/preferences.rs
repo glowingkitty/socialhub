@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 13] = [
+const KEYS: [&str; 15] = [
     // Catch-up nudge choices (docs/specs/catch-up-nudges.md).
     CATCH_UP,
     // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
@@ -27,6 +27,9 @@ const KEYS: [&str; 13] = [
     crate::receipts::SETTING,
     crate::receipts::CHAT_SETTING,
     crate::last_seen::SETTING,
+    // Check-ins (docs/specs/check-ins.md): the running space check-in and the settings.
+    crate::checkins::SPACE_CHECKIN,
+    crate::checkins::SETTINGS,
 ];
 /// At most this many blocked people, each an app person id of bounded length.
 const MAX_BLOCKED: usize = 500;
@@ -102,6 +105,8 @@ fn valid(key: &str, value: &Value) -> bool {
         JOINED_LISTINGS => id_list(value, MAX_JOINED),
         crate::event_marks::MARKS => crate::event_marks::valid_marks(value),
         crate::event_marks::AUDIENCE => crate::event_marks::valid_audience(value),
+        crate::checkins::SPACE_CHECKIN => crate::checkins::valid_space_checkin(value),
+        crate::checkins::SETTINGS => crate::checkins::valid_settings(value),
         _ => value.is_boolean() || value.is_null(),
     }
 }

@@ -89,6 +89,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let erased_evidence = crate::reports::expire_evidence(&mut tx).await?;
     crate::gatherings::expire_notices(&mut tx).await?;
     crate::gatherings::expire_answers(&mut tx).await?;
+    crate::checkins::expire(&mut tx, state.now()).await?;
     let expired_rejected = crate::strikes::expire_rejected(state, &mut tx).await?;
     let expired_interest_checks = crate::interests::expire_checks(state, &mut tx).await?;
     // Old tombstones are pruned; cursors older than the pruned sequence must resync fully.

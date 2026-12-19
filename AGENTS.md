@@ -17,15 +17,13 @@
 
 ## Alpha branch and release workflow (Marco's rule, 11 Dec 2026)
 
-- Push only `main` during alpha. Use a local worktree, integrate tested work,
-  and remove its merged branch. Preserve any unmerged work before cleanup.
-- Proof screenshots and recordings never go in git. Store them outside the repo (local folder or object storage) and link them in Discord.
 - On the shared dev host, set `git config --local projectBranchPolicy.repoHooksPath .githooks`.
   On other hosts, set `git config --local core.hooksPath .githooks` to enable the same media check.
 
 - Use `main` as SocialHub's only integration branch during alpha. Each chat works in its own
   Git worktree. Use a detached checkout or a short-lived task branch for work in progress.
-  Do not use long-lived feature branches or create a development branch during alpha.
+  Do not use long-lived feature branches or create a development branch during alpha. Remove
+  a merged task branch; preserve unmerged work before cleanup.
 - When product changes are complete and pass the relevant E2B checks, merge them into
   `main`, push, deploy the merged revision to staging with `scripts/staging-deploy.sh`,
   then register it for the shared TestFlight batch with `scripts/testflight-batch.sh request`.
@@ -60,17 +58,19 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 - Go directly to the requested screen. Add an intermediate chooser only when Marco explicitly
   asks for one. The People plus opens Add contact. Contact import starts at Import instead
   inside Add contact.
+- Design rules (owner, 19 Dec 2026), web and native: group content into sections, each with a heading
+  that has an icon (shared `SectionHeader`, icon required); build screens from shared components
+  (SectionHeader, info row, messenger tile, bottom sheet, buttons), same on both; no one-off layouts.
+  `frontend/tests/unit/section-headers.spec.ts` checks the profile and form screens.
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 
 ## Private data at rest (owner rule, 19 Dec 2026)
 
-No private data in clear on any client (web, Apple, Watch, extensions, CLI). Store it in the
-core journal or the sealed stores (`frontend/src/lib/secure-store.ts`,
-`apple/SocialHub/Sources/Core/SecureStore.swift`): non-extractable WebCrypto or Keychain
-`ThisDeviceOnly` keys, no backups, iOS file protection. Only public data and preferences stay
-unencrypted. Migrate old plaintext, then delete it. List new storage in
-`docs/legal/data-inventory.md`; `scripts/check-private-storage.mjs` fails on unreviewed writes.
+No private data in clear on any client. Use the core journal or the sealed stores (web
+`lib/secure-store.ts`, Apple `Core/SecureStore.swift`); only public data and preferences stay
+clear. Migrate old plaintext, then delete it. New storage goes in `docs/legal/data-inventory.md`;
+`scripts/check-private-storage.mjs` checks it.
 
 ## Web and Apple parity: HARD RULE (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
 
@@ -176,7 +176,8 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
 - Apple changes: attach the web proof of the same flow and name the parity differences in the
   summary (Apple tests and screenshots are not run on the Mac; owner rule, 28 Nov 2026). Earlier
   Mac screens in `.local/apple-release/<build>/screens/` may be attached when they still match.
-- Proof goes only to the owner's private channel; never commit it (`test-results/`, `.local/`).
+- Proof goes only to the owner's private channel; never commit it (`test-results/`, `.local/`),
+  keep it out of the repo.
 
 ## Testing and CI
 

@@ -17,6 +17,81 @@ struct VoiceRecordingAttributes: ActivityAttributes {
     var title: String?
 }
 
+/// An event or saved space to check in at (docs/specs/check-ins.md): before the event ("Starts at
+/// 10:00"), on now ("did you arrive?") or checked in ("I left"). `title` is nil while app lock is on.
+struct CheckinAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var phase: Checkins.LivePhase
+        var startsAt: Date?
+        var endsAt: Date
+    }
+    enum Kind: String, Codable, Hashable { case event, space }
+    var id: String
+    var kind: Kind
+    var title: String?
+}
+
+struct CheckInIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = LocalizedStringResource("checkins.imHere", defaultValue: "I'm here") // i18n-ignore: catalog key
+    static let isDiscoverable: Bool = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: LocalizedStringResource("checkins.checkIn", defaultValue: "Check in")) // i18n-ignore: catalog key
+    var id: String
+    @Parameter(title: LocalizedStringResource("checkins.checkIn", defaultValue: "Check in")) // i18n-ignore: catalog key
+    var kind: String
+
+    init() {}
+    init(id: String, kind: CheckinAttributes.Kind) { self.id = id; self.kind = kind.rawValue }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !SOCIALHUB_WIDGET
+        await CheckinActivity.shared.checkIn(id: id, kind: CheckinAttributes.Kind(rawValue: kind) ?? .event)
+        #endif
+        return .result()
+    }
+}
+
+struct NotNowCheckinIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = LocalizedStringResource("checkins.notNow", defaultValue: "Not now") // i18n-ignore: catalog key
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: LocalizedStringResource("checkins.checkIn", defaultValue: "Check in")) // i18n-ignore: catalog key
+    var id: String
+
+    init() {}
+    init(id: String) { self.id = id }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !SOCIALHUB_WIDGET
+        CheckinActivity.shared.notNow(id)
+        #endif
+        return .result()
+    }
+}
+
+struct LeftCheckinIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = LocalizedStringResource("checkins.iLeft", defaultValue: "I left") // i18n-ignore: catalog key
+    static let isDiscoverable: Bool = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @Parameter(title: LocalizedStringResource("checkins.checkIn", defaultValue: "Check in")) // i18n-ignore: catalog key
+    var kind: String
+
+    init() {}
+    init(kind: CheckinAttributes.Kind) { self.kind = kind.rawValue }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !SOCIALHUB_WIDGET
+        await CheckinActivity.shared.left(CheckinAttributes.Kind(rawValue: kind) ?? .event)
+        #endif
+        return .result()
+    }
+}
+
 struct SendVoiceRecordingIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = LocalizedStringResource("common.send", defaultValue: "Send") // i18n-ignore: catalog key
     static let isDiscoverable: Bool = false

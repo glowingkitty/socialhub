@@ -193,6 +193,7 @@ extension AppModel {
                 case .chats: .chats
                 case .posts: .posts
                 case .events: .events
+                case .people: .people
                 }
                 if section != next { prepareSwitch(to: next); select(next) }
             }

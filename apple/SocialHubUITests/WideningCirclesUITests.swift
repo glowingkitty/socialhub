@@ -112,14 +112,13 @@ final class WideningCirclesUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["private-edit-toggle"].exists)
 
         // Add Signal by number: it gets the lock (only visible to you).
-        app.buttons["private-add"].tap()
+        app.buttons["private-add-signal"].tap()
         typeText(into: app.textFields["private-input"], "+49 151 5550101")
         app.buttons["private-save"].tap()
         waitFor(app.buttons["Open Signal +491515550101, only visible to you"])
 
         // A wrong email shows the parser's error and saves nothing.
-        app.buttons["private-add"].tap()
-        app.buttons["private-type-email"].tap()
+        app.buttons["private-add-email"].tap()
         typeText(into: app.textFields["private-input"], "not-an-email")
         app.buttons["private-save"].tap()
         waitFor(element(app, "private-error"))

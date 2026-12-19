@@ -188,19 +188,26 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   height: 14px;
 }
 
-/* The same tinted tile as the Met button: accent-soft ground, accent glyph, label below. */
+/* The same tinted tile as the Met button: accent-soft ground, accent glyph, label below.
+   One row that scrolls sideways: added ways first, then the ones not added yet (greyed, dotted). */
 .reach-tiles .messenger-circles[data-component="PrivateMessengers"] {
   list-style: none;
   margin: 0;
-  padding: 6px 6px 0;
+  padding: 14px 16px 10px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
   gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.reach-tiles .messenger-circles[data-component="PrivateMessengers"]::-webkit-scrollbar { display: none; }
 .reach-tiles .messenger-circles li[data-component="PrivateMessengers"] {
   position: relative;
   display: grid;
+  flex: 0 0 auto;
   width: auto;
 }
 .reach-tiles .messenger-tile[data-component="PrivateMessengers"] {
@@ -236,15 +243,30 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   font-weight: 700;
   line-height: 1.2;
 }
-.reach-tiles .add-tile[data-component="PrivateMessengers"] {
+/* Not added yet: greyed, dotted outline, a small plus. */
+.reach-tiles .suggest-tile[data-component="PrivateMessengers"] {
   background: transparent;
   box-shadow: none;
-  border: 1.5px dashed var(--accent);
+  border: 1.5px dotted var(--muted);
+  color: var(--muted);
 }
-.reach-tiles .add-tile .add-plus {
-  font-size: 1.5rem;
-  line-height: 24px;
-  height: 24px;
+.reach-tiles .suggest-tile[data-component="PrivateMessengers"] small { color: var(--muted); font-weight: 600; }
+.reach-tiles .suggest-tile[aria-expanded="true"][data-component="PrivateMessengers"] { border-color: var(--accent); color: var(--accent); }
+.reach-tiles .suggest-glyph[data-component="PrivateMessengers"] { position: relative; display: grid; place-items: center; opacity: 0.55; }
+.reach-tiles .suggest-plus[data-component="PrivateMessengers"] {
+  position: absolute;
+  inset-inline-end: -10px;
+  top: -7px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--page);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
 }
 /* Edit mode (long press): the buttons shake, can be dragged, removed with the badge. */
 @keyframes messenger-jiggle {
@@ -252,15 +274,17 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   50% { transform: rotate(1.8deg); }
   100% { transform: rotate(-1.8deg); }
 }
-.reach-tiles[data-editing] .messenger-tile:not(.add-tile) {
+.reach-tiles[data-editing] .messenger-tile:not(.suggest-tile) {
   animation: messenger-jiggle 0.28s ease-in-out infinite;
   touch-action: none;
   cursor: grab;
 }
 .reach-tiles[data-editing] li:nth-child(2n) .messenger-tile { animation-delay: -0.12s; }
 .reach-tiles[data-editing] li[data-dragging] .messenger-tile { animation: none; cursor: grabbing; box-shadow: 0 10px 24px color-mix(in srgb, var(--ink) 25%, transparent); }
+/* In the Edit contact form the tiles are always editable, without the shaking. */
+.reach-tiles[data-form] .messenger-tile:not(.suggest-tile) { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .reach-tiles[data-editing] .messenger-tile:not(.add-tile) { animation: none; outline: 2px dashed var(--accent); outline-offset: 2px; }
+  .reach-tiles[data-editing]:not([data-form]) .messenger-tile:not(.suggest-tile) { animation: none; outline: 2px dashed var(--accent); outline-offset: 2px; }
 }
 .reach-tiles .remove-badge[data-component="PrivateMessengers"] {
   position: absolute;
@@ -290,6 +314,7 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   margin: 0;
   color: var(--muted);
   font-size: 0.8125rem;
+  text-align: center;
 }
 .reach-tiles .done-button[data-component="PrivateMessengers"] {
   min-height: 44px;
@@ -299,3 +324,7 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   color: var(--inverse);
   font-weight: 700;
 }
+/* The inline editor under the row: left-aligned text. */
+.reach-tiles .private-form[data-component="PrivateMessengers"] { text-align: start; }
+.reach-tiles .private-form input { text-align: start; }
+.reach-tiles .private-form label[data-component="PrivateMessengers"] > span { display: block; text-align: start; }

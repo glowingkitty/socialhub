@@ -378,6 +378,9 @@ export const PRIVATE_PREF_KEYS = [
   "socialhub-summaries-cancelled",
   // Which conference sessions this person starred and was told about (lib/conference-notices.ts).
   "socialhub.conference-notices",
+  // Check-ins (lib/checkin-state.ts, lib/demo-checkins.ts): spaces dismissed today, own demo check-ins.
+  "socialhub-checkin-dismissed",
+  "socialhub-demo-checkins",
   // The public demo build (fixtures, but people type their own contacts, notes and places into it).
   "socialhub-ui-demo-v1",
   "socialhub.demoOwnProfile",

@@ -574,6 +574,9 @@ impl<T: Transport + Clone> Session<T> {
                 synced["meeting_places"] = self.client.peer_meeting_places();
                 synced["birthdays"] = self.client.peer_birthdays();
                 synced["event_marks"] = self.client.peer_event_marks();
+                // Running space check-ins `{peer_id: {"s","u"}}`; the app shows only the ones at
+                // spaces it saved (docs/specs/check-ins.md).
+                synced["space_checkins"] = self.client.peer_space_checkins();
                 synced["private_image_versions"] = self.client.peer_private_image_versions();
                 synced
             }
@@ -2069,6 +2072,44 @@ impl<T: Transport + Clone> Session<T> {
                 let mark = args["mark"].as_str().map(str::to_owned);
                 self.authed(|c| c.set_event_mark(&id, mark.as_deref()))?
             }
+            // Check-ins (docs/specs/check-ins.md). `{id, starts_at?, ends_at?}`: "I'm here" at an
+            // event (the window only for events the server can't read the time of).
+            "event_checkin" => {
+                let id = arg(args, "id")?.to_owned();
+                let window = match (args["starts_at"].as_str(), args["ends_at"].as_str()) {
+                    (Some(a), Some(b)) => Some((a.to_owned(), b.to_owned())),
+                    _ => None,
+                };
+                self.authed(|c| {
+                    c.event_checkin(&id, window.as_ref().map(|(a, b)| (a.as_str(), b.as_str())))
+                })?
+            }
+            "event_checkout" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.event_checkout(&id))?
+            }
+            "event_checkin_own" => self.authed(|c| c.own_event_checkin())?,
+            "event_checkins" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.event_checkins(&id))?
+            }
+            // `{space, title, audience, notify}`: "I'm here" at a saved space (peer cards only).
+            "space_checkin" => {
+                let space = arg(args, "space")?.to_owned();
+                let title = args["title"].as_str().unwrap_or("").to_owned();
+                let audience = arg(args, "audience")?.to_owned();
+                let notify = args["notify"] == true;
+                self.authed(|c| c.space_checkin(&space, &title, &audience, notify))?
+            }
+            "space_checkout" => self.authed(|c| c.space_checkout())?,
+            "space_checkin_own" => self.authed(|c| c.own_space_checkin())?,
+            "checkin_settings" => self.authed(|c| c.checkin_settings())?,
+            "checkin_settings_set" => {
+                let change = args["change"].clone();
+                self.authed(|c| c.set_checkin_settings(&change))?
+            }
+            // Switching to another account: only the active one can be checked in.
+            "checkins_end_all" => self.authed(|c| c.end_all_checkins())?,
             "event_audience" => {
                 let audience = arg(args, "audience")?.to_owned();
                 self.authed(|c| c.set_event_audience(&audience))?

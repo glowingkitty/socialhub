@@ -102,7 +102,7 @@ real data into the demo too).
 | Voice message drafts (audio, chat id and name) | `socialhub-voice-drafts-v2` (`lib/voice-session.ts`) | **sealed** (was clear `socialhub-voice-drafts` until 19 Dec 2026, migrated) | — | sending/deleting, sign-out, deletion |
 | Unsent post (text, audience, place, media, audio, transcript, poll); demo/guest drafts | `socialhub-post-draft-v2`, `socialhub-post-drafts-v2` (`lib/post-draft-store.ts`) | **sealed** (was clear, migrated) | — | posting, discarding, sign-out, deletion |
 | Text, links and files shared into the installed web app | `socialhub-share-v2` (written by `static/reminder-sw.js`) | **sealed** (was clear Cache Storage `socialhub-share`, deleted) | — | when the app opens it; after 24 h; deletion |
-| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
+| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced; check-in spaces dismissed today, own demo check-ins | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
 | Demo state (profile, people, posts, events, spaces, chats, contacts with phone, email, notes, home address and coordinates), demo own profile, birthday, scheduled messages, moderation | same sealed record | **sealed** (was localStorage `socialhub-ui-demo-v1`, `socialhub.demo*`, migrated) | — | demo reset, sign-out, deletion |
 | Demo contact photos; own demo posts with media | `socialhub-ui-demo-photos-v2`, `socialhub-ui-demo-posts-v2` | **sealed** (was clear, migrated) | — | demo reset, deletion |
 | Reminder snapshot for the service worker (chat names, reminder → chat); shown-reminder ids | `socialhub-reminders` | snapshot sealed; ids in clear (opaque) | — | sign-out, deletion |
@@ -151,6 +151,11 @@ Privacy manifests (`PrivacyInfo.xcprivacy`): app (UserDefaults CA92.1, FileTimes
 DiskSpace E174.1/85F4.1, SystemBootTime 35F9.1), notification extension, share extension, widgets
 and Watch (F6).
 
+- **Check-in geofences** (iPhone, docs/specs/check-ins.md): with "Suggest check-ins near saved spaces"
+  on and location access "Always", iOS Core Location watches up to 20 saved spaces (150 m) on the
+  device. The position and the regions never leave the device; nothing is sent until the person taps
+  "I'm here". "Not now" choices for the day, saved spaces and Live Activity marks are in the sealed private settings.
+
 ### CLI and TUI
 
 | Data | Where | At rest | Removed by |
@@ -158,6 +163,7 @@ and Watch (F6).
 | Device journal | `$SOCIALHUB_SESSION` (default `.local/client/default.json`), 0600 | sealed by the core (header with the password-wrapped master key in clear, as on web/Apple) | `socialhub logout` / TUI Logout (zeroed, then deleted) |
 | Media chunk cache | `<session>.media-cache/`, 0600 | ciphertext | size cap (512 MiB); `socialhub logout` / TUI Logout |
 | Exports the person asks for (`--export`, `download-file`, `event-ics`) | the path they give, 0600 | clear (user-directed output) | the person |
+
 
 ## 2. On the server (PostgreSQL)
 
@@ -242,6 +248,8 @@ Basis: Contract.
 | `event_rsvps` (real events, `posts.kind='event'`) | event, account, answer (going, interested, not going), **sign-up approval** (none, pending, accepted, declined), **sign-up answers sealed on the attendee's device to the host's receiving key** (`answers`: envelope + HPKE packet), their deletion time | answer and approval: plaintext metadata (also for private events); answers: **E2EE, readable only by the host's devices** | until the person leaves, the event is deleted or the account is deleted; **answers 30 days after the event ends** (public: from the event's end; private: the time the attendee's device computed from the end it can read), deleted by maintenance. A declined sign-up stays as "not going" without answers until the event or account is deleted |
 | `event_settings` (docs/specs/events-projects.md "Address and sign-ups") | per event: whether sign-ups need approval and whether answers are required; for a **public** event whose address only people who sign up see: the **exact place** (address, label, coordinates, a random salt) and the **area circle** (a centre offset at random within 500 m of the place, the radius) | public: plaintext (the exact place goes only to the host and accepted attendees; everyone else gets the circle); private: the two flags only (the place stays inside the E2EE payload) | with the event (deleted or account deleted) |
 | `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**, curated interest ids; saves | plaintext | while the account exists |
+| `event_checkins` (0130, docs/specs/check-ins.md) | account, event id (an account event, a community listing or an event bundled in the apps such as `40c3`), check-in time, the event's end | plaintext metadata, written only after the person taps "I'm here"; shown only to accounts checked in to the same event, and then only for listed (public) profiles with their public directory fields; **never a location** | until the event ends (maintenance deletes it), "I left", a check-in elsewhere, switching to another account, or account deletion |
+| space check-ins (docs/specs/check-ins.md) | **not stored on the server.** The running check-in (space id, until, audience) is in the E2EE `preferences` record and in the sealed peer cards of the chosen audience; the opt-in notification is a preview sealed on the sender's device to each audience device and passed on as an Apple background push, never stored | E2EE | 3 hours at most |
 | **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures and backgrounds. No AI label: the `ai`/`ai_generated` columns stay false/empty (migration 0132 cleared earlier ones; no profile picture goes to an outside service, owner 19 Dec 2026) | public: plaintext; private: E2EE | until replaced/deleted |
 | `image_checks` | account, kind, SHA-256 of each checked variant, result (public: passed the size and known-CSAM checks; private: the device's check, attested or unverified) | metadata + verdict | 1 day unless a profile image uses it |
 | `quota_usage` | account, quota (public posts, public media units, Met/close posts, private media items, video minutes, upload bytes), month or day, count | counts only | the worker drops rows older than two months; with the account |

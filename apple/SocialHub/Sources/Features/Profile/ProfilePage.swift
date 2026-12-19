@@ -711,7 +711,7 @@ struct ProfilePage: View {
             }, remove: {
                 menuOpen = false
                 sheet = .remove
-            })
+            }, catchUp: (key: person.id, name: ProfileInfo.firstName(person.name)))
             .alignmentGuide(.leading) { menu in -(min(trigger.maxX, size.width - 8) - menu.width) }
             .alignmentGuide(.top) { _ in -(trigger.maxY + 6) }
             .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))

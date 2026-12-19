@@ -48,6 +48,8 @@ interface DemoData {
   joinedListings?: string[];
   /** What people you met are going to or interested in (their sealed cards); the demo has fixtures. */
   peerEventMarks?: Record<string, { i: string; s: "g" | "i" }[]>;
+  /** Running space check-ins received in sealed peer cards (docs/specs/check-ins.md). */
+  peerSpaceCheckins?: Record<string, import("./checkins").PeerSpaceCheckin>;
   /** Who sees which events you are going to or interested in (default: people you met). */
   eventAudience?: "nobody" | "close" | "met";
   selectedSpace: string;

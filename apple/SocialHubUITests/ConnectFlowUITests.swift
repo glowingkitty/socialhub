@@ -268,8 +268,7 @@ final class ConnectFlowUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["We met here"])
 
         // The plus adds a private WhatsApp: it gets the lock.
-        app.buttons["private-add"].tap()
-        app.buttons["private-type-whatsapp"].tap()
+        app.buttons["private-add-whatsapp"].tap()
         typeText(into: app.textFields["private-input"], "+49 151 5550102")
         app.buttons["private-save"].tap()
         let whatsapp = app.buttons["messenger-whatsapp"]

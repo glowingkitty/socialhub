@@ -18,7 +18,7 @@ export function preferredMessenger(contact: Pick<SavedContact, "accounts" | "mes
 }
 
 export interface MessageTarget {
-  kind: "signal" | "whatsapp" | "telegram" | "instagram" | "link" | "sms";
+  kind: "signal" | "whatsapp" | "telegram" | "instagram" | "link" | "sms" | "email";
   href: string;
   label: string;
 }
@@ -28,7 +28,7 @@ export interface MessageTarget {
  * owner's order (profile icons; default Signal → WhatsApp → Telegram → Instagram, then any
  * other saved link, then the phone number by SMS). Null when nothing usable is saved.
  */
-export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts" | "messengerOrder">): MessageTarget | null {
+export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts" | "messengerOrder"> & { email?: string }): MessageTarget | null {
   const names = { signal: "Signal", whatsapp: "WhatsApp", telegram: "Telegram", instagram: "Instagram" } as const;
   const phone = contact.phone?.replace(/[^\d+]/g, "") ?? "";
   for (const key of reachOrder(contact)) {
@@ -51,9 +51,23 @@ export function messageTarget(contact: Pick<SavedContact, "phone" | "accounts" |
       if (other?.href) return { kind: "link", href: other.href, label: other.label || "Link" }; // i18n-ignore: canonical text, shown through linkText()
     } else if (key === "phone" && digits(phone)) {
       return { kind: "sms", href: `sms:${phone}`, label: "SMS" };
+    } else if (key === "email" && contact.email?.trim()) {
+      return { kind: "email", href: `mailto:${contact.email.trim()}`, label: "Email" }; // i18n-ignore: canonical text
     }
   }
   return null;
+}
+
+/**
+ * The chat link with the invite text filled in where the messenger's link supports it (WhatsApp,
+ * SMS, email); everything else gets the plain chat link and the text has to be pasted.
+ */
+export function inviteHref(target: MessageTarget, text: string): { href: string; prefilled: boolean } {
+  const body = encodeURIComponent(text);
+  if (target.kind === "whatsapp") return { href: `${target.href}${target.href.includes("?") ? "&" : "?"}text=${body}`, prefilled: true };
+  if (target.kind === "sms") return { href: `${target.href}${target.href.includes("?") ? "&" : "?"}body=${body}`, prefilled: true };
+  if (target.kind === "email") return { href: `${target.href}?body=${body}`, prefilled: true };
+  return { href: target.href, prefilled: false };
 }
 
 /** Copy starts in the tap handler, including when generating the link takes a network round trip. */

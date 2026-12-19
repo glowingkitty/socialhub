@@ -343,6 +343,9 @@ public final class LiveSession {
     public internal(set) var peerEventMarks: [String: [EventMarks.Mark]] = [:]
     /// Imported sessions the app loaded (not in `events`): marked like community listings, never signed up for.
     public var knownListingIds: Set<String> = []
+    /// Running space check-ins received in sealed peer cards, by person id (LiveCheckins.swift);
+    /// the app shows only the ones at spaces it saved (`Checkins.visible`).
+    public internal(set) var peerSpaceCheckins: [String: Checkins.PeerSpaceCheckin] = [:]
     /// Projects per person id ("me" for one's own), loaded with the profile Projects tab.
     public internal(set) var projects: [String: [Project]] = [:]
     /// Composer attachments uploading in the background while the post is written (LivePosts.swift).
@@ -978,6 +981,7 @@ public final class LiveSession {
             }
             if next != peerEventMarks { peerEventMarks = next; onChange?() }
         }
+        applySpaceCheckins(result["space_checkins"].object)
         if let places = result["meeting_places"].object {
             var changed = false
             for index in people.indices {

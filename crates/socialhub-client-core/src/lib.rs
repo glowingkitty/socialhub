@@ -20,6 +20,7 @@ pub mod chat_history;
 mod chat_journal;
 pub mod chat_messages;
 pub mod chat_place;
+pub mod checkins;
 pub mod community;
 pub mod contact_discovery;
 pub mod contact_form;

@@ -83,7 +83,7 @@ final class ContactProfileUITests: SocialHubUITestCase {
         XCTAssertLessThan(about.frame.minX, posts.frame.minX)
         XCTAssertTrue(about.isSelected)
         // Messenger circles (the plus adds one) and simple rows instead of the old cards.
-        waitFor(app.buttons["private-add"])
+        waitFor(app.descendants(matching: .any)["reach-row"])
         waitFor(app.staticTexts["Home cities"])
         waitFor(app.staticTexts["We met here"])
 

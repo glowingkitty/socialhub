@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { openContactChat, copyContactInvite, DEMO_INVITE_LINK } from "#lib/invite";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { canInviteContact } from "#lib/contact-invite";
 import { friendlyError } from "#lib/backend/errors";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { demo, draftFromContact, emptyDraft, notify, type ContactDraft } from "#lib/demo";
@@ -8,8 +8,6 @@ import {
   linkedProfileId, MESSENGER_FIELDS, messengerCaption, messengerEntries, orderEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger, withReachOrder,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
-import { CatchUpNever } from "./CatchUpSettings";
-import { contactKey } from "#lib/catch-up";
 import PlatformIcon, { linkText, type IconPlatform } from "./PlatformIcon";
 import { t, type PlainMessageKey } from "#lib/i18n";
 import type { Person, SavedContact } from "#lib/types";
@@ -22,6 +20,8 @@ interface Props {
   contact?: SavedContact;
   /** What the person shared themselves (shown without a lock). */
   shared?: MessengerEntry[];
+  /** The Edit contact form: the same tiles, always editable, working on the form's draft instead of saving. */
+  draftEdit?: { draft: ContactDraft; onChange: (update: (draft: ContactDraft) => ContactDraft) => void };
 }
 
 const icon = ({ field, profilePlatform }: MessengerEntry): IconPlatform =>
@@ -68,9 +68,10 @@ const openLabel = (entry: MessengerEntry) =>
   entry.field === "phone" ? t("addContact.a11yCall", { value: entry.value }) : entry.field === "email" ? t("addContact.a11yEmail", { value: entry.value })
   : entry.field === "other" && !entry.profilePlatform ? t("addContact.a11yOpen", { value: entry.value }) : t("addContact.a11yOpenOn", { platform: messengerCaptionText(entry), value: entry.value });
 
-export default function PrivateMessengers({ person, contact, shared = [] }: Props) {
+export default function PrivateMessengers({ person, contact, shared = [], draftEdit }: Props) {
   useStore();
-  const record = contact ?? (person ? privateRecordFor(person.id, demo.contacts) : undefined);
+  const draftRecord = draftEdit ? ({ id: "draft", name: draftEdit.draft.name, email: draftEdit.draft.email ?? "", phone: draftEdit.draft.phone, notes: "", accounts: draftEdit.draft.accounts, messengerOrder: draftEdit.draft.messengerOrder } as SavedContact) : undefined;
+  const record = draftRecord ?? contact ?? (person ? privateRecordFor(person.id, demo.contacts) : undefined);
   const name = (contact?.name || person?.name || "").split(" ")[0];
   const own = messengerEntries(record);
   const known = new Set(own.map((entry) => `${entry.field}:${entry.value}`));
@@ -78,33 +79,10 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   const entries = orderEntries([...shared.filter((entry) => !known.has(`${entry.field}:${entry.value}`)), ...own], record?.messengerOrder);
   const imported = !!record && (record.imported ?? (!!record.importSource || !!record.notMet));
   const invites = backend().invites;
-  const canInvite = !!contact && imported && !linkedProfileId(contact)
-    && !contact.accounts?.some((account) => account.kind === "socialhub-peer")
-    && (!REAL_BACKEND || !!invites?.available());
-  const phone = record?.phone?.trim().replace(/[ ().-]/g, "").replace(/^00/, "+") ?? "";
-  const international = /^\+[1-9]\d{6,14}$/.test(phone);
-  const extraChats = [
-    { field: "whatsapp", href: international ? `https://wa.me/${phone.slice(1)}` : "" },
-    { field: "signal", href: international ? `https://signal.me/#p/${phone}` : "" },
-    { field: "sms", href: /^\+?\d{5,15}$/.test(phone) ? `sms:${phone}` : "" },
-  ] as const;
+  const canInvite = !!contact && canInviteContact(contact);
+  const phone = record?.phone?.trim() ?? "";
   const inviteBusy = useRef(false);
   const [options, setOptions] = useState(false);
-
-  function openChat(event: MouseEvent<HTMLAnchorElement>, href: string) {
-    if (!canInvite || !contact || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (inviteBusy.current) return;
-    inviteBusy.current = true;
-    const message = (invites?.contactLink?.(contact.id) ?? Promise.resolve(DEMO_INVITE_LINK))
-      .then((link) => `${t("invites.messageNoName")} ${link}`);
-    const copy = copyContactInvite(message);
-    void Promise.allSettled([copy, message]).then(([copied, prepared]) => {
-      notify(prepared.status === "rejected" ? t("invites.linkFailed")
-        : copied.status === "fulfilled" ? t("invites.copied") : t("invites.copyFailed"));
-      openContactChat(href);
-    }).finally(() => { inviteBusy.current = false; });
-  }
 
   async function revokeInvite() {
     if (!contact || !invites?.revokeContact || inviteBusy.current) return;
@@ -120,7 +98,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     }
   }
   const [form, setForm] = useState<{ field: MessengerField; value: string; replacing?: string } | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(!!draftEdit);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLElement>(null);
@@ -131,7 +109,7 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
 
   // Tap outside the buttons finishes editing.
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || draftEdit) return;
     const outside = (event: globalThis.PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) { setEditing(false); setForm(null); }
     };
@@ -141,10 +119,12 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
   useEffect(() => () => window.clearTimeout(press.current?.timer), []);
 
   function baseDraft(): ContactDraft {
+    if (draftEdit) return draftEdit.draft;
     if (record) return draftFromContact(record);
     return { ...emptyDraft(), name: person!.name, accounts: [profileLinkAccount(person!.id)] };
   }
   async function store(draft: ContactDraft) {
+    if (draftEdit) { draftEdit.onChange(() => draft); return true; }
     setBusy(true);
     try {
       const empty = !messengerEntries({ accounts: draft.accounts, phone: draft.phone, email: draft.email ?? "" }).length;
@@ -159,8 +139,8 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
       setBusy(false);
     }
   }
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submit(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (!form || busy) return;
     const next = withMessenger(baseDraft(), form.field, form.value, form.replacing);
     if ("error" in next) {
@@ -170,13 +150,13 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     if (await store(next)) {
       setForm(null);
       setError("");
-      notify(form.field === "phone" ? t("addContact.savedPrivatePhone") : form.field === "email" ? t("addContact.savedPrivateEmail")
+      if (!draftEdit) notify(form.field === "phone" ? t("addContact.savedPrivatePhone") : form.field === "email" ? t("addContact.savedPrivateEmail")
         : form.field === "other" ? t("addContact.savedPrivateOther") : t("addContact.savedPrivateAccount", { platform: fieldLabel(form.field) }));
     }
   }
   async function remove(entry: MessengerEntry) {
     if (busy) return;
-    if (await store(withoutMessenger(baseDraft(), entry.id))) notify(t("addContact.fieldRemoved", { field: fieldLabel(entry.field) }));
+    if (await store(withoutMessenger(baseDraft(), entry.id)) && !draftEdit) notify(t("addContact.fieldRemoved", { field: fieldLabel(entry.field) }));
   }
 
   function reorder(from: number, to: number) {
@@ -254,13 +234,24 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     }
   }
 
+  const Editor = (draftEdit ? "div" : "form") as "form"; // a form inside the contact form would nest forms
   const caption = (entry: MessengerEntry) => <small data-component="PrivateMessengers">{messengerCaptionText(entry)}</small>;
+  const present = (field: MessengerField) => entries.some((entry) => field === "other" ? entry.field === "other" && !entry.profilePlatform : (entry.profilePlatform ?? entry.field) === field);
+  const missing = MESSENGER_FIELDS.map(({ id }) => id).filter((id) => !present(id));
+  const suggest = (field: MessengerField) => {
+    setError("");
+    setForm(form && !form.replacing && form.field === field ? null : { field, value: (field === "whatsapp" || field === "signal" || field === "telegram") && phone ? phone : "" });
+  };
+  const rowRef = useRef<HTMLUListElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  // Focus the inline editor without moving the page (the row stays where it is, below the tabs).
+  useEffect(() => { if (form) fieldRef.current?.focus({ preventScroll: true }); }, [form?.field, form?.replacing]);
   return (
-    <section ref={root} className="about-messengers reach-tiles" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-editing={editing || undefined} data-component="PrivateMessengers">
-      <ul className="messenger-circles" data-component="PrivateMessengers">
+    <section ref={root} className="about-messengers reach-tiles" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-editing={editing || undefined} data-form={draftEdit ? "" : undefined} data-component="PrivateMessengers">
+      <ul ref={rowRef} className="messenger-circles" data-component="PrivateMessengers">
         {entries.map((entry, index) => {
           const mine = !entry.shared;
-          const href = entry.href ?? (imported ? extraChats.find((target) => target.field === entry.field)?.href : undefined);
+          const href = entry.href ?? undefined;
           const tile = (
             <>
               <PlatformIcon platform={icon(entry)} tone="accent" size={24} />
@@ -281,7 +272,6 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                 <span {...common} role="group" tabIndex={0} aria-label={dragLabel}>{tile}</span>
               ) : href ? (
                 <a {...common} href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" draggable={false}
-                  onClick={(entry.field === "whatsapp" || entry.field === "signal") ? (event) => openChat(event, href) : undefined}
                   aria-label={openLabel(entry)} title={entry.value}>
                   {tile}
                 </a>
@@ -302,30 +292,23 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
             </li>
           );
         })}
-        {imported && !editing ? extraChats.filter(({ field, href }) =>
-          href && !entries.some((entry) => entry.field === field)
-        ).map(({ field, href }) => (
-          <li key={field} data-field={field} data-private data-component="PrivateMessengers">
-            <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="messenger-tile" data-component="PrivateMessengers"
-              aria-label={field === "sms" ? t("invites.sms") : fieldLabel(field)}
-              onClick={(event) => openChat(event, href)}>
-              <PlatformIcon platform={field === "sms" ? "phone" : field} tone="accent" size={24} />
-              <small data-component="PrivateMessengers">{field === "sms" ? t("invites.sms") : fieldLabel(field)}</small>
-            </a>
+        {missing.map((field) => (
+          <li key={`add-${field}`} data-suggest={field} data-component="PrivateMessengers">
+            <button type="button" className="messenger-tile suggest-tile" aria-label={t("people.reachAddLabel", { platform: fieldLabel(field) })}
+              aria-expanded={!!form && !form.replacing && form.field === field} onClick={() => suggest(field)} data-component="PrivateMessengers">
+              <span className="suggest-glyph" data-component="PrivateMessengers">
+                <PlatformIcon platform={field === "other" ? "link" : field} tone="accent" size={24} />
+                <span className="suggest-plus" aria-hidden="true" data-component="PrivateMessengers">+</span>
+              </span>
+              <small data-component="PrivateMessengers">{fieldLabel(field)}</small>
+            </button>
           </li>
-        )) : null}
-        <li data-component="PrivateMessengers">
-          <button type="button" className="messenger-tile add-tile" aria-label={name ? t("addContact.a11yAddWay", { name }) : t("addContact.a11yAddWayThem")} aria-expanded={!!form && !form.replacing}
-            onClick={() => { setError(""); setForm(form && !form.replacing ? null : { field: "signal", value: "" }); }} data-component="PrivateMessengers">
-            <span className="add-plus" aria-hidden="true">+</span>
-            <small data-component="PrivateMessengers">{t("common.add")}</small>
-          </button>
-        </li>
+        ))}
       </ul>
       {editing ? (
         <div className="reorder-hint" data-component="PrivateMessengers">
           <p data-component="PrivateMessengers">{t("people.reachReorderHint")}</p>
-          <button type="button" className="done-button" onClick={() => { setEditing(false); setForm(null); }} data-component="PrivateMessengers">{t("common.done")}</button>
+          {draftEdit ? null : <button type="button" className="done-button" onClick={() => { setEditing(false); setForm(null); }} data-component="PrivateMessengers">{t("common.done")}</button>}
         </div>
       ) : null}
       {canInvite && invites?.revokeContact ? (
@@ -336,29 +319,22 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
         </div>
       ) : null}
       {form ? (
-        <form className="private-form" onSubmit={(event) => void submit(event)} data-component="PrivateMessengers">
-          <label data-component="PrivateMessengers">
-            <span>{t("addContact.fieldType")}</span>
-            <select value={form.field} disabled={!!form.replacing}
-              onChange={(event) => { setError(""); setForm({ ...form, field: event.target.value as MessengerField }); }}>
-              {MESSENGER_FIELDS.map(({ id }) => <option key={id} value={id}>{fieldLabel(id)}</option>)}
-            </select>
-          </label>
+        <Editor className="private-form" onSubmit={(event: FormEvent<HTMLFormElement>) => void submit(event)} data-component="PrivateMessengers">
           <label data-component="PrivateMessengers">
             <span>{fieldLabel(form.field)}</span>
-            <input value={form.value} autoFocus autoComplete="off" inputMode={form.field === "phone" || form.field === "whatsapp" ? "tel" : form.field === "email" ? "email" : "text"}
+            <input ref={fieldRef} value={form.value} autoComplete="off" inputMode={form.field === "phone" || form.field === "whatsapp" ? "tel" : form.field === "email" ? "email" : form.field === "other" ? "url" : "text"} type={form.field === "email" ? "email" : "text"}
               placeholder={messengerPlaceholder(form.field)}
               aria-invalid={!!error || undefined} aria-describedby={error ? "private-messenger-error" : undefined}
-              onChange={(event) => { setError(""); setForm({ ...form, value: event.target.value }); }} />
+              onChange={(event) => { setError(""); setForm({ ...form, value: event.target.value }); }}
+              onKeyDown={draftEdit ? (event) => { if (event.key === "Enter") { event.preventDefault(); void submit(); } } : undefined} />
           </label>
           {error ? <p id="private-messenger-error" role="alert" className="private-error" data-component="PrivateMessengers">{error}</p> : null}
           <div className="private-form-actions" data-component="PrivateMessengers">
             <button type="button" className="button" onClick={() => { setForm(null); setError(""); }}>{t("common.cancel")}</button>
-            <button type="submit" className="button primary" disabled={busy}>{t("common.save")}</button>
+            <button type={draftEdit ? "button" : "submit"} className="button primary" disabled={busy} onClick={draftEdit ? () => void submit() : undefined}>{t("common.save")}</button>
           </div>
-        </form>
+        </Editor>
       ) : null}
-      {contact || person ? <CatchUpNever id={contact ? contactKey(contact.id) : person!.id} /> : null}
     </section>
   );
 }

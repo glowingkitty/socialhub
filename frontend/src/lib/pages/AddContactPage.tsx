@@ -911,6 +911,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
             draft={draft}
             onChange={(update) => setDraft((current) => (current ? update(current) : current))}
             editing={!!editing}
+            contactId={editing?.id}
             onScanSocialHub={connections ? formToScan : undefined}
             focusName={focusName}
             onAddPlatform={addPlatform}

@@ -32,17 +32,33 @@ extension AppModel {
         }
     }
 
+    /// Message only opens the chat: nothing is copied, no invite text is added.
     func openContactMessenger(_ href: String, contact: SavedContact?) async {
-        if let contact, ContactInvite.canCopyInvite(for: contact), !guest.isLive || invitesAvailable {
-            do {
-                let link = try await guest.live?.contactInviteLink(contact.id) ?? ContactInvite.demoLink
-                let copied = Pasteboard.copy(ContactInvite.copiedMessage(link: link))
-                notify(copied ? L10n.Invites.copied : L10n.Invites.copyFailed)
-            } catch {
-                notify(CoreErrors.message(error, fallback: L10n.Invites.linkFailed))
-            }
-        }
         if !isContactInviteUITest { ContactLinkOpener.open(href) }
+    }
+
+    /// Contacts not on SocialHub that can be invited (the Invite button and the empty tab states).
+    func canInviteContact(_ contact: SavedContact) -> Bool {
+        ContactInvite.canCopyInvite(for: contact) && (!guest.isLive || invitesAvailable)
+    }
+
+    /// Invite: the first way to reach them in the owner's order, with the invite text (and the
+    /// one-time link) filled in where that messenger's link takes text (WhatsApp, SMS, email);
+    /// otherwise the text is copied and the person is told to paste it in the chat.
+    func inviteContact(_ contact: SavedContact) async {
+        do {
+            let link = try await guest.live?.contactInviteLink(contact.id) ?? ContactInvite.demoLink
+            let text = ContactInvite.copiedMessage(link: link)
+            guard let target = ContactInvite.messageTarget(contact) else {
+                notify(Pasteboard.copy(text) ? L10n.Invites.copied : L10n.Invites.copyFailed)
+                return
+            }
+            let url = ContactInvite.inviteURL(for: target, text: text)
+            if !url.prefilled { notify(Pasteboard.copy(text) ? L10n.Invites.copied : L10n.Invites.copyFailed) }
+            if !isContactInviteUITest { ContactLinkOpener.open(url.href) }
+        } catch {
+            notify(CoreErrors.message(error, fallback: L10n.Invites.linkFailed))
+        }
     }
 
     func revokeImportedContactInvite(_ id: String) async {

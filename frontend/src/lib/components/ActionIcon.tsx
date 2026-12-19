@@ -1,6 +1,10 @@
 const paths = {
   unread: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   pin: <path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z" />,
+  // Check-ins (docs/specs/check-ins.md): a place marker, leaving, and "only you".
+  here: <><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>,
+  leave: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   remind: <path d="M12 21a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM18 16V11a6 6 0 0 0-12 0v5l-2 2h16z" />,
   archive: <path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" />,
   delete: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,

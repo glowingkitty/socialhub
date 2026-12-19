@@ -20,6 +20,7 @@ struct SocialHubWidgetBundle: WidgetBundle {
         #if os(iOS)
         ModelDownloadLiveActivity()
         VoiceRecordingLiveActivity()
+        CheckinLiveActivity()
         #endif
     }
 }

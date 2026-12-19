@@ -205,5 +205,7 @@
   "photoQuestionPhotoAlt": "Profile photo of {name}",
   "photoQuestionPhotoAltAnon": "Their profile photo",
   "photoQuestionThanks": "Thanks! Your answer stays private.",
-  "photoQuestionFailed": "We couldn’t save your answer. Try again."
+  "photoQuestionFailed": "We couldn’t save your answer. Try again.",
+  "catchUpStopName": "Stop catch-up reminders for {name}",
+  "catchUpResumeName": "Resume catch-up reminders for {name}"
 }

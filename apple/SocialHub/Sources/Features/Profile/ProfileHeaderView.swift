@@ -530,6 +530,28 @@ struct ProfilePrimaryAction: View {
     }
 }
 
+/// Icon-only Invite (person-plus) left of Message, for contacts who are not on SocialHub yet.
+struct ProfileInviteAction: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    let hint: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ProfileGlyph(kind: .follow)
+                .foregroundStyle(theme.accent)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(theme.accentSoft))
+                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+        .accessibilityHint(hint)
+        .accessibilityIdentifier("contact-invite")
+    }
+}
+
 /// Upload affordance on the picture and background.
 struct ProfileEditBadge: View {
     @Environment(\.theme) private var theme
@@ -616,6 +638,8 @@ struct ProfileRelationMenu: View {
     var canRemove = true
     let choose: (ProfileRelation) -> Void
     let remove: () -> Void
+    /// "Stop catch-up reminders for <name>": the person's catch-up key and first name.
+    var catchUp: (key: String, name: String)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -626,6 +650,15 @@ struct ProfileRelationMenu: View {
                 }
                 .audienceGlyphHook(AudienceKind(relation: value))
                 .accessibilityAddTraits(relation == value ? .isSelected : [])
+            }
+            if let catchUp {
+                let scheduler = CatchUpScheduler.shared
+                let never = scheduler.isNever(catchUp.key)
+                Rectangle().fill(theme.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
+                item(never ? L10n.Notifications.catchUpResumeName(name: catchUp.name) : L10n.Notifications.catchUpStopName(name: catchUp.name),
+                     checked: false, identifier: "relation-catch-up", danger: false, glyph: ActionGlyph.bell) {
+                    scheduler.setNever(catchUp.key, !never)
+                }
             }
             if canRemove {
                 Rectangle().fill(theme.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
@@ -644,7 +677,7 @@ struct ProfileRelationMenu: View {
     }
 
     private func item(_ title: String, icon: AudienceKind? = nil, checked: Bool, identifier: String, danger: Bool,
-                      action: @escaping () -> Void) -> some View {
+                      glyph: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 ZStack {
@@ -653,6 +686,8 @@ struct ProfileRelationMenu: View {
                 .frame(width: 18)
                 if let icon {
                     AudienceIconView(kind: icon, size: 16).foregroundStyle(theme.ink)
+                } else if let glyph {
+                    ActionGlyph(path: glyph, color: theme.ink, size: 16)
                 } else {
                     StrokeGlyph(path: MenuActionIcon.unlink.path, size: 16).foregroundStyle(Color.hex(0xc0392b))
                 }

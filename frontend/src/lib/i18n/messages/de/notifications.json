@@ -205,5 +205,7 @@
   "photoQuestionPhotoAlt": "Profilfoto von {name}",
   "photoQuestionPhotoAltAnon": "Das Profilfoto",
   "photoQuestionThanks": "Danke! Deine Antwort bleibt privat.",
-  "photoQuestionFailed": "Deine Antwort konnte nicht gespeichert werden. Versuch es noch einmal."
+  "photoQuestionFailed": "Deine Antwort konnte nicht gespeichert werden. Versuch es noch einmal.",
+  "catchUpStopName": "Keine Erinnerungen mehr für {name}",
+  "catchUpResumeName": "Erinnerungen für {name} wieder einschalten"
 }
