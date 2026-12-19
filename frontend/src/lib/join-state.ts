@@ -7,7 +7,7 @@ export function applyJoined(ids: string[], interested?: string[]) {
   const marked = interested && new Set(interested);
   demo.joinedListings = ids;
   for (const event of [...demo.events, ...congressEvents]) {
-    if (event.listingSource) event.going = joined.has(event.id);
+    if (event.listingSource) { event.going = joined.has(event.id); if (event.going) event.interested = false; }
     if (marked) event.interested = marked.has(event.id) && !event.going;
   }
 }

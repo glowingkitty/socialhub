@@ -427,6 +427,8 @@ export const fixtureEvents: EventsBackend = {
     if (status === "interested") rsvp.interested++;
     item.rsvp = rsvp;
     item.going = status === "going";
+    // Going, not going and leaving replace "interested" (it is private and separate).
+    if (status !== "interested") item.interested = false;
     saveDemo();
   },
   async interest(id, interested) {
