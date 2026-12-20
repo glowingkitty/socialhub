@@ -1,6 +1,7 @@
 """Run all configured Apple destinations in one GitHub-hosted macOS job."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -330,9 +331,31 @@ def main():
             failures.append(f"{name}: {target}")
     if not builds:
         failures.append("No Apple app build ran")
+    export_proof(output, Path(os.environ["RUNNER_TEMP"]) / "apple-proof")
     if failures:
         print("\n".join(failures), file=sys.stderr)
     return bool(failures)
+
+
+def export_proof(results: Path, target: Path) -> None:
+    """Copies the screenshots that UI tests attach as `proof-<name>` out of the result bundles, so
+    the workflow can keep them (lock screen notifications and Live Activities have no web proof)."""
+    target.mkdir(exist_ok=True)
+    for bundle in sorted(results.glob("*.xcresult")):
+        raw = target / ".raw" / bundle.stem
+        if subprocess.run(["xcrun", "xcresulttool", "export", "attachments", "--path", str(bundle),
+                           "--output-path", str(raw)], check=False).returncode:
+            continue
+        try:
+            manifest = json.loads((raw / "manifest.json").read_text())
+        except (OSError, ValueError):
+            continue
+        for test in manifest:
+            for item in test.get("attachments", []):
+                name = item.get("suggestedHumanReadableName", "")
+                if name.startswith("proof-"):
+                    shutil.copy(raw / item["exportedFileName"], target / f"{bundle.stem}-{name}")
+    shutil.rmtree(target / ".raw", ignore_errors=True)
 
 
 if __name__ == "__main__":
