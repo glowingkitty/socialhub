@@ -176,7 +176,7 @@ struct ShareItemScreen: View {
                         // The whole link in plain text, wrapped, so it can be typed.
                         Text(link.isEmpty ? L10n.Watch.gettingCode : link.replacingOccurrences(of: "https://", with: ""))
                             .font(WatchFont.lexend(12, .semibold)).foregroundStyle(WatchColor.ink)
-                            .multilineTextAlignment(.center).textSelection(.enabled)
+                            .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(L10n.Posts.a11yPostLink)
                             .accessibilityValue(link)
