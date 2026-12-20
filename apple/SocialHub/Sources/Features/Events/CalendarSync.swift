@@ -1,6 +1,7 @@
 import EventKit
 import Foundation
 import SocialHubKit
+import SwiftUI
 #if os(iOS)
 import UIKit
 #else
