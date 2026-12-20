@@ -11,7 +11,11 @@ export default async function (page, { checkpoint, caption }) {
   await apple(page);
   const openNavigate = async () => {
     const space = page.getByRole("region", { name: "Space details" });
-    // After a reload the space pane may already be open.
+    // After a reload the space pane may already be open, or Settings may still be on top.
+    for (let i = 0; i < 3 && !(await space.isVisible()) && (await page.getByRole("dialog").count()); i++) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
     if (!(await space.isVisible())) await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
     await space.locator(".gathering-action-row").getByText("Navigate", { exact: true }).scrollIntoViewIfNeeded();
     await space.getByRole("button", { name: "Navigate", exact: true }).click();
