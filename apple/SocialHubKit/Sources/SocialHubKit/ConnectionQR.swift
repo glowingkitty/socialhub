@@ -20,7 +20,7 @@ public enum ConnectionQR {
 
     /// `v1.<id>.<expiry>.<hex64>.<b64url43>` (web `TOKEN`).
     /// v1: server-issued (one more release); v2: made on the device (docs/specs/offline-qr.md).
-    static var token: Regex<Substring> { /^(v1\.[a-zA-Z0-9_-]+\.\d+\.[a-f0-9]{64}\.[a-zA-Z0-9_-]{43}|v2\.\d{1,12}\.[a-zA-Z0-9_-]{150})$/ }
+    static var token: Regex<Substring> { /^(?:v1\.[a-zA-Z0-9_-]+\.\d+\.[a-f0-9]{64}\.[a-zA-Z0-9_-]{43}|v2\.\d{1,12}\.[a-zA-Z0-9_-]{150})$/ }
     static var username: Regex<Substring> { /^[a-z][a-z0-9_]{2,39}$/ }
     /// The profile key: 32 bytes as unpadded base64url (web `KEY`).
     static var key: Regex<Substring> { /^[A-Za-z0-9_-]{43}$/ }
