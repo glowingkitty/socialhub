@@ -37,10 +37,14 @@ bundle="$RUNNER_TEMP/tier1-$platform.xcresult"
 if [[ "$platform" == mac ]]; then
   (
     for attempt in {1..20}; do
-      process="$(pgrep -n -f "$PWD/apple/build/tier1-mac/Build/Products/Debug/SocialHub.app/Contents/MacOS/" || true)"
+      process="$(pgrep -n -f "$PWD/apple/build/tier1-mac/Build/Products/Debug/SocialHub_macOS.app/Contents/MacOS/" || true)"
       if [[ -n "$process" ]]; then
         sleep 3
-        sample "$process" 2 -file "$RUNNER_TEMP/tier1-mac-startup.txt" >/dev/null 2>&1 || true
+        if sample "$process" 2 -file "$RUNNER_TEMP/tier1-mac-startup.txt" >/dev/null 2>&1; then
+          echo "Captured the hosted Mac app startup sample."
+        else
+          echo "The hosted Mac app startup sample was unavailable."
+        fi
         break
       fi
       sleep 1
