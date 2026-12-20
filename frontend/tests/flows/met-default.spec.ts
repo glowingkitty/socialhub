@@ -54,7 +54,7 @@ test.describe('near a saved space', () => {
     const form = await openForm(page);
     await expect(form.getByRole('status', { name: 'Selected place' })).toContainText('The Open Studio');
     await form.getByRole('button', { name: 'Remove place' }).click();
-    await expect(form.getByRole('button', { name: /Add where you met/ })).toBeVisible();
+    await expect(form.getByRole('status', { name: 'Selected place' })).toHaveCount(0);
   });
 });
 
