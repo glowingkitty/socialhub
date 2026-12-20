@@ -44,9 +44,10 @@ if (platform === 'web' || platform === 'real') {
   const coreOrProject = changed.some((p) => /^apple\/(?:project\.yml|CoreHeaders\/)|^crates\/socialhub-(?:apple|client)-core\//.test(p));
   const shared = coreOrProject || (platform !== 'watch' && sources.some((p) => /^apple\/SocialHub\/Sources\/(?:Shell|App)\//.test(p)));
   const composer = sources.some((file) => /\/(?:MessageComposer|ComposerActionRow)\.swift$/.test(file));
+  const iosAttachmentCase = 'testChatAndPostOpenTheSystemAttachmentMenu';
   const matchingComposer = new Map([
     ['ComposerSurfaceUITests.swift', ['testChatAndPostFieldSurfacesInLightAndDark',
-      ...(platform === 'ios' ? ['testChatAndPostOpenTheSystemAttachmentMenu'] : [])]],
+      ...(platform === 'ios' ? [iosAttachmentCase] : [])]],
     ['ChatsUITests.swift', ['testComposerDocksToTheSoftwareKeyboard']],
   ]);
   const named = candidates.filter((p) => composer && matchingComposer.has(basename(p)));
@@ -107,7 +108,10 @@ if (platform === 'web' || platform === 'real') {
       for (const caller of callers) selected.add(caller.name);
     }
     if (selected.size) {
-      for (const method of selected) console.log(`${classes[0][1]}/${method}`);
+      for (const method of selected) {
+        if (platform !== 'ios' && method === iosAttachmentCase && basename(file) === 'ComposerSurfaceUITests.swift') continue;
+        console.log(`${classes[0][1]}/${method}`);
+      }
     } else console.log(classes[0][1]);
   }
 }
