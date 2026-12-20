@@ -17,18 +17,26 @@ struct VoiceRecordingAttributes: ActivityAttributes {
     var title: String?
 }
 
-/// An event or saved space to check in at (docs/specs/check-ins.md): before the event ("Starts at
-/// 10:00"), on now ("did you arrive?") or checked in ("I left"). `title` is nil while app lock is on.
-struct CheckinAttributes: ActivityAttributes {
+/// An event or saved space to check in at (docs/specs/check-ins.md): before the event (title,
+/// space, times and a countdown, with Navigate), on now ("did you arrive?") or checked in ("I
+/// left"). `title` and `place` are nil while app lock is on.
+struct CheckinAttributes: ActivityAttributes, Hashable {
     struct ContentState: Codable, Hashable {
         var phase: Checkins.LivePhase
         var startsAt: Date?
+        /// When this activity ends (the day's part of the event, at most 8 hours).
         var endsAt: Date
+        /// The event's own end, for the "14:00–18:00" line.
+        var eventEndsAt: Date? = nil
+        /// Directions in the default maps app (Settings → Appearance), built in the app.
+        var navigate: URL? = nil
     }
     enum Kind: String, Codable, Hashable { case event, space }
     var id: String
     var kind: Kind
     var title: String?
+    /// The space or venue (public events with a visible address only).
+    var place: String? = nil
 }
 
 struct CheckInIntent: LiveActivityIntent {

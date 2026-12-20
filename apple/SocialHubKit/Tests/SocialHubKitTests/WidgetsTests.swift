@@ -217,6 +217,14 @@ final class WidgetsTests: XCTestCase {
         XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/open/billing")!))
     }
 
+    /// Tapping an event's Live Activity opens the event, also for a session id with a slash.
+    func testEventLinkOfTheLiveActivityRoundTrips() {
+        XCTAssertEqual(WidgetLink.event("ev-1").url.absoluteString, "socialhub://widget/event/ev-1")
+        for id in ["ev-1", "conf/talk 1", "über"] {
+            XCTAssertEqual(WidgetLink(url: WidgetLink.event(id).url), .event(id), id)
+        }
+    }
+
     #if canImport(CryptoKit)
     func testStoreSealsAndOpensOnlyWithItsKey() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

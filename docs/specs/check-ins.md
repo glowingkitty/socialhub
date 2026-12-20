@@ -27,11 +27,16 @@ the strongest-privacy choice is always the default.
 - **iPhone: a Live Activity** (Lock Screen and Dynamic Island) for the upcoming or ongoing event,
   with **I'm here** (an App Intent; it runs without opening the app) and **Not now**. It is the
   primary nudge, so there is no push for this. iOS lets the app start a Live Activity only while
-  it is in the foreground, so it starts when the app is opened during the window (or up to 4 h
-  before it, showing "Starts at 10:00"; it changes to "on now" by itself at start − 15 min through
-  the activity's stale date). A Live Activity lasts at most 8 hours, so for a multi-day event
-  one starts on each event day (once per day, the first time the app is opened that day). "Not
-  now" dismisses it for that day only. After a check-in the activity shows "You're checked in"
+  it is in the foreground, so it starts when the app is opened during the window or up to 2 hours
+  before the event starts (the 1-hour reminder notification covers an app that isn't opened). Before
+  the window it shows the event, its space (only for public events with a visible address), the
+  times and a countdown to the start, with **Navigate** (the default maps app, Settings →
+  Appearance); it changes to "on now" with **I'm here** by itself at start − 15 min through the
+  activity's stale date. Tapping it opens the event. No title or place while app lock is on. It stays until the event ends. A Live Activity lasts at most 8 hours, so
+  for a longer event the app replaces it with a fresh one shortly before that limit while it is in
+  the foreground, and the next time the app is opened after it expired a fresh one starts (also on
+  each day of a multi-day event). A swiped away activity doesn't return before its planned end; "Not
+  now" dismisses it for that day. After a check-in the activity shows "You're checked in"
   with **I left**, until the end of the day's part of the event or the event's end.
 - **Everywhere (web, iPad, Mac, and iPhone when the Live Activity was dismissed)**: a banner at the
   very top of People: "Your event is on now – did you arrive?" with **Check in**.

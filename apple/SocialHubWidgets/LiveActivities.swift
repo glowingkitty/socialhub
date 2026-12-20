@@ -160,32 +160,46 @@ struct VoiceRecordingLiveActivity: Widget {
 #endif
 
 #if os(iOS)
-/// "I'm here" on the Lock Screen and in the Dynamic Island (docs/specs/check-ins.md): before the
-/// event ("Starts at 10:00"), on now (I'm here / Not now), at a saved space ("At xHain?") and
-/// checked in (I left). The upcoming state turns into "on now" by itself: its stale date is the
-/// window's opening. No title while app lock is on.
+/// "I'm here" on the Lock Screen and in the Dynamic Island (docs/specs/check-ins.md): from 2 hours
+/// before a joined or Interested event (title, space, times, a countdown to the start and
+/// Navigate in the default maps app), on now (I'm here / Navigate / Not now), at a saved space
+/// ("At xHain?") and checked in (I left). The upcoming state turns into "on now" by itself: its
+/// stale date is the window's opening (the server accepts check-ins from 15 minutes before).
+/// Tapping an event's activity opens the event. No title or place while app lock is on.
 private let checkinGreen = Color(red: 0.204, green: 0.78, blue: 0.349)
 
 struct CheckinLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CheckinAttributes.self) { context in
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
                     pin(context.state.phase)
-                    Text(verbatim: context.attributes.title ?? L10n.Checkins.checkIn).font(.headline).lineLimit(1)
-                    Spacer()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: context.attributes.title ?? L10n.Checkins.checkIn).font(.headline).lineLimit(1)
+                        if let detail = detail(context) {
+                            Text(verbatim: detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    countdown(context).font(.title3)
                 }
                 Text(line(context)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 buttons(context)
             }
             .padding(16)
-            .widgetURL(WidgetLink.section(.people).url)
+            .widgetURL(link(context))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { pin(context.state.phase).font(.title2) }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(verbatim: context.attributes.title ?? L10n.Checkins.checkIn).font(.headline).lineLimit(1)
+                    VStack(spacing: 2) {
+                        Text(verbatim: context.attributes.title ?? L10n.Checkins.checkIn).font(.headline).lineLimit(1)
+                        if let detail = detail(context) {
+                            Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
                 }
+                DynamicIslandExpandedRegion(.trailing) { countdown(context) }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
                         Text(line(context)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -195,16 +209,24 @@ struct CheckinLiveActivity: Widget {
             } compactLeading: {
                 pin(context.state.phase)
             } compactTrailing: {
-                if phase(context) == .checkedIn {
+                switch phase(context) {
+                case .checkedIn:
                     Image(systemName: "checkmark").foregroundStyle(checkinGreen)
-                } else {
+                case .upcoming:
+                    countdown(context).frame(maxWidth: 52)
+                case .onNow:
                     Text(verbatim: L10n.Checkins.imHere).font(.caption2).lineLimit(1)
                 }
             } minimal: {
                 pin(context.state.phase)
             }
-            .widgetURL(WidgetLink.section(.people).url)
+            .widgetURL(link(context))
         }
+    }
+
+    /// An event opens its page; a space opens People with its banner.
+    private func link(_ context: ActivityViewContext<CheckinAttributes>) -> URL? {
+        context.attributes.kind == .event ? WidgetLink.event(context.attributes.id).url : WidgetLink.section(.people).url
     }
 
     /// The shown phase: an upcoming activity past its stale date is on now.
@@ -212,15 +234,33 @@ struct CheckinLiveActivity: Widget {
         context.state.phase == .upcoming && context.isStale ? .onNow : context.state.phase
     }
 
+    /// "14:00–18:00 · xHain" for an event (the place only for public events, never with app lock).
+    private func detail(_ context: ActivityViewContext<CheckinAttributes>) -> String? {
+        guard context.attributes.kind == .event, let start = context.state.startsAt else { return nil }
+        let times = context.state.eventEndsAt.map { Checkins.liveTimes(start: start, end: $0) } ?? L10nFormat.time(start)
+        guard let place = context.attributes.place, !place.isEmpty else { return times }
+        return L10n.Events.reminderWithPlace(when: times, place: place)
+    }
+
     private func line(_ context: ActivityViewContext<CheckinAttributes>) -> String {
         switch phase(context) {
         case .checkedIn:
-            return L10n.Checkins.youreHereUntil(time: context.state.endsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
+            return L10n.Checkins.youreHereUntil(time: L10nFormat.time(context.state.endsAt))
         case .onNow:
             if context.attributes.kind == .space, let title = context.attributes.title { return L10n.Checkins.liveNear(space: title) }
             return L10n.Checkins.liveOnNow
         case .upcoming:
-            return L10n.Checkins.liveUpcoming(time: (context.state.startsAt ?? context.state.endsAt).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
+            return L10n.Checkins.liveUpcoming(time: L10nFormat.time(context.state.startsAt ?? context.state.endsAt))
+        }
+    }
+
+    /// Counts down to the start while upcoming; nothing after.
+    @ViewBuilder
+    private func countdown(_ context: ActivityViewContext<CheckinAttributes>) -> some View {
+        let now = Date()
+        if phase(context) == .upcoming, let start = context.state.startsAt, start > now {
+            Text(timerInterval: now...start, countsDown: true)
+                .monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 96, alignment: .trailing)
         }
     }
 
@@ -230,23 +270,37 @@ struct CheckinLiveActivity: Widget {
             .accessibilityHidden(true)
     }
 
+    /// Checked in: I left. Otherwise I'm here (only once the window is open; before that the
+    /// countdown), Navigate when the event has a visible address, and Not now as a small xmark.
     @ViewBuilder
     private func buttons(_ context: ActivityViewContext<CheckinAttributes>) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             if phase(context) == .checkedIn {
                 Button(intent: LeftCheckinIntent(kind: context.attributes.kind)) {
                     Label(L10n.Checkins.iLeft, systemImage: "figure.walk.departure").frame(maxWidth: .infinity)
                 }
                 .tint(.gray)
             } else {
+                if phase(context) == .onNow {
+                    Button(intent: CheckInIntent(id: context.attributes.id, kind: context.attributes.kind)) {
+                        Label(L10n.Checkins.imHere, systemImage: "hand.wave.fill").frame(maxWidth: .infinity)
+                    }
+                    .tint(checkinGreen)
+                }
+                if let url = context.state.navigate {
+                    Button(intent: OpenURLIntent(url)) {
+                        Label(L10n.Spaces.navigate, systemImage: "location.fill").frame(maxWidth: .infinity)
+                    }
+                    .tint(.blue)
+                } else if phase(context) == .upcoming {
+                    Spacer()
+                }
                 Button(intent: NotNowCheckinIntent(id: context.attributes.id)) {
-                    Label(L10n.Checkins.notNow, systemImage: "xmark").frame(maxWidth: .infinity)
+                    Image(systemName: "xmark")
                 }
+                .buttonBorderShape(.circle)
                 .tint(.gray)
-                Button(intent: CheckInIntent(id: context.attributes.id, kind: context.attributes.kind)) {
-                    Label(L10n.Checkins.imHere, systemImage: "hand.wave.fill").frame(maxWidth: .infinity)
-                }
-                .tint(checkinGreen)
+                .accessibilityLabel(L10n.Checkins.notNow)
             }
         }
         .buttonStyle(.borderedProminent)

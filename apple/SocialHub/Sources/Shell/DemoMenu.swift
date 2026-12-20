@@ -316,6 +316,7 @@ struct DemoMenu: View {
             BufferSettingsView()
         case .appearance:
             LanguageSettingView()
+            MapsAppSettingView()
             ChoiceRow(title: L10n.Settings.appearance, options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                       selection: bound.settings.appearance, identifier: "appearance")
             ChoiceRow(title: L10n.Settings.colorPalette, options: PaletteInfo.all.map { ($0.id, $0.name) },
@@ -457,6 +458,8 @@ struct ChoiceRow<Value: Hashable>: View {
     let options: [(Value, String)]
     @Binding var selection: Value
     var identifier: String
+    /// An asset image per option, shown before its label (Default maps app).
+    var icons: [Value: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -467,7 +470,12 @@ struct ChoiceRow<Value: Hashable>: View {
                     let label = options[index].1
                     let chosen = value == selection
                     Button { selection = value } label: {
-                        Text(label)
+                        HStack(spacing: 6) {
+                            if let icon = icons[value] {
+                                Image(icon).resizable().scaledToFit().frame(width: 16, height: 16).accessibilityHidden(true)
+                            }
+                            Text(label)
+                        }
                             .font(.lexend(14.4, chosen ? .semibold : .regular))
                             .foregroundStyle(chosen ? theme.inverse : theme.ink)
                             .padding(.horizontal, 12).padding(.vertical, 8)

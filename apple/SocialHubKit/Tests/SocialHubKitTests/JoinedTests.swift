@@ -38,12 +38,32 @@ final class JoinedTests: XCTestCase {
         XCTAssertEqual(sorted.map(\.id), ["savedFar", "near", "far"])
     }
 
+    /// "18:00" in the test's time zone.
+    private func clock(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+
     func testRemindersAreTheMorningAndAnHourBefore() {
-        let reminders = Joined.reminders([event("a", "2026-12-16T18:00:00+01:00")], now: now, calendar: calendar) { _ in "18:00" }
+        let reminders = Joined.reminders([event("a", "2026-12-16T18:00:00+01:00")], now: now, calendar: calendar, time: clock)
         XCTAssertEqual(reminders.map(\.kind), [.morning, .soon])
         XCTAssertEqual(reminders.map(\.date), [ItemDates.date("2026-12-16T08:00:00+01:00")!,
                                               ItemDates.date("2026-12-16T17:00:00+01:00")!])
-        XCTAssertEqual(reminders.first?.body, "Hall")
+    }
+
+    /// The short part in the title, the event and its times in the body (web event-reminders.ts).
+    func testReminderTitleHasTheWhenAndPlaceAndTheBodyTheEvent() {
+        let reminders = Joined.reminders([event("a", "2026-12-16T18:00:00+01:00")], now: now, calendar: calendar, time: clock)
+        XCTAssertEqual(reminders.map(\.title), ["Today 18:00 · Hall", "In 1 hour · Hall"])
+        // Without an end the event counts as three hours.
+        XCTAssertEqual(reminders.map(\.body), ["a", "a · 18:00–21:00"])
+
+        var interested = event("a", "2026-12-16T18:00:00+01:00", going: false)
+        interested.interested = true
+        XCTAssertEqual(Joined.reminders([interested], now: now, calendar: calendar, time: clock).map(\.body), ["If you want to go: a"])
+
+        let nowhere = event("a", "2026-12-16T18:00:00+01:00", venue: "")
+        XCTAssertEqual(Joined.reminders([nowhere], now: now, calendar: calendar, time: clock).last?.title, "In 1 hour")
     }
 
     func testAnEarlyEventGetsOnlyTheHourBeforeAndLeavingRemovesBoth() {
@@ -57,11 +77,11 @@ final class JoinedTests: XCTestCase {
     func testAPrivateOrLockedReminderShowsNoPlace() {
         var item = event("secret", "2026-12-16T18:00:00+01:00")
         item.audience = .met
-        XCTAssertEqual(Joined.reminders([item], now: now, calendar: calendar) { _ in "" }.first?.body, "")
+        XCTAssertEqual(Joined.reminders([item], now: now, calendar: calendar, time: clock).first?.title, "Today 18:00")
         item.audience = .everyone
-        let locked = Joined.reminders([item], now: now, calendar: calendar, locked: true) { _ in "" }
-        XCTAssertEqual(locked.first?.body, "")
-        XCTAssertFalse(locked.first?.title.contains("secret") ?? true)
+        let locked = Joined.reminders([item], now: now, calendar: calendar, locked: true, time: clock)
+        XCTAssertEqual(locked.map(\.title), ["Today 18:00", "In 1 hour"])
+        XCTAssertFalse(locked.contains { $0.title.contains("secret") || $0.body.contains("secret") || $0.title.contains("Hall") })
     }
 
     func testKnownNamesAreDeduplicatedAndStayOnDevice() {

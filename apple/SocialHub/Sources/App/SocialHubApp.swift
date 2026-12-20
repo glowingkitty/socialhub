@@ -406,7 +406,13 @@ struct RootView: View {
                 if phase == .active { Task { await model.checkModerationNotices() } }
                 if phase == .active { NotificationSync.shared.run(model) }
                 // Check-ins: own state and the Live Activity, which iOS lets start only in the foreground.
-                if phase == .active { Task { await model.loadCheckins() } }
+                if phase == .active {
+                    #if os(iOS)
+                    // Right away from the local state; loadCheckins follows with the server's.
+                    CheckinActivity.shared.update(model)
+                    #endif
+                    Task { await model.loadCheckins() }
+                }
                 // Cross-posts whose post was published meanwhile (web `visibilitychange` → resumeSoon).
                 if phase == .active { model.resumeCrosspostsSoon() }
                 if phase == .active, let live = model.guest.live {

@@ -128,17 +128,29 @@ final class CheckinsTests: XCTestCase {
         XCTAssertEqual(Checkins.orderHere(people, met: \.met, shared: \.shared).map(\.id), ["d", "b", "c", "a", "e"])
     }
 
-    func testLiveActivityStartsUpToFourHoursAheadOncePerDay() {
+    func testLiveActivityStartsUpToTwoHoursBeforeTheStartOncePerDay() {
         let later = event("later", start: 5 * 3600, end: 6 * 3600)
         XCTAssertNil(Checkins.liveWindow(later, now: now))
-        let soon = event("soon", start: 3 * 3600, end: 12 * 3600)
+        // Boundaries: one second before the 2-hour lead nothing, at it the activity may start.
+        let edge = event("edge", start: 2 * 3600, end: 4 * 3600)
+        XCTAssertNil(Checkins.liveWindow(edge, now: now.addingTimeInterval(-1)))
+        XCTAssertEqual(Checkins.liveWindow(edge, now: now)?.start, now)
+        XCTAssertEqual(Checkins.liveWindow(edge, now: now)?.end, now.addingTimeInterval(4 * 3600), "never past the end")
+        XCTAssertNil(Checkins.liveWindow(event("three", start: 3 * 3600, end: 12 * 3600), now: now), "4 h ahead no longer")
+        let soon = event("soon", start: 90 * 60, end: 12 * 3600)
         let window = Checkins.liveWindow(soon, now: now)
         XCTAssertEqual(window?.end, now.addingTimeInterval(8 * 3600))
         XCTAssertEqual(Checkins.livePhase(soon, checkedIn: false, now: now), .upcoming)
-        XCTAssertEqual(Checkins.livePhase(soon, checkedIn: false, now: now.addingTimeInterval(3 * 3600 - 10 * 60)), .onNow)
+        // "I'm here" only from 15 minutes before the start (what the server accepts).
+        XCTAssertEqual(Checkins.livePhase(soon, checkedIn: false, now: now.addingTimeInterval(90 * 60 - 15 * 60 - 1)), .upcoming)
+        XCTAssertEqual(Checkins.livePhase(soon, checkedIn: false, now: now.addingTimeInterval(90 * 60 - 15 * 60)), .onNow)
         XCTAssertEqual(Checkins.livePhase(soon, checkedIn: true, now: now), .checkedIn)
         XCTAssertNil(Checkins.liveWindow(soon, now: now.addingTimeInterval(12 * 3600)))
         XCTAssertEqual(Checkins.offeredOrSoon([later, soon], now: now).map(\.id), ["soon"])
+        var maybe = event("maybe", start: 3600, end: 2 * 3600, going: false)
+        XCTAssertTrue(Checkins.offeredOrSoon([maybe], now: now).isEmpty)
+        maybe.interested = true
+        XCTAssertEqual(Checkins.offeredOrSoon([maybe], now: now).map(\.id), ["maybe"])
 
         let today = Checkins.dismissDay(now)
         XCTAssertTrue(Checkins.mayStartLiveActivity(eventId: "soon", started: [], dismissed: [], now: now))
@@ -146,6 +158,55 @@ final class CheckinsTests: XCTestCase {
         XCTAssertFalse(Checkins.mayStartLiveActivity(eventId: "soon", started: [], dismissed: ["soon"], now: now))
         XCTAssertTrue(Checkins.mayStartLiveActivity(eventId: "soon", started: ["\(today)|soon"], dismissed: [],
                                                     now: now.addingTimeInterval(24 * 3600)))
+    }
+
+    /// A long event keeps its Live Activity: a fresh one follows when the last ran to its planned
+    /// end (ActivityKit's 8-hour limit); a swiped away one doesn't return before that, Not now never.
+    func testLongEventsGetAFreshActivityAfterTheLimitButNotAfterNotNow() {
+        let long = event("long", start: 0, end: 12 * 3600)
+        let first = Checkins.liveWindow(long, now: now)!
+        XCTAssertEqual(first.end, now.addingTimeInterval(Checkins.liveActivityLength))
+        let mark = Checkins.startedKey(eventId: "long", until: first.end, now: now)
+        let later = now.addingTimeInterval(4 * 3600)
+        XCTAssertFalse(Checkins.mayStartLiveActivity(eventId: "long", started: [mark], dismissed: [], now: later),
+                       "still within the first activity's time")
+        let nearEnd = first.end.addingTimeInterval(-Checkins.liveRenewal)
+        XCTAssertTrue(Checkins.mayStartLiveActivity(eventId: "long", started: [mark], dismissed: [], now: nearEnd))
+        XCTAssertFalse(Checkins.mayStartLiveActivity(eventId: "long", started: [mark], dismissed: ["long"], now: nearEnd))
+        // A running activity is renewed shortly before its planned end, never past the event's end.
+        XCTAssertFalse(Checkins.needsRenewal(until: first.end, eventEnd: Checkins.end(long), now: later))
+        XCTAssertTrue(Checkins.needsRenewal(until: first.end, eventEnd: Checkins.end(long), now: nearEnd))
+        let short = event("short", start: 0, end: 4 * 3600)
+        let window = Checkins.liveWindow(short, now: now)!
+        XCTAssertFalse(Checkins.needsRenewal(until: window.end, eventEnd: Checkins.end(short), now: window.end.addingTimeInterval(-60)))
+        // 14:00–18:00: opening the app at any time from 12:00 to 18:00 starts it.
+        let afternoon = event("afternoon", start: 2 * 3600, end: 6 * 3600)
+        for hour in [0.0, 1, 2, 3, 5.9] {
+            XCTAssertNotNil(Checkins.liveWindow(afternoon, now: now.addingTimeInterval(hour * 3600)), "\(hour)")
+        }
+        XCTAssertNil(Checkins.liveWindow(afternoon, now: now.addingTimeInterval(6 * 3600)))
+    }
+
+    func testLiveActivityPlaceAndNavigateFollowTheReminderRules() {
+        var open = event("open", start: 3600, end: 3 * 3600)
+        open.latitude = 52.5
+        open.longitude = 13.4
+        XCTAssertEqual(Checkins.livePlace(open, locked: false), "Hall")
+        XCTAssertEqual(Checkins.livePlace(open, locked: true), "")
+        XCTAssertEqual(Checkins.liveNavigate(open, locked: false, app: .apple, googleAppInstalled: false)?.absoluteString,
+                       "maps://?daddr=52.5,13.4")
+        XCTAssertEqual(Checkins.liveNavigate(open, locked: false, app: .google, googleAppInstalled: true)?.absoluteString,
+                       "comgooglemaps://?daddr=52.5,13.4")
+        XCTAssertNil(Checkins.liveNavigate(open, locked: true, app: .google, googleAppInstalled: true))
+        var hidden = open
+        hidden.addressHidden = true
+        XCTAssertEqual(Checkins.livePlace(hidden, locked: false), "")
+        XCTAssertNil(Checkins.liveNavigate(hidden, locked: false, app: .apple, googleAppInstalled: false))
+        var friends = open
+        friends.audience = .met
+        XCTAssertEqual(Checkins.livePlace(friends, locked: false), "", "only public events show their place")
+        let start = now.addingTimeInterval(3600)
+        XCTAssertTrue(Checkins.liveTimes(start: start, end: start.addingTimeInterval(3600)).contains("–"))
     }
 
     func testRegionsAreTheNearestTwentySavedSpaces() {

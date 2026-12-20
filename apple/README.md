@@ -212,9 +212,38 @@ Privacy → Check-ins, Live Activity, geofences, check-in notifications).
   interests, "Nobody else…", "N more people without a public profile". "At <space> now": own space
   check-in and people you've met checked in at spaces you saved. Refreshes every 60 s.
 - iPhone Live Activity (`CheckinAttributes`, `CheckInIntent`/`NotNowCheckinIntent`/`LeftCheckinIntent`,
-  `CheckinActivity`): starts only in the foreground, up to 4 h before the window, once per event per
-  day, never after Not now that day; "Starts at 10:00" turns into "on now" by its stale date; at most
-  8 h; ends on check-out, sign-out and account switch. No title with app lock on.
+  `OpenURLIntent`, `CheckinActivity`; updated 20 Dec 2026) for a joined or Interested event, from
+  2 hours before the start (`Checkins.liveActivityLead`) until the event's end. It shows the title,
+  the space (`Checkins.livePlace`: the reminder rules, public events with a visible address only),
+  "14:00–18:00", "Starts at 14:00" and a countdown to the start; from start − 15 min (what the server
+  accepts) it turns into "on now" with **I'm here** by its stale date. **Navigate**
+  (`Checkins.liveNavigate`, `Button(intent: OpenURLIntent(url))`) opens the default maps app
+  (Settings → Appearance; Google Maps app when `canOpenURL(comgooglemaps://)`, else Google's web
+  directions; Apple Maps `maps://?daddr=`); **Not now** is a small xmark (accessibility label "Not
+  now"). Tapping it (Lock Screen and Dynamic Island) opens the event (`WidgetLink.event`, handled in
+  `SocialHubApp.onOpenURL`). Compact Dynamic Island: pin plus countdown / "I'm here" / checkmark.
+  No title, place or Navigate with app lock on; a changed title or place replaces the activity
+  (foreground). Started only in the foreground (app launch, becoming active, the 30 s reminder tick
+  and the People refresh): opened at any time from 2 h before until the end, it starts at once.
+  ActivityKit keeps one at most 8 h, so for a longer event a fresh one replaces it 10 min before
+  its planned end while the app is in the foreground, and the next opening after it expired starts
+  a fresh one (`Checkins.startedKey`, `mayStartLiveActivity`, `needsRenewal`); a swiped away one
+  doesn't return before its planned end, Not now hides it for the day. Ends at the event's end, on
+  I left / Not now, sign-out and account switch. Space activities are unchanged (no Navigate).
+  **Remaining limit:** no push-to-start, so an app that isn't opened gets no activity; the 1-hour
+  reminder notification is the fallback.
+- Event reminders (`EventReminders`, kit `Joined.reminders`, 20 Dec 2026): title "In 1 hour · xHain"
+  / "Today 14:00 · xHain", body "Dream network · 14:00–18:00" / "Dream network" (interested: "If you
+  want to go: …"), and a picture (UNNotificationAttachment, JPEG at most 300 px, a fresh protected
+  temp file `event-reminder-*` per request, which the system moves): the event's cover (post media
+  store), demo asset or live picture, else its or its space's first photo (public download), else
+  the space's picture. None with app lock on or in media-off mode; cached in memory per event id
+  and rescheduled only when the plan or the picture changes. Watch shows the mirrored iPhone
+  notification (the Watch schedules no event reminders of its own).
+- Default maps app (Settings → Appearance, `MapsAppSettingView`, kit `MapsApp`, sealed private
+  settings key `socialhub-maps-app` like the web): Google Maps (default) or Apple Maps with their
+  icons and the hint. The Navigate sheet lists the default first, with the map icons; the Live
+  Activity's Navigate opens it directly.
 - Geofences (`CheckinRegions`): only with "Suggest check-ins near saved spaces" on (asks for Always
   location then), the 20 saved spaces nearest the last position, 150 m; entry in the foreground: the
   banner and a space Live Activity; in the background: a local notification with I'm here / Not now;
@@ -284,6 +313,17 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
 - Check-ins (19 Dec 2026, docs/specs/check-ins.md): `CheckinsTests` (window, parent, banner, defaults,
   decoding, saved-space filter, here ordering, Live Activity timing, regions, push notice) pass on
   Linux; the app views, Live Activity, geofences and push handling are uncompiled and untested.
+- Event Live Activity, reminder layout and picture, default maps app (20 Dec 2026): kit
+  `CheckinsTests` (2-hour lead boundaries, "I'm here" from 15 min before, Interested, a fresh
+  activity after the 8-hour limit but not after Not now, `needsRenewal`, place/Navigate rules),
+  `JoinedTests` (title "In 1 hour · Hall" / "Today 18:00 · Hall", body "a · 18:00–21:00" / "a",
+  interested "If you want to go: a", no place "In 1 hour", app lock), `MapsAppTests` (default,
+  stored key, order, Live Activity link per app), `WidgetsTests` (event link round trip). Not run.
+  Uncompiled and untested: the widget views, `CheckinActivity` renewal, the reminder attachment and
+  `MapsAppSettingView`; no UI test or screenshot yet (`settings-maps-app`, `navigate-sheet`). Parity:
+  the Live Activity and its Navigate are iPhone-only (native-only Live Activity); the Default maps
+  app setting shows on every Apple device (web: only on Apple browsers); the reminder picture is a
+  notification attachment (web: the notification icon/image).
 
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
