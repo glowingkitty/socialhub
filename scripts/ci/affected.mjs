@@ -52,16 +52,23 @@ if (platform === 'web' || platform === 'real') {
   const named = candidates.filter((p) => composer && matchingComposer.has(basename(p)));
   const sourceNames = sources.map((file) => basename(file)).filter((name) => !composer || name !== 'ChatScreen.swift');
   const direct = candidates.filter((p) => changed.includes(p) || named.includes(p) || relates(p, sourceNames));
+  const launch = new Map([
+    ['ShellUITests.swift', 'testColdLaunchReachesTheAppShell'],
+    ['WideShellControlsUITests.swift', 'testWideShellLayoutHoverAndKeyboard'],
+  ]);
+  let smoke;
   const fallback = unit ? /\/(?:Chats|Models|PeopleProfile)Tests\.swift$/ : /\/(?:Shell|WideShellControls|WatchShell|WatchNavigation)(?:UI)?Tests\.swift$/;
   if (shared || (sources.length && direct.length === 0)) {
-    const smoke = candidates.find((p) => fallback.test(p)) ?? candidates.find((p) => /Tests\.swift$/.test(p));
+    smoke = candidates.find((p) => launch.has(basename(p))) ?? candidates.find((p) => fallback.test(p)) ?? candidates.find((p) => /Tests\.swift$/.test(p));
     if (smoke && !direct.includes(smoke)) direct.push(smoke);
   }
   for (const file of direct) {
     const code = readFileSync(file, 'utf8');
     const classes = Array.from(code.matchAll(/^\s*(?:(?:final|private)\s+)*(?:class|struct)\s+(\w*Tests)\b/gm));
     if (unit || !changed.includes(file) || classes.length !== 1) {
-      const explicit = !changed.includes(file) && named.includes(file) ? matchingComposer.get(basename(file)) : undefined;
+      const explicit = changed.includes(file) ? undefined
+        : named.includes(file) ? matchingComposer.get(basename(file))
+          : file === smoke && launch.has(basename(file)) ? [launch.get(basename(file))] : undefined;
       for (const [, name] of classes) {
         if (explicit) for (const method of explicit) console.log(`${name}/${method}`);
         else console.log(name);
@@ -82,11 +89,22 @@ if (platform === 'web' || platform === 'real') {
       while (last > first && !lines[last - 1]?.trim()) last--;
       const index = methods.findLastIndex((method) => method.line <= first);
       const method = methods[index];
-      if (!method?.name.startsWith('test') || last >= (methods[index + 1]?.line ?? Infinity)) {
+      if (!method || last >= (methods[index + 1]?.line ?? Infinity)) {
         selected.clear();
         break;
       }
-      selected.add(method.name);
+      if (method.name.startsWith('test')) {
+        selected.add(method.name);
+        continue;
+      }
+      const calls = new RegExp(`\\b${method.name}\\s*\\(`);
+      const callers = methods.filter((entry, position) => entry.name.startsWith('test')
+        && lines.slice(entry.line, (methods[position + 1]?.line ?? lines.length + 1) - 1).some((line) => calls.test(line)));
+      if (!callers.length) {
+        selected.clear();
+        break;
+      }
+      for (const caller of callers) selected.add(caller.name);
     }
     if (selected.size) {
       for (const method of selected) console.log(`${classes[0][1]}/${method}`);

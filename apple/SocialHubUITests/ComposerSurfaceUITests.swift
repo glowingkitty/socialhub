@@ -63,7 +63,7 @@ final class ComposerSurfaceUITests: XCTestCase {
             XCTAssertTrue(more.waitForExistence(timeout: 10))
             activate(more)
             let attachment = app.buttons[attach].firstMatch
-            XCTAssertTrue(attachment.waitForExistence(timeout: 5))
+            XCTAssertTrue(attachment.wait(for: \.isHittable, toEqual: true, timeout: 10))
             XCTAssertEqual(attachment.label, "Add attachment")
             activate(attachment)
             XCTAssertTrue(app.buttons["Photo Library"].firstMatch.waitForExistence(timeout: 5))
@@ -165,8 +165,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         }
 
         let field = app.descendants(matching: .any)[fieldID].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        XCTAssertTrue(field.isHittable)
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 10))
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]

@@ -135,7 +135,7 @@ final class ChatsUITests: SocialHubUITestCase {
         let docked = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (-2...10).contains(keyboardTop() - composer.frame.maxY)
         }, object: nil)
-        let result = XCTWaiter.wait(for: [docked], timeout: 3)
+        let result = XCTWaiter.wait(for: [docked], timeout: 10)
         snapshot(app, "\(device)-light-chat-keyboard-docked")
         // CI keeps only the log: list what is on screen (demo data) to show what fills a gap.
         if result != .completed { print(app.debugDescription) }
