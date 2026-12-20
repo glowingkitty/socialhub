@@ -269,10 +269,14 @@ fn account_free_consent_chat_and_retryable_upgrade_keep_identity_and_data() {
 
     let code = b.connection_code().unwrap();
     let token = field(&code, "token");
-    let mut tampered: Vec<&str> = token.split('.').collect();
-    let wrong_fingerprint = "0".repeat(64);
-    tampered[3] = &wrong_fingerprint;
-    fail(a.scan_connection_code(&tampered.join(".")), "404");
+    // One changed signature byte: refused, revealing nothing.
+    let mut tampered = token.clone().into_bytes();
+    let at = tampered.len() - 20;
+    tampered[at] = if tampered[at] == b'A' { b'B' } else { b'A' };
+    fail(
+        a.scan_connection_code(&String::from_utf8(tampered).unwrap()),
+        "404",
+    );
     let request = a.scan_connection_code(&token).unwrap();
     assert_eq!(request["state"], "pending");
     assert_eq!(a.scan_connection_code(&token).unwrap(), request);

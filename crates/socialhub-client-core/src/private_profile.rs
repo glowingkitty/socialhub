@@ -788,6 +788,24 @@ impl<T: Transport> Client<T> {
         Ok(code)
     }
 
+    /// The QR code from this device alone (`qr_code_local`): the offline code plus the
+    /// profile key already stored, or `profile_key: null` before the first publish. No network
+    /// (docs/specs/offline-qr.md).
+    ///
+    /// `upcoming` holds this and the next codes (`count`, default 8: over three minutes), each
+    /// with `starts_at_ms` and `ends_at_ms` on this device's clock.
+    pub fn qr_code_local(&self, count: usize) -> Result<Value> {
+        let key = match key_bytes(&self.own_private()["key"]) {
+            Some(key) if self.own_private()["published"] == true => json!(qr_key(&key)),
+            _ => Value::Null,
+        };
+        let upcoming = self.qr_codes_ahead(count)?;
+        let mut code = upcoming[0].clone();
+        code["profile_key"] = key;
+        code["upcoming"] = json!(upcoming);
+        Ok(code)
+    }
+
     /// Replace the profile key (`profile_key_rotate`). New QR codes carry the new key and
     /// active connections get it in their next peer card; anyone else who scanned before keeps
     /// only the versions they already fetched.
@@ -827,13 +845,19 @@ impl<T: Transport> Client<T> {
     /// (`private_profile_fetch`). The code is checked like a scan but not used up.
     pub fn private_profile_fetch(&mut self, token: &str, key: &str) -> Result<Value> {
         let key = parse_key(key)?;
-        let owner = token
-            .split('.')
-            .nth(1)
-            .filter(|o| !o.is_empty())
-            .context("invalid_connection_code")?
-            .to_owned();
         let response = self.query("/profile/private", "code", token)?;
+        // A v2 code names nobody (docs/specs/offline-qr.md): the owner comes from the server,
+        // and the envelope, sealed with the owner id as context, opens only for the real one.
+        let owner = if socialhub_crypto::qr::is_v2(token) {
+            text(&response["owner_id"])?.to_owned()
+        } else {
+            token
+                .split('.')
+                .nth(1)
+                .filter(|o| !o.is_empty())
+                .context("invalid_connection_code")?
+                .to_owned()
+        };
         self.open_fetched(&owner, &key, &response)
     }
 

@@ -61,6 +61,7 @@ pub mod profile_links;
 pub mod profile_pictures;
 pub mod provider_health;
 pub mod push_test;
+mod qr_keys;
 pub mod quota;
 pub mod records;
 pub mod relay;
@@ -101,6 +102,7 @@ pub fn app(state: AppState) -> Router {
         .merge(billing::router())
         .merge(anonymous::router())
         .merge(connection_codes::router())
+        .merge(qr_keys::router())
         .merge(invite_links::router())
         .merge(directory::router())
         .merge(diagnostic_reports::router())

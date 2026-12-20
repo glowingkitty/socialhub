@@ -67,6 +67,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var messages: [String: [JSONValue]] = [:]
     var profileName: String?
     var usernameCheck: JSONValue = ["valid": true, "available": true, "suggestions": []]
+    /// This device has a registered QR key: `qr_code_local` answers (docs/specs/offline-qr.md).
+    var qrKey = false
     var feed: [JSONValue] = []
     var feedCursor: Int?
     var authorFeed: [JSONValue] = []
@@ -400,6 +402,16 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return .object(preferences)
             case "reply_reminders": return ["delay_minutes": replyDelay]
             case "reply_reminders_set": replyDelay = args["delay_minutes"]; return ["delay_minutes": replyDelay]
+            case "qr_code_local":
+                guard qrKey else { throw CoreError("qr_key_missing") }
+                let now = Date().timeIntervalSince1970 * 1000
+                let start = (now / 25_000).rounded(.down) * 25_000
+                let upcoming: [JSONValue] = (0..<8).map { i in
+                    ["token": .string("v2.\(Int(start / 25_000) + i).\(String(repeating: String(i), count: 150))"),
+                     "starts_at_ms": .number(start + Double(i) * 25_000), "ends_at_ms": .number(start + Double(i + 1) * 25_000)]
+                }
+                return ["token": upcoming[0]["token"], "refresh_in_ms": .number(start + 25_000 - now),
+                        "profile_key": .string(String(repeating: "K", count: 43)), "upcoming": .array(upcoming)]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
@@ -780,6 +792,43 @@ final class LiveSessionTests: XCTestCase {
         bridge.ownShared = ["name": "Ari"]
         try await session.syncProfileName()
         XCTAssertEqual(session.name, "Ari")
+    }
+
+    func testTheQRIsMadeOnTheDeviceAtOnceWithoutTheNetwork() async throws {
+        let session = makeSession(profile: "ari")
+        bridge.qrKey = true
+        // Airplane mode: every server call fails.
+        bridge.failing["connection_code"] = "offline"
+        let opened = Date()
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        let elapsed = Date().timeIntervalSince(opened)
+        let link = try XCTUnwrap(session.connectionQRText)
+        task.cancel()
+        XCTAssertLessThan(elapsed, 0.1, "time to QR \(elapsed)s")
+        let code = try XCTUnwrap(ConnectionQR.parse(link))
+        XCTAssertTrue(code.token.hasPrefix("v2."))
+        XCTAssertEqual(code.username, "", "a code made on the device names nobody")
+        XCTAssertEqual(code.key, String(repeating: "K", count: 43))
+        XCTAssertNil(session.connectionCodeError)
+        XCTAssertEqual(bridge.ops().first(where: { $0 == "qr_code_local" || $0 == "connection_code" }), "qr_code_local")
+    }
+
+    func testWithoutAQRKeyTheServerCodeIsUsedUntilOneIsRegistered() async throws {
+        let session = makeSession(profile: "ari")
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        task.cancel()
+        XCTAssertTrue(bridge.ops().contains("connection_code"))
+        XCTAssertTrue(try XCTUnwrap(ConnectionQR.parse(try XCTUnwrap(session.connectionQRText))).token.hasPrefix("v1."))
+    }
+
+    func testV2CodesParse() {
+        let token = "v2.70000000.\(String(repeating: "a", count: 150))"
+        let link = ConnectionQR.url(token: token, username: "", key: String(repeating: "K", count: 43))
+        XCTAssertEqual(ConnectionQR.parse(link)?.token, token)
+        XCTAssertNil(ConnectionQR.parse("v2.7.short"))
+        XCTAssertNil(ConnectionQR.parse("v2.x.\(String(repeating: "a", count: 150))"))
     }
 
     func testAGuestQRCarriesNoUsername() async throws {

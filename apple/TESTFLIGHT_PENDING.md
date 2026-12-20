@@ -14,4 +14,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - new: Everything private on your device (drafts, media, shared files, private settings) is now stored encrypted, on iPhone, iPad and Mac.
 - new: Profile photos are never sent to outside services anymore.
 - new: Now and then you're asked whether someone you met looks like their photo: a routine, random check with Yes, No and Not sure.
+- new: Your connection QR code now appears instantly and works without internet, on iPhone, iPad, Mac and Watch.
 <!-- pending:end -->

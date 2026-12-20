@@ -56,6 +56,7 @@
   "connectionCodeExpired": "Dieser QR-Code ist abgelaufen. Bitte die Person, einen neuen zu zeigen.",
   "connectionCodeExpiredLink": "Dieser Verbindungslink ist abgelaufen. Bitte die Person, einen neuen Code zu zeigen.",
   "connectionCodeUsed": "Dieser QR-Code wurde schon verwendet. Bitte die Person, einen neuen zu zeigen.",
+  "qrClockSkew": "Die Uhrzeit dieses Codes stimmt nicht. Bitte die Person, die Uhr ihres Handys auf automatisch zu stellen und ihn neu zu zeigen.",
   "alreadyConnected": "Ihr seid schon verbunden.",
   "callNeedsUpdate": "Für Anrufe brauchen alle in diesem Chat die aktuelle App-Version. Bitte sie, zu aktualisieren, und versuch es dann noch mal.",
   "pairingNeedsLink": "Dieses Gerät braucht zuerst ein Update – oder öffne seinen Kopplungslink oder QR-Code, statt den Code einzutippen.",

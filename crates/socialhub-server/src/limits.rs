@@ -49,8 +49,10 @@ pub struct Tier {
     pub messages: Window,
     /// New connection requests sent: QR scans and `POST /connections/request`.
     pub connection_requests: Window,
-    /// New QR code slots issued (`POST /connections/code`); repeated calls inside the same
-    /// 25-second slot return the same code and are not counted.
+    /// QR connections redeemed (a scan's new request or a preview's redeemed connection),
+    /// counted both for the person showing the code (by their tier) and for the scanner (by
+    /// theirs). Codes are made offline on the device, so issuing one costs nothing
+    /// (docs/specs/offline-qr.md); a repeated scan of the same code is not counted.
     pub qr_codes: Window,
     /// Root posts created (`POST /posts`), any audience. Guests cannot post.
     #[serde(default = "default_posts")]

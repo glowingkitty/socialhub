@@ -1850,6 +1850,7 @@ export interface MessageParams {
   "errors.publicListingsUnavailable": undefined;
   "errors.publicPostingPaused": undefined;
   "errors.publicPostsUnavailable": undefined;
+  "errors.qrClockSkew": undefined;
   "errors.qrRateLimited": undefined;
   "errors.quotaProfileChecks": undefined;
   "errors.quotaStorage": undefined;

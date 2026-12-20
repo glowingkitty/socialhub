@@ -110,6 +110,7 @@ public enum CoreErrors {
         ("own_connection_code", L10n.Errors.ownConnectionCodeScan),
         ("connection_code_expired", L10n.Errors.connectionCodeExpiredLink),
         ("connection_code_used", L10n.Errors.connectionCodeUsed),
+        ("qr_clock_skew", L10n.Errors.qrClockSkew),
         ("already_connected", L10n.Errors.alreadyConnected),
         ("call_needs_update", L10n.Errors.callNeedsUpdate),
         ("pairing_needs_link", L10n.Errors.pairingNeedsLink),

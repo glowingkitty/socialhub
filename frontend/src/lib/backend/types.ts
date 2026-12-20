@@ -778,6 +778,15 @@ export interface Backend {
   connectionCodes?: {
     /** `username`: the account username for the QR text; none for a guest (no username). */
     create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null; username?: string }>;
+    /**
+     * The code made on this device, with no network (docs/specs/offline-qr.md): instant and
+     * offline. `null` until the device registered its QR key (the first `create` online).
+     */
+    local(): Promise<{
+      token: string; refresh_in_ms: number; profile_key?: string | null;
+      /** This and the next codes with the local times they are shown (ms since 1970). */
+      upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[];
+    } | null>;
     preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft; hasSharedProfile: boolean }>;
     saveScannedContact(draft: ContactDraft, hasSharedProfile: boolean): Promise<SavedContact>;
     redeem(ticket: string, token: string, peer: CorePerson): Promise<void>;

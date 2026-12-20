@@ -231,11 +231,15 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
     let code = bob.run_raw(&["connection-code", "--once"], &[PASSWORD]);
     let token = code_token(&code);
     let token = token.as_str();
-    assert!(token.starts_with(&format!("v1.{bob_id}.")));
-    assert_eq!(
-        token.split('.').nth(3).unwrap(),
-        field(&verified, "fingerprint")
+    // Made on Bob's device (docs/specs/offline-qr.md): it names nobody in clear and
+    // commits to the fingerprint Alice verified.
+    assert!(
+        token.starts_with("v2.") && !token.contains(&bob_id),
+        "{token}"
     );
+    assert!(socialhub_crypto::qr::parse(token)
+        .unwrap()
+        .commits_to(&field(&verified, "fingerprint")));
     assert!(code.lines().filter(|l| l.contains('█')).count() > 20);
     let requested = alice.authenticated(&["scan-connection-code", token]);
     let request_id = id(&requested);

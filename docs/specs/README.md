@@ -19,6 +19,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Delivery and testing](delivery-testing.md) | Implementation planning and acceptance criteria |
 | [Contact sync](contact-sync.md) | Contact model v2, per-field merge, tombstones, photos and the sync API (implemented) |
 | [Account-free use](account-free.md) | Device-only contacts and chat, in-person connection codes, account upgrade and limits |
+| [Offline in-person QR](offline-qr.md) | Connection QR made on the device: offline and instant, signed per slot, checked at redemption; security review |
 | [Account recovery](account-recovery.md) | Auth review findings, recovery key, forgotten-password matrix and open decisions |
 | [Media](media.md) | Chunked, seekable, resumable E2EE images/videos for chats and private posts (implemented; analysis hook open) |
 | [Catch-up nudges](catch-up-nudges.md) | Two local evening nudges a week to catch up with people you met (on device; synced choices; extension re-picks) |

@@ -75,6 +75,7 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   own_connection_code: "errors.ownConnectionCode",
   connection_code_expired: "errors.connectionCodeExpired",
   connection_code_used: "errors.connectionCodeUsed",
+  qr_clock_skew: "errors.qrClockSkew",
   already_connected: "errors.alreadyConnected",
   // Pairing by typed code works only with up-to-date devices (post-quantum pairing keys).
   call_needs_update: "errors.callNeedsUpdate",

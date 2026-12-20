@@ -162,27 +162,55 @@ fn connection_requests_are_limited_per_tier_and_per_guest_ip() {
 }
 
 #[test]
-fn qr_codes_count_new_slots_per_tier() {
+fn qr_connections_are_limited_at_redemption_per_tier() {
+    // Codes are made on the device (docs/specs/offline-qr.md): showing one costs nothing, and
+    // the per-tier limit counts connections, for whoever shows the code and whoever scans.
     let s = System::configured(|settings| {
         settings.anonymous_pow_bits = 0;
         settings.limits.guest.qr_codes = day(2);
         settings.limits.account.qr_codes = day(3);
     });
     let mut g = guest(&s, None);
-    let mut a = s.user("qr_account", false);
-    let new_slot = |s: &System| s.sql("DELETE FROM connection_codes");
-    g.connection_code().unwrap();
-    // The same 25-second slot again: same code, not counted.
-    g.connection_code().unwrap();
-    new_slot(&s);
-    g.connection_code().unwrap();
-    new_slot(&s);
-    fail(g.connection_code(), "429: qr_rate_limited");
-    for _ in 0..3 {
-        a.connection_code().unwrap();
-        new_slot(&s);
+    for _ in 0..30 {
+        g.connection_code().unwrap();
     }
-    fail(a.connection_code(), "429: qr_rate_limited");
+    assert_eq!(s.count("SELECT count(*) FROM connection_codes"), 0);
+    // The guest showing the code: two connections a day.
+    let mut scanners: Vec<Sdk> = (0..3)
+        .map(|i| s.user(&format!("qr_scan_{i}"), false))
+        .collect();
+    scan(&mut scanners[0], &mut g).unwrap();
+    scan(&mut scanners[1], &mut g).unwrap();
+    let refused = scan(&mut scanners[2], &mut g);
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|e| e.to_string() == "429: qr_rate_limited"),
+        "{refused:?}"
+    );
+    // The account scanning: three a day, whoever shows the code.
+    let mut a = s.user("qr_account", false);
+    let mut issuers: Vec<Sdk> = (0..4)
+        .map(|i| s.user(&format!("qr_issuer_{i}"), false))
+        .collect();
+    for issuer in issuers.iter_mut().take(3) {
+        scan(&mut a, issuer).unwrap();
+    }
+    let refused = scan(&mut a, &mut issuers[3]);
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|e| e.to_string() == "429: qr_rate_limited"),
+        "{refused:?}"
+    );
+    // Scanning the same code again returns the same request and is not counted.
+    let code = issuers[0].connection_code().unwrap();
+    let mut b = s.user("qr_again", false);
+    let token = code["token"].as_str().unwrap();
+    let first = b.scan_connection_code(token).unwrap();
+    for _ in 0..5 {
+        assert_eq!(b.scan_connection_code(token).unwrap(), first);
+    }
 }
 
 #[test]

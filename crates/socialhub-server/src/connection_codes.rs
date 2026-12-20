@@ -13,7 +13,8 @@ use hmac::{Hmac, Mac};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::Sha256;
-use sqlx::{FromRow, PgConnection};
+use socialhub_crypto::qr;
+use sqlx::PgConnection;
 
 const ROTATION_SECONDS: i64 = 60;
 const GRACE_SECONDS: i64 = 15;
@@ -48,25 +49,8 @@ async fn issue(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let expires_at = (now().div_euclid(ROTATION_SECONDS) + 1) * ROTATION_SECONDS;
     // Only a new 25-second slot counts: the share panel refreshes about once per slot, and
     // repeated calls inside a slot return the same code without creating a row.
-    let issued: bool = sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2)",
-    )
-    .bind(&actor.id)
-    .bind(expires_at)
-    .fetch_one(&s.pool)
-    .await?;
-    if !issued {
-        limits::check(
-            &s,
-            &[limits::Subject {
-                scope: "qr",
-                who: &actor.id,
-                window: &s.settings.limits.tier(&actor).qr_codes,
-            }],
-            "qr_rate_limited",
-        )
-        .await?;
-    }
+    // Old (v1) codes stay for one release; limits now count redemptions, not codes
+    // (docs/specs/offline-qr.md).
     let secret: String = sqlx::query_scalar(
         "INSERT INTO connection_codes(issuer_id,expires_at,secret,one_use) VALUES($1,$2,$3,$4)
          ON CONFLICT (issuer_id,expires_at) DO UPDATE SET secret=connection_codes.secret RETURNING secret",
@@ -105,6 +89,7 @@ struct Code {
     token: String,
 }
 
+/// A v1 code, issued by the server for one slot (kept for one release).
 struct Token<'a> {
     issuer: &'a str,
     expires_at: i64,
@@ -153,6 +138,50 @@ impl<'a> Token<'a> {
         }
         Ok(())
     }
+}
+
+/// Where a code's uses are counted.
+enum Store {
+    V1 { fingerprint: String, tag: Vec<u8> },
+    V2 { key_id: String, nonce: String },
+}
+
+/// A checked code of either kind: whose it is and until when it is accepted.
+struct Checked {
+    issuer: String,
+    expires_at: i64,
+    store: Store,
+}
+
+impl Checked {
+    /// Check `input` for `scanner` (empty for an anonymous preview). v2 codes are made on the
+    /// showing device and verified against its registered key (docs/specs/offline-qr.md).
+    async fn resolve(s: &AppState, input: &str, scanner: &str) -> Result<Self> {
+        if qr::is_v2(input) {
+            let v = crate::qr_keys::verify(s, input).await?;
+            if v.issuer == scanner {
+                return Err(ApiError::unavailable());
+            }
+            return Ok(Self {
+                issuer: v.issuer,
+                // Accepted through the next slot (clock skew): the code's window.
+                expires_at: qr::slot_end(v.parsed.slot + 1),
+                store: Store::V2 {
+                    key_id: v.key_id,
+                    nonce: v.parsed.nonce_text(),
+                },
+            });
+        }
+        let t = Token::parse(input, scanner)?;
+        Ok(Self {
+            issuer: t.issuer.to_owned(),
+            expires_at: t.expires_at,
+            store: Store::V1 {
+                fingerprint: t.fingerprint.to_owned(),
+                tag: t.tag,
+            },
+        })
+    }
 
     async fn scanned_by(
         &self,
@@ -163,35 +192,105 @@ impl<'a> Token<'a> {
             "SELECT id,state FROM connection_requests WHERE sender_id=$1 AND recipient_id=$2 AND code_expires_at=$3",
         )
         .bind(scanner)
-        .bind(self.issuer)
+        .bind(&self.issuer)
         .bind(self.expires_at)
         .fetch_optional(conn)
         .await?)
     }
 
+    /// The code's uses so far (a v2 code gets its row on first sight: that row is what makes
+    /// a replay beyond the use limit fail).
     async fn load(&self, conn: &mut PgConnection, lock: bool) -> Result<StoredCode> {
-        let query = if lock {
-            "SELECT secret,uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2 FOR UPDATE"
-        } else {
-            "SELECT secret,uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2"
-        };
-        let row: StoredCode = sqlx::query_as(query)
-            .bind(self.issuer)
-            .bind(self.expires_at)
-            .fetch_optional(conn)
-            .await?
-            .ok_or_else(ApiError::unavailable)?;
-        self.check_expiry()?;
-        signer(&row.secret, self.issuer, self.expires_at, self.fingerprint)
-            .verify_slice(&self.tag)
-            .map_err(|_| ApiError::unavailable())?;
-        Ok(row)
+        match &self.store {
+            Store::V1 { fingerprint, tag } => {
+                let query = if lock {
+                    "SELECT secret,uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2 FOR UPDATE"
+                } else {
+                    "SELECT secret,uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2"
+                };
+                let (secret, uses, one_use): (String, i32, bool) = sqlx::query_as(query)
+                    .bind(&self.issuer)
+                    .bind(self.expires_at)
+                    .fetch_optional(conn)
+                    .await?
+                    .ok_or_else(ApiError::unavailable)?;
+                if self.expires_at <= now() - GRACE_SECONDS {
+                    return Err(ApiError::unavailable());
+                }
+                signer(&secret, &self.issuer, self.expires_at, fingerprint)
+                    .verify_slice(tag)
+                    .map_err(|_| ApiError::unavailable())?;
+                Ok(StoredCode { uses, one_use })
+            }
+            Store::V2 { key_id, nonce } => {
+                sqlx::query(
+                    "INSERT INTO qr_redemptions(key_id,nonce,issuer_id,code_expires_at,one_use)
+                     SELECT $1,$2,$3,$4,email IS NULL FROM accounts WHERE id=$3
+                     ON CONFLICT DO NOTHING",
+                )
+                .bind(key_id)
+                .bind(nonce)
+                .bind(&self.issuer)
+                .bind(self.expires_at)
+                .execute(&mut *conn)
+                .await?;
+                let query = if lock {
+                    "SELECT uses,one_use FROM qr_redemptions WHERE key_id=$1 AND nonce=$2 FOR UPDATE"
+                } else {
+                    "SELECT uses,one_use FROM qr_redemptions WHERE key_id=$1 AND nonce=$2"
+                };
+                let (uses, one_use): (i32, bool) = sqlx::query_as(query)
+                    .bind(key_id)
+                    .bind(nonce)
+                    .fetch_optional(conn)
+                    .await?
+                    .ok_or_else(ApiError::unavailable)?;
+                Ok(StoredCode { uses, one_use })
+            }
+        }
+    }
+
+    async fn save_uses(&self, conn: &mut PgConnection, uses: i32) -> Result<()> {
+        save_uses(conn, &self.issuer, self.expires_at, self.v2(), uses).await
+    }
+
+    fn v2(&self) -> Option<(&str, &str)> {
+        match &self.store {
+            Store::V2 { key_id, nonce } => Some((key_id, nonce)),
+            Store::V1 { .. } => None,
+        }
     }
 }
 
-#[derive(FromRow)]
+async fn save_uses(
+    conn: &mut PgConnection,
+    issuer: &str,
+    expires_at: i64,
+    v2: Option<(&str, &str)>,
+    uses: i32,
+) -> Result<()> {
+    match v2 {
+        Some((key_id, nonce)) => {
+            sqlx::query("UPDATE qr_redemptions SET uses=$3 WHERE key_id=$1 AND nonce=$2")
+                .bind(key_id)
+                .bind(nonce)
+                .bind(uses)
+                .execute(conn)
+                .await?;
+        }
+        None => {
+            sqlx::query("UPDATE connection_codes SET uses=$3 WHERE issuer_id=$1 AND expires_at=$2")
+                .bind(issuer)
+                .bind(expires_at)
+                .bind(uses)
+                .execute(conn)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
 struct StoredCode {
-    secret: String,
     uses: i32,
     one_use: bool,
 }
@@ -210,6 +309,29 @@ impl StoredCode {
     }
 }
 
+/// QR connections are limited where they happen, per day and tier (docs/specs/rate-limits.md):
+/// for the person showing the code and for the one scanning it.
+async fn charge_redemption(s: &AppState, scanner: &Account, issuer: &Account) -> Result<()> {
+    let tiers = &s.settings.limits;
+    limits::check(
+        s,
+        &[
+            limits::Subject {
+                scope: "qr",
+                who: &issuer.id,
+                window: &tiers.tier(issuer).qr_codes,
+            },
+            limits::Subject {
+                scope: "qr-scan",
+                who: &scanner.id,
+                window: &tiers.tier(scanner).qr_codes,
+            },
+        ],
+        "qr_rate_limited",
+    )
+    .await
+}
+
 /// Check a code exactly like a scan would (signature, expiry, remaining uses for this
 /// scanner) without using it up or creating a request; returns the issuer.
 pub(crate) async fn check_without_use(
@@ -217,20 +339,20 @@ pub(crate) async fn check_without_use(
     actor: &Account,
     token: &str,
 ) -> Result<String> {
-    let token = Token::parse(token, &actor.id)?;
+    let code = Checked::resolve(s, token, &actor.id).await?;
     let mut conn = s.pool.acquire().await?;
-    let code = token.load(&mut conn, false).await?;
-    if token.scanned_by(&mut conn, &actor.id).await?.is_none() {
-        code.next_use(actor)?;
+    let stored = code.load(&mut conn, false).await?;
+    if code.scanned_by(&mut conn, &actor.id).await?.is_none() {
+        stored.next_use(actor)?;
     }
-    Ok(token.issuer.to_owned())
+    Ok(code.issuer)
 }
 
 async fn inspect(
     State(s): State<AppState>,
     ip: ClientIp,
     h: HeaderMap,
-    ApiJson(code): ApiJson<Code>,
+    ApiJson(input): ApiJson<Code>,
 ) -> Result<Json<Value>> {
     let actor = current_device(&s, &h).await?;
     let window = &s.settings.limits.lookups.code_inspects;
@@ -244,15 +366,15 @@ async fn inspect(
         "rate_limited",
     )
     .await?;
-    let token = Token::parse(&code.token, &actor.id)?;
+    let code = Checked::resolve(&s, &input.token, &actor.id).await?;
     let mut conn = s.pool.acquire().await?;
-    let code = token.load(&mut conn, false).await?;
-    if token.scanned_by(&mut conn, &actor.id).await?.is_none() {
-        code.next_use(&actor)?;
+    let stored = code.load(&mut conn, false).await?;
+    if code.scanned_by(&mut conn, &actor.id).await?.is_none() {
+        stored.next_use(&actor)?;
     }
-    let peer = account(&mut conn, token.issuer, false).await?;
+    let peer = account(&mut conn, &code.issuer, false).await?;
     Ok(Json(
-        json!({"peer":public(&peer),"expires_at":token.expires_at}),
+        json!({"peer":public(&peer),"expires_at":code.expires_at}),
     ))
 }
 
@@ -272,15 +394,15 @@ async fn scan(
     ApiJson(scan): ApiJson<Scan>,
 ) -> Result<Json<Value>> {
     let actor = current_device(&s, &h).await?;
-    let token = Token::parse(&scan.token, &actor.id)?;
+    let code = Checked::resolve(&s, &scan.token, &actor.id).await?;
     let mut tx = s.pool.begin().await?;
-    let code = token.load(&mut tx, true).await?;
-    let peer = account(&mut tx, token.issuer, false).await?;
+    let stored = code.load(&mut tx, true).await?;
+    let peer = account(&mut tx, &code.issuer, false).await?;
     let id = validate_request(&scan.request, &actor, &peer)?;
-    if let Some((id, state)) = token.scanned_by(&mut tx, &actor.id).await? {
+    if let Some((id, state)) = code.scanned_by(&mut tx, &actor.id).await? {
         return Ok(Json(json!({"id":id,"state":state})));
     }
-    let uses = code.next_use(&actor)?;
+    let uses = stored.next_use(&actor)?;
     if crate::social::connected(&mut tx, &actor.id, &peer.id).await? {
         return Err(ApiError::new(409, "already_connected"));
     }
@@ -291,16 +413,12 @@ async fn scan(
     {
         return Err(ApiError::invalid("invalid_intro"));
     }
+    charge_redemption(&s, &actor, &peer).await?;
     crate::social::charge_request(&s, &actor, &ip).await?;
     sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request,code_expires_at,via,intro) VALUES($1,$2,$3,$4,$5,'qr',$6)")
-        .bind(id).bind(&actor.id).bind(&peer.id).bind(scan.request.value()).bind(token.expires_at).bind(&scan.intro)
+        .bind(id).bind(&actor.id).bind(&peer.id).bind(scan.request.value()).bind(code.expires_at).bind(&scan.intro)
         .execute(&mut *tx).await?;
-    sqlx::query("UPDATE connection_codes SET uses=$3 WHERE issuer_id=$1 AND expires_at=$2")
-        .bind(&peer.id)
-        .bind(token.expires_at)
-        .bind(uses)
-        .execute(&mut *tx)
-        .await?;
+    code.save_uses(&mut tx, uses).await?;
     tx.commit().await?;
     crate::invite_links::notify_request(&s, &peer.id);
     Ok(Json(json!({"id":id,"state":"pending"})))
@@ -322,25 +440,27 @@ async fn preview(
         "qr_rate_limited",
     )
     .await?;
-    let token = Token::parse(&input.token, "")?;
+    let code = Checked::resolve(&s, &input.token, "").await?;
     let mut conn = s.pool.acquire().await?;
-    let code = token.load(&mut conn, false).await?;
-    let limit = if code.one_use { 1 } else { ACCOUNT_USES };
-    if code.uses >= limit {
+    let stored = code.load(&mut conn, false).await?;
+    let limit = if stored.one_use { 1 } else { ACCOUNT_USES };
+    if stored.uses >= limit {
         return Err(ApiError::new(409, "connection_code_used"));
     }
-    let peer = account(&mut conn, token.issuer, false).await?;
+    let peer = account(&mut conn, &code.issuer, false).await?;
     drop(conn);
-    let profile = match crate::private_profile::stored(&s, token.issuer).await {
+    let profile = match crate::private_profile::stored(&s, &code.issuer).await {
         Ok((version, packet)) => {
-            crate::private_profile::reader_view(token.issuer, version, &packet)
+            crate::private_profile::reader_view(&code.issuer, version, &packet)
         }
         Err(error) if error.status.as_u16() == 404 => Value::Null,
         Err(error) => return Err(error),
     };
     let ticket = random_token();
-    sqlx::query("INSERT INTO connection_scan_tickets(digest,issuer_id,code_expires_at,expires_at) VALUES($1,$2,$3,$4)")
-        .bind(digest(&json!(ticket))).bind(token.issuer).bind(token.expires_at).bind(now() + TICKET_SECONDS)
+    let (key_id, nonce) = code.v2().unzip();
+    sqlx::query("INSERT INTO connection_scan_tickets(digest,issuer_id,code_expires_at,expires_at,qr_key_id,qr_nonce) VALUES($1,$2,$3,$4,$5,$6)")
+        .bind(digest(&json!(ticket))).bind(&code.issuer).bind(code.expires_at).bind(now() + TICKET_SECONDS)
+        .bind(key_id).bind(nonce)
         .execute(&s.pool).await?;
     Ok(Json(
         json!({"ticket":ticket,"peer":public(&peer),"profile":profile}),
@@ -364,8 +484,15 @@ async fn redeem(
     let actor = current_device(&s, &h).await?;
     let mut tx = s.pool.begin().await?;
     let hash = digest(&json!(input.ticket));
-    let (issuer, expiry, request_id): (String, i64, Option<String>) = sqlx::query_as(
-        "SELECT issuer_id,code_expires_at,request_id FROM connection_scan_tickets
+    #[allow(clippy::type_complexity)]
+    let (issuer, expiry, request_id, key_id, nonce): (
+        String,
+        i64,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    ) = sqlx::query_as(
+        "SELECT issuer_id,code_expires_at,request_id,qr_key_id,qr_nonce FROM connection_scan_tickets
          WHERE digest=$1 AND expires_at>$2 FOR UPDATE",
     )
     .bind(&hash)
@@ -388,9 +515,33 @@ async fn redeem(
         }
         return Err(ApiError::new(409, "connection_code_used"));
     }
-    let code: StoredCode = sqlx::query_as(
-        "SELECT secret,uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2 FOR UPDATE",
-    ).bind(&issuer).bind(expiry).fetch_one(&mut *tx).await?;
+    let v2 = key_id.as_deref().zip(nonce.as_deref());
+    let code: StoredCode = match v2 {
+        Some((key_id, nonce)) => {
+            // A key revoked since the preview no longer connects.
+            let (uses, one_use): (i32, bool) = sqlx::query_as(
+                "SELECT r.uses,r.one_use FROM qr_redemptions r JOIN qr_signing_keys k ON k.key_id=r.key_id
+                  WHERE r.key_id=$1 AND r.nonce=$2 AND k.revoked_at IS NULL FOR UPDATE OF r",
+            )
+            .bind(key_id)
+            .bind(nonce)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| ApiError::new(410, "connection_code_expired"))?;
+            StoredCode { uses, one_use }
+        }
+        None => {
+            let (uses, one_use): (i32, bool) = sqlx::query_as(
+                "SELECT uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2 FOR UPDATE",
+            )
+            .bind(&issuer)
+            .bind(expiry)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or_else(|| ApiError::new(410, "connection_code_expired"))?;
+            StoredCode { uses, one_use }
+        }
+    };
     if crate::social::connected(&mut tx, &actor.id, &issuer).await? {
         return Ok(Json(json!({"state":"accepted"})));
     }
@@ -398,6 +549,7 @@ async fn redeem(
     if !crate::invite_links::valid_intro(&input.intro) {
         return Err(ApiError::invalid("invalid_intro"));
     }
+    charge_redemption(&s, &actor, &peer).await?;
     crate::social::charge_request(&s, &actor, &ip).await?;
     crate::strikes::check_not_suspended(&s, &peer).await?;
     sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro,code_expires_at,acceptance_notice_seen)
@@ -407,12 +559,7 @@ async fn redeem(
     crate::social::activate_connection(&s, &mut tx, id, &actor.id, &issuer, false).await?;
     crate::photo_confirmation::schedule(&mut tx, &actor.id, s.now()).await?;
     crate::photo_confirmation::schedule(&mut tx, &issuer, s.now()).await?;
-    sqlx::query("UPDATE connection_codes SET uses=$3 WHERE issuer_id=$1 AND expires_at=$2")
-        .bind(&issuer)
-        .bind(expiry)
-        .bind(uses)
-        .execute(&mut *tx)
-        .await?;
+    save_uses(&mut tx, &issuer, expiry, v2, uses).await?;
     sqlx::query("UPDATE connection_scan_tickets SET request_id=$2 WHERE digest=$1")
         .bind(&hash)
         .bind(id)

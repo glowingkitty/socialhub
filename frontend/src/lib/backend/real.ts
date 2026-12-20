@@ -3111,7 +3111,20 @@ const realBackend: Backend = {
       const code = await core<{ token: string; refresh_in_ms: number; profile_key?: string | null }>("connection_code");
       // Only an account has a username for the QR text; a guest's name stays in the encrypted
       // private profile (the QR's key opens it), never in the QR in clear text.
-      return { ...code, username: session.phase === "signed_in" ? session.status?.account?.username ?? "" : "" };
+      // A code made on the device (v2) names nobody: no username beside it either
+      // (docs/specs/offline-qr.md). Old server codes keep it for scanners of earlier releases.
+      const username = code.token.startsWith("v1.") && session.phase === "signed_in" ? session.status?.account?.username ?? "" : "";
+      return { ...code, username };
+    },
+    async local() {
+      await startRealBackend();
+      try {
+        return await core<{ token: string; refresh_in_ms: number; profile_key?: string | null; upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[] }>("qr_code_local");
+      } catch (error) {
+        // No key yet (never online since this release) or the key expired: `create` online.
+        if (/qr_key_(missing|expired)/.test((error as Error).message)) return null;
+        throw error;
+      }
     },
     async preview({ token, key, username }) {
       await startRealBackend();

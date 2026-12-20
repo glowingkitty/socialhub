@@ -1214,19 +1214,72 @@ public final class LiveSession {
         return (token, result["refresh_in_ms"].int ?? 30_000, result["profile_key"].text)
     }
 
+    /// One code made on this device and when it is shown (this device's clock).
+    public struct LocalCode: Equatable, Sendable {
+        public var token: String
+        public var startsAt: Date
+        public var endsAt: Date
+    }
+
+    /// The codes made on this device (`qr_code_local`, docs/specs/offline-qr.md): the current
+    /// one and the next few, with no network, and the profile key already stored. nil until the
+    /// device registered its QR key (the first `connectionCode()` online).
+    public func localConnectionCodes() async throws -> (codes: [LocalCode], profileKey: String?)? {
+        do {
+            let result = try await call("qr_code_local")
+            let codes: [LocalCode] = (result["upcoming"].array ?? []).compactMap { code in
+                guard let token = code["token"].text, let start = code["starts_at_ms"].double,
+                      let end = code["ends_at_ms"].double else { return nil }
+                return LocalCode(token: token, startsAt: Date(timeIntervalSince1970: start / 1000),
+                                 endsAt: Date(timeIntervalSince1970: end / 1000))
+            }
+            guard !codes.isEmpty else { throw CoreError("invalid_connection_code") }
+            return (codes, result["profile_key"].text)
+        } catch where ["qr_key_missing", "qr_key_expired"].contains(CoreErrors.code(error)) {
+            return nil
+        }
+    }
+
+    /// When this session last synced the QR in the background (at most every 10 minutes).
+    @ObservationIgnored private var lastQRSync: Date?
+
     /// Keeps `connectionQRText` fresh while the share screen shows (cancel the task to stop).
+    /// Codes come from this device, a few slots ahead, and rotate by the clock: instantly, also
+    /// offline, and never held up by a slow network (docs/specs/offline-qr.md). The server's
+    /// code is used only until the device has registered its QR key.
     public func runConnectionCodes() async {
         // A code from an earlier visit may have expired: never show it again.
         defer { connectionQRText = nil }
+        var upcoming: [LocalCode] = []
+        var profileKey: String?
         while !Task.isCancelled {
             var wait = Duration.seconds(5)
             do {
-                let code = try await connectionCode()
-                // Only an account has a username for the QR text; a guest's name stays in the
-                // encrypted private profile (the QR's key opens it), never in the QR in clear text.
-                connectionQRText = ConnectionQR.url(token: code.token, username: isSignedIn ? username : "", key: code.profileKey)
-                connectionCodeError = nil
-                wait = .milliseconds(max(1_000, code.refreshInMs))
+                upcoming.removeAll { $0.endsAt <= clock() }
+                if upcoming.isEmpty, let local = try await localConnectionCodes() {
+                    upcoming = local.codes
+                    profileKey = local.profileKey
+                }
+                if let code = upcoming.first(where: { $0.startsAt <= clock() }) ?? upcoming.first {
+                    // A code made on the device names nobody: no username beside it.
+                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey)
+                    connectionCodeError = nil
+                    wait = .milliseconds(max(250, Int(code.endsAt.timeIntervalSince(clock()) * 1000) + 50))
+                    if lastQRSync.map({ clock().timeIntervalSince($0) > 600 }) ?? true {
+                        lastQRSync = clock()
+                        // Registers or rotates the key and publishes the profile; never blocks.
+                        Task { [weak self] in _ = try? await self?.connectionCode() }
+                    }
+                } else {
+                    lastQRSync = clock()
+                    let code = try await connectionCode()
+                    // Only an account has a username for the QR text, and only old server codes
+                    // carry it; a guest's name stays in the encrypted private profile.
+                    let username = code.token.hasPrefix("v1.") && isSignedIn ? self.username : ""
+                    connectionQRText = ConnectionQR.url(token: code.token, username: username, key: code.profileKey)
+                    connectionCodeError = nil
+                    wait = .milliseconds(max(1_000, code.refreshInMs))
+                }
             } catch {
                 if CoreErrors.code(error) == CoreError.profileRequired.code { return }
                 connectionCodeError = CoreErrors.message(error)

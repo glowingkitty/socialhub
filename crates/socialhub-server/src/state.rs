@@ -392,6 +392,8 @@ pub struct AppState {
     /// In-process counters: the fallback rate limiter used while Dragonfly fails, and the guest
     /// proof-of-work spike level (limits.rs).
     pub local: std::sync::Arc<crate::limits::Local>,
+    /// Per-slot QR tag tables (qr_keys.rs), a cache only.
+    pub(crate) qr_tags: std::sync::Arc<crate::qr_keys::TagCache>,
 }
 impl AppState {
     pub async fn connect(mut settings: Settings) -> anyhow::Result<Self> {
@@ -451,6 +453,7 @@ impl AppState {
             discovery_snapshot,
             discovery_permits,
             local: Default::default(),
+            qr_tags: Default::default(),
         })
     }
     /// "Now" for strikes and restrictions (shifted only by the development clock).

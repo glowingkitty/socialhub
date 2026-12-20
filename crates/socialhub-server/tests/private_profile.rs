@@ -110,12 +110,13 @@ fn private_profile_is_ciphertext_and_needs_a_valid_code_and_the_key() {
         "invalid_profile_key",
     );
     fail(
-        bo.private_profile_fetch(&with_field(&token, 4, &"A".repeat(43)), &key),
+        bo.private_profile_fetch(&with_field(&token, 2, &"A".repeat(150)), &key),
         "404: unavailable",
     );
-    let expired = token.split('.').nth(2).unwrap().parse::<i64>().unwrap() - 3600;
+    // An hour earlier (v2 tokens: `v2.<slot>.<signed blob>`, slots of 25 s).
+    let expired = token.split('.').nth(1).unwrap().parse::<i64>().unwrap() - 144;
     fail(
-        bo.private_profile_fetch(&with_field(&token, 2, &expired.to_string()), &key),
+        bo.private_profile_fetch(&with_field(&token, 1, &expired.to_string()), &key),
         "404: unavailable",
     );
     // The issuer cannot fetch through its own code.
@@ -289,7 +290,7 @@ fn private_profile_fetches_and_updates_are_rate_limited() {
     b.private_profile_fetch(&token, &key).unwrap();
     // Invalid codes count too, so the limit also slows down guessing.
     fail(
-        b.private_profile_fetch(&with_field(&token, 4, &"A".repeat(43)), &key),
+        b.private_profile_fetch(&with_field(&token, 2, &"A".repeat(150)), &key),
         "404: unavailable",
     );
     fail(

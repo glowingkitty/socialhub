@@ -5401,3 +5401,16 @@ Written but unrun: `ProfileTests.testInviteFillsTextWhereTheMessengerAllows`; th
 Differences from web: the row scrolls horizontally in edit mode only via drag of tiles (web scrolls natively);
 no Telegram prefill (its user links take no text); screenshots for the new states still have to be named in
 `frontend/scripts/apple-reference.mjs`.
+
+### Offline in-person QR (20 Dec 2026, owner request for Congress)
+
+The share screen (iPhone, iPad, Mac) and the Watch show the connection QR made on the device: instantly and
+offline ([offline QR](../docs/specs/offline-qr.md)). `LiveSession.runConnectionCodes` asks the core for the
+current code and the next seven (`qr_code_local`), rotates through them by the clock every 25 seconds, and
+syncs in the background at most every 10 minutes (key registration or rotation, profile publishing); the
+server's code is used only until the device has registered its QR key. `ConnectionQR` parses both v1 and v2
+codes. The Watch registers its own key during pairing (core `finish_device`), so it shows its code without the
+phone. Kit tests: `testTheQRIsMadeOnTheDeviceAtOnceWithoutTheNetwork`,
+`testWithoutAQRKeyTheServerCodeIsUsedUntilOneIsRegistered`, `testV2CodesParse`.
+Parity pass: the same as web (local code first, the same batch rotation and background sync rule, no username in
+v2 codes, same server errors). No differences; the views themselves did not change.

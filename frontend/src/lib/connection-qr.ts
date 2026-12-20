@@ -1,5 +1,5 @@
 /** The secret URL fragment stays on the device. Only the signed token goes to the API. */
-const TOKEN = /^v1\.[a-zA-Z0-9_-]+\.\d+\.[a-f0-9]{64}\.[a-zA-Z0-9_-]{43}$/;
+const TOKEN = /^(v1\.[a-zA-Z0-9_-]+\.\d+\.[a-f0-9]{64}\.[a-zA-Z0-9_-]{43}|v2\.\d{1,12}\.[a-zA-Z0-9_-]{150})$/;
 const KEY = /^[A-Za-z0-9_-]{43}$/;
 
 export interface ConnectionCode {

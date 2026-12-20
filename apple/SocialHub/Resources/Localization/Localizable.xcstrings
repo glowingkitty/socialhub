@@ -32411,6 +32411,23 @@
         }
       }
     },
+    "errors.qrClockSkew": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code’s time is off. Ask them to set their phone’s clock to automatic and show it again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Uhrzeit dieses Codes stimmt nicht. Bitte die Person, die Uhr ihres Handys auf automatisch zu stellen und ihn neu zu zeigen."
+          }
+        }
+      }
+    },
     "errors.qrRateLimited": {
       "extractionState": "manual",
       "localizations": {

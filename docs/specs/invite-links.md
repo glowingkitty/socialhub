@@ -12,7 +12,8 @@ Code: server `crates/socialhub-server/src/invite_links.rs` (+ `connection_codes.
 
 ## Share screen
 
-- "Scan this code to connect" and the rotating, signed QR code stay.
+- "Scan this code to connect" and the rotating, signed QR code stay. The code is made on the
+  device, offline and at once ([offline QR](offline-qr.md)); it carries no username.
 - No username under the QR code. The screen shows the **private** photo and **private** name
   (how you introduce yourself), never the public username.
 - Signed-in accounts only: a pill button under the QR code, share icon, "Share profile link" (the

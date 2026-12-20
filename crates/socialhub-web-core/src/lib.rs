@@ -293,6 +293,8 @@ impl<T: Transport + Clone> Session<T> {
         self.prepare_guest()?;
         if self.client.is_anonymous() && self.client.token.is_null() {
             self.client.register_anonymous(self.platform)?;
+            // The QR key while online, so the code shows offline from now on.
+            let _ = self.client.qr_key_ensure();
         }
         Ok(())
     }
@@ -323,6 +325,9 @@ impl<T: Transport + Clone> Session<T> {
         // initial, and its QR code needs the key).
         let _ = self.client.restore_profile_image();
         let _ = self.client.sync_private_profile(true);
+        // This device's own QR key, registered now while it is online (a paired watch gets it
+        // during pairing, so it can show its code without the phone: docs/specs/offline-qr.md).
+        let _ = self.client.qr_key_ensure();
         self.client.persist()?;
         Ok(self.status())
     }
@@ -569,6 +574,8 @@ impl<T: Transport + Clone> Session<T> {
             // this account see theirs (display form).
             "peer_cards_sync" => {
                 let mut synced = self.authed(|c| c.sync_peer_cards())?;
+                // Register or rotate the QR key when due (no request otherwise).
+                let _ = self.authed(|c| c.qr_key_ensure());
                 synced["private_names"] = self.client.peer_private_names();
                 synced["home_addresses"] = self.client.peer_home_addresses();
                 synced["meeting_places"] = self.client.peer_meeting_places();
@@ -609,6 +616,14 @@ impl<T: Transport + Clone> Session<T> {
             // `token#u=<name>&k=<profile_key>`. A failure to publish the private profile never
             // blocks the code: `profile_key` is then null and `profile_error` says why.
             "connection_code" => self.authed(|c| c.connection_code_with_profile())?,
+            // The QR made on this device, instantly and offline (docs/specs/offline-qr.md):
+            // `{token, slot, expires_at, refresh_in_ms, clock_offset_ms, profile_key}`;
+            // `qr_key_missing` until `qr_key_ensure` (or `connection_code`) ran online once.
+            "qr_code_local" => self
+                .client
+                .qr_code_local(args["count"].as_u64().unwrap_or(8) as usize)?,
+            // Register this device's QR key if missing or due for rotation (network).
+            "qr_key_ensure" => self.authed(|c| c.qr_key_ensure())?,
             "meeting_place_share" => {
                 let mut place = args["place"].clone();
                 if let Some(fields) = place.as_object_mut() {
@@ -949,6 +964,7 @@ impl<T: Transport + Clone> Session<T> {
             "deleted_peers" => json!(self.client.deleted_peers()),
             "sign_out" => {
                 if self.signed_in {
+                    self.client.qr_key_forget();
                     let _ = self.client.post_json("/auth/logout", json!({}));
                 }
                 self.fresh()?;

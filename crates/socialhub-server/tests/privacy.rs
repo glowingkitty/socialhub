@@ -65,6 +65,8 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("space_saves", "account_id"),
     ("key_material_audit", "account_id"),
     ("connection_codes", "issuer_id"),
+    ("qr_signing_keys", "account_id"),
+    ("qr_redemptions", "issuer_id"),
     ("anonymous_daily_usage", "device_id"),
     ("account_authenticators", "account_id"),
     ("peer_cards", "owner_id"),

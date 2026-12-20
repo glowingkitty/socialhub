@@ -3668,6 +3668,8 @@ extension L10n {
         public static var publicPostingPaused: String { L10n.string("errors.publicPostingPaused", "You can’t add public tags while public posting is paused. Keep them private for now.") }
         /// Public posts couldn’t load.
         public static var publicPostsUnavailable: String { L10n.string("errors.publicPostsUnavailable", "Public posts couldn’t load.") }
+        /// That code’s time is off. Ask them to set their phone’s clock to automatic and show it again.
+        public static var qrClockSkew: String { L10n.string("errors.qrClockSkew", "That code’s time is off. Ask them to set their phone’s clock to automatic and show it again.") }
         /// Your QR code refreshed very often. Wait a moment, then try again.
         public static var qrRateLimited: String { L10n.string("errors.qrRateLimited", "Your QR code refreshed very often. Wait a moment, then try again.") }
         /// You've used this month's profile photo checks.

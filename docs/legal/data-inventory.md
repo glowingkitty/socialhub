@@ -195,7 +195,9 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 
 | Table | Content | Server can read | Retention | Basis |
 |---|---|---|---|---|
-| `connection_codes` | issuer, rotating secret, uses | metadata | ~25 s + 5 s | Contract |
+| `connection_codes` | issuer, rotating secret, uses (old server-issued codes, one more release) | metadata | ~25 s + 5 s | Contract |
+| `qr_signing_keys` | per device: opaque key id, account, device, QR public key, tag secret, times ([offline QR](../specs/offline-qr.md)) | metadata | 90 days; revoked at sign-out, deleted a day later or with the identity | Contract |
+| `qr_redemptions` | key id, nonce, issuer, window end, uses of a scanned QR code | metadata | the code's window + 10 min | Contract |
 | `connection_requests` | sender, recipient, state, signed request/acceptance | **who asked whom: plaintext**; signed payloads | **never deleted, incl. declined and pending (F10)** | Contract |
 | `connections` | owner, peer, active, version counters, revision | **plaintext graph** | while connected; inactive rows kept (F10) | Contract |
 | `private_profiles` | the details shared with people who scan your QR code (including **private interests**), one signed packet | E2EE (version, size, time: metadata) | until replaced or deleted | Contract |
