@@ -29,8 +29,15 @@ export default async function (page, { checkpoint, caption }) {
   url.hash = "people";
   await page.goto(url.href);
   await apple(page);
-  await page.getByRole("button", { name: /Open (settings|menu)/i }).click();
-  await page.locator('[data-settings-group="appearance"]').click();
+  // Like tests/settings.ts openSettings: step out of an open pane first, retry while the shell settles.
+  const opener = page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible');
+  for (let i = 0; i < 4 && (await opener.count()) === 0; i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); }
+  const menu = page.getByRole("dialog", { name: "Settings" });
+  await expect(async () => {
+    if (!(await menu.isVisible())) await opener.first().click();
+    await expect(menu).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await menu.getByRole("button", { name: "Appearance", exact: true }).click();
   const setting = page.getByRole("group", { name: "Default maps app" });
   await setting.scrollIntoViewIfNeeded();
   await expect(setting.getByRole("button", { name: "Google Maps" })).toHaveAttribute("aria-pressed", "true");
