@@ -192,5 +192,9 @@
   "scanQr": "QR-Code scannen",
   "gettingCode": "Dein Code wird geholt …",
   "selectShare": "Auswählen, was du teilst",
-  "loadingPrivatePicture": "Privates Bild wird geladen"
+  "loadingPrivatePicture": "Privates Bild wird geladen",
+  "shareNotPublic": "Nur die Personen, für die es freigegeben ist, können das sehen. Darum gibt es keinen öffentlichen Link.",
+  "shareLinkFailed": "Der Link konnte nicht erstellt werden. Versuche es noch einmal.",
+  "loadingEvents": "Events werden geladen …",
+  "loadingSpaces": "Spaces werden geladen …"
 }

@@ -192,5 +192,9 @@
   "scanQr": "Scan QR code",
   "gettingCode": "Getting your code…",
   "selectShare": "Select what to share",
-  "loadingPrivatePicture": "Loading private picture"
+  "loadingPrivatePicture": "Loading private picture",
+  "shareNotPublic": "Only the people it’s shared with can see this, so it has no public link.",
+  "shareLinkFailed": "Couldn’t make the link. Try again.",
+  "loadingEvents": "Loading events…",
+  "loadingSpaces": "Loading spaces…"
 }

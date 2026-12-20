@@ -109401,6 +109401,23 @@
         }
       }
     },
+    "watch.loadingEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading events…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events werden geladen …"
+          }
+        }
+      }
+    },
     "watch.loadingPrivatePicture": {
       "extractionState": "manual",
       "localizations": {
@@ -109414,6 +109431,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privates Bild wird geladen"
+          }
+        }
+      }
+    },
+    "watch.loadingSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading spaces…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces werden geladen …"
           }
         }
       }
@@ -110601,6 +110635,40 @@
         }
       },
       "comment": "Status under your own chat message: the server has it."
+    },
+    "watch.shareLinkFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t make the link. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link konnte nicht erstellt werden. Versuche es noch einmal."
+          }
+        }
+      }
+    },
+    "watch.shareNotPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the people it’s shared with can see this, so it has no public link."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Personen, für die es freigegeben ist, können das sehen. Darum gibt es keinen öffentlichen Link."
+          }
+        }
+      }
     },
     "watch.sharedWith": {
       "extractionState": "manual",

@@ -12447,8 +12447,12 @@ extension L10n {
         public static func listingFrom(source: String) -> String { L10n.format("watch.listingFrom", "Listing from %1$@", [L10n.Arg.string(source)]) }
         /// Lives in:
         public static var livesIn: String { L10n.string("watch.livesIn", "Lives in:") }
+        /// Loading events…
+        public static var loadingEvents: String { L10n.string("watch.loadingEvents", "Loading events…") }
         /// Loading private picture
         public static var loadingPrivatePicture: String { L10n.string("watch.loadingPrivatePicture", "Loading private picture") }
+        /// Loading spaces…
+        public static var loadingSpaces: String { L10n.string("watch.loadingSpaces", "Loading spaces…") }
         /// Login
         public static var login: String { L10n.string("watch.login", "Login") }
         /// Sign in to sync your posts, events and contacts with this watch. Until then, everything stays on this watch.
@@ -12587,6 +12591,10 @@ extension L10n {
         public static var sending: String { L10n.string("watch.sending", "Sending…") }
         /// Sent
         public static var sent: String { L10n.string("watch.sent", "Sent") }
+        /// Couldn’t make the link. Try again.
+        public static var shareLinkFailed: String { L10n.string("watch.shareLinkFailed", "Couldn’t make the link. Try again.") }
+        /// Only the people it’s shared with can see this, so it has no public link.
+        public static var shareNotPublic: String { L10n.string("watch.shareNotPublic", "Only the people it’s shared with can see this, so it has no public link.") }
         /// Shared with
         public static var sharedWith: String { L10n.string("watch.sharedWith", "Shared with") }
         /// Sharing…

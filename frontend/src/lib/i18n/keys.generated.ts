@@ -6287,7 +6287,9 @@ export interface MessageParams {
   "watch.list": undefined;
   "watch.listingFrom": { "source": string | number };
   "watch.livesIn": undefined;
+  "watch.loadingEvents": undefined;
   "watch.loadingPrivatePicture": undefined;
+  "watch.loadingSpaces": undefined;
   "watch.login": undefined;
   "watch.loginIntro": undefined;
   "watch.loginNeedsLive": undefined;
@@ -6357,6 +6359,8 @@ export interface MessageParams {
   "watch.selectShare": undefined;
   "watch.sending": undefined;
   "watch.sent": undefined;
+  "watch.shareLinkFailed": undefined;
+  "watch.shareNotPublic": undefined;
   "watch.sharedWith": undefined;
   "watch.sharing": undefined;
   "watch.showPostsFrom": undefined;

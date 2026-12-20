@@ -99,6 +99,7 @@ struct RouteScreen: View {
         case .person(let id): PersonScreen(id: id)
         case .contact(let id): ContactScreen(id: id)
         case .share: ShareScreen()
+        case .shareItem(let item): ShareItemScreen(item: item)
         case .addContact: AddContactScreen()
         case .contactForm: ContactFormScreen()
         case .requests: RequestsScreen()

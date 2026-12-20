@@ -14,19 +14,21 @@ struct PostsScreen: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 6) {
                 let toggle = ViewToggle(grid: Binding(get: { model.postsGrid }, set: { model.postsGrid = $0 }))
-                if sections.latest == nil { toggle.frame(maxWidth: .infinity, alignment: .trailing) }
+                toggle.frame(maxWidth: .infinity)
                 if sections.latest == nil, sections.groups.isEmpty {
                     Text(L10n.Watch.noPosts).font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 20)
                 }
                 if let latest = sections.latest {
-                    // Compact, so other people's posts show on the first screen (owner, 6 Dec 2026):
-                    // the heading shares its row with the list/grid toggle.
-                    HStack(alignment: .center, spacing: 4) {
-                        WatchGroupHeading(heading: ListHeading(title: L10n.Watch.latestPost))
-                            .accessibilityIdentifier("watch-latest-own-heading")
-                        toggle.fixedSize()
+                    WatchGroupHeading(heading: ListHeading(title: L10n.Watch.latestPost))
+                        .accessibilityIdentifier("watch-latest-own-heading")
+                    if model.postsGrid {
+                        // Like iPhone and web: your latest post sits in the grid too.
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)], spacing: 5) {
+                            PostTile(post: latest)
+                        }
+                    } else {
+                        LatestOwnRow(post: latest)
                     }
-                    LatestOwnRow(post: latest)
                 }
                 ForEach(sections.groups) { group in
                     if let heading = group.heading {
@@ -52,17 +54,18 @@ struct PostsScreen: View {
 struct ViewToggle: View {
     @Binding var grid: Bool
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             option(L10n.Watch.a11yListView, id: "list", symbol: "rectangle.grid.1x2", on: !grid) { grid = false }
             option(L10n.Watch.a11yGridView, id: "grid", symbol: "square.grid.2x2", on: grid) { grid = true }
         }
     }
     private func option(_ label: String, id: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+            Image(systemName: symbol).font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(on ? WatchColor.inverse : WatchColor.ink)
-                .frame(width: 32, height: 24)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Capsule().fill(on ? WatchColor.control : WatchColor.surfaceStrong))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -284,6 +287,14 @@ struct PostTile: View {
                             .background(WatchColor.surfaceStrong)
                     }
                 }
+                .overlay(alignment: .bottomTrailing) {
+                    if model.mediaPaths(post).count > 1 {
+                        Label("\(model.mediaPaths(post).count)", systemImage: "square.on.square") // i18n-ignore
+                            .font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                            .padding(.horizontal, 5).padding(.vertical, 3)
+                            .background(Capsule().fill(.black.opacity(0.55))).padding(4)
+                    }
+                }
                 .overlay(alignment: .topTrailing) {
                     if post.video != nil || post.attachments?.first?.isVideo == true {
                         Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
@@ -434,14 +445,21 @@ struct PostViewer: View {
     var body: some View {
         let posts = model.feed.filter { model.mediaPath($0) != nil || $0.video != nil }
         let list = posts.contains { $0.id == start } ? posts : (model.post(start).map { [$0] } ?? []) + posts
+        // One vertical sequence: all pictures of a post (with a page indicator), then the next post.
+        let pages: [ViewerEntry] = list.flatMap { post in
+            let count = max(1, model.mediaPaths(post).count)
+            return (0..<count).map { ViewerEntry(post: post, index: $0, count: count) }
+        }
+        let selectedPost = pages.first { $0.key == selection }?.post.id
         NavigationStack {
             ZStack {
                 TabView(selection: $selection) {
-                    ForEach(list) { post in
-                        ViewerPage(post: post, current: selection == post.id) { tapped in
+                    ForEach(pages) { entry in
+                        ViewerPage(post: entry.post, index: entry.index, count: entry.count,
+                                   current: selection == entry.key) { tapped in
                             overlay = tapped
                         }
-                        .tag(post.id)
+                        .tag(entry.key)
                     }
                 }
                 .tabViewStyle(.verticalPage)
@@ -449,7 +467,7 @@ struct PostViewer: View {
                 .disabled(overlay != .none)
                 .ignoresSafeArea()
 
-                if let post = list.first(where: { $0.id == selection }) ?? model.post(start) {
+                if let post = list.first(where: { $0.id == selectedPost }) ?? model.post(start) {
                     switch overlay {
                     case .text:
                         ViewerText(post: post) { overlay = .none }
@@ -485,7 +503,7 @@ struct PostViewer: View {
             let dx = value.translation.width, dy = value.translation.height
             if dx > 50, abs(dx) > abs(dy) * 1.5 { close() }
         })
-        .onAppear { selection = start }
+        .onAppear { selection = "\(start)#0" }
         .onChange(of: selection) { _, _ in overlay = .none }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer")
@@ -499,18 +517,44 @@ struct PostViewer: View {
 }
 
 /// One post's picture or video. A tap asks for the text, press and hold for like and comment.
+private struct ViewerEntry: Identifiable {
+    let post: Post
+    let index: Int
+    let count: Int
+    var key: String { "\(post.id)#\(index)" }
+    var id: String { key }
+}
+
 private struct ViewerPage: View {
     @Environment(WatchModel.self) private var model
     let post: Post
+    var index = 0
+    var count = 1
     let current: Bool
     let show: (ViewerOverlay) -> Void
 
     var body: some View {
         ZStack {
-            if let url = WatchMedia.videoURL(post.video) {
+            if index == 0, let url = WatchMedia.videoURL(post.video) {
                 LoopingVideo(url: url, muted: false, poster: post.image, playing: current)
-            } else if let path = model.mediaPath(post) {
+            } else if let path = model.mediaPaths(post).indices.contains(index) ? model.mediaPaths(post)[index] : model.mediaPath(post) {
                 WatchPhoto(path: path, name: post.id, initials: false)
+            }
+            if count > 1 {
+                HStack {
+                    Spacer()
+                    VStack(spacing: 4) {
+                        ForEach(0..<count, id: \.self) { dot in
+                            Circle().fill(dot == index ? Color.white : Color.white.opacity(0.4)).frame(width: 6, height: 6)
+                        }
+                    }
+                    .padding(.vertical, 6).padding(.horizontal, 4)
+                    .background(Capsule().fill(.black.opacity(0.45)))
+                    .padding(.trailing, 3)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(index + 1)/\(count)") // i18n-ignore
+                .accessibilityIdentifier("watch-viewer-pages")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -590,12 +634,16 @@ private struct ViewerActions: View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
                 .overlay(Color.black.opacity(0.25).ignoresSafeArea())
-            VStack(spacing: 14) {
+            VStack(spacing: 8) {
                 actionButton(.heart, label: post.liked ? L10n.Watch.unlike : L10n.Watch.like, tint: post.liked ? WatchColor.accent : WatchColor.inverse,
                              identifier: "watch-viewer-like") { like() }
                 actionButton(.comment, label: L10n.Watch.comment, tint: WatchColor.inverse, identifier: "watch-viewer-comment") {
                     model.viewer = nil
                     model.path.append(.comments(post.id))
+                }
+                actionButton(.share, label: L10n.Common.share, tint: WatchColor.inverse, identifier: "watch-viewer-share") {
+                    model.viewer = nil
+                    model.path.append(.shareItem("post:\(post.id)")) // i18n-ignore
                 }
             }
             .opacity(burst ? 0 : 1)
@@ -605,6 +653,7 @@ private struct ViewerActions: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture(perform: hide)
+        .onAppear { WKInterfaceDevice.current().play(.click) } // haptic: the action buttons are up
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer-actions")
         .accessibilityAction(named: L10n.Watch.actionHide, hide)
@@ -628,7 +677,7 @@ private struct ViewerActions: View {
         Button(action: action) {
             WatchIconView(icon, size: 30)
                 .foregroundStyle(tint)
-                .frame(width: 84, height: 56)
+                .frame(width: 84, height: 46)
                 .background(Capsule().fill(WatchColor.control))
         }
         .buttonStyle(.plain)

@@ -384,6 +384,53 @@ final class WatchNavigationTests: XCTestCase {
         shot(spaces, "10-space-detail")
     }
 
+    // Owner feedback, 20 Dec 2026: the long press shows Like, Comment and Share; Share opens the
+    // QR code with the plain link under it. Events and spaces have the same Share at the top.
+    func testViewerShareAndGatheringShare() {
+        let app = openViewer()
+        app.press(forDuration: 0.8)
+        XCTAssertTrue(element(app, "watch-viewer-actions").waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, "watch-viewer-like").exists)
+        XCTAssertTrue(element(app, "watch-viewer-comment").exists)
+        XCTAssertTrue(element(app, "watch-viewer-share").exists, "three buttons: Like, Comment, Share")
+        shot(app, "08-viewer-three-buttons")
+        element(app, "watch-viewer-share").tap()
+        XCTAssertTrue(element(app, "watch-share-item-qr").waitForExistence(timeout: 8), "the QR code of the post link")
+        XCTAssertTrue(element(app, "watch-share-item-link").exists, "the plain link under it")
+        shot(app, "08-post-share-qr")
+        app.terminate()
+
+        let event = launch(["-SHTab", "events", "-SHRoute", "event:crafting"])
+        XCTAssertTrue(element(event, "watch-share-event").waitForExistence(timeout: 10))
+        shot(event, "10-event-detail-share-top")
+        element(event, "watch-share-event").tap()
+        XCTAssertTrue(element(event, "watch-share-item-link").waitForExistence(timeout: 5))
+        shot(event, "10-event-share-qr")
+        event.terminate()
+
+        let space = launch(["-SHTab", "spaces", "-SHRoute", "space:xhain"])
+        XCTAssertTrue(element(space, "watch-share-space").waitForExistence(timeout: 10))
+        element(space, "watch-share-space").tap()
+        XCTAssertTrue(element(space, "watch-share-item-link").waitForExistence(timeout: 5))
+        shot(space, "10-space-share-qr")
+    }
+
+    // Events: "My upcoming events" and the city sections; a space's sections.
+    func testEventSectionsAndSpaceSections() {
+        let app = launch(["-SHTab", "events"])
+        XCTAssertTrue(element(app, "watch-section-pill").waitForExistence(timeout: 10))
+        sleep(2)
+        shot(app, "09-events-sections")
+        app.swipeUp()
+        shot(app, "09-events-sections-scrolled")
+        app.terminate()
+        let space = launch(["-SHTab", "spaces", "-SHRoute", "space:xhain"])
+        XCTAssertTrue(element(space, "watch-save-space").waitForExistence(timeout: 10))
+        shot(space, "10-space-info")
+        space.swipeUp(); space.swipeUp()
+        shot(space, "10-space-communities-events")
+    }
+
     // Frame 12, and a guest's first message: name and terms first (no account, no login).
     func testGuestChat() {
         let first = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"], profile: false)
