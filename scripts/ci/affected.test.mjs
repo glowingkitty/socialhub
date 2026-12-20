@@ -49,7 +49,7 @@ test('Tier 1 selects changed tests, related tests and a smoke case for unmatched
   head = commit();
   assert.equal(run('node', cli, before, head, 'web'), 'tests/flows/hash-navigation.spec.ts');
   const beforeTest = head;
-  write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests.replace('\n}', '\n\n    func testAdded() {}\n}'));
+  write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests.replace('\n}', '\n\n    /// Tests the new behavior.\n    func testAdded() {}\n}'));
   head = commit();
   assert.equal(run('node', cli, beforeTest, head, 'ios'), 'ProfileImagesUITests/testAdded');
 });

@@ -77,7 +77,7 @@ if (platform === 'web' || platform === 'real') {
     for (const [, start, length] of hunks) {
       let first = Number(start);
       let last = first + Math.max(1, Number(length ?? 1)) - 1;
-      while (first < last && !lines[first - 1]?.trim()) first++;
+      while (first < last && /^(?:\s*|\s*\/\/.*)$/.test(lines[first - 1] ?? '')) first++;
       while (last > first && !lines[last - 1]?.trim()) last--;
       const index = methods.findLastIndex((method) => method.line <= first);
       const method = methods[index];
