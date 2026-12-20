@@ -124,6 +124,7 @@ final class SecurityTests: XCTestCase {
         var signedOut = false, deleted = false
         live.onDeviceSignedOut = { signedOut = true }
         live.onAccountDeleted = { deleted = true }
+        await live.finishBackgroundWork()   // sign-in reads must not write the key back after the wipe
         bridge.failing["connections"] = "401: device_signed_out"
         _ = try? await live.call("connections")
         XCTAssertTrue(signedOut)

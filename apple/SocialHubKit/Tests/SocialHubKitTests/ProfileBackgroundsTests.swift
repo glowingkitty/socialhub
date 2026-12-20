@@ -433,7 +433,7 @@ final class ProfileBackgroundsTests: XCTestCase {
         XCTAssertFalse(mika.ai)
         let noa = try XCTUnwrap(live.person("acct:p3")?.background)
         XCTAssertEqual(store.data(noa.card), Data("bg-p3-public-card".utf8))
-        XCTAssertTrue(noa.ai)
+        XCTAssertFalse(noa.ai, "no AI label on backgrounds (owner, 19 Dec 2026)")
         XCTAssertEqual(live.person("acct:p3")?.asPerson.background, noa)
         XCTAssertNil(live.person("acct:p4")?.background, "none: the default style")
         // Unchanged status: no second download; a private reposition only moves the crop.
