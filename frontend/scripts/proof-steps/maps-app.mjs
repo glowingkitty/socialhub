@@ -55,6 +55,7 @@ export default async function (page, { checkpoint, caption }) {
 
   await page.waitForTimeout(1500); // the sealed setting is saved
   url.searchParams.set("step", "navigate");
+  url.searchParams.set("panel", "space:xhain");
   url.hash = "spaces";
   await page.goto(url.href);
   await apple(page);
