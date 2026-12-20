@@ -163,7 +163,7 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
     static func thumbnailData(_ entry: SpotlightEntry) -> Data? {
         // Saved and imported contacts keep their photo in the contact photo store.
         let photo = entry.kind == .imported ? ContactPhotoStore.shared.data(entry.thumbnail)
-                                            : ProfileImageStore.shared.data(entry.thumbnail)
+                                            : ContactActions.shared.model?.guest.live?.profileImageStore.data(entry.thumbnail)
         if let data = photo,
            let image = ProfileImageProcessing.avatar(data, pixels: 64) {
             return jpeg(image)
@@ -186,16 +186,18 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
         attributes.title = entry.title
         attributes.displayName = entry.title
         if !entry.alternateNames.isEmpty { attributes.alternateNames = entry.alternateNames }
-        attributes.contentDescription = entry.kind.isContact
-            ? (entry.nickname ?? entry.text)
-            : (entry.text.isEmpty ? entry.kind.rawValue : entry.text)
+        attributes.contentDescription = entry.text.isEmpty ? nil : entry.text
         attributes.keywords = [entry.kind.rawValue, "SocialHub"] + entry.alternateNames // i18n-ignore: search keyword
-        if !entry.phoneNumbers.isEmpty { attributes.phoneNumbers = entry.phoneNumbers }
+        if !entry.phoneNumbers.isEmpty {
+            attributes.phoneNumbers = entry.phoneNumbers
+            attributes.supportsPhoneCall = NSNumber(value: true)
+        }
         if entry.kind.isContact || entry.kind.opensProfile { attributes.thumbnailData = Self.thumbnailData(entry) }
         let scoped = SpotlightEntry.scopedIdentifier(entry.identifier, account: account)
-        let item = CSSearchableItem(uniqueIdentifier: scoped, domainIdentifier: entry.kind.rawValue,
+        let item = CSSearchableItem(uniqueIdentifier: scoped, domainIdentifier: "socialhub.active-account",
                                     attributeSet: attributes)
-        // The contact's App Intents entity: Spotlight and Siri offer Message and Call for it.
+        item.expirationDate = .distantFuture
+        // Associate the contact with the app's conversation-opening intent.
         if entry.kind.isContact { item.associateAppEntity(ContactEntities.entity(entry, id: scoped, withImage: false), priority: 1) }
         return item
     }
@@ -206,21 +208,24 @@ extension AppModel {
         guard spotlightEnabled, !appLock.settings.enabled, let live = guest.live,
               live.isSignedIn, let account = live.status?.accountId else { return .init(account: nil) }
         var snapshot = SpotlightSearch.Snapshot(account: account)
+        // Observe photo loads that keep the same key.
+        _ = contactPhotoRevision
+        _ = liveMediaRevision
         func add(_ entry: SpotlightEntry?) {
             guard let entry else { return }
             snapshot.entries[entry.identifier] = entry
+            if let thumbnail = entry.thumbnail,
+               entry.kind == .imported ? ContactPhotoStore.shared.has(thumbnail) : live.profileImageStore.data(thumbnail) != nil {
+                snapshot.availablePhotos.insert(entry.identifier)
+            }
         }
-        // Index only the app's current authorized records. Omit private contact fields,
-        // addresses, attachments, chats, drafts and data loaded by a share link.
-        // Contacts (people you have met and are connected with) come first, with their nickname
-        // and thumbnail; their other entries are left out so each person appears once. They are
-        // the person's own contacts on their own device, in the system's protected on-device index
-        // and only while the Privacy setting is on (docs/legal/data-inventory.md, Spotlight).
+        // Only the active session can supply the private meeting details for its connections.
         var contactIds = Set<String>()
-        for person in state.people where person.connected && person.id != guestMe.id && !isFiller(person: person) && !isBlocked(person.id) {
+        for person in live.people.map(\.asPerson) where person.connected && person.id != guestMe.id && !isFiller(person: person) && !isBlocked(person.id) {
             let thumbnail = ProfileImageStore.isPath(person.avatar) ? person.avatar : nil
             add(SpotlightEntry.contact(id: person.id, name: person.name, privateName: person.privateName,
-                                       handle: person.handle, thumbnail: thumbnail))
+                                       handle: person.handle, thumbnail: thumbnail, meeting: person.meetingPlace,
+                                       city: person.privateHomeCity ?? person.homeCity ?? person.currentCity))
             contactIds.insert(person.id)
         }
         // Live imports come from the active account's encrypted core journal.
