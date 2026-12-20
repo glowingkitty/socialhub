@@ -100,9 +100,13 @@ test('a guest’s QR works offline too', async ({ page, browser }) => {
   try {
     await page.goto('/#people');
     await opened(page);
+    // The QR shows at once from a key made on the device; online, the device registers the key
+    // in the background. A code counts once that registration is done, so wait for it here.
+    const registered = page.waitForResponse((r) => r.url().includes('/connections/qr-keys') && r.ok(), { timeout: 60_000 });
     await page.getByRole('button', { name: 'Share your profile' }).first().click();
     await acceptProfileSheet(page, guestName('offqrg'));
     await expect(qrImage(page)).toBeVisible({ timeout: 30_000 });
+    await registered;
     await closeShare(page);
     const cut = await cutApi(page.context());
     await page.context().setOffline(true);
