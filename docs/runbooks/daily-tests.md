@@ -25,7 +25,7 @@ next run without editing anything.
   reports the rest as "not run", so a slow shard is a visible problem, not a cancelled run.
 - The Rust core and the summary runtime are built once (about 35 minutes, job `prepare`) and passed to the
   shards as an artifact. The kit job does not need them.
-- At most 2 shards run in parallel (`max-parallel`), plus the kit job. GitHub queues the rest when the
+- At most 3 shards run in parallel (`max-parallel`), plus the kit job. GitHub queues the rest when the
   account's macOS limit (5, shared with other projects) is reached; the connector's Apple queue does not
   count this workflow.
 - A failed test is run once more on its own. Passing the second time is reported as **flaky**, never as green.

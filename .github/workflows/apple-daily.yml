@@ -1,10 +1,8 @@
 name: Apple daily
 run-name: Apple daily ${{ inputs.date }} ${{ inputs.source_commit }}
 
-# The full Apple suite, once a day: SocialHubKit unit tests and every UI test on iPhone, iPad,
-# Mac and Watch (docs/runbooks/daily-tests.md). Started by the dev host's daily timer
-# (scripts/daily/daily.py start); never by a push. The UI suite is split into shards of about 45
-# tests so that no job gets near the time limit that used to cancel the single big UI run.
+# Tier 2 Apple run. The dev-host controller dispatches it alongside the E2B suites.
+# Smaller targeted diagnostics use the same test runner and a separate concurrency group.
 on:
   workflow_dispatch:
     inputs:
@@ -28,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: apple-full-suite
+  group: ${{ inputs.only != '' && format('apple-diagnostic-{0}', github.run_id) || 'apple-full-suite' }}
   cancel-in-progress: false
 
 env:
@@ -93,7 +91,7 @@ jobs:
           ./apple/scripts/build-core.sh --hosted-ci
           ./apple/scripts/prepare-summary-runtime.sh --with-simulator
           mkdir -p "$RUNNER_TEMP/share"
-          
+
           if [[ -z "$ONLY" ]]; then
             swift test --package-path apple/CoreSmoke
           fi
@@ -113,7 +111,7 @@ jobs:
     timeout-minutes: 110
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.key }}
     steps:

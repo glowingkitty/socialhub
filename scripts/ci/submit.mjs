@@ -1,15 +1,19 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
-  state, status, tier1, watch,
+  state, status, tier1, waiter, watch,
 } from './github.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
 const bootstrap = args.includes('--bootstrap');
+const testflightFlag = args.includes('--testflight');
+if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg))) {
+  throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
+}
 const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
 const chat = process.env.OPENMATES_CHAT_ID || process.env.CLAUDE_CODE_SESSION_ID;
 const slot = chat || createHash('sha256').update(process.cwd()).digest('hex').slice(0, 20);
@@ -29,9 +33,18 @@ if (base === revision) throw new Error('The candidate is already the dev tip');
 if (!bootstrap && !ancestor(main, base)) throw new Error('The initial dev/main reconciliation requires --bootstrap');
 
 writeFileSync(current, token, { mode: 0o600 });
-const record = { revision, base, chat, token, started, state: 'pending' };
+const changes = git('diff', '--name-only', base, revision).split('\n');
+const testflight = testflightFlag || changes.some((file) => /^apple\//.test(file)
+  && !/Tests?\/|\.md$|^apple\/scripts\//.test(file));
+const record = { revision, base, chat, token, started, testflight, state: 'pending' };
+const completion = join(home, 'projects/openmates-dev-mcp/chat_completion.py');
+const waitKey = chat ? `socialhub-release-${chat}-tier-1-${revision}` : null;
+const lifecycle = (...arguments_) => execFileSync('python3', [completion, ...arguments_], { stdio: 'inherit' });
+if (chat && !checkOnly) lifecycle('wait-release', 'socialhub', revision, 'tier-1');
 function save() {
-  writeFileSync(recordPath, JSON.stringify(record), { mode: 0o600 });
+  const temp = `${recordPath}.${token}.tmp`;
+  writeFileSync(temp, JSON.stringify(record), { mode: 0o600 });
+  renameSync(temp, recordPath);
 }
 function selected(platform) {
   return execFileSync('node', ['scripts/ci/affected.mjs', base, revision, platform], { encoding: 'utf8' }).split('\n').filter(Boolean);
@@ -43,7 +56,7 @@ try {
   git('push', '--quiet', 'origin', `${revision}:refs/tags/${temporaryTag}`);
   if (!checkOnly) status(revision, tier1, 'pending', 'Apple and E2B checks in progress');
   // During cutover apple.yml already exists on main, but its Tier 1 job lives on the candidate.
-  const ref = bootstrap ? temporaryTag : 'dev';
+  const ref = bootstrap || changes.includes('.github/workflows/apple.yml') ? temporaryTag : 'dev';
   const id = await dispatch('apple.yml', ref, {
     mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: token, candidate_slot: slot,
   }, title);
@@ -85,8 +98,8 @@ try {
     record.integrated = true;
     save();
     if (chat) {
-      const completion = join(home, 'projects/openmates-dev-mcp/chat_completion.py');
-      execFileSync('python3', [completion, 'wait-main', 'socialhub', revision], { stdio: 'inherit' });
+      lifecycle('register-candidate', 'socialhub', revision, ...(testflight ? ['--testflight'] : []));
+      lifecycle('wait-release', 'socialhub', revision, 'promotion');
     }
   }
 } catch (error) {
@@ -98,6 +111,13 @@ try {
   }
   process.exitCode = 1;
 } finally {
+  if (waitKey && !checkOnly) {
+    try {
+      waiter('fire', chat, waitKey, ['--message', `SocialHub Tier 1 ${record.state} for ${revision}. ${record.integrated ? 'Integrated on dev and waiting for promotion.' : 'The candidate needs attention before integration.'} ${record.apple ?? ''}`]);
+    } catch (error) {
+      log(`Could not deliver Tier 1 result for ${revision}: ${error.message}`);
+    }
+  }
   try {
     git('push', '--quiet', 'origin', `:refs/tags/${temporaryTag}`);
   } catch {

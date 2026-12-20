@@ -27,7 +27,7 @@ async function full(revision, previous, purpose) {
   const target = join(dir, 'result.json');
   mkdirSync(dir, { mode: 0o700 });
   const result = {
-    purpose, sha: revision, previous_sha: previous, started: new Date(started).toISOString(),
+    purpose, branch: 'dev', sha: revision, previous_sha: previous, started: new Date(started).toISOString(),
     status: 'running', finalization: 'open', areas: {}, failed_tests: [], flaky_tests: [], problems: [],
     commit_range: `${previous.slice(0, 9)}..${revision.slice(0, 9)}`, apple: {}, e2b: {},
   };
@@ -95,12 +95,26 @@ async function full(revision, previous, purpose) {
 }
 
 const fingerprints = (result) => new Set([...result.failed_tests, ...result.flaky_tests].map(({ area, id }) => `${area}: ${id}`));
-function ownerOf(commit) {
+function candidates() {
   const candidates = join(state, 'candidates');
-  if (!existsSync(candidates)) return undefined;
-  for (const file of readdirSync(candidates).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))) {
-    const record = read(join(candidates, file));
-    if (record.integrated && record.chat && ancestor(commit, record.revision) && !ancestor(commit, record.base)) return record.chat;
+  if (!existsSync(candidates)) return [];
+  return readdirSync(candidates).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
+    .map((file) => read(join(candidates, file))).filter((record) => record.integrated && record.chat);
+}
+function ownerOf(commit) {
+  return candidates().find((record) => ancestor(commit, record.revision) && !ancestor(commit, record.base))?.chat;
+}
+function releaseChats(from, tip, appleUrl) {
+  for (const candidate of candidates()) {
+    const { chat, revision, testflight } = candidate;
+    if (candidate.released || !ancestor(revision, tip) || ancestor(revision, from)) continue;
+    if (testflight) {
+      execFileSync('scripts/testflight-batch.sh', ['request', '--chat', chat, '--commit', revision], { stdio: 'inherit' });
+    }
+    const key = `socialhub-release-${chat}-promotion-${revision}`;
+    waiter('add', chat, key, ['--kind', 'background', '--on', 'SocialHub promotion']);
+    waiter('fire', chat, key, ['--message', `SocialHub candidate ${revision} is included in promoted main ${tip}. ${testflight ? 'TestFlight is queued from main.' : 'No TestFlight build was requested.'} ${appleUrl ?? ''}`]);
+    save(join(state, 'candidates', `${revision}.json`), { ...candidate, released: new Date().toISOString() });
   }
 }
 async function diagnose(previous, result) {
@@ -157,8 +171,11 @@ async function batch(force) {
   fetchBranches();
   const revision = sha('origin/dev');
   const previous = sha('origin/main');
-  if (revision === previous && !force) { log('Dev and main match'); return; }
   const last = maybeRead(latest);
+  if (last?.status === 'passed' && ancestor(last.sha, previous)) {
+    releaseChats(last.previous_sha, last.sha, last.apple.url);
+  }
+  if (revision === previous && !force) { log('Dev and main match'); return; }
   if (!force && last?.sha === revision && (last.status === 'failed' || last.promoted)) return;
   if (!ancestor(previous, revision)) throw new Error('Main is not an ancestor of dev');
   if (checkStatus(revision, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${revision}`);
@@ -181,6 +198,7 @@ async function batch(force) {
   if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');
   save(latest, { ...result, promoted: new Date().toISOString() });
   log(`Promoted ${revision} to main`);
+  releaseChats(previous, revision, result.apple.url);
 }
 
 let force = process.argv.includes('--force');
