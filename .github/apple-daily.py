@@ -143,7 +143,7 @@ def destination(spec: str) -> str | None:
     if not udid and kind == "iOS":
         created = subprocess.run(["xcrun", "simctl", "create", model, model], capture_output=True, text=True)
         udid = created.stdout.strip() if created.returncode == 0 else None
-    return f"{platform},id={udid}" if udid else None
+    return f"platform={platform},id={udid}" if udid else None
 
 
 def parse_xcresult(bundle: Path) -> list[dict]:

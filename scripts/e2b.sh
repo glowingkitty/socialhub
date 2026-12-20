@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run SocialHub's Linux test suites in an E2B sandbox (owner rule, 23 Nov 2026).
 #
-# GitHub Actions is disabled for SocialHub and test suites never run on the dev server.
+# Linux test suites run in E2B and Apple lanes run on GitHub Actions.
 # This wrapper uploads ONE committed revision (git archive, so uncommitted edits are not
 # tested) to a fresh Linux E2B sandbox, runs scripts/e2b/suite.sh there, streams the output
 # and exits with the suite's status. It uses the dev server's shared standalone E2B runner
