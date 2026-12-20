@@ -42,6 +42,10 @@ pub fn router() -> Router<AppState> {
 struct Register {
     public_key: String,
     tag_secret: String,
+    /// A random v4 UUID the device chose when it made the key offline (it showed codes under
+    /// it before registering). Without one the server picks it.
+    #[serde(default)]
+    key_id: Option<String>,
 }
 
 async fn register(
@@ -63,9 +67,34 @@ async fn register(
     )
     .await?;
     let device = crate::account_security::session_device(&s, &h).await?;
-    let key_id = uuid::Uuid::new_v4().to_string();
+    let key_id = match &input.key_id {
+        Some(id) => match uuid::Uuid::parse_str(id) {
+            Ok(u) if u.get_version_num() == 4 && u.hyphenated().to_string() == *id => id.clone(),
+            _ => return Err(ApiError::invalid("invalid_request")),
+        },
+        None => uuid::Uuid::new_v4().to_string(),
+    };
     let now = s.now();
     let expires = now + chrono::Duration::days(KEY_DAYS);
+    // A retry after a lost answer finds its own row: the same key again is a success.
+    let existing: Option<(String, String, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)> =
+        sqlx::query_as(
+            "SELECT account_id, public_key, created_at, expires_at FROM qr_signing_keys WHERE key_id=$1",
+        )
+        .bind(&key_id)
+        .fetch_optional(&s.pool)
+        .await?;
+    if let Some((account, public, created, expires)) = existing {
+        if account != actor.id || public != input.public_key {
+            return Err(ApiError::new(409, "qr_key_conflict"));
+        }
+        return Ok(Json(json!({
+            "key_id": key_id,
+            "expires_at": expires.timestamp(),
+            "rotate_after": (created + chrono::Duration::days(ROTATE_DAYS)).timestamp(),
+            "server_time_ms": now.timestamp_millis(),
+        })));
+    }
     let mut tx = s.pool.begin().await?;
     sqlx::query(
         "INSERT INTO qr_signing_keys(key_id,account_id,device_id,public_key,tag_secret,created_at,expires_at)

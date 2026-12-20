@@ -22,6 +22,7 @@ import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { connectionQrText } from "#lib/connection-qr";
 import { ownCodeMetHint } from "#lib/met-context";
+import { events, record } from "#lib/diagnostics/log";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "./PersonIcon";
 import { social } from "#lib/social";
@@ -152,7 +153,11 @@ export default function ShareProfile(props: Props) {
       shareUrlRef.current = url;
       statusRef.current = "";
       // Time to QR on open (docs/specs/offline-qr.md: target under 100 ms), read by tests.
-      if (qrReadyMs.current < 0) qrReadyMs.current = Math.round(performance.now() - opened);
+      if (qrReadyMs.current < 0) {
+        qrReadyMs.current = Math.round(performance.now() - opened);
+        // Numbers only, in the consented diagnostics a problem report can carry.
+        record(events.startup, 5, qrReadyMs.current, 0);
+      }
     };
     // Online in the background: registers or rotates this device's QR key and publishes the
     // private profile. It never holds up the code, and runs at most every 10 minutes and only
@@ -162,6 +167,7 @@ export default function ShareProfile(props: Props) {
       synced = true;
       lastQrSync = Date.now();
       void connections.create().then((code) => {
+        connections.refreshMaterial?.();
         if (active && !code.token.startsWith("v1.")) upcoming = [];
       }).catch(() => {});
     };
@@ -170,7 +176,9 @@ export default function ShareProfile(props: Props) {
     let upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[] = [];
     let profileKey: string | null | undefined;
     const refill = async () => {
-      const local = await connections.local();
+      // From the QR worker first (material in memory, never behind a network call), then
+      // through the core.
+      const local = (await connections.instant?.()) ?? (await connections.local());
       if (!local) return false;
       upcoming = local.upcoming;
       profileKey = local.profile_key;
@@ -209,6 +217,8 @@ export default function ShareProfile(props: Props) {
       }
     };
     void refresh();
+    // A changed profile key reaches the next batch (local; queued behind other core work).
+    connections.refreshMaterial?.();
     return () => { active = false; clearTimeout(timer); };
   }, [connections]);
   useEffect(() => {

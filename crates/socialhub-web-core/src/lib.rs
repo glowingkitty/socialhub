@@ -261,6 +261,8 @@ impl<T: Transport + Clone> Session<T> {
         client.journal = Some(Box::new(self.journal.clone()));
         self.client = client;
         self.signed_in = true;
+        // The QR key exists before Share is opened (made here, no network; registered later).
+        let _ = self.client.qr_key_prepare();
         Ok(self.status())
     }
     /// The encrypted record the core asked to persist since the last take, if any.
@@ -293,7 +295,7 @@ impl<T: Transport + Clone> Session<T> {
         self.prepare_guest()?;
         if self.client.is_anonymous() && self.client.token.is_null() {
             self.client.register_anonymous(self.platform)?;
-            // The QR key while online, so the code shows offline from now on.
+            // Make the QR key and register it while online.
             let _ = self.client.qr_key_ensure();
         }
         Ok(())
@@ -618,10 +620,18 @@ impl<T: Transport + Clone> Session<T> {
             "connection_code" => self.authed(|c| c.connection_code_with_profile())?,
             // The QR made on this device, instantly and offline (docs/specs/offline-qr.md):
             // `{token, slot, expires_at, refresh_in_ms, clock_offset_ms, profile_key}`;
-            // `qr_key_missing` until `qr_key_ensure` (or `connection_code`) ran online once.
-            "qr_code_local" => self
-                .client
-                .qr_code_local(args["count"].as_u64().unwrap_or(8) as usize)?,
+            // The key is made here when missing (no network) and registered later.
+            "qr_code_local" => {
+                let _ = self.client.qr_key_prepare();
+                self.client
+                    .qr_code_local(args["count"].as_u64().unwrap_or(8) as usize)?
+            }
+            // What the app keeps in memory to make codes outside this queue (`qr_codes` /
+            // `sh_qr_codes`): key, fingerprint, clock offset and the QR's profile key.
+            "qr_material" => {
+                let _ = self.client.qr_key_prepare();
+                self.client.qr_material_shown()?
+            }
             // Register this device's QR key if missing or due for rotation (network).
             "qr_key_ensure" => self.authed(|c| c.qr_key_ensure())?,
             "meeting_place_share" => {

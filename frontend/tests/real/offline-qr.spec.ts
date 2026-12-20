@@ -117,3 +117,27 @@ test('a guest’s QR works offline too', async ({ page, browser }) => {
     await friend.close();
   }
 });
+
+// Marco, 20 Dec 2026: on every open the QR took a second or more. The core worker runs one call
+// at a time and blocks on the network, so a code made there waited behind any slow request. The
+// QR now comes from a separate worker that holds the QR material.
+test('the QR shows at once while a slow network call holds the core', async ({ page }) => {
+  test.setTimeout(180_000);
+  await signUp(page, account('offqrslow'));
+  await openShare(page);
+  await closeShare(page);
+  // Every API request now takes 4 seconds: the core worker is stuck in one when Share opens.
+  const matches = (url: URL) => url.href.startsWith(API_URL);
+  let pending = 0;
+  await page.context().route(matches, async (route) => {
+    pending += 1;
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    pending -= 1;
+    await route.continue().catch(() => {});
+  });
+  await expect.poll(() => pending, { timeout: 30_000 }).toBeGreaterThan(0);
+  const { readyMs, wallMs } = await openShare(page);
+  console.log(`time to QR with a slow call in the core: ${readyMs} ms from open (${wallMs} ms click to visible)`);
+  expect(readyMs).toBeLessThan(100);
+  await page.context().unroute(matches);
+});

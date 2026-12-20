@@ -17,9 +17,11 @@ public enum DiagnosticEvent: Int, Sendable {
     }
 }
 
-/// Startup event fields: stage, stage duration in ms, and ms since launch.
+/// Startup event fields: stage, stage duration in ms, and ms since launch. `qrShown`: the time
+/// from opening Share to the first frame with the live QR (docs/specs/offline-qr.md), with 0 for
+/// the time since launch.
 public enum StartupStage: UInt64 {
-    case journal = 1, cachedMessages, cachedProfilePhoto, downloadedProfilePhoto
+    case journal = 1, cachedMessages, cachedProfilePhoto, downloadedProfilePhoto, qrShown
 }
 
 public enum DiagnosticRetention: Int, CaseIterable, Sendable {

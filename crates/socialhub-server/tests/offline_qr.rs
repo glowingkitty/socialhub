@@ -273,3 +273,92 @@ fn a_scanner_refuses_a_server_that_swaps_the_identity() {
     assert!(socialhub_client_core::qr_codes::code_names(&token, &ari.account).unwrap());
     assert!(!socialhub_client_core::qr_codes::code_names(&token, &cy.account).unwrap());
 }
+
+#[test]
+fn a_key_made_offline_shows_codes_at_once_and_they_count_once_registered() {
+    let s = system();
+    let mut ari = s.user("ari_prepared", false);
+    // At sign-up or launch, with no network: the key and its id are made on the device.
+    assert!(ari.qr_key_prepare().unwrap());
+    assert!(!ari.qr_key_prepare().unwrap(), "made once");
+    assert_eq!(
+        s.count("SELECT count(*) FROM qr_signing_keys"),
+        0,
+        "nothing sent yet"
+    );
+    let early = field(&ari.qr_code_offline().unwrap(), "token");
+    let key_id = field(&ari.state["qr_key"], "key_id");
+    assert_eq!(uuid::Uuid::parse_str(&key_id).unwrap().get_version_num(), 4);
+
+    // Made from the material alone (what the app keeps in memory, outside the core's queue):
+    // the same key and slot as the core's own code.
+    let material = ari.qr_material(serde_json::Value::Null).unwrap();
+    let codes =
+        socialhub_client_core::qr_codes::codes_from_material(&material, now_ms(), 8).unwrap();
+    assert_eq!(codes["upcoming"].as_array().unwrap().len(), 8);
+    let made = qr::parse(&field(&codes, "token")).unwrap();
+    assert_eq!(made.slot, qr::parse(&early).unwrap().slot);
+    let started = Instant::now();
+    for _ in 0..100 {
+        socialhub_client_core::qr_codes::codes_from_material(&material, now_ms(), 8).unwrap();
+    }
+    eprintln!(
+        "time to QR (8 codes from material): {:?}",
+        started.elapsed() / 100
+    );
+
+    // A scan before registration finds no key.
+    let mut bo = s.user("bo_prepared", false);
+    let error = bo.scan_connection_code(&early).unwrap_err();
+    assert!(format!("{error:#}").contains("unavailable"), "{error:#}");
+
+    // Registered lazily under the id it already had: the earlier code now connects.
+    assert_eq!(ari.qr_key_ensure().unwrap()["registered"], true);
+    assert_eq!(field(&ari.state["qr_key"], "key_id"), key_id);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM qr_signing_keys WHERE key_id='{key_id}'"
+        )),
+        1
+    );
+    assert_eq!(bo.scan_connection_code(&early).unwrap()["state"], "pending");
+    assert_eq!(
+        ari.qr_key_ensure().unwrap()["registered"],
+        false,
+        "registered once"
+    );
+
+    // A lost answer: sending the same key again is a success, not a second key.
+    let private: [u8; 32] = socialhub_client_core::decoded(&ari.state["qr_key"]["private_key"])
+        .unwrap()
+        .try_into()
+        .unwrap();
+    let again = json!({
+        "public_key": socialhub_client_core::encoded(qr::public_key(&private)),
+        "tag_secret": socialhub_client_core::encoded(qr::tag_secret(&private).as_ref()),
+        "key_id": key_id,
+    });
+    assert_eq!(
+        field(
+            &ari.post_json("/connections/qr-keys", again.clone())
+                .unwrap(),
+            "key_id"
+        ),
+        key_id
+    );
+    // Another account can't take the id, and an id must be a v4 UUID.
+    let taken = bo
+        .post_json("/connections/qr-keys", again.clone())
+        .unwrap_err();
+    assert!(
+        format!("{taken:#}").contains("qr_key_conflict"),
+        "{taken:#}"
+    );
+    let mut odd = again;
+    odd["key_id"] = json!("ari");
+    let refused = bo.post_json("/connections/qr-keys", odd).unwrap_err();
+    assert!(
+        format!("{refused:#}").contains("invalid_request"),
+        "{refused:#}"
+    );
+}

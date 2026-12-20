@@ -192,6 +192,9 @@ public enum CoreErrors {
 public protocol CoreBridge: Sendable {
     /// One op; returns the envelope's `result` or throws `CoreError(error)`.
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue
+    /// QR codes from `qr_material` (`sh_qr_codes`), made at once on the calling thread: never
+    /// queued behind the core's network calls (docs/specs/offline-qr.md).
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue
     /// Reopens the device from its journal record and base64 master key; returns `status`.
     func restore(record: JSONValue, master: String) async throws -> JSONValue
     /// The encrypted journal record written since the last take, nil when unchanged.
@@ -298,6 +301,12 @@ public final class MemoryMasterKeyStore: MasterKeyStore, @unchecked Sendable {
     public func clear() throws { lock.withLock { master = nil } }
 }
 
+public extension CoreBridge {
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        throw CoreError("qr_codes_unavailable")
+    }
+}
+
 /// The app's door to the core: serialized calls with the journal committed before each result.
 public actor CoreClient {
     public let apiURL: String
@@ -314,6 +323,11 @@ public actor CoreClient {
     private var projectingPage = false
     private var pageWaiters: [CheckedContinuation<Void, Never>] = []
     private var localReader: (account: String, bridge: any CoreBridge)?
+
+    /// QR codes from material kept in memory, at once and on the calling thread (no queue).
+    public nonisolated func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        try bridge.qrCodes(material: material, nowMs: nowMs, count: count)
+    }
 
     public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore,
                 makeLocalReader: (@Sendable () throws -> any CoreBridge)? = nil) {

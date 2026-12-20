@@ -22,4 +22,6 @@ export class WebCore {
   takeJournal(): string | undefined;
 }
 export function mediaProvenance(file: Blob, format: string): string | undefined;
+/** QR codes from the `qr_material` op, without a core (the QR worker; docs/specs/offline-qr.md). */
+export function qrCodes(material: string, nowMs: number, count: number): string;
 export default function init(options?: { module_or_path: string | URL | Response | BufferSource | WebAssembly.Module }): Promise<unknown>;

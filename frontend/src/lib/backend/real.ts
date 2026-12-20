@@ -1505,6 +1505,33 @@ let readerModule: WebAssembly.Module | undefined;
 type DevicePage = { rows: ChatMessage[] | null; cached?: boolean };
 const reads = new Map<number, (page: DevicePage) => void>();
 
+// The QR worker (docs/specs/offline-qr.md): makes the share screen's codes from material the
+// core worker sends it directly, so they never wait behind a network call in the core worker.
+let qrWorker: Worker | undefined;
+let qrSeq = 0;
+const qrWaits = new Map<number, (codes: QrCodes | null) => void>();
+type QrCodes = { token: string; refresh_in_ms: number; profile_key?: string | null; upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[] };
+
+function openQrWorker(core: Worker) {
+  qrWorker = new Worker(new URL("./qr.worker.ts", import.meta.url), { type: "module", name: "socialhub-qr" });
+  qrWorker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: QrCodes }>) => {
+    qrWaits.get(event.data.id)?.(event.data.ok ? event.data.result ?? null : null);
+    qrWaits.delete(event.data.id);
+  };
+  qrWorker.onerror = closeQrWorker;
+  if (readerModule) qrWorker.postMessage({ module: readerModule });
+  const channel = new MessageChannel();
+  qrWorker.postMessage({ port: channel.port2 }, [channel.port2]);
+  core.postMessage({ op: "qr_port" }, [channel.port1]);
+}
+
+function closeQrWorker() {
+  qrWorker?.terminate();
+  qrWorker = undefined;
+  for (const resolve of qrWaits.values()) resolve(null);
+  qrWaits.clear();
+}
+
 function closePageReader() {
   openOnceChat = null;
   setReaderEpoch(0);
@@ -3122,6 +3149,18 @@ const realBackend: Backend = {
       const username = code.token.startsWith("v1.") && session.phase === "signed_in" ? session.status?.account?.username ?? "" : "";
       return { ...code, username };
     },
+    instant() {
+      const qr = qrWorker;
+      if (!qr) return Promise.resolve(null);
+      const id = ++qrSeq;
+      return new Promise<QrCodes | null>((resolve) => {
+        qrWaits.set(id, resolve);
+        qr.postMessage({ id, nowMs: Date.now(), count: 8 });
+      });
+    },
+    refreshMaterial() {
+      if (worker) void core("qr_material_push").catch(() => {});
+    },
     async local() {
       await startRealBackend();
       try {
@@ -3479,6 +3518,7 @@ export function stopCore() {
   stopSocial();
   worker?.terminate();
   worker = null;
+  closeQrWorker();
   for (const [, w] of waiting) w.reject(new Error("core_stopped"));
   waiting.clear();
 }
@@ -3724,6 +3764,7 @@ async function initializeRealBackend() {
     if (event.data.event === "reader_wasm" && event.data.module) {
       readerModule = event.data.module;
       pageReader?.postMessage({ module: readerModule });
+      qrWorker?.postMessage({ module: readerModule });
       return;
     }
     if (event.data.event === "reader_epoch") { setReaderEpoch(event.data.epoch ?? 0); return; }
@@ -3749,6 +3790,7 @@ async function initializeRealBackend() {
       w.reject(new Error(event.data.error));
     }
   };
+  openQrWorker(worker);
   worker.onerror = (event) => {
     closePageReader();
     session.phase = "failed";

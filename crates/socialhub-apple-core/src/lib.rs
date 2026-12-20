@@ -348,6 +348,25 @@ pub unsafe extern "C" fn sh_core_restore(
 /// One core operation. `args` is a JSON object; `bytes` (may be NULL) carries a photo or file.
 /// Envelope result.
 ///
+/// QR codes from the `qr_material` op (docs/specs/offline-qr.md), with no core handle: the app
+/// calls this on any thread while the core's serial queue may be blocked on the network.
+/// Envelope result like `qr_code_local`.
+///
+/// # Safety
+/// `material` must be valid NUL-terminated UTF-8 JSON.
+#[no_mangle]
+pub unsafe extern "C" fn sh_qr_codes(
+    material: *const c_char,
+    now_ms: f64,
+    count: usize,
+) -> *mut c_char {
+    guarded(|| {
+        let material: Value = serde_json::from_str(text(material, "material")?)
+            .map_err(|_| anyhow::anyhow!("invalid_json"))?;
+        socialhub_client_core::qr_codes::codes_from_material(&material, now_ms as i64, count)
+    })
+}
+
 /// # Safety
 /// `core` must be a live handle; `op`/`args` valid NUL-terminated UTF-8; `bytes` must point to
 /// `len` readable bytes when not NULL.

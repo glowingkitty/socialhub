@@ -728,6 +728,7 @@ final class AppModel: DemoStateHolder {
     }
 
     func push(_ route: Route) {
+        if route == .shareProfile { QRTiming.shared.opened() }
         tabPane.useOwnPane()
         returningToTab = false
         overlay = .none
@@ -736,6 +737,7 @@ final class AppModel: DemoStateHolder {
 
     /// Replace the detail pane content (large screens keep one context page per section).
     func show(_ route: Route) {
+        if route == .shareProfile { QRTiming.shared.opened() }
         tabPane.useOwnPane()
         returningToTab = false
         overlay = .none

@@ -59,6 +59,24 @@ pub fn new_key() -> (Zeroizing<[u8; 32]>, [u8; 32], Zeroizing<[u8; 32]>) {
     (seed, public, tag)
 }
 
+/// A key id the device picks when it makes a key offline: a random v4 UUID, as opaque as the
+/// ones the server picks.
+pub fn new_key_id() -> String {
+    let mut b = [0u8; 16];
+    OsRng.fill_bytes(&mut b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[0..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..32]
+    )
+}
+
 /// The public key of a private QR key.
 pub fn public_key(private: &[u8; 32]) -> [u8; 32] {
     SigningKey::from_bytes(private).verifying_key().to_bytes()

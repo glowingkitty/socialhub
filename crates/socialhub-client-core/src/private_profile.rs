@@ -795,15 +795,16 @@ impl<T: Transport> Client<T> {
     /// `upcoming` holds this and the next codes (`count`, default 8: over three minutes), each
     /// with `starts_at_ms` and `ends_at_ms` on this device's clock.
     pub fn qr_code_local(&self, count: usize) -> Result<Value> {
+        crate::qr_codes::codes_from_material(&self.qr_material_shown()?, self.qr_now(), count)
+    }
+
+    /// [`Self::qr_material`] with the profile key the QR carries (once published).
+    pub fn qr_material_shown(&self) -> Result<Value> {
         let key = match key_bytes(&self.own_private()["key"]) {
             Some(key) if self.own_private()["published"] == true => json!(qr_key(&key)),
             _ => Value::Null,
         };
-        let upcoming = self.qr_codes_ahead(count)?;
-        let mut code = upcoming[0].clone();
-        code["profile_key"] = key;
-        code["upcoming"] = json!(upcoming);
-        Ok(code)
+        self.qr_material(key)
     }
 
     /// Replace the profile key (`profile_key_rotate`). New QR codes carry the new key and

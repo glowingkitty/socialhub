@@ -367,6 +367,8 @@ struct RootView: View {
             }
             // The live core: reopen this device, then poll every 3 s while the app is active.
             .task { await model.startLive() }
+            // The share screen's QR draws at once (CoreImage is set up off the main thread).
+            .task { ProfileQRCode.warmUp() }
             #if os(iOS)
             .task {
                 if DataMode.live && !ProcessInfo.processInfo.arguments.contains("-SHUITest") { WatchCompanion.shared.start(model) }

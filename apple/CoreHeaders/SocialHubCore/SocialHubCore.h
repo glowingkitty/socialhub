@@ -19,6 +19,8 @@ SHCore *sh_core_new_watch(const char *api_url, SHNetworkRequest request);
 void sh_core_free(SHCore *core);
 char *sh_core_restore(SHCore *core, const char *record_json, const char *master_b64);
 char *sh_core_call(SHCore *core, const char *op, const char *args_json, const uint8_t *bytes, size_t len);
+// QR codes from `qr_material`, without a core handle (any thread; envelope like sh_core_call).
+char *sh_qr_codes(const char *material_json, double now_ms, size_t count);
 // Original local media provenance, 0 unknown, 1 trusted C2PA, 2 IPTC self-declaration.
 uint8_t sh_core_image_provenance(const uint8_t *bytes, size_t len);
 uint8_t sh_core_video_provenance(const char *path);

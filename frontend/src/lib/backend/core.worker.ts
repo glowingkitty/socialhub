@@ -35,6 +35,9 @@ let recentChat: PageQuery | undefined;
 let core: WebCore | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let sendPermission: { id: number; reply: (allowed: boolean) => void } | undefined;
+/** The QR worker's end of a channel (docs/specs/offline-qr.md): the QR key material goes there
+ * directly and never through the page. */
+let qrPort: MessagePort | null = null;
 /** The device epoch this worker opened the journal under (0: not the owner). */
 let epoch = 0;
 /** Ends the held Web Lock (resolves the lock callback's promise). */
@@ -353,10 +356,27 @@ async function start(url: string, mode: "quiet" | "take") {
   return { ...status, timings: { wasm_ms: Math.round((await loaded) - t0), restore_ms: Math.round(ready - await loaded) } };
 }
 
+/** Sends the QR material to the QR worker, so Share draws its code at once even while this
+ * worker is blocked on the network. Local only: the core makes the key here when missing. */
+async function pushQr() {
+  if (!core || !qrPort) return;
+  let material: string | null = null;
+  try { material = core.call("qr_material", "{}"); } catch { /* signed out, or no identity yet */ }
+  qrPort.postMessage({ material });
+  await commit();
+}
+
 async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transferable[] }> {
   if (m.testAccount) testAccount = m.testAccount;
-  if (m.op === "start") return { result: await start(m.apiUrl!, "quiet") };
-  if (m.op === "take_over") return { result: await start(m.apiUrl!, "take") };
+  if (m.op === "start" || m.op === "take_over") {
+    const result = await start(m.apiUrl!, m.op === "start" ? "quiet" : "take");
+    await pushQr();
+    return { result };
+  }
+  if (m.op === "qr_material_push") {
+    await pushQr();
+    return { result: true };
+  }
   if (m.op === "media_provenance") {
     await loadWasm();
     const { file } = m.args as { file: Blob };
@@ -469,12 +489,14 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   // This projection reads the already durable journal and cannot change it. Pending relay
   // acknowledgements are flushed by the next live call, after the cached history is shown.
   const local = m.op === "chat_messages" && args?.local === true;
+  if (m.op === "sign_out" || m.op === "delete_account") qrPort?.postMessage({ material: null });
   if (m.op === "sign_out") await clearDevice();
   else if (!local) {
     // A fresh sign-in replaces older device state: its first commit stores the new master key.
     if (SIGN_IN.has(m.op)) { masterStored = false; recentChat = undefined; }
     await commit();
     result = await afterCommit(m.op, result);
+    if (SIGN_IN.has(m.op) || m.op === "guest_start" || m.op === "guest_connect") await pushQr();
   }
   if (query) {
     const projection = result as Projection;
@@ -527,6 +549,11 @@ self.onmessage = (event: MessageEvent<Incoming>) => {
   const m = event.data;
   if (m.op === "send_permission") {
     if (sendPermission?.id === m.id) sendPermission.reply(m.allowed === true);
+    return;
+  }
+  if (m.op === "qr_port") {
+    qrPort = event.ports[0] ?? null;
+    queue = queue.then(pushQr).catch(() => {});
     return;
   }
   queue = queue.then(async () => {

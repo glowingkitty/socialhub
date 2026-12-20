@@ -5,6 +5,24 @@ import XCTest
 
 /// A scripted core: ops answer from mutable server state; every call writes a journal record.
 final class FakeBridge: CoreBridge, @unchecked Sendable {
+    /// Codes like the core's `qr_code_local` / `sh_qr_codes`: this and the next seven slots.
+    static func fakeCodes(now: Double) -> JSONValue {
+        let start = (now / 25_000).rounded(.down) * 25_000
+        let upcoming: [JSONValue] = (0..<8).map { i in
+            ["token": .string("v2.\(Int(start / 25_000) + i).\(String(repeating: String(i), count: 150))"),
+             "starts_at_ms": .number(start + Double(i) * 25_000), "ends_at_ms": .number(start + Double(i + 1) * 25_000)]
+        }
+        return ["token": upcoming[0]["token"], "refresh_in_ms": .number(start + 25_000 - now),
+                "profile_key": .string(String(repeating: "K", count: 43)), "upcoming": .array(upcoming)]
+    }
+
+    /// `sh_qr_codes`: no queue, so never behind `beforeCall`.
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        guard material["private_key"].text != nil else { throw CoreError("invalid_qr_key") }
+        lock.lock(); calls.append((op: "qr_codes", args: material, bytes: nil)); lock.unlock()
+        return Self.fakeCodes(now: nowMs)
+    }
+
     let lock = NSLock()
     let apiURL: String
     private(set) var calls: [(op: String, args: JSONValue, bytes: Data?)] = []
@@ -404,14 +422,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "reply_reminders_set": replyDelay = args["delay_minutes"]; return ["delay_minutes": replyDelay]
             case "qr_code_local":
                 guard qrKey else { throw CoreError("qr_key_missing") }
-                let now = Date().timeIntervalSince1970 * 1000
-                let start = (now / 25_000).rounded(.down) * 25_000
-                let upcoming: [JSONValue] = (0..<8).map { i in
-                    ["token": .string("v2.\(Int(start / 25_000) + i).\(String(repeating: String(i), count: 150))"),
-                     "starts_at_ms": .number(start + Double(i) * 25_000), "ends_at_ms": .number(start + Double(i + 1) * 25_000)]
-                }
-                return ["token": upcoming[0]["token"], "refresh_in_ms": .number(start + 25_000 - now),
-                        "profile_key": .string(String(repeating: "K", count: 43)), "upcoming": .array(upcoming)]
+                return Self.fakeCodes(now: Date().timeIntervalSince1970 * 1000)
+            case "qr_material":
+                guard qrKey else { throw CoreError("qr_key_missing") }
+                return ["key_id": "k1", "private_key": "secret", "fingerprint": "f", "offset_ms": 0,
+                        "expires_ms": 9e12, "profile_key": .string(String(repeating: "K", count: 43))]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
@@ -814,6 +829,26 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(code.key, String(repeating: "K", count: 43))
         XCTAssertNil(session.connectionCodeError)
         XCTAssertEqual(bridge.ops().first(where: { $0 == "qr_code_local" || $0 == "connection_code" }), "qr_code_local")
+    }
+
+    /// Marco's report (20 Dec 2026): on every open the QR took a second or more. The core runs
+    /// one call at a time and its calls wait on the network, so a code made through it waited
+    /// behind whatever sync was running. The QR now comes from the material in memory.
+    func testTheQRDrawsAtOnceWhileTheCoreIsBusyOnASlowNetworkCall() async throws {
+        let session = makeSession(profile: "ari", sleep: { try await Task.sleep(for: $0) })
+        bridge.qrKey = true
+        await session.prepareQRMaterial()
+        // From now on every core call waits two seconds, like the serial queue behind a slow sync.
+        bridge.beforeCall = { _ in try? await Task.sleep(for: .seconds(2)) }
+        let opened = Date()
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        let elapsed = Date().timeIntervalSince(opened)
+        task.cancel()
+        print("time to QR with a busy core: \(Int(elapsed * 1000)) ms")
+        XCTAssertLessThan(elapsed, 0.1, "time to QR \(elapsed)s")
+        XCTAssertTrue(try XCTUnwrap(ConnectionQR.parse(try XCTUnwrap(session.connectionQRText))).token.hasPrefix("v2."))
+        XCTAssertTrue(bridge.ops().contains("qr_codes"))
     }
 
     func testWithoutAQRKeyTheServerCodeIsUsedUntilOneIsRegistered() async throws {
