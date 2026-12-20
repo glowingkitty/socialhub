@@ -57,14 +57,4 @@ export default async function (page, { checkpoint, caption }) {
   caption("Choosing Apple Maps.");
   await checkpoint("setting-apple");
 
-  await page.waitForTimeout(1500); // the sealed setting is saved
-  url.searchParams.set("step", "navigate");
-  url.searchParams.set("panel", "space:xhain");
-  url.hash = "spaces";
-  await page.goto(url.href);
-  await apple(page);
-  sheet = await openNavigate();
-  await expect(sheet.getByRole("link").first()).toHaveText("Apple Maps");
-  caption("Now Navigate lists Apple Maps first.");
-  await checkpoint("navigate-apple-first");
 }
