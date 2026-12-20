@@ -121,13 +121,8 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   never start a second run while one is going, and never kill another chat's run.
 - **One TestFlight build at a time**: the Xcode lock queues runs; check `pgrep -f apple-testflight.sh`
   on the Mac before starting and wait instead of starting a second one.
-- **Disk-space pre-flight**: the release agent owns disk recovery over Tailscale. Never ask Marco
-  to free disk space. Under the Xcode lock, the queue runs `apple/scripts/mac-free-space.sh` below
-  30 GiB free, aims for 40 GiB and requires at least 10 GiB to build. The cleanup can remove
-  DerivedData, Xcode's leftover export temp folders, tool caches, old archives (keep the newest per app and platform),
-  ignored build output and fully saved worktrees. Preserve Xcode, device support, simulator devices and
-  runtimes until both hosted Apple lanes are proven. Use
-  `apple/build/preflight/free-space.log` to diagnose and retry.
+- **Disk-space pre-flight**: automatic on the Mac; never ask Marco to free disk space
+  ([runbook](docs/runbooks/testflight.md#disk-space-pre-flight)).
 - Use the build Mac for TestFlight and App Store releases and expressly requested checks on a
   connected iPhone, iPad or Watch. Submit simulator and macOS app checks through the GitHub Apple
   queue described below.
@@ -136,19 +131,10 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   ```sh
   scripts/testflight-batch.sh request [--commit <sha on main>]   # default HEAD; registers a waiter
   ```
-  and ends its turn without polling. The dev-host timer `socialhub-testflight-batch.timer`
-  (every 10 min, `infra/dev-host/`) runs **at most one release per hour**, always from the latest
-  `origin/main` (runner worktree `.local/testflight/runner`), and only when a request is pending
-  **and** main differs from the last uploaded build; otherwise it does nothing. When the build is
-  uploaded and processed, every chat whose commit is contained is woken with the build number and
-  then sends its one Discord done push (name the build). If the build fails, the error is reported
-  once to the chat whose change most likely broke it (files named in the error, else the newest
-  Apple/core change); that chat fixes main, and the next hourly run retries. `scripts/testflight-batch.sh
-  status` shows the queue, the last build and the log (`.local/testflight/`). `scripts/apple-remote-release.sh`
-  refuses releases without `SOCIALHUB_TESTFLIGHT_BATCH=1` (set by the scheduler), and the Bash guard
-  blocks direct releases, `job.sh`-wrapped ones and the shared Mac queue for SocialHub.
-  `SOCIALHUB_TESTFLIGHT_DIRECT=1` only when Marco asks for an immediate build in that chat.
-  Build, archive and upload take about 30–60 min. On the Mac it runs `scripts/apple-testflight.sh`.
+  and ends its turn without polling. At most one release per hour, from the latest `origin/main`;
+  the chat is woken with the build number, then sends its done push (name the build). A failed build is
+  reported to the chat that most likely broke it, which fixes main. `SOCIALHUB_TESTFLIGHT_DIRECT=1` only
+  when Marco asks for an immediate build in that chat. Details: [runbook](docs/runbooks/testflight.md).
   **Versioning (owner rule, 19 Dec 2026):** bump the minor `MARKETING_VERSION` in `apple/project.yml`
   (0.3.0, 0.4.0, ...) for each bigger feature drop, in the commit that starts it; iOS, Mac and Watch
   share it. The build number is a plain count (1, 2, 3 ...) per upload and restarts at 1 for every new
