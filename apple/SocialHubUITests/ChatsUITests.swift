@@ -137,10 +137,14 @@ final class ChatsUITests: SocialHubUITestCase {
         }, object: nil)
         let result = XCTWaiter.wait(for: [docked], timeout: 10)
         snapshot(app, "\(device)-light-chat-keyboard-docked")
-        // CI keeps only the log: list what is on screen (demo data) to show what fills a gap.
-        if result != .completed { print(app.debugDescription) }
-        XCTAssertEqual(result, .completed,
-                       "Keyboard gap: \(keyboardTop() - composer.frame.maxY) pt. Composer \(composer.frame), keys \(keyboard.frame), top \(keyboardTop()).")
+        // Read the geometry again after the snapshot. Slow hosted accessibility queries can
+        // finish a poll before the keyboard has reported its final suggestion bar.
+        let top = keyboardTop()
+        let composerFrame = composer.frame
+        let gap = top - composerFrame.maxY
+        if !(-2...10).contains(gap) { print(app.debugDescription) }
+        XCTAssertTrue((-2...10).contains(gap),
+                      "Keyboard gap: \(gap) pt. Composer \(composerFrame), keys \(keyboard.frame), top \(top), wait \(result).")
     }
     #endif
 

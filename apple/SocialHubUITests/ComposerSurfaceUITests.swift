@@ -171,8 +171,23 @@ final class ComposerSurfaceUITests: XCTestCase {
             if notificationPrompt.exists { activate(notificationPrompt) }
         }
 
-        let field = app.descendants(matching: .any)[fieldID].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let taggedField = app.descendants(matching: .any)[fieldID].firstMatch
+        XCTAssertTrue(taggedField.waitForExistence(timeout: 10))
+        let field: XCUIElement
+        #if os(iOS)
+        if section == "posts", taggedField.frame.isEmpty {
+            // SwiftUI can give the identifier to a zero-sized accessibility wrapper on iOS.
+            // Use the editable control inside the post composer for the tap and typing checks.
+            let surface = app.descendants(matching: .any)["post-composer"].firstMatch
+            let editable = surface.textViews.firstMatch
+            field = editable.exists ? editable : surface.textFields.firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 10))
+        } else {
+            field = taggedField
+        }
+        #else
+        field = taggedField
+        #endif
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]
