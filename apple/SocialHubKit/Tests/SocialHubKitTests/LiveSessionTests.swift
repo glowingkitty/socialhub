@@ -426,7 +426,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "qr_material":
                 guard qrKey else { throw CoreError("qr_key_missing") }
                 return ["key_id": "k1", "private_key": "secret", "fingerprint": "f", "offset_ms": 0,
-                        "expires_ms": 9e12, "profile_key": .string(String(repeating: "K", count: 43))]
+                        "expires_ms": .number(9e12), "profile_key": .string(String(repeating: "K", count: 43))]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
