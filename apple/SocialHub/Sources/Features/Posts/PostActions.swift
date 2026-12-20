@@ -453,6 +453,9 @@ struct PostOptionsButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let post: Post
+    /// Full-screen viewer: top right, drawn exactly like the close button (44pt circle, surface
+    /// fill, accent glyph). Web `.viewer-options`.
+    var viewer = false
 
     var body: some View {
         let open = model.postMenu == post.id
@@ -463,15 +466,24 @@ struct PostOptionsButton: View {
                 model.postMenu = open ? nil : post.id
             }
         } label: {
-            HStack(spacing: 2.3) {
-                ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
+            if viewer {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.accent)
+                    .frame(width: 44, height: 44)
+                    .background(theme.surface, in: Circle())
+                    .contentShape(Circle())
+            } else {
+                HStack(spacing: 2.3) {
+                    ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
+                }
+                .frame(width: 18, height: 18)
+                .foregroundStyle(open ? theme.ink : theme.muted)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(open ? theme.accentSoft : theme.surfaceSoft))
+                .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+                .contentShape(Circle())
             }
-            .frame(width: 18, height: 18)
-            .foregroundStyle(open ? theme.ink : theme.muted)
-            .frame(width: 40, height: 40)
-            .background(Circle().fill(open ? theme.accentSoft : theme.surfaceSoft))
-            .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
-            .contentShape(Circle())
         }
         .buttonStyle(.pressable)
         .anchorPreference(key: PostMenuAnchorKey.self, value: .bounds) { open ? $0 : nil }

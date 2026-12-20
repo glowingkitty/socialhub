@@ -4503,10 +4503,10 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   containing app's media preparation. A browser page can only finish its sends while it stays open.
 
 
-- Connected profiles center Message between Call and Met, show one relationship glyph, and place
-  profile view controls in the page beneath the section tabs on web and Apple. The tabs fit when
-  possible and fade while paging when wider than the screen. `ProfileUITests.testConnectedProfileCentersMessageAndKeepsControlsInThePage`
-  captures the matching `profile-connected-actions` state. Apple uses SF Symbols for the handset
+- Connected profiles center Message between Call and Met, show one relationship glyph, and keep
+  the profile view controls bottom left on web and Apple (never inline; owner, 20 Dec 2026).
+  The tabs fit when possible and fade while paging when wider than the screen.
+  `ProfileUITests.testConnectedProfileCentersMessage` captures the matching `profile-connected-actions` state. Apple uses SF Symbols for the handset
   and OS safe areas for shell navigation. The simulator screenshot comparison is pending.
 
 - AI summary settings show a device-specific provider list. Apple offers the pinned local downloads
@@ -5490,3 +5490,9 @@ phone. Kit tests: `testTheQRIsMadeOnTheDeviceAtOnceWithoutTheNetwork`,
 `testWithoutAQRKeyTheServerCodeIsUsedUntilOneIsRegistered`, `testV2CodesParse`.
 Parity pass: the same as web (local code first, the same batch rotation and background sync rule, no username in
 v2 codes, same server errors). No differences; the views themselves did not change.
+
+- Placement rules (owner, 20 Dec 2026): the view controls dock bottom left through `ViewControlsDock`
+  (Posts, People, Events, Spaces and every profile tab, own or another person's). In the full-screen
+  post viewer the "…" (report, hide) sits top right, drawn like the close button; like, comment and
+  share stay in the side stack. `ViewControlsPlacementUITests` is written and unrun (screenshots
+  `posts-view-controls-bottom-left`, `viewer-options-top-right`).

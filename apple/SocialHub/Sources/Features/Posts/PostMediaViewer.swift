@@ -607,7 +607,7 @@ struct PostMediaViewer: View {
 
     private func chrome(_ item: Post, size: CGSize) -> some View {
         let wide = size.width >= AppShell.wideBreakpoint
-        let extra = (model.showsShareAction(item) ? 1 : 0) + (showsPostOptions(item) ? 1 : 0)
+        let extra = model.showsShareAction(item) ? 1 : 0
         let arrowOffset = CGFloat(PostViewerLayout.arrowCentreOffset(draft: draft != nil))
             + (draft == nil ? CGFloat(extra) * CGFloat(PostViewerLayout.actionHeight + PostViewerLayout.actionGap) / 2 : 0)
         let faded = overlaysFaded ? 0.0 : 1.0
@@ -624,6 +624,11 @@ struct PostMediaViewer: View {
                     Spacer()
                     // "AI generated" for this item only, level with the close button (web `.viewer-ai`).
                     if draft == nil, PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel().opacity(faded) }
+                    // Secondary actions (report, hide) in "…" at the top right, like the close
+                    // button (web `.viewer-options`; AGENTS.md "Design rules").
+                    if showsPostOptions(item) {
+                        PostOptionsButton(post: item, viewer: true).opacity(faded)
+                    }
                 }
                 .padding(18)
                 Spacer(minLength: 0)
@@ -755,7 +760,6 @@ struct PostMediaViewer: View {
                 .accessibilityLabel(L10n.Posts.share)
                 .accessibilityIdentifier("media-share")
             }
-            if showsPostOptions(item) { PostOptionsButton(post: item) }
         }
     }
 

@@ -507,6 +507,11 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         <button className="viewer-close" type="button" aria-label={t("posts.a11yCloseFullscreen")} onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
+        {!draft && !dummy && !own && !!backend().posts.report && !guestPublic && <button className="viewer-options" type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
+          onClick={({ currentTarget }) => {
+            const { right, bottom } = currentTarget.getBoundingClientRect();
+            setOptions({ x: right, y: bottom + 6, opener: currentTarget });
+          }}>⋯</button>}
         {!draft && mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label={t("posts.a11yPreviousMedia")} onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label={t("posts.a11yNextMedia")} onClick={() => gesture.navigate(1)}><Chevron /></button>}
@@ -527,11 +532,6 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
           {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label={t("posts.share")} aria-expanded={panel === "share"} onClick={() => toggleDrawer("share")}>
             <Icon name="share" />
           </button>}
-          {!dummy && !own && !!backend().posts.report && !guestPublic && <button type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
-            onClick={({ currentTarget }) => {
-              const { right, bottom } = currentTarget.getBoundingClientRect();
-              setOptions({ x: right, y: bottom + 6, opener: currentTarget });
-            }}>⋯</button>}
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label={t("posts.a11yDismissCaption")} tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">

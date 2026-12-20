@@ -99,9 +99,8 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         </>
       ) : null}
       {posts.length > 0 && <>
-      <div className={`profile-view-controls${own ? "" : " inline-profile-controls"}`} role="group" aria-label={t("posts.a11yProfileViews")}>
+      <div className="profile-view-controls" role="group" aria-label={t("posts.a11yProfileViews")}>
         <ViewControls
-          inline={!own}
           filterId={id}
           search={query}
           mapOn={map}
