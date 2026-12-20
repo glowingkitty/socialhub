@@ -10,4 +10,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - new: Apple Watch: Events and Spaces open at once from the last visit, with My upcoming events, nearby sections, a space link and Share with a QR code.
 - fixed: Apple Watch: larger list and grid buttons, and your latest post now shows in the grid.
 - new: Imported contacts: Call sits left of Message and starts a phone call; section headings are bigger.
+- fixed: Event cards: the space name now stops before the star and Join buttons, and the Going badge moved clear of the map and filter buttons.
 <!-- pending:end -->
