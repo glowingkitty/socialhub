@@ -1330,6 +1330,9 @@ struct ChatMessageLog: View {
             .scrollPosition($scrollPosition)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            // The keyboard, the composer growing and rotation resize the log: keep the newest message
+            // at the bottom edge instead of leaving the offset where the old height put it.
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .task(id: visibleIDs) {
                 guard !visibleRows.isEmpty else { return }
                 let related: [Message]
@@ -1407,7 +1410,21 @@ struct ChatMessageLog: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .coordinateSpace(name: "chat-message-log")
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, new in
+                viewportHeight = new
+                // Keyboard open/close and a growing composer change the viewport height over an animation:
+                // follow the newest message through it (no ScrollPosition reset: that jumps to the top first).
+                guard started, old > 0, abs(new - old) > 1, pinnedToBottom || nearBottom, retainedAnchor == nil else { return }
+                pinnedToBottom = true
+                Task { @MainActor in
+                    for delay in [0, 150, 400] {
+                        try? await Task.sleep(for: .milliseconds(delay))
+                        guard !Task.isCancelled, pinnedToBottom else { return }
+                        scrollPosition.scrollTo(edge: .bottom)
+                        reader.scrollTo(Self.bottomId, anchor: .bottom)
+                    }
+                }
+            }
             .overlay(alignment: .topLeading) {
                 if conversation.id == LongChatBenchmark.chatID, !LongChatBenchmark.shared.result.isEmpty {
                     Color.clear.frame(width: 1, height: 1).accessibilityElement(children: .ignore)

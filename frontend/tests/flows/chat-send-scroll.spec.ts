@@ -54,3 +54,23 @@ test('a last message that grows after the chat opened stays in view', async ({ p
   await expect.poll(() => log.evaluate(el => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight))).toBeLessThanOrEqual(2);
   await expect(log.getByText('Transcript arriving late')).toBeInViewport();
 });
+
+// Marco, 20 Dec 2026 (iOS): focusing the message field blanked the history. The on-screen keyboard
+// shrinks the viewport and the composer grows with typed lines; the newest messages stay pinned.
+test('a shrinking viewport (on-screen keyboard) and a growing composer keep the newest messages in view', async ({ page }) => {
+  test.setTimeout(90_000);
+  const { field, log } = await longChat(page);
+  await page.waitForTimeout(500);
+  const size = page.viewportSize()!;
+  const gap = () => log.evaluate(el => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight));
+  await field.focus();
+  await page.setViewportSize({ width: size.width, height: Math.round(size.height * 0.55) });
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  await expect(log.getByText('Filler message 60 with a few words in it')).toBeInViewport();
+  await field.fill(Array.from({ length: 5 }, (_, i) => `Line ${i + 1} of a long draft`).join('\n'));
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  expect(await shownRows(page)).toBeGreaterThanOrEqual(2);
+  await page.setViewportSize(size);
+  await expect.poll(gap).toBeLessThanOrEqual(2);
+  await expect(log.getByText('Filler message 60 with a few words in it')).toBeInViewport();
+});
