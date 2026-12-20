@@ -6,6 +6,7 @@ import { privatePrefs } from "./secure-store";
 import { demo, notify } from "./demo";
 import { backend, REAL_BACKEND } from "./backend";
 import { planReminders, type EventReminder } from "./joined";
+import { reminderText } from "./reminder-text";
 import { eventTimeText } from "./gatherings";
 import { openPanel } from "./panels";
 import { t } from "#lib/i18n";
@@ -18,19 +19,6 @@ import type { Post } from "./types";
 const SEEN = "socialhub-event-reminders";
 const LATE_MS = 15 * 60_000;
 let started = false;
-
-/**
- * The short part in the title, the rest in the body (which has more room): "In 1 hour · xHain" /
- * "Dream network · 14:00–18:00", "Today 14:00 · xHain" / "Dream network". Apple: `Joined.reminders`.
- */
-export function reminderText(reminder: EventReminder) {
-  const when = reminder.kind === "morning" ? t("events.reminderToday", { time: reminder.time }) : t("events.reminderSoon");
-  const title = reminder.place ? t("events.reminderWithPlace", { when, place: reminder.place }) : when;
-  const body = reminder.interested ? t("events.reminderTodayInterested", { title: reminder.title })
-    : reminder.kind === "soon" ? t("events.reminderTimes", { title: reminder.title, start: reminder.time, end: reminder.endTime })
-    : reminder.title;
-  return { title, body };
-}
 
 /** A small picture for the notification: the event's cover or image, else its space's photo. None
  * while app lock is on (the lock screen shows it). */

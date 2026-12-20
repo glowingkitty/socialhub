@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { reminderText } from "../../src/lib/event-reminders";
+import { reminderText } from "../../src/lib/reminder-text";
 import type { EventReminder } from "../../src/lib/joined";
 
 const base: EventReminder = { id: "r", eventId: "e", kind: "soon", at: 0, title: "Dream network", time: "14:00", endTime: "18:00",
