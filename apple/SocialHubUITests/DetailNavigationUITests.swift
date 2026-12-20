@@ -151,13 +151,16 @@ final class DetailNavigationUITests: SocialHubUITestCase {
     func testEdgeSwipeBackFromAProfileToItsSection() throws {
         guard phone else { throw XCTSkip("phones only") }
         let app = launch(section: "people")
-        app.buttons["person-lena"].tap()
+        let firstCard = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "person-")).firstMatch
+        waitFor(firstCard)
+        let card = app.buttons[firstCard.identifier]
+        card.tap()
         expectHeader(app, back: "People")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.6))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)),
                    withVelocity: .fast, thenHoldForDuration: 0)
-        waitFor(app.buttons["person-lena"])
-        XCTAssertTrue(app.buttons["person-lena"].isHittable)
+        waitFor(card)
+        XCTAssertTrue(card.isHittable)
     }
 
     func testShareFromYourProfileGoesBackToYourProfile() {

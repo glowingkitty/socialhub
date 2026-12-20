@@ -249,7 +249,7 @@ private struct ProfilePageLayout: Layout {
 }
 
 #if os(iOS)
-private enum ProfilePanTrace {
+enum ProfilePanTrace {
     static let enabled = ProcessInfo.processInfo.arguments.contains("-SHProfilePanTrace")
     private static let logger = Logger(subsystem: "dev.socialhub.app", category: "profile-pan")
 

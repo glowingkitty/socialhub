@@ -71,8 +71,12 @@ struct ProfilePage: View {
     private var own: Bool { personId == "me" }
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
     private var listScope: PostListScope { .profile(personId) }
+    private var storedViews: ProfileViews {
+        model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix)
+            && !PublicPreviewAPI.isPublicAuthor(personId) && !publicStranger)
+    }
     private var preferences: Binding<ProfileViews> {
-        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix) && !PublicPreviewAPI.isPublicAuthor(personId) && !publicStranger) },
+        Binding(get: { storedViews },
                 set: { model.profileViews[personId] = $0 })
     }
     /// A stranger's public People profile (signed in or not) lists its posts, so text posts show
@@ -82,7 +86,7 @@ struct ProfilePage: View {
         return person.publicDirectory == true && !person.connected
     }
     private var views: ProfileViews {
-        var current = preferences.wrappedValue
+        var current = storedViews
         if destination != nil {
             current.tab = .posts
             current.postsGrid = false
@@ -233,6 +237,9 @@ struct ProfilePage: View {
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in
+#if os(iOS)
+                ProfilePanTrace.record("profile rendered tab: \(tab.rawValue)") // i18n-ignore: debug trace
+#endif
                 filterOpen = false
                 controlsCollapsed = false
                 revealMetHere(reader)
@@ -671,7 +678,12 @@ struct ProfilePage: View {
 
     private func select(_ next: ProfileTab) {
         Haptics.tap()
-        preferences.tab.wrappedValue = next
+        var updated = storedViews
+        updated.tab = next
+        model.profileViews[personId] = updated
+#if os(iOS)
+        ProfilePanTrace.record("profile stored tab: \(storedViews.tab.rawValue)") // i18n-ignore: debug trace
+#endif
         if next != .posts && destination != nil { model.clearOwnPostTarget() }
     }
 
