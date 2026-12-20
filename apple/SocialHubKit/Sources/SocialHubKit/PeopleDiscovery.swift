@@ -106,10 +106,14 @@ public enum PeopleDiscovery {
         let sunk = groups.map { group -> ListGroup<T> in
             guard isNew(group) else { return group }
             var group = group
-            group.items = group.items.enumerated()
-                .map { (index: $0.offset, item: $0.element, at: $0.offset + penalty(log[idOf($0.element)])) }
-                .sorted { $0.at != $1.at ? $0.at < $1.at : $0.index < $1.index }
-                .map(\.item)
+            // Spelled out: the one-expression chain is too slow for the type checker in Xcode.
+            var ranked: [(index: Int, item: T, at: Int)] = []
+            for (index, item) in group.items.enumerated() {
+                let at: Int = index + penalty(log[idOf(item)])
+                ranked.append((index: index, item: item, at: at))
+            }
+            ranked.sort { lhs, rhs in lhs.at != rhs.at ? lhs.at < rhs.at : lhs.index < rhs.index }
+            group.items = ranked.map { $0.item }
             return group
         }
         guard let firstNew = sunk.firstIndex(where: isNew) else { return Freshened(groups: sunk, mix: []) }
