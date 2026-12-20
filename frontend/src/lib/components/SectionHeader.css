@@ -1,10 +1,11 @@
 .section-header[data-component="SectionHeader"] {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: 1.25rem;
+  line-height: 1.2;
   font-weight: 700;
   text-align: start;
 }
@@ -12,8 +13,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);

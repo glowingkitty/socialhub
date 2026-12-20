@@ -44,8 +44,9 @@ final class ChatListCacheTests: XCTestCase {
     }
 
     func testOneRequestListsEveryChatWithItsDetails() async throws {
-        let session = try await signedIn()
         seed()
+        let session = try await signedIn()
+        await session.finishBackgroundWork()   // the sign-in's own list request is not the one counted
         let before = bridge.ops().count
         try await session.refreshChats()
         let ops = Array(bridge.ops().dropFirst(before))
@@ -58,8 +59,8 @@ final class ChatListCacheTests: XCTestCase {
     }
 
     func testAnOlderServerStillWorksChatByChat() async throws {
-        let session = try await signedIn()
         seed()
+        let session = try await signedIn()
         bridge.overviewDetails = false
         try await session.refreshChats()
         XCTAssertEqual(Set(session.chats.map(\.title)), ["mika_42", "Supper club"])
@@ -77,8 +78,8 @@ final class ChatListCacheTests: XCTestCase {
     }
 
     func testPreviewsOfStaleChatsLoadInTheBackground() async throws {
-        let session = try await signedIn()
         seed()
+        let session = try await signedIn()
         try await session.refreshChats()
         await waitUntil { session.chats.allSatisfy { !$0.messages.isEmpty } }
         XCTAssertEqual(session.chat("c1")?.messages.last?.text, "See you at 8")
@@ -87,8 +88,8 @@ final class ChatListCacheTests: XCTestCase {
     }
 
     func testEncryptedListSnapshotKeepsMediaKindAndDeletedFlag() async throws {
-        let session = try await signedIn()
         seed()
+        let session = try await signedIn()
         bridge.messages["c1"] = [
             ["id": "photo", "text": "Look at this", "created_at": "2026-12-05T19:00:00Z",
              "media": [["kind": "image", "width": 4, "height": 3]]]
@@ -100,15 +101,19 @@ final class ChatListCacheTests: XCTestCase {
         await waitUntil { session.chats.allSatisfy { !$0.messages.isEmpty } }
         let snapshot = try XCTUnwrap(session.chatListSnapshot(conversations: []))
         let decoded = try XCTUnwrap(ChatListSnapshot.decoded(snapshot.encoded()))
-        let chats = try XCTUnwrap(makeSession().restoreChatList(decoded, expectedAccount: "me1"))
-        let previews = Dictionary(uniqueKeysWithValues: chats.map { ($0.id, ChatList.preview($0)) })
+        // The rows' last messages live in the restored session (the returned rows carry only the list data).
+        let restored = makeSession()
+        _ = try XCTUnwrap(restored.restoreChatList(decoded, expectedAccount: "me1"))
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        LiveMirror.apply(people: restored.people, chats: restored.chats, openChatId: nil, to: &state)
+        let previews = Dictionary(uniqueKeysWithValues: state.conversations.map { ($0.id, ChatList.preview($0)) })
         XCTAssertEqual(previews["c1"], "📷 Look at this")
         XCTAssertEqual(previews["g1"], "🗑 Message deleted")
     }
 
     func testSnapshotRoundTripRestoresRowsBeforeTheCoreAnswers() async throws {
-        let session = try await signedIn()
         seed()
+        let session = try await signedIn()
         try await session.refreshChats()
         await waitUntil { session.chats.allSatisfy { !$0.messages.isEmpty } }
         var rows = [Conversation(id: "c1", personIds: ["acct:p2"], title: "mika_42", unread: 2, messages: [], pinned: true)]
@@ -147,8 +152,8 @@ final class ChatListCacheTests: XCTestCase {
     /// A voice message's transcript stays with the cached last message, also this account's saved
     /// fallback, so the preview shows it at once on the next launch (docs/specs/voice-transcription.md).
     func testCachedVoicePreviewKeepsItsTranscript() async throws {
-        let session = try await signedIn()
         seed()
+        let session = try await signedIn()
         bridge.messages["c1"] = [["id": "v1", "sender": "mika_42", "sender_id": "p2", "text": "", "created_at": "2026-12-05T19:00:00Z",
                                   "media": [["kind": "audio", "duration": 7, "mime": "audio/mp4"]]]]
         bridge.messages["g1"] = [["id": "v2", "sender": "ari", "sender_id": "me1", "text": "", "created_at": "2026-12-05T18:00:00Z",
@@ -189,6 +194,8 @@ final class ChatListCacheTests: XCTestCase {
     }
 
     func testNothingIsSavedBeforeTheServerConfirmedTheList() async throws {
+        // The list is not confirmed while the server does not answer it (signing in syncs it at once otherwise).
+        bridge.failing["chat_overview"] = "offline"
         let session = try await signedIn()
         XCTAssertNil(session.chatListSnapshot(conversations: []), "unconfirmed lists are never saved")
         XCTAssertNil(ChatListSnapshot.decoded(Data("{\"v\":99}".utf8)))

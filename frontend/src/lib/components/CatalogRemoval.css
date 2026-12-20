@@ -17,4 +17,5 @@
 }
 .catalog-removal-header h2 { font-size: 1.125rem; margin: 0; }
 .catalog-removal-row { display: inline-flex; align-items: center; gap: .5rem; }
-.catalog-removal-link { display: inline-flex; align-items: center; gap: .4rem; justify-self: start; padding: .5rem 0; border: 0; background: none; color: var(--muted, inherit); font: inherit; font-size: .85rem; text-decoration: underline; cursor: pointer }
+.catalog-removal-link { display: inline-flex; align-items: center; gap: .4rem; justify-self: start; padding: .5rem 0; border: 0; background: none; color: var(--muted, inherit); font: inherit; font-size: .8rem; opacity: .85; text-decoration: underline; cursor: pointer }
+.catalog-removal-footer { margin-top: 1.5rem; display: grid; justify-items: start }

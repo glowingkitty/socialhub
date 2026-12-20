@@ -179,8 +179,10 @@ export default function PostCard(props: Props) {
     animateLike({ heart: heart.current, burst: burst.current, count: count.current }, post.liked);
   }
 
-  const [panel, setPanel] = useState<"comments" | "share" | null>(startsWithComments ? "comments" : null);
+  const [panel, setPanel] = useState<"comments" | null>(startsWithComments ? "comments" : null);
   const [mountedPanel, setMountedPanel] = useState(panel);
+  // Sharing is a bottom sheet (ShareSheet), not a drawer of the card.
+  const [sharing, setSharing] = useState(false);
   const centerOnOpen = useRef(false);
   const revealRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -193,6 +195,7 @@ export default function PostCard(props: Props) {
     : t("posts.comment");
 
   function toggle(next: "comments" | "share") {
+    if (next === "share") { setSharing(true); return; }
     centerOnOpen.current = panel !== next;
     if (panel === next) {
       setPanel(null);
@@ -286,7 +289,7 @@ export default function PostCard(props: Props) {
               {post.sharedByLink && post.audience !== "public" ? (
                 <button type="button" className="post-link-icon" data-shared-by-link data-post-action="link"
                   aria-label={t("posts.a11ySharedByLink")} title={t("posts.sharedByLinkHint")} data-component="PostCard"
-                  onClick={() => { if (panel !== "share") toggle("share"); }}>
+                  onClick={() => { if (!sharing) toggle("share"); }}>
                   <LinkIcon />
                 </button>
               ) : null}
@@ -463,16 +466,17 @@ export default function PostCard(props: Props) {
             <span>{commentLabel}</span>
           </button>
           {shareable ? (
-            <button type="button" aria-expanded={panel === "share"} aria-controls={panel === "share" ? panelId : undefined}
+            <button type="button" aria-haspopup="dialog" aria-expanded={sharing}
               data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" data-component="PostCard">
               <Icon name="share" width={18} height={18} /> {t("posts.share")}
             </button>
           ) : null}
         </footer>}
+        {sharing && <PostShare post={post} own={own} publicVisitor={props.guestPublic} onClose={() => setSharing(false)} />}
         {mountedPanel && (
           <div id={panelId} ref={revealRef} className="comments-reveal" data-panel={mountedPanel} data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              {mountedPanel === "comments" ? <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} /> : <PostShare post={post} own={own} publicVisitor={props.guestPublic} />}
+              <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} />
             </div>
           </div>
         )}

@@ -380,16 +380,18 @@ final class HistoryBackupMediaTests: XCTestCase {
     }
 
     func testNewestFirstUntilTheCap() {
+        // One item is at most 100 MB (HistoryLogic.mediaItemLimit); these are 40 MB each.
+        let mb40 = 40_000_000
         let picked = HistoryLogic.backupMedia([
-            item("old", 300_000_000, daysAgo: 30),
-            item("new", 300_000_000, daysAgo: 1),
-            item("mid", 300_000_000, daysAgo: 10),
-            item("new", 300_000_000, daysAgo: 1),              // the same item twice
+            item("old", mb40, daysAgo: 30),
+            item("new", mb40, daysAgo: 1),
+            item("mid", mb40, daysAgo: 10),
+            item("new", mb40, daysAgo: 1),                     // the same item twice
             item("huge", 200 * 1024 * 1024, daysAgo: 0),       // over the item limit
-        ], cap: 1_000_000_000, used: 2_000_000)
+        ], cap: 130_000_000, used: 2_000_000)
         XCTAssertEqual(picked.map(\.message), ["new", "mid", "old"])
-        let tight = HistoryLogic.backupMedia([item("old", 300_000_000, daysAgo: 30), item("new", 300_000_000, daysAgo: 1),
-                                              item("small", 1_000, daysAgo: 40)], cap: 400_000_000, used: 2_000_000)
+        let tight = HistoryLogic.backupMedia([item("old", mb40, daysAgo: 30), item("new", mb40, daysAgo: 1),
+                                              item("small", 1_000, daysAgo: 40)], cap: 50_000_000, used: 2_000_000)
         XCTAssertEqual(tight.map(\.message), ["new", "small"], "a later smaller one still fits")
     }
 

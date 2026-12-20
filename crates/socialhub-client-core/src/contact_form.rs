@@ -21,7 +21,9 @@ const ADDRESS_KEYS: [&str; 7] = [
     "country",
     "source",
 ];
-const MET_KEYS: [&str; 6] = ["name", "address", "city", "country", "date", "source"];
+const MET_KEYS: [&str; 8] = [
+    "name", "address", "city", "country", "date", "source", "space_id", "event_id",
+];
 
 fn micro(v: &Value) -> Option<i64> {
     v.as_f64()

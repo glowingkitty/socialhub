@@ -1,6 +1,7 @@
 // The system side of "Add to calendar" and "Navigate" on event and space pages.
 // iPhone/iPad: EventKitUI's editor, prefilled; it needs no calendar access and the app never
 // reads the calendar. macOS has no such editor: Calendar opens the entry and asks where to add it.
+// Web counterparts: frontend/src/lib/components/NavigateAction.tsx, frontend/src/lib/maps-app.ts.
 import MapKit
 import SwiftUI
 import SocialHubKit
@@ -123,7 +124,7 @@ enum Directions {
     }
 }
 
-/// The "Navigate" button with its Apple Maps / Google Maps choice.
+/// The "Navigate" button with its Apple Maps / Google Maps choice (the default maps app first).
 struct NavigateAction: View {
     let place: MapDestination
     let identifier: String
@@ -152,12 +153,21 @@ private struct NavigateSheet: ViewModifier {
     func body(content: Content) -> some View {
         content.postViewerPresentation(isPresented: $isPresented) {
             BottomSheet(title: L10n.Spaces.navigate, identifier: "navigate-sheet", close: { isPresented = false }) {
+                // The default maps app (Settings → Appearance) first.
                 VStack(spacing: 8) {
-                    ItemButton(title: L10n.Chats.placeAppleMaps, kind: .plain, identifier: "navigate-apple", fill: true) {
-                        isPresented = false; Directions.openApple(place, openURL: openURL)
-                    }
-                    ItemButton(title: L10n.Chats.placeGoogleMaps, kind: .plain, identifier: "navigate-google", fill: true) {
-                        isPresented = false; Directions.openGoogle(place, openURL: openURL)
+                    ForEach(MapsApp.ordered(default: MapsApp.stored()), id: \.self) { app in
+                        switch app {
+                        case .apple:
+                            ItemButton(title: L10n.Chats.placeAppleMaps, kind: .plain, identifier: "navigate-apple", fill: true,
+                                       icon: "map-apple") {
+                                isPresented = false; Directions.openApple(place, openURL: openURL)
+                            }
+                        case .google:
+                            ItemButton(title: L10n.Chats.placeGoogleMaps, kind: .plain, identifier: "navigate-google", fill: true,
+                                       icon: "map-googlemaps") {
+                                isPresented = false; Directions.openGoogle(place, openURL: openURL)
+                            }
+                        }
                     }
                 }
             }

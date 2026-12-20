@@ -138,6 +138,9 @@ targets:
         # One list (a second NSUserActivityTypes key replaced this one): Spotlight results, calling
         # back from Recents or a call suggestion, and message suggestions for a contact
         # (Features/People/ContactIntents.swift, Features/Privacy/ContactDonations.swift).
+        NSSiriUsageDescription: Ask Siri to start voice calls with your SocialHub contacts.
+        INIntentsSupported:
+          - INStartCallIntent
         NSUserActivityTypes:
           - com.apple.corespotlightitem
           - INStartCallIntent
@@ -221,6 +224,7 @@ targets:
         com.apple.developer.sensitivecontentanalysis.client: [analysis]
         # PushKit VoIP pushes for incoming calls (the App ID needs Push Notifications enabled).
         aps-environment: development
+        com.apple.developer.siri: true
         # Passkeys for the web app's relying party (server rp_id); the web build serves the
         # matching /.well-known/apple-app-site-association (infra/staging/Dockerfile).
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]

@@ -80,6 +80,7 @@ final class AppModel: DemoStateHolder {
         : true {
         didSet {
             if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
+            _ = updateSpotlightIndex()
         }
     }
     /// Privacy → Last active, demo mode (docs/specs/last-seen.md; LastSeen.swift): on by default,
@@ -359,6 +360,8 @@ final class AppModel: DemoStateHolder {
     var itemProjects: [String: [Project]] = [:]
     var itemNotices: [ItemNotice] = []
     var itemSheet: ItemSheet?
+    /// "Create event here" on a space page: the event composer opens with this space chosen.
+    var eventPresetSpace: SpaceItem?
     /// Calendar entries saved in this run, and what the editor was last given (UI tests).
     var calendarAddedNow: Set<String> = []
     var calendarEntry = ""
@@ -536,6 +539,9 @@ final class AppModel: DemoStateHolder {
     #if os(iOS)
     let notificationAvatars = NotificationAvatars()
     #endif
+    var spotlightContactsAccount: String?
+    var spotlightImportedContacts: [String: SavedContact] = [:]
+    @ObservationIgnored var liveContactsRevision = 0
     var contactPhotoRevision = 0
     @ObservationIgnored var loadingContactPhotos: Set<String> = []
 
@@ -553,6 +559,7 @@ final class AppModel: DemoStateHolder {
         }
         await loadLiveContacts()
         mirrorLive()
+        _ = updateSpotlightIndex()
         // Media sync: register this device, keep media on arrival, serve the other devices.
         startMediaSync()
     }
@@ -573,6 +580,7 @@ final class AppModel: DemoStateHolder {
         Task {
             do {
                 try await live.signOut()
+                _ = updateSpotlightIndex()
                 // Signing out clears this device completely (owner decision 28 Nov 2026, web
                 // real.ts signOut): keys, journal, contacts, local profile, files and settings.
                 await wipeDevice()
@@ -619,7 +627,9 @@ final class AppModel: DemoStateHolder {
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)
+        let spotlightRecordsChanged = next.people != state.people || next.posts != state.posts || next.events != state.events
         if next != state { state = next }
+        if spotlightRecordsChanged { _ = updateSpotlightIndex() }
         if profileImagesChanged { scheduleFeedCacheSave() }
         #if os(iOS)
         // The paired watch gets the real People list with thumbnails (WatchCompanion.sendPeople).
@@ -718,6 +728,7 @@ final class AppModel: DemoStateHolder {
     }
 
     func push(_ route: Route) {
+        if route == .shareProfile { QRTiming.shared.opened() }
         tabPane.useOwnPane()
         returningToTab = false
         overlay = .none
@@ -726,6 +737,7 @@ final class AppModel: DemoStateHolder {
 
     /// Replace the detail pane content (large screens keep one context page per section).
     func show(_ route: Route) {
+        if route == .shareProfile { QRTiming.shared.opened() }
         tabPane.useOwnPane()
         returningToTab = false
         overlay = .none
@@ -783,6 +795,12 @@ final class AppModel: DemoStateHolder {
         // `/?moderation=status`: Settings → Account and profile → Moderation status.
         if ModerationLink.opensStatus(url) {
             openModerationStatus()
+            return
+        }
+        // `/s/<code>` (3-15 characters): a short link for a space, event, post or profile; the
+        // server (demo: this device) says what it names. Long `?panel=` / `/u/` links still work.
+        if let code = ShortLinks.code(url) {
+            openShortLink(code)
             return
         }
         // `/s/<token>#k=<key>`: a post shared by link (the key stays in memory only).

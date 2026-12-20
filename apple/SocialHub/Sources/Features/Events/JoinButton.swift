@@ -193,7 +193,7 @@ extension AppModel {
     func syncCalendar(_ event: EventItem, answer: CalendarSync.Answer?) {
         let link = SharedPostLink.gathering(kind: "event", id: event.id)
         Task {
-            if !ProcessInfo.processInfo.arguments.contains("-SHUITest") {
+            if !ProcessInfo.processInfo.arguments.contains("-SHUITest") || CalendarSync.testChoice {
                 await CalendarSync.shared.sync(event, answer: answer, link: link)
             }
             if answer != nil { ChatReminders.shared.askPermission() }

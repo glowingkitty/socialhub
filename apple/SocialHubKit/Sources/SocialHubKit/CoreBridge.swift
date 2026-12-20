@@ -110,6 +110,7 @@ public enum CoreErrors {
         ("own_connection_code", L10n.Errors.ownConnectionCodeScan),
         ("connection_code_expired", L10n.Errors.connectionCodeExpiredLink),
         ("connection_code_used", L10n.Errors.connectionCodeUsed),
+        ("qr_clock_skew", L10n.Errors.qrClockSkew),
         ("already_connected", L10n.Errors.alreadyConnected),
         ("call_needs_update", L10n.Errors.callNeedsUpdate),
         ("pairing_needs_link", L10n.Errors.pairingNeedsLink),
@@ -191,6 +192,9 @@ public enum CoreErrors {
 public protocol CoreBridge: Sendable {
     /// One op; returns the envelope's `result` or throws `CoreError(error)`.
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue
+    /// QR codes from `qr_material` (`sh_qr_codes`), made at once on the calling thread: never
+    /// queued behind the core's network calls (docs/specs/offline-qr.md).
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue
     /// Reopens the device from its journal record and base64 master key; returns `status`.
     func restore(record: JSONValue, master: String) async throws -> JSONValue
     /// The encrypted journal record written since the last take, nil when unchanged.
@@ -297,6 +301,12 @@ public final class MemoryMasterKeyStore: MasterKeyStore, @unchecked Sendable {
     public func clear() throws { lock.withLock { master = nil } }
 }
 
+public extension CoreBridge {
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        throw CoreError("qr_codes_unavailable")
+    }
+}
+
 /// The app's door to the core: serialized calls with the journal committed before each result.
 public actor CoreClient {
     public let apiURL: String
@@ -307,9 +317,17 @@ public actor CoreClient {
     private var storedMaster: String?
     private var poisoned = false
     private var journalRevision: UInt64 = 0
+    /// Counts the wipes (`forget`): a call that was already running when the device was wiped must
+    /// not write its journal or key back afterwards.
+    private var wipeEpoch: UInt64 = 0
     private var projectingPage = false
     private var pageWaiters: [CheckedContinuation<Void, Never>] = []
     private var localReader: (account: String, bridge: any CoreBridge)?
+
+    /// QR codes from material kept in memory, at once and on the calling thread (no queue).
+    public nonisolated func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        try bridge.qrCodes(material: material, nowMs: nowMs, count: count)
+    }
 
     public init(apiURL: String, bridge: CoreBridge, journal: JournalStore, masterStore: MasterKeyStore,
                 makeLocalReader: (@Sendable () throws -> any CoreBridge)? = nil) {
@@ -324,6 +342,7 @@ public actor CoreClient {
     public func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let result: JSONValue
+        let epoch = wipeEpoch
         do {
             result = try await bridge.call(op, args, bytes: bytes)
         } catch {
@@ -334,13 +353,18 @@ public actor CoreClient {
                 throw error
             }
             // A failed call may still have written (a session refresh): commit it too.
-            try? await commit()
+            if epoch == wipeEpoch { try? await commit() }
             throw error
         }
         if op == "sign_out" || op == "delete_account" {
             forget()
             _ = await bridge.takeJournal()
             return result
+        }
+        // Wiped while this call was running (deleted or signed out elsewhere): drop what it wrote.
+        if epoch != wipeEpoch {
+            _ = await bridge.takeJournal()
+            throw CancellationError()
         }
         try await commit()
         return try await afterCommit(op, result)
@@ -464,6 +488,7 @@ public actor CoreClient {
 
     /// Remove the journal and the master key (account deleted).
     private func forget() {
+        wipeEpoch &+= 1
         localReader = nil
         journalRevision &+= 1
         try? journal.clear()

@@ -2,6 +2,7 @@ import {
   Fragment,
   useEffect,
   useState,
+  useRef,
   useId,
   type CSSProperties,
   type ChangeEvent,
@@ -20,6 +21,8 @@ import type { Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { connectionQrText } from "#lib/connection-qr";
+import { ownCodeMetHint } from "#lib/met-context";
+import { events, record } from "#lib/diagnostics/log";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "./PersonIcon";
 import { social } from "#lib/social";
@@ -42,11 +45,15 @@ interface Props {
   /** Where Back returns to (the screen Share was opened from). */
   backLabel?: string;
 }
+/** When this tab last synced the QR in the background (ShareProfile `sync`). */
+let lastQrSync = 0;
+
 export default function ShareProfile(props: Props) {
   useStore();
   useLanguage();
   const { person = demo.me, onClose } = props;
   const backLabel = props.backLabel ?? t("common.people");
+  const qrReadyMs = useRef(-1);
   let qrRef = useLocalValue(""),
     shareUrlRef = useLocalValue(""),
     statusRef = useLocalValue(""),
@@ -133,18 +140,70 @@ export default function ShareProfile(props: Props) {
     if (!connections) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
+    const opened = performance.now();
+    let synced = false;
+    const show = async (token: string, profileKey: string | null | undefined, username: string) => {
+      const url = connectionQrText(token, username, profileKey, undefined, await ownCodeMetHint());
+      if (url === shareUrlRef.current) return;
+      const image = await QRCode.toDataURL(url, {
+        width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
+      });
+      if (!active) return;
+      qrRef.current = image;
+      shareUrlRef.current = url;
+      statusRef.current = "";
+      // Time to QR on open (docs/specs/offline-qr.md: target under 100 ms), read by tests.
+      if (qrReadyMs.current < 0) {
+        qrReadyMs.current = Math.round(performance.now() - opened);
+        // Numbers only, in the consented diagnostics a problem report can carry.
+        record(events.startup, 5, qrReadyMs.current, 0);
+      }
+    };
+    // Online in the background: registers or rotates this device's QR key and publishes the
+    // private profile. It never holds up the code, and runs at most every 10 minutes and only
+    // with a network, so a slow connection never delays the rotation.
+    const sync = () => {
+      if (synced || !navigator.onLine || Date.now() - lastQrSync < 600_000) return;
+      synced = true;
+      lastQrSync = Date.now();
+      void connections.create().then((code) => {
+        connections.refreshMaterial?.();
+        if (active && !code.token.startsWith("v1.")) upcoming = [];
+      }).catch(() => {});
+    };
+    // Codes made on this device for each 25-second slot, a few slots ahead: shown at once,
+    // also offline, and rotated here by the clock even while the core is busy.
+    let upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[] = [];
+    let profileKey: string | null | undefined;
+    const refill = async () => {
+      // From the QR worker first (material in memory, never behind a network call), then
+      // through the core.
+      const local = (await connections.instant?.()) ?? (await connections.local());
+      if (!local) return false;
+      upcoming = local.upcoming;
+      profileKey = local.profile_key;
+      return true;
+    };
     const refresh = async () => {
       try {
-        const { token, refresh_in_ms, profile_key, username } = await connections.create();
-        const url = connectionQrText(token, username ?? "", profile_key);
-        const image = await QRCode.toDataURL(url, {
-          width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
-        });
+        const now = Date.now();
+        upcoming = upcoming.filter((code) => code.ends_at_ms > now);
+        if (!upcoming.length && !(await refill())) {
+          // No QR key on this device yet: the server's code, which also registers the key.
+          synced = true;
+          const { token, refresh_in_ms, profile_key, username } = await connections.create();
+          await show(token, profile_key, username ?? "");
+          if (!active) return;
+          timer = setTimeout(refresh, Math.max(1000, refresh_in_ms));
+          return;
+        }
         if (!active) return;
-        qrRef.current = image;
-        shareUrlRef.current = url;
-        statusRef.current = "";
-        timer = setTimeout(refresh, Math.max(1000, refresh_in_ms));
+        const code = upcoming.find((c) => c.starts_at_ms <= Date.now()) ?? upcoming[0];
+        await show(code.token, profileKey, "");
+        if (!active) return;
+        timer = setTimeout(refresh, Math.max(250, code.ends_at_ms - Date.now() + 50));
+        if (upcoming.length <= 3) void refill().catch(() => {});
+        sync();
       } catch (error) {
         if (!active) return;
         qrRef.current = "";
@@ -158,6 +217,8 @@ export default function ShareProfile(props: Props) {
       }
     };
     void refresh();
+    // A changed profile key reaches the next batch (local; queued behind other core work).
+    connections.refreshMaterial?.();
     return () => { active = false; clearTimeout(timer); };
   }, [connections]);
   useEffect(() => {
@@ -307,7 +368,7 @@ export default function ShareProfile(props: Props) {
             <div className="qr-card" data-component="ShareProfile">
               {qrRef.current ? (
                 live ? <button type="button" className="qr-copy" aria-label={t("profile.a11yCopyConnectionLink")} onClick={() => void copy()}>
-                  <img src={qrRef.current} alt={t("profile.qrAltLive")} className="qr" />
+                  <img src={qrRef.current} alt={t("profile.qrAltLive")} className="qr" data-qr-ms={qrReadyMs.current} />
                 </button> : <img src={qrRef.current} alt={t("profile.qrAltDemo")} className="qr" data-component="ShareProfile" />
               ) : (
                 <span className="qr-loading" data-component="ShareProfile">{t("profile.preparingQr")}</span>

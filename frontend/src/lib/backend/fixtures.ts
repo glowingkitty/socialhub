@@ -11,6 +11,7 @@ import { profileLinkUrl } from "../profile-link";
 import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-requests";
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
+import { demoResolveShortLink, demoShortCode } from "../short-link";
 import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import { t } from "#lib/i18n";
 import type { Backend } from "./types";
@@ -63,6 +64,11 @@ export const fixtureBackend: Backend = {
     await checking();
     const id = crypto.randomUUID();
     return { id, status: "received", message: t("privacy.removalReceived", { id }) };
+  },
+  // Demo short links: a deterministic code per item, looked up in this browser's sample data.
+  shortLinks: {
+    async create(kind, id) { return demoShortCode(kind, id); },
+    async resolve(code) { return demoResolveShortLink(code); },
   },
   // Demo profile link on a reserved example domain (docs/specs/profile-links.md).
   profileLinks: {

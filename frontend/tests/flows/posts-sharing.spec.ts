@@ -77,7 +77,7 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   await page.goto('/#posts');
   const pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="share"]').click();
-  const panel = pin.getByRole('region', { name: 'Share post' });
+  const panel = page.getByRole('dialog', { name: 'Share post' });
   // One tap: the link and QR code are there at once, with the one-time warning beside them.
   const field = panel.getByRole('textbox', { name: 'Post link' });
   await expect(field).toHaveValue(/#k=/);
@@ -86,14 +86,14 @@ test('only the author shares an encrypted post by link; the viewer sees it plain
   await expect(warning).toContainText('Anyone with the link can read this post');
   await warning.getByRole('button', { name: 'Got it' }).click();
   await expect(warning).toHaveCount(0);
-  const link = await field.inputValue();
+  const link = new URL(baseURL!).protocol + '//' + await field.inputValue();
   expect(link).toMatch(new RegExp(`^${new URL('/s/', baseURL).href}[A-Za-z0-9_-]{16,64}#k=.+`));
   const [decoded] = await readBarcodes(await panel.getByRole('button', { name: 'QR code for this post' }).screenshot(), { formats: ['QRCode'] });
   expect(decoded?.text).toBe(link);
   await expect(pin.locator('[data-shared-by-link]')).toBeVisible();
   await expect(panel.locator('[data-share-active]')).toBeVisible();
-  // The link icon (author only) opens the share panel with Stop sharing.
-  await pin.locator('[data-post-action="share"]').click();
+  // The link icon (author only) opens the share sheet with Stop sharing.
+  await panel.getByRole('button', { name: 'Close sharing' }).click();
   await expect(panel).toHaveCount(0);
   await pin.getByRole('button', { name: 'Shared by link. Manage the link' }).click();
   await expect(panel.getByRole('button', { name: 'Stop sharing' })).toBeVisible();
@@ -156,11 +156,12 @@ test('others never get a link for an encrypted post but can share public posts',
   await page.goto('/#posts');
   const met = page.locator('#main-content [data-post-id="craft-night"]');
   await met.locator('[data-post-action="share"]').click();
-  const panel = met.getByRole('region', { name: 'Share post' });
+  const panel = page.getByRole('dialog', { name: 'Share post' });
   await expect(panel.getByRole('button', { name: 'Lena', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Friday Makers, group' })).toHaveCount(0);
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: /Create share link|Make a new link/ })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Close sharing' }).click();
   await met.getByRole('button', { name: 'Post options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Change who can see this' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -168,8 +169,8 @@ test('others never get a link for an encrypted post but can share public posts',
   const open = page.locator('#main-content [data-post-id="drawing"]');
   await open.scrollIntoViewIfNeeded();
   await open.locator('[data-post-action="share"]').click();
-  await expect(open.getByRole('region', { name: 'Share post' }).getByRole('textbox', { name: 'Post link' }))
-    .toHaveValue(new URL('/p/drawing', baseURL).href);
+  await expect(page.getByRole('dialog', { name: 'Share post' }).getByRole('textbox', { name: 'Post link' }))
+    .toHaveValue(/^[^/]+\/s\/[a-z0-9-]{3,15}$/);
 });
 
 test('a share link without its key or with an unknown token shows that it no longer works', async ({ page }) => {
@@ -187,7 +188,8 @@ test('a public quote opens the composer with the original reference', async ({ p
   await page.goto('/#posts');
   const post = page.locator('#main-content [data-post-id="drawing"]');
   await post.getByRole('button', { name: 'Share', exact: true }).click();
-  await post.getByRole('button', { name: 'Quote', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share post' });
+  await sheet.getByRole('button', { name: 'Quote', exact: true }).click();
   const composer = page.getByRole('dialog', { name: 'Quote' });
   const link = new URL('/p/drawing', baseURL).href;
   const field = composer.getByRole('textbox', { name: 'Your post' });
@@ -195,6 +197,7 @@ test('a public quote opens the composer with the original reference', async ({ p
   await field.fill(`A lovely sketch.\n\n${link}`);
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(composer).toHaveCount(0);
+  if (await sheet.count()) await sheet.getByRole('button', { name: 'Close sharing' }).click();
   const own = await openLatestOwnPost(page);
   await expect(own.getByRole('link', { name: 'Open original' })).toHaveAttribute('href', link);
 });
@@ -209,14 +212,14 @@ test('profile Events lists joined events and excludes nearby catalog events', as
 });
 
 for (const [kind, id, section] of [['event', 'crafting', 'events'], ['space', 'xhain', 'spaces'], ['project', 'repair-library', 'profile']] as const) {
-  test(`sharing someone else’s ${kind} offers recent chats and repost or quote`, async ({ page }) => {
+  test(`sharing someone else’s ${kind} offers recent chats in a bottom sheet, with no repost or quote`, async ({ page }) => {
     await page.goto(`/?panel=${kind}%3A${id}#${section}`);
     const detail = kind === 'project' ? page.getByRole('region', { name: 'Project details' }) : page;
     await detail.getByRole('button', { name: 'Share', exact: true }).click();
     const sharing = page.getByRole('dialog', { name: `Share ${kind}` });
     await expect(sharing.getByRole('button', { name: 'Friday Makers, group' })).toBeVisible();
-    await expect(sharing.getByRole('button', { name: 'Repost' })).toBeEnabled();
-    await expect(sharing.getByRole('button', { name: 'Quote' })).toBeEnabled();
+    await expect(sharing).toHaveClass(/bottom-sheet/);
+    await expect(sharing.getByRole('button', { name: /^(Repost|Quote)$/ })).toHaveCount(0);
     await expect.poll(async () => {
       const box = await sharing.boundingBox();
       return box ? Math.abs(box.x + box.width / 2 - page.viewportSize()!.width / 2) : Infinity;

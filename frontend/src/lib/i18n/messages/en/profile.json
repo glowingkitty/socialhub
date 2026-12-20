@@ -388,5 +388,6 @@
   "birthdayNote": "End-to-end encrypted. Only the people you choose get it; the year stays hidden unless you show it.",
   "birthdayInvalid": "That date doesn’t exist.",
   "birthdaySaveFailed": "Couldn’t save.",
-  "birthdayNeedsAccount": "Birthdays need an account."
+  "birthdayNeedsAccount": "Birthdays need an account.",
+  "noPhoneAdd": "No phone number – add one"
 }

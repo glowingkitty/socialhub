@@ -2,6 +2,49 @@ import Foundation
 import XCTest
 @testable import SocialHubKit
 
+/// A clock the test moves by hand: every `sleep` waits until `advance` passes its due time, in
+/// due order. (An instant sleep let the 45 s "nobody answered" timer win over the 2.4 s answer.)
+final class ManualClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now = 0
+    private var serial = 0
+    private var waiters: [(due: Int, serial: Int, resume: CheckedContinuation<Void, Never>)] = []
+
+    var sleep: LiveSleep { { [self] duration in await self.wait(duration) } }
+
+    private func wait(_ duration: Duration) async {
+        let parts = duration.components
+        let ms = Int(parts.seconds) * 1000 + Int(parts.attoseconds / 1_000_000_000_000_000)
+        await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in
+            lock.withLock {
+                serial += 1
+                waiters.append((due: now + ms, serial: serial, resume: resume))
+            }
+        }
+    }
+
+    private func popDue(by target: Int) -> CheckedContinuation<Void, Never>? {
+        lock.withLock {
+            guard let next = waiters.enumerated().filter({ $0.element.due <= target })
+                .min(by: { ($0.element.due, $0.element.serial) < ($1.element.due, $1.element.serial) }) else { return nil }
+            let waiter = waiters.remove(at: next.offset)
+            now = max(now, waiter.due)
+            return waiter.resume
+        }
+    }
+
+    /// Moves time forward and lets each due sleeper (and what it starts) run before the next.
+    @MainActor func advance(ms: Int) async {
+        let target = lock.withLock { now + ms }
+        for _ in 0..<30 { await Task.yield() }   // timers started just before register first
+        while let resume = popDue(by: target) {
+            resume.resume()
+            for _ in 0..<30 { await Task.yield() }
+        }
+        lock.withLock { now = target }
+    }
+}
+
 /// A transcriber that "hears" fixed words (UI tests use `-SHTestTranscriber` in the app).
 @MainActor
 final class FakeCallTranscriber: CallTranscriber {
@@ -332,17 +375,18 @@ final class CallTranscribeTests: XCTestCase {
     func testDemoTheSimulatedPersonAllowsAndTheSectionsGoIntoTheChat() async throws {
         var transcripts: [CallTranscriptRecord] = []
         var summaries: [CallSummaryRecord] = []
-        let demo = DemoCallEngine(chat: { _ in ("Lena", "lena") }, record: { _, _ in }, sleep: { _ in await Task.yield() })
+        let clock = ManualClock()
+        let demo = DemoCallEngine(chat: { _ in ("Lena", "lena") }, record: { _, _ in }, sleep: clock.sleep)
         demo.recordTranscript = { _, record in transcripts.append(record) }
         demo.recordSummary = { _, record in summaries.append(record) }
         await demo.start(chatId: "chat", media: .audio)
-        for _ in 0..<40 where demo.current?.phase != .active { await Task.yield() }
+        await clock.advance(ms: 3_000)   // rings, is answered after 2.4 s, connects after 0.6 s
         XCTAssertEqual(demo.current?.phase, .active)
         XCTAssertEqual(demo.current?.canTranscribe, true)
         await demo.toggleTranscribe()
-        for _ in 0..<40 where demo.current?.transcribe?.status != .active { await Task.yield() }
+        await clock.advance(ms: 1_200)   // the simulated person allows
         XCTAssertEqual(demo.current?.transcribe?.status, .active)
-        for _ in 0..<20 { await Task.yield() }
+        await clock.advance(ms: 3_000)   // two lines of the script are heard
         await demo.toggleTranscribe()
         XCTAssertEqual(demo.current?.transcribe?.status, .off)
         await demo.hangUp()

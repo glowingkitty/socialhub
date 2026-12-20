@@ -83,12 +83,14 @@ final class GroupInvitesTests: XCTestCase {
 
     func testDemoMakesLimitsResetsAndTurnsOffALinkAndJoinsTheSampleGroup() throws {
         var s = DemoState(fixtures: try SocialHubKitTests.fixtures())
-        let now = Date()
+        // A whole-millisecond instant: the link's expiry is stored with millisecond precision, so
+        // the default 30 days read back as exactly 30 days (a fractional now shaved a day off).
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
         let id = try s.createGroup(name: "Board games", personIds: ["lena"])
         XCTAssertNil(try s.groupLink(id))
         let first = try s.createGroupLink(id, now: now)
         XCTAssertEqual(first.version, 1)
-        XCTAssertEqual(GroupInvites.expiryText(first.expiresAt, now: now), "Expires in 29 days", "30 days by default")
+        XCTAssertEqual(GroupInvites.expiryText(first.expiresAt, now: now), "Expires in 30 days", "30 days by default")
         XCTAssertEqual(try s.createGroupLink(id, now: now).token, first.token)
         XCTAssertEqual(try s.updateGroupLink(id, maxJoins: 10, now: now).maxJoins, 10)
         XCTAssertNil(try s.updateGroupLink(id, expiresInDays: 0, now: now).expiresAt)
@@ -149,7 +151,9 @@ final class GroupInvitesTests: XCTestCase {
         var chat = try XCTUnwrap(s.conversations.first { $0.id == id })
         XCTAssertEqual(chat.personIds, [request.personId])
         XCTAssertEqual(chat.group?.joinRequests, [])
-        XCTAssertEqual(chat.messages.last?.system?.type, .joined)
+        XCTAssertEqual(chat.messages.last(where: { $0.system != nil })?.system?.type, .joined)
+        // The demo's guest then says hello (GroupProfiles), so the profile opens from a real message.
+        XCTAssertEqual(chat.messages.last?.text, request.personId == GroupProfiles.demoGuestId ? GroupProfiles.demoGuestHello : "")
         // Decline: nobody is added.
         XCTAssertTrue(s.demoAskToJoin(id))
         request = try XCTUnwrap(s.conversations.first { $0.id == id }?.group?.joinRequests?.first)

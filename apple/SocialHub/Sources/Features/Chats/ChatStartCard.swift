@@ -57,6 +57,11 @@ struct ChatStartCard: View {
                 if !city.isEmpty && city != place {
                     Text(city).font(.lexend(11.5)).foregroundStyle(theme.muted)
                 }
+                // The place is an event or space on SocialHub: its page (docs/specs/met-default.md).
+                if let target = model.metTarget(meeting) {
+                    TextLink(title: L10n.Places.metOpen(place: place), size: 12.8) { model.openMetTarget(target) }
+                        .accessibilityIdentifier("chat-start-open-met")
+                }
                 if let latitude = meeting.latitude, let longitude = meeting.longitude {
                     let destination = MapDestination(name: place, address: city, latitude: latitude, longitude: longitude)
                     Button { navigating = true } label: {

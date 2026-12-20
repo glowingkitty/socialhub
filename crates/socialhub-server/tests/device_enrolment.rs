@@ -354,3 +354,34 @@ fn qr_acceptance_notice_is_delivered_once_across_devices_and_relaunch() {
     relaunched.restore(&journal, &master).unwrap();
     assert_eq!(ok(&mut relaunched, notices, json!({})), json!([]));
 }
+
+/// The watch makes its own QR signing key on the watch and registers it during pairing (the
+/// private key never leaves the device), so it shows its code offline from then on and the
+/// code connects to the account (docs/specs/offline-qr.md).
+#[test]
+fn a_paired_watch_gets_its_own_qr_key_at_pairing_and_shows_its_code_offline() {
+    let s = system();
+    let mut ari = account(&s, "ari_watch_qr");
+    ok(&mut ari, "qr_key_ensure", json!({}));
+    let mut watch = pair(&s, &mut ari);
+    // Right after pairing, with no other call: the watch's code, made on the watch.
+    let code = ok(&mut watch, "qr_code_local", json!({}));
+    let token = code["token"].as_str().unwrap().to_owned();
+    assert!(token.starts_with("v2."), "{code}");
+    assert_eq!(code["upcoming"].as_array().unwrap().len(), 8, "{code}");
+    let ari_id = ok(&mut ari, "status", json!({}))["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Two keys of the account, one per device.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(DISTINCT device_id) FROM qr_signing_keys WHERE account_id='{ari_id}' AND revoked_at IS NULL"
+        )),
+        2
+    );
+    let mut peer = account(&s, "peer_watch_qr");
+    let scanned = ok(&mut peer, "connection_scan", json!({"token":token}));
+    assert_eq!(scanned["state"], "pending", "{scanned}");
+    assert_eq!(scanned["peer"]["id"], ari_id.as_str(), "{scanned}");
+}

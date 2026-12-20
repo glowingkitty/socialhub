@@ -191,7 +191,9 @@ final class OfflineCacheTests: XCTestCase {
         let posts = (0..<14).map(post)
         let photo = LivePostMedia(index: 0, mime: "image/jpeg", size: 1, preview: true, feed: true)
         let items = Dictionary(uniqueKeysWithValues: posts.map { ($0.id, [photo]) })
-        let snapshot = FeedSnapshot.make(account: "me1", posts: posts, events: [], spaces: [], mediaItems: items, people: [],
+        // A whole second: the snapshot is stored with ISO 8601 seconds, so a fractional "now" would not round-trip.
+        let snapshot = FeedSnapshot.make(account: "me1", now: Date(timeIntervalSince1970: 1_800_000_000),
+                                         posts: posts, events: [], spaces: [], mediaItems: items, people: [],
                                          media: { id, _, part in Data("\(id)-\(part.rawValue)".utf8) })
         XCTAssertEqual(snapshot.posts.map(\.id), (0..<10).map { "p\($0)" })
         XCTAssertNil(snapshot.mediaItems["p12"], "older posts leave the device")

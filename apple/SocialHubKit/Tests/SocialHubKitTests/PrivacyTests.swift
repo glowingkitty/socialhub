@@ -123,6 +123,7 @@ final class LivePrivacyTests: XCTestCase {
         let live = session(bridge, journal: journal, keys: keys, defaults: defaults)
         live.adopt(CoreStatus(try await bridge.call("signup", ["username": "ari"], bytes: nil)))
         _ = try await live.call("status")
+        await live.finishBackgroundWork()
         XCTAssertNotNil(keys.load())
         let options = try await live.deleteOptions()
         XCTAssertTrue(options.account)
@@ -150,6 +151,7 @@ final class LivePrivacyTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "privacy-\(UUID().uuidString)")!
         let live = session(bridge, journal: journal, keys: keys, defaults: defaults)
         try await live.connectDevice(.connect)
+        await live.finishBackgroundWork()
         var wiped = false
         live.onAccountDeleted = { wiped = true }
         bridge.failing["connections"] = "410: account_deleted"

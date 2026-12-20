@@ -129,11 +129,7 @@ public enum DisappearingTimer {
     /// The core's history field `expires_at` (RFC 3339, with or without fractions).
     public static func parseExpiry(_ raw: String?) -> Date? {
         guard let raw, !raw.isEmpty else { return nil }
-        let plain = ISO8601DateFormatter()
-        if let date = plain.date(from: raw) { return date }
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return fractional.date(from: raw)
+        return SharedFormatters.parseISO(raw)
     }
 }
 

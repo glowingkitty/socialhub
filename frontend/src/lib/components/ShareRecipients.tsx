@@ -9,7 +9,7 @@ import { formatList } from "#lib/i18n/format";
 import Icon from "./Icon";
 
 /** `shared`: the post, event, space or project, sent with its link inside the encrypted message. */
-export default function ShareRecipients({ chats, link, shared }: { chats: Conversation[]; link: string; shared?: SharedItem }) {
+export default function ShareRecipients({ chats, link, shared, hideHeading }: { chats: Conversation[]; link: string; shared?: SharedItem; hideHeading?: boolean }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -33,7 +33,7 @@ export default function ShareRecipients({ chats, link, shared }: { chats: Conver
   }
 
   return <>
-    <h4>{t("sharing.recent")}</h4>
+    {!hideHeading && <h4>{t("sharing.recent")}</h4>}
     <div className="post-share-recipients" role="group" aria-label={t("sharing.recent")}>
       {chats.map((chat) => {
         const group = !!chat.group || chat.personIds.length > 1;

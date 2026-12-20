@@ -243,11 +243,17 @@ final class PeopleTests: XCTestCase {
     func testDirectoryPeopleFollowYourCirclesAndPrecedeTheFiller() throws {
         let result = directoryBuild(try SocialHubKitTests.fixtures(), entries: directory)
         let flat = result.groups.flatMap(\.items).map(\.person)
-        let lastMet = try XCTUnwrap(flat.lastIndex { CircleOrder.isMet($0) })
+        // Default order (docs/specs/people-location.md): "In town now" (people you've met), then the
+        // new people (the directory's real profiles among them), then the met people who live here
+        // and elsewhere, and the demo filler last.
+        let inTown = flat.prefix(while: { CircleOrder.isMet($0) }).count
+        XCTAssertGreaterThan(inTown, 0, "people you've met who are in town come first")
+        let metAfterwards = try XCTUnwrap(flat.indices.first { $0 >= inTown && CircleOrder.isMet(flat[$0]) })
         let publicIndices = flat.indices.filter { flat[$0].id.hasPrefix("acct:d-") }
         XCTAssertEqual(publicIndices.count, directory.count)
         let firstFiller = try XCTUnwrap(flat.firstIndex { DemoFiller.isDemoFiller($0) })
-        XCTAssertLessThan(lastMet, publicIndices.min()!)
+        XCTAssertGreaterThanOrEqual(publicIndices.min()!, inTown)
+        XCTAssertLessThan(publicIndices.max()!, metAfterwards, "new people, directory profiles included, come before the met people who live here")
         XCTAssertLessThan(publicIndices.max()!, firstFiller, "the dummy filler comes after every real public profile")
         XCTAssertTrue(result.groups.filter { $0.items.contains { DemoFiller.isDemoFiller($0.person) } }.allSatisfy { $0.key.hasPrefix("filler:") })
         XCTAssertFalse(result.fillerPending)

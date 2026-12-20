@@ -49,7 +49,7 @@ struct FloatingButtons: View {
                     model.overlay = model.overlay == .filter ? .none : .filter
                 }
             )
-            .padding(.leading, wide ? 24 : 10)
+            .viewControlsDock(wide: wide)
             .padding(.bottom, wide ? 9.5 : 0)
             Spacer(minLength: 0)
             FloatingAddButton(label: addLabel, action: onAdd)
@@ -78,6 +78,22 @@ struct FloatingButtons: View {
         case .chats: L10n.Shell.startChat
         default: L10n.Common.add
         }
+    }
+}
+
+/// The one place the floating view controls (grid/list, map, filter) are docked: the bottom left,
+/// in every section and every profile tab (owner rule, 20 Dec 2026; AGENTS.md "App-wide
+/// presentation rules"). Screens never place `SectionViewButtons` themselves: they put it in a
+/// bottom-leading overlay and apply this, so the controls cannot drift to the top of a page.
+/// Web counterpart: `ViewControls` (frontend/src/lib/components/ViewControls.tsx).
+enum ViewControlsDock {
+    static let leading: CGFloat = 10
+    static let wideLeading: CGFloat = 24
+}
+
+extension View {
+    func viewControlsDock(wide: Bool = false) -> some View {
+        padding(.leading, wide ? ViewControlsDock.wideLeading : ViewControlsDock.leading)
     }
 }
 
@@ -174,9 +190,10 @@ struct SectionViewButtons: View {
         .accessibilityIdentifier("open-filter")
         .fabVisibility(visible && !folded, scales: !reduced)
         .animation(reveal(at: 0), value: folded)
-        .overlay(alignment: .leading) {
+        .overlay(alignment: .bottomLeading) {
             if tipVisible, visible, !folded, let dismissTip {
                 PeopleFilterTipView(dismiss: dismissTip)
+                    .fixedSize()
                     .offset(x: Self.buttonSize + 6)
             }
         }

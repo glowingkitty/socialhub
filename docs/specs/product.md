@@ -73,7 +73,7 @@ See [Account-free contacts and chat](account-free.md) for the confirmed identity
 
 ### Connections and people discovery
 
-**23 November 2026:** Account-free devices and free accounts connect using a rotating in-person QR or NFC payload. Username discovery, public profile links, remote public-profile requests, and permanent connection codes are reserved for validated subscriber accounts. A scan or remote connection request still requires recipient consent. Accepted chats and owner-only contacts remain available if a subscription lapses. The [account-free decision](account-free.md) supersedes the earlier invitation rules.
+**23 November 2026:** Account-free devices and free accounts connect using a rotating in-person QR or NFC payload (since 20 Dec 2026 made on the device, offline: [offline QR](offline-qr.md)). Username discovery, public profile links, remote public-profile requests, and permanent connection codes are reserved for validated subscriber accounts. A scan or remote connection request still requires recipient consent. Accepted chats and owner-only contacts remain available if a subscription lapses. The [account-free decision](account-free.md) supersedes the earlier invitation rules.
 
 - Members could accept requests from everyone, restrict them by approximate distance, or require a connection link/QR code.
 - A pending request would expose only a minimal private profile: face image, first or chosen name, and short description.

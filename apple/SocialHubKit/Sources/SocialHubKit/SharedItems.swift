@@ -191,7 +191,7 @@ public enum SharedItems {
         var item = SharedItem(kind: .post, id: post.id, audience: audience,
                               author: author.flatMap { $0.isEmpty ? nil : $0 },
                               authorId: validId(post.authorId) ? post.authorId : nil,
-                              createdAt: post.createdAt.map { ISO8601DateFormatter().string(from: $0) })
+                              createdAt: post.createdAt.map { SharedFormatters.isoSeconds($0) })
         guard audience == "public" else { return item }
         let text = post.text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty { item.text = String(text.prefix(maxExcerpt)) }

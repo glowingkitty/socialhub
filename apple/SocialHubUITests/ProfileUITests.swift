@@ -101,7 +101,7 @@ final class ProfileUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-profile-relation-icons")
     }
 
-    func testConnectedProfileCentersMessageAndKeepsControlsInThePage() {
+    func testConnectedProfileCentersMessage() {
         let app = launch()
         let person = app.buttons["person-marco"]
         waitFor(person)
@@ -120,11 +120,8 @@ final class ProfileUITests: SocialHubUITestCase {
         XCTAssertEqual(relation.frame.height, message.frame.height, accuracy: 1)
         XCTAssertEqual((call.frame.midX + relation.frame.midX) / 2, message.frame.midX, accuracy: 1)
 
-        let controls = element(app, "profile-inline-view-controls")
-        waitFor(controls)
-        XCTAssertEqual(app.buttons.matching(identifier: "toggle-map").count, 1)
-        XCTAssertTrue(controls.buttons["toggle-map"].exists)
-        XCTAssertTrue(controls.buttons["open-filter"].exists)
+        // The view controls are never inline at the top of a profile (ViewControlsPlacementUITests).
+        XCTAssertFalse(element(app, "profile-inline-view-controls").exists)
         snapshot(app, "\(device)-light-profile-connected-actions")
     }
 

@@ -19,11 +19,13 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Delivery and testing](delivery-testing.md) | Implementation planning and acceptance criteria |
 | [Contact sync](contact-sync.md) | Contact model v2, per-field merge, tombstones, photos and the sync API (implemented) |
 | [Account-free use](account-free.md) | Device-only contacts and chat, in-person connection codes, account upgrade and limits |
+| [Offline in-person QR](offline-qr.md) | Connection QR made on the device: offline and instant, signed per slot, checked at redemption; security review |
 | [Account recovery](account-recovery.md) | Auth review findings, recovery key, forgotten-password matrix and open decisions |
 | [Media](media.md) | Chunked, seekable, resumable E2EE images/videos for chats and private posts (implemented; analysis hook open) |
 | [Catch-up nudges](catch-up-nudges.md) | Two local evening nudges a week to catch up with people you met (on device; synced choices; extension re-picks) |
 | [Chat reminders](chat-reminders.md) | Manual and reply reminders on web (content-free Web Push, service worker) and Apple (local notifications); what the server learns |
 | [Space and event mentions in chats](chat-mentions.md) | "@" picker for spaces and events (yours first), the snapshot inside the encrypted message, cards in bubbles, "not available" for items the reader can't see |
+| [Short share links and the share sheet](short-links.md) | `/s/<code>` links for spaces, events, posts and profiles, the one bottom share sheet with QR, typeable link and recent chats |
 | [Stickers](stickers.md) | Private sticker libraries: built-in packs, own packs from images, Telegram import (Bot API helper, all three formats), sending, limits, legal. |
 | [Group chats](group-chats.md) | Creating and managing end-to-end encrypted groups (MLS epochs on every add/removal, sealed name and photo, admins, leaving, multi-device, guests text-only, limits) and what the server sees |
 | [Photos and videos in chats](chat-media.md) | Thumbnails and sizes made on the sender's device, each encrypted with its own key; bubble grid without layout jumps, upload progress and retry, the full-screen viewer with download/share, expiry |

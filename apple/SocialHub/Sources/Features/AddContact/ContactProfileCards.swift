@@ -195,6 +195,7 @@ struct ContactInviteState: View {
 
 // Web counterpart: frontend/src/lib/components/ProfileCards.tsx.
 struct MeetingPlaceDetails: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @Environment(\.theme) private var theme
     let place: MeetingPlace
@@ -206,6 +207,12 @@ struct MeetingPlaceDetails: View {
             if let date = MeetingDate.detail(place.date) {
                 Text(date).font(.lexend(13)).foregroundStyle(theme.ink)
                     .accessibilityIdentifier("profile-meeting-date")
+            }
+            // The place is an event or space on SocialHub: its page (docs/specs/met-default.md).
+            if let target = model.metTarget(place) {
+                TextLink(title: L10n.Places.metOpen(place: place.name)) { model.openMetTarget(target) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("profile-meeting-open")
             }
             if let point = place.point {
                 Button(action: open) { MapPreviewView(point: point, small: true, span: 2_500) }

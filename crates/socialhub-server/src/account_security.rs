@@ -335,6 +335,8 @@ async fn sign_out(conn: &mut PgConnection, account_id: &str, device: &str) -> Re
         .bind(device)
         .execute(&mut *conn)
         .await?;
+    // Its QR codes stop working at once (docs/specs/offline-qr.md).
+    crate::qr_keys::revoke_device(&mut *conn, device).await?;
     if let Some(mls) = mls {
         for sql in [
             "DELETE FROM push_subscriptions WHERE account_id=$1 AND device_id=$2",

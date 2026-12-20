@@ -13,7 +13,7 @@ import { directory, directoryAccountId, directoryPeople, loadDirectory, nearOf, 
 import { social, type PendingRequest } from "#lib/social";
 import { acceptDemoRequest, demoRequests, rejectDemoRequest } from "#lib/demo-requests";
 import { handOverAccepted } from "#lib/accepted-contact";
-import { friendlyError } from "#lib/backend/errors";
+import { errorCode, friendlyError } from "#lib/backend/errors";
 import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
 import {
@@ -85,6 +85,7 @@ import PeopleLocation from "#lib/components/PeopleLocation";
 import { locatedMe } from "#lib/own-location";
 import { t } from "#lib/i18n";
 import { goingPeople } from "#lib/event-people";
+import { backfillMetLinks } from "#lib/met-context";
 interface Props {
   view?: "nearby" | "travel";
   inShell?: boolean;
@@ -139,8 +140,18 @@ export default function PeoplePage({
 
 
   useEffect(() => {
-    void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
+    // Offline the banner already says so; otherwise a readable message, never a raw error code.
+    void backend()
+      .refreshPeople?.()
+      .catch((error: Error) => {
+        if (!navigator.onLine || errorCode(error).includes("transport_failed")) return;
+        notify(friendlyError(error));
+      });
   }, []);
+  // Met places that are clearly one of SocialHub's spaces get that link stored once (met-default.ts).
+  useEffect(() => {
+    if (!guestPreview && demo.spaces.length && demo.contacts.length) void backfillMetLinks();
+  }, [guestPreview, demo.spaces.length, demo.contacts.length]);
   // Impressions of this device (people-discovery.ts): sealed here, never sent. Not for guests.
   const discoveryAccount = directoryAccountId() ?? "local";
   useEffect(() => {

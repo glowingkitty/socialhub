@@ -9,7 +9,7 @@ final class ContactShortcutsTests: XCTestCase {
     func testContactCarriesNicknameAndHandleAsAlternateNames() throws {
         let entry = contact("acct:1", " Ana Müller ", nickname: "Anni", handle: "@ana")
         XCTAssertEqual(entry.kind, .contact)
-        XCTAssertTrue(entry.kind.opensProfile)
+        XCTAssertTrue(entry.canCallInSocialHub)
         XCTAssertEqual(entry.title, "Ana Müller")
         XCTAssertEqual(entry.nickname, "Anni")
         XCTAssertEqual(entry.alternateNames, ["Anni", "ana"])

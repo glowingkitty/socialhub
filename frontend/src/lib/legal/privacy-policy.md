@@ -201,11 +201,11 @@ We share data with the police or other authorities only when a court order or an
 
 ## Spotlight, Siri and contact suggestions (iPhone, iPad and Mac)
 
-While signed in, SocialHub can make your contacts, profiles, events, communities and posts available in system search. The index is a Core Spotlight index that stays on the device (on iPhone and iPad it is protected until the device is unlocked). For a contact it holds their name, the nickname you see for them, their handle and a small thumbnail of their profile picture. It also contains limited profile information, event and community titles, and text from posts the app can currently show, including private posts. The index excludes contact details, addresses, attachments and chats.
+Spotlight can show contacts from your active SocialHub account. The on-device index contains their name, alternate names, a small photo, and where and when you met or their city when available. It can contain saved phone numbers for the system's phone action. It also contains limited profile information, public event and community titles, and public post text. The index excludes home addresses, contact notes, attachments and chat messages. On iPhone and iPad the index is protected while the device is locked.
 
-Spotlight, Siri and Shortcuts can then offer "Message" and "Call" for a contact; these open SocialHub, and a call starts only after you choose the action. On iPhone and iPad, SocialHub also tells the system when you message or call a contact (their name, thumbnail and an internal chat reference, never message text), so iOS can suggest SocialHub for that person. SocialHub does not send this index or these suggestions to Apple or to SocialHub's servers.
+Opening a contact result opens their SocialHub chat or their first available messenger. Siri and Shortcuts can open chats, and can call SocialHub contacts. On iPhone and iPad, the app can tell the system when you message or call a SocialHub contact so the system can suggest that person. The suggestion contains their name, thumbnail and an internal reference. SocialHub does not upload the index or those suggestions.
 
-Turn off Show SocialHub in Spotlight under Privacy to remove the index and the suggestions. SocialHub also clears them on sign-out and while app lock is enabled.
+Turn off Show SocialHub in Spotlight under Privacy to remove the index and suggestions. SocialHub also clears them on sign-out, when you switch accounts, and while app lock is enabled.
 
 ## Cross-posting through Buffer (optional)
 

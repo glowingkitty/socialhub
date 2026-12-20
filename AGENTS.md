@@ -62,6 +62,11 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
   that has an icon (shared `SectionHeader`, icon required); build screens from shared components
   (SectionHeader, info row, messenger tile, bottom sheet, buttons), same on both; no one-off layouts.
   `frontend/tests/unit/section-headers.spec.ts` checks the profile and form screens.
+- Placement (owner, 20 Dec 2026), web and native: floating view controls (grid/list, map, filter) always
+  sit BOTTOM LEFT, stacked, in Posts, People, Events, Spaces and every profile tab, never inline at
+  the top (`ViewControlsDock`, `ViewControls`). Secondary actions (report, more) go in a "…" at the TOP
+  RIGHT of a full-screen view, styled like the close button; like, comment, share stay in the side stack.
+  Tests: `floating-controls-placement.spec.ts`, `ViewControlsPlacementUITests`.
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 

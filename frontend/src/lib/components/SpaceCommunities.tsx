@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import { backend } from "#lib/backend";
-import type { SpaceCommunity } from "#lib/backend/types";
+import type { CommunityBackend, SpaceCommunity } from "#lib/backend/types";
 import { demo } from "#lib/demo";
 import { t } from "#lib/i18n";
 import type { SpaceItem } from "#lib/types";
 import CommunityDetailSheet from "./CommunityDetailSheet";
 import CommunityCreateSheet from "./CommunityCreateSheet";
 import Icon from "./Icon";
+import SpaceExplainer from "./SpaceExplainer";
 import { canCreateGroups } from "#lib/group-chats";
 
 interface Props {
   space: SpaceItem;
   spaces: SpaceItem[];
   onCreated: (result: { id: string; channelId: string }) => void;
+  /** Component previews and tests; the live app uses the backend's communities. */
+  api?: CommunityBackend;
 }
 
-export default function SpaceCommunities({ space, spaces, onCreated }: Props) {
-  const api = backend().communities;
+export default function SpaceCommunities({ space, spaces, onCreated, api: injected }: Props) {
+  const api = injected ?? backend().communities;
   const [links, setLinks] = useState<SpaceCommunity[]>([]);
   const [managing, setManaging] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -57,9 +60,12 @@ export default function SpaceCommunities({ space, spaces, onCreated }: Props) {
   }
 
   return <section className="space-linked-communities" aria-busy={loading}>
-    {api && canCreateGroups() && <button className="button primary" type="button" onClick={() => setCreating(true)}>
-      <Icon name="people" width={18} height={18} /> {t("groups.startCommunity")}
-    </button>}
+    <SpaceExplainer glyph="community" title={t("spaces.communitiesTitle")}
+      action={api && canCreateGroups() ? <button className="button primary" type="button" onClick={() => setCreating(true)}>
+        <Icon name="people" width={18} height={18} /> {t("groups.startCommunity")}
+      </button> : undefined}>
+      {t("spaces.communitiesExplainer")}
+    </SpaceExplainer>
     {error && <p role="alert">{t("groups.communityListError")}</p>}
     {!loading && !error && !links.length && <p>{t("groups.communityLinksEmpty")}</p>}
     {links.map(link => <article key={link.id}>

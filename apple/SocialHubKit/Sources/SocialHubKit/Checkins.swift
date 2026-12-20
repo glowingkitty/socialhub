@@ -13,10 +13,14 @@ public enum Checkins {
     public static let nearMetres: Double = 150
     /// An event without an end counts as three hours long (like the Events list).
     static let defaultLength: TimeInterval = 3 * 3600
-    /// A Live Activity lasts at most this long (ActivityKit), so a long event gets one per day.
+    /// A Live Activity lasts at most this long (ActivityKit), so a longer event's activity is
+    /// replaced by a fresh one shortly before (`liveRenewal`) when the app is in the foreground.
     public static let liveActivityLength: TimeInterval = 8 * 3600
-    /// The Live Activity may start this long before the window opens ("Starts at 10:00").
-    public static let liveActivityLead: TimeInterval = 4 * 3600
+    /// How long before its planned end a running activity of an ongoing event is replaced.
+    public static let liveRenewal: TimeInterval = 10 * 60
+    /// An event's Live Activity may start this long before the event starts (title, place, times
+    /// and a countdown; "I'm here" once the window opens 15 minutes before).
+    public static let liveActivityLead: TimeInterval = 2 * 3600
     /// iOS monitors at most this many regions per app.
     public static let maxRegions = 20
 
@@ -88,7 +92,7 @@ public enum Checkins {
     }
 
     static func start(_ event: EventItem) -> Date? { ItemDates.date(event.startsAt) }
-    static func end(_ event: EventItem) -> Date? {
+    public static func end(_ event: EventItem) -> Date? {
         ItemDates.date(event.endsAt) ?? start(event)?.addingTimeInterval(defaultLength)
     }
 
@@ -124,8 +128,7 @@ public enum Checkins {
     /// The window the server gets for an event it can't read the time of (private or bundled).
     public static func window(_ event: EventItem) -> (startsAt: String, endsAt: String)? {
         guard let start = start(event), let end = end(event) else { return nil }
-        let format = ISO8601DateFormatter()
-        return (format.string(from: start), format.string(from: end))
+        return (SharedFormatters.isoSeconds(start), SharedFormatters.isoSeconds(end))
     }
 
     /// A saved, not muted space within `nearMetres` of `at`, nearest first.
@@ -203,18 +206,17 @@ public enum Checkins {
 
     public enum LivePhase: String, Codable, Hashable, Sendable { case upcoming, onNow, checkedIn }
 
-    /// When an event's Live Activity runs today: from `liveActivityLead` before the window (or
+    /// When an event's Live Activity runs today: from `liveActivityLead` before the start (or
     /// now) for at most `liveActivityLength`, never past the event's end. Nil when it shouldn't
     /// start at `now` (too early, over, or today's part already done).
     public static func liveWindow(_ event: EventItem, now: Date) -> (start: Date, end: Date)? {
         guard let start = start(event), let end = end(event), now < end else { return nil }
-        let opens = start.addingTimeInterval(-early)
-        guard now >= opens.addingTimeInterval(-liveActivityLead) else { return nil }
+        guard now >= start.addingTimeInterval(-liveActivityLead) else { return nil }
         return (now, min(end, now.addingTimeInterval(liveActivityLength)))
     }
 
     /// Events whose Live Activity may run at `now`: joined or interested (as their parent), from
-    /// `liveActivityLead` before the window until the end, once per parent, soonest first.
+    /// `liveActivityLead` before the start until the end, once per parent, soonest first.
     public static func offeredOrSoon(_ events: [EventItem], now: Date, isFiller: (EventItem) -> Bool = { _ in false }) -> [EventItem] {
         var seen = Set<String>()
         var out: [EventItem] = []
@@ -227,16 +229,58 @@ public enum Checkins {
         return out.sorted { (start($0) ?? .distantFuture) < (start($1) ?? .distantFuture) }
     }
 
+    /// The space or venue an event's Live Activity shows: the reminder's rules (public events with
+    /// a visible address only), nothing while app lock is on.
+    public static func livePlace(_ event: EventItem, locked: Bool) -> String {
+        locked ? "" : Joined.reminderPlace(event)
+    }
+
+    /// "14:00–18:00" (the day's part of the event on the Live Activity).
+    public static func liveTimes(start: Date, end: Date) -> String {
+        "\(L10nFormat.time(start))–\(L10nFormat.time(end))" // i18n-ignore: a time range from formatted times
+    }
+
+    /// The Live Activity's Navigate link: the default maps app's directions to the event, or nil
+    /// (app lock on, a hidden address, an online event or no address). `googleAppInstalled` comes
+    /// from `canOpenURL(comgooglemaps://)`.
+    public static func liveNavigate(_ event: EventItem, locked: Bool, app: MapsApp, googleAppInstalled: Bool) -> URL? {
+        guard !locked, event.addressHidden != true, event.body?.online == nil,
+              !event.address.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let place = MapDestination(name: event.venue, address: event.address, latitude: event.latitude, longitude: event.longitude)
+        return app.navigateURL(place, googleAppInstalled: googleAppInstalled)
+    }
+
     /// The phase an event's Live Activity shows at `now`.
     public static func livePhase(_ event: EventItem, checkedIn: Bool, now: Date) -> LivePhase {
         if checkedIn { return .checkedIn }
         return windowOpen(event, now: now) ? .onNow : .upcoming
     }
 
-    /// Whether the Live Activity for `eventId` may start today: not started today already and not
-    /// dismissed with "Not now" today. `started` holds `"<day>|<event id>"` keys.
+    /// The "started" mark of an activity: `"<day>|<event id>|<planned end, seconds>"`.
+    public static func startedKey(eventId: String, until: Date, now: Date) -> String {
+        "\(dismissDay(now))|\(eventId)|\(Int(until.timeIntervalSince1970))"
+    }
+
+    /// Whether the Live Activity for `eventId` may start now: not dismissed with "Not now" today,
+    /// and not started today already, unless every activity started today for it ran (nearly) to
+    /// its planned end while the event goes on (the 8-hour limit: a fresh one follows). A swiped
+    /// away activity therefore doesn't come back the same day. `started` holds `startedKey`s
+    /// (older builds wrote `"<day>|<event id>"`, which counts as started for the whole day).
     public static func mayStartLiveActivity(eventId: String, started: Set<String>, dismissed: [String], now: Date) -> Bool {
-        !dismissed.contains(eventId) && !started.contains(dismissDay(now) + "|" + eventId)
+        guard !dismissed.contains(eventId) else { return false }
+        let prefix = dismissDay(now) + "|" + eventId
+        let marks = started.filter { $0 == prefix || $0.hasPrefix(prefix + "|") }
+        return marks.allSatisfy { mark in
+            guard let seconds = Double(mark.dropFirst(prefix.count + 1)), mark != prefix else { return false }
+            return now >= Date(timeIntervalSince1970: seconds).addingTimeInterval(-liveRenewal)
+        }
+    }
+
+    /// Whether a running activity planned to end at `until` should be replaced by a fresh one:
+    /// the event goes on past it and its end is near (ActivityKit's 8-hour limit).
+    public static func needsRenewal(until: Date, eventEnd: Date?, now: Date) -> Bool {
+        guard let eventEnd, until < eventEnd, now < eventEnd else { return false }
+        return now >= until.addingTimeInterval(-liveRenewal)
     }
 
     /// The regions to monitor: saved, not muted spaces with a position, nearest to `from` first

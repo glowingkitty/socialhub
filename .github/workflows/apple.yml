@@ -58,3 +58,11 @@ jobs:
           esac
       - name: Run Apple lanes
         run: python3 .github/apple-ci-run.py
+      - name: Keep proof screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: apple-proof
+          path: ${{ runner.temp }}/apple-proof
+          if-no-files-found: ignore
+          retention-days: 7

@@ -138,3 +138,86 @@ struct ShareChannelsSheet: View {
         }
     }
 }
+
+/// Share a post, event or space (iPhone share panel): the QR code with the plain link below it.
+/// Public items share their short link (`/s/<code>`). A met or close-friends post is shared only by its
+/// author, with the key link the core makes; a non-public event has no link at all.
+struct ShareItemScreen: View {
+    @Environment(WatchModel.self) private var model
+    let item: String
+    @State private var link = ""
+    @State private var failed = false
+    @State private var full = false
+
+    var body: some View {
+        let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
+        let kind = parts.first ?? "", id = parts.last ?? ""
+        let outcome = model.shareOutcome(kind: kind, id: id)
+        ScrollView {
+            VStack(spacing: 8) {
+                Text(kind == "event" ? L10n.Sharing.eventTitle : kind == "space" ? L10n.Sharing.spaceTitle : L10n.Posts.sharePost)
+                    .font(WatchFont.lexend(15, .bold)).foregroundStyle(WatchColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if case .withheld(let why) = outcome {
+                    Text(why == .onlyAuthor ? ShareLinkCopy.onlyAuthor : L10n.Watch.shareNotPublic)
+                        .font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                        .accessibilityIdentifier("watch-share-withheld")
+                } else {
+                    QRCodeView(text: link)
+                        .frame(minHeight: 120)
+                        .onTapGesture { if !link.isEmpty { full = true } }
+                        .accessibilityLabel(L10n.Posts.a11yQr)
+                        .accessibilityIdentifier("watch-share-item-qr")
+                    if failed && link.isEmpty {
+                        Text(L10n.Watch.shareLinkFailed).font(WatchFont.small).foregroundStyle(WatchColor.ink)
+                            .multilineTextAlignment(.center)
+                        PrimaryButton(title: L10n.Common.retry, filled: true, identifier: "watch-share-item-retry") { Task { await make(outcome) } }
+                    } else {
+                        // The whole link in plain text, wrapped, so it can be typed.
+                        Text(link.isEmpty ? L10n.Watch.gettingCode : link.replacingOccurrences(of: "https://", with: ""))
+                            .font(WatchFont.lexend(12, .semibold)).foregroundStyle(WatchColor.ink)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel(L10n.Posts.a11yPostLink)
+                            .accessibilityValue(link)
+                            .accessibilityIdentifier("watch-share-item-link")
+                    }
+                }
+            }
+        }
+        .backHeader(kind == "post" ? L10n.Common.posts : model.tab.title)
+        .task(id: item) { await make(outcome) }
+        .fullScreenCover(isPresented: $full) {
+            QRCodeView(text: link, corner: 6).padding(2).background(Color.white.ignoresSafeArea())
+                .onTapGesture { full = false }
+                .accessibilityIdentifier("watch-share-item-qr-full")
+        }
+    }
+
+    private func make(_ outcome: WatchShareOutcome) async {
+        failed = false
+        switch outcome {
+        case .publicLink(let url):
+            // The short link (`/s/<code>`) of a public item; the long link still works if it cannot be made.
+            let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let kind = ShortLinkKind(rawValue: parts[0]) else { link = url; return }
+            let origin = model.live != nil ? ShareLinks.liveOrigin : ShareLinks.demoOrigin
+            do {
+                let code: String
+                if let live = model.live {
+                    guard live.isSignedIn else { link = url; return }
+                    code = try await live.shortLinkCode(kind: kind, id: parts[1])
+                } else {
+                    code = ShortLinks.demoCode(kind: kind, id: parts[1])
+                }
+                link = ShortLinks.url(origin: origin, code: code)
+            } catch {
+                link = url
+            }
+        case .keyLink:
+            let id = item.split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
+            if let made = await model.keyShareLink(postID: id) { link = made } else { failed = true }
+        case .withheld: link = ""
+        }
+    }
+}

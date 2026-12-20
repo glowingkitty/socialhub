@@ -7,13 +7,15 @@ const preference = "socialhub-diagnostics-retention";
 const clearedAt = "socialhub-diagnostics-cleared";
 export const DIAGNOSTICS_DB = "socialhub-diagnostics";
 const maxEntries = 16_000; // Even at maximum field widths, the wire representation stays below 2 MiB.
-const fieldCounts = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4];
+const fieldCounts = [0, 4, 2, 1, 3, 1, 2, 4, 4, 3, 3, 2, 7, 3, 6, 3, 3, 4, 3];
 const maxValue = 2 ** 48 - 1;
 
 export const events = {
   environment: 1, network: 2, console: 3, request: 4, sync: 5, call: 6,
   rtc: 7, capacity: 8, webStorage: 9, indexedStore: 10, cache: 11,
   model: 12, content: 13, crash: 14, disk: 15, appleEnvironment: 16, build: 17,
+  // [stage, ms, ms since launch]; stage 5: opening Share to the first QR frame (Apple StartupStage).
+  startup: 18,
 } as const;
 
 // Reconstruct the tuple explicitly. No URLs, messages, exception strings or arbitrary objects enter storage.

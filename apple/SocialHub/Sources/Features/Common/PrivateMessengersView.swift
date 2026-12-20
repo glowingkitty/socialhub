@@ -22,6 +22,11 @@
 import SwiftUI
 import SocialHubKit
 
+extension Notification.Name {
+    /// Posted by a saved contact's profile header (object: the contact id) to open the Phone editor.
+    static let reachAddPhone = Notification.Name("socialhub.reachAddPhone")
+}
+
 /// What the circle editor is changing: a new entry or (with `replacing`) one of yours.
 struct MessengerEditing: Equatable {
     var field: PrivateMessengers.Field
@@ -66,7 +71,8 @@ struct PrivateMessengersView: View {
                 onRemove: remove,
                 tiles: true,
                 onReorder: reorder,
-                phoneHint: record?.phone ?? ""
+                phoneHint: record?.phone ?? "",
+                reachRequestId: contact?.id
             )
             if let record, contact != nil, model.invitesAvailable, ContactInvite.canCopyInvite(for: record) {
                 HStack(spacing: 8) {
@@ -364,6 +370,8 @@ struct MessengerCirclesView: View {
     var phoneHint = ""
     /// The Edit contact form: tapping an added tile opens its inline editor (it never opens a chat).
     var editOnTap = false
+    /// The profile header's "No phone number – add one" posts `.reachAddPhone` with this contact id: the Phone editor opens.
+    var reachRequestId: String? = nil
 
     @State private var dragging: (id: String, offset: CGSize)? = nil
     @State private var tileFrames: [String: CGRect] = [:]
@@ -418,6 +426,11 @@ struct MessengerCirclesView: View {
             if let editing { form(editing) }
         }
         .background(Color.clear.contentShape(Rectangle()).onTapGesture { if tiles && editMode { editMode = false; editing = nil } })
+        .onReceive(NotificationCenter.default.publisher(for: .reachAddPhone)) { note in
+            guard let id = reachRequestId, note.object as? String == id else { return }
+            error = ""
+            start(MessengerEditing(field: .phone, value: ""))
+        }
         .frame(maxWidth: .infinity)
         .padding(.top, 8)
         .accessibilityElement(children: .contain)

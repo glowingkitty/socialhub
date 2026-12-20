@@ -102,7 +102,7 @@ real data into the demo too).
 | Voice message drafts (audio, chat id and name) | `socialhub-voice-drafts-v2` (`lib/voice-session.ts`) | **sealed** (was clear `socialhub-voice-drafts` until 19 Dec 2026, migrated) | — | sending/deleting, sign-out, deletion |
 | Unsent post (text, audience, place, media, audio, transcript, poll); demo/guest drafts | `socialhub-post-draft-v2`, `socialhub-post-drafts-v2` (`lib/post-draft-store.ts`) | **sealed** (was clear, migrated) | — | posting, discarding, sign-out, deletion |
 | Text, links and files shared into the installed web app | `socialhub-share-v2` (written by `static/reminder-sw.js`) | **sealed** (was clear Cache Storage `socialhub-share`, deleted) | — | when the app opens it; after 24 h; deletion |
-| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced; check-in spaces dismissed today, own demo check-ins | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
+| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced; check-in spaces dismissed today, own demo check-ins; default maps app (Google or Apple Maps) | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
 | Demo state (profile, people, posts, events, spaces, chats, contacts with phone, email, notes, home address and coordinates), demo own profile, birthday, scheduled messages, moderation | same sealed record | **sealed** (was localStorage `socialhub-ui-demo-v1`, `socialhub.demo*`, migrated) | — | demo reset, sign-out, deletion |
 | Demo contact photos; own demo posts with media | `socialhub-ui-demo-photos-v2`, `socialhub-ui-demo-posts-v2` | **sealed** (was clear, migrated) | — | demo reset, deletion |
 | Reminder snapshot for the service worker (chat names, reminder → chat); shown-reminder ids | `socialhub-reminders` | snapshot sealed; ids in clear (opaque) | — | sign-out, deletion |
@@ -141,8 +141,9 @@ the protection. Every app folder is excluded from device and iCloud backups.
 | Files and voice notes shared through the share extension; share manifests | App Group `ShareInbox/` | **sealed** with the share key (files were clear) | excluded | delivery, expiry, sign-out |
 | Live contact photos | Caches `SocialHubContactPhotos/` | AES-GCM (key from the master key) | Caches | sign-out |
 | Watch state and People snapshot | Watch `socialhub-watch-{state,people}.sealed` | sealed | excluded | Watch sign-out |
+| Watch public events and community spaces of the last visit (shown at once while the network answers) | Watch `socialhub-watch-{events,spaces}.json` | clear (public catalog data only, no personal data) | excluded | overwritten on refresh |
 | Decrypted feed media of this launch; copies for players, Quick Look, share sheet, export, the recovery-key file, Watch videos | `tmp/SocialHubLiveMedia/<launch>/`, `tmp/socialhub-open/`, `tmp/SocialHubExport-*` and similar | protected temp files | not backed up | after use; swept at launch and sign-out (`PrivateTemporaryFiles.sweep`) |
-| Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar sync on/off) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
+| Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar mode off/add/keep) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
 | Spotlight: contacts and public posts, events, spaces (only when "Show in Search" is on) | CoreSpotlight | system index (friends-only posts are no longer indexed) | system | sign-out, app lock, switch off |
 | Chat reminder, birthday, catch-up and message notifications | UNUserNotificationCenter / lock screen | system | system | delivered; withdrawn on sync and sign-out |
 | Public directory pages, public HTTP responses, MapKit tiles | Caches | clear (public) | Caches | sign-out, system |
@@ -155,6 +156,13 @@ and Watch (F6).
   on and location access "Always", iOS Core Location watches up to 20 saved spaces (150 m) on the
   device. The position and the regions never leave the device; nothing is sent until the person taps
   "I'm here". "Not now" choices for the day, saved spaces and Live Activity marks are in the sealed private settings.
+- **Event reminder pictures** (iPhone and Watch; web: the browser notification's icon): a small
+  thumbnail of the event's picture (or its space's photo), made on the device from the already
+  downloaded or decrypted image and handed to the system notification store with the scheduled
+  reminder, which deletes it once the reminder is shown or removed. None while app lock is on.
+- **Event Live Activity** (iPhone): event title, space name and times on the Lock Screen from 2 hours
+  before a joined or Interested event; no title while app lock is on. The Navigate link is built on
+  the device for the default maps app; nothing is sent until it is tapped.
 
 ### CLI and TUI
 
@@ -195,7 +203,9 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 
 | Table | Content | Server can read | Retention | Basis |
 |---|---|---|---|---|
-| `connection_codes` | issuer, rotating secret, uses | metadata | ~25 s + 5 s | Contract |
+| `connection_codes` | issuer, rotating secret, uses (old server-issued codes, one more release) | metadata | ~25 s + 5 s | Contract |
+| `qr_signing_keys` | per device: opaque key id, account, device, QR public key, tag secret, times ([offline QR](../specs/offline-qr.md)) | metadata | 90 days; revoked at sign-out, deleted a day later or with the identity | Contract |
+| `qr_redemptions` | key id, nonce, issuer, window end, uses of a scanned QR code | metadata | the code's window + 10 min | Contract |
 | `connection_requests` | sender, recipient, state, signed request/acceptance | **who asked whom: plaintext**; signed payloads | **never deleted, incl. declined and pending (F10)** | Contract |
 | `connections` | owner, peer, active, version counters, revision | **plaintext graph** | while connected; inactive rows kept (F10) | Contract |
 | `private_profiles` | the details shared with people who scan your QR code (including **private interests**), one signed packet | E2EE (version, size, time: metadata) | until replaced or deleted | Contract |

@@ -33,7 +33,16 @@ enum ProfileQRCode {
         filter.correctionLevel = "M"
         guard let output = filter.outputImage else { return nil }
         let scaled = output.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
-        return CIContext(options: nil).createCGImage(scaled, from: scaled.extent)
+        return context.createCGImage(scaled, from: scaled.extent)
+    }
+
+    /// One context for every code: making a CIContext is slow, and a new one each time held up
+    /// the QR on every open (it rotates every 25 s too).
+    nonisolated(unsafe) private static let context = CIContext(options: [.cacheIntermediates: false])
+
+    /// Draws a throwaway code once, off the main thread, so the first real one is fast.
+    static func warmUp() {
+        Task.detached(priority: .utility) { _ = image(for: "warm-up") }
     }
 }
 
@@ -86,11 +95,17 @@ struct ShareProfileScreen: View {
         .background(theme.page)
         .task(id: shareURL) {
             qr = shareURL.isEmpty ? nil : ProfileQRCode.image(for: shareURL)
-            if live, model.guest.isLive, qr != nil { codeCount += 1 }
+            if live, model.guest.isLive, qr != nil {
+                codeCount += 1
+                if codeCount == 1 { QRTiming.shared.shown() }
+            }
         }
         // The live code rotates: a fresh server-signed token after each `refresh_in_ms`.
         .task(id: live && model.guest.isLive) {
             guard live, let session = model.guest.live else { return }
+            // The code may name the public event or space you are at (docs/specs/met-default.md).
+            let owner = model
+            session.connectionMetHint = { [weak owner] in owner?.ownMetHint }
             await session.runConnectionCodes()
         }
         // The profile link is ready before the pill is tapped (the share sheet needs the URL).
@@ -99,6 +114,13 @@ struct ShareProfileScreen: View {
             invite = try? await model.ownProfileLink()
         }
         .overlay { dialogs }
+        .overlay(alignment: .topLeading) {
+            // UI tests only (`-SocialHubQRTiming`): the last time to QR, read by ShareQRTimingUITests.
+            if QRTiming.enabled, codeCount > 0, let ms = QRTiming.shared.lastMs {
+                Text("\(ms)").font(.system(size: 1)).opacity(0.01)
+                    .accessibilityIdentifier("share-qr-timing")
+            }
+        }
         .animation(Motion.fade, value: settingsOpen)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("share-profile-page")

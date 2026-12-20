@@ -63,6 +63,11 @@ public enum MeetingDate {
         return L10n.Places.metAtWhen(place: place.name, when: when)
     }
 
+    /// Keep a Spotlight subtitle stable between refreshes (no relative dates).
+    static func spotlightMonth(_ value: String?) -> String? {
+        partialDisplay(value) ?? parse(value).map { L10nFormat.date($0, template: "MMMMyyyy") }
+    }
+
     public static func detail(_ value: String?) -> String? {
         if let partial = partialDisplay(value) { return partial }
         guard let value, let date = parse(value) else { return nil }

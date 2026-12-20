@@ -106,7 +106,7 @@ struct GatheringCard: View {
                 }
                     .frame(width: proxy.size.width * 0.36, height: height)
                     .clipped()
-                    .overlay(alignment: .bottomLeading) { statusChip }
+                    .overlay(alignment: .bottomTrailing) { statusChip }
                     .overlay(alignment: .topTrailing) { if card.ai && card.cover != nil { AiLabel(compact: true).padding(6) } }
                     .overlay(alignment: .topLeading) { if card.ticket { ticketBadge } }
                     .overlay(alignment: .topLeading) {
@@ -126,11 +126,6 @@ struct GatheringCard: View {
         .onHover { hovered = $0 }
         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        .overlay(alignment: .bottomTrailing) {
-            if let joinable {
-                JoinButton(event: joinable, compact: true).padding(.trailing, 12).padding(.bottom, 9)
-            }
-        }
     }
 
     @ViewBuilder
@@ -190,11 +185,28 @@ struct GatheringCard: View {
                 .foregroundStyle(theme.ink)
                 .padding(.top, 2)
             Spacer(minLength: 2)
-            familiar
+            bottomRow
         }
         .multilineTextAlignment(.leading)
         .padding(.vertical, large ? 16 : 11)
         .padding(.horizontal, large ? 24 : 16)
+    }
+
+    /// Faces and the space name take the width that is left (the name truncates with an
+    /// ellipsis); the star and Join/Leave buttons keep their own size with a fixed gap, so the
+    /// label can never run under them on any card variant or phone size.
+    private var bottomRow: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            familiar
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let joinable {
+                JoinButton(event: joinable, compact: true)
+                    .fixedSize()
+                    .layoutPriority(2)
+                    .frame(height: large ? 30 : 20, alignment: .bottom)
+                    .offset(y: 2)
+            }
+        }
     }
 
     private var familiar: some View {
@@ -212,8 +224,8 @@ struct GatheringCard: View {
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .accessibilityIdentifier("card-label-\(card.id)")
         }
         .frame(minHeight: large ? 30 : 20, alignment: .leading)
-        .padding(.trailing, joinable == nil ? 0 : 76)
     }
 }

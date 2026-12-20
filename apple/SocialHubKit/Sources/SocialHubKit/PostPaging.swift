@@ -144,7 +144,8 @@ public enum PostPaging {
     /// A break after the post at global position `end` (exclusive): only at a page boundary and
     /// only where more posts follow, on screen or behind the button.
     public static func breakAfter(end: Int, shown: Int, hasMore: Bool, pageSize: Int = pageSize) -> Bool {
-        guard end > 0, end % max(1, pageSize) == 0 else { return false }
+        // Never past the posts shown: with fewer than a page on screen, the button follows them.
+        guard end > 0, end <= shown, end % max(1, pageSize) == 0 else { return false }
         return end < shown || hasMore
     }
 

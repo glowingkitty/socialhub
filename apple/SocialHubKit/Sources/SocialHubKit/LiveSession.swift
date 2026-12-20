@@ -429,6 +429,9 @@ public final class LiveSession {
 
     /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
     public private(set) var connectionQRText: String?
+    /// The event or space the QR may name (`MetDefault.hintForOwnCode`, encoded): read each time a
+    /// code is made, so it follows check-ins. Set by the app; nil: the code names nothing.
+    @ObservationIgnored public var connectionMetHint: (@MainActor () -> String?)?
     public private(set) var connectionCodeError: String?
 
     /// A banner was added to the queue.
@@ -563,9 +566,9 @@ public final class LiveSession {
                 if restoredPhoto { recordStartup(.cachedProfilePhoto, started: photoOpening) }
                 if current.anonymous {
                     // Migration of a username-only guest, and the name read back from the core.
-                    Task {
-                        try? await syncProfileName()
-                        try? await refreshConnections(); _ = try? await refreshChats()
+                    background {
+                        try? await self.syncProfileName()
+                        try? await self.refreshConnections(); _ = try? await self.refreshChats()
                     }
                 }
             } else {
@@ -593,21 +596,23 @@ public final class LiveSession {
     public func adopt(_ next: CoreStatus) {
         guard next.signedIn else { return }
         status = next
+        // First and local (no network): the QR is ready before Share is opened.
+        background { await self.prepareQRMaterial() }
         if next.anonymous {
             phase = .guest
             if next.guestOnline {
-                Task { _ = try? await self.refreshChats() }
+                background { _ = try? await self.refreshChats() }
                 startPolling()
             }
             // A guest's interests are private only (in the private profile on this device).
-            Task { await self.refreshOwnInterests() }
+            background { await self.refreshOwnInterests() }
         } else {
             phase = .signedIn
             if let name = next.accountUsername { setUsername(name) }
             // First in the core's queue: the chat list (one request), before profile and feed.
-            Task { _ = try? await self.refreshChats() }
+            background { _ = try? await self.refreshChats() }
             startPolling()
-            Task {
+            background {
                 await self.refreshOwnProfileImages()
                 await self.refreshOwnInterests()
                 await self.refreshOwnBackgrounds()
@@ -615,6 +620,28 @@ public final class LiveSession {
                 try? await self.refreshFeed()
             }
         }
+    }
+
+    /// The work signing in starts in the background (chat list, own images, connections, feed).
+    @ObservationIgnored private var backgroundWork: [Task<Void, Never>] = []
+
+    func background(_ work: @escaping @MainActor () async -> Void) {
+        backgroundWork.removeAll { $0.isCancelled }
+        backgroundWork.append(Task { await work() })
+    }
+
+    /// Waits until the work signing in started in the background has finished (tests, and anything
+    /// that must not race with it, such as wiping the device).
+    public func finishBackgroundWork() async {
+        repeat {
+            while let task = backgroundWork.first {
+                await task.value
+                backgroundWork.removeAll { $0 == task }
+            }
+            if let task = peerImageRefresh { await task.value }
+            if let task = peerBackgroundRefresh { await task.value }
+            await Task.yield()
+        } while !backgroundWork.isEmpty
     }
 
     /// This identity was deleted on another device: the app wipes this device (web real.ts
@@ -663,6 +690,7 @@ public final class LiveSession {
 
     /// After a deletion: nothing of the identity stays in memory; the local profile is gone too.
     func forgetIdentity() {
+        qrMaterial = nil
         banners.clear()
         lastPeerImagePoll = .distantPast
         stopPolling()
@@ -1060,8 +1088,13 @@ public final class LiveSession {
         let username = json["username"].string ?? ""
         let cardName = json["card_name"].text
         let privateName = json["private_name"].text
-        let name = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
-            ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username))
+        let known = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
+            ?? (names[coreId].flatMap { $0.isEmpty ? nil : $0 })
+            ?? cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username)
+        // A view that names nobody (a group member without a username) never replaces a name already shown.
+        let name = known.map { displayName(coreId, fallback: $0) }
+            ?? people.first(where: { $0.id == id })?.name
+            ?? displayName(coreId)
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         // Guests (joined a group by link without an account): the server's person `anonymous`.
@@ -1118,7 +1151,7 @@ public final class LiveSession {
         onChange?()
         refreshPeerImagesLater()
         refreshPeerBackgroundsLater()
-        Task { await self.refreshPeerInterests() }
+        background { await self.refreshPeerInterests() }
     }
 
     // MARK: Requests
@@ -1187,19 +1220,114 @@ public final class LiveSession {
         return (token, result["refresh_in_ms"].int ?? 30_000, result["profile_key"].text)
     }
 
+    /// One code made on this device and when it is shown (this device's clock).
+    public struct LocalCode: Equatable, Sendable {
+        public var token: String
+        public var startsAt: Date
+        public var endsAt: Date
+    }
+
+    /// The codes made on this device (`qr_code_local`, docs/specs/offline-qr.md): the current
+    /// one and the next few, with no network, and the profile key already stored. nil until the
+    /// device registered its QR key (the first `connectionCode()` online).
+    public func localConnectionCodes() async throws -> (codes: [LocalCode], profileKey: String?)? {
+        do {
+            let result = try await call("qr_code_local")
+            let codes = Self.localCodes(result)
+            guard !codes.isEmpty else { throw CoreError("invalid_connection_code") }
+            return (codes, result["profile_key"].text)
+        } catch where ["qr_key_missing", "qr_key_expired"].contains(CoreErrors.code(error)) {
+            return nil
+        }
+    }
+
+    private static func localCodes(_ result: JSONValue) -> [LocalCode] {
+        (result["upcoming"].array ?? []).compactMap { code in
+            guard let token = code["token"].text, let start = code["starts_at_ms"].double,
+                  let end = code["ends_at_ms"].double else { return nil }
+            return LocalCode(token: token, startsAt: Date(timeIntervalSince1970: start / 1000),
+                             endsAt: Date(timeIntervalSince1970: end / 1000))
+        }
+    }
+
+    /// The QR key material (`qr_material`: key, identity fingerprint, clock offset, the QR's
+    /// profile key), kept in memory only. With it the codes are made at once on the main actor
+    /// (`sh_qr_codes`), never waiting behind the core's queue, where network calls run.
+    @ObservationIgnored private var qrMaterial: JSONValue?
+    @ObservationIgnored private var qrMaterialLoading = false
+
+    /// Loads or refreshes the QR material (local, no network): at launch and sign-in, after a
+    /// background QR sync and each time Share opens, so a changed profile key is picked up.
+    public func prepareQRMaterial() async {
+        guard !qrMaterialLoading else { return }
+        qrMaterialLoading = true
+        defer { qrMaterialLoading = false }
+        if let material = try? await call("qr_material"), material["private_key"].text != nil {
+            qrMaterial = material
+        }
+    }
+
+    /// The current and upcoming codes, made right now from memory: no queue, no network. Nil
+    /// until the material is loaded (or if it can't make codes, such as an expired key).
+    public func instantConnectionCodes(count: Int = 8) -> (codes: [LocalCode], profileKey: String?)? {
+        guard let material = qrMaterial,
+              let result = try? client.qrCodes(material: material, nowMs: clock().timeIntervalSince1970 * 1000, count: count)
+        else { return nil }
+        let codes = Self.localCodes(result)
+        return codes.isEmpty ? nil : (codes, result["profile_key"].text)
+    }
+
+    /// When this session last synced the QR in the background (at most every 10 minutes).
+    @ObservationIgnored private var lastQRSync: Date?
+
     /// Keeps `connectionQRText` fresh while the share screen shows (cancel the task to stop).
+    /// Codes come from this device, a few slots ahead, and rotate by the clock: instantly, also
+    /// offline, and never held up by a slow network (docs/specs/offline-qr.md): from the QR
+    /// material in memory first, then through the core; the server's code only when this device
+    /// has no key and can't make one.
     public func runConnectionCodes() async {
         // A code from an earlier visit may have expired: never show it again.
         defer { connectionQRText = nil }
+        var upcoming: [LocalCode] = []
+        var profileKey: String?
+        // Picks up a changed profile key for the next batch (queued, local).
+        background { await self.prepareQRMaterial() }
         while !Task.isCancelled {
             var wait = Duration.seconds(5)
             do {
-                let code = try await connectionCode()
-                // Only an account has a username for the QR text; a guest's name stays in the
-                // encrypted private profile (the QR's key opens it), never in the QR in clear text.
-                connectionQRText = ConnectionQR.url(token: code.token, username: isSignedIn ? username : "", key: code.profileKey)
-                connectionCodeError = nil
-                wait = .milliseconds(max(1_000, code.refreshInMs))
+                upcoming.removeAll { $0.endsAt <= clock() }
+                // From memory first, before anything awaits: the QR is drawn in the first frame.
+                if upcoming.isEmpty, let instant = instantConnectionCodes() {
+                    upcoming = instant.codes
+                    profileKey = instant.profileKey
+                }
+                if upcoming.isEmpty, let local = try await localConnectionCodes() {
+                    upcoming = local.codes
+                    profileKey = local.profileKey
+                }
+                if let code = upcoming.first(where: { $0.startsAt <= clock() }) ?? upcoming.first {
+                    // A code made on the device names nobody: no username beside it.
+                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey, met: connectionMetHint?())
+                    connectionCodeError = nil
+                    wait = .milliseconds(max(250, Int(code.endsAt.timeIntervalSince(clock()) * 1000) + 50))
+                    if lastQRSync.map({ clock().timeIntervalSince($0) > 600 }) ?? true {
+                        lastQRSync = clock()
+                        // Registers or rotates the key and publishes the profile; never blocks.
+                        Task { [weak self] in
+                            _ = try? await self?.connectionCode()
+                            await self?.prepareQRMaterial()
+                        }
+                    }
+                } else {
+                    lastQRSync = clock()
+                    let code = try await connectionCode()
+                    // Only an account has a username for the QR text, and only old server codes
+                    // carry it; a guest's name stays in the encrypted private profile.
+                    let username = code.token.hasPrefix("v1.") && isSignedIn ? self.username : ""
+                    connectionQRText = ConnectionQR.url(token: code.token, username: username, key: code.profileKey, met: connectionMetHint?())
+                    connectionCodeError = nil
+                    wait = .milliseconds(max(1_000, code.refreshInMs))
+                }
             } catch {
                 if CoreErrors.code(error) == CoreError.profileRequired.code { return }
                 connectionCodeError = CoreErrors.message(error)
@@ -1367,11 +1495,11 @@ public final class LiveSession {
         chatsFromCache = false
         onChange?()
         let activeIds = active.map(\.0)
-        Task {
-            await loadGroupPhotos(photos)
-            await refreshPreviews(stale)
-            await enrolPending(activeIds)
-            await maintainAll(activeIds)
+        background {
+            await self.loadGroupPhotos(photos)
+            await self.refreshPreviews(stale)
+            await self.enrolPending(activeIds)
+            await self.maintainAll(activeIds)
         }
         return active
     }

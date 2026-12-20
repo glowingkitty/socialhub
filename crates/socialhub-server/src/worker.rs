@@ -172,6 +172,14 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     )
     .execute(&mut *tx)
     .await?;
+    sqlx::query(
+        "DELETE FROM qr_redemptions WHERE code_expires_at <= extract(epoch FROM now()) - 605",
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM qr_signing_keys WHERE expires_at <= now() OR revoked_at <= now() - interval '1 day'")
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM connection_codes WHERE expires_at <= extract(epoch FROM now()) - 605")
         .execute(&mut *tx)
         .await?;

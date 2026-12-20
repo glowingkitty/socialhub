@@ -86,6 +86,7 @@ public protocol Backend: AnyObject {
     var mode: BackendMode { get }
     var contacts: ContactsBackend { get }
     var posts: PostsBackend { get }
+    var shortLinks: ShortLinksBackend { get }
     /// Toast wording: where saved data lives ("on this device"; web: "in this browser").
     var savedWhere: String { get }
     var deletedWhere: String { get }

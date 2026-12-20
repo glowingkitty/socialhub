@@ -411,15 +411,13 @@ public enum EditedMark {
 
     /// A date in the UI language; English keeps British day-month order (web `dayFirstDate`).
     static func dayFirst(_ date: Date, template: String, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = L10n.language == "en" ? Locale(identifier: "en_GB") : L10n.locale
-        formatter.timeZone = timeZone
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
+        SharedFormatters.string(date, .template(template), locale: L10n.language == "en" ? Locale(identifier: "en_GB") : L10n.locale,
+                                timeZone: timeZone)
     }
 
     public static func title(_ date: Date, timeZone: TimeZone = .current) -> String {
-        L10n.Posts.editedAt(date: dayFirst(date, template: "dMMMyyyyHHmm", timeZone: timeZone))
+        // Day and time joined by a comma like the web (newer ICU data would put "at" between them).
+        L10n.Posts.editedAt(date: "\(dayFirst(date, template: "dMMMyyyy", timeZone: timeZone)), \(dayFirst(date, template: "HHmm", timeZone: timeZone))")
     }
 
     /// Comments (web `dayFirstDate` with 2-digit day/month and seconds: "30/11/2026, 09:12:00").

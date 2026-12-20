@@ -77,8 +77,8 @@ final class LocalProfileTests: XCTestCase {
         XCTAssertEqual(SignupSteps.next(after: .interests), .people)
         XCTAssertNil(SignupSteps.next(after: .people))
         XCTAssertTrue(SignupSteps.progress(.privateProfile) == (1, 5))
-        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 4 · photo optional")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 4 · optional")
+        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 5 · photo required")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 5 · optional")
     }
 
     func testStaleVersionAsksAgain() {

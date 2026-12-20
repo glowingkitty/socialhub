@@ -13,9 +13,20 @@
 //
 // Web counterparts: frontend/src/lib/components/PlacePicker.tsx, PlacePicker.css,
 // frontend/src/lib/components/PlaceMap.tsx, PlaceMap.css
+// The place picker. For "Where did you meet?" it lists SocialHub's own events and spaces first
+// ("On SocialHub", filtered locally as you type), the map's places below ("Other places").
+//
+// Web counterparts: frontend/src/lib/components/PlacePicker.tsx, frontend/src/lib/met-default.ts
 import SwiftUI
 import MapKit
 import SocialHubKit
+
+/// SocialHub's events and spaces the picker may list first (kit `MetDefault.rankEntries`).
+struct MetSource {
+    var events: [EventItem]
+    var spaces: [SpaceItem]
+    var fixtures: DemoFixtures?
+}
 
 struct PlacePicker: View {
     @Environment(\.theme) private var theme
@@ -29,6 +40,8 @@ struct PlacePicker: View {
     /// Events and spaces: the closest one within 300 m is preferred over map places.
     /// Events (only from 2 h before they start until 2 h after they end) and spaces.
     var gatherings: [GatheringPlace] = []
+    /// "Where did you meet?": events and spaces on SocialHub, listed above the map's places.
+    var socialHub: MetSource?
     var previousPlaces: [MeetingPlace] = []
     /// What the place is for: where you met someone (add contact) or where a post is from (composer).
     var purpose: PlacePurpose = .met
@@ -86,6 +99,10 @@ struct PlacePicker: View {
             }
         }
         .onDisappear { open.value = false }
+        // A default place that arrives after the picker opened (docs/specs/met-default.md).
+        .onChange(of: value) { _, place in
+            if place != nil && stage == .idle { stage = .search }
+        }
     }
 
     // MARK: Compact
@@ -216,18 +233,23 @@ struct PlacePicker: View {
                 status(copy.hint)
             }
             if !statusMessage.isEmpty { status(statusMessage) }
+            if !entries.isEmpty { socialHubSection }
+            if !entries.isEmpty && (!mapResults.isEmpty || !mapNearby.isEmpty) {
+                SectionHeader(glyph: ActionGlyph.pin, title: L10n.Places.otherPlaces)
+                    .padding(.top, 4)
+            }
             if !results.isEmpty {
                 VStack(spacing: 5.6) {
-                    ForEach(Array(results.enumerated()), id: \.offset) { item in
+                    ForEach(Array(mapResults.enumerated()), id: \.offset) { item in
                         placeRow(item.element, detail: [item.element.address, item.element.city].compactMap { $0 }.joined(separator: " · "), selected: false)
                     }
                 }
             } else if searching {
                 status(L10n.Places.searching)
             }
-            if showNearby && !nearby.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if showNearby && !mapNearby.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty {
                 VStack(spacing: 5.6) {
-                    ForEach(nearby.prefix(6)) { item in
+                    ForEach(mapNearby.prefix(6)) { item in
                         placeRow(item.place, detail: "\(item.kind) · \(Self.distanceLabel(item.distance))", selected: // i18n-ignore: kind and distance are already localised
                                  isSelected(item))
                     }
@@ -257,6 +279,43 @@ struct PlacePicker: View {
             }
         }
         .task(id: query) { await runSearch() }
+    }
+
+    /// SocialHub's events and spaces for the typed text, or near you without one (never a map lookup).
+    private var entries: [MetEntry] {
+        guard let socialHub else { return [] }
+        return MetDefault.rankEntries(query: query, position: position, now: Date(), events: socialHub.events,
+                                      spaces: socialHub.spaces, fixtures: socialHub.fixtures)
+    }
+
+    /// The map's search results without the ones that are a listed SocialHub space.
+    private var mapResults: [MeetingPlace] { MetDefault.dropMapDuplicates(results, entries: entries) }
+
+    private var mapNearby: [NearbyPlace] {
+        nearby.filter { item in
+            !entries.contains { $0.kind == .space && PrivateProfile.samePlace(item.place, $0.place) }
+        }
+    }
+
+    private var socialHubSection: some View {
+        VStack(alignment: .leading, spacing: 5.6) {
+            SectionHeader(glyph: ActionGlyph.events, title: L10n.Places.onSocialHub)
+            ForEach(Array(entries.enumerated()), id: \.offset) { item in
+                let entry = item.element
+                let distance = entry.distance.map { Self.distanceLabel($0) }
+                placeRow(entry.place, detail: [entry.label, distance].compactMap { $0 }.joined(separator: " · "), // i18n-ignore: separator
+                         selected: isSelected(entry))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Places.onSocialHub)
+        .accessibilityIdentifier("place-socialhub")
+    }
+
+    private func isSelected(_ entry: MetEntry) -> Bool {
+        guard let value else { return false }
+        if let id = entry.place.eventId { return value.eventId == id }
+        return value.eventId == nil && value.spaceId != nil && value.spaceId == entry.place.spaceId
     }
 
     private func status(_ text: String) -> some View {
@@ -323,6 +382,9 @@ struct PlacePicker: View {
         if var current = value {
             current.latitude = point.latitude
             current.longitude = point.longitude
+            // A moved pin is no longer that event or space (saving links it again if it still is one).
+            current.eventId = nil
+            current.spaceId = nil
             change(current)
         } else {
             change(MeetingPlace(name: L10n.Places.pinned, latitude: point.latitude, longitude: point.longitude, source: "here"))

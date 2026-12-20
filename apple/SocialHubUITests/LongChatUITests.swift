@@ -96,6 +96,30 @@ final class LongChatUITests: SocialHubUITestCase {
         assertOpensAtTheVoiceMessage(["-SHLongChatLateTranscript"], lateGrowth: true)
     }
 
+    /// Marco, 20 Dec 2026: tapping the message field blanked the whole history above the composer.
+    func testTheKeyboardOpeningTypingAndClosingKeepsTheNewestMessagesVisible() {
+        let app = openLongChat()
+        let newest = "Workshop note 10000: meet at the front entrance."
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        waitFor(field)
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard opened")
+        sleep(2)
+        assertNewestRowsShown(app, sent: inLog(app, newest))
+        field.typeText("A long line that wraps over several lines in the composer so it grows taller than one line, and keeps growing while the keyboard is open")
+        sleep(1)
+        assertNewestRowsShown(app, sent: inLog(app, newest))
+        // Close the keyboard: a tap on the log dismisses it, a drag on the keyboard edge is the fallback.
+        app.descendants(matching: .any)["chat-messages"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        if app.keyboards.firstMatch.exists {
+            let top = app.keyboards.firstMatch.frame.minY
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: (top + 20) / app.frame.height))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
+        }
+        sleep(2)
+        assertNewestRowsShown(app, sent: inLog(app, newest))
+    }
+
     func testSendingInALongChatKeepsTheNewestMessagesVisible() {
         let app = openLongChat()
         typeAndSend(app, "Sent from a long chat")

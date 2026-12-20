@@ -6,18 +6,33 @@ import { privatePrefs } from "./secure-store";
 import { demo, notify } from "./demo";
 import { backend, REAL_BACKEND } from "./backend";
 import { planReminders, type EventReminder } from "./joined";
+import { reminderText } from "./reminder-text";
 import { eventTimeText } from "./gatherings";
 import { openPanel } from "./panels";
 import { t } from "#lib/i18n";
+import { appLock } from "./app-lock";
+import { postMedia } from "./demo-post-store";
+import { catalogPhotosOff, pictureSrc } from "./media";
+import { spacePhotoUrl } from "./components/SpacePhotos";
+import type { Post } from "./types";
 
 const SEEN = "socialhub-event-reminders";
 const LATE_MS = 15 * 60_000;
 let started = false;
 
-export function reminderText(reminder: EventReminder) {
-  const params = { title: reminder.title, time: reminder.time };
-  const key = reminder.interested ? "events.reminderTodayInterested" : reminder.kind === "morning" ? "events.reminderToday" : "events.reminderSoon";
-  return { title: t(key, params), body: reminder.place };
+/** A small picture for the notification: the event's cover or image, else its space's photo. None
+ * while app lock is on (the lock screen shows it). */
+export function reminderImage(eventId: string): string | undefined {
+  if (appLock.settings.enabled) return undefined;
+  const event = demo.events.find((item) => item.id === eventId);
+  if (!event) return undefined;
+  const cover = event.cover ? postMedia({ id: event.id } as Post)[0]?.thumbnail : undefined;
+  const image = cover || (event.image ? event.live ? event.image : pictureSrc(`event/${event.id}`, event.image) : undefined);
+  if (image) return image;
+  const space = demo.spaces.find((item) => item.id === event.spaceId);
+  const photo = catalogPhotosOff ? undefined : event.photos?.[0] ?? space?.photos?.[0];
+  if (photo) return spacePhotoUrl(photo);
+  return space?.image ? space.live ? space.image : pictureSrc(`space/${space.id}`, space.image) : undefined;
 }
 
 const read = (): string[] => { try { return JSON.parse(privatePrefs.get(SEEN) ?? "[]") as string[]; } catch { return []; } };
@@ -38,7 +53,8 @@ export function startEventReminders() {
       seen.add(key);
       const text = reminderText(reminder);
       if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        const shown = new Notification(text.title, { body: text.body, tag: reminder.id });
+        const image = reminderImage(reminder.eventId);
+        const shown = new Notification(text.title, { body: text.body, tag: reminder.id, ...(image ? { icon: image, image } : {}) });
         shown.onclick = () => { window.focus(); openPanel({ kind: "event", id: reminder.eventId }); };
       } else notify([text.title, text.body].filter(Boolean).join(", "));
     }

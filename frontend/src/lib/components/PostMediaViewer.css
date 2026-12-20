@@ -112,7 +112,7 @@ html:has(dialog.media-viewer[open]) {
 .viewer-chrome:not([data-hidden]) :is(button, input, .viewer-full-caption[data-expanded], .comment-drawer) {
   pointer-events: auto;
 }
-.media-viewer :is(.viewer-close, .viewer-previous, .viewer-next, .drawer-close) {
+.media-viewer :is(.viewer-close, .viewer-options, .viewer-previous, .viewer-next, .drawer-close) {
   position: absolute;
   display: grid;
   place-items: center;
@@ -125,11 +125,14 @@ html:has(dialog.media-viewer[open]) {
   font-size: 1.55rem;
   line-height: 1;
 }
-.media-viewer .viewer-close {
+.media-viewer :is(.viewer-close, .viewer-options) {
   z-index: 2;
   top: max(14px, env(safe-area-inset-top));
-  inset-inline-start: var(--viewer-side);
 }
+.media-viewer .viewer-close { inset-inline-start: var(--viewer-side); }
+/* Secondary actions ("…": report, hide) sit top right, styled like the close button
+   (AGENTS.md "Design rules": floating view controls and secondary actions). */
+.media-viewer .viewer-options { inset-inline-end: var(--viewer-side); }
 /* Like and comment sit on the right, stacked and vertically centred; the up and down arrows keep
    a clear gap above and below them (owner, 29 Nov 2026). */
 .viewer-previous,
@@ -166,7 +169,6 @@ html:has(dialog.media-viewer[open]) {
 .viewer-next { translate: 0 calc(var(--viewer-actions-half) + 28px); }
 .media-viewer { --viewer-actions-half: 48px; }
 .media-viewer:has(.media-actions button:nth-child(3)) { --viewer-actions-half: 74px; }
-.media-viewer:has(.media-actions button:nth-child(4)) { --viewer-actions-half: 100px; }
 .media-viewer:has(.viewer-draft) { --viewer-actions-half: 0px; }
 .viewer-bottom {
   position: absolute;
@@ -429,7 +431,9 @@ html:has(dialog.media-viewer[open]) {
   inset-inline-end: var(--viewer-side);
   pointer-events: none;
 }
+.media-viewer:has(.viewer-options) .viewer-ai { inset-inline-end: calc(var(--viewer-side) + 52px); }
 @media (max-width: 285px) {
+  .media-viewer:has(.viewer-options) .viewer-ai { inset-inline-end: calc(var(--viewer-side) + 40px); }
   .media-viewer .viewer-ai {
     top: calc(max(5px, env(safe-area-inset-top)) + 3px);
   }
@@ -466,10 +470,10 @@ html:has(dialog.media-viewer[open]) {
     --viewer-side: max(6px, env(safe-area-inset-left), env(safe-area-inset-right));
     --viewer-bottom: max(5px, env(safe-area-inset-bottom));
   }
-  .media-viewer .viewer-close {
+  .media-viewer :is(.viewer-close, .viewer-options) {
     top: max(5px, env(safe-area-inset-top));
   }
-  .media-viewer :is(.viewer-close, .viewer-previous, .viewer-next, .viewer-caption-toggle) {
+  .media-viewer :is(.viewer-close, .viewer-options, .viewer-previous, .viewer-next, .viewer-caption-toggle) {
     width: 32px;
     height: 32px;
   }
@@ -561,11 +565,11 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
 
 /* Swiping between items: the overlays fade out with the slide and the next item's fade in, so
    nothing pops; a video shows its poster until its first frame is ready. */
-.viewer-item[data-sliding] .viewer-chrome > :not(.viewer-close) {
+.viewer-item[data-sliding] .viewer-chrome > :not(.viewer-close, .viewer-options) {
   opacity: 0;
   transition: opacity 120ms var(--viewer-easing);
 }
-.viewer-item[data-entering] .viewer-chrome > :not(.viewer-close) {
+.viewer-item[data-entering] .viewer-chrome > :not(.viewer-close, .viewer-options) {
   animation: viewer-fade-in 160ms var(--viewer-easing) both;
 }
 .viewer-media .viewer-poster {
@@ -575,7 +579,7 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
 .viewer-media video:not([data-ready]) { opacity: 0; }
 .viewer-media video { transition: opacity 120ms var(--viewer-easing); }
 @media (prefers-reduced-motion: reduce) {
-  .viewer-item[data-entering] .viewer-chrome > :not(.viewer-close) { animation: none; }
+  .viewer-item[data-entering] .viewer-chrome > :not(.viewer-close, .viewer-options) { animation: none; }
   .viewer-media video { transition: none; }
 }
 

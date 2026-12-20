@@ -71,8 +71,12 @@ struct ProfilePage: View {
     private var own: Bool { personId == "me" }
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
     private var listScope: PostListScope { .profile(personId) }
+    private var storedViews: ProfileViews {
+        model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix)
+            && !PublicPreviewAPI.isPublicAuthor(personId) && !publicStranger)
+    }
     private var preferences: Binding<ProfileViews> {
-        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix) && !PublicPreviewAPI.isPublicAuthor(personId) && !publicStranger) },
+        Binding(get: { storedViews },
                 set: { model.profileViews[personId] = $0 })
     }
     /// A stranger's public People profile (signed in or not) lists its posts, so text posts show
@@ -82,7 +86,7 @@ struct ProfilePage: View {
         return person.publicDirectory == true && !person.connected
     }
     private var views: ProfileViews {
-        var current = preferences.wrappedValue
+        var current = storedViews
         if destination != nil {
             current.tab = .posts
             current.postsGrid = false
@@ -164,7 +168,7 @@ struct ProfilePage: View {
         // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
         let controlBottom: CGFloat = own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
-        let scrollBottom = own && hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
+        let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -189,13 +193,6 @@ struct ProfilePage: View {
                                 ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
                                 : contentWidth
                             VStack(spacing: 0) {
-                                if !own && active && hasViewButtons {
-                                    profileViewButtons(inline: true)
-                                        .frame(width: sectionWidth, alignment: .leading)
-                                        .padding(.bottom, 12)
-                                        .accessibilityElement(children: .contain)
-                                        .accessibilityIdentifier("profile-inline-view-controls")
-                                }
                                 if own && section == .posts {
                                     PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
                                         if !hasAttachments { preferences.postsGrid.wrappedValue = false }
@@ -240,6 +237,9 @@ struct ProfilePage: View {
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in
+#if os(iOS)
+                ProfilePanTrace.record("profile rendered tab: \(tab.rawValue)") // i18n-ignore: debug trace
+#endif
                 filterOpen = false
                 controlsCollapsed = false
                 revealMetHere(reader)
@@ -290,9 +290,9 @@ struct ProfilePage: View {
                 profileFilters()
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
-            if own && hasViewButtons {
+            if hasViewButtons {
                 profileViewButtons()
-                    .padding(.leading, 10)
+                    .viewControlsDock()
                     .padding(.bottom, chrome.hidden ? ScrollChrome.edgeBottom : controlBottom)
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
             } else if chrome.hidden {
@@ -355,15 +355,15 @@ struct ProfilePage: View {
         guard !controlsCollapsed, !chrome.hidden, !chrome.locked,
               !filterOpen, !menuOpen, sheet == nil else { return nil }
         if let collapse = chrome.collapse { return collapse }
-        return own && hasViewButtons ? { controlsCollapsed = true } : nil
+        return hasViewButtons ? { controlsCollapsed = true } : nil
     }
 
-    private func profileViewButtons(inline: Bool = false) -> some View {
+    private func profileViewButtons() -> some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all || model.hideAiMedia)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
         return SectionViewButtons(
-            collapsed: !inline && (controlsCollapsed || chrome.hidden), horizontal: inline, expand: inline ? nil : {
+            collapsed: controlsCollapsed || chrome.hidden, expand: {
                 controlsCollapsed = false
                 if chrome.hidden { chrome.restore() }
             },
@@ -440,7 +440,7 @@ struct ProfilePage: View {
                           photoAi: person.avatarAi == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
-                          onMetAt: showMetHere,
+                          onMetAt: { openMet(person.meetingPlace) },
                           background: background,
                           mediaEditable: ownMediaEditable,
                           onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
@@ -678,11 +678,21 @@ struct ProfilePage: View {
 
     private func select(_ next: ProfileTab) {
         Haptics.tap()
-        preferences.tab.wrappedValue = next
+        var updated = storedViews
+        updated.tab = next
+        model.profileViews[personId] = updated
+#if os(iOS)
+        ProfilePanTrace.record("profile stored tab: \(storedViews.tab.rawValue)") // i18n-ignore: debug trace
+#endif
         if next != .posts && destination != nil { model.clearOwnPostTarget() }
     }
 
     /// "You met at …": open About me (if needed), then scroll to the We met here card.
+    /// "Met at X": the event or space page when it is one on SocialHub, else the place below.
+    private func openMet(_ place: MeetingPlace?) {
+        if let target = model.metTarget(place) { model.openMetTarget(target) } else { showMetHere() }
+    }
+
     private func showMetHere() {
         pendingMet = true
         if tab != .aboutMe { preferences.tab.wrappedValue = .aboutMe } else { metRequest += 1 }

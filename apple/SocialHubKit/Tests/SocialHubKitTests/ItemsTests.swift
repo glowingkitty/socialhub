@@ -53,7 +53,7 @@ final class ItemsTests: XCTestCase {
         XCTAssertEqual(ItemCopy.onlineNudgeTitle, "Events work noticeably better in person")
         XCTAssertEqual(ItemCopy.externalLabel("lu.ma"), "Tickets / details on lu.ma")
         XCTAssertEqual(ItemCopy.externalLabel(nil), "Tickets / details")
-        XCTAssertEqual(ItemCopy.summary(EventRsvp(going: 3, interested: 1)), "3 going · 1 interested")
+        XCTAssertEqual(ItemCopy.summary(EventRsvp(going: 3, interested: 1)), "3 going", "the interested count stays private")
         XCTAssertEqual(ItemCopy.notice(.invited, title: "Picnic"), "You’re invited to Picnic.")
         XCTAssertEqual(ItemCopy.notice(.changed, title: "Picnic"), "Picnic has changed. Check the time and place.")
         XCTAssertEqual(ItemCopy.notice(.cancelled, title: "Picnic"), "Picnic was cancelled.")

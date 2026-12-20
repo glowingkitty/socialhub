@@ -34,3 +34,10 @@
   color: var(--inverse);
   font-weight: 600;
 }
+
+/* Default maps app (MapsAppSetting): the map icon sits before its label. */
+.maps-app-setting .language-setting-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

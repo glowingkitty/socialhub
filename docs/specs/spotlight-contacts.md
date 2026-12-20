@@ -1,71 +1,67 @@
-# Contacts in Spotlight, Siri and system suggestions (Apple)
+# Contacts in Spotlight, Siri and Shortcuts
 
-Status: implemented 13 Dec 2026 (iPhone, iPad, Mac). Native-only: the web has no system search.
+On iPhone, iPad and Mac, a contact result shows their name, photo or generated avatar, and one
+line for the meeting place and month or year. The line falls back to the city when one is known.
+Alternate names help match a search. Tapping the result opens the SocialHub conversation or the
+saved contact's first usable messenger in profile order. A contact without a messenger link opens
+their saved profile. The existing `socialhub://contact/<id>` profile link and `/message` chat link
+are independent of Spotlight.
 
-## What the user gets
+## System actions
 
-- **Search**: a connection's name, nickname (the private name you see for them, when it differs)
-  or handle finds them in Spotlight, with a small thumbnail (their profile photo, else their
-  generated avatar). Tapping the result opens their profile in SocialHub.
-- **Actions**: Siri, Shortcuts and Spotlight can run *Message <contact>* (opens the one-to-one
-  chat) and *Call <contact>* (the app's normal call; on iPhone and iPad through CallKit). Phrases
-  such as "Call Lena in SocialHub" work in English and German.
-- **Suggestions** (iPhone and iPad): after you message or call a contact, SocialHub donates the
-  interaction (`INSendMessageIntent` / `INStartCallIntent`; name, thumbnail, an opaque chat id,
-  never message text), so iOS can suggest SocialHub for that person.
-- **Deep link**: `socialhub://contact/<id>` opens the profile, `socialhub://contact/<id>/message`
-  the chat. There is deliberately no call link: any app or web page can open a URL, so a call
-  starts only from a system Call action.
+- For an imported contact with a saved phone number, Core Spotlight receives `phoneNumbers` and
+  `supportsPhoneCall`. Apple controls the phone button and any FaceTime options. Apple documents
+  the pair for calling a phone number and provides no separate FaceTime attribute or a way to
+  redirect that button to a non-phone VoIP recipient.
+- The SocialHub **Call** App Shortcut offers only SocialHub contacts and starts a voice call
+  through the app's normal call flow (CallKit on iPhone and iPad). The iOS `INStartCallIntent`
+  handler also resolves SocialHub recipients and hands off to the same call flow. “Call [name]
+  in SocialHub” identifies the app. When the request omits the app name, Siri chooses the calling
+  app according to system preferences and interactions.
+- **Message [name]** uses a contact-parameter App Shortcut. The app supplies contact suggestions
+  with images, publishes parameter changes and associates the entity with the result. Apple
+  documents this mechanism for parameterized shortcuts in Spotlight. It does not guarantee a
+  Message button on each contact row. Test using the contact name and by searching for SocialHub.
+- Signal, WhatsApp and Telegram are opened through the contact's saved chat link. SocialHub
+  makes no call on the contact's behalf in those apps.
 
-## Saved and imported contacts (not on SocialHub)
+Sources: [Core Spotlight indexing and phone actions](https://developer.apple.com/documentation/CoreSpotlight/adding-your-app-s-content-to-spotlight-indexes), [SiriKit Start Call](https://developer.apple.com/documentation/Intents/INStartCallIntent), [App Shortcuts in Spotlight](https://developer.apple.com/videos/play/wwdc2023/10102/), [App Intents in Spotlight](https://developer.apple.com/videos/play/wwdc2025/260/).
 
-- Everyone you saved or imported (Signal, WhatsApp, Telegram, Instagram, SMS, address book …) is
-  indexed by name with their photo (else the generated avatar) and their messenger names as the
-  description (kind `Imported`, `SpotlightEntry.imported`). No numbers, handles, notes or
-  addresses are indexed. Tapping the result opens their saved profile.
-- **Message** (Spotlight action, Siri "Message Alex in SocialHub", `socialhub://contact/<id>/message`)
-  opens the leftmost messenger chat, the same target the profile's messenger icon opens
-  (`ContactReach.targets`): the contact's own messenger order when set, else the icon order
-  (Signal, WhatsApp, Telegram, Instagram, Bluesky, Mastodon, then the phone's WhatsApp, Signal, SMS).
-  It goes through `openContactMessenger`, so the SocialHub invite copy happens exactly when the
-  profile icon would copy it. No messenger, or Open / Call: the saved profile opens.
-- Order hook: `AppModel.messengerOrder(for:)` (apple `AppModel+ContactActions.swift`) returns nil
-  until the profile redesign stores the editable order in the contact's encrypted data; it
-  expects the messenger keys `signal`, `whatsapp`, `telegram`, `instagram`, `bluesky`, `mastodon`,
-  `sms`, leftmost first. Nothing else changes when it is wired.
-- Same privacy rules: on-device only, nothing new on the server; deleting a contact, turning the
-  setting off, signing out or app lock removes the entries.
+## Index lifecycle and account scope
 
-## Privacy
+Previously every item inherited the system expiration date. Writes came from SwiftUI change
+and activation handlers, the background refresh never updated the index, and write errors were
+discarded. Any of these could leave an unchanged contact missing; the intermittent device report
+does not identify which happened.
 
-- Settings → Privacy → **Show SocialHub in Spotlight** (on by default) covers all of it. Turning
-  it off removes the index, the donated interactions and the contacts offered to Siri.
-- Signed out, app lock on or the setting off: nothing is indexed or offered, and donations are
-  deleted. A call action under app lock only opens the chat.
-- Only connections are contacts. The index is on-device (on iPhone and iPad protected while the device is locked);
-  SocialHub sends nothing for it to Apple or its servers. Privacy policy: "Spotlight, Siri and
-  contact suggestions".
+The named on-device index uses complete data protection on iOS and iPadOS. Items have an explicit
+long-lived expiration date and account-scoped identifiers. The first snapshot of a launch rebuilds
+the index, replacing earlier metadata and identifiers after an update. The active session's live
+connections and successful reads of its encrypted contact book supply the contact data, including
+meeting details and phone numbers. When the active session changes, the writer clears the old
+index before it publishes the next account. Old result and shortcut identifiers fail the current
+account check. The account switch implementation should submit a snapshot as soon as the old
+session is cleared and again after the new session opens.
 
-## Implementation
+The app submits local changes, retries when protected data becomes available, uses the existing
+iOS background refresh, and handles both Core Spotlight reindex delegate callbacks. The background
+refresh timing is up to iOS. The in-app delegate repairs the index when the process can access its
+local store. There is no separate Spotlight maintenance extension with access to the private
+store. Failures are logged with the fixed operation name and numeric error code. A partial write
+invalidates the applied snapshot, so the next attempt rebuilds it. Photos that arrive later also
+refresh their result.
 
-- Kit: `SpotlightEntry` (kind `contact`, alternate names, thumbnail key) and `ContactShortcuts`
-  (matching, deep link). Tests: `ContactShortcutsTests`, `SpotlightEntryTests`.
-- App: `Features/Privacy/SpotlightSearch.swift` (index, thumbnails, `associateAppEntity`),
-  `Features/People/ContactIntents.swift` (`ContactEntity: IndexedEntity`, `EntityStringQuery`,
-  open/message/call intents, `SocialHubShortcuts`), `Features/People/AppModel+ContactActions.swift`,
-  `Features/Privacy/ContactDonations.swift`. Siri phrase translations:
-  `Resources/Localization/AppShortcuts.xcstrings`.
+Turning Spotlight off, enabling app lock, or signing out clears indexed data and suggestions.
+Contact notes, addresses, message bodies and private posts stay out of the index. SocialHub does
+not upload the index or the donations. The web has no system search counterpart.
 
-## What the OS supports (checked Dec 2026)
+## Verification
 
-| Surface | iOS/iPadOS 26 | iOS/iPadOS 27 | macOS 26 |
-| --- | --- | --- | --- |
-| Contact found in Spotlight, opens profile | yes (Core Spotlight) | yes | yes |
-| App Shortcuts (Message/Call) when searching the app or a contact | yes | yes | yes |
-| Run an app action directly from Spotlight with its parameter | via App Shortcuts only | via App Shortcuts; entity schemas feed the semantic index for Siri | yes: Spotlight runs App Intents (actions, quick keys) |
-| Buttons on an individual Spotlight result | no public API | no public API found | actions panel for App Intents |
-| Share-sheet people row | needs a Share extension declaring `INSendMessageIntent` (not built) | same | n/a |
-
-Fallbacks: where an action can't sit on the result, the result opens the profile, which has
-Message and Call; the App Shortcuts stay available from Spotlight and Siri. The share-sheet people
-row needs a separate Share extension, a follow-up if wanted.
+Kit tests cover the one-line summary, phone-only metadata, account-scoped identifiers, deletions,
+photo updates and full reindexing after a reset. The iPhone/iPad and Mac privacy-setting UI tests
+capture the settings text. For system verification, install a TestFlight build on an iPhone with
+synthetic contacts. Check a SocialHub contact and an imported contact with a reordered messenger,
+a phone number and a thumbnail. Capture the compact result and expanded actions. Try the
+app-qualified Siri call and the parameterized Message shortcut, then repeat searches after force
+quitting, updating the app, editing and deleting a contact, switching accounts and turning off the
+Privacy setting. A settings screenshot alone does not verify the system surfaces.

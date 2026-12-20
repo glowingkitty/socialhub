@@ -16,6 +16,9 @@ extension AppModel {
     @discardableResult
     /// Saves through the data boundary (`backend.contacts`, web `ContactsBackend.save`).
     func saveContact(_ draft: ContactDraft, id: String?) -> SavedContact {
+        // A map place that clearly is a SocialHub space keeps that link (docs/specs/met-default.md).
+        var draft = draft
+        draft.meetingPlace = draft.meetingPlace.map(linkedMeetingPlace)
         if let id, let old = state.contacts.first(where: { $0.id == id })?.photoId, old != draft.photoId {
             ContactPhotoStore.shared.delete(old)
         }
@@ -37,13 +40,16 @@ extension AppModel {
     func saveImportedContact(_ draft: ContactDraft, existing: SavedContact?, photo: Data?) async throws -> SavedContact {
         if let live = guest.live {
             if live.phase == .signedOut { try await live.ensureGuestIdentity(.contact) }
+            let account = live.status?.accountId
             let saved = try await live.importLocalContact(draft, existing: existing, photo: photo)
+            guard guest.live === live, live.status?.accountId == account else { return saved }
             if let id = saved.photoId, let photo { ContactPhotoStore.shared.put(id: id, data: photo) }
             if let index = state.contacts.firstIndex(where: { $0.id == saved.id }) {
                 state.contacts[index] = saved
             } else {
                 state.contacts.insert(saved, at: 0)
             }
+            recordLiveContactForSpotlight(saved, account: account)
             return saved
         }
         var local = draft
@@ -55,7 +61,19 @@ extension AppModel {
     func deleteContact(_ id: String) {
         guard let removed = try? backend.contacts.remove(id) else { return }
         if let photo = removed.photoId { ContactPhotoStore.shared.delete(photo) }
-        if let live = guest.live { Task { try? await live.deleteContact(id) } }
+        liveContactsRevision += 1
+        spotlightImportedContacts.removeValue(forKey: id)
+        _ = updateSpotlightIndex()
+        if let live = guest.live {
+            let account = live.status?.accountId
+            Task {
+                guard (try? await live.deleteContact(id)) != nil, guest.live === live,
+                      live.status?.accountId == account else { return }
+                liveContactsRevision += 1
+                spotlightImportedContacts.removeValue(forKey: id)
+                _ = updateSpotlightIndex()
+            }
+        }
     }
 
     /// A contact another saved contact already holds one of these accounts for (web `duplicate`).

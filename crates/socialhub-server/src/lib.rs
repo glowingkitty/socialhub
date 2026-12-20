@@ -61,6 +61,7 @@ pub mod profile_links;
 pub mod profile_pictures;
 pub mod provider_health;
 pub mod push_test;
+mod qr_keys;
 pub mod quota;
 pub mod records;
 pub mod relay;
@@ -68,6 +69,7 @@ pub mod reminders;
 pub mod reports;
 pub mod security;
 mod share_links;
+mod short_links;
 pub mod signup_access;
 pub mod social;
 pub mod space_photos;
@@ -101,6 +103,7 @@ pub fn app(state: AppState) -> Router {
         .merge(billing::router())
         .merge(anonymous::router())
         .merge(connection_codes::router())
+        .merge(qr_keys::router())
         .merge(invite_links::router())
         .merge(directory::router())
         .merge(diagnostic_reports::router())
@@ -120,6 +123,7 @@ pub fn app(state: AppState) -> Router {
         .merge(post_polls::router())
         .merge(crosspost::router())
         .merge(share_links::router())
+        .merge(short_links::router())
         .merge(gatherings::router())
         .merge(checkins::router())
         .merge(catalog_map_images::router())

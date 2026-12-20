@@ -315,7 +315,7 @@ struct PostCard: View {
                 Group {
                     switch visiblePanel {
                     case .comments: PostComments(post: item)
-                    case .share: PostShare(post: item)
+                    case .share: PostShare(post: item, close: { if panel == .share { toggle(.share) } })
                     }
                 }
                 .frame(height: expanded ? nil : 0, alignment: .top)

@@ -8,13 +8,16 @@ struct PeopleFilterTipView: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let dismiss: () -> Void
+    static let width: CGFloat = 240
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .bottom, spacing: 0) {
+            // The bubble's bottom edge lines up with the 48pt button: the arrow sits at the button's middle.
             TipArrow()
                 .fill(theme.surfaceStrong)
                 .overlay(TipArrow().stroke(theme.line, lineWidth: 1))
                 .frame(width: 8, height: 14)
+                .padding(.bottom, 17)
             VStack(alignment: .trailing, spacing: 6) {
                 Text(L10n.People.filterTip)
                     .font(.lexend(14))
@@ -37,7 +40,9 @@ struct PeopleFilterTipView: View {
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.line, lineWidth: 1))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
-        .frame(maxWidth: 248)
+        // An explicit width: as an overlay on the 48pt button the tip was only offered that width and
+        // wrapped letter by letter. 240 fits a 320pt-wide phone (button 10…58, tip 64…304).
+        .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
         .transition(reduced ? .opacity : .opacity.combined(with: .move(edge: .leading)))
         .accessibilityElement(children: .contain)

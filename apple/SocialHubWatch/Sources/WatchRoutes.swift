@@ -5,6 +5,8 @@ enum WatchRoute: Hashable {
     case person(String)
     case contact(String)
     case share
+    /// QR code and text link of a post, event or space: "post:<id>", "event:<id>", "space:<id>".
+    case shareItem(String)
     case addContact
     case contactForm
     case requests
@@ -31,6 +33,7 @@ enum WatchRoute: Hashable {
         case "person": self = .person(value)
         case "contact": self = .contact(value)
         case "share": self = .share
+        case "shareitem": self = .shareItem(value)
         case "add": self = .addContact
         case "form": self = .contactForm
         case "requests": self = .requests

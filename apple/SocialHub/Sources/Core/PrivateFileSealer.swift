@@ -47,6 +47,7 @@ enum PrivateTemporaryFiles {
         "SocialHubExport-", "SocialHubKey-", "SocialHubBackup-", "ChatMediaExport-", "sending-", "share-",
         "voice-", "chat-inline-", "chat-video-", "post-audio-", "call-transcripts", "call-pieces",
         "watch-chat-video-", "watch-chat-media", "watch-voice-", "watch-people-", "SocialHubLiveMedia",
+        "event-reminder-",
     ]
 
     static func sweep() {
@@ -59,11 +60,12 @@ enum PrivateTemporaryFiles {
     }
 
     /// Writes private bytes to a temporary file with complete file protection (iOS/watchOS),
-    /// for an API that needs a file URL. The caller removes it when done.
-    static func write(_ data: Data, to url: URL) throws {
+    /// for an API that needs a file URL. The caller removes it when done. `untilFirstUnlock`: for
+    /// a file the system shows on the locked screen (a reminder's picture).
+    static func write(_ data: Data, to url: URL, untilFirstUnlock: Bool = false) throws {
         var options: Data.WritingOptions = [.atomic]
         #if os(iOS) || os(watchOS)
-        options.insert(.completeFileProtection)
+        options.insert(untilFirstUnlock ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtection)
         #endif
         try data.write(to: url, options: options)
     }

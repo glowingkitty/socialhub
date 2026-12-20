@@ -671,7 +671,7 @@ export default function ProfilePage({
                   <>
                     {section === "Events" ? (
                       <>
-                        <EventsPage profile={{ personId: person.id, items: personEvents, inlineControls: !own,
+                        <EventsPage profile={{ personId: person.id, items: personEvents,
                           empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
                         {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
                         {active && composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
@@ -789,9 +789,13 @@ export default function ProfilePage({
           hideMeet={!!guestAccount && !linkedChat}
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
+          onAddPhone={contact ? () => {
+            if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
+            window.setTimeout(() => window.dispatchEvent(new CustomEvent("reach-add", { detail: { id: contact.id, field: "phone" } })), 60);
+          } : undefined}
           onInvite={contact && canInviteContact(contact) ? () => inviteContact(contact) : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
-          onCall={otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
+          onCall={contact ? (contact.phone?.trim() ? () => { window.location.href = `tel:${contact.phone!.replace(/[^\d+]/g, "")}`; } : undefined) : otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onConfirmMet={incomingMet && backend().connectionCodes ? () => {

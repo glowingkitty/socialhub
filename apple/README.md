@@ -212,9 +212,38 @@ Privacy → Check-ins, Live Activity, geofences, check-in notifications).
   interests, "Nobody else…", "N more people without a public profile". "At <space> now": own space
   check-in and people you've met checked in at spaces you saved. Refreshes every 60 s.
 - iPhone Live Activity (`CheckinAttributes`, `CheckInIntent`/`NotNowCheckinIntent`/`LeftCheckinIntent`,
-  `CheckinActivity`): starts only in the foreground, up to 4 h before the window, once per event per
-  day, never after Not now that day; "Starts at 10:00" turns into "on now" by its stale date; at most
-  8 h; ends on check-out, sign-out and account switch. No title with app lock on.
+  `OpenURLIntent`, `CheckinActivity`; updated 20 Dec 2026) for a joined or Interested event, from
+  2 hours before the start (`Checkins.liveActivityLead`) until the event's end. It shows the title,
+  the space (`Checkins.livePlace`: the reminder rules, public events with a visible address only),
+  "14:00–18:00", "Starts at 14:00" and a countdown to the start; from start − 15 min (what the server
+  accepts) it turns into "on now" with **I'm here** by its stale date. **Navigate**
+  (`Checkins.liveNavigate`, `Button(intent: OpenURLIntent(url))`) opens the default maps app
+  (Settings → Appearance; Google Maps app when `canOpenURL(comgooglemaps://)`, else Google's web
+  directions; Apple Maps `maps://?daddr=`); **Not now** is a small xmark (accessibility label "Not
+  now"). Tapping it (Lock Screen and Dynamic Island) opens the event (`WidgetLink.event`, handled in
+  `SocialHubApp.onOpenURL`). Compact Dynamic Island: pin plus countdown / "I'm here" / checkmark.
+  No title, place or Navigate with app lock on; a changed title or place replaces the activity
+  (foreground). Started only in the foreground (app launch, becoming active, the 30 s reminder tick
+  and the People refresh): opened at any time from 2 h before until the end, it starts at once.
+  ActivityKit keeps one at most 8 h, so for a longer event a fresh one replaces it 10 min before
+  its planned end while the app is in the foreground, and the next opening after it expired starts
+  a fresh one (`Checkins.startedKey`, `mayStartLiveActivity`, `needsRenewal`); a swiped away one
+  doesn't return before its planned end, Not now hides it for the day. Ends at the event's end, on
+  I left / Not now, sign-out and account switch. Space activities are unchanged (no Navigate).
+  **Remaining limit:** no push-to-start, so an app that isn't opened gets no activity; the 1-hour
+  reminder notification is the fallback.
+- Event reminders (`EventReminders`, kit `Joined.reminders`, 20 Dec 2026): title "In 1 hour · xHain"
+  / "Today 14:00 · xHain", body "Dream network · 14:00–18:00" / "Dream network" (interested: "If you
+  want to go: …"), and a picture (UNNotificationAttachment, JPEG at most 300 px, a fresh protected
+  temp file `event-reminder-*` per request, which the system moves): the event's cover (post media
+  store), demo asset or live picture, else its or its space's first photo (public download), else
+  the space's picture. None with app lock on or in media-off mode; cached in memory per event id
+  and rescheduled only when the plan or the picture changes. Watch shows the mirrored iPhone
+  notification (the Watch schedules no event reminders of its own).
+- Default maps app (Settings → Appearance, `MapsAppSettingView`, kit `MapsApp`, sealed private
+  settings key `socialhub-maps-app` like the web): Google Maps (default) or Apple Maps with their
+  icons and the hint. The Navigate sheet lists the default first, with the map icons; the Live
+  Activity's Navigate opens it directly.
 - Geofences (`CheckinRegions`): only with "Suggest check-ins near saved spaces" on (asks for Always
   location then), the 20 saved spaces nearest the last position, 150 m; entry in the foreground: the
   banner and a space Live Activity; in the background: a local notification with I'm here / Not now;
@@ -231,8 +260,65 @@ Privacy → Check-ins, Live Activity, geofences, check-in notifications).
 - Kit tests `CheckinsTests` (11) pass on Linux (Swift 6.2, in E2B). Written but unrun: none of the app
   views or controllers have UI tests yet; the app target was not compiled in this task.
 
+## Where did you meet? default (20 Dec 2026)
+
+Smart default and SocialHub-first picker (docs/specs/met-default.md; web `met-default.ts`,
+`met-context.ts`). Nothing in this section was compiled or run: there is no Swift toolchain on the
+dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
+
+- Kit `MetDefault.swift` mirrors `frontend/src/lib/met-default.ts` 1:1: `defaultPlace` (checked in,
+  then joined event on now, then the scanned code's event or space, then a saved space within 150 m,
+  else nil), `eventPlace`/`spacePlace`, `encodeHint`/`parseHint` (`e.<id>` / `s.<id>`),
+  `hintForOwnCode` (public events and any space only; the position never decides it), `link`
+  (an OSM place that is a listed space by name within 30 m gets its `spaceId`), `target`,
+  `rankEntries` (SocialHub entries for the picker) and `dropMapDuplicates`. Reuses `Checkins`,
+  `Gatherings`, `PrivateProfile.gatheringLabel/samePlace`. No `dummy` flag exists in the Swift
+  models, so the web's dummy checks have no counterpart.
+- `MeetingPlace` has `eventId` next to `spaceId`; `LiveContactMap` writes and reads `space_id` /
+  `event_id` of the core `met` place. `ConnectionQR.Code.met` carries the `m` fragment field; the QR
+  text builders take `met:`. `LiveSession.connectionMetHint` (set by the share screen from
+  `AppModel.ownMetHint`) puts the hint into your own code each time it rotates.
+- App: `Features/Common/AppModel+MetDefault.swift` (default place, link, target, open event/space).
+  Picker (`PlacePicker.socialHub`): section "On SocialHub" (icon heading, kit ranking, local filter as
+  you type) above "Other places" (map results without the listed spaces). New contact form and the
+  after-scan "Where did you meet?" sheet pre-fill the default (location only if already allowed,
+  never prompted, never sent); it can be changed or removed. Saving links the place
+  (`saveContact`, `savePlace`). "Met at X" in the profile header, "We met here" and the chat start
+  card open the event or space page when it resolves.
+- Strings: `places.onSocialHub`, `places.otherPlaces`, `places.metOpen` come from the web messages
+  through `frontend/scripts/i18n.mjs` (generated files).
+- Parity: no differences besides the platform-owned ones. The old nearest-event/space suggestion in
+  the contact form's picker is replaced by the SocialHub section (the post picker keeps it). Without a
+  position the picker lists SocialHub entries only after you type; with a position it lists the ones
+  within 2 km first.
+
 ## Written but unrun
 
+- Space page tabs and the one share sheet (20 Dec 2026): kit `ShortLinksTests` (code rules 3 to 15
+  characters of `a-z 0-9 -`, `/s/<code>` building and parsing, long private-post tokens are not codes,
+  create/resolve answers, deterministic demo codes, profile short-link ids, fixture backend, and the
+  on-device "People met here" filter: only this space or its events, met people and saved contacts,
+  newest first). UI tests `SpaceShareUITests` (tab order About, Events, Communities, People met here;
+  Request removal last in About; Create event here opens the composer with the space chosen;
+  explainers; space and event share sheets with the short link, QR and chats) plus the changed
+  `CatalogRemovalUITests`, `PostSharingUITests` and `ChatInfoUITests`. Screenshots (web states of the
+  same names to be added to `frontend/scripts/apple-reference.mjs`): `space-about-removal-link`,
+  `space-events-explainer`, `space-communities-explainer`, `space-people-met`,
+  `space-people-met-empty`, `share-sheet-space`, `share-sheet-event`, `share-sheet-profile` (in `ChatInfoUITests.testProfileShareGivesThePublicLinkAndQRCode`). Not run.
+  Files: `Features/Common/ShareSheet.swift` (the one sheet; replaces the per-type panels in
+  `PostShare.swift` and `ProfileShareSheet.swift`, Repost/Quote stay for posts), `SpaceDetailScreen.swift`,
+  kit `ShortLinks.swift`, `PeopleMetHere.swift`; strings are the generated `L10n.Spaces.*` / `L10n.Sharing.*`.
+  Needs from the core: operation `short_link_create {kind, id}` -> `{code}` (POST /short-links);
+  the public lookup (GET /short-links/{code}) is a plain request from the app. Watch: `WatchShareView`
+  shows the short link and QR for public posts, events and spaces (long link when it cannot be made).
+  Parity: no differences except the platform ones (system share sheet via `ShareLink`); the sheet title
+  carries its glyph as on the web; four tabs use `fitTabs` like the web (they fit when the labels
+  fit, otherwise the bar scrolls to the selected tab).
+
+- Where did you meet? default (20 Dec 2026): kit `MetDefaultTests` (default order, hint and code
+  fragment, public-only hint, linking, target, core `met` ids, picker ranking and search, map
+  duplicates). Not run. The picker section, form/sheet pre-fill and the open-event/space links are
+  uncompiled and untested; no UI test or screenshot yet (`place-socialhub`, `profile-meeting-open`).
 - Fresh faces on People and the one-time filter tip (19 Dec 2026, docs/specs/people-location.md
   "Fresh faces"): `PeopleDiscoveryTests` (9 cases, run on Linux with the kit: mix, sinking, stable
   visit, bounded log, tip trigger). App side (`PeopleDiscoveryStore`, `PeopleFilterTipView`, the
@@ -248,6 +334,17 @@ Privacy → Check-ins, Live Activity, geofences, check-in notifications).
 - Check-ins (19 Dec 2026, docs/specs/check-ins.md): `CheckinsTests` (window, parent, banner, defaults,
   decoding, saved-space filter, here ordering, Live Activity timing, regions, push notice) pass on
   Linux; the app views, Live Activity, geofences and push handling are uncompiled and untested.
+- Event Live Activity, reminder layout and picture, default maps app (20 Dec 2026): kit
+  `CheckinsTests` (2-hour lead boundaries, "I'm here" from 15 min before, Interested, a fresh
+  activity after the 8-hour limit but not after Not now, `needsRenewal`, place/Navigate rules),
+  `JoinedTests` (title "In 1 hour · Hall" / "Today 18:00 · Hall", body "a · 18:00–21:00" / "a",
+  interested "If you want to go: a", no place "In 1 hour", app lock), `MapsAppTests` (default,
+  stored key, order, Live Activity link per app), `WidgetsTests` (event link round trip). Not run.
+  Uncompiled and untested: the widget views, `CheckinActivity` renewal, the reminder attachment and
+  `MapsAppSettingView`; no UI test or screenshot yet (`settings-maps-app`, `navigate-sheet`). Parity:
+  the Live Activity and its Navigate are iPhone-only (native-only Live Activity); the Default maps
+  app setting shows on every Apple device (web: only on Apple browsers); the reminder picture is a
+  notification attachment (web: the notification icon/image).
 
 - Sync fixes (18 Dec 2026, docs/specs/sync-architecture.md): `PublicDirectoryTests` (in-place refresh
   merge, other city keeps the old list, split cache files, remembered own city), `LiveSessionTests`
@@ -436,19 +533,13 @@ Privacy → Check-ins, Live Activity, geofences, check-in notifications).
   `frontend/tests/flows/chat-message-menu-fit.spec.ts` (phone, laptop and a 320×568 phone). Parity:
   same layout rule (`MessageMenuLayout` / `placeMessageMenu`), lifted preview capped at 40% with a
   fade, scrolling menu with edge fades.
-- Contacts in Spotlight and Siri (Marco, 13 Dec 2026): `ContactShortcutsTests` and
-  `SpotlightEntryTests` (kit: contact entries with nickname and thumbnail key, name matching for
-  the App Intents query, `socialhub://contact/<id>[/message]` links that never start calls; these
-  also passed in a standalone Linux check of the two kit files, because the Linux kit test runner
-  crashes on an existing MainActor test before it reaches them), `ContactShortcutsUITests`
-  (iPhone/iPad: link → profile, `/message` → chat, call links and unknown ids do nothing, Privacy
-  text; screenshots `contact-link-profile`, `contact-link-chat`, `spotlight-contacts`) and
-  `SocialHubMacUITests/SpotlightSettingsUITests` (Mac setting; `mac-light-spotlight-contacts`; the
-  Mac link check was dropped because `XCUIApplication.open(_:)` starts a second app instance on macOS). Not testable in XCUITest and still unverified on a device:
-  Spotlight showing a contact with its thumbnail, Siri/Spotlight Message and Call through the App
-  Shortcuts, and iOS suggestions from the donated interactions. Parity: native-only system
-  integration with no web counterpart (the Privacy setting exists on Apple only, iPhone, iPad and
-  Mac); interaction donations are iPhone/iPad only.
+- Contacts in Spotlight and Siri: `SpotlightEntryTests`, `ContactShortcutsTests` and
+  `ContactReachTests` cover result metadata, app-scoped calls, the first available messenger,
+  and account-scoped index updates. On iPhone and iPad, `ContactShortcutsUITests` checks the
+  profile and chat deep links and captures `spotlight-contacts`. The Mac counterpart is
+  `SocialHubMacUITests/SpotlightSettingsUITests`. Core Spotlight, Siri and Shortcuts are
+  native-only system surfaces. The device verification matrix lives in
+  [the Spotlight spec](../docs/specs/spotlight-contacts.md#verification).
 
 - One call card per call (Marco, 13 Dec 2026): `CallCardsTests` (shared vectors with the web:
   grouping, Summarising…, preview, details, header), `CallTranscriptionUITests` (one card with the
@@ -4427,10 +4518,10 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   containing app's media preparation. A browser page can only finish its sends while it stays open.
 
 
-- Connected profiles center Message between Call and Met, show one relationship glyph, and place
-  profile view controls in the page beneath the section tabs on web and Apple. The tabs fit when
-  possible and fade while paging when wider than the screen. `ProfileUITests.testConnectedProfileCentersMessageAndKeepsControlsInThePage`
-  captures the matching `profile-connected-actions` state. Apple uses SF Symbols for the handset
+- Connected profiles center Message between Call and Met, show one relationship glyph, and keep
+  the profile view controls bottom left on web and Apple (never inline; owner, 20 Dec 2026).
+  The tabs fit when possible and fade while paging when wider than the screen.
+  `ProfileUITests.testConnectedProfileCentersMessage` captures the matching `profile-connected-actions` state. Apple uses SF Symbols for the handset
   and OS safe areas for shell navigation. The simulator screenshot comparison is pending.
 
 - AI summary settings show a device-specific provider list. Apple offers the pinned local downloads
@@ -5401,3 +5492,22 @@ Written but unrun: `ProfileTests.testInviteFillsTextWhereTheMessengerAllows`; th
 Differences from web: the row scrolls horizontally in edit mode only via drag of tiles (web scrolls natively);
 no Telegram prefill (its user links take no text); screenshots for the new states still have to be named in
 `frontend/scripts/apple-reference.mjs`.
+
+### Offline in-person QR (20 Dec 2026, owner request for Congress)
+
+The share screen (iPhone, iPad, Mac) and the Watch show the connection QR made on the device: instantly and
+offline ([offline QR](../docs/specs/offline-qr.md)). `LiveSession.runConnectionCodes` asks the core for the
+current code and the next seven (`qr_code_local`), rotates through them by the clock every 25 seconds, and
+syncs in the background at most every 10 minutes (key registration or rotation, profile publishing); the
+server's code is used only until the device has registered its QR key. `ConnectionQR` parses both v1 and v2
+codes. The Watch registers its own key during pairing (core `finish_device`), so it shows its code without the
+phone. Kit tests: `testTheQRIsMadeOnTheDeviceAtOnceWithoutTheNetwork`,
+`testWithoutAQRKeyTheServerCodeIsUsedUntilOneIsRegistered`, `testV2CodesParse`.
+Parity pass: the same as web (local code first, the same batch rotation and background sync rule, no username in
+v2 codes, same server errors). No differences; the views themselves did not change.
+
+- Placement rules (owner, 20 Dec 2026): the view controls dock bottom left through `ViewControlsDock`
+  (Posts, People, Events, Spaces and every profile tab, own or another person's). In the full-screen
+  post viewer the "…" (report, hide) sits top right, drawn like the close button; like, comment and
+  share stay in the side stack. `ViewControlsPlacementUITests` is written and unrun (screenshots
+  `posts-view-controls-bottom-left`, `viewer-options-top-right`).

@@ -261,8 +261,13 @@ struct EventComposer: View {
                 spacePicker
             }
         }
-        .sheet(isPresented: $addingSpace) {
-            SpaceComposer(space: nil, close: { addingSpace = false }, requirePoint: true) { created in choose(created) }
+        // The space form is a layer of its own, like the composers in ItemSheetLayer (no native sheet).
+        .overlay {
+            if addingSpace {
+                SpaceComposer(space: nil, close: { addingSpace = false }, requirePoint: true) { created in choose(created) }
+                    .background(theme.page.ignoresSafeArea())
+                    .transition(.opacity)
+            }
         }
     }
 
@@ -493,6 +498,11 @@ struct EventComposer: View {
         if let event, event.cover != nil {
             let attachment = model.itemAttachments(event.id).first
             media = [.kept(index: 0, attachment: attachment, video: event.cover == "video")]
+        }
+        // "Create event here" on a space page: that space is the event's place.
+        if !editing, let space = model.eventPresetSpace {
+            model.eventPresetSpace = nil
+            choose(space)
         }
         // A link shared into SocialHub: an external event with that link; the page is read on
         // this device next (`applyShared`), never by the server.

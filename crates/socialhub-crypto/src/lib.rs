@@ -5,6 +5,7 @@ pub mod contact_discovery;
 mod mls;
 pub mod notify;
 pub mod pq;
+pub mod qr;
 #[cfg(feature = "tls")]
 pub mod tls;
 use anyhow::{bail, ensure, Context, Result};

@@ -154,10 +154,6 @@ impl<T: Transport> Client<T> {
         Ok(self.account.clone())
     }
 
-    pub fn connection_code(&mut self) -> Result<Value> {
-        self.post_json("/connections/code", json!({}))
-    }
-
     pub fn scan_connection_code(&mut self, token: &str) -> Result<Value> {
         self.scan_connection_code_with_peer(token)
             .map(|(request, _)| request)
@@ -165,9 +161,8 @@ impl<T: Transport> Client<T> {
 
     pub fn scan_connection_code_with_peer(&mut self, token: &str) -> Result<(Value, Value)> {
         let response = self.post_json("/connections/code/inspect", json!({"token":token}))?;
-        let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         ensure!(
-            crate::pq::fingerprint_matches(&response["peer"], fingerprint)?,
+            crate::qr_codes::code_names(token, &response["peer"])?,
             "verification_failed"
         );
         let peer = self.pin(&response["peer"])?;
@@ -186,10 +181,9 @@ impl<T: Transport> Client<T> {
 
     pub fn preview_connection_code(&mut self, token: &str, key: Option<&str>) -> Result<Value> {
         let response = self.post_json("/connections/code/preview", json!({"token":token}))?;
-        let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         let peer = &response["peer"];
         ensure!(
-            crate::pq::fingerprint_matches(peer, fingerprint)?,
+            crate::qr_codes::code_names(token, peer)?,
             "verification_failed"
         );
         let profile = &response["profile"];
@@ -233,9 +227,8 @@ impl<T: Transport> Client<T> {
         token: &str,
         peer: &Value,
     ) -> Result<Value> {
-        let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         ensure!(
-            crate::pq::fingerprint_matches(peer, fingerprint)?,
+            crate::qr_codes::code_names(token, peer)?,
             "verification_failed"
         );
         let peer = self.pin(peer)?;

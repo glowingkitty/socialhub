@@ -5,6 +5,24 @@ import XCTest
 
 /// A scripted core: ops answer from mutable server state; every call writes a journal record.
 final class FakeBridge: CoreBridge, @unchecked Sendable {
+    /// Codes like the core's `qr_code_local` / `sh_qr_codes`: this and the next seven slots.
+    static func fakeCodes(now: Double) -> JSONValue {
+        let start = (now / 25_000).rounded(.down) * 25_000
+        let upcoming: [JSONValue] = (0..<8).map { i in
+            ["token": .string("v2.\(Int(start / 25_000) + i).\(String(repeating: String(i), count: 150))"),
+             "starts_at_ms": .number(start + Double(i) * 25_000), "ends_at_ms": .number(start + Double(i + 1) * 25_000)]
+        }
+        return ["token": upcoming[0]["token"], "refresh_in_ms": .number(start + 25_000 - now),
+                "profile_key": .string(String(repeating: "K", count: 43)), "upcoming": .array(upcoming)]
+    }
+
+    /// `sh_qr_codes`: no queue, so never behind `beforeCall`.
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        guard material["private_key"].text != nil else { throw CoreError("invalid_qr_key") }
+        lock.lock(); calls.append((op: "qr_codes", args: material, bytes: nil)); lock.unlock()
+        return Self.fakeCodes(now: nowMs)
+    }
+
     let lock = NSLock()
     let apiURL: String
     private(set) var calls: [(op: String, args: JSONValue, bytes: Data?)] = []
@@ -67,6 +85,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var messages: [String: [JSONValue]] = [:]
     var profileName: String?
     var usernameCheck: JSONValue = ["valid": true, "available": true, "suggestions": []]
+    /// This device has a registered QR key: `qr_code_local` answers (docs/specs/offline-qr.md).
+    var qrKey = false
     var feed: [JSONValue] = []
     var feedCursor: Int?
     var authorFeed: [JSONValue] = []
@@ -152,7 +172,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
         if op == "chat_send", let gate = sendGate { await gate() }
         await beforeCall?(op)
-        return try lock.withLock {
+        // The scripted answer is read on the main actor, where the tests set the server state up:
+        // reading it from a pool thread raced with those writes (a crash in the dictionary lookup).
+        return try await MainActor.run { try answer(op, args, bytes) }
+    }
+
+    private func answer(_ op: String, _ args: JSONValue, _ bytes: Data?) throws -> JSONValue {
+        try lock.withLock {
             calls.append((op, args, bytes))
             journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
             if op == "chat_reader_restore" {
@@ -319,9 +345,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             // Chat photos and videos (docs/specs/chat-media.md): one chunk per file.
             case "space_create":
                 return ["space": ["id": args["id"], "title": args["title"], "saved": args["save_to_account"]]]
-            case "media_begin": return ["handle": .string("h\(calls.count)"), "chunks": 1]
-            case "media_upload_part": return ["done": 1, "total": 1, "complete": true]
-            case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard": return [:]
+            // (media_begin, media_upload_part and the variants are answered further down, once:
+            // a second `case` for them here would shadow that and break the handle numbering.)
             case "chat_send_media": return ["id": "sent-media-1"]
             // Receiver transcripts (docs/specs/chat-files.md): kept per account by the core.
             case "chat_transcript_save":
@@ -395,6 +420,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return .object(preferences)
             case "reply_reminders": return ["delay_minutes": replyDelay]
             case "reply_reminders_set": replyDelay = args["delay_minutes"]; return ["delay_minutes": replyDelay]
+            case "qr_code_local":
+                guard qrKey else { throw CoreError("qr_key_missing") }
+                return Self.fakeCodes(now: Date().timeIntervalSince1970 * 1000)
+            case "qr_material":
+                guard qrKey else { throw CoreError("qr_key_missing") }
+                return ["key_id": "k1", "private_key": "secret", "fingerprint": "f", "offset_ms": 0,
+                        "expires_ms": .number(9e12), "profile_key": .string(String(repeating: "K", count: 43))]
             case "connection_code": return ["token": .string("v1.abc.1.\(String(repeating: "a", count: 64)).\(String(repeating: "B", count: 43))"), "refresh_in_ms": 25000, "profile_key": .string(String(repeating: "K", count: 43))] as JSONValue
             case "connection_scan":
                 return ["id": "req9", "state": "pending", "peer": ["id": "p9", "username": "noa", "card_name": .null]]
@@ -415,6 +447,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "password_login_code":
                 signedIn = true; anonymous = false; masterKey = "master-2"; loginStep = nil
                 return status
+            case "password_login_migrate":
+                // Older account: the core waits for the chosen factor's code (client-core login.rs).
+                return ["step": args["method"].string == "email" ? "email_code" : "authenticator"]
             case "password_login_resend", "second_factor_set", "authenticator_confirm": return [:]
             case "recover_email_code": return ["verification_id": "rv1"]
             case "backup_code_count": return ["count": 2]
@@ -454,6 +489,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 let done = min(mediaChunks, (args["first"].int ?? 0) + (args["count"].int ?? 1))
                 return ["handle": args["handle"], "done": .number(Double(done)), "total": .number(Double(mediaChunks)),
                         "complete": .bool(done >= mediaChunks)]
+            case "media_ai_check": return ["ai": false]
             case "moderation_status": return moderation
             case "moderation_notices_seen": return [:]
             case "post_quota": return quota
@@ -613,11 +649,11 @@ final class LiveSessionTests: XCTestCase {
         defaults = UserDefaults(suiteName: suite)!
     }
 
-    func makeSession(profile: String? = nil) -> LiveSession {
+    func makeSession(profile: String? = nil, sleep: @escaping LiveSleep = { _ in }) -> LiveSession {
         let store = LocalProfileStore(defaults: defaults)
         if let profile { store.accept(name: profile) }
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys)
-        return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: sleep)
     }
 
     func testContactInviteInspectionAndRedemptionAreSeparateCoreCalls() async throws {
@@ -773,6 +809,65 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(session.name, "Ari")
     }
 
+    func testTheQRIsMadeOnTheDeviceAtOnceWithoutTheNetwork() async throws {
+        // A real wait between codes: with codes made on the device, the rotation loop has
+        // nothing else to wait on, and a no-op sleep would spin on the main actor.
+        let session = makeSession(profile: "ari", sleep: { try await Task.sleep(for: $0) })
+        bridge.qrKey = true
+        // Airplane mode: every server call fails.
+        bridge.failing["connection_code"] = "offline"
+        let opened = Date()
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        let elapsed = Date().timeIntervalSince(opened)
+        let link = try XCTUnwrap(session.connectionQRText)
+        task.cancel()
+        XCTAssertLessThan(elapsed, 0.1, "time to QR \(elapsed)s")
+        let code = try XCTUnwrap(ConnectionQR.parse(link))
+        XCTAssertTrue(code.token.hasPrefix("v2."))
+        XCTAssertEqual(code.username, "", "a code made on the device names nobody")
+        XCTAssertEqual(code.key, String(repeating: "K", count: 43))
+        XCTAssertNil(session.connectionCodeError)
+        XCTAssertEqual(bridge.ops().first(where: { $0 == "qr_code_local" || $0 == "connection_code" }), "qr_code_local")
+    }
+
+    /// Marco's report (20 Dec 2026): on every open the QR took a second or more. The core runs
+    /// one call at a time and its calls wait on the network, so a code made through it waited
+    /// behind whatever sync was running. The QR now comes from the material in memory.
+    func testTheQRDrawsAtOnceWhileTheCoreIsBusyOnASlowNetworkCall() async throws {
+        let session = makeSession(profile: "ari", sleep: { try await Task.sleep(for: $0) })
+        bridge.qrKey = true
+        await session.prepareQRMaterial()
+        // From now on every core call waits two seconds, like the serial queue behind a slow sync.
+        bridge.beforeCall = { _ in try? await Task.sleep(for: .seconds(2)) }
+        let opened = Date()
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        let elapsed = Date().timeIntervalSince(opened)
+        task.cancel()
+        print("time to QR with a busy core: \(Int(elapsed * 1000)) ms")
+        XCTAssertLessThan(elapsed, 0.1, "time to QR \(elapsed)s")
+        XCTAssertTrue(try XCTUnwrap(ConnectionQR.parse(try XCTUnwrap(session.connectionQRText))).token.hasPrefix("v2."))
+        XCTAssertTrue(bridge.ops().contains("qr_codes"))
+    }
+
+    func testWithoutAQRKeyTheServerCodeIsUsedUntilOneIsRegistered() async throws {
+        let session = makeSession(profile: "ari")
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        task.cancel()
+        XCTAssertTrue(bridge.ops().contains("connection_code"))
+        XCTAssertTrue(try XCTUnwrap(ConnectionQR.parse(try XCTUnwrap(session.connectionQRText))).token.hasPrefix("v1."))
+    }
+
+    func testV2CodesParse() {
+        let token = "v2.70000000.\(String(repeating: "a", count: 150))"
+        let link = ConnectionQR.url(token: token, username: "", key: String(repeating: "K", count: 43))
+        XCTAssertEqual(ConnectionQR.parse(link)?.token, token)
+        XCTAssertNil(ConnectionQR.parse("v2.7.short"))
+        XCTAssertNil(ConnectionQR.parse("v2.x.\(String(repeating: "a", count: 150))"))
+    }
+
     func testAGuestQRCarriesNoUsername() async throws {
         let session = try await onlineGuest()
         let task = Task { await session.runConnectionCodes() }
@@ -819,6 +914,8 @@ final class LiveSessionTests: XCTestCase {
 
     func testSignOutClearsJournalAndMaster() async throws {
         let session = try await onlineGuest()
+        // Signing in starts background reads; they must be done before the wipe is checked.
+        await session.finishBackgroundWork()
         XCTAssertNotNil(try journal.load())
         XCTAssertNotNil(keys.load())
         try await session.signOut()
@@ -1027,6 +1124,8 @@ final class LiveSessionTests: XCTestCase {
 
     func testOwnPrivateNameIsSetAndClearedThroughTheCore() async throws {
         let session = makeSession(profile: "ari")
+        try await session.connectDevice(.share)
+        await session.finishBackgroundWork()   // creating the identity syncs the profile name in the background first
         bridge.ownShared = ["phone": "+49 30 5550123"]
         let initial = try await session.privateName()
         XCTAssertEqual(initial, "")
@@ -1107,12 +1206,16 @@ final class LiveSessionTests: XCTestCase {
         try await session.logIn(email: "ari@example.org", password: "example-phrase", code: "123456")
         bridge.chatList = [["id": "c1", "sequence": 140]]
         bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2"]]]
-        try await session.refreshChats()
         bridge.localMessages["c1"] = (1...140).map { seq in
             ["id": .string("m\(seq)"), "sequence": .number(Double(seq)), "sender_id": "p2", "text": "row",
              "created_at": "2026-11-27T10:00:00Z"]
         }
         bridge.receipts["c1"] = ["device_read_through": 20]
+        try await session.refreshChats()
+        await session.finishBackgroundWork()   // sign-in reads must not land in the counted calls below
+        // The chat is opened for the first time in this run, from the device only.
+        session.loadedChats = []
+        session.locallyReadChats = []
         session.networkAvailable = { false }
         session.openChatId = "c1"
         let before = bridge.lock.withLock { bridge.calls.count }
@@ -1123,8 +1226,8 @@ final class LiveSessionTests: XCTestCase {
         await session.poll()
         await session.poll()
         let calls = bridge.lock.withLock { Array(bridge.calls.dropFirst(before)) }
-        XCTAssertFalse(calls.contains { $0.op == "group_maintain" || $0.op == "chat_messages" && $0.args["local"] != true })
-        XCTAssertFalse(calls.contains { $0.op == "requests" || $0.op == "chat_mark_read" })
+        XCTAssertFalse(calls.contains { $0.op == "group_maintain" || $0.op == "chat_messages" && $0.args["local"] != true }, "\(calls.map(\.op))")
+        XCTAssertFalse(calls.contains { $0.op == "requests" || $0.op == "chat_mark_read" }, "\(calls.map(\.op))")
     }
 
     func testLongChatPagesKeepTheAnchorAndDoNotRequestAnArchive() async throws {
@@ -1537,7 +1640,7 @@ extension LiveSessionTests {
         let message = try XCTUnwrap(state.conversations.first?.messages.first)
         XCTAssertEqual(message.media?.count, 2)
         XCTAssertEqual(message.media?[1].duration, 12.5)
-        XCTAssertEqual(ChatList.preview(state.conversations[0]), "A photo and a video")
+        XCTAssertEqual(ChatList.preview(state.conversations[0]), "📷 🎥 A photo and a video", "icons per kind, like the web list")
     }
 }
 

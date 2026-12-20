@@ -37,7 +37,8 @@ public enum LiveContactMap {
         var met: JSONValue = .null
         if let m = draft.meetingPlace {
             met = clean(["name": .string(m.name), "date": text(m.date), "address": text(m.address), "city": text(m.city), "country": text(m.country),
-                         "source": .string(m.source)].merging(point(m.latitude, m.longitude)) { $1 })
+                         "source": .string(m.source), "space_id": text(m.spaceId), "event_id": text(m.eventId)]
+                .merging(point(m.latitude, m.longitude)) { $1 })
         }
         let home: JSONValue = draft.homeAddress.map(place) ?? .null
         let accounts: [JSONValue] = draft.accounts.map { a in
@@ -85,7 +86,8 @@ public enum LiveContactMap {
         guard let name = m["name"].text else { return nil }
         return MeetingPlace(name: name, address: m["address"].string, city: m["city"].string,
                             country: m["country"].string, latitude: m["latitude"].double,
-                            longitude: m["longitude"].double, source: m["source"].text ?? "typed", date: m["date"].string)
+                            longitude: m["longitude"].double, source: m["source"].text ?? "typed", date: m["date"].string,
+                            spaceId: m["space_id"].text, eventId: m["event_id"].text)
     }
 
     /// Core contact view → the app's saved contact (web `toSavedContact`).

@@ -107,17 +107,11 @@ public enum ChatMentions {
         return others.contains(where: { ($0.map(SearchText.fold) ?? "").contains(needle) }) ? 3 : nil
     }
 
-    private static func isoFormatter(fractional: Bool = false) -> ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        if fractional { formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds] }
-        return formatter
-    }
-
     public static func date(_ value: String?) -> Date? {
         guard let value else { return nil }
-        if let date = isoFormatter().date(from: value) ?? isoFormatter(fractional: true).date(from: value) { return date }
+        if let date = SharedFormatters.parseISO(value) { return date }
         if value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
-            return isoFormatter().date(from: value + "T00:00:00Z")
+            return SharedFormatters.parseISO(value + "T00:00:00Z")
         }
         return nil
     }
@@ -125,14 +119,11 @@ public enum ChatMentions {
     /// "Fri 11 Dec, 18:00", or "Fri 11 Dec" for a date (web `mentionDate`, en-GB).
     public static func dateLabel(_ startsAt: String?, fallback: String = "", timeZone: TimeZone = .current) -> String {
         guard let startsAt, let at = date(startsAt) else { return fallback }
-        let formatter = DateFormatter()
-        formatter.locale = L10n.locale.language.languageCode?.identifier == "en" ? Locale(identifier: "en_GB") : L10n.locale
-        formatter.setLocalizedDateFormatFromTemplate("EEE d MMM") // i18n-ignore: ICU date skeleton
-        formatter.timeZone = startsAt.count == 10 ? TimeZone(identifier: "UTC") : timeZone
-        let day = formatter.string(from: at)
+        let locale = L10n.locale.language.languageCode?.identifier == "en" ? Locale(identifier: "en_GB") : L10n.locale
+        let zone = startsAt.count == 10 ? TimeZone(identifier: "UTC") ?? timeZone : timeZone
+        let day = SharedFormatters.string(at, .template("EEE d MMM"), locale: locale, timeZone: zone) // i18n-ignore: ICU date skeleton
         if startsAt.count == 10 { return day }
-        formatter.setLocalizedDateFormatFromTemplate("HHmm")
-        return "\(day), \(formatter.string(from: at))"
+        return "\(day), \(SharedFormatters.string(at, .template("HHmm"), locale: locale, timeZone: zone))"
     }
 
     /// What a mention card shows under the name: the date and venue (events) or the area (spaces).
@@ -152,11 +143,10 @@ public enum ChatMentions {
     static func labelStart(_ event: EventItem, now: Date) -> String? {
         let year = Calendar(identifier: .gregorian).component(.year, from: now)
         let time = event.time.range(of: #"^\d{1,2}:\d{2}"#, options: .regularExpression).map { String(event.time[$0]) } ?? "00:00"
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "EEE, MMM d yyyy HH:mm" // i18n-ignore: parses the original fixture format
-        guard let at = parser.date(from: "\(event.date) \(year) \(time)") else { return nil }
-        return isoFormatter().string(from: at)
+        // i18n-ignore: parses the original fixture format
+        guard let at = SharedFormatters.date("\(event.date) \(year) \(time)", .format("EEE, MMM d yyyy HH:mm"),
+                                             locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        return SharedFormatters.isoSeconds(at)
     }
 
     /// The snapshot sent for a space.

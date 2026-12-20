@@ -73,6 +73,9 @@ export interface CorePlace {
   country?: string;
   date?: string;
   source?: string;
+  /** A met place that is a SocialHub space or event (met only). */
+  space_id?: string;
+  event_id?: string;
   latitude?: number;
   longitude?: number;
 }
@@ -778,6 +781,25 @@ export interface Backend {
   connectionCodes?: {
     /** `username`: the account username for the QR text; none for a guest (no username). */
     create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null; username?: string }>;
+    /**
+     * The code made on this device, with no network (docs/specs/offline-qr.md): instant and
+     * offline. `null` until the device registered its QR key (the first `create` online).
+     */
+    /**
+     * Codes made at once from the QR material in memory (a separate worker), never waiting behind
+     * the core's network calls; `null` until the material arrived.
+     */
+    instant?(): Promise<{
+      token: string; refresh_in_ms: number; profile_key?: string | null;
+      upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[];
+    } | null>;
+    /** Reload the QR material in the background (a new profile key, a registered key). */
+    refreshMaterial?(): void;
+    local(): Promise<{
+      token: string; refresh_in_ms: number; profile_key?: string | null;
+      /** This and the next codes with the local times they are shown (ms since 1970). */
+      upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[];
+    } | null>;
     preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft; hasSharedProfile: boolean }>;
     saveScannedContact(draft: ContactDraft, hasSharedProfile: boolean): Promise<SavedContact>;
     redeem(ticket: string, token: string, peer: CorePerson): Promise<void>;
@@ -829,6 +851,11 @@ export interface Backend {
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   /** Removal requests (DSA Art. 16): anyone, no account needed. */
   removalRequest: (request: RemovalRequest) => Promise<RemovalReceipt>;
+  /** Short share links (`/s/<code>`, lib/short-link.ts): `create` needs an account; `resolve` is public. */
+  shortLinks?: {
+    create(kind: import("../short-link").ShortLinkKind, id: string): Promise<string>;
+    resolve(code: string): Promise<import("../short-link").ShortLinkTarget | null>;
+  };
   /** Events (docs/specs/events-projects.md): the list lives in `demo.events`. */
   events?: EventsBackend;
   checkins?: CheckinsBackend;

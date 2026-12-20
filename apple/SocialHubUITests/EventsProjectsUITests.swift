@@ -116,6 +116,62 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["space-website"].exists)
     }
 
+    /// The space name on a card truncates and never runs under the star or Join/Leave buttons
+    /// (the bottom row gives the buttons their own size and the label the rest).
+    func testCardLabelNeverOverlapsTheActionButtons() {
+        let app = launch(section: "events")
+        let stars = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event-card-interested-'"))
+        waitFor(stars.firstMatch)
+        var checked = 0
+        for index in 0..<min(stars.count, 6) {
+            let star = stars.element(boundBy: index)
+            guard star.exists, star.isHittable else { continue }
+            let id = star.identifier.replacingOccurrences(of: "event-card-interested-", with: "")
+            let label = any(app, "card-label-\(id)")
+            let join = app.buttons["event-card-join-\(id)"]
+            guard label.exists, join.exists else { continue }
+            for button in [star, join] {
+                XCTAssertFalse(label.frame.intersects(button.frame),
+                               "space name \(label.frame) overlaps \(button.identifier) \(button.frame)")
+            }
+            XCTAssertLessThanOrEqual(star.frame.maxX + 4, join.frame.minX + 0.5, "star and join keep a gap")
+            checked += 1
+        }
+        XCTAssertGreaterThan(checked, 0, "at least one card with actions was checked")
+    }
+
+    /// The first time someone stars an event the app asks how to use the calendar (before any
+    /// system prompt); the choice is remembered and shown in Settings → Notifications → Calendar.
+    /// The system access itself is not exercised in UI tests (EventKit is skipped under -SHUITest).
+    private func chooseCalendar(_ choice: String, expecting index: Int) {
+        let app = launch(section: "events", extra: ["-SHUICalendarChoice"])
+        let stars = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event-card-interested-'"))
+        waitFor(stars.firstMatch)
+        stars.firstMatch.tap()
+        waitFor(any(app, "calendar-choice-sheet"))
+        for id in ["calendar-choice-add", "calendar-choice-keep", "calendar-choice-off"] { waitFor(app.buttons[id]) }
+        app.buttons[choice].tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: any(app, "calendar-choice-sheet"))
+        waitForExpectations(timeout: 8)
+        // Remembered: starring another event does not ask again.
+        let others = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event-card-interested-'"))
+        if others.count > 1, others.element(boundBy: 1).isHittable {
+            others.element(boundBy: 1).tap()
+            XCTAssertFalse(any(app, "calendar-choice-sheet").waitForExistence(timeout: 1.5))
+        }
+        revealControlsIfNeeded(app)
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "notifications")
+        let row = app.buttons["calendar-sync-mode-\(index)"]
+        reveal(app, row, in: any(app, "demo-menu"))
+        XCTAssertTrue(row.isSelected, "the chosen calendar mode is selected in Settings")
+        snapshot(app, "\(device)-light-settings-calendar-mode-\(index)")
+    }
+
+    func testCalendarChoiceOnlyAdd() { chooseCalendar("calendar-choice-add", expecting: 1) }
+    func testCalendarChoiceAddAndKeepUpToDate() { chooseCalendar("calendar-choice-keep", expecting: 2) }
+    func testCalendarChoiceNotNow() { chooseCalendar("calendar-choice-off", expecting: 0) }
+
     func testExternalEventRsvpCalendarAndDelete() {
         let app = launch(section: "events")
         openComposer(app)

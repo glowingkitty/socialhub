@@ -13,7 +13,7 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | --- | --- | --- | --- | --- |
 | Chat messages (kind `application`) | 30/min, 300/h, 1,000/day | 60/min, 1,500/h, 5,000/day | 120/min, 1,200/h, 5,000/day | `message_rate_limited` |
 | New connection requests (QR scan and `POST /connections/request`) | 20/day | 100/day | 60/day | `connection_rate_limited` |
-| New QR code slots (`POST /connections/code`) | 10/min, 200/h | 20/min, 400/h | — | `qr_rate_limited` |
+| QR connections, counted at redemption for the person showing the code and for the scanner ([offline QR](offline-qr.md)) | 10/min, 200/h | 20/min, 400/h | — | `qr_rate_limited` |
 | Guest device registration (registration-challenge and register, each) | — | — | 20/h | `registration_rate_limited` |
 | Accounts created (`POST /auth/signup`, `POST /auth/device/upgrade`; after the email code checks out; not with the test-account secret) | — | — | 3/min, 10/h, 30/day (`signups_per_ip`, everyone) | `signup_rate_limited` |
 | Connection code inspects (`POST /connections/code/inspect`) | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | `rate_limited` |
@@ -59,8 +59,8 @@ resets.
 
 - **Guests comfortably above everyday use.** A fast conversation is a few messages a minute;
   30/min and 1,000/day leave room for a busy evening of chatting. Meeting 20 new people in a day
-  covers an event. The share panel refreshes its QR code once per 25-second slot (2.4 a minute,
-  144 an hour), well under 10/min and 200/h.
+  covers an event. QR codes are made on the device (offline, docs/specs/offline-qr.md) and cost
+  nothing; the QR limit counts connections made through them, far above what one person meets.
 - **Accounts noticeably higher.** Accounts are tied to a verified email and are the way to more
   capacity; their numbers are two to five times the guest ones.
 - **Per IP, only for guests.** Creating guests is cheap (a proof of work), so per-device limits
@@ -88,8 +88,10 @@ can override them on a server (for example a development server seeded with
 `socialhub-tui seed` and more than 100 members, which needs a larger account connection-request
 allowance).
 
-QR codes count only when a new 25-second slot is created: repeated calls inside a slot return
-the same code without a new row, so a re-rendering share panel costs nothing extra.
+QR connections count when a scan creates a new request or a preview is redeemed, for both the
+showing and the scanning identity; repeating a scan of the same code is not counted. Showing a code
+never reaches the server. Registering a QR key is limited separately (5/min, 20/h, 50/day per
+identity).
 
 Clients that exceed a limit or the guest size cap lose that one message: the shared core drops
 the refused message from its outbox (advancing the MLS ratchet so the refused ciphertext's key is

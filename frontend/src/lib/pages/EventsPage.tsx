@@ -65,7 +65,7 @@ interface Props {
   onClose?: () => void;
   backLabel?: string;
   /** A profile's Events tab; `empty` is its text when there's nothing at all (no search). */
-  profile?: { personId: string; items: EventItem[]; empty?: string; inlineControls?: boolean };
+  profile?: { personId: string; items: EventItem[]; empty?: string };
 }
 
 export default function EventsPage({
@@ -409,7 +409,6 @@ export default function EventsPage({
                     )}
                     {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
                   </div>
-                  {!fillerSelected && <CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   {!selected.listingSource ? <AudienceBadge event={selected} /> : null}
                   {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}
@@ -545,6 +544,7 @@ export default function EventsPage({
                   {!fillerSelected && (selected.rsvp || selected.body || !sample) ? (
                     <EventActions event={selected} disabled={sample} onDeleted={() => select("")} />
                   ) : null}
+                  {!fillerSelected && <div className="catalog-removal-footer"><CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} /></div>}
                 </div>
               </div>
             </article>
@@ -552,8 +552,8 @@ export default function EventsPage({
         ) : (
           <>
             {profileView && allItems.length > 0 ? (
-              <div className={`profile-view-controls${profile?.inlineControls ? " inline-profile-controls" : ""}`} role="group" aria-label={t("events.profileViews")}>
-                <ViewControls inline={profile?.inlineControls} filterId={filterId} search={query} mapOn={mapExpanded}
+              <div className="profile-view-controls" role="group" aria-label={t("events.profileViews")}>
+                <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
                   onMap={() => expandMap(!mapExpanded)} />
               </div>
             ) : null}

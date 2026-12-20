@@ -42,15 +42,15 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   expect(calls.overpass).toBe(0);
   const before = await geoCalls(page);
   await form.getByRole('button', { name: /Add where you met/ }).click();
+  // The space right here (SocialHub's own) comes first and is preselected; the map's places come
+  // below. The space is also on the map (the hackerspace): it is listed once, as the space.
+  const social = form.getByTestId('place-picker-socialhub');
+  await expect(social.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(social.getByRole('button').first()).toHaveAccessibleName(/^xHain Hack & Makespace\s*Space\b/);
   const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-  // Two map places plus the space right here, which comes first and is preselected. The space
-  // is also on the map (the hackerspace): it is listed once, as the space.
-  await expect(nearby.getByRole('radio')).toHaveCount(3);
-  await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
-  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/^xHain Hack & Makespace\s*Space\b/);
-  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
-  await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
-  await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
+  await expect(nearby.getByRole('radio')).toHaveCount(2);
+  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(0);
+  await social.getByRole('button', { name: /xHain Hack & Makespace/ }).click();
   expect(await geoCalls(page)).toBe(before + 1);
   await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
   await form.getByRole('textbox', { name: 'Home address' }).fill('Lisb');
@@ -71,6 +71,8 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   await expect(pane.getByRole('link', { name: /Call \+49 151 2345678/ })).toHaveAttribute('href', 'tel:+491512345678');
   await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
   await expect(pane.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
+  // Linked to the space it is on SocialHub.
+  await expect(pane.getByTestId('met-target')).toHaveText('Open space page');
   // A row with one small map that opens the place too (2805acc5; Apple 1d7117ec).
   await expect(pane.locator('.met-here .map-preview.small')).toHaveCount(1);
   await expect(pane.getByRole('link', { name: 'Open map of xHain Hack & Makespace' })).toBeVisible();
@@ -79,7 +81,7 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   const data = await stored(page);
   expect(data.contacts[0]).toMatchObject({
     name: 'Robin Lee', phone: '+49 151 2345678', homeCities: ['Lisbon, Portugal'],
-    meetingPlace: { name: 'xHain Hack & Makespace', source: 'nearby', city: 'Berlin', country: 'Germany', date: '2024-06' },
+    meetingPlace: { name: 'xHain Hack & Makespace', source: 'nearby', city: 'Berlin', country: 'Germany', date: '2024-06', spaceId: expect.any(String) },
   });
   expect(data.contacts[0].photoId).toBeTruthy();
 
@@ -119,10 +121,11 @@ test('nearby places fall back to Photon when Overpass is unavailable', async ({ 
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByRole('button', { name: /Add where you met/ }).click();
   const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-  // An event or space right here (at xHain) comes first and is preselected.
-  await expect(nearby.getByRole('radio')).toHaveCount(3);
-  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/Crafting Night|xHain/);
-  await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+  // An event or space right here (at xHain) comes first and is preselected; the map's places follow.
+  const social = form.getByTestId('place-picker-socialhub');
+  await expect(social.getByRole('button').first()).toHaveAccessibleName(/Crafting Night|xHain/);
+  await expect(social.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(nearby.getByRole('radio')).toHaveCount(2);
   await expect(nearby.getByRole('radio', { name: /Diva/ })).toHaveCount(1);
   await expect(nearby.getByRole('radio', { name: /Warschauer Straße/ })).toHaveCount(0);
 });

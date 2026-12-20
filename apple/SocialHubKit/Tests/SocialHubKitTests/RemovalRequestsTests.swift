@@ -6,9 +6,12 @@ import XCTest
 
 final class RemovalRequestsTests: XCTestCase {
     func testReasonsAndWordingMatchTheWeb() {
-        XCTAssertEqual(RemovalReason.allCases.map(\.rawValue),
+        // The general form's reasons; place listings add their own (RemovalReason.listingReasons).
+        XCTAssertEqual(RemovalReason.generalReasons.map(\.rawValue),
                        ["intimate_image", "sextortion", "fake_image", "impersonation", "child_safety", "illegal_content"])
-        XCTAssertEqual(RemovalReason.allCases.map(\.label), [
+        XCTAssertEqual(RemovalReason.listingReasons.map(\.rawValue),
+                       ["place_owner", "wrong_information", "privacy", "image_copyright", "other"])
+        XCTAssertEqual(RemovalReason.generalReasons.map(\.label), [
             "Intimate image shared without consent", "Threatening to share intimate images (sextortion)", "Fake or AI image of me",
             "Impersonation", "Child safety", "Other illegal content",
         ])
@@ -54,9 +57,13 @@ final class RemovalRequestsTests: XCTestCase {
         var store = DemoModerationStore()
         let first = store.report(id: "drawing", text: "Make something", revision: nil, category: .intimateImage, reportId: "r1")
         XCTAssertEqual(first.result, .review)
-        // The same version reported as harassment gets the stored "allowed" answer; as a priority reason, a person.
-        XCTAssertEqual(store.report(id: "drawing", text: "Make something", revision: nil, category: .harassment).result, .allowed)
+        // The same version reported again opens the stored receipt of its first report (priority: a person decides),
+        // whatever the reason this time.
+        XCTAssertEqual(store.report(id: "drawing", text: "Make something", revision: nil, category: .harassment).result, .review)
         XCTAssertEqual(store.report(id: "drawing", text: "Make something", revision: nil, category: .childSafety).result, .review)
+        // A version first reported for a plain reason keeps the check's answer, and a priority reason is a person's call.
+        XCTAssertEqual(store.report(id: "poem", text: "Make something", revision: nil, category: .harassment).result, .allowed)
+        XCTAssertEqual(store.report(id: "poem", text: "Make something", revision: 2, category: .childSafety).result, .review)
     }
 
     func testOnlyImagesFromPeopleWhoAreNotCloseFriendsAreAnalysedAndOnlyWhenTheSystemSettingIsOn() {

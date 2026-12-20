@@ -205,7 +205,7 @@ final class WidgetsTests: XCTestCase {
     // MARK: Links
 
     func testLinksRoundTrip() {
-        let links: [WidgetLink] = [.chat("8f1c-ab"), .compose("acct:lena/x"), .post("p 1"), .event("e1"), .section(.events)]
+        let links: [WidgetLink] = [.chat("8f1c-ab"), .compose("acct:lena/x"), .post("p 1"), .event("e1"), .section(.events), .section(.people)]
         for link in links {
             XCTAssertEqual(WidgetLink(url: link.url), link, link.url.absoluteString)
         }
@@ -213,7 +213,16 @@ final class WidgetsTests: XCTestCase {
         XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/call/lena")!), "no link starts a call")
         XCTAssertNil(WidgetLink(url: URL(string: "socialhub://contact/lena")!))
         XCTAssertNil(WidgetLink(url: URL(string: "https://widget/chat/c1")!))
-        XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/open/people")!))
+        // People opens from the check-in Live Activity; unknown sections still open nothing.
+        XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/open/billing")!))
+    }
+
+    /// Tapping an event's Live Activity opens the event, also for a session id with a slash.
+    func testEventLinkOfTheLiveActivityRoundTrips() {
+        XCTAssertEqual(WidgetLink.event("ev-1").url.absoluteString, "socialhub://widget/event/ev-1")
+        for id in ["ev-1", "conf/talk 1", "über"] {
+            XCTAssertEqual(WidgetLink(url: WidgetLink.event(id).url), .event(id), id)
+        }
     }
 
     #if canImport(CryptoKit)

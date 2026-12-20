@@ -1336,11 +1336,24 @@ fn show_connection_code(c: &mut Client<NativeTransport>, once: bool) -> Result<(
     let once = once || !io::stdout().is_terminal();
     let api_url = c.api_url.clone();
     let web = web_url(c, api_url.trim_end_matches("/api"));
+    let mut first = true;
     loop {
-        let code = c.connection_code_with_profile()?;
+        // The first code goes online (key registration, profile publish); every later one is
+        // made locally, so the QR keeps rotating without the network (docs/specs/offline-qr.md).
+        let local = c.qr_code_local(1);
+        let code = match local {
+            Ok(code) if !first && code["profile_key"].is_string() => code,
+            local => match c.connection_code_with_profile() {
+                Ok(code) => code,
+                Err(error) => local.map_err(|_| error)?,
+            },
+        };
+        first = false;
         let token = text(&code["token"])?;
-        let key = text(&code["profile_key"])?;
-        let link = format!("{}/connect#c={token}&k={key}", web.trim_end_matches('/'));
+        let link = match code["profile_key"].as_str() {
+            Some(key) => format!("{}/connect#c={token}&k={key}", web.trim_end_matches('/')),
+            None => format!("{}/connect#c={token}", web.trim_end_matches('/')),
+        };
         if !once {
             print!("\x1b[2J\x1b[H");
             if c.is_anonymous() {

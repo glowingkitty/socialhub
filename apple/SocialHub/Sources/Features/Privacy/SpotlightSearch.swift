@@ -1,19 +1,18 @@
-// Private, on-device system search (Core Spotlight) on iPhone, iPad and Mac: your contacts (name,
-// nickname, a small thumbnail; tapping one opens their profile, and Siri/Spotlight offer Message
-// and Call through ContactIntents.swift), other profiles, and public events, spaces and posts. The index is
-// protected on iOS, cleared on sign-out, while app lock is on and when the Privacy setting
-// "Show SocialHub in Spotlight" is off. Nothing is sent anywhere for it.
-//
-// Web counterpart: none (system search is native-only; the setting lives in Privacy on Apple only).
+// Protected, on-device Core Spotlight search. Contact results open the relevant conversation.
+// Web counterpart: none (system search is native-only).
 import AppIntents
 import CoreSpotlight
 import ImageIO
+import OSLog
 import SocialHubKit
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(iOS)
+import Intents
+#endif
 
 @MainActor
-final class SpotlightSearch {
+final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
     static let shared = SpotlightSearch()
     static let preferenceKey = "socialhub-spotlight-search"
     #if os(iOS)
@@ -21,63 +20,150 @@ final class SpotlightSearch {
     #else
     private let index = CSSearchableIndex(name: "SocialHub")
     #endif
+    private static let log = Logger(subsystem: "dev.socialhub.app", category: "spotlight")
     private var indexed: Snapshot?
-    private var desired = Snapshot(account: nil)
-    private var writing = false
-    /// The indexed contacts: what Siri, Shortcuts and Spotlight's actions can offer (ContactIntents.swift).
-    private(set) var contacts: [SpotlightEntry] = []
+    private var desired: Snapshot?
+    private var writer: Task<Bool, Never>?
+    private var retry: Task<Void, Never>?
+    private var pendingReindex = false
+    private var shortcutSnapshot: Snapshot?
+    private var reindexAcknowledgements: [Acknowledgement] = []
+    private let donationsAccount = SealedFile(purpose: "spotlight-donations", name: "spotlight-donations.sealed")
 
-    struct Snapshot: Equatable {
-        let account: String?
-        var entries: [String: SpotlightEntry] = [:]
+    typealias Snapshot = SpotlightSnapshot
+
+    private override init() {
+        super.init()
+        index.indexDelegate = self
     }
 
-    func update(_ snapshot: Snapshot) {
-        let previousAccount = desired.account
+    @discardableResult
+    func update(_ snapshot: Snapshot, reindex: Bool = false) -> Task<Bool, Never>? {
+        guard CSSearchableIndex.isIndexingAvailable(), !AppLockController.testing else { return nil }
         desired = snapshot
-        publishContacts(snapshot, previousAccount: previousAccount)
-        guard CSSearchableIndex.isIndexingAvailable(), !writing, indexed != snapshot else { return }
-        guard !ProcessInfo.processInfo.arguments.contains("-SHUITest") else { return }
-        writing = true
-        Task {
-            defer { writing = false }
-            while indexed != desired {
-                let next = desired
-                do {
-                    if indexed == nil || indexed?.account != next.account {
-                        try await index.deleteAllSearchableItems()
-                        indexed = Snapshot(account: next.account)
-                    }
-                    let previous = indexed?.entries ?? [:]
-                    let removed = previous.keys.filter { next.entries[$0] == nil }
-                    if !removed.isEmpty { try await index.deleteSearchableItems(withIdentifiers: removed) }
-                    let changes = next.entries.values.filter { previous[$0.identifier] != $0 }
-                    if !changes.isEmpty { try await index.indexSearchableItems(changes.map(item)) }
-                    indexed = next
-                } catch {
-                    indexed = nil
-                    if next == desired { return }
+        pendingReindex = pendingReindex || reindex
+        if let writer { return writer }
+        retry?.cancel()
+        retry = nil
+        guard indexed != snapshot || pendingReindex else { return nil }
+        let work = Task {
+            defer { writer = nil }
+            return await reconcile()
+        }
+        writer = work
+        return work
+    }
+
+    private func reconcile() async -> Bool {
+        while let next = desired, indexed != next || pendingReindex {
+            let force = pendingReindex
+            pendingReindex = false
+            var operation = "reset"
+            discardSuggestionsIfAccountChanged(next.account)
+            do {
+                if next.requiresReset(after: indexed) {
+                    try await index.deleteAllSearchableItems()
+                    indexed = Snapshot(account: next.account)
                 }
+                guard desired?.account == next.account else { continue }
+                if let account = next.account, let applied = indexed {
+                    operation = "delete"
+                    let removed = next.removedIdentifiers(after: applied)
+                    if !removed.isEmpty { try await index.deleteSearchableItems(withIdentifiers: removed) }
+                    operation = "index"
+                    let changes = next.changedEntries(after: applied, reindex: force)
+                    // A change of account or privacy settings stops submitting work for the old account.
+                    for start in stride(from: 0, to: changes.count, by: 100) {
+                        guard desired?.account == next.account else { break }
+                        let batch = changes[start..<min(start + 100, changes.count)]
+                        try await index.indexSearchableItems(batch.map { item($0, account: account) })
+                    }
+                }
+                indexed = next
+                if next == desired {
+                    let contacts = next.entries.filter { $0.value.kind.isContact }
+                    let publication = Snapshot(account: next.account, entries: contacts, availablePhotos: next.availablePhotos)
+                    if shortcutSnapshot != publication {
+                        shortcutSnapshot = publication
+                        SocialHubShortcuts.updateAppShortcutParameters()
+                    }
+                }
+            } catch {
+                // Error descriptions and userInfo can contain indexed records.
+                let code = (error as NSError).code
+                Self.log.error("Index \(operation, privacy: .public) failed (code \(code, privacy: .public))") // i18n-ignore: diagnostic
+                // A failed batch may have partly applied. Rebuild before claiming a complete snapshot.
+                indexed = nil
+                pendingReindex = true
+                if desired?.account != next.account { continue }
+                scheduleRetry()
+                return false
             }
+        }
+        let acknowledgements = reindexAcknowledgements
+        reindexAcknowledgements.removeAll()
+        for acknowledgement in acknowledgements { acknowledgement.call() }
+        return true
+    }
+
+    private func discardSuggestionsIfAccountChanged(_ account: String?) {
+        let marker = account.map { Data($0.utf8) }
+        // Remove suggestions once on migration, and whenever the active account changes.
+        guard (indexed == nil && marker == nil) || donationsAccount.load() != marker else { return }
+        ContactDonations.removeAll()
+        if let marker {
+            do {
+                try donationsAccount.save(marker)
+            } catch {
+                Self.log.error("Could not save the Spotlight account marker") // i18n-ignore: diagnostic
+            }
+        } else {
+            donationsAccount.clear()
+        }
+        SocialHubShortcuts.updateAppShortcutParameters()
+    }
+
+    private func scheduleRetry() {
+        guard retry == nil, ProtectedData.available else { return }
+        retry = Task {
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled, ProtectedData.available, let desired else { return }
+            update(desired)
         }
     }
 
-    /// Contacts for the App Intents query and App Shortcuts; signing out, app lock or turning the
-    /// setting off also removes the call and message suggestions donated to the system.
-    private func publishContacts(_ snapshot: Snapshot, previousAccount: String?) {
-        if let previousAccount, snapshot.account != previousAccount { ContactDonations.removeAll() }
-        let next = snapshot.entries.values.filter { $0.kind.isContact }.sorted { $0.identifier < $1.identifier }
-        guard next != contacts else { return }
-        contacts = next
-        guard !ProcessInfo.processInfo.arguments.contains("-SHUITest") else { return }
-        SocialHubShortcuts.updateAppShortcutParameters()
+    private struct Acknowledgement: @unchecked Sendable {
+        let call: () -> Void
+    }
+
+    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex,
+                                     reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
+        reindex(Acknowledgement(call: acknowledgementHandler))
+    }
+
+    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex,
+                                     reindexSearchableItemsWithIdentifiers identifiers: [String],
+                                     acknowledgementHandler: @escaping () -> Void) {
+        // The authorized snapshot also lets us remove stale identifiers in the same pass.
+        reindex(Acknowledgement(call: acknowledgementHandler))
+    }
+
+    private nonisolated func reindex(_ acknowledgement: Acknowledgement) {
+        Task { @MainActor in
+            if let model = ContactActions.shared.model, await model.refreshSpotlightIndex() {
+                acknowledgement.call()
+            } else {
+                // Leave the request pending until the next successful unlock or background refresh.
+                self.reindexAcknowledgements.append(acknowledgement)
+            }
+        }
     }
 
     /// A small square thumbnail: the contact's profile photo, else their generated avatar.
     static func thumbnailData(_ entry: SpotlightEntry) -> Data? {
         // Saved and imported contacts keep their photo in the contact photo store.
         let photo = entry.kind == .imported ? ContactPhotoStore.shared.data(entry.thumbnail)
-                                            : ProfileImageStore.shared.data(entry.thumbnail)
+                                            : ContactActions.shared.model?.guest.live?.profileImageStore.data(entry.thumbnail)
         if let data = photo,
            let image = ProfileImageProcessing.avatar(data, pixels: 64) {
             return jpeg(image)
@@ -94,20 +180,25 @@ final class SpotlightSearch {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
-    private func item(_ entry: SpotlightEntry) -> CSSearchableItem {
+    /// The system index item, under the account-scoped identifier.
+    private func item(_ entry: SpotlightEntry, account: String) -> CSSearchableItem {
         let attributes = CSSearchableItemAttributeSet(contentType: entry.kind.isContact ? .contact : .text)
         attributes.title = entry.title
         attributes.displayName = entry.title
         if !entry.alternateNames.isEmpty { attributes.alternateNames = entry.alternateNames }
-        attributes.contentDescription = entry.kind.isContact
-            ? (entry.nickname ?? entry.text)
-            : (entry.text.isEmpty ? entry.kind.rawValue : entry.text)
-        attributes.keywords = [entry.kind.rawValue, "SocialHub"] + entry.alternateNames
+        attributes.contentDescription = entry.text.isEmpty ? nil : entry.text
+        attributes.keywords = [entry.kind.rawValue, "SocialHub"] + entry.alternateNames // i18n-ignore: search keyword
+        if !entry.phoneNumbers.isEmpty {
+            attributes.phoneNumbers = entry.phoneNumbers
+            attributes.supportsPhoneCall = NSNumber(value: true)
+        }
         if entry.kind.isContact || entry.kind.opensProfile { attributes.thumbnailData = Self.thumbnailData(entry) }
-        let item = CSSearchableItem(uniqueIdentifier: entry.identifier, domainIdentifier: entry.kind.rawValue,
+        let scoped = SpotlightEntry.scopedIdentifier(entry.identifier, account: account)
+        let item = CSSearchableItem(uniqueIdentifier: scoped, domainIdentifier: "socialhub.active-account",
                                     attributeSet: attributes)
-        // The contact's App Intents entity: Spotlight and Siri offer Message and Call for it.
-        if entry.kind.isContact { item.associateAppEntity(ContactEntities.entity(entry, withImage: false), priority: 1) }
+        item.expirationDate = .distantFuture
+        // Associate the contact with the app's conversation-opening intent.
+        if entry.kind.isContact { item.associateAppEntity(ContactEntities.entity(entry, id: scoped, withImage: false), priority: 1) }
         return item
     }
 }
@@ -117,29 +208,32 @@ extension AppModel {
         guard spotlightEnabled, !appLock.settings.enabled, let live = guest.live,
               live.isSignedIn, let account = live.status?.accountId else { return .init(account: nil) }
         var snapshot = SpotlightSearch.Snapshot(account: account)
+        // Observe photo loads that keep the same key.
+        _ = contactPhotoRevision
+        _ = liveMediaRevision
         func add(_ entry: SpotlightEntry?) {
             guard let entry else { return }
             snapshot.entries[entry.identifier] = entry
+            if let thumbnail = entry.thumbnail,
+               entry.kind == .imported ? ContactPhotoStore.shared.has(thumbnail) : live.profileImageStore.data(thumbnail) != nil {
+                snapshot.availablePhotos.insert(entry.identifier)
+            }
         }
-        // Index only the app's current authorized records. Omit private contact fields,
-        // addresses, attachments, chats, drafts and data loaded by a share link.
-        // Contacts (people you have met and are connected with) come first, with their nickname
-        // and thumbnail; their other entries are left out so each person appears once. They are
-        // the person's own contacts on their own device, in the system's protected on-device index
-        // and only while the Privacy setting is on (docs/legal/data-inventory.md, Spotlight).
+        // Only the active session can supply the private meeting details for its connections.
         var contactIds = Set<String>()
-        for person in state.people where person.connected && person.id != guestMe.id && !isFiller(person: person) && !isBlocked(person.id) {
+        for person in live.people.map(\.asPerson) where person.connected && person.id != guestMe.id && !isFiller(person: person) && !isBlocked(person.id) {
             let thumbnail = ProfileImageStore.isPath(person.avatar) ? person.avatar : nil
             add(SpotlightEntry.contact(id: person.id, name: person.name, privateName: person.privateName,
-                                       handle: person.handle, thumbnail: thumbnail))
+                                       handle: person.handle, thumbnail: thumbnail, meeting: person.meetingPlace,
+                                       city: person.privateHomeCity ?? person.homeCity ?? person.currentCity))
             contactIds.insert(person.id)
         }
-        // Saved and imported contacts (Signal, WhatsApp, Telegram, Instagram, SMS … not on
-        // SocialHub): name, photo and messenger labels only, no numbers, handles or notes.
-        for contact in PrivateMessengers.ownContacts(state.contacts, people: allPeople) {
-            let labels = ContactReach.targets(for: contact, order: messengerOrder(for: contact)).map(\.label)
-            add(SpotlightEntry.imported(id: contact.id, name: ContactInvite.displayName(contact),
-                                        photoId: contact.photoId, labels: labels))
+        // Live imports come from the active account's encrypted core journal.
+        if spotlightContactsAccount == account {
+            let visible = Set(state.contacts.map(\.id))
+            for contact in PrivateMessengers.ownContacts(Array(spotlightImportedContacts.values), people: allPeople) where visible.contains(contact.id) {
+                add(SpotlightEntry.imported(contact))
+            }
         }
         for entry in directory.people where !isBlocked(PublicDirectory.personId(entry, signedIn: true)) {
             let id = PublicDirectory.personId(entry, signedIn: true)
@@ -166,12 +260,42 @@ extension AppModel {
         return snapshot
     }
 
+    /// Avoid interpreting a locked device or a session still opening as a sign-out.
+    func updateSpotlightIndex(reindex: Bool = false) -> Task<Bool, Never>? {
+        guard !AppLockController.testing, ContactActions.shared.model === self else { return nil }
+        if !spotlightEnabled || appLock.settings.enabled {
+            return SpotlightSearch.shared.update(.init(account: nil))
+        }
+        guard ProtectedData.available, let live = guest.live, live.phase != .starting, live.phase != .failed else { return nil }
+        return SpotlightSearch.shared.update(spotlightSnapshot, reindex: reindex)
+    }
+
+    func refreshSpotlightIndex() async -> Bool {
+        if !spotlightEnabled || appLock.settings.enabled {
+            return await updateSpotlightIndex()?.value ?? true
+        }
+        guard ContactActions.shared.model === self, ProtectedData.available,
+              let live = guest.live, !Task.isCancelled else { return false }
+        await live.start()
+        guard !Task.isCancelled, guest.live === live else { return false }
+        restoreFeedCache()
+        await loadLiveContacts()
+        guard !Task.isCancelled, guest.live === live else { return false }
+        return await updateSpotlightIndex(reindex: true)?.value ?? (live.phase != .failed)
+    }
+
     /// A result can arrive on a cold launch before its data is loaded. Resolve it through the
     /// signed-in core and check the same account again before using that data.
     func loadSpotlightDestination(_ identifier: String, live: LiveSession) async -> Bool {
-        guard let route = SpotlightEntry.route(for: identifier), let account = live.status?.accountId else { return false }
+        guard let account = live.status?.accountId,
+              let unscoped = SpotlightEntry.unscopedIdentifier(identifier, account: account),
+              let route = SpotlightEntry.route(for: unscoped) else { return false }
         switch route.kind {
-        case .profile, .contact:
+        case .contact:
+            try? await live.refreshConnections()
+            guard !Task.isCancelled, guest.live === live, live.status?.accountId == account else { return false }
+            return openSpotlightResult(identifier, snapshot: spotlightSnapshot)
+        case .profile:
             guard route.id.hasPrefix(LiveMirror.personPrefix), !isBlocked(route.id),
                   let entry = try? await live.directoryPerson(route.id),
                   !Task.isCancelled, spotlightEnabled, !appLock.settings.enabled,
@@ -188,7 +312,10 @@ extension AppModel {
             show(.post(post.id))
             loadLiveMedia()
             return true
-        case .imported: break // the root view opens it once the snapshot has the contact
+        case .imported:
+            await loadLiveContacts()
+            guard !Task.isCancelled, guest.live === live, live.status?.accountId == account else { return false }
+            return openSpotlightResult(identifier, snapshot: spotlightSnapshot)
         case .event: refreshEvents()
         case .community: refreshSpaces()
         }
@@ -197,15 +324,17 @@ extension AppModel {
     }
 
     func openSpotlightResult(_ identifier: String, snapshot: SpotlightSearch.Snapshot) -> Bool {
-        guard spotlightEnabled, !appLock.settings.enabled, snapshot.entries[identifier] != nil,
-              let route = SpotlightEntry.route(for: identifier) else { return false }
+        guard ContactActions.shared.model === self, spotlightEnabled, !appLock.settings.enabled, ProtectedData.available,
+              snapshot.account == guest.live?.status?.accountId,
+              let unscoped = snapshot.resolve(identifier), let entry = snapshot.entries[unscoped] else { return false }
         let destination: (AppSection, Route)
-        switch route.kind {
-        case .profile, .contact: destination = (.people, .person(route.id == guestMe.id ? "me" : route.id))
-        case .imported: destination = (.people, .contact(route.id))
-        case .event: destination = (.events, .event(route.id))
-        case .community: destination = (.spaces, .space(route.id))
-        case .post: destination = (.posts, .post(route.id))
+        switch entry.kind {
+        case .contact, .imported:
+            return openSpotlightContact(entry)
+        case .profile: destination = (.people, .person(entry.id == guestMe.id ? "me" : entry.id))
+        case .event: destination = (.events, .event(entry.id))
+        case .community: destination = (.spaces, .space(entry.id))
+        case .post: destination = (.posts, .post(entry.id))
         }
         if section != destination.0 { prepareSwitch(to: destination.0); select(destination.0) }
         show(destination.1)
@@ -222,6 +351,12 @@ struct SpotlightSettingView: View {
         VStack(alignment: .leading, spacing: 4) {
             Button {
                 model.spotlightEnabled.toggle()
+                #if os(iOS)
+                if model.spotlightEnabled, !AppLockController.testing,
+                   INPreferences.siriAuthorizationStatus() == .notDetermined {
+                    INPreferences.requestSiriAuthorization { _ in }
+                }
+                #endif
             } label: {
                 HStack {
                     Text(L10n.Settings.spotlightTitle).font(.lexend(13.3))

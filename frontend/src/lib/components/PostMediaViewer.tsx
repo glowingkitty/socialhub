@@ -227,7 +227,8 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     // Some mobile browsers ignore element volume: silence the video for the clip there.
     if (clipPlaying && element.volume > 0.16) element.muted = true;
   }, [clipPlaying]);
-  const [panel, setPanel] = useState<"comments" | "share" | null>(null);
+  const [panel, setPanel] = useState<"comments" | null>(null);
+  const [sharing, setSharing] = useState(false);
   const drawerOpen = panel !== null;
   const [options, setOptions] = useState<{ x: number; y: number; opener: HTMLElement }>();
   const [report, setReport] = useState(false);
@@ -253,7 +254,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     previous: onPrevious,
     next: onNext,
     end: onEnd ? () => dismiss(onEnd) : undefined,
-    navigationAllowed: !captionOpen && !drawerOpen,
+    navigationAllowed: !captionOpen && !drawerOpen && !sharing,
     scroll,
     // Past the first or the last post, or from left to right: the viewer follows the finger and
     // closes (owner, 3 Dec 2026). "Around you" stays: past the last post of the feed the list
@@ -507,6 +508,11 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
         <button className="viewer-close" type="button" aria-label={t("posts.a11yCloseFullscreen")} onClick={(event) => dismiss(undefined, event.detail > 0)}>
           ×
         </button>
+        {!draft && !dummy && !own && !!backend().posts.report && !guestPublic && <button className="viewer-options" type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
+          onClick={({ currentTarget }) => {
+            const { right, bottom } = currentTarget.getBoundingClientRect();
+            setOptions({ x: right, y: bottom + 6, opener: currentTarget });
+          }}>⋯</button>}
         {!draft && mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label={t("posts.a11yPreviousMedia")} onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label={t("posts.a11yNextMedia")} onClick={() => gesture.navigate(1)}><Chevron /></button>}
@@ -524,14 +530,9 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
           <button type="button" aria-label={t("posts.a11yShowComments")} aria-expanded={panel === "comments"} onClick={() => toggleDrawer("comments")}>
             <Icon name="comment" /><small>{post.comments.length}</small>
           </button>
-          {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label={t("posts.share")} aria-expanded={panel === "share"} onClick={() => toggleDrawer("share")}>
+          {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label={t("posts.share")} aria-haspopup="dialog" aria-expanded={sharing} onClick={() => { setCaptionOpen(false); setSharing(true); }}>
             <Icon name="share" />
           </button>}
-          {!dummy && !own && !!backend().posts.report && !guestPublic && <button type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
-            onClick={({ currentTarget }) => {
-              const { right, bottom } = currentTarget.getBoundingClientRect();
-              setOptions({ x: right, y: bottom + 6, opener: currentTarget });
-            }}>⋯</button>}
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label={t("posts.a11yDismissCaption")} tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
         <div className="viewer-bottom">
@@ -629,11 +630,11 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
           actions={[{ id: "report", icon: "report" as const, label: t("posts.reportPost"), danger: true, run: () => setReport(true) }]} />}
         {report && <PostReport post={post} authorName={postAuthorName(author, post, false, own)}
           onClose={(gone) => { setReport(false); if (gone) dismiss(); }} />}
+        {sharing && <PostShare post={post} own={own} publicVisitor={guestPublic} onClose={() => setSharing(false)} />}
         {drawerShown && !draft && (
           <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-panel={drawerShown} data-closing={!drawerOpen || undefined} inert={!drawerOpen}>
-            <button className="drawer-close" type="button" aria-label={t(drawerShown === "share" ? "posts.a11yCloseSharing" : "posts.a11yCloseComments")} onClick={closeDrawer}>×</button>
-            {drawerShown === "share" ? <PostShare post={post} own={own} publicVisitor={guestPublic} />
-              : <PostComments post={post} guestPublic={guestPublic} dummy={dummy} />}
+            <button className="drawer-close" type="button" aria-label={t("posts.a11yCloseComments")} onClick={closeDrawer}>×</button>
+            <PostComments post={post} guestPublic={guestPublic} dummy={dummy} />
           </section>
         )}
       </div>

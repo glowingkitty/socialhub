@@ -66,15 +66,17 @@ struct SharedPostLink {
 /// The one-time warning shows beside the link, never as a step before it. A link made this
 /// session shows again on the next open (no new token). Chats always get the post's address
 /// without a key (only its audience opens it).
+/// A post's share panel (card button, viewer button): opens the shared share sheet
+/// (Features/Common/ShareSheet.swift) and calls `close` when it is dismissed. A public post
+/// shares by its short link; a met or close-friends post (its author only) by the key link the
+/// core makes, with the one-time warning and Stop sharing beside it.
+/// Web counterpart: frontend/src/lib/components/PostShare.tsx.
 struct PostShare: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let post: Post
-    var qrSize: CGFloat = 132
-    @State private var copyStatus = ""
-    @State private var qr: CGImage?
-    @State private var enlargedQR = false
-    /// The link shown (with its key for met and close-friends posts; in memory only).
+    var close: () -> Void = {}
+    @State private var open = false
     @State private var link = ""
     @State private var warning = false
     @State private var creating = false
@@ -85,121 +87,50 @@ struct PostShare: View {
     private var own: Bool { model.isOwnPost(post) }
     private var encrypted: Bool { post.audience != "public" }
     private var canLink: Bool { !encrypted || own }
-    private var shown: String { encrypted ? link : SharedPostLink.url(for: postID).absoluteString }
 
     var body: some View {
+        Color.clear
+            .frame(height: 0)
+            .accessibilityHidden(true)
+            .coverPresentation(isPresented: $open) { sheet }
+            .onChange(of: open) { _, isOpen in if !isOpen { close() } }
+            .onChange(of: post.sharedByLink) { _, shared in if shared != true { link = "" } }
+            .onChange(of: post.audience) { _, _ in link = ""; warning = false }
+            .onAppear {
+                guard !opened else { return }
+                opened = true
+                open = true
+                guard canLink, encrypted, link.isEmpty else { return }
+                if let cached = model.sessionShareLink(postID) { link = cached } else { create() }
+            }
+    }
+
+    private var sheet: some View {
         let reference = SharedPostLink.url(for: postID)
         let chats = model.recentShareChats(audience: ItemAudience(rawValue: post.audience) ?? .met,
                                            authorId: post.authorId, own: own)
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.Posts.sharePost).font(.lexend(14, .bold)).accessibilityAddTraits(.isHeader)
-            if canLink, !shown.isEmpty { linkRow(shown) }
-            if canLink, encrypted, link.isEmpty { createCard }
-            if warning, !link.isEmpty { warningCard }
-            if own, encrypted, post.sharedByLink == true || !link.isEmpty { activeRow }
-            if !encrypted && !model.guest.active { SharePublishActions(link: reference) }
-            if !chats.isEmpty {
-                // The card the chat shows (docs/specs/chat-shared-items.md): met and close-friends
-                // posts carry no content.
-                RecentShareChats(chats: chats, link: reference,
-                                 shared: SharedItems.postSnapshot(post, author: model.person(post.authorId)?.name))
-            } else if !own && post.audience == "met" {
-                Text(L10n.Posts.shareMetNote)
-                    .font(.lexend(14.4)).foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("post-share-no-mutuals")
-            } else if !canLink {
-                Text(ShareLinkCopy.onlyAuthor)
-                    .font(.lexend(14.4)).foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("post-share-only-author")
-            }
+        var note: String?
+        if chats.isEmpty {
+            if !own && post.audience == "met" { note = L10n.Posts.shareMetNote }
+            else if !canLink { note = ShareLinkCopy.onlyAuthor }
         }
-        .foregroundStyle(theme.ink)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(theme.surface)
-        .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("post-share-panel-\(postID)")
-        .coverPresentation(isPresented: $enlargedQR) {
-            GeometryReader { proxy in
-                Button { enlargedQR = false } label: {
-                    ZStack {
-                        Color.white
-                        if let qr {
-                            Image(qr, scale: 1, label: Text(L10n.Posts.a11yQr))
-                                .interpolation(.none).resizable().scaledToFit()
-                                .frame(width: min(proxy.size.width, proxy.size.height) * 0.9)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.white, ignoresSafeAreaEdges: .all)
-                .accessibilityLabel(L10n.Common.close)
-                .accessibilityIdentifier("post-share-qr-close")
-            }
-        }
-        .task(id: shown) { qr = shown.isEmpty ? nil : ProfileQRCode.image(for: shown) }
-        // Stopped (here or from the post options): the old link is gone.
-        .onChange(of: post.sharedByLink) { _, shared in if shared != true { link = "" } }
-        .onChange(of: post.audience) { _, _ in link = ""; warning = false }
-        // One tap: the link (and its QR code) is made as soon as Share opens; a link made earlier
-        // this session shows again (web PostShare `sessionLinks`).
-        .onAppear {
-            guard !opened else { return }
-            opened = true
-            guard canLink, encrypted, link.isEmpty else { return }
-            if let cached = model.sessionShareLink(postID) { link = cached } else { create() }
-        }
+        return ShareSheet(heading: L10n.Posts.sharePost,
+                          kind: encrypted ? nil : .post, id: postID,
+                          link: canLink && encrypted && !link.isEmpty ? link : nil,
+                          pendingLink: canLink && encrypted && link.isEmpty && !failed,
+                          fallbackLink: encrypted ? nil : reference.absoluteString,
+                          linkLabel: L10n.Posts.a11yPostLink, recipientLink: reference,
+                          chats: chats, shared: SharedItems.postSnapshot(post, author: model.person(post.authorId)?.name),
+                          postActions: !encrypted && !model.guest.active, note: note,
+                          identifier: "post-share", extra: AnyView(keyLinkRows)) { open = false }
     }
 
-    private func linkRow(_ url: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 6) {
-                ScrollView(.horizontal) {
-                    Text(url).textSelection(.enabled).font(.lexend(16)).fixedSize()
-                }
-                .scrollIndicators(.hidden)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(theme.page, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.line))
-                .accessibilityLabel(L10n.Posts.a11yPostLink)
-                .accessibilityValue(url)
-                .accessibilityIdentifier("post-share-link")
-                HStack(spacing: 6) {
-                    Button {
-                        copyStatus = Pasteboard.copy(url) ? L10n.Posts.copied : L10n.Posts.copyFailedShort
-                    } label: { actionLabel(copyStatus.isEmpty ? L10n.Posts.copy : copyStatus) }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("post-share-copy")
-                    if let shareURL = URL(string: url) {
-                        ShareLink(item: shareURL) { actionLabel(L10n.Posts.shareVia) }
-                            .buttonStyle(.pressable)
-                            .accessibilityIdentifier("post-share-system")
-                    }
-                }
-            }
-            Button { enlargedQR = true } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 4).fill(.white)
-                    if let qr {
-                        Image(qr, scale: 1, label: Text(L10n.Posts.a11yQr))
-                            .interpolation(.none).resizable().scaledToFit()
-                            .padding(qrSize * 0.1)
-                    }
-                }
-                .frame(width: qrSize, height: qrSize)
-            }
-            .disabled(qr == nil)
-            .buttonStyle(.pressable)
-            .accessibilityLabel(L10n.Posts.a11yQr)
-            .accessibilityIdentifier("post-share-qr")
-        }
+    @ViewBuilder private var keyLinkRows: some View {
+        if warning, !link.isEmpty { warningCard }
+        if canLink, encrypted, link.isEmpty { createCard }
+        if own, encrypted, post.sharedByLink == true || !link.isEmpty { activeRow }
     }
 
-    /// The one-time warning beside the first link (web `.post-share-warning`).
     private var warningCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             (Text(ShareLinkCopy.warningLead).font(.lexend(14.4, .bold)).foregroundColor(theme.ink)
@@ -222,8 +153,6 @@ struct PostShare: View {
         .accessibilityIdentifier("post-share-warning")
     }
 
-    /// While the link is made, why it failed with "Try again", or "Make a new link" after
-    /// stopping (web `.post-share-create`, a status region).
     @ViewBuilder private var createCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             if failed {
@@ -256,15 +185,14 @@ struct PostShare: View {
         .accessibilityIdentifier("post-share-status")
     }
 
-    /// "Shared by link: …" with Stop sharing (web `.post-share-active`).
     private var activeRow: some View {
         let text = Text(ShareLinkCopy.active)
             .font(.lexend(14.4)).foregroundStyle(theme.muted)
             .fixedSize(horizontal: false, vertical: true)
         let stop = ChatDialogButton(title: ShareLinkCopy.stop, identifier: "post-share-stop") {
+            open = false
             model.postDialog = .stopSharing(postID)
         }
-        // Side by side when it fits, else the button wraps below (web flex-wrap).
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 text.fixedSize()
@@ -280,7 +208,6 @@ struct PostShare: View {
         .accessibilityIdentifier("post-share-active")
     }
 
-    /// Makes the link; the one-time warning shows beside the first one (web PostShare `create`).
     private func create() {
         guard !creating else { return }
         creating = true
@@ -295,17 +222,6 @@ struct PostShare: View {
             creating = false
         }
     }
-
-    private func actionLabel(_ text: String) -> some View {
-        Text(text)
-            .font(.lexend(13))
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(theme.accentSoft, in: Capsule())
-    }
-
 }
 
 struct RecentShareChats: View {
@@ -315,12 +231,14 @@ struct RecentShareChats: View {
     let link: URL
     /// The shared post, event, space or project with the sender's snapshot (docs/specs/chat-shared-items.md).
     var shared: SharedItem? = nil
+    /// The share sheet puts its own icon heading above the recipients.
+    var showsHeading = true
     @State private var selected: Set<String> = []
     @State private var confirmation = ""
     @State private var sending = false
 
     var body: some View {
-        Text(L10n.Sharing.recent).font(.lexend(14, .bold))
+        if showsHeading { Text(L10n.Sharing.recent).font(.lexend(14, .bold)) }
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: 4) {
                 ForEach(chats) { chat in recipient(chat) }
@@ -437,26 +355,28 @@ struct GatheringShareButton: View {
                 ItemButton(title: L10n.Common.share, identifier: "share-\(kind)") { open = true }
             }
         }
-            .coverPresentation(isPresented: $open) {
-                let link = SharedPostLink.gathering(kind: kind, id: id)
-                let chats = model.recentShareChats(audience: audience, authorId: authorId, own: own)
-                let title = kind == "event" ? L10n.Sharing.eventTitle : L10n.Sharing.spaceTitle
-                ItemComposerCard(label: title, identifier: "share-\(kind)-panel", close: { open = false }) {
-                    ItemHeading(text: title)
-                    if audience == .everyone {
-                        Text(link.absoluteString).font(.lexend(14)).textSelection(.enabled)
-                        if !model.guest.active { SharePublishActions(link: link) }
-                    }
-                    if !chats.isEmpty {
-                        RecentShareChats(chats: chats, link: link,
-                                         shared: model.gatheringMention(kind: kind, id: id).map(SharedItems.gatheringSnapshot)
-                                            ?? SharedItems.gatheringReference(kind: kind, id: id))
-                    } else if audience == .met && !own {
-                        Text(L10n.Events.shareMetOnly).font(.lexend(14))
-                    } else if audience != .everyone {
-                        Text(L10n.Events.shareNoChats).font(.lexend(14))
-                    }
-                }
-            }
+            .coverPresentation(isPresented: $open) { sheet }
+    }
+
+    /// The shared share sheet: a space or event shares by its short link (public items only), a
+    /// project by its long link; a non-public item has no link, only chats of its audience.
+    private var sheet: some View {
+        let long = SharedPostLink.gathering(kind: kind, id: id)
+        let chats = model.recentShareChats(audience: audience, authorId: authorId, own: own)
+        let title = kind == "event" ? L10n.Sharing.eventTitle : kind == "project" ? L10n.Events.shareProject : L10n.Sharing.spaceTitle
+        let label = kind == "event" ? L10n.Events.eventLink : kind == "project" ? L10n.Events.projectLink : L10n.Events.spaceLink
+        let shortKind = ShortLinkKind(rawValue: kind)
+        var note: String?
+        if chats.isEmpty {
+            if audience == .met && !own { note = L10n.Events.shareMetOnly }
+            else if audience != .everyone { note = L10n.Events.shareNoChats }
+        }
+        return ShareSheet(heading: title,
+                          kind: audience == .everyone ? shortKind : nil, id: id,
+                          link: audience == .everyone && shortKind == nil ? long.absoluteString : nil,
+                          linkLabel: label, recipientLink: long, chats: chats,
+                          shared: model.gatheringMention(kind: kind, id: id).map(SharedItems.gatheringSnapshot)
+                              ?? SharedItems.gatheringReference(kind: kind, id: id),
+                          note: note, identifier: "share-\(kind)-panel") { open = false }
     }
 }

@@ -65,11 +65,12 @@ final class MediaSyncBackground {
         }
         work = Task { @MainActor in
             MediaNetworkMonitor.shared.start()
+            let indexed = await model.refreshSpotlightIndex()
             await live.start()
             // New messages first (the chat list), then their media.
             _ = try? await live.refreshChats()
             await model.runMediaPass(full: true)
-            MediaSyncBackground.shared.complete(success: !Task.isCancelled)
+            MediaSyncBackground.shared.complete(success: indexed && !Task.isCancelled)
         }
     }
 

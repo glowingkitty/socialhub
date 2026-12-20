@@ -78,6 +78,15 @@ fn parse(s: &str) -> Result<Value, JsValue> {
     serde_json::from_str(s).map_err(|_| JsValue::from_str("invalid_json"))
 }
 
+/// QR codes from `qr_material` (docs/specs/offline-qr.md), with no core: the app's small QR
+/// worker calls this while the main core worker may be blocked on the network.
+#[wasm_bindgen(js_name = qrCodes)]
+pub fn qr_codes(material: &str, now_ms: f64, count: usize) -> Result<String, JsValue> {
+    socialhub_client_core::qr_codes::codes_from_material(&parse(material)?, now_ms as i64, count)
+        .map(|v| v.to_string())
+        .map_err(fail)
+}
+
 #[wasm_bindgen]
 pub struct WebCore(Session<JsTransport>);
 

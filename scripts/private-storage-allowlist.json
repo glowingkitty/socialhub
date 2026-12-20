@@ -253,7 +253,7 @@
   },
   "apple/SocialHub/Sources/Features/Events/CalendarSync.swift": {
    "class": "preference",
-   "reason": "Calendar sync on/off and whether it was asked; the calendar entry ids are in sealed private prefs.",
+   "reason": "The calendar mode (off, only add, add and keep up to date) the person chose; the calendar entry ids are in sealed private prefs.",
    "kinds": {
     "userDefaults": 2
    }
@@ -620,9 +620,9 @@
   },
   "apple/SocialHubWatch/Sources/WatchModel.swift": {
    "class": "sealed",
-   "reason": "Watch state and people sealed (key WhenUnlockedThisDeviceOnly); decrypted chat video copy protected and removed after playback.",
+   "reason": "Watch state and people sealed (key WhenUnlockedThisDeviceOnly); decrypted chat video copy protected and removed after playback; the public events and community spaces catalog of the last visit (public data only, backup-excluded, reviewed 20 Dec 2026).",
    "kinds": {
-    "fileWrite": 2,
+    "fileWrite": 3,
     "userDefaults": 1,
     "keychain": 1
    }

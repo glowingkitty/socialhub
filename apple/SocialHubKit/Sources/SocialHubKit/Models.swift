@@ -53,7 +53,10 @@ public struct MeetingPlace: Codable, Hashable, Sendable {
     public var streetAddress: String?
     public var postcode: String?
     public var osmId: String?
+    /// The SocialHub space (or an event's venue space) this place is, when it is one.
     public var spaceId: String?
+    /// The SocialHub event this place is (docs/specs/met-default.md).
+    public var eventId: String?
     public var date: String?
     public var address: String?
     public var city: String?
@@ -64,7 +67,8 @@ public struct MeetingPlace: Codable, Hashable, Sendable {
     public var source: String
     public init(name: String, address: String? = nil, city: String? = nil, country: String? = nil,
                 latitude: Double? = nil, longitude: Double? = nil, source: String = "typed", date: String? = nil,
-                category: String? = nil, streetAddress: String? = nil, postcode: String? = nil, osmId: String? = nil, spaceId: String? = nil) {
+                category: String? = nil, streetAddress: String? = nil, postcode: String? = nil, osmId: String? = nil, spaceId: String? = nil, eventId: String? = nil) {
+        self.eventId = eventId
         self.category = category; self.streetAddress = streetAddress; self.postcode = postcode; self.osmId = osmId; self.spaceId = spaceId
         self.name = name; self.date = date; self.address = address; self.city = city; self.country = country
         self.latitude = latitude; self.longitude = longitude; self.source = source

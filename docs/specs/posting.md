@@ -273,6 +273,7 @@ The public document response uses attachment disposition and disables MIME sniff
 | `PUT /posts/{id}/audience` | The author changes who can see a root post (see "Changing the audience"). Rate limited like item edits. |
 | `POST /posts/{id}/share-link`, `DELETE …` | The author makes a share link for a met or close-friends post (`{token}`), or stops every link of it. |
 | `GET /shared/{token}`, `GET /shared/{token}/media/{object}/chunks/{n}` | No account: the signed ciphertext of a shared post and its media chunks (see "Share links"). Rate limited per client address. |
+| `POST /short-links`, `GET /short-links/{code}` | Stable short codes for sharing (see [short-links.md](short-links.md)). |
 
 Limits live in the same `Limits` configuration as before (`SOCIALHUB_LIMITS` JSON, `limits.rs`):
 `posts` (default 10/min, 120/h, 500/day per account), `comments` (10/min, 120/h, 500/day),
@@ -662,7 +663,7 @@ people who could see the post before may already have seen it or kept a copy.
 
 A single post can be shared by link (owner decision, 28 Nov 2026):
 
-- **Public posts**: anyone can share `/p/<id>` (and its QR code); no key is involved.
+- **Public posts**: anyone can share `/p/<id>` (shown and encoded as a short `/s/<code>` link, see [short links](short-links.md)); no key is involved.
 - **Met and close-friends posts**: only the author can. The server issues a random token and
   stores only its keyed hash (`post_share_links`); the link is `/s/<token>#k=<content key>`.
   The key is in the URL fragment, which browsers and apps never send to a server. The media

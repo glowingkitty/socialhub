@@ -15,13 +15,14 @@ import Intents
 @MainActor
 enum ContactDonations {
     #if os(iOS)
-    static func donate(_ entry: SpotlightEntry, chatId: String, call: CallMediaKind?) {
+    static func donate(_ entry: SpotlightEntry, account: String, chatId: String, call: CallMediaKind?) {
         let image = SpotlightSearch.thumbnailData(entry).map { INImage(imageData: $0) }
         // The handle is the chat id: calling back from a suggestion or Recents opens that chat
         // (SocialHubApp's INStartCallIntent handler, CallKitController.startFromRecents).
         let recipient = INPerson(personHandle: INPersonHandle(value: chatId, type: .unknown),
                                  nameComponents: nil, displayName: entry.title, image: image,
-                                 contactIdentifier: nil, customIdentifier: entry.id)
+                                 contactIdentifier: nil,
+                                 customIdentifier: SpotlightEntry.scopedIdentifier(entry.identifier, account: account))
         let intent: INIntent
         if let call {
             intent = INStartCallIntent(callRecordFilter: nil, callRecordToCallBack: nil, audioRoute: .unknown,

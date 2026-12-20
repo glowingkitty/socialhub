@@ -17,6 +17,21 @@ import SocialHubKit
 import ImageIO
 import WatchConnectivity
 
+/// The public events and community spaces of the last visit, shown at once while the network
+/// answers (local-first). Public data only, so it stays a plain file; never backed up.
+private enum PublicCatalogCache {
+    private static func file(_ name: String) -> URL { URL.applicationSupportDirectory.appendingPathComponent("socialhub-watch-\(name).json") }
+    static func read<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T? {
+        (try? Data(contentsOf: file(name))).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+    static func write<T: Encodable>(_ value: T, name: String) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        try? FileManager.default.createDirectory(at: file(name).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file(name), options: .atomic)
+        DeviceFiles.excludeFromBackup(file(name).deletingLastPathComponent())
+    }
+}
+
 private enum EncryptedWatchCache {
     private static let keyQuery: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
@@ -149,6 +164,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var imageFailed: Set<String> = []
     @ObservationIgnored private var chatImageOrder: [String] = []
     private(set) var spaces: [SpaceItem]?
+    /// True while the events or spaces list is being fetched and nothing is cached yet, so the
+    /// screens show a loading state instead of an empty page.
+    private(set) var eventsLoading = true
+    private(set) var spacesLoading = true
+    private var spacesRefreshed = false
+    /// The event you checked in at on this watch (this launch).
+    var checkedInEvent: String?
     private(set) var phoneReachable = false
     private(set) var pairing: DevicePairing?
     private(set) var busy = false
@@ -322,6 +344,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         let session = LiveSession(client: client, profileStore: LocalProfileStore(),
                                   postFiles: PostDraftFiles(directory: URL.temporaryDirectory.appendingPathComponent("watch-drafts")))
         live = session
+        // Local-first: the last visit's public events and spaces draw at once; the network refreshes them.
+        if publicEvents.isEmpty, let cached: [EventItem] = PublicCatalogCache.read("events") { publicEvents = cached }
+        if spaces == nil, let cached: [SpaceItem] = PublicCatalogCache.read("spaces") { spaces = cached }
+        if !publicEvents.isEmpty { eventsLoading = false }
+        if spaces != nil { spacesLoading = false }
+        Task { await refreshPublicEvents() }
+        Task { await refreshSpaces() }
         // Listed as "Apple Watch" in Settings → Security (docs/specs/account-security.md).
         session.devicePlatform = .watch
         session.onChange = { [weak self] in self?.mirrorLive() }
@@ -376,7 +405,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         }
         await loadDirectory()
         peopleSettled = true
-        if spaces == nil { await refreshSpaces() }
+        if !spacesRefreshed { await refreshSpaces() }
         if tab == .events && !signedIn { await refreshPublicEvents() }
     }
 
@@ -394,6 +423,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     }
 
     func refreshPublicEvents() async {
+        defer { eventsLoading = false }
         guard live != nil, !signedIn, let url = publicAPI?.appendingPathComponent("public/events"),
               let reply = try? await URLSession.shared.data(from: url),
               (reply.1 as? HTTPURLResponse)?.statusCode == 200,
@@ -403,22 +433,29 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         publicEvents = rows.compactMap {
             ItemViews.event($0, ownId: nil, hostPerson: nil, publicAPI: publicAPI, person: ItemPerson.init(id:name:))
         }
+        PublicCatalogCache.write(publicEvents, name: "events")
     }
 
     /// The real community listings (the nearest 500 of the catalog to your city, with their
     /// source credits), the same as iOS `refreshSpaces`: the account's core when signed in, else
     /// the public catalog. Fixture spaces never mix in when live.
     func refreshSpaces() async {
+        defer { spacesLoading = false }
         guard let live else { return }
         let near = grouper.knownCity(peopleCity) ?? here
         if live.isSignedIn, let list = try? await live.catalogSpaces(near: near) {
             spaces = list
+            spacesRefreshed = true
+            PublicCatalogCache.write(list, name: "spaces")
         } else if let base = URL(string: Self.apiURL),
                   let url = URL(string: base.appendingPathComponent("public").absoluteString + "/" + SpaceViews.publicPath(near: near)),
                   let reply = try? await URLSession.shared.data(from: url),
                   (reply.1 as? HTTPURLResponse)?.statusCode == 200,
                   let value = try? JSONDecoder().decode(JSONValue.self, from: reply.0) {
-            spaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
+            let list = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
+            spaces = list
+            spacesRefreshed = true
+            PublicCatalogCache.write(list, name: "spaces")
         }
     }
 
@@ -912,6 +949,39 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         return post.image
     }
 
+    // MARK: Sharing a post, event or space
+
+    private var shareOrigin: String { live != nil ? ShareLinks.liveOrigin : ShareLinks.demoOrigin }
+
+    /// What Share may show for an item (the same audience rules as the iPhone panels).
+    func shareOutcome(kind: String, id: String) -> WatchShareOutcome {
+        switch kind {
+        case "post":
+            guard let post = post(id) else { return .withheld(.onlyAuthor) }
+            return WatchShare.post(post, own: post.authorId == state.me.id || post.authorId == "me", origin: shareOrigin)
+        case "event":
+            return WatchShare.gathering(kind: kind, id: id, audience: state.events.first { $0.id == id }?.audience, origin: shareOrigin)
+        default:
+            return WatchShare.gathering(kind: kind, id: id, audience: nil, origin: shareOrigin)
+        }
+    }
+
+    /// The key link of one's own met or close-friends post (made by the core, kept in memory only).
+    func keyShareLink(postID: String) async -> String? {
+        guard let live, post(postID)?.live == true else { return nil }
+        return try? await live.postShareLink(postID)
+    }
+
+    /// Every picture of a post, in order (a live post can carry several; the viewer pages through
+    /// them before it moves on to the next post).
+    func mediaPaths(_ post: Post) -> [String] {
+        if post.live == true {
+            let count = max(post.attachments?.count ?? 0, post.mediaCount ?? 0)
+            return (0..<count).map { "post-media:\(post.id)/\($0)" } // i18n-ignore
+        }
+        return post.image.map { [$0] } ?? []
+    }
+
     // MARK: Events and spaces (iOS AppModel+Events / +Items)
 
     func isFiller(event: EventItem) -> Bool { live != nil && event.live != true && fixtures.events.contains { $0.id == event.id } }
@@ -935,6 +1005,34 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                                    pointOf: { Gatherings.eventPoint($0, fixtures: self.fixtures) })
         }
         return groups.flatMap(\.items)
+    }
+
+    /// The Events list as iPhone and web show it: "My upcoming events" first (the next three you
+    /// go to or are interested in, going first, wherever they are), then "Events nearby <city>"
+    /// and the other cities, joined events first inside each. Filtered or searched lists have no
+    /// "My upcoming" group (iOS `EventsScreen.derived`).
+    var eventSections: [ListGroup<EventItem>] {
+        let list = Gatherings.filterEvents(allEvents, search: searches[.events] ?? "", goingOnly: goingOnly,
+                                           hostName: { self.person($0)?.name })
+        let unfiltered = (searches[.events] ?? "").isEmpty && !goingOnly
+        let upcoming = unfiltered ? Joined.upcoming(list.filter { !isFiller(event: $0) }) : []
+        let shown = Array(upcoming.prefix(Joined.upcomingShown))
+        let mine = Set(shown.map(\.id))
+        let nearby = list.filter { !mine.contains($0.id) }
+        var groups = DemoFiller.trailing(nearby, isFiller: { self.isFiller(event: $0) }) { items, _ in
+            Gatherings.eventGroups(eventSort == .nearby ? Joined.joinedFirst(items) : items, sort: eventSort, grouper: self.grouper,
+                                   here: self.peopleCity, pointOf: { Gatherings.eventPoint($0, fixtures: self.fixtures) })
+        }
+        if !shown.isEmpty { groups.insert(ListGroup(key: "mine", heading: ListHeading(title: L10n.Events.myUpcoming), items: shown), at: 0)  } // i18n-ignore: key
+        return groups.filter { !$0.items.isEmpty }
+    }
+
+    /// The Spaces list in the same city groups as iPhone ("Spaces nearby · Berlin", …).
+    var spaceSections: [ListGroup<SpaceItem>] {
+        let list = Gatherings.filterSpaces(allSpaces, search: searches[.spaces] ?? "", savedOnly: savedOnly,
+                                           hostName: { self.person($0)?.name })
+        return Gatherings.spaceGroups(list, sort: spaceSort, grouper: grouper, here: peopleCity,
+                                      pointOf: { Gatherings.point($0, fixtures: self.fixtures) }).filter { !$0.items.isEmpty }
     }
 
     /// Live: only the real catalog (and saved spaces cached on this watch); fixtures: the samples.
@@ -961,6 +1059,59 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard let live, state.events[index].live == true else { return }
         Task {
             do { try await live.rsvp(id, status: going ? .going : nil) } catch { notice = CoreErrors.message(error) }
+        }
+    }
+
+    /// Going, Interested or neither (iPhone `answer`); live answers go to the server.
+    func setRsvp(_ id: String, _ status: RsvpStatus?) {
+        guard let index = state.events.firstIndex(where: { $0.id == id }) else { return }
+        state.events[index].going = status == .going
+        state.events[index].interested = status == .interested
+        guard let live, state.events[index].live == true else { return }
+        Task {
+            do { try await live.rsvp(id, status: status) } catch { notice = CoreErrors.message(error) }
+        }
+    }
+
+    func event(_ id: String) -> EventItem? { allEvents.first { $0.id == id } }
+    func space(_ id: String) -> SpaceItem? { allSpaces.first { $0.id == id } }
+
+    /// "I'm here" at an event (its parent for a talk), the same window rule as iPhone.
+    func checkIn(_ event: EventItem) async {
+        let target = Checkins.target(event, in: allEvents)
+        guard Checkins.windowOpen(target, now: Date()) else { notice = L10n.Checkins.closed; return }
+        do {
+            if let live, signedIn { _ = try await live.checkIn(event: target) }
+            checkedInEvent = target.id
+            notice = L10n.Checkins.checkedIn(place: target.title)
+        } catch {
+            notice = CoreErrors.message(error, fallback: (error as? CoreError)?.code == "checkin_closed" ? L10n.Checkins.closed : L10n.Checkins.failed)
+        }
+    }
+
+    /// Events at a space (iPhone "Events" section of a space): the account's list, else the public catalog.
+    func events(at space: String) async -> [EventItem] {
+        if let live, signedIn, let list = try? await live.events(at: space) { return list }
+        guard let url = publicAPI.flatMap({ URL(string: $0.appendingPathComponent("public").absoluteString + "/events?space=\(space)") }), // i18n-ignore: url
+              let reply = try? await URLSession.shared.data(from: url),
+              (reply.1 as? HTTPURLResponse)?.statusCode == 200,
+              let value = try? JSONDecoder().decode(JSONValue.self, from: reply.0) else {
+            return allEvents.filter { $0.spaceId == space && (ItemDates.date($0.endsAt) ?? .distantFuture) > Date() }
+        }
+        return ((value["events"].array ?? []) + (value["community_events"].array ?? [])).compactMap {
+            ItemViews.event($0, ownId: nil, hostPerson: nil, publicAPI: publicAPI, person: ItemPerson.init(id:name:))
+        }.sorted { (ItemDates.date($0.startsAt) ?? .distantFuture) < (ItemDates.date($1.startsAt) ?? .distantFuture) }
+    }
+
+    /// The communities linked to a space (iPhone "Communities" section): approved links only.
+    func communities(of space: String) async -> [SpaceCommunity]? {
+        guard let url = publicAPI.flatMap({ URL(string: $0.appendingPathComponent("public").absoluteString + "/spaces/\(space)/communities") }), // i18n-ignore: url
+              let reply = try? await URLSession.shared.data(from: url),
+              (reply.1 as? HTTPURLResponse)?.statusCode == 200,
+              let value = try? JSONDecoder().decode(JSONValue.self, from: reply.0) else { return nil }
+        return (value["communities"].array ?? []).compactMap { row in
+            guard let id = row["id"].text, let title = row["title"].text, row["approved"].bool ?? true else { return nil }
+            return SpaceCommunity(id: id, title: title, description: row["description"].text ?? "", official: row["official"].bool ?? false)
         }
     }
 
@@ -1358,4 +1509,11 @@ extension Person {
     static func placeholder(_ name: String) -> Person {
         Person.live(id: "name:\(name)", name: name, handle: "")
     }
+}
+
+struct SpaceCommunity: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let description: String
+    let official: Bool
 }

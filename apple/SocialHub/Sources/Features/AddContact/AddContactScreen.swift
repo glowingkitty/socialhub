@@ -55,6 +55,8 @@ struct AddContactScreen: View {
     @State var draft: ContactDraft?
     @State var editingId: String?
     @State var pendingPhoto: Data?
+    /// "Where did you meet?" got its default place for this draft (docs/specs/met-default.md).
+    @State var metPrefilled = false
     @State var scanPlatform: TypedPlatform?
     @State var focusName = false
     @State var query = ""
@@ -182,6 +184,7 @@ struct AddContactScreen: View {
             submitLabel: pendingConnect != nil ? L10n.AddContact.saveAndSend : nil,
             autoLocate: pendingConnect != nil || fromAccepted,
             gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
+            metPrefilled: $metPrefilled,
             onAddPlatform: addPlatform,
             onSave: save,
             onOpenContact: { id in model.closeAddContact(reduced: reduced, showing: id) }
@@ -459,6 +462,7 @@ struct AddContactScreen: View {
     /// Start the form with a prefilled draft and run the transition up.
     private func startPrefilled(_ prefill: PrivateProfile.Prefill) {
         draft = prefill.draft
+        metPrefilled = false
         pendingPhoto = prefill.photo
         savedId = nil
         focusName = false
@@ -576,6 +580,7 @@ struct AddContactScreen: View {
             query = ""
             candidate = nil
             draft = nil
+            metPrefilled = false
             pendingPhoto = nil
             focusName = false
         }

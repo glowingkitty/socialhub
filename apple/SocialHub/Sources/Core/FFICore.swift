@@ -113,6 +113,11 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         }
     }
 
+    /// No core handle and no queue: pure signing from material the session keeps in memory.
+    func qrCodes(material: JSONValue, nowMs: Double, count: Int) throws -> JSONValue {
+        try material.jsonText.withCString { try Self.unwrap(sh_qr_codes($0, nowMs, count)) }
+    }
+
     func restore(record: JSONValue, master: String) async throws -> JSONValue {
         let text = record.jsonText
         return try await run { handle in

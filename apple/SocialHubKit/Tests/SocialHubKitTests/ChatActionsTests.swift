@@ -3,6 +3,13 @@ import XCTest
 @testable import SocialHubKit
 
 final class ChatActionsTests: XCTestCase {
+    // The labels follow the device region (en-GB day-month order, like the web fixtures): pin it.
+    override func setUp() {
+        L10n.use(defaults: UserDefaults(suiteName: "ChatActionsTests-\(UUID().uuidString)")!)
+        L10n.pinDeviceLocale(Locale(identifier: "en_GB"))
+    }
+    override func tearDown() { L10n.pinDeviceLocale(nil) }
+
     private func chat(_ id: String, unread: Int = 0, pinned: Bool? = nil, archived: Bool? = nil,
                       mutedUntil: String? = nil, reminder: String? = nil) -> Conversation {
         Conversation(id: id, personIds: ["lena"], title: id, unread: unread, messages: [],

@@ -138,7 +138,7 @@ final class PasskeysTests: XCTestCase {
     /// whose setup never finished. The server now names the case; the app explains what to do.
     nonisolated func testPasskeyLoginFailuresAreExplained() {
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("409: passkey_setup_incomplete")),
-                       "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add the passkey again in Settings → Account; it replaces this one.")
+                       "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add a passkey in Settings → Account.")
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("404: passkey_unknown")),
                        "This passkey isn’t linked to an account any more. Log in with an email code, then add a new passkey in Settings → Account.")
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("403: passkey_verification_failed")),

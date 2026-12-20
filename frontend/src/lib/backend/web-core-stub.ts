@@ -14,3 +14,7 @@ export const url = "";
 export function mediaProvenance() {
   throw new Error("core_not_in_this_build");
 }
+
+export function qrCodes(): string {
+  throw new Error("core_not_in_this_build");
+}

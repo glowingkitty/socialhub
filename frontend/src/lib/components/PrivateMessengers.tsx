@@ -249,6 +249,16 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
   const rowRef = useRef<HTMLUListElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
   // Focus the inline editor without moving the page (the row stays where it is, below the tabs).
+  // The profile header's "No phone number – add one" opens the inline editor for Phone.
+  useEffect(() => {
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<{ id: string; field: MessengerField }>).detail;
+      if (draftEdit || detail.id !== record?.id) return;
+      setError(""); setEditing(true); setForm({ field: detail.field, value: "" });
+    };
+    window.addEventListener("reach-add", open);
+    return () => window.removeEventListener("reach-add", open);
+  }, [record?.id, draftEdit]);
   useEffect(() => { if (form) fieldRef.current?.focus({ preventScroll: true }); }, [form?.field, form?.replacing]);
   return (
     <section ref={root} className="about-messengers reach-tiles" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-editing={editing || undefined} data-form={draftEdit ? "" : undefined} data-component="PrivateMessengers">

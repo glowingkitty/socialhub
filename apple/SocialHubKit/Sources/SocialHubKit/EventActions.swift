@@ -99,7 +99,8 @@ public struct MapDestination: Equatable, Sendable {
         return url?.url
     }
 
-    /// Only for a destination without coordinates; with them `MKMapItem` opens Apple Maps.
+    /// Apple Maps directions (coordinates when known). The in-app chooser opens `MKMapItem` when
+    /// there are coordinates; the Live Activity's Navigate uses this link (`MapsApp.navigateURL`).
     public var appleMaps: URL? {
         var url = URLComponents(string: "maps://")
         url?.queryItems = [.init(name: "daddr", value: target)]

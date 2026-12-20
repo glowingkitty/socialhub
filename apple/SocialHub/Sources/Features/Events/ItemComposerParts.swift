@@ -241,12 +241,17 @@ struct ItemButton: View {
     var identifier: String
     var upload = false
     var fill = false
+    /// An asset image before the title (the Navigate choices' map app icons).
+    var icon: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if upload { UploadGlyph() }
+                if let icon {
+                    Image(icon).resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
+                }
                 Text(title)
             }
                 .font(.lexend(14.4, .medium))

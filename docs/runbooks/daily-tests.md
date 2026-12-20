@@ -96,7 +96,9 @@ may be quarantined: the test keeps running, its failure is marked in the test wi
 
 ## Known state at set-up
 
-- Apple kit tests: brought to green in the same task (see the commit log of `apple/SocialHubKit/Tests`).
+- Apple kit tests: green on the GitHub macOS unit lane at set-up (1247 tests, 0 failures, Apple CI run 50572602897).
+  Linux (E2B) runs of the kit show 4 environment-only failures (ICU date text, `String(format:)`, the sheet guard
+  needing app sources); the macOS lane is the reference.
 - The E2B suites started this setup red (484 failing on 19 Dec: 384 in `rust-test`, 91 in `playwright`, 8 in
   `motion`, and `web-core` ending without running a test). `docs/reports/test-cleanup-2026-12-11.md` has the
   earlier analysis. The first morning chat works from that list, newest breakage first.

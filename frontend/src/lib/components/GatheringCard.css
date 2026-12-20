@@ -88,9 +88,10 @@ strong[data-component="GatheringCard"] {
   img[data-component="GatheringCard"]:last-child {
   margin-inline-end: 0;
 }
+/* Bottom-trailing corner of the picture: the floating map/filter buttons sit on the leading side. */
 .status[data-component="GatheringCard"] {
   position: absolute;
-  inset-inline-start: 0.5rem;
+  inset-inline-end: 0.5rem;
   bottom: 0.5rem;
   border-radius: 1rem;
   padding: 0.15rem 0.4rem;

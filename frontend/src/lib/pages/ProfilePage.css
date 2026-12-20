@@ -203,18 +203,6 @@
 .profile-view-section .filter-panel {
   inset-inline-start: var(--profile-controls-left);
 }
-.profile-view-section .inline-profile-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: min(calc(100% - 28px), 700px);
-  margin: 0 auto 12px;
-}
-.profile-view-section .inline-profile-controls button.sc-appshell {
-  position: relative;
-  inset: auto;
-  z-index: auto;
-}
 .profile-view-section .section-map-wrap[data-component="SectionOverview"] {
   margin-top: 0;
 }

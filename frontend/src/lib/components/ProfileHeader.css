@@ -545,7 +545,7 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   background: var(--surface);
 }
 
-/* Saved contact not on SocialHub: an icon-only Invite left of Message, and a "…" menu. */
+/* Saved contact not on SocialHub: Call · Message · icon-only Invite, and a "…" menu. */
 .side-action.invite-action[data-component="ProfileHeader"],
 .relation-trigger[aria-label][data-component="ProfileHeader"] {
   min-width: 56px;
@@ -555,4 +555,18 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   font-size: 1.6rem;
   font-weight: 700;
   line-height: 1;
+}
+
+.side-action:disabled[data-component="ProfileHeader"] { opacity: 0.45; cursor: default; }
+.call-hint[data-component="ProfileHeader"] {
+  display: block;
+  margin: 8px auto 0;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
 }

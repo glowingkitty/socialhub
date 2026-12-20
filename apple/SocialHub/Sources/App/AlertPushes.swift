@@ -30,6 +30,7 @@ import SwiftUI
 import UserNotifications
 import SocialHubKit
 #if canImport(UIKit)
+import Intents
 import UIKit
 #elseif canImport(AppKit)
 import AppKit
@@ -524,6 +525,10 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
         // A model download goes on where it was (nothing to do unless one was asked for).
         _ = SummaryModelStore.shared
         return true
+    }
+
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        intent is INStartCallIntent ? SocialHubStartCallHandler() : nil
     }
 
     func application(_ application: UIApplication,

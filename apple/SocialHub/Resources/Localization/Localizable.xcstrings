@@ -32411,6 +32411,23 @@
         }
       }
     },
+    "errors.qrClockSkew": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That code’s time is off. Ask them to set their phone’s clock to automatic and show it again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Uhrzeit dieses Codes stimmt nicht. Bitte die Person, die Uhr ihres Handys auf automatisch zu stellen und ihn neu zu zeigen."
+          }
+        }
+      }
+    },
     "errors.qrRateLimited": {
       "extractionState": "manual",
       "localizations": {
@@ -33779,36 +33796,19 @@
         }
       }
     },
-    "events.calendarAccessAllow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weiter"
-          }
-        }
-      }
-    },
     "events.calendarAccessBody": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SocialHub adds events you join or star to your calendar in the background. It only adds and updates its own entries and cannot read your calendar."
+            "value": "Busy when you are going, free when you are interested. SocialHub only touches events it added itself and never reads or uploads anything else from your calendar."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SocialHub trägt Events, denen du beitrittst oder die du markierst, im Hintergrund in deinen Kalender ein. Es fügt nur eigene Einträge hinzu und aktualisiert sie, deinen Kalender kann es nicht lesen."
+            "value": "Beschäftigt, wenn du dabei bist, frei, wenn du interessiert bist. SocialHub ändert nur Events, die es selbst hinzugefügt hat, und liest oder lädt sonst nichts aus deinem Kalender."
           }
         }
       }
@@ -33843,6 +33843,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events zu deinem Kalender hinzufügen?"
+          }
+        }
+      }
+    },
+    "events.calendarDeniedNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar access is turned off for SocialHub in the system settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kalenderzugriff ist für SocialHub in den Systemeinstellungen ausgeschaltet."
+          }
+        }
+      }
+    },
+    "events.calendarModeAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only add events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Events hinzufügen"
+          }
+        }
+      }
+    },
+    "events.calendarModeAddLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only add"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur hinzufügen"
+          }
+        }
+      }
+    },
+    "events.calendarModeAddNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New events are added. Leaving, switching or changes to the event won't update or remove existing entries."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Events werden eingetragen. Austreten, Wechseln oder Änderungen am Event aktualisieren oder entfernen bestehende Einträge nicht."
+          }
+        }
+      }
+    },
+    "events.calendarModeKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add and keep them up to date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen und aktuell halten"
+          }
+        }
+      }
+    },
+    "events.calendarModeKeepLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add and keep up to date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen und aktuell halten"
+          }
+        }
+      }
+    },
+    "events.calendarModeKeepNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries are updated or removed when you leave, switch between Interested and Going, or the event changes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge werden aktualisiert oder entfernt, wenn du austrittst, zwischen Interessiert und Dabei wechselst oder sich das Event ändert."
+          }
+        }
+      }
+    },
+    "events.calendarModeOffLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus"
+          }
+        }
+      }
+    },
+    "events.calendarModeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalender"
+          }
+        }
+      }
+    },
+    "events.calendarOpenSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen öffnen"
           }
         }
       }
@@ -33938,13 +34108,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events you join or star are added to your calendar automatically: busy when you are going, free when you are interested. SocialHub can only add events, never read your calendar."
+            "value": "Choose whether SocialHub adds the events you join or star to your calendar, and whether it keeps them up to date. It only touches events it added itself and never reads or uploads anything else from your calendar."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events, denen du beitrittst oder die du markierst, kommen automatisch in deinen Kalender: als beschäftigt, wenn du dabei bist, als frei, wenn du interessiert bist. SocialHub kann nur Events hinzufügen, nie deinen Kalender lesen."
+            "value": "Lege fest, ob SocialHub Events, denen du beitrittst oder die du markierst, in deinen Kalender einträgt und ob es sie aktuell hält. Es ändert nur Events, die es selbst hinzugefügt hat, und liest oder lädt sonst nichts aus deinem Kalender."
           }
         }
       }
@@ -37440,13 +37610,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In 1 hour: %1$@ at %2$@"
+            "value": "In 1 hour"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In 1 Stunde: %1$@ um %2$@"
+            "value": "In 1 Stunde"
+          }
+        }
+      }
+    },
+    "events.reminderTimes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@–%3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@–%3$@"
           }
         }
       }
@@ -37457,13 +37644,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today: %1$@ at %2$@"
+            "value": "Today %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heute: %1$@ um %2$@"
+            "value": "Heute %1$@"
           }
         }
       }
@@ -37474,13 +37661,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today, if you want to go: %1$@ at %2$@"
+            "value": "If you want to go: %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heute, falls du hingehen willst: %1$@ um %2$@"
+            "value": "Falls du hingehen willst: %1$@"
+          }
+        }
+      }
+    },
+    "events.reminderWithPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
           }
         }
       }
@@ -70273,6 +70477,23 @@
         }
       }
     },
+    "places.kindEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event"
+          }
+        }
+      }
+    },
     "places.kindPlace": {
       "extractionState": "manual",
       "localizations": {
@@ -70290,6 +70511,23 @@
         }
       },
       "comment": "Kind of a nearby map place when the map gives none"
+    },
+    "places.kindSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        }
+      }
     },
     "places.legendCurrent": {
       "extractionState": "manual",
@@ -70654,6 +70892,57 @@
         }
       }
     },
+    "places.metOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ öffnen"
+          }
+        }
+      }
+    },
+    "places.metOpenEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open event page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event-Seite öffnen"
+          }
+        }
+      }
+    },
+    "places.metOpenSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open space page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space-Seite öffnen"
+          }
+        }
+      }
+    },
     "places.metSearch": {
       "extractionState": "manual",
       "localizations": {
@@ -70773,6 +71062,23 @@
         }
       }
     },
+    "places.onSocialHub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf SocialHub"
+          }
+        }
+      }
+    },
     "places.openInMaps": {
       "extractionState": "manual",
       "localizations": {
@@ -70803,6 +71109,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ in Karten öffnen"
+          }
+        }
+      }
+    },
+    "places.otherPlaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other places"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Orte"
           }
         }
       }
@@ -84310,6 +84633,23 @@
         }
       }
     },
+    "profile.noPhoneAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No phone number – add one"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Nummer – hinzufügen"
+          }
+        }
+      }
+    },
     "profile.noPostsMatch": {
       "extractionState": "manual",
       "localizations": {
@@ -92597,6 +92937,40 @@
         }
       }
     },
+    "settings.mapsApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default maps app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard-Karten-App"
+          }
+        }
+      }
+    },
+    "settings.mapsAppHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate offers this app first. On iPhone the Lock Screen opens it directly."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigieren bietet diese App zuerst an. Auf dem iPhone öffnet der Sperrbildschirm sie direkt."
+          }
+        }
+      }
+    },
     "settings.mediaCapNote": {
       "extractionState": "manual",
       "localizations": {
@@ -95394,13 +95768,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions."
+            "value": "Your contacts can appear in system search with a photo and where you met or their city. Spotlight can use saved phone numbers for phone calls. Siri and Shortcuts can open chats or call SocialHub contacts. The index stays on this device. Turning this off removes it and the suggestions."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Kontakte (Name, Spitzname und ein kleines Bild), Profile, Events, Spaces und Beiträge können in der Systemsuche erscheinen. Spotlight und Siri bieten dann Nachricht und Anruf für deine Kontakte an. Der Index bleibt auf diesem Gerät und SocialHub schickt dafür nichts an Apple. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht."
+            "value": "Deine Kontakte können in der Systemsuche mit einem Foto und eurem Treffpunkt oder ihrer Stadt angezeigt werden. Spotlight kann gespeicherte Telefonnummern für Anrufe verwenden. Siri und Kurzbefehle können Chats öffnen oder SocialHub-Kontakte anrufen. Der Index bleibt auf diesem Gerät. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht."
           }
         }
       }
@@ -96921,6 +97295,23 @@
         }
       }
     },
+    "sharing.copyLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link kopieren"
+          }
+        }
+      }
+    },
     "sharing.eventTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -96951,6 +97342,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, Gruppe"
+          }
+        }
+      }
+    },
+    "sharing.linkHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link teilen"
+          }
+        }
+      }
+    },
+    "sharing.makingShortLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making the short link…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzlink wird erstellt …"
           }
         }
       }
@@ -97063,6 +97488,40 @@
       },
       "comment": "Chat list line for a shared post whose author isn't known."
     },
+    "sharing.profileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil teilen"
+          }
+        }
+      }
+    },
+    "sharing.qrFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code for this link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Code für diesen Link"
+          }
+        }
+      }
+    },
     "sharing.quote": {
       "extractionState": "manual",
       "localizations": {
@@ -97116,6 +97575,23 @@
       },
       "comment": "Button: share a post again on your profile as a reference"
     },
+    "sharing.scanOrType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the code, or type the link."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code scannen oder den Link eintippen."
+          }
+        }
+      }
+    },
     "sharing.sendFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -97168,6 +97644,23 @@
         }
       },
       "comment": "names is a list like 'Christopher and Friday Makers'"
+    },
+    "sharing.shortLinkError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t make a short link. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kurzlink konnte nicht erstellt werden. Versuche es erneut."
+          }
+        }
+      }
     },
     "sharing.showLess": {
       "extractionState": "manual",
@@ -99351,6 +99844,40 @@
         }
       }
     },
+    "spaces.communitiesExplainer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A community is a group of people around this place who chat and meet regularly. Start one to bring neighbours, makers or regulars together."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Community ist eine Gruppe von Menschen rund um diesen Ort, die regelmäßig chatten und sich treffen. Gründe eine, um Nachbarn, Macherinnen oder Stammgäste zusammenzubringen."
+          }
+        }
+      }
+    },
+    "spaces.communitiesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communities at this Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communitys an diesem Space"
+          }
+        }
+      }
+    },
     "spaces.communitySpaces": {
       "extractionState": "manual",
       "localizations": {
@@ -99364,6 +99891,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spaces"
+          }
+        }
+      }
+    },
+    "spaces.createEventHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create event here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltung hier erstellen"
           }
         }
       }
@@ -99432,6 +99976,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast noch keine passenden Spaces gespeichert."
+          }
+        }
+      }
+    },
+    "spaces.eventsExplainer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can organise events here. Please check with the Space’s organisers first that it’s OK."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst hier Veranstaltungen organisieren. Bitte kläre vorher mit den Veranstaltern des Space, dass es in Ordnung ist."
+          }
+        }
+      }
+    },
+    "spaces.eventsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events at this Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltungen an diesem Space"
           }
         }
       }
@@ -99518,6 +100096,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space wird geladen …"
+          }
+        }
+      }
+    },
+    "spaces.metEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one yet. Only you can see this list: it is worked out on this device from the people you met at this Space."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch niemand. Nur du siehst diese Liste: Sie wird auf diesem Gerät aus den Menschen berechnet, die du an diesem Space getroffen hast."
+          }
+        }
+      }
+    },
+    "spaces.metNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you can see this. It is worked out on this device from the people you met here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du siehst das. Es wird auf diesem Gerät aus den Menschen berechnet, die du hier getroffen hast."
+          }
+        }
+      }
+    },
+    "spaces.metTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you met here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen, die du hier getroffen hast"
           }
         }
       }
@@ -99655,6 +100284,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weitere Treffpunkte (optional)"
+          }
+        }
+      }
+    },
+    "spaces.peopleTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Familiar faces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekannte Gesichter"
           }
         }
       }
@@ -99810,6 +100456,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Über den Ort"
+          }
+        }
+      }
+    },
+    "spaces.tabMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People met here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier getroffen"
           }
         }
       }
@@ -109265,6 +109928,23 @@
         }
       }
     },
+    "watch.loadingEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading events…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events werden geladen …"
+          }
+        }
+      }
+    },
     "watch.loadingPrivatePicture": {
       "extractionState": "manual",
       "localizations": {
@@ -109278,6 +109958,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privates Bild wird geladen"
+          }
+        }
+      }
+    },
+    "watch.loadingSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading spaces…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces werden geladen …"
           }
         }
       }
@@ -110465,6 +111162,40 @@
         }
       },
       "comment": "Status under your own chat message: the server has it."
+    },
+    "watch.shareLinkFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t make the link. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link konnte nicht erstellt werden. Versuche es noch einmal."
+          }
+        }
+      }
+    },
+    "watch.shareNotPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the people it’s shared with can see this, so it has no public link."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Personen, für die es freigegeben ist, können das sehen. Darum gibt es keinen öffentlichen Link."
+          }
+        }
+      }
     },
     "watch.sharedWith": {
       "extractionState": "manual",
