@@ -46,6 +46,7 @@ final class ChatListCacheTests: XCTestCase {
     func testOneRequestListsEveryChatWithItsDetails() async throws {
         seed()
         let session = try await signedIn()
+        await session.finishBackgroundWork()   // the sign-in's own list request is not the one counted
         let before = bridge.ops().count
         try await session.refreshChats()
         let ops = Array(bridge.ops().dropFirst(before))
