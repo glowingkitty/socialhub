@@ -11,7 +11,7 @@
 - Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
 - Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
 - Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>" --attach <screenshot/video>…` (see "Proof on Discord") or `ask --question "…" --recommendation "…"` (never for progress). It uses the same Discord channel and webhook configuration as OpenMates without copying it, and it is this project's done-signal: a confirmed push also writes the chat-lifecycle marker exactly like OpenMates' `agent_question.py`, so the supervisor counts the chat as done (✅) or waiting on Marco (❓). Use this script, not OpenMates' `agent_question.py`. Register long-running E2B work before ending a turn. A lifecycle wake belongs to the existing chat and is never a task for a new chat. Never print, log or commit webhook URLs.
-- **Test status at chat start**: read `~/projects/socialhub/.local/test-status.md` (written by the nightly E2B run) when a chat starts. It is information only: it lists the tests currently broken on `main`, with their first error line and since when. It is not a task; don't fix those tests unless your task asks for it. If your own work touches a broken area, say so in your done push (and don't count those failures as yours).
+- **Test status at chat start**: read `~/projects/socialhub/.local/test-status.md` (written by the nightly E2B run) when a chat starts. It is information only: it lists the tests currently broken in a full `dev` run, with their first error line and since when. It is not a task; don't fix those tests unless your task asks for it. If your own work touches a broken area, say so in your done push (and don't count those failures as yours).
 - Never commit, upload, or log a real Signal export or its contents. Import tests and proof use synthetic exports only.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
@@ -20,15 +20,16 @@
 - On the shared dev host, set `git config --local projectBranchPolicy.repoHooksPath .githooks`.
   On other hosts, set `git config --local core.hooksPath .githooks` to enable the same media check.
 
-- Use `main` as SocialHub's only integration branch during alpha. Each chat works in its own
-  Git worktree. Use a detached checkout or a short-lived task branch for work in progress.
-  Do not use long-lived feature branches or create a development branch during alpha. Remove
-  a merged task branch; preserve unmerged work before cleanup.
-- When product changes are complete and pass the relevant E2B checks, merge them into
-  `main`, push, deploy the merged revision to staging with `scripts/staging-deploy.sh`,
-  then register it for the shared TestFlight batch with `scripts/testflight-batch.sh request`.
-  Run full test suites only in E2B, away from the dev server.
-- Introduce a development branch after the final product name and payments are in place.
+- Work in a local worktree based on `origin/dev`. Commit, then submit that exact revision with
+  `scripts/ci-submit.sh`. Tier 1 runs every Apple target build and affected tests on GitHub Actions,
+  and web lint, unit and affected browser specs on E2B. Only a green candidate fast-forwards `dev`.
+  Rebase and resubmit if `dev` moved. Remove a merged worktree branch and preserve unmerged work.
+- Chats never push directly to `main`. One full Apple, web and Rust run verifies a fixed `dev`
+  revision every six hours or on demand via `scripts/ci-full-run.sh`. Only the promotion job can
+  fast-forward `main` to that revision after the full run passes.
+- Staging, production and TestFlight builds use promoted `main` revisions. Register product changes
+  with `scripts/testflight-batch.sh request` after promotion. Done means Tier 1 green, contained in
+  promoted `main`, and the required TestFlight build verified. See [CI pipeline](docs/runbooks/ci-pipeline.md).
 - Handle routine build and queue operations directly, including unblocking, requeueing, clearing confirmed stale locks and retrying. Ask Marco only about decisions involving costs, production, security or privacy trade-offs, architecture, legal matters, data deletion or publishing.
 
 ## On-device AI model downloads (Marco’s rule, 12 Dec 2026)
@@ -90,8 +91,7 @@ until all of this is true:
    state matching a web state in `frontend/scripts/apple-reference.mjs`). Live features use the
    shared Rust core through UniFFI against the same API as the live web build; no fixture stand-ins
    for something the web does live.
-3. **Built and tested**: use the GitHub Apple queue for app and kit checks. Record the tested main
-   revision and the queue result. Use the build Mac for the TestFlight release and any expressly
+3. **Built and tested**: record the exact Tier 1 result and the promoted Tier 2 result. Use the build Mac for the TestFlight release and any expressly
    requested check on a connected device.
 4. **Explicit parity pass**: compare the web and Apple states side by side (the web reference
    screenshots and the Apple code and views) and list every remaining difference in the done
@@ -143,7 +143,7 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   ```
   and ends its turn without polling. At most one release per hour, from the latest `origin/main`;
   the chat is woken with the build number, then sends its done push (name the build). A failed build is
-  reported to the chat that most likely broke it, which fixes main. `SOCIALHUB_TESTFLIGHT_DIRECT=1` only
+  reported to the chat that most likely broke it, which submits the fix through dev. `SOCIALHUB_TESTFLIGHT_DIRECT=1` only
   when Marco asks for an immediate build in that chat. Details: [runbook](docs/runbooks/testflight.md).
   **Versioning (owner rule, 19 Dec 2026):** bump the minor `MARKETING_VERSION` in `apple/project.yml`
   (0.3.0, 0.4.0, ...) for each bigger feature drop, in the commit that starts it; iOS, Mac and Watch
@@ -180,25 +180,10 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
 
 ## Testing and CI
 
-**Apple builds, unit tests and simulator/UI tests run on GitHub Actions macOS runners.** Submit
-a request from the chat and wait for its result:
-
-```sh
-python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub --lane build
-python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub --lane unit
-python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub --lane ui
-```
-
-Use build or unit for a quick check and UI for simulator or macOS app behavior. The connector runs
-the newest main, batches requests, and schedules the full UI lane when main advances. It reserves
-three of the five shared slots for this project and can borrow idle slots. One hosted job shares its
-runner across iPhone, iPad, Watch and macOS. The connector leaves running jobs in place and wakes
-each requesting chat when its run ends.
-
-**Daily tests** run every night (E2B suites plus the sharded Apple suite on GitHub macOS) and a morning
-job starts one fix chat when anything failed. Setup, result files, reruns and the quarantine rule:
-[docs/runbooks/daily-tests.md](docs/runbooks/daily-tests.md). A chat that fixes a failure verifies it with
-`scripts/e2b.sh` or `node scripts/daily/daily.mjs rerun …`.
+Apple builds and tests run on GitHub-hosted macOS. Use Tier 1 before integration and Tier 2
+for the shared full run. Use the existing targeted Apple rerun only for diagnosis. The nightly
+report reads the shared full run rather than scheduling another one. See
+[CI pipeline](docs/runbooks/ci-pipeline.md) and [daily tests](docs/runbooks/daily-tests.md).
 
 **Linux suites run in E2B**, never on the dev server, the same way OpenMates runs its CI: a fresh
 Linux E2B sandbox (Debian, 8 vCPU / 8 GB, Rust, Node 24, Playwright Chromium; slot and budget
@@ -219,15 +204,6 @@ scripts/e2b.sh all                           # every suite except bench, one san
 scripts/e2b.sh --revision <sha> shell -- <command>   # anything else, after the base setup
 ```
 
-- **Nightly full run** (`scripts/nightly-tests.sh`, user timer `socialhub-nightly-tests.timer`, 03:00
-  Europe/Berlin, installed by `infra/dev-host/install.sh`): every suite except bench and Apple, plus
-  `cli` and `shell-lint`, each in its own E2B sandbox against `origin/main` (web-core includes the
-  former daily onboarding check). An infrastructure failure (no sandbox, E2B error, timeout) is retried
-  once and then reported as infrastructure, not as test failures. Results go to
-  `.local/test-status.md` in the main checkout (history `.local/nightly/state.json`, logs
-  `.local/nightly/latest/`). Discord gets one push per night only when something changed (newly
-  failing with the likely commit and chat, newly fixed, infrastructure failure), plus a short weekly
-  summary on Sundays. Run it by hand with `systemctl --user start socialhub-nightly-tests.service`.
 - Long suites outlast a turn: start them with `run_in_background` (Claude) or a background job with a
   completion waiter (Codex) and end the turn; the completion wakes the chat. Don't poll.
 - Report the final `E2B <suite> passed|failed(N) <sha> <time>` line. Never claim a pass from another

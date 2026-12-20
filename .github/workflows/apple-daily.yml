@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       source_commit:
-        description: Full 40-character commit of main to test
+        description: Full 40-character commit to test
         type: string
         required: true
       date:
@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: apple-daily
+  group: apple-full-suite
   cancel-in-progress: false
 
 env:
@@ -86,12 +86,17 @@ jobs:
           persist-credentials: false
       - name: Build the core and the summary runtime
         env:
+          ONLY: ${{ inputs.only }}
           APPLE_CI_MODE: apple-ui   # also writes the long-chat journal that LongChatUITests read
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           ./apple/scripts/build-core.sh --hosted-ci
           ./apple/scripts/prepare-summary-runtime.sh --with-simulator
           mkdir -p "$RUNNER_TEMP/share"
+          
+          if [[ -z "$ONLY" ]]; then
+            swift test --package-path apple/CoreSmoke
+          fi
           tar -C apple -cf "$RUNNER_TEMP/share/prepared.tar" build/core/SocialHubCore.xcframework build/summary-runtime
           cp "$RUNNER_TEMP/long-chat-journal.json" "$RUNNER_TEMP/share/" 2>/dev/null || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -108,7 +113,7 @@ jobs:
     timeout-minutes: 110
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 2
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.key }}
     steps:
@@ -136,7 +141,7 @@ jobs:
           retention-days: 14
 
   summary:
-    needs: [kit, ui]
+    needs: [plan, kit, prepare, ui]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -150,9 +155,19 @@ jobs:
           pattern: result-*
           path: results
       - name: Merge
+        env:
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          KIT_RESULT: ${{ needs.kit.result }}
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          UI_RESULT: ${{ needs.ui.result }}
+          ONLY: ${{ inputs.only }}
         run: |
+          set -o pipefail
           python3 -I .github/apple-daily.py summary --results results --out apple-daily-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          python3 -I .github/apple-daily.py verify-summary --results results --out apple-daily-summary.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: apple-daily-summary
           path: apple-daily-summary.json

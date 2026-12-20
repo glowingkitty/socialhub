@@ -5,7 +5,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [apple-build, apple-unit, apple-ui]
+        options: [apple-build, apple-unit, apple-ui, tier1]
         required: true
       source_commit:
         type: string
@@ -15,7 +15,13 @@ on:
         required: true
       devices:
         type: string
-        required: true
+        default: ''
+      base_commit:
+        type: string
+        default: ''
+      candidate_slot:
+        type: string
+        default: ''
       unit_package:
         type: string
         default: ''
@@ -26,9 +32,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: apple-ci-${{ inputs.candidate_slot || inputs.dispatch_token }}
+  cancel-in-progress: true
+
 jobs:
   apple:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && inputs.mode != 'tier1'
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -64,5 +74,71 @@ jobs:
         with:
           name: apple-proof
           path: ${{ runner.temp }}/apple-proof
+          if-no-files-found: ignore
+          retention-days: 7
+
+  tier1:
+    if: github.event.repository.private == false && inputs.mode == 'tier1'
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, mac, watch, kit]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      BASE_COMMIT: ${{ inputs.base_commit }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - name: Fetch comparison commit
+        run: |
+          [[ "$BASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$BASE_COMMIT"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          xcodebuild -version
+      - name: Restore Apple Rust core
+        if: matrix.platform != 'kit'
+        id: core
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: apple/build/core/SocialHubCore.xcframework
+          key: tier1-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
+      - name: Restore summary runtime
+        if: matrix.platform == 'ios' || matrix.platform == 'mac'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: apple/build/summary-runtime
+          key: tier1-summary-Xcode26.6-${{ runner.arch }}-${{ hashFiles('apple/scripts/prepare-summary-runtime.sh') }}
+      - name: Restore SPM and DerivedData
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            apple/build/tier1-spm
+            apple/build/tier1-${{ matrix.platform }}
+            apple/SocialHubKit/.build
+          key: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-${{ inputs.source_commit }}
+          restore-keys: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-
+      - name: Prepare app
+        if: matrix.platform != 'kit'
+        env:
+          CORE_CACHE: ${{ steps.core.outputs.cache-hit }}
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          if [[ "$CORE_CACHE" != true ]]; then ./apple/scripts/build-core.sh --hosted-ci; fi
+          if [[ "$PLATFORM" != watch ]]; then ./apple/scripts/prepare-summary-runtime.sh --with-simulator; fi
+          xcodegen generate --spec apple/project.yml
+      - name: Compile targets and run affected tests
+        run: .github/apple-tier1.sh "$PLATFORM"
+      - name: Keep targeted test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tier1-${{ matrix.platform }}
+          path: ${{ runner.temp }}/tier1-*.xcresult
           if-no-files-found: ignore
           retention-days: 7

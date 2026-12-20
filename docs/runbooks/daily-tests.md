@@ -1,31 +1,18 @@
 # Daily tests
 
-One full test run every night, one place for its result, one morning job that acts on it.
-Set up 19 Dec 2026 (owner: Marco). Nothing heavy runs on the dev host: it only dispatches, polls and
-files results.
+The daily report summarizes the latest [Tier 2 batch](ci-pipeline.md). The full suite runs
+on a fixed dev SHA every six hours and on demand. The nightly timers snapshot its results
+for the connector's morning job. They do not start a second Apple or E2B run.
 
-## What runs
+| Part | Where | What |
+|---|---|---|
+| Apple kit and core | GitHub macOS | SocialHubKit and the Swift core smoke package |
+| Apple UI | GitHub macOS | All XCUITest shards on iPhone, iPad, Mac and Watch, including the two additional Billing phones |
+| Web and Rust | E2B | Frontend, four Playwright shards, motion, real web stack, Rust tests and lint, CLI and shell checks |
 
-| Part | Where | Started by | What |
-|---|---|---|---|
-| Apple kit | GitHub `macos-26` | `apple-daily.yml` job `kit` | `swift test` of `apple/SocialHubKit` (no Rust core needed) |
-| Apple UI | GitHub `macos-26`, one job per shard | `apple-daily.yml` job `ui` | every XCUITest on iPhone 17, iPad Air 11" (M4), Mac and Watch, plus the Billing checks on iPhone 13 mini and 17 Pro Max |
-| Web and Rust | E2B sandboxes | `scripts/nightly-tests.sh` | `frontend`, `playwright` (4 shards), `motion`, `web-core` (real backend: WASM core + server + CLI + Playwright, the same stack staging runs), `rust-test`, `rust-lint`, `cli`, `shell-lint` |
-
-Timeline (UTC; Berlin is +1 in winter):
-
-- **21:00** `socialhub-daily-tests.timer` runs `scripts/daily/daily.mjs start`: records the day (newest `main`),
-  dispatches `apple-daily.yml`, then runs the E2B suites against the same commit.
-- **every 20 min** `socialhub-daily-collect.timer` runs `daily.mjs collect`: when the Apple run and the E2B suites
-  have both ended it downloads the Apple summary, merges everything and finalizes the day. A day that is still
-  not finished after 10 hours is closed with a problem entry ("gave up…"), never left open.
-- **06:00** the connector's `openmates-socialhub-daily.timer` runs `openmates-dev-mcp/socialhub_daily.py morning`
-  (waits up to 90 min for a still-running day, then acts, see "Morning job").
-
-Install (dev host): `infra/dev-host/install.sh` (units and `socialhub-daily-run.sh`; it retires the old 03:00 nightly
-timer, the E2B runner it started is now called by the daily run) and, for the morning job,
-`install -m 644 openmates-socialhub-daily.{service,timer} ~/.config/systemd/user/` in `openmates-dev-mcp`, then
-`systemctl --user daemon-reload && systemctl --user enable --now openmates-socialhub-daily.timer`.
+The nightly snapshot runs at 21:00 UTC and refreshes every 20 minutes. The connector reads
+that report in its 06:00 UTC morning job. Failures identified by the Tier 2 controller go to
+the responsible chat when the batch fails. Fixes go through Tier 1 and promotion.
 
 ## Apple sharding
 
@@ -38,7 +25,7 @@ next run without editing anything.
   reports the rest as "not run", so a slow shard is a visible problem, not a cancelled run.
 - The Rust core and the summary runtime are built once (about 35 minutes, job `prepare`) and passed to the
   shards as an artifact. The kit job does not need them.
-- At most 4 shards run in parallel (`max-parallel`), plus the kit job. GitHub queues the rest when the
+- At most 2 shards run in parallel (`max-parallel`), plus the kit job. GitHub queues the rest when the
   account's macOS limit (5, shared with other projects) is reached; the connector's Apple queue does not
   count this workflow.
 - A failed test is run once more on its own. Passing the second time is reported as **flaky**, never as green.
@@ -71,14 +58,14 @@ run to the end, lost shards, timeouts), `apple.url`, `e2b.logs`.
   and slot queue apply). The prompt carries the failing tests (newest breakage first), the problems, the commit
   range and compare link, the Apple run and where the logs are. At most one chat per day (marker in
   `~/.local/state/socialhub-daily/morning/`).
-- The chat finds the root cause, fixes it on `main`, verifies with a rerun and reports in Discord. It never skips a
+- The chat finds the root cause, submits the fix through `dev`, verifies via Tier 2 and reports in Discord. It never skips a
   test silently (see "Quarantine").
 - Dry run: `python3 socialhub_daily.py morning --dry-run [--date D]` prints the note or the prompt.
 
 ## Reruns
 
 - E2B: `scripts/e2b.sh <suite> [args]` (commit first), e.g. `scripts/e2b.sh playwright tests/flows/x.spec.ts`.
-- Apple, only what was fixed (the commit must be on GitHub: `main`, or `dev` for unmerged work):
+- Apple, only what was fixed (the commit must be on GitHub: `main`, or `dev` for integrated work):
   `node scripts/daily/daily.mjs rerun --only "kit,iphone:ChatsUITests,macos:LongChatUITests/testX" --sha <sha>`
   then `node scripts/daily/daily.mjs rerun-result <run id>`. `kit` reruns the unit tests (about 20 minutes); any UI
   item adds the 35-minute core build once.
@@ -107,9 +94,8 @@ may be quarantined: the test keeps running, its failure is marked in the test wi
 
 ## When something looks wrong
 
-- No result file for a day: `systemctl --user status socialhub-daily-tests.service` and
-  `journalctl --user -u socialhub-daily-tests -n 50`. `daily.mjs start --force` redoes the day.
-- Apple run "not started": the dispatch needs `gh` logged in with workflow rights on the repository and
-  `apple-daily.yml` on `main`.
-- A shard missing in the summary: open the run, look at that matrix job; `problems` names it.
-- Never ask Marco about CI minutes or billing: the repository is public, hosted macOS minutes are free.
+- No result file for a day: check `systemctl --user status socialhub-ci-full.service` and
+  `journalctl --user -u socialhub-ci-full.service -n 50`. Request a full run with
+  `scripts/ci-full-run.sh`.
+- A missing Apple summary or shard blocks promotion. Inspect the entries in `problems` and the
+  GitHub run linked in the report.

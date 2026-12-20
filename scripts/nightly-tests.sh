@@ -22,7 +22,7 @@ set -euo pipefail
 src="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The main checkout owns .local (status file, state, Discord config); the runner may live in a worktree.
 main="${SOCIALHUB_MAIN_CHECKOUT:-$(cd "$(git -C "$src" rev-parse --git-common-dir)/.." && pwd)}"
-state="$main/.local/nightly"
+state="${SOCIALHUB_NIGHTLY_STATE:-$main/.local/nightly}"
 status_file="${SOCIALHUB_TEST_STATUS:-$main/.local/test-status.md}"
 revision=origin/main notify=1 only=""
 while [[ $# -gt 0 ]]; do
@@ -43,7 +43,7 @@ fi
 
 git -C "$src" fetch --quiet origin main
 sha="$(git -C "$src" rev-parse --verify "$revision^{commit}")"
-stamp="$(date -u +%Y-%m-%dT%H%MZ)"
+stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
 run="$state/runs/$stamp"
 mkdir -p "$run"
 ln -sfn "$run" "$state/latest"
@@ -122,6 +122,13 @@ node "$src/scripts/nightly/report.mjs" "${report_args[@]}" > "$run/report.json"
 summary="$(jq -r '.summary' "$run/report.json")"
 echo "nightly: $summary"
 echo "nightly: status → $status_file"
+if [[ -n "${SOCIALHUB_CI_E2B_RESULT:-}" ]]; then
+  # The controller checks every expected job and exact revision before promotion.
+  jq --arg sha "$sha" --arg logs "$run" '
+    .history[-1] | select(.sha == $sha) | . + {logs: $logs}
+  ' "$state/state.json" > "$SOCIALHUB_CI_E2B_RESULT.tmp"
+  mv "$SOCIALHUB_CI_E2B_RESULT.tmp" "$SOCIALHUB_CI_E2B_RESULT"
+fi
 
 if (( notify )) && [[ "$(jq -r '.notify' "$run/report.json")" == true ]]; then
   # Not a chat: a fixed sender id and no chat-lifecycle marker (OPENMATES_ROOT points nowhere).

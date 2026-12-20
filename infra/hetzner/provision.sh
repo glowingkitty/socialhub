@@ -93,7 +93,8 @@ if want images; then
       docker save "socialhub-server:$tag" "socialhub-web:$tag" | gzip -1 | vm 'gunzip | docker load'
     fi
   else
-    rev="$(git -C "$root" rev-parse HEAD)"
+    if (( ! dry )); then git -C "$root" fetch --quiet origin main; fi
+    rev="$(git -C "$root" rev-parse origin/main)"
     echo "building $rev on the VM (about 40 minutes on 2 vCPU; the swap file covers the memory peak)"
     if (( dry )); then echo "[dry-run] git archive $rev | ssh docker build"; else
       git -C "$root" archive "$rev" | vm 'rm -rf /opt/socialhub-src && mkdir -p /opt/socialhub-src && tar -C /opt/socialhub-src -xf -'

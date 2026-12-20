@@ -98,6 +98,15 @@ playwright_specs() { # $1: PW_MOTION value, rest: playwright args
 run_suite() {
   local name="$1"; shift
   case "$name" in
+    tier1-web)
+      frontend_deps
+      browsers chromium
+      step "web lint and type checks"; pn check
+      step "web unit specs"; pn exec playwright test tests/unit --project=phone --reporter=list --retries=0
+      if (( $# )); then
+        playwright_specs skip --pass-with-no-tests --retries=0 "$@"
+        PW_WORKERS=1 playwright_specs only --pass-with-no-tests --retries=0 "$@"
+      fi ;;
     frontend)
       frontend_deps
       step "tsc"; pn check

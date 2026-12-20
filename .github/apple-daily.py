@@ -321,6 +321,31 @@ def summarize(results: Path) -> dict:
     return {"areas": areas, "failed_tests": failed, "flaky_tests": flaky, "problems": problems}
 
 
+def verify_summary(results: Path, output: Path) -> int:
+    summary = json.loads(output.read_text())
+    problems = summary["problems"]
+    matrix = json.loads(os.environ.get("MATRIX") or "{}")
+    expected = [entry["key"] for entry in matrix.get("include", [])]
+    only = os.environ.get("ONLY", "")
+    if not only or "kit" in only.split(","):
+        expected.append("kit")
+    for key in expected:
+        if not (results / f"result-{key}" / "result.json").is_file():
+            problems.append(f"Missing Apple result: {key}")
+    required = ["PLAN_RESULT"]
+    if "kit" in expected:
+        required.append("KIT_RESULT")
+    if any(key != "kit" for key in expected):
+        required.extend(("PREPARE_RESULT", "UI_RESULT"))
+    for job in required:
+        if os.environ.get(job) != "success":
+            problems.append(f"{job}: {os.environ.get(job, 'missing')}")
+    if not expected:
+        problems.append("No Apple jobs were planned")
+    output.write_text(json.dumps(summary, indent=1))
+    return int(bool(problems or summary["failed_tests"] or summary["flaky_tests"]))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -329,7 +354,10 @@ def main() -> int:
     r = sub.add_parser("run"); r.add_argument("--device", required=True); r.add_argument("--shard", required=True)
     r.add_argument("--out", type=Path, required=True); r.add_argument("--only", default="")
     s = sub.add_parser("summary"); s.add_argument("--results", type=Path, required=True); s.add_argument("--out", type=Path, required=True)
+    v = sub.add_parser("verify-summary"); v.add_argument("--results", type=Path, required=True); v.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.cmd == "verify-summary":
+        return verify_summary(args.results, args.out)
     if args.cmd == "plan":
         print(json.dumps(plan(args.tests_per_shard, args.only), separators=(",", ":")))
         return 0

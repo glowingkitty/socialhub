@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily SocialHub tests, 21:00 UTC (22:00 Berlin in winter)
+Description=Snapshot the latest SocialHub Tier 2 result at 21:00 UTC
 
 [Timer]
 OnCalendar=*-*-* 21:00:00 UTC

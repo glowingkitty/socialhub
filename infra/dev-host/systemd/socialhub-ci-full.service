@@ -1,0 +1,7 @@
+[Unit]
+Description=SocialHub full verification and promotion
+
+[Service]
+Type=oneshot
+TimeoutStartSec=0
+ExecStart=%h/.local/libexec/socialhub-ci-full-run.sh

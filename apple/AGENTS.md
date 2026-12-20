@@ -58,6 +58,6 @@ accessibility label; tests address controls by `accessibilityIdentifier`.
 
 Use `scripts/testflight-batch.sh request` for TestFlight releases. The build Mac also handles
 expressly requested physical-device checks. Apple builds, unit tests and simulator/UI checks run
-on GitHub through `python3 ~/projects/openmates-dev-mcp/apple_ci_queue.py request socialhub`.
-Use `--lane ui` for simulator and macOS app behavior. Keep XCTest/XCUITest coverage alongside native
+on GitHub through Tier 1 and the shared Tier 2 run. See
+[CI pipeline](../docs/runbooks/ci-pipeline.md). Keep XCTest/XCUITest coverage alongside native
 changes and record which exact revision and device were verified. Run web and Rust checks in E2B.

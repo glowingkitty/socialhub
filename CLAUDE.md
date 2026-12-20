@@ -13,14 +13,14 @@
   user asks. Never copy OpenMates private notes or credentials into this repo, and never put
   anything about SocialHub into the OpenMates repo (AGENTS.md "OpenMates boundary").
 - Git: follow Marco's alpha workflow in `AGENTS.md`. Work in a per-chat worktree and
-  integrate only into `main` after E2B passes, then deploy product changes to staging and
+  submit to `dev` through Tier 1, then wait for green Tier 2 promotion to `main` before staging and
   request the shared TestFlight batch. Commit with a clear message and push without rewriting
   history or force-pushing. Do not commit `.env`, `.local/`, `.tools/` or build output.
 - Follow `AGENTS.md` for nightly status, E2B checks, web and Apple parity, staging, the usage
   guard and batched TestFlight. In Claude, start E2B and job waiters with Bash
   `run_in_background: true` so completion wakes this chat. Helpers return their commit SHA
   or run their own E2B checks.
-- Submit Apple builds, unit tests and simulator/UI checks through the shared GitHub Apple queue
+- Submit Apple builds and affected tests with `scripts/ci-submit.sh`. For full verification, use the shared six-hour GitHub and E2B run
   in AGENTS.md. Run web and Rust checks in E2B. Reserve the build Mac for TestFlight, App Store
   releases and expressly requested checks on connected devices. Keep dev-host checks lightweight.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
