@@ -10,8 +10,9 @@ export default async function (page, { checkpoint, caption }) {
   // The recorder runs Linux Chromium; show the Apple-device behaviour.
   await apple(page);
   const openNavigate = async () => {
-    await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
     const space = page.getByRole("region", { name: "Space details" });
+    // After a reload the space pane may already be open.
+    if (!(await space.isVisible())) await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
     await space.locator(".gathering-action-row").getByText("Navigate", { exact: true }).scrollIntoViewIfNeeded();
     await space.getByRole("button", { name: "Navigate", exact: true }).click();
     const sheet = page.getByRole("dialog", { name: "Navigate" });
@@ -45,6 +46,7 @@ export default async function (page, { checkpoint, caption }) {
   await checkpoint("setting-google");
   await setting.getByRole("button", { name: "Apple Maps" }).click();
   await expect(setting.getByRole("button", { name: "Apple Maps" })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(600); // the pressed style settles before the shot
   caption("Choosing Apple Maps.");
   await checkpoint("setting-apple");
 
