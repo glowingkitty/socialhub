@@ -66,7 +66,7 @@ enum SpeechBenchmarkRunner {
         }
         let summaries = SpeechBenchmark.summarize(rows)
         let report = Report(device: deviceName(), os: ProcessInfo.processInfo.operatingSystemVersionString,
-                            date: ISO8601DateFormatter().string(from: Date()), summaries: summaries,
+                            date: SharedFormatters.isoSeconds(Date()), summaries: summaries,
                             verified: SpeechBenchmark.verifiedLanguages(summaries).sorted(), measurements: rows, skipped: skipped)
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let encoder = JSONEncoder()
