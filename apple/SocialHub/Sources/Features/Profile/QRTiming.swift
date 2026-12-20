@@ -1,5 +1,6 @@
 import Foundation
 import os
+import SocialHubKit
 
 /// Time from opening Share to the first frame with the live QR (docs/specs/offline-qr.md: under
 /// 100 ms). Logged with a signpost and a log line ("time to QR …") for Instruments and device
