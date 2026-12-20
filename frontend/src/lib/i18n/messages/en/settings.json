@@ -196,7 +196,7 @@
   "limitedMedia": "Limited to {size} by the free space on this device.",
   "spotlightTitle": "Show SocialHub in Spotlight",
   "spotlightPaused": "Spotlight search is paused while SocialHub app lock is on.",
-  "spotlightSummary": "Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions.",
+  "spotlightSummary": "Your contacts can appear in system search with a photo and where you met or their city. Spotlight can use saved phone numbers for phone calls. Siri and Shortcuts can open chats or call SocialHub contacts. The index stays on this device. Turning this off removes it and the suggestions.",
   "spotlightPost": "Post",
   "spotlightPostBy": "Post by {name}",
   "spotlightContactType": "SocialHub contact",

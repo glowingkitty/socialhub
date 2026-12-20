@@ -108,7 +108,7 @@ EARLY_UI_TESTS = {
         "ContactShortcutsUITests/testContactLinkOpensTheProfile",
         "ContactShortcutsUITests/testMessageLinkOpensTheChat",
         "ContactShortcutsUITests/testCallLinksAndUnknownContactsDoNothing",
-        "ContactShortcutsUITests/testPrivacySettingNamesContactsAndActions",
+        "ContactShortcutsUITests/testPrivacySettingExplainsIndexedContactDetails",
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
         "EventsUITests/testSignedOutCreationShowsAccountPrompt",
         "AddContactUITests/testPeopleAddButtonOpensTheScannerWithTheNoCameraState",

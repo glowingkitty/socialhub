@@ -80,6 +80,7 @@ final class AppModel: DemoStateHolder {
         : true {
         didSet {
             if !AppLockController.testing { UserDefaults.standard.set(spotlightEnabled, forKey: SpotlightSearch.preferenceKey) }
+            _ = updateSpotlightIndex()
         }
     }
     /// Privacy → Last active, demo mode (docs/specs/last-seen.md; LastSeen.swift): on by default,
@@ -536,6 +537,8 @@ final class AppModel: DemoStateHolder {
     #if os(iOS)
     let notificationAvatars = NotificationAvatars()
     #endif
+    var spotlightContactsAccount: String?
+    var spotlightImportedContacts: [SavedContact] = []
     var contactPhotoRevision = 0
     @ObservationIgnored var loadingContactPhotos: Set<String> = []
 
@@ -553,6 +556,7 @@ final class AppModel: DemoStateHolder {
         }
         await loadLiveContacts()
         mirrorLive()
+        _ = updateSpotlightIndex()
         // Media sync: register this device, keep media on arrival, serve the other devices.
         startMediaSync()
     }
@@ -573,6 +577,7 @@ final class AppModel: DemoStateHolder {
         Task {
             do {
                 try await live.signOut()
+                _ = updateSpotlightIndex()
                 // Signing out clears this device completely (owner decision 28 Nov 2026, web
                 // real.ts signOut): keys, journal, contacts, local profile, files and settings.
                 await wipeDevice()
@@ -619,7 +624,9 @@ final class AppModel: DemoStateHolder {
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         let profileImagesChanged = next.people.map(\.avatar) != state.people.map(\.avatar)
+        let spotlightRecordsChanged = next.people != state.people || next.posts != state.posts || next.events != state.events
         if next != state { state = next }
+        if spotlightRecordsChanged { _ = updateSpotlightIndex() }
         if profileImagesChanged { scheduleFeedCacheSave() }
         #if os(iOS)
         // The paired watch gets the real People list with thumbnails (WatchCompanion.sendPeople).

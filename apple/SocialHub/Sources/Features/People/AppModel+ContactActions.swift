@@ -32,6 +32,48 @@ extension AppModel {
         }
     }
 
+    /// Revalidate the account and kind when executing a cached system action.
+    func performIndexedContactAction(_ identifier: String, call: Bool) async throws {
+        guard spotlightEnabled, !appLock.settings.enabled, ProtectedData.available, let live = guest.live else {
+            throw CancellationError()
+        }
+        await live.start()
+        guard guest.live === live, let account = live.status?.accountId, live.isSignedIn,
+              let unscoped = SpotlightEntry.unscopedIdentifier(identifier, account: account),
+              let route = SpotlightEntry.route(for: unscoped), route.kind.isContact else { throw CancellationError() }
+        if spotlightSnapshot.entries[unscoped] == nil {
+            if route.kind == .imported { await loadLiveContacts() }
+            else { try? await live.refreshConnections() }
+        }
+        guard !Task.isCancelled, ContactActions.shared.model === self, spotlightEnabled,
+              !appLock.settings.enabled, ProtectedData.available, guest.live === live, live.isSignedIn, live.status?.accountId == account,
+              let entry = spotlightSnapshot.entries[unscoped] else { throw CancellationError() }
+        if call {
+            guard entry.canCallInSocialHub else { throw CancellationError() }
+            callContact(entry.id, video: false)
+        } else if !openSpotlightContact(entry) {
+            throw CancellationError()
+        }
+    }
+
+    @discardableResult
+    func openSpotlightContact(_ entry: SpotlightEntry) -> Bool {
+        if entry.kind == .contact {
+            if let chat = directChat(with: entry.id) { openChat(chat.id) }
+            else { startChat(with: entry.id) }
+            return true
+        }
+        guard entry.kind == .imported,
+              let contact = spotlightImportedContacts.first(where: { $0.id == entry.id }) else { return false }
+        if let target = ContactReach.messageTarget(for: contact, order: messengerOrder(for: contact)) {
+            ContactLinkOpener.open(target.href)
+        } else {
+            if section != .people { prepareSwitch(to: .people); select(.people) }
+            show(.contact(contact.id))
+        }
+        return true
+    }
+
     /// The contact's own order of messengers (the editable order stored in the contact's encrypted
     /// data by the profile). nil keeps the order the profile icons show. Single hook for that field.
     func messengerOrder(for contact: SavedContact) -> [String]? { contact.messengerOrder }
@@ -65,9 +107,12 @@ extension AppModel {
         }
         if guest.isLive {
             guard let live = guest.live, personId.hasPrefix(LiveMirror.personPrefix) else { return }
+            let account = live.status?.accountId
             Task { @MainActor in
                 do {
                     let id = try await live.createChat(with: personId)
+                    guard guest.live === live, live.status?.accountId == account, live.isSignedIn,
+                          !appLock.settings.enabled, !isBlocked(personId) else { return }
                     mirrorLive()
                     openChat(id)
                     startCall(id, media: media)
@@ -100,7 +145,7 @@ extension AppModel {
     func donateContactInteraction(chatId: String, call: CallMediaKind? = nil) {
         #if os(iOS)
         guard spotlightEnabled, !appLock.settings.enabled, !AppLockController.testing,
-              guest.isLive, guest.live?.isSignedIn == true,
+              guest.isLive, guest.live?.isSignedIn == true, let account = guest.live?.status?.accountId,
               let chat = state.conversations.first(where: { $0.id == chatId }), !GroupChats.isGroup(chat),
               let personId = chat.personIds.first, !isBlocked(personId),
               let person = person(personId), person.connected,
@@ -108,7 +153,7 @@ extension AppModel {
                                                  handle: person.handle,
                                                  thumbnail: ProfileImageStore.isPath(person.avatar) ? person.avatar : nil)
         else { return }
-        ContactDonations.donate(entry, chatId: chatId, call: call)
+        ContactDonations.donate(entry, account: account, chatId: chatId, call: call)
         #endif
     }
 

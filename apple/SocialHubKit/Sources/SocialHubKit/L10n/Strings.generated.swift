@@ -10886,8 +10886,8 @@ extension L10n {
         public static var spotlightPost: String { L10n.string("settings.spotlightPost", "Post") }
         /// Post by {name}
         public static func spotlightPostBy(name: String) -> String { L10n.format("settings.spotlightPostBy", "Post by %1$@", [L10n.Arg.string(name)]) }
-        /// Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions.
-        public static var spotlightSummary: String { L10n.string("settings.spotlightSummary", "Your contacts (name, nickname and a small picture), profiles, events, spaces and posts can appear in system search. Spotlight and Siri then offer Message and Call for your contacts. The index stays on this device and SocialHub sends nothing to Apple for it. Turning this off removes it and the suggestions.") }
+        /// Your contacts can appear in system search with a photo and where you met or their city. Spotlight can use saved phone numbers for phone calls. Siri and Shortcuts can open chats or call SocialHub contacts. The index stays on this device. Turning this off removes it and the suggestions.
+        public static var spotlightSummary: String { L10n.string("settings.spotlightSummary", "Your contacts can appear in system search with a photo and where you met or their city. Spotlight can use saved phone numbers for phone calls. Siri and Shortcuts can open chats or call SocialHub contacts. The index stays on this device. Turning this off removes it and the suggestions.") }
         /// Show SocialHub in Spotlight
         public static var spotlightTitle: String { L10n.string("settings.spotlightTitle", "Show SocialHub in Spotlight") }
         /// Video call

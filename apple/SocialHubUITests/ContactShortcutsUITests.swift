@@ -36,14 +36,15 @@ final class ContactShortcutsUITests: SocialHubUITestCase {
         XCTAssertFalse(any(app, "person-profile").exists)
     }
 
-    func testPrivacySettingNamesContactsAndActions() {
+    func testPrivacySettingExplainsIndexedContactDetails() {
         let app = launch(section: "people")
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
         let summary = any(app, "spotlight-search-summary")
         waitFor(summary)
         XCTAssertTrue(summary.label.contains("contacts"))
-        XCTAssertTrue(summary.label.contains("Message and Call"))
+        XCTAssertTrue(summary.label.contains("where you met"))
+        XCTAssertTrue(summary.label.contains("phone numbers"))
         XCTAssertEqual(app.buttons["spotlight-search-setting"].value as? String, "On")
         snapshot(app, "\(device)-light-spotlight-contacts")
     }

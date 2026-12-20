@@ -58,6 +58,7 @@ extension AppModel {
     func deleteContact(_ id: String) {
         guard let removed = try? backend.contacts.remove(id) else { return }
         if let photo = removed.photoId { ContactPhotoStore.shared.delete(photo) }
+        _ = updateSpotlightIndex()
         if let live = guest.live { Task { try? await live.deleteContact(id) } }
     }
 

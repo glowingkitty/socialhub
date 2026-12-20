@@ -10,9 +10,13 @@ extension AppModel {
     /// Loads the contact book from the core (start, sign-in) and its photos into memory.
     func loadLiveContacts() async {
         guard let live = guest.live, live.status?.signedIn == true else { return }
-        guard let contacts = try? await live.loadContacts() else { return }
-        let identity = live.status?.accountId
-        guard identity != nil, guest.live === live, live.status?.signedIn == true else { return }
+        guard let identity = live.status?.accountId,
+              let contacts = try? await live.loadContacts(),
+              guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
+        spotlightContactsAccount = identity
+        spotlightImportedContacts = contacts
+        state.contacts = contacts
+        _ = updateSpotlightIndex()
         let portraits = contacts.compactMap(\.photoId)
         let backgrounds = contacts.compactMap(\.backgroundId)
         let photos = portraits + backgrounds
@@ -24,9 +28,10 @@ extension AppModel {
             _ = await ContactPhotoThumbnails.shared.thumbnail(photo, pixels: ContactPhotoThumbnails.listPixels)
         }
         guard guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
-        state.contacts = contacts
         if !cached.isEmpty { contactPhotoRevision += 1 }
+        _ = updateSpotlightIndex()
         await warmContactPhotos(portraits, portraits: true, live: live)
+        _ = updateSpotlightIndex()
         await warmContactPhotos(backgrounds, portraits: false, live: live)
         if live.status?.signedIn == true, live.status?.accountId == identity, state.contacts == contacts {
             await LiveContactPhotoCache.shared.keep(Set(photos))
@@ -73,6 +78,7 @@ extension AppModel {
                 if let index = state.contacts.firstIndex(where: { $0.id == saved.id }) {
                     state.contacts[index] = stored
                 }
+                await loadLiveContacts()
             } catch {
                 notify(CoreErrors.message(error, fallback: L10n.AddContact.saveFailedDevice))
             }

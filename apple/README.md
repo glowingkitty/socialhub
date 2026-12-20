@@ -512,19 +512,13 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
   `frontend/tests/flows/chat-message-menu-fit.spec.ts` (phone, laptop and a 320×568 phone). Parity:
   same layout rule (`MessageMenuLayout` / `placeMessageMenu`), lifted preview capped at 40% with a
   fade, scrolling menu with edge fades.
-- Contacts in Spotlight and Siri (Marco, 13 Dec 2026): `ContactShortcutsTests` and
-  `SpotlightEntryTests` (kit: contact entries with nickname and thumbnail key, name matching for
-  the App Intents query, `socialhub://contact/<id>[/message]` links that never start calls; these
-  also passed in a standalone Linux check of the two kit files, because the Linux kit test runner
-  crashes on an existing MainActor test before it reaches them), `ContactShortcutsUITests`
-  (iPhone/iPad: link → profile, `/message` → chat, call links and unknown ids do nothing, Privacy
-  text; screenshots `contact-link-profile`, `contact-link-chat`, `spotlight-contacts`) and
-  `SocialHubMacUITests/SpotlightSettingsUITests` (Mac setting; `mac-light-spotlight-contacts`; the
-  Mac link check was dropped because `XCUIApplication.open(_:)` starts a second app instance on macOS). Not testable in XCUITest and still unverified on a device:
-  Spotlight showing a contact with its thumbnail, Siri/Spotlight Message and Call through the App
-  Shortcuts, and iOS suggestions from the donated interactions. Parity: native-only system
-  integration with no web counterpart (the Privacy setting exists on Apple only, iPhone, iPad and
-  Mac); interaction donations are iPhone/iPad only.
+- Contacts in Spotlight and Siri: `SpotlightEntryTests`, `ContactShortcutsTests` and
+  `ContactReachTests` cover result metadata, app-scoped calls, the first available messenger,
+  and account-scoped index updates. On iPhone and iPad, `ContactShortcutsUITests` checks the
+  profile and chat deep links and captures `spotlight-contacts`. The Mac counterpart is
+  `SocialHubMacUITests/SpotlightSettingsUITests`. Core Spotlight, Siri and Shortcuts are
+  native-only system surfaces. The device verification matrix lives in
+  [the Spotlight spec](../docs/specs/spotlight-contacts.md#verification).
 
 - One call card per call (Marco, 13 Dec 2026): `CallCardsTests` (shared vectors with the web:
   grouping, Summarising…, preview, details, header), `CallTranscriptionUITests` (one card with the

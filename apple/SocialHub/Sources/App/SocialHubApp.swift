@@ -246,10 +246,13 @@ struct RootView: View {
             }
         }
             // App lock on or off: the widgets show nothing personal while it is on.
-            .onChange(of: model.appLock.settings.enabled) { _, _ in model.scheduleWidgetRefresh(immediately: true) }
+            .onChange(of: model.appLock.settings.enabled) { _, _ in
+                model.scheduleWidgetRefresh(immediately: true)
+                _ = model.updateSpotlightIndex()
+            }
             // Private system search (SpotlightSearch.swift), iPhone, iPad and Mac.
             .onChange(of: spotlight, initial: true) { _, snapshot in
-                SpotlightSearch.shared.update(snapshot)
+                _ = model.updateSpotlightIndex()
                 if !model.spotlightEnabled || model.appLock.settings.enabled { spotlightResult = nil }
                 if let result = spotlightResult, model.openSpotlightResult(result, snapshot: snapshot) {
                     spotlightResult = nil
@@ -274,15 +277,20 @@ struct RootView: View {
             #if os(iOS)
             // A message suggestion for a contact (ContactDonations.swift) opens that chat.
             .onContinueUserActivity("INSendMessageIntent") { activity in
-                guard let intent = activity.interaction?.intent as? INSendMessageIntent,
+                guard model.spotlightEnabled, !model.appLock.settings.enabled,
+                      let intent = activity.interaction?.intent as? INSendMessageIntent,
                       let chatId = intent.conversationIdentifier else { return }
                 model.openSuggestedChat(chatId)
             }
             // Calling back a SocialHub call from Recents (Settings: "Show calls in iPhone Recents").
             .onContinueUserActivity("INStartCallIntent") { activity in
-                guard let intent = activity.interaction?.intent as? INStartCallIntent,
-                      let handle = intent.contacts?.first?.personHandle?.value else { return }
-                CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)
+                guard let intent = activity.interaction?.intent as? INStartCallIntent else { return }
+                if let identifier = activity.userInfo?[SocialHubStartCallHandler.activityContactKey] as? String {
+                    Task { try? await ContactEntities.perform(identifier, call: true) }
+                } else if let recipient = intent.contacts?.first, let handle = recipient.personHandle?.value {
+                    if recipient.customIdentifier != nil && (!model.spotlightEnabled || model.appLock.settings.enabled) { return }
+                    CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)
+                }
             }
             #endif
             #if os(macOS)
@@ -436,7 +444,7 @@ struct RootView: View {
                 // Post media that failed while the device was locked (a call or a push started
                 // the app in the background) or for a passing reason loads again.
                 if phase == .active { model.retryLiveMediaAfterUnlock() }
-                if phase == .active { SpotlightSearch.shared.update(model.spotlightSnapshot) }
+                if phase == .active { _ = model.updateSpotlightIndex() }
                 // Sharing into SocialHub: finish handed-over shares; keep the extension's chats current.
                 if phase == .active { model.takePendingShares() }
                 if phase == .active || phase == .background { model.refreshShareTargets() }
@@ -451,6 +459,7 @@ struct RootView: View {
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
                 model.retryLiveMediaAfterUnlock()
+                Task { _ = await model.refreshSpotlightIndex() }
             }
             #endif
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
