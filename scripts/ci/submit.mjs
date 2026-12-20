@@ -25,17 +25,20 @@ const recordPath = join(state, 'candidates', `${revision}.json`);
 const current = join(state, 'candidates', `slot-${slot}`);
 
 const remoteDev = () => git('ls-remote', '--heads', 'origin', 'refs/heads/dev').split('\t')[0];
-if (bootstrap) git('fetch', '--quiet', 'origin', 'main');
+const devAtStart = remoteDev();
+if (bootstrap && !devAtStart) git('fetch', '--quiet', 'origin', 'main');
 else fetchBranches();
 const main = sha('origin/main');
-const base = bootstrap ? main : sha('origin/dev');
-if (bootstrap && !checkOnly && remoteDev()) {
-  throw new Error('Bootstrap needs an absent dev branch. Preserve any scratch revision and coordinate its retirement first');
+const dev = devAtStart ? sha('origin/dev') : null;
+const base = bootstrap ? main : dev;
+if (!base || (dev && !ancestor(main, dev))) {
+  throw new Error('Dev is missing or still a divergent scratch branch; wait for its coordinated cutover');
 }
 if (revision !== sha('HEAD')) throw new Error('Check out the exact candidate in its own worktree');
-if (!ancestor(base, revision) || !ancestor(main, revision)) throw new Error('Integrate origin/dev and origin/main before submitting');
-if (base === revision) throw new Error('The candidate is already at its integration base');
-if (!ancestor(main, base)) throw new Error('Dev is still a scratch branch; wait for its coordinated cutover');
+if (!ancestor(base, revision) || (dev && !ancestor(dev, revision))) {
+  throw new Error('Rebase onto origin/dev before submitting');
+}
+if (revision === (dev ?? base)) throw new Error('The candidate is already at its integration base');
 
 writeFileSync(current, token, { mode: 0o600 });
 const changes = git('diff', '--name-only', base, revision).split('\n');
@@ -99,7 +102,7 @@ try {
     // a candidate based on an older dev receives a rejection and must be retested after rebasing.
     if (bootstrap) {
       git('fetch', '--quiet', 'origin', 'main');
-      if (remoteDev() || sha('origin/main') !== main) throw new Error('Release branches changed during bootstrap');
+      if (remoteDev() !== devAtStart || sha('origin/main') !== main) throw new Error('Release branches changed during bootstrap');
       execFileSync('node', ['scripts/ci/rules.mjs', '--apply'], { stdio: 'inherit' });
     } else {
       fetchBranches();
