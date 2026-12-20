@@ -2,7 +2,6 @@
 // Web counterpart: none (system search is native-only).
 import AppIntents
 import CoreSpotlight
-import CryptoKit
 import ImageIO
 import OSLog
 import SocialHubKit
@@ -29,7 +28,7 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
     private var pendingReindex = false
     private var shortcutSnapshot: Snapshot?
     private var reindexAcknowledgements: [Acknowledgement] = []
-    private let donationsAccountKey = "socialhub-spotlight-donations-account"
+    private let donationsAccount = SealedFile(purpose: "spotlight-donations", name: "spotlight-donations.sealed")
 
     typealias Snapshot = SpotlightSnapshot
 
@@ -108,12 +107,19 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
     }
 
     private func discardSuggestionsIfAccountChanged(_ account: String?) {
-        let marker = account.map { Data(SHA256.hash(data: Data($0.utf8))) }
-        let defaults = UserDefaults.standard
+        let marker = account.map { Data($0.utf8) }
         // Remove suggestions once on migration, and whenever the active account changes.
-        guard (indexed == nil && marker == nil) || defaults.data(forKey: donationsAccountKey) != marker else { return }
+        guard (indexed == nil && marker == nil) || donationsAccount.load() != marker else { return }
         ContactDonations.removeAll()
-        defaults.set(marker, forKey: donationsAccountKey)
+        if let marker {
+            do {
+                try donationsAccount.save(marker)
+            } catch {
+                Self.log.error("Could not save the Spotlight account marker") // i18n-ignore: diagnostic
+            }
+        } else {
+            donationsAccount.clear()
+        }
         SocialHubShortcuts.updateAppShortcutParameters()
     }
 
