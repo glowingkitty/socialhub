@@ -158,7 +158,13 @@ final class ComposerSurfaceUITests: XCTestCase {
 
         if section == "chats" {
             let chat = app.buttons["chat-christopher"]
-            XCTAssertTrue(chat.waitForExistence(timeout: 10))
+            let chatAppeared = chat.waitForExistence(timeout: 10)
+            #if os(macOS)
+            if !chatAppeared {
+                print("Mac fixture state: app=\(app.state.rawValue), windows=\(app.windows.count), menu bars=\(app.menuBars.count)")
+            }
+            #endif
+            XCTAssertTrue(chatAppeared)
             activate(chat)
             let notificationPrompt = app.buttons["notification-ask-not-now"]
             if notificationPrompt.exists { activate(notificationPrompt) }

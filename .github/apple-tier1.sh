@@ -61,6 +61,11 @@ if (( rc )); then
   if [[ -d "$bundle" ]]; then python3 -I .github/apple-daily.py xcresult-failures "$bundle" || true; fi
   if [[ -f "$RUNNER_TEMP/tier1-mac-startup.txt" ]]; then
     echo "App startup stack on the hosted Mac:"
+    awk '
+      /Thread_.*(DispatchQueue_1|com.apple.main-thread)/ { main = 1 }
+      main && /^    [^+ ]/ { exit }
+      main && shown++ < 36 { print }
+    ' "$RUNNER_TEMP/tier1-mac-startup.txt"
     grep -E 'SocialHub`|SocialHub \+|SocialHubApp|Security`(SecItem|securityd)|__psynch_mutexwait' \
       "$RUNNER_TEMP/tier1-mac-startup.txt" | head -40 || true
   fi
