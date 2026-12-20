@@ -31,7 +31,7 @@ export default async function (page, { checkpoint, caption }) {
   await page.waitForTimeout(1000);
   await source.getByRole("button", { name: "Update contact" }).click();
   await expect(source.getByRole("status")).toHaveText("Contact updated.");
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")).contacts);
+  const stored = await page.evaluate(() => JSON.parse(globalThis.__shStored("socialhub-ui-demo-v1")).contacts);
   expect(stored).toHaveLength(1);
   expect(stored[0].photoId).toBeTruthy();
   expect(stored[0].accounts).toEqual(expect.arrayContaining([expect.objectContaining({ handle: "juniper.vale" })]));
