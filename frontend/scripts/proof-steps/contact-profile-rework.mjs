@@ -7,8 +7,8 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("One scrolling row: added ways, then greyed ones to add. Invite left of Message");
   await checkpoint?.("profile");
   await pause(page, 1200);
-  await ways.getByRole("button", { name: /^Add Telegram/ }).scrollIntoViewIfNeeded();
-  await ways.getByRole("button", { name: /^Add Telegram/ }).click();
+  await ways.getByRole("button", { name: /^Add WhatsApp/ }).scrollIntoViewIfNeeded();
+  await ways.getByRole("button", { name: /^Add WhatsApp/ }).click();
   caption("Tap a greyed one: an inline field opens below the row");
   await pause(page, 900);
   await checkpoint?.("inline");
