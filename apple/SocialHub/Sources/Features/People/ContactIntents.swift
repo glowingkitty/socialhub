@@ -42,7 +42,8 @@ struct ContactEntityQuery: EntityStringQuery {
 
 /// A separate parameter type keeps imported contacts out of the SocialHub VoIP picker and phrases.
 struct CallableContactEntity: AppEntity {
-    static let typeDisplayRepresentation = ContactEntity.typeDisplayRepresentation
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = TypeDisplayRepresentation(
+        name: LocalizedStringResource("settings.spotlightContactType", defaultValue: "SocialHub contact"))
     static let defaultQuery = CallableContactQuery()
 
     let contact: ContactEntity
