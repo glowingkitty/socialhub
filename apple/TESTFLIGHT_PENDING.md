@@ -14,4 +14,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - new: Calendar: choose once whether SocialHub only adds events or also keeps them up to date, and change it any time in Settings.
 - new: Event reminders show the space in the title and a picture; the Lock Screen card stays from 2 hours before until the event ends, with Navigate.
 - fixed: Spotlight contacts show where you met and open their chat directly.
+- fixed: The QR code now appears instantly every time you open Share, even on a slow connection.
 <!-- pending:end -->
