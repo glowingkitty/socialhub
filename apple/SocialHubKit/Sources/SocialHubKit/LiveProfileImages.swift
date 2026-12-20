@@ -258,7 +258,7 @@ extension LiveSession: ProfileImageBackend {
     func refreshOwnMediaIfDue(after: TimeInterval = PrivateMediaLoading.ownRecheck) {
         guard phase == .signedIn, clock().timeIntervalSince(ownMediaSync.lastCheck) >= after else { return }
         ownMediaSync.lastCheck = clock()
-        Task {
+        background {
             await self.refreshOwnProfileImages()
             await self.refreshOwnBackgrounds()
         }

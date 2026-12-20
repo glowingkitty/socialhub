@@ -1120,13 +1120,16 @@ final class LiveSessionTests: XCTestCase {
         try await session.logIn(email: "ari@example.org", password: "example-phrase", code: "123456")
         bridge.chatList = [["id": "c1", "sequence": 140]]
         bridge.chatInfo["c1"] = ["members": [["id": "me1"], ["id": "p2"]]]
-        try await session.refreshChats()
-        await session.finishBackgroundWork()   // sign-in reads must not land in the counted calls below
         bridge.localMessages["c1"] = (1...140).map { seq in
             ["id": .string("m\(seq)"), "sequence": .number(Double(seq)), "sender_id": "p2", "text": "row",
              "created_at": "2026-11-27T10:00:00Z"]
         }
         bridge.receipts["c1"] = ["device_read_through": 20]
+        try await session.refreshChats()
+        await session.finishBackgroundWork()   // sign-in reads must not land in the counted calls below
+        // The chat is opened for the first time in this run, from the device only.
+        session.loadedChats = []
+        session.locallyReadChats = []
         session.networkAvailable = { false }
         session.openChatId = "c1"
         let before = bridge.lock.withLock { bridge.calls.count }
@@ -1137,8 +1140,8 @@ final class LiveSessionTests: XCTestCase {
         await session.poll()
         await session.poll()
         let calls = bridge.lock.withLock { Array(bridge.calls.dropFirst(before)) }
-        XCTAssertFalse(calls.contains { $0.op == "group_maintain" || $0.op == "chat_messages" && $0.args["local"] != true })
-        XCTAssertFalse(calls.contains { $0.op == "requests" || $0.op == "chat_mark_read" })
+        XCTAssertFalse(calls.contains { $0.op == "group_maintain" || $0.op == "chat_messages" && $0.args["local"] != true }, "\(calls.map(\.op))")
+        XCTAssertFalse(calls.contains { $0.op == "requests" || $0.op == "chat_mark_read" }, "\(calls.map(\.op))")
     }
 
     func testLongChatPagesKeepTheAnchorAndDoNotRequestAnArchive() async throws {

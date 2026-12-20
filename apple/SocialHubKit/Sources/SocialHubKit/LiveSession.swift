@@ -620,7 +620,7 @@ public final class LiveSession {
     /// The work signing in starts in the background (chat list, own images, connections, feed).
     @ObservationIgnored private var backgroundWork: [Task<Void, Never>] = []
 
-    private func background(_ work: @escaping @MainActor () async -> Void) {
+    func background(_ work: @escaping @MainActor () async -> Void) {
         backgroundWork.removeAll { $0.isCancelled }
         backgroundWork.append(Task { await work() })
     }
@@ -628,10 +628,15 @@ public final class LiveSession {
     /// Waits until the work signing in started in the background has finished (tests, and anything
     /// that must not race with it, such as wiping the device).
     public func finishBackgroundWork() async {
-        while let task = backgroundWork.first {
-            await task.value
-            backgroundWork.removeAll { $0 == task }
-        }
+        repeat {
+            while let task = backgroundWork.first {
+                await task.value
+                backgroundWork.removeAll { $0 == task }
+            }
+            if let task = peerImageRefresh { await task.value }
+            if let task = peerBackgroundRefresh { await task.value }
+            await Task.yield()
+        } while !backgroundWork.isEmpty
     }
 
     /// This identity was deleted on another device: the app wipes this device (web real.ts
@@ -1140,7 +1145,7 @@ public final class LiveSession {
         onChange?()
         refreshPeerImagesLater()
         refreshPeerBackgroundsLater()
-        Task { await self.refreshPeerInterests() }
+        background { await self.refreshPeerInterests() }
     }
 
     // MARK: Requests
@@ -1389,11 +1394,11 @@ public final class LiveSession {
         chatsFromCache = false
         onChange?()
         let activeIds = active.map(\.0)
-        Task {
-            await loadGroupPhotos(photos)
-            await refreshPreviews(stale)
-            await enrolPending(activeIds)
-            await maintainAll(activeIds)
+        background {
+            await self.loadGroupPhotos(photos)
+            await self.refreshPreviews(stale)
+            await self.enrolPending(activeIds)
+            await self.maintainAll(activeIds)
         }
         return active
     }
