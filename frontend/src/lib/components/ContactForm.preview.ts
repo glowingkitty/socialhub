@@ -54,6 +54,6 @@ export const variants = {
   },
   yearOnly: { initialDraft: { ...empty, name: "Robin Lee", meetingPlace: { name: "xHain Hack & Makespace", date: "2024", source: "search" } } },
   monthAndYear: { initialDraft: { ...empty, name: "Robin Lee", meetingPlace: { name: "xHain Hack & Makespace", date: "2024-06", source: "search" } } },
-  editing: { editing: true, initialDraft: { ...empty, name: "Robin Lee", homeCities: ["Berlin, Germany", "Lisbon, Portugal"] } },
+  editingCities: { editing: true, initialDraft: { ...empty, name: "Robin Lee", homeCities: ["Berlin, Germany", "Lisbon, Portugal"] } },
 };
 export const layout = "fill";
