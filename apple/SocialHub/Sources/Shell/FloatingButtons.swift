@@ -24,6 +24,12 @@ struct FloatingButtons: View {
     var sectionControlsVisible = true
     var onAdd: () -> Void
     var onAddFrame: ((CGRect) -> Void)? = nil
+    @State private var rowWidth: CGFloat = 390
+    /// Room for the People tip: from beside the filter button to short of the add button.
+    private var tipWidth: CGFloat {
+        let side: CGFloat = wide ? 24 : 10
+        return max(150, min(240, rowWidth - side - SectionViewButtons.buttonSize - 6 - 8 - 12 - SectionViewButtons.buttonSize - 8))
+    }
 
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }
     private var mapOn: Bool { model.mapMode.contains(section) }
@@ -44,6 +50,7 @@ struct FloatingButtons: View {
                 tipVisible: section == .people && !mapOn && model.overlay != .filter
                     && model.peopleDiscovery.tipVisible(filtering: filterCount > 0),
                 dismissTip: { model.peopleDiscovery.dismissTip() },
+                tipWidth: tipWidth,
                 toggleFilter: {
                     if section == .people { model.peopleDiscovery.dismissTip() }
                     model.overlay = model.overlay == .filter ? .none : .filter
@@ -58,6 +65,7 @@ struct FloatingButtons: View {
                 .fabVisibility(visible && addVisible)
         }
         .animation(Motion.small(reduced: reduced), value: visible)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { rowWidth = $0 }
     }
 
     private func toggleMap() {
@@ -144,6 +152,7 @@ struct SectionViewButtons: View {
     /// The one-time People tip beside the filter button (PeopleFilterTipView).
     var tipVisible = false
     var dismissTip: (() -> Void)?
+    var tipWidth: CGFloat = 240
     let toggleFilter: () -> Void
 
     static let spacing: CGFloat = 8
@@ -192,7 +201,7 @@ struct SectionViewButtons: View {
         .animation(reveal(at: 0), value: folded)
         .overlay(alignment: .bottomLeading) {
             if tipVisible, visible, !folded, let dismissTip {
-                PeopleFilterTipView(dismiss: dismissTip)
+                PeopleFilterTipView(dismiss: dismissTip, width: tipWidth)
                     .fixedSize()
                     .offset(x: Self.buttonSize + 6)
             }
