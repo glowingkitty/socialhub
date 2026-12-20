@@ -24,7 +24,13 @@ final class EventReminders {
     static let pictureSide = 300
     private var pendingOpen: String?
     /// UI tests never schedule real notifications.
-    private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest")
+    private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest") || Self.proof
+
+    #if os(iOS)
+    nonisolated private static let proof = LockScreenProof.on
+    #else
+    nonisolated private static let proof = false
+    #endif
 
     func start(_ model: AppModel) {
         self.model = model
@@ -71,9 +77,12 @@ final class EventReminders {
         CalendarSync.shared.refresh(events)
         guard enabled else { return }
         let now = Date()
-        let next = Joined.reminders(events, now: now, locked: model.appLock.settings.enabled) {
+        var next = Joined.reminders(events, now: now, locked: model.appLock.settings.enabled) {
             $0.formatted(date: .omitted, time: .shortened)
         }
+        #if os(iOS)
+        next = next.filter(LockScreenProof.keep)
+        #endif
         let locked = model.appLock.settings.enabled
         var pictures: [String: PictureSource] = [:]
         if !locked {
@@ -108,8 +117,11 @@ final class EventReminders {
                     content.attachments = [attachment]
                 }
                 let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.date)
-                try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content,
-                                                            trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+                var trigger: UNNotificationTrigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+                #if os(iOS)
+                if let proof = LockScreenProof.trigger(reminder) { trigger = proof }
+                #endif
+                try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
             }
         }
     }

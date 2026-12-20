@@ -22,7 +22,7 @@ final class CheckinActivity {
     private weak var model: AppModel?
     private static let startedKey = "socialhub-checkin-activity-started" // i18n-ignore: defaults key
     /// UI tests never start real Live Activities.
-    private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest")
+    private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest") || LockScreenProof.on
 
     private var started: Set<String> {
         get { Set(PrivatePrefs.shared.stringArray(forKey: Self.startedKey) ?? []) }
