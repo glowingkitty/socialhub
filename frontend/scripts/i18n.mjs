@@ -576,7 +576,7 @@ function checkSwiftReferences(swiftSource) {
   }
   const files = ["apple/SocialHub", "apple/SocialHubWatch", "apple/SocialHubNotifications", "apple/SocialHubKit", "apple/SocialHubUITests", "apple/SocialHubMacUITests", "apple/SocialHubWatchUITests"]
     .flatMap((d) => walk(join(root, d), (p) => p.endsWith(".swift") && !p.endsWith(".generated.swift")));
-  const builtin = new Set(["string", "format", "plural", "segments", "plain", "languages", "rightToLeft", "language", "locale", "preference", "setPreference", "override", "systemLanguage", "isRightToLeft", "use", "didChange", "Arg", "Forms", "bundle", "lookup"]);
+  const builtin = new Set(["string", "format", "plural", "segments", "plain", "languages", "rightToLeft", "language", "locale", "preference", "setPreference", "override", "systemLanguage", "isRightToLeft", "use", "didChange", "Arg", "Forms", "bundle", "lookup", "deviceLocale", "pinDeviceLocale"]);
   for (const file of files) {
     const text = readFileSync(file, "utf8").replace(/\/\/.*$/gm, "");
     for (const m of text.matchAll(/\bL10n\.([A-Z]\w*)\.`?(\w+)`?/g)) {
