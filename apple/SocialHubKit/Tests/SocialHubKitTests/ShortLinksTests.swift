@@ -69,7 +69,7 @@ final class ShortLinksTests: XCTestCase {
     }
 
     func testFixtureBackendHandsOutDemoCodes() throws {
-        let holder = Holder(DemoState.empty)
+        let holder = Holder(DemoState(fixtures: try SocialHubKitTests.fixtures()))
         let backend = FixtureBackend(holder: holder)
         XCTAssertEqual(try backend.shortLinks.shortLinkCode(kind: .post, id: "p1"), ShortLinks.demoCode(kind: .post, id: "p1"))
     }
