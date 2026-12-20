@@ -4773,6 +4773,7 @@ export interface MessageParams {
   "profile.noLocatedPosts": undefined;
   "profile.noMediaPosts": undefined;
   "profile.noMessenger": undefined;
+  "profile.noPhoneAdd": undefined;
   "profile.noPostsMatch": undefined;
   "profile.notNow": undefined;
   "profile.openPictureFailed": undefined;

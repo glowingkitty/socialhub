@@ -84446,6 +84446,23 @@
         }
       }
     },
+    "profile.noPhoneAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No phone number – add one"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Nummer – hinzufügen"
+          }
+        }
+      }
+    },
     "profile.noPostsMatch": {
       "extractionState": "manual",
       "localizations": {

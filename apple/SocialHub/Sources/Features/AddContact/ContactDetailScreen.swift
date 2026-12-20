@@ -18,6 +18,7 @@ import SocialHubKit
 struct ContactDetailScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.openURL) private var openURL
     @Environment(\.reducedMotion) private var reduced
     @Environment(\.shellMetrics) private var metrics
     @Environment(\.scrollChrome) private var chrome
@@ -122,23 +123,48 @@ struct ContactDetailScreen: View {
         let first = ProfileInfo.firstName(name)
         let messenger = ContactInvite.messageTarget(contact)
         let hint = messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger
-        return HStack(alignment: .center, spacing: 10) {
+        let phone = contact.phone.trimmingCharacters(in: .whitespaces)
+        let dial = phone.filter { $0.isNumber || $0 == "+" }
+        return VStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
+            // Call · Message · Invite (icon only) · the relation menu (web ProfileHeader).
+            ProfileSideAction(label: L10n.Profile.callPerson, glyph: .call, identifier: "profile-call", width: 64) {
+                Haptics.tap()
+                if let url = URL(string: "tel:" + dial) { openURL(url) }
+            }
+            .disabled(dial.isEmpty)
+            .opacity(dial.isEmpty ? 0.45 : 1)
+            ProfilePrimaryAction(accessibility: "Message") {
+                Haptics.tap()
+                model.contactMessage(contact.id, reduced: reduced)
+            }
+            .accessibilityHint(hint)
             if model.canInviteContact(contact) {
                 ProfileInviteAction(label: L10n.People.invite, hint: L10n.People.a11yInviteName(name: first)) {
                     Haptics.tap()
                     Task { await model.inviteContact(contact) }
                 }
             }
-            ProfilePrimaryAction(accessibility: "Message") {
-                Haptics.tap()
-                model.contactMessage(contact.id, reduced: reduced)
-            }
-            .accessibilityHint(hint)
             if !ContactBook.importedWithoutMeeting(contact) {
                 ProfileRelationTrigger(relation: relation(contact), open: menuOpen) {
                     menuOpen.toggle()
                 }
             }
+        }
+        if dial.isEmpty {
+            Button {
+                Haptics.tap()
+                if tab != .aboutMe { tab = .aboutMe }
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 80_000_000)
+                    NotificationCenter.default.post(name: .reachAddPhone, object: contact.id)
+                }
+            } label: {
+                Text(L10n.Profile.noPhoneAdd).font(.lexend(13)).underline().foregroundStyle(theme.accent)
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityIdentifier("profile-call-add-phone")
+        }
         }
         .frame(maxWidth: 360)
     }

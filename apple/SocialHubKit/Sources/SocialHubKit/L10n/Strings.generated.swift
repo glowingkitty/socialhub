@@ -9571,6 +9571,8 @@ extension L10n {
         public static var noMediaPosts: String { L10n.string("profile.noMediaPosts", "No media posts match your filters.") }
         /// No messenger or phone number saved for this contact.
         public static var noMessenger: String { L10n.string("profile.noMessenger", "No messenger or phone number saved for this contact.") }
+        /// No phone number – add one
+        public static var noPhoneAdd: String { L10n.string("profile.noPhoneAdd", "No phone number – add one") }
         /// No posts match your search and filters.
         public static var noPostsMatch: String { L10n.string("profile.noPostsMatch", "No posts match your search and filters.") }
         /// Not now
