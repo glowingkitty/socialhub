@@ -192,12 +192,6 @@ struct SocialHubApp: App {
         _model = State(initialValue: model)
     }
 
-    #if os(macOS)
-    private var launchesFixtureWindow: Bool {
-        DataMode.fixturesRequested && ProcessInfo.processInfo.arguments.contains("-SHUITest")
-    }
-    #endif
-
     var body: some Scene {
         WindowGroup {
             LanguageRoot {
@@ -211,9 +205,6 @@ struct SocialHubApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 820)
-        // Each fixture test starts with a fresh window on the hosted runner.
-        .defaultLaunchBehavior(launchesFixtureWindow ? .presented : .automatic)
-        .restorationBehavior(launchesFixtureWindow ? .disabled : .automatic)
         #endif
     }
 }

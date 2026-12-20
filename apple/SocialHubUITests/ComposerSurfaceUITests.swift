@@ -63,9 +63,9 @@ final class ComposerSurfaceUITests: XCTestCase {
             XCTAssertTrue(more.waitForExistence(timeout: 10))
             activate(more)
             let attachment = app.buttons[attach].firstMatch
-            XCTAssertTrue(attachment.wait(for: \.isHittable, toEqual: true, timeout: 10))
+            XCTAssertTrue(attachment.waitForExistence(timeout: 10))
             XCTAssertEqual(attachment.label, "Add attachment")
-            activate(attachment)
+            tapVisibleComposerControl(attachment, in: app)
             XCTAssertTrue(app.buttons["Photo Library"].firstMatch.waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["Choose File"].firstMatch.exists)
             snapshot(app, "\(device)-light-\(section)-composer-attachment-menu")
@@ -155,6 +155,13 @@ final class ComposerSurfaceUITests: XCTestCase {
                                "-SHSection", section, "-SHAppearance", appearance, "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         defer { app.terminate() }
+        #if os(macOS)
+        app.activate()
+        if !app.windows.firstMatch.exists {
+            app.typeKey("n", modifierFlags: .command)
+        }
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
+        #endif
 
         if section == "chats" {
             let chat = app.buttons["chat-christopher"]
@@ -165,7 +172,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         }
 
         let field = app.descendants(matching: .any)[fieldID].firstMatch
-        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]
@@ -178,13 +185,29 @@ final class ComposerSurfaceUITests: XCTestCase {
             XCTAssertLessThanOrEqual(app.descendants(matching: .any)["post-composer"].firstMatch.frame.width, 721)
         }
         snapshot(app, "\(device)-\(appearance)-\(section)-composer-surface")
+        #if os(macOS)
+        XCTAssertTrue(field.isHittable)
         activate(field)
+        #else
+        tapVisibleComposerControl(field, in: app)
+        #endif
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         snapshot(app, "\(device)-\(appearance)-\(section)-composer-surface-focus")
         field.typeText("A brighter place to type.")
         XCTAssertTrue((field.value as? String)?.contains("A brighter place to type.") == true)
     }
+
+    #if os(iOS)
+    private func tapVisibleComposerControl(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.isEnabled)
+        let frame = element.frame
+        XCTAssertFalse(frame.isEmpty)
+        XCTAssertTrue(app.frame.contains(CGPoint(x: frame.midX, y: frame.midY)))
+        // SwiftUI can expose these controls without an XCTest-generated hit point.
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+    #endif
 
     private func activate(_ element: XCUIElement) {
         #if os(macOS)
