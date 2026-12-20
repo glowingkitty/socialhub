@@ -158,7 +158,7 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
         // Live imports come from the active account's encrypted core journal.
         if spotlightContactsAccount == account {
             let visible = Set(state.contacts.map(\.id))
-            for contact in PrivateMessengers.ownContacts(spotlightImportedContacts, people: allPeople) where visible.contains(contact.id) {
+            for contact in PrivateMessengers.ownContacts(Array(spotlightImportedContacts.values), people: allPeople) where visible.contains(contact.id) {
                 add(SpotlightEntry.imported(contact))
             }
         }

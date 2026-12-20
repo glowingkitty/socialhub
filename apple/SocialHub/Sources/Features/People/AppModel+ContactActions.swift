@@ -64,7 +64,7 @@ extension AppModel {
             return true
         }
         guard entry.kind == .imported,
-              let contact = spotlightImportedContacts.first(where: { $0.id == entry.id }) else { return false }
+              let contact = spotlightImportedContacts[entry.id] else { return false }
         if let target = ContactReach.messageTarget(for: contact, order: messengerOrder(for: contact)) {
             ContactLinkOpener.open(target.href)
         } else {

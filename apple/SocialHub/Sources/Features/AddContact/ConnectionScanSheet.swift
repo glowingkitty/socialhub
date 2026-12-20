@@ -87,13 +87,16 @@ struct ConnectionScanSheet: View {
             if scan == nil { scan = try await live.previewConnection(code) }
             guard let scan else { return }
             if contact == nil {
+                let account = live.status?.accountId
                 let saved = try await live.saveScannedContact(scan)
+                guard model.guest.live === live, account == nil || live.status?.accountId == account else { return }
                 if let index = model.state.contacts.firstIndex(where: { $0.id == saved.id }) {
                     model.state.contacts[index] = saved
                 } else {
                     model.state.contacts.insert(saved, at: 0)
                     if let photo = saved.photoId, let data = scan.prefill.photo { ContactPhotoStore.shared.put(id: photo, data: data) }
                 }
+                model.recordLiveContactForSpotlight(saved, account: account)
                 contact = saved
             }
             if !connected {

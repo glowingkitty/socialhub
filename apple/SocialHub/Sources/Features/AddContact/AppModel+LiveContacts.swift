@@ -9,12 +9,13 @@ import SocialHubKit
 extension AppModel {
     /// Loads the contact book from the core (start, sign-in) and its photos into memory.
     func loadLiveContacts() async {
-        guard let live = guest.live, live.status?.signedIn == true else { return }
-        guard let identity = live.status?.accountId,
-              let contacts = try? await live.loadContacts(),
+        guard let live = guest.live, live.status?.signedIn == true, let identity = live.status?.accountId else { return }
+        liveContactsRevision += 1
+        let revision = liveContactsRevision
+        guard let contacts = try? await live.loadContacts(), liveContactsRevision == revision,
               guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
         spotlightContactsAccount = identity
-        spotlightImportedContacts = contacts
+        spotlightImportedContacts = Dictionary(contacts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         state.contacts = contacts
         _ = updateSpotlightIndex()
         let portraits = contacts.compactMap(\.photoId)
@@ -36,6 +37,18 @@ extension AppModel {
         if live.status?.signedIn == true, live.status?.accountId == identity, state.contacts == contacts {
             await LiveContactPhotoCache.shared.keep(Set(photos))
         }
+    }
+
+    /// Index a committed write from the core without waiting for a full book reload.
+    func recordLiveContactForSpotlight(_ contact: SavedContact, account: String?) {
+        guard let account, guest.live?.isSignedIn == true, guest.live?.status?.accountId == account else { return }
+        liveContactsRevision += 1
+        if spotlightContactsAccount != account {
+            spotlightImportedContacts = [:]
+            spotlightContactsAccount = account
+        }
+        spotlightImportedContacts[contact.id] = contact
+        _ = updateSpotlightIndex()
     }
 
     private func warmContactPhotos(_ ids: [String], portraits: Bool, live: LiveSession) async {
@@ -70,7 +83,9 @@ extension AppModel {
         Task {
             do {
                 try await live.ensureGuestIdentity(.contact)
+                let account = live.status?.accountId
                 let stored = try await live.saveContact(draft, id: coreId, existing: existing, photo: newPhoto, removePhoto: removePhoto)
+                guard guest.live === live, live.status?.accountId == account else { return }
                 if let photo = stored.photoId, let bytes = newPhoto { ContactPhotoStore.shared.put(id: photo, data: bytes) }
                 if let local = draft.photoId, !LiveContactMap.isCorePhoto(local), stored.photoId != nil {
                     ContactPhotoStore.shared.delete(local)
@@ -78,7 +93,7 @@ extension AppModel {
                 if let index = state.contacts.firstIndex(where: { $0.id == saved.id }) {
                     state.contacts[index] = stored
                 }
-                await loadLiveContacts()
+                recordLiveContactForSpotlight(stored, account: account)
             } catch {
                 notify(CoreErrors.message(error, fallback: L10n.AddContact.saveFailedDevice))
             }

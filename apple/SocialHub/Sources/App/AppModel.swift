@@ -538,7 +538,8 @@ final class AppModel: DemoStateHolder {
     let notificationAvatars = NotificationAvatars()
     #endif
     var spotlightContactsAccount: String?
-    var spotlightImportedContacts: [SavedContact] = []
+    var spotlightImportedContacts: [String: SavedContact] = [:]
+    @ObservationIgnored var liveContactsRevision = 0
     var contactPhotoRevision = 0
     @ObservationIgnored var loadingContactPhotos: Set<String> = []
 
