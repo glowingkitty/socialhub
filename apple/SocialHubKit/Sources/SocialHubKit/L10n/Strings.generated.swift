@@ -4267,12 +4267,16 @@ extension L10n {
         public static var relatedPosts: String { L10n.string("events.relatedPosts", "Related posts") }
         /// An event you joined
         public static var reminderPrivate: String { L10n.string("events.reminderPrivate", "An event you joined") }
-        /// In 1 hour: {title} at {time}
-        public static func reminderSoon(title: String, time: String) -> String { L10n.format("events.reminderSoon", "In 1 hour: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
-        /// Today: {title} at {time}
-        public static func reminderToday(title: String, time: String) -> String { L10n.format("events.reminderToday", "Today: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
-        /// Today, if you want to go: {title} at {time}
-        public static func reminderTodayInterested(title: String, time: String) -> String { L10n.format("events.reminderTodayInterested", "Today, if you want to go: %1$@ at %2$@", [L10n.Arg.string(title), L10n.Arg.string(time)]) }
+        /// In 1 hour
+        public static var reminderSoon: String { L10n.string("events.reminderSoon", "In 1 hour") }
+        /// {title} · {start}–{end}
+        public static func reminderTimes(title: String, start: String, end: String) -> String { L10n.format("events.reminderTimes", "%1$@ · %2$@–%3$@", [L10n.Arg.string(title), L10n.Arg.string(start), L10n.Arg.string(end)]) }
+        /// Today {time}
+        public static func reminderToday(time: String) -> String { L10n.format("events.reminderToday", "Today %1$@", [L10n.Arg.string(time)]) }
+        /// If you want to go: {title}
+        public static func reminderTodayInterested(title: String) -> String { L10n.format("events.reminderTodayInterested", "If you want to go: %1$@", [L10n.Arg.string(title)]) }
+        /// {when} · {place}
+        public static func reminderWithPlace(when: String, place: String) -> String { L10n.format("events.reminderWithPlace", "%1$@ · %2$@", [L10n.Arg.string(when), L10n.Arg.string(place)]) }
         /// Remove link {number}
         public static func removeLink(number: String) -> String { L10n.format("events.removeLink", "Remove link %1$@", [L10n.Arg.string(number)]) }
         /// Remove question {number}
@@ -10556,6 +10560,10 @@ extension L10n {
         public static var logOut: String { L10n.string("settings.logOut", "Log out") }
         /// You’re logged out. This device has been cleared.
         public static var loggedOutCleared: String { L10n.string("settings.loggedOutCleared", "You’re logged out. This device has been cleared.") }
+        /// Default maps app
+        public static var mapsApp: String { L10n.string("settings.mapsApp", "Default maps app") }
+        /// Navigate offers this app first. On iPhone the Lock Screen opens it directly.
+        public static var mapsAppHint: String { L10n.string("settings.mapsAppHint", "Navigate offers this app first. On iPhone the Lock Screen opens it directly.") }
         /// When it’s full, the oldest photos, videos, voice messages and files on this device are removed first. Messages stay.
         public static var mediaCapNote: String { L10n.string("settings.mediaCapNote", "When it’s full, the oldest photos, videos, voice messages and files on this device are removed first. Messages stay.") }
         /// file

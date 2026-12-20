@@ -81,12 +81,17 @@ public enum Joined {
             let place = locked ? "" : reminderPlace(event)
             let title = locked ? L10n.Events.reminderPrivate : event.title
             let soft = !event.going
+            let ends = end(event, start: start) ?? start
+            // The short part in the title, the event and its times in the body (more room there):
+            // "In 1 hour · xHain" / "Dream network · 14:00–18:00", "Today 14:00 · xHain" / "Dream network".
             func make(_ kind: Reminder.Kind, _ date: Date) -> Reminder {
-                let text = soft ? L10n.Events.reminderTodayInterested(title: title, time: time(start))
-                    : kind == .morning ? L10n.Events.reminderToday(title: title, time: time(start))
-                    : L10n.Events.reminderSoon(title: title, time: time(start))
+                let when = kind == .morning ? L10n.Events.reminderToday(time: time(start)) : L10n.Events.reminderSoon
+                let heading = place.isEmpty ? when : L10n.Events.reminderWithPlace(when: when, place: place)
+                let body = soft ? L10n.Events.reminderTodayInterested(title: title)
+                    : kind == .soon ? L10n.Events.reminderTimes(title: title, start: time(start), end: time(ends))
+                    : title
                 return Reminder(id: "\(reminderPrefix)\(event.id):\(kind.rawValue)", eventId: event.id, kind: kind, // i18n-ignore: id
-                                date: date, title: text, body: place, interested: soft)
+                                date: date, title: heading, body: body, interested: soft)
             }
             var out: [Reminder] = []
             if let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: start),

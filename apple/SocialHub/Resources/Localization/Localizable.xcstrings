@@ -37610,13 +37610,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In 1 hour: %1$@ at %2$@"
+            "value": "In 1 hour"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "In 1 Stunde: %1$@ um %2$@"
+            "value": "In 1 Stunde"
+          }
+        }
+      }
+    },
+    "events.reminderTimes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@–%3$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@–%3$@"
           }
         }
       }
@@ -37627,13 +37644,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today: %1$@ at %2$@"
+            "value": "Today %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heute: %1$@ um %2$@"
+            "value": "Heute %1$@"
           }
         }
       }
@@ -37644,13 +37661,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Today, if you want to go: %1$@ at %2$@"
+            "value": "If you want to go: %1$@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heute, falls du hingehen willst: %1$@ um %2$@"
+            "value": "Falls du hingehen willst: %1$@"
+          }
+        }
+      }
+    },
+    "events.reminderWithPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
           }
         }
       }
@@ -92899,6 +92933,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bist abgemeldet. Dieses Gerät wurde geleert."
+          }
+        }
+      }
+    },
+    "settings.mapsApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default maps app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard-Karten-App"
+          }
+        }
+      }
+    },
+    "settings.mapsAppHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate offers this app first. On iPhone the Lock Screen opens it directly."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigieren bietet diese App zuerst an. Auf dem iPhone öffnet der Sperrbildschirm sie direkt."
           }
         }
       }

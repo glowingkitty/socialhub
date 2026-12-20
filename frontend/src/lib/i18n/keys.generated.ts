@@ -2148,9 +2148,11 @@ export interface MessageParams {
   "events.relatedEvents": undefined;
   "events.relatedPosts": undefined;
   "events.reminderPrivate": undefined;
-  "events.reminderSoon": { "title": string | number; "time": string | number };
-  "events.reminderToday": { "title": string | number; "time": string | number };
-  "events.reminderTodayInterested": { "title": string | number; "time": string | number };
+  "events.reminderSoon": undefined;
+  "events.reminderTimes": { "title": string | number; "start": string | number; "end": string | number };
+  "events.reminderToday": { "time": string | number };
+  "events.reminderTodayInterested": { "title": string | number };
+  "events.reminderWithPlace": { "when": string | number; "place": string | number };
   "events.removeLink": { "number": string | number };
   "events.removeQuestion": { "number": string | number };
   "events.reportEvent": undefined;
@@ -5355,6 +5357,8 @@ export interface MessageParams {
   "settings.logIn": undefined;
   "settings.logOut": undefined;
   "settings.loggedOutCleared": undefined;
+  "settings.mapsApp": undefined;
+  "settings.mapsAppHint": undefined;
   "settings.mediaCapNote": undefined;
   "settings.mediaFile": undefined;
   "settings.mediaFiles": undefined;
