@@ -13,7 +13,7 @@ import { directory, directoryAccountId, directoryPeople, loadDirectory, nearOf, 
 import { social, type PendingRequest } from "#lib/social";
 import { acceptDemoRequest, demoRequests, rejectDemoRequest } from "#lib/demo-requests";
 import { handOverAccepted } from "#lib/accepted-contact";
-import { friendlyError } from "#lib/backend/errors";
+import { errorCode, friendlyError } from "#lib/backend/errors";
 import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
 import {
@@ -140,7 +140,13 @@ export default function PeoplePage({
 
 
   useEffect(() => {
-    void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
+    // Offline the banner already says so; otherwise a readable message, never a raw error code.
+    void backend()
+      .refreshPeople?.()
+      .catch((error: Error) => {
+        if (!navigator.onLine || errorCode(error).includes("transport_failed")) return;
+        notify(friendlyError(error));
+      });
   }, []);
   // Met places that are clearly one of SocialHub's spaces get that link stored once (met-default.ts).
   useEffect(() => {

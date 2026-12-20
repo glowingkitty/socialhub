@@ -67,6 +67,8 @@ test('the QR shows instantly in airplane mode, rotates offline and still connect
     expect(readyMs).toBeLessThan(100);
     // No retry or error line on the share screen (the People list behind it may say it's offline).
     await expect(page.getByRole('region', { name: 'Share profile' }).getByText(/couldn’t|retrying/i)).toHaveCount(0);
+    // No raw error code pops up while offline.
+    await expect(page.getByText(/transport_failed/)).toHaveCount(0);
     const first = await qrImage(page).getAttribute('src');
     await page.screenshot({ path: info.outputPath('offline-qr-phone.png') });
     captions.endStep(`Offline: the QR shows ${readyMs} ms after opening, with no network.`);
