@@ -40,6 +40,7 @@ extension AppModel {
     /// Launch: check installed models and register the sender's transcription after Stop.
     func startTranscription() {
         SpeechModelStore.shared.prepare()
+        SpeechBenchmarkRunner.runIfRequested()
         voice.onRecorded = { [weak self] chatId, upload in
             guard let self else { return }
             TranscriptStore.shared.beginSender(upload, in: chatId, owner: self.transcriptionOwner)

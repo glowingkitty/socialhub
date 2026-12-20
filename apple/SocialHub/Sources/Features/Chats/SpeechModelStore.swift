@@ -103,16 +103,24 @@ final class SpeechModelStore {
         if testing { return TestSpeech() }
         let voz = vozFolder.map(VozSpeech.init(folder:))
         let whisper = whisperFolder.map(WhisperSpeech.init(folder:))
+        let local: SpeechModel?
         switch engine {
         case .voz:
-            guard let voz else { return nil }
-            return RoutedSpeech(primary: voz, fallback: whisper)
+            local = voz.map { RoutedSpeech(primary: $0, fallback: whisper) }
         case .whisper:
-            if let whisper { return whisper }
-            guard let voz else { return nil }
-            return RoutedSpeech(primary: voz, fallback: nil)
+            if let whisper { local = whisper } else { local = voz.map { RoutedSpeech(primary: $0, fallback: nil) } }
         }
+        // Apple's built-in recognition first where it is ready (iOS / iPadOS / macOS 26+); Voz or
+        // WhisperKit stay the fallback when it fails or isn't there.
+        if #available(iOS 26.0, macOS 26.0, *), let appleLocale {
+            return RoutedSpeech(primary: AppleSpeech(locale: appleLocale), fallback: local)
+        }
+        return local
     }
+
+    /// Apple's locale when its model is installed and the policy prefers it (nil: not used).
+    private(set) var appleLocale: Locale?
+    var usesApple: Bool { appleLocale != nil }
 
     // MARK: Delivery
 
@@ -132,6 +140,26 @@ final class SpeechModelStore {
         // Other UI tests never download 337 MB.
         if arguments.contains("-SHUITest") { state = .unavailable("Not downloaded in UI tests."); return } // i18n-ignore: UI tests only
         refresh()
+        Task { await prepareApple() }
+    }
+
+    /// Apple's built-in model: used when this OS has it, the policy prefers it for this language
+    /// (or the benchmark forces it) and the system model is installed. Then no Voz or Whisper
+    /// download is needed. The system downloads Apple's model itself once, without consent text of ours.
+    private func prepareApple() async {
+        let forced = arguments.contains("-SHSpeechBenchmark")
+        guard let locale = await AppleSpeechSupport.locale() else { return }
+        guard AppleSpeechPolicy.shouldUseApple(preferredLanguages: Locale.preferredLanguages, osSupported: true,
+                                               localeInstalled: true, forced: forced) else { return }
+        if !(await AppleSpeechSupport.isInstalled(locale)) {
+            state = .downloading(0)
+            do { try await AppleSpeechSupport.install(locale) } catch { refresh(); return }
+        }
+        guard await AppleSpeechSupport.isInstalled(locale) else { refresh(); return }
+        appleLocale = locale
+        needsDownload = false
+        state = .ready
+        storageRevision += 1
     }
 
     private func refresh() {
