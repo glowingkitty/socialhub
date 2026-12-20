@@ -120,6 +120,10 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
     };
   }, []);
   const searchRef = useRef<HTMLInputElement>(null);
+  // A default filled in after the picker opened (met-default.ts) shows as the chosen place.
+  useEffect(() => {
+    if (value && stage === "idle") setStage("search");
+  }, [value, stage]);
   // SocialHub's own events and spaces: near the device (or the chosen place), or matching the search.
   const around = position ?? (located(value) ? { latitude: value.latitude, longitude: value.longitude } : null);
   const entries = useMemo<MetEntry[]>(
