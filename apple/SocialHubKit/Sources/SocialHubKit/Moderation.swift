@@ -416,7 +416,8 @@ public enum EditedMark {
     }
 
     public static func title(_ date: Date, timeZone: TimeZone = .current) -> String {
-        L10n.Posts.editedAt(date: dayFirst(date, template: "dMMMyyyyHHmm", timeZone: timeZone))
+        // Day and time joined by a comma like the web (newer ICU data would put "at" between them).
+        L10n.Posts.editedAt(date: "\(dayFirst(date, template: "dMMMyyyy", timeZone: timeZone)), \(dayFirst(date, template: "HHmm", timeZone: timeZone))")
     }
 
     /// Comments (web `dayFirstDate` with 2-digit day/month and seconds: "30/11/2026, 09:12:00").

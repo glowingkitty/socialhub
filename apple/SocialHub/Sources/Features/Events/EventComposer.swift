@@ -261,8 +261,13 @@ struct EventComposer: View {
                 spacePicker
             }
         }
-        .sheet(isPresented: $addingSpace) {
-            SpaceComposer(space: nil, close: { addingSpace = false }, requirePoint: true) { created in choose(created) }
+        // The space form is a layer of its own, like the composers in ItemSheetLayer (no native sheet).
+        .overlay {
+            if addingSpace {
+                SpaceComposer(space: nil, close: { addingSpace = false }, requirePoint: true) { created in choose(created) }
+                    .background(theme.page.ignoresSafeArea())
+                    .transition(.opacity)
+            }
         }
     }
 
