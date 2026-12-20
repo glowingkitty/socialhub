@@ -57,7 +57,10 @@ struct WatchRoot: View {
         .animation(.easeOut(duration: 0.2), value: model.viewer)
         .sheet(isPresented: profilePrompt) { ProfilePromptSheet() }
         .overlay(alignment: .bottom) { NoticeToast() }
-        .onChange(of: scenePhase) { _, phase in model.live?.setAppActive(phase == .active) }
+        .onChange(of: scenePhase) { _, phase in
+            model.live?.setAppActive(phase == .active)
+            if phase == .active { Task { await model.flushVoiceOutbox() } }
+        }
     }
 
     private var profilePrompt: Binding<Bool> {

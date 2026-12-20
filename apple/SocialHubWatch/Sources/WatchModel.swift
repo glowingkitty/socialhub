@@ -100,6 +100,9 @@ private enum EncryptedWatchCache {
 @MainActor
 @Observable
 final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
+    @ObservationIgnored let voiceOutbox = WatchVoiceOutboxStore()
+    @ObservationIgnored private var flushingVoice = false
+    @ObservationIgnored private var voiceFlushTask: Task<Void, Never>?
     let fixtures: DemoFixtures
     @ObservationIgnored private let repository: LocalFixtureRepository
     var state: DemoState { didSet { scheduleSave() } }
@@ -1222,17 +1225,56 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 notice = CoreErrors.message(CoreError.accountRequired)
                 return
             }
-            do {
-                _ = try await live.sendMedia(id, text: "", items: [], files: PostDraftFiles(directory: URL.temporaryDirectory),
-                                             attachments: [upload]) { _, _ in }
-                mirrorLive()
-            } catch { notice = CoreErrors.message(error, fallback: L10n.Watch.voiceSendFailed) }
+            // Offline outbox: kept sealed on this watch, handed to the iPhone for the transcript
+            // (Apple's recognition or Voz there), sent as soon as the watch is online.
+            voiceOutbox.enqueue(upload, chatId: id)
+            await flushVoiceOutbox()
             return
         }
         let folder = URL.temporaryDirectory.appendingPathComponent("watch-chat-media", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         _ = try? state.sendDemoMedia([], attachments: [upload], files: PostDraftFiles(directory: folder), caption: "",
                                      to: id, folder: folder)
+    }
+
+    // MARK: Voice outbox (kit WatchVoiceOutboxLogic)
+
+    /// Sends the queued voice messages, oldest first, as far as the network allows; what fails
+    /// stays queued and is tried again (app active, iPhone answer, reachability, timer).
+    func flushVoiceOutbox() async {
+        guard let live, live.isSignedIn, !flushingVoice else { return }
+        flushingVoice = true
+        defer { flushingVoice = false }
+        while let entry = voiceOutbox.next() {
+            guard let upload = voiceOutbox.upload(for: entry) else { voiceOutbox.remove(entry.id); continue }
+            do {
+                _ = try await live.sendMedia(entry.chatId, text: "", items: [], files: PostDraftFiles(directory: URL.temporaryDirectory),
+                                             attachments: [upload]) { _, _ in }
+                voiceOutbox.remove(entry.id)
+                mirrorLive()
+            } catch {
+                voiceOutbox.markAttempt(entry.id)
+                break
+            }
+        }
+        scheduleVoiceFlush()
+    }
+
+    private func scheduleVoiceFlush() {
+        voiceFlushTask?.cancel()
+        guard !voiceOutbox.entries.isEmpty else { return }
+        // Waiting out the iPhone's transcript, or retrying after a failed send.
+        let delay = voiceOutbox.nextWake() ?? 20
+        voiceFlushTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.flushVoiceOutbox()
+        }
+    }
+
+    func voiceTranscriptArrived(id: String, text: String?, language: String?) {
+        voiceOutbox.answer(id: id, text: text, language: language)
+        Task { await flushVoiceOutbox() }
     }
 
     func startChat(with personId: String) async -> String? {
@@ -1486,7 +1528,20 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         let reachable = session.isReachable
-        Task { @MainActor in self.phoneReachable = reachable }
+        Task { @MainActor in
+            self.phoneReachable = reachable
+            await self.flushVoiceOutbox()
+        }
+    }
+
+    /// The iPhone's transcript of a voice message (WatchVoiceHandoff.answer).
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        guard let answer = WatchVoiceHandoff.parseAnswer(userInfo) else { return }
+        Task { @MainActor in self.voiceTranscriptArrived(id: answer.id, text: answer.text, language: answer.language) }
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
     }
 
     func openApprovalOnPhone(_ pair: DevicePairing) async { await phone(.pair(pair.code)) }

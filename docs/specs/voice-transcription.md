@@ -348,3 +348,27 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
 - No API key and no licensing email (Marco, 5 Dec 2026); the weights come from Hugging Face, the
   SDK's own source. Apple-hosted asset packs are not used.
 - AGPL §7 additional permission for the SDK before going public (licence-agpl.md).
+
+## Apple's built-in recognition and the Watch (20 Dec 2026)
+
+Owner request: prefer Apple's on-device recognition where developers can reach it; Voz and WhisperKit
+stay the fallback. Research: [apple-speech-evaluation-2026-12.md](../reports/apple-speech-evaluation-2026-12.md).
+
+- **iOS / iPadOS / macOS 26+**: `AppleSpeech` (SpeechAnalyzer + SpeechTranscriber, app file
+  `AppleSpeech.swift`) is the primary engine of `RoutedSpeech`; the existing Voz/WhisperKit chain is its
+  fallback. It is used for a language only when `AppleSpeechPolicy.verifiedLanguages` contains it, i.e.
+  when the benchmark (`-SHSpeechBenchmark`, `SpeechBenchmarkRunner`, kit `SpeechBenchmark`) showed Apple's
+  word error rate within 1 point of Voz's or better. Until numbers exist the set is empty, so nothing
+  changes for users. When Apple is used the Voz/Whisper download and its consent are skipped; Apple's
+  model is system-managed (no size in the app, downloaded by the OS once).
+- **Benchmark**: synthetic German and English sentences spoken by the device's own voices
+  (AVSpeechSynthesizer), no recordings of people; writes `Documents/speech-benchmark.json` (WER and
+  real-time factor per engine and language). Caveat: synthetic speech is cleaner than casual speech.
+- **watchOS**: no speech API and Voz is not available there (package floor iOS 17 / macOS 14, 337 MB).
+  Voice messages recorded on the Watch go through `WatchVoiceOutboxStore`: sealed on the watch (AES-GCM,
+  key in the watch Keychain), audio queued to the paired iPhone with WatchConnectivity `transferFile`,
+  the iPhone transcribes with its engine and answers with the text only (`transferUserInfo`), and the
+  message is sent when online. The send waits at most 15 s for the transcript
+  (`WatchVoiceOutboxLogic.phoneWait`), then goes without it (the receiver's fallback applies); a transcript
+  arriving while the message is still queued is added. Failed sends stay queued for up to 7 days.
+- Not done: a visible "waiting to send" state on the Watch (needs translated text), measured numbers.

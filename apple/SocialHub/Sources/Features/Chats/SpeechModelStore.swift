@@ -563,7 +563,7 @@ struct TranscriptionCreditsView: View {
                     .font(.lexend(10.4, .semibold)).foregroundStyle(theme.accent)
             }
             .accessibilityIdentifier("credits-voz")
-            Text(verbatim: "On-device transcription. Voz is based on NVIDIA Parakeet TDT 0.6B v3 (© NVIDIA, licensed under CC BY 4.0, creativecommons.org/licenses/by/4.0). WhisperKit by Argmax (MIT) for other languages.") // i18n-ignore: licence attribution stays English (docs/i18n.md "Legal texts")
+            Text(verbatim: "On-device transcription. Apple's built-in speech recognition (Speech framework, iOS, iPadOS and macOS 26 or later) where available; otherwise Voz, based on NVIDIA Parakeet TDT 0.6B v3 (© NVIDIA, licensed under CC BY 4.0, creativecommons.org/licenses/by/4.0). WhisperKit by Argmax (MIT) for other languages.") // i18n-ignore: licence attribution stays English (docs/i18n.md "Legal texts")
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

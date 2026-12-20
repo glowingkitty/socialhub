@@ -114,6 +114,33 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 
+    /// A voice message recorded on the watch, to transcribe here (the watch has no speech API):
+    /// Apple's recognition or Voz/WhisperKit, whichever this phone uses. Only the text goes back.
+    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        guard let id = WatchVoiceHandoff.requestId(file.metadata) else { return }
+        let copy = URL.temporaryDirectory.appendingPathComponent("watch-voice-\(id).m4a")
+        try? FileManager.default.removeItem(at: copy)
+        guard (try? FileManager.default.copyItem(at: file.fileURL, to: copy)) != nil else { return }
+        Task { @MainActor in await WatchCompanion.shared.transcribeWatchVoice(id: id, audio: copy) }
+    }
+
+    private func transcribeWatchVoice(id: String, audio: URL) async {
+        defer { try? FileManager.default.removeItem(at: audio) }
+        let store = SpeechModelStore.shared
+        store.prepare()
+        // Started in the background by the transfer: give the engine a moment to be ready.
+        var waited = 0
+        while store.speech == nil, waited < 6 { try? await Task.sleep(for: .milliseconds(500)); waited += 1 }
+        var text: String?
+        var language: String?
+        if let speech = store.speech, let result = try? await speech.transcribe(audio: audio),
+           let transcript = SenderTranscriptRule.transcript(text: result.text, language: result.language) {
+            text = transcript.text
+            language = transcript.lang
+        }
+        WCSession.default.transferUserInfo(WatchVoiceHandoff.answer(id: id, text: text, language: language))
+    }
+
     nonisolated func session(_ session: WCSession, didReceiveMessageData data: Data, replyHandler: @escaping (Data) -> Void) {
         let command = try? JSONDecoder().decode(WatchCommand.self, from: data)
         Task { @MainActor in
