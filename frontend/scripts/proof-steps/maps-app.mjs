@@ -23,7 +23,9 @@ export default async function (page, { checkpoint, caption }) {
   caption("Navigate lists Google Maps first: the default maps app.");
   await checkpoint("navigate-google-first");
 
+  // A full load (the open space pane hides the settings button on a phone).
   const url = new URL(page.url());
+  url.searchParams.set("step", "settings");
   url.hash = "people";
   await page.goto(url.href);
   await apple(page);
@@ -39,6 +41,8 @@ export default async function (page, { checkpoint, caption }) {
   caption("Choosing Apple Maps.");
   await checkpoint("setting-apple");
 
+  await page.waitForTimeout(1500); // the sealed setting is saved
+  url.searchParams.set("step", "navigate");
   url.hash = "spaces";
   await page.goto(url.href);
   await apple(page);
