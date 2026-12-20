@@ -52,8 +52,12 @@ export async function watch(id, title, minutes) {
       await sleep(20_000);
       continue;
     }
-    if (run.display_title !== title || run.event !== 'workflow_dispatch') throw new Error(`Unexpected GitHub run ${id}`);
-    if (run.status === 'completed') return run;
+    if (run.status === 'completed') {
+      if (run.display_title !== title || run.event !== 'workflow_dispatch') {
+        throw new Error(`Unexpected GitHub run ${id}: ${run.event} ${run.display_title}`);
+      }
+      return run;
+    }
     await sleep(12_000);
   }
   gh(`actions/runs/${id}/cancel`, {});
