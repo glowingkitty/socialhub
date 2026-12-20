@@ -24,13 +24,18 @@ mkdirSync(join(state, 'candidates'), { recursive: true, mode: 0o700 });
 const recordPath = join(state, 'candidates', `${revision}.json`);
 const current = join(state, 'candidates', `slot-${slot}`);
 
-fetchBranches();
+const remoteDev = () => git('ls-remote', '--heads', 'origin', 'refs/heads/dev').split('\t')[0];
+if (bootstrap) git('fetch', '--quiet', 'origin', 'main');
+else fetchBranches();
 const main = sha('origin/main');
-const base = bootstrap && checkOnly ? main : sha('origin/dev');
+const base = bootstrap ? main : sha('origin/dev');
+if (bootstrap && !checkOnly && remoteDev()) {
+  throw new Error('Bootstrap needs an absent dev branch. Preserve any scratch revision and coordinate its retirement first');
+}
 if (revision !== sha('HEAD')) throw new Error('Check out the exact candidate in its own worktree');
 if (!ancestor(base, revision) || !ancestor(main, revision)) throw new Error('Integrate origin/dev and origin/main before submitting');
-if (base === revision) throw new Error('The candidate is already the dev tip');
-if (!bootstrap && !ancestor(main, base)) throw new Error('The initial dev/main reconciliation requires --bootstrap');
+if (base === revision) throw new Error('The candidate is already at its integration base');
+if (!ancestor(main, base)) throw new Error('Dev is still a scratch branch; wait for its coordinated cutover');
 
 writeFileSync(current, token, { mode: 0o600 });
 const changes = git('diff', '--name-only', base, revision).split('\n');
@@ -92,8 +97,14 @@ try {
   else if (!checkOnly) {
     // The branch rules apply the same status on GitHub. The update can only fast-forward;
     // a candidate based on an older dev receives a rejection and must be retested after rebasing.
-    fetchBranches();
-    if (sha('origin/dev') !== base) throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
+    if (bootstrap) {
+      git('fetch', '--quiet', 'origin', 'main');
+      if (remoteDev() || sha('origin/main') !== main) throw new Error('Release branches changed during bootstrap');
+      execFileSync('node', ['scripts/ci/rules.mjs', '--apply'], { stdio: 'inherit' });
+    } else {
+      fetchBranches();
+      if (sha('origin/dev') !== base) throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
+    }
     lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/dev`);
     record.integrated = true;
     save();

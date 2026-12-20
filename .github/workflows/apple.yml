@@ -77,7 +77,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  tier1-prepare:
+    if: github.event.repository.private == false && inputs.mode == 'tier1'
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+      - name: Restore Apple Rust core
+        id: core
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: apple/build/core/SocialHubCore.xcframework
+          key: tier1-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
+      - name: Restore summary runtime
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: apple/build/summary-runtime
+          key: tier1-summary-Xcode26.6-${{ runner.arch }}-${{ hashFiles('apple/scripts/prepare-summary-runtime.sh') }}
+      - name: Prepare shared native dependencies
+        env:
+          CORE_CACHE: ${{ steps.core.outputs.cache-hit }}
+        run: |
+          if [[ "$CORE_CACHE" != true ]]; then ./apple/scripts/build-core.sh --hosted-ci; fi
+          ./apple/scripts/prepare-summary-runtime.sh --with-simulator
+          tar -C apple -cf "$RUNNER_TEMP/tier1-native.tar" build/core/SocialHubCore.xcframework build/summary-runtime
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tier1-native
+          path: ${{ runner.temp }}/tier1-native.tar
+          retention-days: 1
+          compression-level: 0
+
   tier1:
+    needs: tier1-prepare
     if: github.event.repository.private == false && inputs.mode == 'tier1'
     runs-on: macos-26
     timeout-minutes: 50
@@ -101,19 +140,6 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_COMMIT"
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           xcodebuild -version
-      - name: Restore Apple Rust core
-        if: matrix.platform != 'kit'
-        id: core
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: apple/build/core/SocialHubCore.xcframework
-          key: tier1-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
-      - name: Restore summary runtime
-        if: matrix.platform == 'ios' || matrix.platform == 'mac'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: apple/build/summary-runtime
-          key: tier1-summary-Xcode26.6-${{ runner.arch }}-${{ hashFiles('apple/scripts/prepare-summary-runtime.sh') }}
       - name: Restore SPM and DerivedData
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -123,14 +149,16 @@ jobs:
             apple/SocialHubKit/.build
           key: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-${{ inputs.source_commit }}
           restore-keys: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-
-      - name: Prepare app
+      - if: matrix.platform != 'kit'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tier1-native
+          path: ${{ runner.temp }}
+      - name: Generate project
         if: matrix.platform != 'kit'
-        env:
-          CORE_CACHE: ${{ steps.core.outputs.cache-hit }}
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
-          if [[ "$CORE_CACHE" != true ]]; then ./apple/scripts/build-core.sh --hosted-ci; fi
-          if [[ "$PLATFORM" != watch ]]; then ./apple/scripts/prepare-summary-runtime.sh --with-simulator; fi
+          tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"
           xcodegen generate --spec apple/project.yml
       - name: Compile targets and run affected tests
         run: .github/apple-tier1.sh "$PLATFORM"
