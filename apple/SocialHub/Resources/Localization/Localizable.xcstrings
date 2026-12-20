@@ -97295,6 +97295,23 @@
         }
       }
     },
+    "sharing.copyLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link kopieren"
+          }
+        }
+      }
+    },
     "sharing.eventTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -97325,6 +97342,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, Gruppe"
+          }
+        }
+      }
+    },
+    "sharing.linkHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link teilen"
+          }
+        }
+      }
+    },
+    "sharing.makingShortLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making the short link…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzlink wird erstellt …"
           }
         }
       }
@@ -97437,6 +97488,40 @@
       },
       "comment": "Chat list line for a shared post whose author isn't known."
     },
+    "sharing.profileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil teilen"
+          }
+        }
+      }
+    },
+    "sharing.qrFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code for this link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Code für diesen Link"
+          }
+        }
+      }
+    },
     "sharing.quote": {
       "extractionState": "manual",
       "localizations": {
@@ -97490,6 +97575,23 @@
       },
       "comment": "Button: share a post again on your profile as a reference"
     },
+    "sharing.scanOrType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the code, or type the link."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code scannen oder den Link eintippen."
+          }
+        }
+      }
+    },
     "sharing.sendFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -97542,6 +97644,23 @@
         }
       },
       "comment": "names is a list like 'Christopher and Friday Makers'"
+    },
+    "sharing.shortLinkError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t make a short link. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kurzlink konnte nicht erstellt werden. Versuche es erneut."
+          }
+        }
+      }
     },
     "sharing.showLess": {
       "extractionState": "manual",
@@ -99725,6 +99844,40 @@
         }
       }
     },
+    "spaces.communitiesExplainer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A community is a group of people around this place who chat and meet regularly. Start one to bring neighbours, makers or regulars together."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Community ist eine Gruppe von Menschen rund um diesen Ort, die regelmäßig chatten und sich treffen. Gründe eine, um Nachbarn, Macherinnen oder Stammgäste zusammenzubringen."
+          }
+        }
+      }
+    },
+    "spaces.communitiesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communities at this Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communitys an diesem Space"
+          }
+        }
+      }
+    },
     "spaces.communitySpaces": {
       "extractionState": "manual",
       "localizations": {
@@ -99738,6 +99891,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spaces"
+          }
+        }
+      }
+    },
+    "spaces.createEventHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create event here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltung hier erstellen"
           }
         }
       }
@@ -99806,6 +99976,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast noch keine passenden Spaces gespeichert."
+          }
+        }
+      }
+    },
+    "spaces.eventsExplainer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can organise events here. Please check with the Space’s organisers first that it’s OK."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst hier Veranstaltungen organisieren. Bitte kläre vorher mit den Veranstaltern des Space, dass es in Ordnung ist."
+          }
+        }
+      }
+    },
+    "spaces.eventsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events at this Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltungen an diesem Space"
           }
         }
       }
@@ -99892,6 +100096,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Space wird geladen …"
+          }
+        }
+      }
+    },
+    "spaces.metEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one yet. Only you can see this list: it is worked out on this device from the people you met at this Space."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch niemand. Nur du siehst diese Liste: Sie wird auf diesem Gerät aus den Menschen berechnet, die du an diesem Space getroffen hast."
+          }
+        }
+      }
+    },
+    "spaces.metNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you can see this. It is worked out on this device from the people you met here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du siehst das. Es wird auf diesem Gerät aus den Menschen berechnet, die du hier getroffen hast."
+          }
+        }
+      }
+    },
+    "spaces.metTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you met here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen, die du hier getroffen hast"
           }
         }
       }
@@ -100029,6 +100284,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weitere Treffpunkte (optional)"
+          }
+        }
+      }
+    },
+    "spaces.peopleTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Familiar faces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bekannte Gesichter"
           }
         }
       }
@@ -100184,6 +100456,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Über den Ort"
+          }
+        }
+      }
+    },
+    "spaces.tabMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People met here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier getroffen"
           }
         }
       }

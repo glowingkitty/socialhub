@@ -5,6 +5,8 @@
 //
 // Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (selected / panel-only), SpacesPage.css, frontend/src/lib/components/InterestChips.tsx,
 // frontend/src/lib/components/CommunityMap.tsx (single place), frontend/src/lib/demo.ts (toggleSpace)
+// Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (space detail, tabs About, Events,
+// Communities, People met here), SpaceCommunities.tsx, GatheringShare.tsx (share sheet).
 import SwiftUI
 import SocialHubKit
 
@@ -19,12 +21,13 @@ struct SpaceDetailScreen: View {
     @State private var removal: CatalogRemovalPresentation?
     @State private var sectionWidth: CGFloat = 340
     private enum Tab: String, CaseIterable {
-        case about, events, communities
+        case about, events, communities, met
         var title: String {
             switch self {
             case .about: L10n.Spaces.tabAbout
             case .events: L10n.Common.events
             case .communities: L10n.Groups.communityTab
+            case .met: L10n.Spaces.tabMet
             }
         }
     }
@@ -64,11 +67,6 @@ struct SpaceDetailScreen: View {
             }
             actions(space)
                 .padding(.vertical, 16)
-            if !model.isFiller(space: space) {
-                CatalogRemovalButton(target: CatalogRemovalTarget(kind: .space, id: space.id), identifier: "catalog-request-removal") {
-                    removal = .form(CatalogRemovalTarget(kind: .space, id: space.id))
-                }
-            }
             if model.isFiller(space: space) { DummyHint(DemoFiller.Hint.space).padding(.bottom, 16) }
             ProfileSections(tabs: Tab.allCases, selected: tab, barWidth: sectionWidth, width: sectionWidth, fitTabs: true,
                             title: { $0.title }, identifier: { "space-tab-" + $0.rawValue }, select: { tab = $0 }) { section, _ in
@@ -76,13 +74,31 @@ struct SpaceDetailScreen: View {
                 case .about:
                     information(space)
                 case .events:
-                    SpaceEventCards(space: space.id)
-                        .id(space.id)
+                    VStack(alignment: .leading, spacing: 16) {
+                        SpaceExplainer(icon: .events, title: L10n.Spaces.eventsTitle,
+                                       text: L10n.Spaces.eventsExplainer, identifier: "space-events-explainer") {
+                            ItemButton(title: L10n.Spaces.createEventHere, kind: .primary, identifier: "space-create-event") {
+                                guard model.mayPublish(.event) else { return }
+                                model.eventPresetSpace = space
+                                model.itemSheet = .event(nil)
+                            }
+                        }
+                        .padding(.horizontal, 16).padding(.top, 16)
+                        SpaceEventCards(space: space.id)
+                            .id(space.id)
+                    }
+                case .met:
+                    SpacePeopleMetView(space: space.id)
                 case .communities:
-                    SpaceCommunitiesView(space: space.id, create: {
-                        if model.mayPublish(.community) { model.communitySheet = .create(space: space.id) }
-                    }, open: { model.communitySheet = .detail($0) })
-                    .id(model.communityRevision)
+                    VStack(alignment: .leading, spacing: 16) {
+                        SpaceExplainer(icon: .people, title: L10n.Spaces.communitiesTitle,
+                                       text: L10n.Spaces.communitiesExplainer, identifier: "space-communities-explainer") { EmptyView() }
+                            .padding(.horizontal, 16).padding(.top, 16)
+                        SpaceCommunitiesView(space: space.id, create: {
+                            if model.mayPublish(.community) { model.communitySheet = .create(space: space.id) }
+                        }, open: { model.communitySheet = .detail($0) })
+                        .id(model.communityRevision)
+                    }
                 }
             }
         }
@@ -161,11 +177,18 @@ struct SpaceDetailScreen: View {
                 GatheringInfoLine(text: space.hours)
                 Text(space.distance).font(.lexend(12.8)).foregroundStyle(theme.muted)
             }
+            FamiliarPeople(title: L10n.Spaces.familiarFaces, personIds: space.visitors,
+                           empty: L10n.Spaces.noFamiliarVisits)
             CommunityMap(kind: .space, places: model.mapPlaces([space]), selectedId: space.id, mode: .still)
                 .frame(height: CommunityMap.miniHeight)
                 .id("space-location")
-            FamiliarPeople(title: L10n.Spaces.familiarFaces, personIds: space.visitors,
-                           empty: L10n.Spaces.noFamiliarVisits)
+            // The very end of About: a small muted link, not part of the page's first screen.
+            if !model.isFiller(space: space) {
+                CatalogRemovalButton(target: CatalogRemovalTarget(kind: .space, id: space.id), identifier: "catalog-request-removal", subtle: true) {
+                    removal = .form(CatalogRemovalTarget(kind: .space, id: space.id))
+                }
+                .frame(maxWidth: .infinity, alignment: .center)
+            }
         }
     }
 }
@@ -202,5 +225,95 @@ private struct SpaceEventCards: View {
                 if !Task.isCancelled { self.error = CoreErrors.message(error) }
             }
         }
+    }
+}
+
+/// An explainer card with an icon heading (web SpacesPage `.space-explainer`): what the tab is
+/// for, and the one button that starts it.
+private struct SpaceExplainer<Action: View>: View {
+    @Environment(\.theme) private var theme
+    let icon: ShIcon
+    let title: String
+    let text: String
+    let identifier: String
+    @ViewBuilder var action: () -> Action
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                IconView(icon, size: 20).foregroundStyle(theme.ink).accessibilityHidden(true)
+                Text(title).font(.lexend(16, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            }
+            Text(text).font(.lexend(14.4)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            action()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// "People met here": everyone you met at this space, read from this device's encrypted contacts
+/// and meeting records and filtered here; only you see it and nothing is sent anywhere.
+private struct SpacePeopleMetView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let space: String
+
+    var body: some View {
+        let eventSpaces = Dictionary(model.catalogEvents.map { ($0.id, $0.spaceId) }, uniquingKeysWith: { first, _ in first })
+        let met = PeopleMetHere.entries(space: space, eventSpaces: eventSpaces,
+                                        people: model.shownPeople, contacts: model.state.contacts)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                IconView(.people, size: 20).foregroundStyle(theme.ink).accessibilityHidden(true)
+                Text(L10n.Spaces.metTitle).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if met.isEmpty {
+                Text(L10n.Spaces.metEmpty).font(.lexend(14.4)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("space-met-empty")
+            } else {
+                Text(L10n.Spaces.metNote).font(.lexend(14.4)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("space-met-note")
+                VStack(spacing: 8) {
+                    ForEach(met) { entry in row(entry) }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("space-met")
+    }
+
+    private func row(_ entry: PeopleMetHere.Entry) -> some View {
+        Button {
+            animate(reduced, Motion.page(reduced:)) { model.push(.person(entry.id)) }
+        } label: {
+            HStack(spacing: 12) {
+                Avatar(path: entry.avatar, size: 40, id: entry.id, name: entry.name)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.name).font(.lexend(16, .semibold)).foregroundStyle(theme.ink)
+                    if !entry.when.isEmpty {
+                        Text(entry.when).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("space-met-" + entry.id)
     }
 }

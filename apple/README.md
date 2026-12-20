@@ -294,6 +294,27 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
 
 ## Written but unrun
 
+- Space page tabs and the one share sheet (20 Dec 2026): kit `ShortLinksTests` (code rules 3 to 15
+  characters of `a-z 0-9 -`, `/s/<code>` building and parsing, long private-post tokens are not codes,
+  create/resolve answers, deterministic demo codes, profile short-link ids, fixture backend, and the
+  on-device "People met here" filter: only this space or its events, met people and saved contacts,
+  newest first). UI tests `SpaceShareUITests` (tab order About, Events, Communities, People met here;
+  Request removal last in About; Create event here opens the composer with the space chosen;
+  explainers; space and event share sheets with the short link, QR and chats) plus the changed
+  `CatalogRemovalUITests`, `PostSharingUITests` and `ChatInfoUITests`. Screenshots (web states of the
+  same names to be added to `frontend/scripts/apple-reference.mjs`): `space-about-removal-link`,
+  `space-events-explainer`, `space-communities-explainer`, `space-people-met`,
+  `space-people-met-empty`, `share-sheet-space`, `share-sheet-event`, `share-sheet-profile` (in `ChatInfoUITests.testProfileShareGivesThePublicLinkAndQRCode`). Not run.
+  Files: `Features/Common/ShareSheet.swift` (the one sheet; replaces the per-type panels in
+  `PostShare.swift` and `ProfileShareSheet.swift`, Repost/Quote stay for posts), `SpaceDetailScreen.swift`,
+  kit `ShortLinks.swift`, `PeopleMetHere.swift`; strings are the generated `L10n.Spaces.*` / `L10n.Sharing.*`.
+  Needs from the core: operation `short_link_create {kind, id}` -> `{code}` (POST /short-links);
+  the public lookup (GET /short-links/{code}) is a plain request from the app. Watch: `WatchShareView`
+  shows the short link and QR for public posts, events and spaces (long link when it cannot be made).
+  Parity: no differences except the platform ones (system share sheet via `ShareLink`); the sheet title
+  carries its glyph as on the web; four tabs use `fitTabs` like the web (they fit when the labels
+  fit, otherwise the bar scrolls to the selected tab).
+
 - Where did you meet? default (20 Dec 2026): kit `MetDefaultTests` (default order, hint and code
   fragment, public-only hint, linking, target, core `met` ids, picker ranking and search, map
   duplicates). Not run. The picker section, form/sheet pre-fill and the open-event/space links are

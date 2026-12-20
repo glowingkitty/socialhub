@@ -39,5 +39,15 @@
   "otherMeetingPlaces": "Weitere Treffpunkte (optional)",
   "addressPerLine": "Eine Adresse pro Zeile",
   "alsoMeetsHere": "Trifft sich auch hier",
-  "noLinkedEvents": "Für diesen Ort sind keine Veranstaltungen geplant."
+  "noLinkedEvents": "Für diesen Ort sind keine Veranstaltungen geplant.",
+  "tabMet": "Hier getroffen",
+  "metTitle": "Menschen, die du hier getroffen hast",
+  "metNote": "Nur du siehst das. Es wird auf diesem Gerät aus den Menschen berechnet, die du hier getroffen hast.",
+  "metEmpty": "Noch niemand. Nur du siehst diese Liste: Sie wird auf diesem Gerät aus den Menschen berechnet, die du an diesem Space getroffen hast.",
+  "communitiesTitle": "Communitys an diesem Space",
+  "communitiesExplainer": "Eine Community ist eine Gruppe von Menschen rund um diesen Ort, die regelmäßig chatten und sich treffen. Gründe eine, um Nachbarn, Macherinnen oder Stammgäste zusammenzubringen.",
+  "eventsTitle": "Veranstaltungen an diesem Space",
+  "eventsExplainer": "Du kannst hier Veranstaltungen organisieren. Bitte kläre vorher mit den Veranstaltern des Space, dass es in Ordnung ist.",
+  "createEventHere": "Veranstaltung hier erstellen",
+  "peopleTitle": "Bekannte Gesichter"
 }

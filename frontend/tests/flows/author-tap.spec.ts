@@ -31,13 +31,14 @@ test('the audience and share-link icons open their own panels, never the profile
   if (!(await pin.isVisible())) pin = await openLatestOwnPost(page);
   // A share link makes the link icon appear; it opens the share panel with Stop sharing.
   await pin.locator('[data-post-action="share"]').click();
-  const panel = pin.getByRole('region', { name: 'Share post' });
+  const panel = page.getByRole('dialog', { name: 'Share post' });
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveValue(/#k=/);
-  await pin.locator('[data-post-action="share"]').click();
+  await panel.getByRole('button', { name: 'Close sharing' }).click();
   await expect(panel).toHaveCount(0);
   await pin.getByRole('button', { name: 'Shared by link. Manage the link' }).click();
   await expect(panel.getByRole('button', { name: 'Stop sharing' })).toBeVisible();
   await expect(page).not.toHaveURL(/panel=profile/);
+  await panel.getByRole('button', { name: 'Close sharing' }).click();
   // The own name still opens the own profile.
   await pin.locator('.author strong').click();
   await profileOf(page, 'me');
@@ -71,9 +72,9 @@ test('a shared-link post’s author opens the author’s profile', async ({ page
   await page.goto('/#posts');
   const pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="share"]').click();
-  const field = pin.getByRole('region', { name: 'Share post' }).getByRole('textbox', { name: 'Post link' });
+  const field = page.getByRole('dialog', { name: 'Share post' }).getByRole('textbox', { name: 'Post link' });
   await expect(field).toHaveValue(/#k=/);
-  const link = await field.inputValue();
+  const link = new URL(page.url()).protocol + '//' + await field.inputValue();
   const viewer = await context.newPage();
   await viewer.goto(link);
   const shared = viewer.getByRole('region', { name: 'Profile details' }).locator('[data-shared-visit]');

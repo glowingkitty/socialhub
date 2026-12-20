@@ -140,7 +140,7 @@ struct ShareChannelsSheet: View {
 }
 
 /// Share a post, event or space (iPhone share panel): the QR code with the plain link below it.
-/// Public items share their plain address. A met or close-friends post is shared only by its
+/// Public items share their short link (`/s/<code>`). A met or close-friends post is shared only by its
 /// author, with the key link the core makes; a non-public event has no link at all.
 struct ShareItemScreen: View {
     @Environment(WatchModel.self) private var model
@@ -197,7 +197,23 @@ struct ShareItemScreen: View {
     private func make(_ outcome: WatchShareOutcome) async {
         failed = false
         switch outcome {
-        case .publicLink(let url): link = url
+        case .publicLink(let url):
+            // The short link (`/s/<code>`) of a public item; the long link still works if it cannot be made.
+            let parts = item.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let kind = ShortLinkKind(rawValue: parts[0]) else { link = url; return }
+            let origin = model.live != nil ? ShareLinks.liveOrigin : ShareLinks.demoOrigin
+            do {
+                let code: String
+                if let live = model.live {
+                    guard live.isSignedIn else { link = url; return }
+                    code = try await live.shortLinkCode(kind: kind, id: parts[1])
+                } else {
+                    code = ShortLinks.demoCode(kind: kind, id: parts[1])
+                }
+                link = ShortLinks.url(origin: origin, code: code)
+            } catch {
+                link = url
+            }
         case .keyLink:
             let id = item.split(separator: ":", maxSplits: 1).last.map(String.init) ?? ""
             if let made = await model.keyShareLink(postID: id) { link = made } else { failed = true }

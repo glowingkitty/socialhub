@@ -69,8 +69,9 @@ final class PostSharingUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-posts-fullscreen-qr")
             app.buttons["post-share-qr-close"].tap()
             XCTAssertFalse(app.buttons["post-share-new"].exists)
-            let panel = element(app, "post-share-panel-\(id)")
-            XCTAssertEqual(panel.frame.midY, app.frame.midY, accuracy: 35)
+            // The shared share sheet (bottom sheet) holds the link, QR code and recent chats.
+            let panel = element(app, "post-share")
+            waitFor(panel)
             let send = app.buttons["post-share-send"]
             XCTAssertFalse(send.isEnabled)
             app.buttons["post-share-recipient-christopher"].tap()
@@ -80,7 +81,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             send.tap()
             waitFor(app.staticTexts["Sent to Christopher and Friday Makers."])
             XCTAssertFalse(send.isEnabled)
-            share.tap()
+            app.buttons["post-share-close"].tap()
             XCTAssertTrue(panel.waitForNonExistence(timeout: 3))
             closeOwn(app)
 

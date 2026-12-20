@@ -2,6 +2,7 @@ import { captureConnectionScan } from "#lib/connection-scan";
 import { createRoot } from "react-dom/client";
 import { initDemo } from "#lib/demo";
 import { captureShareLink } from "#lib/share-link";
+import { openShortLink } from "#lib/short-link";
 import { captureInviteLink } from "#lib/invite-link";
 import { captureProfileLink } from "#lib/profile-link";
 import { captureGroupInvite } from "#lib/group-invite";
@@ -38,6 +39,8 @@ export async function startProduct() {
   // Restore fictional browser-local data before the first frame. This is not a
   // production client, authentication bootstrap, or shared-core WASM integration.
   initDemo();
+  // `/s/<code>` (3 to 15 characters) is a short link: it opens what its long link opens.
+  await openShortLink();
   // The demo's media-sync fixtures (`?media-demo`; docs/specs/media-sync.md), off by default.
   if (!REAL_BACKEND && mediaDemo()) void ensureMediaDemo();
   installPinchNavigation();

@@ -30,6 +30,8 @@ interface Props {
   /** Edit this event (a new revision); otherwise create one. */
   event?: EventItem;
   onClose: () => void;
+  /** A new event at this space (the space's page): the space is chosen already. */
+  spaceId?: string;
   onSaved?: (id: string) => void;
   /** "Is it one of these?": open an existing event instead (defaults to `onSaved`). */
   onOpenExisting?: (id: string) => void;
@@ -98,7 +100,7 @@ export default function EventComposer(props: Props) {
   return <EventComposerForm {...props} />;
 }
 
-function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, prefill }: Props) {
+function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, prefill, spaceId }: Props) {
   useStore();
   useLanguage();
   const id = useId();
@@ -120,7 +122,7 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [endTime, setEndTime] = useState(end.time || "20:00");
   const [online, setOnline] = useState(preview?.online ?? (!!body?.online || !!prefill?.online));
   const [space, setSpace] = useState<SpaceItem | null>(() => {
-    const id = body?.place?.space_id ?? event?.spaceId;
+    const id = body?.place?.space_id ?? event?.spaceId ?? spaceId;
     const known = id ? demo.spaces.find((item) => item.id === id) : undefined;
     if (known) return known;
     // Editing: the event's own place stays its space even when the list doesn't have it right now.

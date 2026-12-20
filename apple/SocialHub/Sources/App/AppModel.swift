@@ -360,6 +360,8 @@ final class AppModel: DemoStateHolder {
     var itemProjects: [String: [Project]] = [:]
     var itemNotices: [ItemNotice] = []
     var itemSheet: ItemSheet?
+    /// "Create event here" on a space page: the event composer opens with this space chosen.
+    var eventPresetSpace: SpaceItem?
     /// Calendar entries saved in this run, and what the editor was last given (UI tests).
     var calendarAddedNow: Set<String> = []
     var calendarEntry = ""
@@ -791,6 +793,12 @@ final class AppModel: DemoStateHolder {
         // `/?moderation=status`: Settings → Account and profile → Moderation status.
         if ModerationLink.opensStatus(url) {
             openModerationStatus()
+            return
+        }
+        // `/s/<code>` (3-15 characters): a short link for a space, event, post or profile; the
+        // server (demo: this device) says what it names. Long `?panel=` / `/u/` links still work.
+        if let code = ShortLinks.code(url) {
+            openShortLink(code)
             return
         }
         // `/s/<token>#k=<key>`: a post shared by link (the key stays in memory only).

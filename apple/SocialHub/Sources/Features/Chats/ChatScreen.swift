@@ -1848,7 +1848,7 @@ struct MessageBubble: View {
                 if let mention = mentions.first(where: { Self.mentionURL($0) == url }) { onMention?(mention) }
                 return .handled
             }
-            guard GroupInvites.parse(url) != nil || SharedPostLink.postID(from: url) != nil || SharedPostLink.gathering(from: url) != nil || ShareLinks.target(url) != nil
+            guard GroupInvites.parse(url) != nil || SharedPostLink.postID(from: url) != nil || SharedPostLink.gathering(from: url) != nil || ShareLinks.target(url) != nil || ShortLinks.code(url) != nil
                     || PublicProfileShare.personId(url) != nil else { return .systemAction }
             model.openPostURL(url)
             return .handled

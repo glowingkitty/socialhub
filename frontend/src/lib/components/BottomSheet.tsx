@@ -5,7 +5,7 @@ import "./BottomSheet.css";
 
 type Props = Omit<ComponentProps<typeof Modal>, "animateOpening" | "onClose"> & {
   onClose: () => void;
-  heading?: string;
+  heading?: ReactNode;
   closeDisabled?: boolean;
   footer?: ReactNode;
   /** Multi-step sheets: a back button before the heading. */

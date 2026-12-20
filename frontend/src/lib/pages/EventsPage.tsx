@@ -409,7 +409,6 @@ export default function EventsPage({
                     )}
                     {!fillerSelected && <EventCalendar event={selected} sample={sample} />}
                   </div>
-                  {!fillerSelected && <CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   {!selected.listingSource ? <AudienceBadge event={selected} /> : null}
                   {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}
@@ -545,6 +544,7 @@ export default function EventsPage({
                   {!fillerSelected && (selected.rsvp || selected.body || !sample) ? (
                     <EventActions event={selected} disabled={sample} onDeleted={() => select("")} />
                   ) : null}
+                  {!fillerSelected && <div className="catalog-removal-footer"><CatalogRemoval key={selected.id} target={{ kind: "event", id: selected.id }} /></div>}
                 </div>
               </div>
             </article>

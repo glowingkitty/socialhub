@@ -3194,6 +3194,14 @@ impl<T: Transport + Clone> Session<T> {
                 self.post_media.remove(&id);
                 r
             }
+            // Stable short links (docs/specs/short-links.md): `{code}`, and `{kind, id}` for a code
+            // (no sign-in needed to open one).
+            "short_link_create" => {
+                let (kind, id) = (arg(args, "kind")?.to_owned(), arg(args, "id")?.to_owned());
+                let code = self.authed(|c| c.short_link(&kind, &id))?;
+                json!({"code": code})
+            }
+            "short_link_resolve" => self.client.resolve_short_link(arg(args, "code")?)?,
             // Open a post shared by link; works without an account (no session needed).
             "shared_post_open" => {
                 let token = arg(args, "token")?.to_owned();

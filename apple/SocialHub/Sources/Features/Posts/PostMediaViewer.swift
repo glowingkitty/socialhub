@@ -50,6 +50,8 @@ struct PostMediaViewer: View {
     @State private var captionOpen = false
     @State private var commentsOpen = false
     @State private var sharing = false
+    /// The shared share sheet (Features/Common/ShareSheet.swift) is open for the shown post.
+    @State private var shareOpen = false
     /// The drawer is sliding out: the caption's expand button stays away until it is gone.
     @State private var commentsClosing = false
     /// The overlays (caption, buttons, labels, arrows) fade out with a slide and back in on the
@@ -749,7 +751,7 @@ struct PostMediaViewer: View {
             .accessibilityIdentifier("media-comments")
             if model.showsShareAction(item) {
                 Button {
-                    if commentsOpen && sharing { closeComments() } else { openComments(sharing: true) }
+                    shareOpen = true
                 } label: {
                     IconView(.share, size: 20)
                         .foregroundStyle(theme.accent)
@@ -759,6 +761,7 @@ struct PostMediaViewer: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel(L10n.Posts.share)
                 .accessibilityIdentifier("media-share")
+                .background { if shareOpen { PostShare(post: item, close: { shareOpen = false }) } }
             }
         }
     }
@@ -1050,8 +1053,7 @@ struct PostMediaViewer: View {
 
     private func drawer(_ item: Post, wide: Bool, height: CGFloat) -> some View {
         ScrollView {
-            if sharing { PostShare(post: item, qrSize: max(72, min(132, height * 0.17))) }
-            else { PostComments(post: item) }
+            PostComments(post: item)
         }
             .scrollIndicators(.hidden)
             .padding(.top, 52)

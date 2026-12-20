@@ -3,7 +3,7 @@ import { readBarcodes } from 'zxing-wasm/reader';
 
 test('bare share panel has a scannable QR and keyboard-selectable recipients', async ({ page, viewport }) => {
   await page.goto(`/dev/preview/PostShare?chrome=0&theme=dark&width=${viewport!.width}`);
-  const share = page.getByRole('region', { name: 'Share post' });
+  const share = page.getByRole('dialog', { name: 'Share post' });
   await expect(page.locator('.preview-toolbar')).toHaveCount(0);
   const send = share.getByRole('button', { name: 'Send', exact: true });
   await expect(send).toBeDisabled();
@@ -17,7 +17,7 @@ test('bare share panel has a scannable QR and keyboard-selectable recipients', a
   const qr = share.getByRole('button', { name: 'QR code for this post' });
   expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(72);
   const [result] = await readBarcodes(await qr.screenshot(), { formats: ['QRCode'] });
-  expect(result?.text).toBe(await share.getByRole('textbox', { name: 'Post link' }).inputValue());
+  expect(result?.text).toBe(new URL(page.url()).protocol + '//' + await share.getByRole('textbox', { name: 'Post link' }).inputValue());
 });
 
 test('fullscreen sharing and reporting use the existing post controls', async ({ page }) => {
@@ -26,15 +26,16 @@ test('fullscreen sharing and reporting use the existing post controls', async ({
   const share = viewer.getByRole('button', { name: 'Share', exact: true });
   await expect(share).toHaveText('');
   await share.click();
-  const qr = viewer.getByRole('button', { name: 'QR code for this post' });
+  const sheet = page.getByRole('dialog', { name: 'Share post' });
+  await expect(sheet).toHaveClass(/bottom-sheet/);
+  const qr = sheet.getByRole('button', { name: 'QR code for this post' });
   await expect(qr).toBeInViewport({ ratio: 1 });
-  expect(await viewer.locator('[data-panel="share"]').evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
   await qr.click();
   const enlarged = page.getByRole('dialog', { name: 'QR code for this post' });
   await expect(enlarged).toBeVisible();
   await enlarged.getByRole('button', { name: 'Close' }).click();
   await expect(enlarged).toHaveCount(0);
-  await viewer.getByRole('button', { name: 'Close sharing' }).click();
+  await sheet.getByRole('button', { name: 'Close sharing' }).click();
   await viewer.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Report post' }).click();
   await expect(page.getByRole('dialog', { name: 'Report post' })).toBeVisible();

@@ -532,6 +532,18 @@ impl<T: Transport> Client<T> {
         Ok(json!({"url_path":format!("/s/{token}"),"key":key}))
     }
 
+    /// The stable short code of a space, event, public post or profile (`kind`: "space",
+    /// "event", "post", "profile"); the same target always gets the same code.
+    pub fn short_link(&mut self, kind: &str, id: &str) -> Result<String> {
+        let r = self.post_json("/short-links", json!({"kind":kind,"id":id}))?;
+        Ok(text(&r["code"])?.to_owned())
+    }
+
+    /// Open a short code (no account needed): `{kind, id}`.
+    pub fn resolve_short_link(&mut self, code: &str) -> Result<Value> {
+        self.get(&format!("/short-links/{code}"))
+    }
+
     /// Open a post shared by link (no account needed): the server returns the ciphertext and
     /// the author's public signing key; the content key from the link's fragment opens it
     /// here. `{id, author, body, created_at, shared_by_link: true}`; the audience is not part

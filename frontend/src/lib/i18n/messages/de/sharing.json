@@ -22,5 +22,12 @@
   "a11yVideo": "Video",
   "unavailableShort": "Nicht verfügbar",
   "previewPost": "Beitrag von {name}",
-  "previewPostUnnamed": "Geteilter Beitrag"
+  "previewPostUnnamed": "Geteilter Beitrag",
+  "linkHeading": "Link teilen",
+  "qrFor": "QR-Code für diesen Link",
+  "scanOrType": "Code scannen oder den Link eintippen.",
+  "makingShortLink": "Kurzlink wird erstellt …",
+  "shortLinkError": "Der Kurzlink konnte nicht erstellt werden. Versuche es erneut.",
+  "copyLink": "Link kopieren",
+  "profileTitle": "Profil teilen"
 }

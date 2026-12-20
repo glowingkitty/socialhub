@@ -55,6 +55,8 @@ struct BottomSheet<Content: View>: View {
     var backLabel = ""
     var backIdentifier = "bottom-sheet-back"
     var identifier: String? = nil
+    /// An SF Symbol before the title (the share sheet's glyph, like the web heading).
+    var titleIcon: String? = nil
     var scrolls = true
     var scrollIdentifier: String? = nil
     var titleIdentifier = "bottom-sheet-title"
@@ -159,6 +161,10 @@ struct BottomSheet<Content: View>: View {
                 round("chevron.left", action: back)
                     .accessibilityLabel(backLabel)
                     .accessibilityIdentifier(backIdentifier)
+            }
+            if let titleIcon {
+                Image(systemName: titleIcon).font(.system(size: 20, weight: .medium)).foregroundStyle(theme.ink)
+                    .accessibilityHidden(true)
             }
             Text(title).font(.lexend(20, .bold)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)

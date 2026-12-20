@@ -69,6 +69,7 @@ pub mod reminders;
 pub mod reports;
 pub mod security;
 mod share_links;
+mod short_links;
 pub mod signup_access;
 pub mod social;
 pub mod space_photos;
@@ -122,6 +123,7 @@ pub fn app(state: AppState) -> Router {
         .merge(post_polls::router())
         .merge(crosspost::router())
         .merge(share_links::router())
+        .merge(short_links::router())
         .merge(gatherings::router())
         .merge(checkins::router())
         .merge(catalog_map_images::router())

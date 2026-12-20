@@ -39,5 +39,15 @@
   "otherMeetingPlaces": "Other meeting places (optional)",
   "addressPerLine": "One address per line",
   "alsoMeetsHere": "Also meets here",
-  "noLinkedEvents": "No events are scheduled at this Space."
+  "noLinkedEvents": "No events are scheduled at this Space.",
+  "tabMet": "People met here",
+  "metTitle": "People you met here",
+  "metNote": "Only you can see this. It is worked out on this device from the people you met here.",
+  "metEmpty": "No one yet. Only you can see this list: it is worked out on this device from the people you met at this Space.",
+  "communitiesTitle": "Communities at this Space",
+  "communitiesExplainer": "A community is a group of people around this place who chat and meet regularly. Start one to bring neighbours, makers or regulars together.",
+  "eventsTitle": "Events at this Space",
+  "eventsExplainer": "You can organise events here. Please check with the Space’s organisers first that it’s OK.",
+  "createEventHere": "Create event here",
+  "peopleTitle": "Familiar faces"
 }

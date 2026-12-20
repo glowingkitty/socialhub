@@ -124,14 +124,18 @@ test('profile Share: a link and QR code to the public profile, never a key; the 
   if (await message.count()) expect((await share.boundingBox())!.x).toBeLessThan((await message.boundingBox())!.x);
   await share.click();
   const sheet = page.getByRole('dialog', { name: /^Share Lena.*’s profile/ });
-  const link = await sheet.getByRole('textbox', { name: 'Profile link' }).inputValue();
-  expect(link).toMatch(/\/u\/~lena$/);
-  expect(link).not.toMatch(/#|k=|token|key/i);
-  await expect(sheet.getByRole('img', { name: /^QR code for Lena/ })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(sheet).toHaveClass(/bottom-sheet/);
+  const shown = await sheet.getByRole('textbox', { name: 'Profile link' }).inputValue();
+  expect(shown).toMatch(/\/s\/[a-z0-9-]{3,15}$/);
+  expect(shown).not.toMatch(/#|k=|^https?:/i);
+  await expect(sheet.getByRole('button', { name: 'QR code for this link' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^(Repost|Quote)$/ })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Close sharing' }).click();
+  const link = 'https://' + shown;
 
   const visitor = await context.newPage();
   await visitor.goto(new URL(link).pathname);
+  await expect(visitor).toHaveURL(/\/u\/~lena/);
   await expect(visitor.getByRole('heading', { name: /Lena/ }).first()).toBeVisible({ timeout: 15_000 });
 });
 

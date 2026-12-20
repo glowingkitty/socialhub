@@ -1,4 +1,10 @@
 import CatalogRemoval from "#lib/components/CatalogRemoval";
+import EventComposer from "#lib/components/EventComposer";
+import SectionHeader from "#lib/components/SectionHeader";
+import SpaceExplainer from "#lib/components/SpaceExplainer";
+import { peopleMetHere } from "#lib/people-met-here";
+import { meetingDetail } from "#lib/meeting-date";
+import { generatedAvatarSrc } from "#lib/generated-avatar";
 import SpacePhotos from "#lib/components/SpacePhotos";
 import SpaceComposer from "#lib/components/SpaceComposer";
 import { communityPlaces } from "#lib/community-places";
@@ -90,7 +96,8 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     editingSpace: null as SpaceItem | null,
-    detailTab: "about" as "about" | "events" | "communities",
+    detailTab: "about" as "about" | "events" | "communities" | "met",
+    creatingEvent: false,
   }));
   // The shell's map button expands the overview map to full screen (list mode only).
   const mapExpanded = allItems.length > 0 && !!floating.maps.spaces && !panel;
@@ -176,6 +183,10 @@ export default function SpacesPage({
       {editingSpace && editingSpace.id === selected?.id && (
         <SpaceComposer key={editingSpace.id} space={editingSpace} onClose={() => { state.editingSpace = null; }}
           onSave={async (draft) => { await backend().spaces!.update(editingSpace.id, draft); }} />
+      )}
+      {state.creatingEvent && selected && (
+        <EventComposer spaceId={selected.id} onClose={() => { state.creatingEvent = false; }}
+          onSaved={(id) => { state.creatingEvent = false; void openPanel({ kind: "event", id }, { preserveParent: true }); }} />
       )}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
@@ -311,18 +322,24 @@ export default function SpacesPage({
                     {selected.own && !sample && <GatheringAction icon="edit" label={t("spaces.editSpace")}
                       onClick={() => { state.editingSpace = selected!; }} />}
                   </div>
-                  {!selected.dummy && <CatalogRemoval key={selected.id} target={{ kind: "space", id: selected.id }} />}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
                 </div>
                 <div className="gathering-sections">
-                <ProfileSections key={selected.id} fitTabs tabs={["about", "events", "communities"]} selected={state.detailTab}
+                <ProfileSections key={selected.id} fitTabs tabs={["about", "events", "communities", "met"]} selected={state.detailTab}
                   label={t("common.spaces")}
-                  title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : t("groups.communityTab")}
+                  title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : tab === "met" ? t("spaces.tabMet") : t("groups.communityTab")}
                   select={tab => { state.detailTab = tab as typeof state.detailTab; }}>
                   {tab => <>
                 {tab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
                   onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
+                {tab === "met" && <MetHere space={selected} spaces={allItems} panel={panel} />}
                 {tab === "events" && <div className="sc-spacespage space-linked-events">
+                  <SpaceExplainer glyph="events" title={t("spaces.eventsTitle")}
+                    action={!selected.dummy && !sample ? <button className="button primary" type="button" onClick={() => { state.creatingEvent = true; }}>
+                      <Icon name="add" width={18} height={18} /> {t("spaces.createEventHere")}
+                    </button> : undefined}>
+                    {t("spaces.eventsExplainer")}
+                  </SpaceExplainer>
                   {linkedEvents.map(event => (
                     <GatheringCard key={event.id} kind="event" item={event} compact query=""
                       onOpen={() => openLinkedEvent(event)} />
@@ -386,9 +403,7 @@ export default function SpacesPage({
                       onSelect={select}
                     ></CommunityMap>
                   </div>
-                  <h3 className={["sc-spacespage"].filter(Boolean).join(" ")}>
-                    {t("spaces.familiarFaces")}
-                  </h3>
+                  <SectionHeader glyph="mutual">{t("spaces.familiarFaces")}</SectionHeader>
                   <div
                     className={["sc-spacespage", "people"]
                       .filter(Boolean)
@@ -440,6 +455,7 @@ export default function SpacesPage({
                       </>
                     )}
                   </div>
+                  {!selected.dummy && <div className="catalog-removal-footer"><CatalogRemoval key={selected.id} target={{ kind: "space", id: selected.id }} /></div>}
                 </div>}
                   </>}
                 </ProfileSections>
@@ -543,5 +559,35 @@ export default function SpacesPage({
         )}
       </div>
     </>
+  );
+}
+
+/** People you met at this space: computed on this device from your own meeting records, shown only to you. */
+function MetHere({ space, spaces, panel }: { space: SpaceItem; spaces: SpaceItem[]; panel: boolean }) {
+  useStore();
+  const entries = peopleMetHere({ space, spaces, events: demo.events, people: demo.people, contacts: demo.contacts });
+  return (
+    <section className="space-met-here" data-component="SpaceMetHere">
+      <SectionHeader glyph="met">{t("spaces.metTitle")}</SectionHeader>
+      <p className="space-met-note">{entries.length ? t("spaces.metNote") : t("spaces.metEmpty")}</p>
+      {entries.length > 0 && <ul className="space-met-list">
+        {entries.map((entry) => {
+          const person = entry.kind === "person" ? personById(entry.id) : undefined;
+          const target = entry.kind === "person" ? `profile:${entry.id}` : `contact:${entry.id}`;
+          const when = meetingDetail(entry.date);
+          return <li key={`${entry.kind}:${entry.id}`}>
+            <a href={sectionHref("people", { query: entry.kind === "person" ? { person: entry.id, panel: target } : { panel: target } })}
+              onClick={(event) => {
+                event.preventDefault();
+                void openPanel(entry.kind === "person" ? { kind: "profile", id: entry.id } : { kind: "contact", id: entry.id }, { preserveParent: true });
+              }}>
+              <img src={person ? avatarSrc(person) : generatedAvatarSrc(entry.id)} alt="" />
+              <span className="space-met-name">{entry.name}</span>
+              {when && <time className="space-met-when" dateTime={entry.date}>{when}</time>}
+            </a>
+          </li>;
+        })}
+      </ul>}
+    </section>
   );
 }

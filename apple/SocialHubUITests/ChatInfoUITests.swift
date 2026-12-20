@@ -213,12 +213,13 @@ final class ChatInfoUITests: SocialHubUITestCase {
             let link = any(app, "profile-share-link")
             waitFor(link)
             let value = link.value as? String ?? ""
-            XCTAssertTrue(value.hasSuffix("/u/~lena"), value)
+            // The shared share sheet shows the short link (`<host>/s/<code>`), without the scheme.
+            XCTAssertNotNil(value.range(of: #"^[^/]+/s/[a-z0-9-]{3,15}$"#, options: .regularExpression), value)
             XCTAssertNil(value.range(of: #"#|k=|token|key"#, options: [.regularExpression, .caseInsensitive]), value)
-            waitFor(app.images["profile-share-qr"])
+            waitFor(app.buttons["profile-share-qr"])
             waitFor(app.buttons["profile-share-copy"])
-            snapshot(app, "\(device)-\(appearance)-profile-share")
-            app.buttons["profile-share-done"].tap()
+            snapshot(app, "\(device)-\(appearance)-share-sheet-profile")
+            app.buttons["profile-share-close"].tap()
             XCTAssertTrue(any(app, "profile-share").waitForNonExistence(timeout: 5))
             app.terminate()
         }

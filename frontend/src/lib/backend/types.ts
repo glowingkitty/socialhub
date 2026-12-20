@@ -841,6 +841,11 @@ export interface Backend {
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   /** Removal requests (DSA Art. 16): anyone, no account needed. */
   removalRequest: (request: RemovalRequest) => Promise<RemovalReceipt>;
+  /** Short share links (`/s/<code>`, lib/short-link.ts): `create` needs an account; `resolve` is public. */
+  shortLinks?: {
+    create(kind: import("../short-link").ShortLinkKind, id: string): Promise<string>;
+    resolve(code: string): Promise<import("../short-link").ShortLinkTarget | null>;
+  };
   /** Events (docs/specs/events-projects.md): the list lives in `demo.events`. */
   events?: EventsBackend;
   checkins?: CheckinsBackend;

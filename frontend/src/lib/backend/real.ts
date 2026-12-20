@@ -34,6 +34,7 @@ import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
+import { fetchShortLink } from "../short-link";
 import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { CommunityBackend, CommunityRequest, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
@@ -2992,6 +2993,11 @@ const realBackend: Backend = {
     core<RemovalReceipt>(target ? "catalog_removal_request" : "removal_request", {
       about, target, reason, explanation, email, good_faith: goodFaith,
     }),
+  shortLinks: {
+    // Needs the core op `short_link_create` (POST /short-links {kind, id} -> {code}); the lookup is public.
+    async create(kind, id) { return (await core<{ code: string }>("short_link_create", { kind, id })).code; },
+    resolve: (code) => fetchShortLink(code),
+  },
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {
     if (!realBackend.canSearchPeople?.()) return [];

@@ -50,20 +50,18 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   await comments.click();
   await expect(commentPanel).toHaveCount(0);
   await comments.click();
+  await expect(commentPanel).toBeVisible();
   await share.click();
-  await expect(commentPanel).toHaveCount(0);
-  const panel = card.getByRole('region', { name: 'Share post' });
-  await expectCentered(panel);
+  // Sharing is a bottom sheet over the page, not a drawer of the card.
+  const panel = page.getByRole('dialog', { name: 'Share post' });
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveClass(/bottom-sheet/);
   // Marco's post is for people he has met: only he can make a link (it would carry the key);
   // others can send its address only to chats with people both have met (c31b912f).
   const link = new URL('/p/craft-night', baseURL).href;
   await expect(panel.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'QR code for this post' })).toHaveCount(0);
-  await comments.click();
-  await expect(panel).toHaveCount(0);
-  await expect(commentPanel).toBeVisible();
-  await share.click();
-  await share.click();
+  await panel.getByRole('button', { name: 'Close sharing' }).click();
   await expect(panel).toHaveCount(0);
   await share.click();
   const send = panel.getByRole('button', { name: 'Send', exact: true });

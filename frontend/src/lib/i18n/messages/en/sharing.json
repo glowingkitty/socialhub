@@ -22,5 +22,12 @@
   "a11yVideo": "Video",
   "unavailableShort": "Not available",
   "previewPost": "Post by {name}",
-  "previewPostUnnamed": "Shared post"
+  "previewPostUnnamed": "Shared post",
+  "linkHeading": "Share link",
+  "qrFor": "QR code for this link",
+  "scanOrType": "Scan the code, or type the link.",
+  "makingShortLink": "Making the short link…",
+  "shortLinkError": "Couldn’t make a short link. Try again.",
+  "copyLink": "Copy link",
+  "profileTitle": "Share profile"
 }

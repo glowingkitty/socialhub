@@ -1,0 +1,13 @@
+.share-sheet { --bottom-sheet-width: 30rem; }
+.share-sheet-title { display: inline-flex; align-items: center; gap: 10px; }
+.share-sheet-title .section-glyph {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent);
+}
+.share-sheet .bottom-sheet-content { overflow: auto; }
+.share-sheet-body.post-share { border-top: 0; background: transparent; gap: 12px; padding: 14px 16px 20px; }
+.share-sheet-body .post-share-note { margin: 0; color: var(--muted); font-size: .95rem; }
+.share-sheet-link-block { display: grid; gap: 10px; justify-items: center; }
+.share-sheet-link-block .post-share-qr { width: min(100%, 220px); padding: 0; border: 0; cursor: zoom-in; box-shadow: var(--shadow); }
+.share-sheet-link-block .post-share-link { width: 100%; }
+.share-sheet-link-block .post-share-link input { font-size: 1.05rem; font-weight: 600; letter-spacing: .01em; }
