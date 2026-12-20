@@ -62,7 +62,7 @@ if (( rc )); then
   if [[ -f "$RUNNER_TEMP/tier1-mac-startup.txt" ]]; then
     echo "App startup stack on the hosted Mac:"
     awk '
-      /Thread_.*(DispatchQueue_1|com.apple.main-thread)/ { main = 1 }
+      /Thread_.*(DispatchQueue_1|com.apple.main-thread)/ { main = 1; next }
       main && /^    [^+ ]/ { exit }
       main && shown++ < 36 { print }
     ' "$RUNNER_TEMP/tier1-mac-startup.txt"
