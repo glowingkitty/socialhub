@@ -251,6 +251,13 @@
     "appStorage": 1
    }
   },
+  "apple/SocialHub/Sources/Features/Events/CalendarSync.swift": {
+   "class": "preference",
+   "reason": "Calendar sync on/off and whether it was asked; the calendar entry ids are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 2
+   }
+  },
   "apple/SocialHub/Sources/Features/Events/JoinButton.swift": {
    "class": "sealed",
    "reason": "Joined listings in sealed private prefs.",
@@ -695,6 +702,13 @@
    "reason": "Session-only UI state without personal data.",
    "kinds": {
     "sessionStorage": 1
+   }
+  },
+  "frontend/src/lib/calendar-prompt.ts": {
+   "class": "preference",
+   "reason": "On/off for asking before adding events to the calendar; no personal data.",
+   "kinds": {
+    "localStorage": 1
    }
   },
   "frontend/src/lib/calls/state.ts": {
