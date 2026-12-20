@@ -24,7 +24,7 @@ final class EventReminders {
     static let pictureSide = 300
     private var pendingOpen: String?
     /// UI tests never schedule real notifications.
-    private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest") || Self.proof
+    private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest") || EventReminders.proof
 
     #if os(iOS)
     nonisolated private static let proof = LockScreenProof.on
