@@ -620,9 +620,9 @@
   },
   "apple/SocialHubWatch/Sources/WatchModel.swift": {
    "class": "sealed",
-   "reason": "Watch state and people sealed (key WhenUnlockedThisDeviceOnly); decrypted chat video copy protected and removed after playback.",
+   "reason": "Watch state and people sealed (key WhenUnlockedThisDeviceOnly); decrypted chat video copy protected and removed after playback; the public events and community spaces catalog of the last visit (public data only, backup-excluded, reviewed 20 Dec 2026).",
    "kinds": {
-    "fileWrite": 2,
+    "fileWrite": 3,
     "userDefaults": 1,
     "keychain": 1
    }

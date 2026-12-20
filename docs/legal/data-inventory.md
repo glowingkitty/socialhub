@@ -141,6 +141,7 @@ the protection. Every app folder is excluded from device and iCloud backups.
 | Files and voice notes shared through the share extension; share manifests | App Group `ShareInbox/` | **sealed** with the share key (files were clear) | excluded | delivery, expiry, sign-out |
 | Live contact photos | Caches `SocialHubContactPhotos/` | AES-GCM (key from the master key) | Caches | sign-out |
 | Watch state and People snapshot | Watch `socialhub-watch-{state,people}.sealed` | sealed | excluded | Watch sign-out |
+| Watch public events and community spaces of the last visit (shown at once while the network answers) | Watch `socialhub-watch-{events,spaces}.json` | clear (public catalog data only, no personal data) | excluded | overwritten on refresh |
 | Decrypted feed media of this launch; copies for players, Quick Look, share sheet, export, the recovery-key file, Watch videos | `tmp/SocialHubLiveMedia/<launch>/`, `tmp/socialhub-open/`, `tmp/SocialHubExport-*` and similar | protected temp files | not backed up | after use; swept at launch and sign-out (`PrivateTemporaryFiles.sweep`) |
 | Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar mode off/add/keep) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
 | Spotlight: contacts and public posts, events, spaces (only when "Show in Search" is on) | CoreSpotlight | system index (friends-only posts are no longer indexed) | system | sign-out, app lock, switch off |
