@@ -19,7 +19,7 @@ export default function SectionHeader({ glyph, children, id, level = 3 }: Props)
   const Tag = `h${level}` as "h2" | "h3";
   return (
     <Tag className="section-header" id={id} data-component="SectionHeader">
-      <span className="section-glyph" aria-hidden="true"><Glyph name={glyph} size={18} /></span>
+      <span className="section-glyph" aria-hidden="true"><Glyph name={glyph} size={22} /></span>
       {children}
     </Tag>
   );

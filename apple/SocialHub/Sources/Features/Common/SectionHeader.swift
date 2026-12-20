@@ -1,4 +1,4 @@
-// The one section heading: an accent-soft 28 pt circle with a stroke glyph and a bold 14 pt title
+// The one section heading: an accent-soft 36 pt circle with a stroke glyph and a bold 20 pt title
 // (owner rule: every section heading has an icon). Used by the profile's About rows, the empty
 // tab states and the Edit contact form.
 //
@@ -14,12 +14,12 @@ struct SectionHeader: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ActionGlyph(path: glyph, color: theme.accent, size: 16)
-                .frame(width: 28, height: 28)
+            ActionGlyph(path: glyph, color: theme.accent, size: 20)
+                .frame(width: 36, height: 36)
                 .background(Circle().fill(theme.accentSoft))
                 .accessibilityHidden(true)
             Text(title)
-                .font(.lexend(14, .bold))
+                .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
