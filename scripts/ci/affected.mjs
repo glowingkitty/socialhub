@@ -34,7 +34,12 @@ if (platform === 'web' || platform === 'real') {
   const directory = { ios: 'SocialHubUITests', mac: 'SocialHubMacUITests', watch: 'SocialHubWatchUITests', kit: 'SocialHubKit/Tests/SocialHubKitTests' }[platform];
   if (!directory) throw new Error('Unknown platform');
   const sources = changed.filter((p) => p.startsWith('apple/') && p.includes('/Sources/'));
-  const candidates = files.filter((p) => p.startsWith(`apple/${directory}/`) && p.endsWith('.swift'));
+  const macShared = platform === 'mac'
+    ? (readFileSync('apple/project.yml', 'utf8').split('  SocialHubMacUITests:')[1]?.split('    dependencies:')[0] ?? '')
+      .matchAll(/- path: (SocialHubUITests\/\w+\.swift)/g)
+    : [];
+  const sharedPaths = new Set(Array.from(macShared, (match) => `apple/${match[1]}`));
+  const candidates = files.filter((p) => (p.startsWith(`apple/${directory}/`) || sharedPaths.has(p)) && p.endsWith('.swift'));
   const direct = candidates.filter((p) => changed.includes(p) || relates(p, sources));
   const shared = changed.some((p) => /^apple\/(?:project\.yml|CoreHeaders\/|SocialHub\/Sources\/(?:Shell|App)\/)|^crates\/socialhub-(?:apple|client)-core\//.test(p));
   const fallback = unit ? /\/(?:Chats|Models|PeopleProfile)Tests\.swift$/ : /\/(?:Shell|WideShellControls|WatchShell|WatchNavigation)(?:UI)?Tests\.swift$/;
@@ -44,6 +49,30 @@ if (platform === 'web' || platform === 'real') {
   }
   for (const file of direct) {
     const code = readFileSync(file, 'utf8');
-    for (const match of code.matchAll(/^\s*(?:(?:final|private)\s+)*(?:class|struct)\s+(\w*Tests)\b/gm)) console.log(match[1]);
+    const classes = Array.from(code.matchAll(/^\s*(?:(?:final|private)\s+)*(?:class|struct)\s+(\w*Tests)\b/gm));
+    if (unit || !changed.includes(file) || classes.length !== 1) {
+      for (const [, name] of classes) console.log(name);
+      continue;
+    }
+    const diff = git('diff', '--unified=0', base, head, '--', file);
+    const hunks = Array.from(diff.matchAll(/^@@ .* \+(\d+)(?:,(\d+))? @@/gm));
+    const methods = Array.from(code.matchAll(/^[ \t]*(?:(?:override|private)\s+)*func\s+(\w+)\s*\(/gm), (method) => ({
+      name: method[1], line: code.slice(0, method.index).split('\n').length,
+    }));
+    const selected = new Set();
+    for (const [, start, length] of hunks) {
+      const first = Number(start);
+      const last = first + Math.max(1, Number(length ?? 1)) - 1;
+      const index = methods.findLastIndex((method) => method.line <= first);
+      const method = methods[index];
+      if (!method?.name.startsWith('test') || last >= (methods[index + 1]?.line ?? Infinity)) {
+        selected.clear();
+        break;
+      }
+      selected.add(method.name);
+    }
+    if (selected.size) {
+      for (const method of selected) console.log(`${classes[0][1]}/${method}`);
+    } else console.log(classes[0][1]);
   }
 }

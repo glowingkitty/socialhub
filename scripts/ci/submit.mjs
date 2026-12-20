@@ -118,14 +118,14 @@ try {
   }
 } catch (error) {
   log(error.message);
-  if (record.state === 'pending' && readFileSync(current, 'utf8') === token) {
-    record.state = 'error';
+  if (record.state === 'pending') {
+    record.state = readFileSync(current, 'utf8') === token ? 'error' : 'superseded';
     save();
-    if (!checkOnly) status(revision, tier1, 'error', 'Tier 1 did not complete');
+    if (!checkOnly && record.state === 'error') status(revision, tier1, 'error', 'Tier 1 did not complete');
   }
   process.exitCode = 1;
 } finally {
-  if (waitKey && !checkOnly) {
+  if (waitKey && !checkOnly && record.state !== 'superseded') {
     try {
       waiter('fire', chat, waitKey, ['--message', `SocialHub Tier 1 ${record.state} for ${revision}. ${record.integrated ? 'Integrated on dev and waiting for promotion.' : 'The candidate needs attention before integration.'} ${record.apple ?? ''}`]);
     } catch (error) {
@@ -133,6 +133,7 @@ try {
     }
   }
   try {
+    if (waitKey && !checkOnly && record.state === 'superseded') waiter('clear', chat, waitKey, []);
     git('push', '--quiet', 'origin', `:refs/tags/${temporaryTag}`);
   } catch {
     log(`Could not remove temporary tag ${temporaryTag}`);

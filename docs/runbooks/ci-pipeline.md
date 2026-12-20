@@ -20,7 +20,8 @@ keys include the Xcode version and architecture. The core and summary runtime ke
 SwiftPM and DerivedData restore only within the matching scheme and project/package configuration.
 Candidate runs from the same chat supersede one another on GitHub Actions.
 
-Tier 1 selects directly edited tests and matches changed source paths to test names. It includes a
+Tier 1 selects directly edited tests and matches changed source paths to test names. When all edits
+to a UI test file are inside individual XCTest cases, it selects those cases. It includes a
 smoke case for shared Apple code or when a source change has no name match. The full batch
 covers all specs and test classes. The web lane runs edited and matching real-backend specs in
 a separate E2B sandbox. Tier 1 has a ten-minute target with warm caches. The command records elapsed
@@ -43,7 +44,7 @@ Apple workflow alone is useful for diagnosis but does not produce promotion evid
 
 Follow `journalctl --user -u socialhub-ci-full.service -f` or read `.local/ci/latest.json`.
 Each batch stores its GitHub run URL, exact SHA, E2B log directory, timing and result under
-`.local/ci/runs/`. Skipped, missing, flaky or failed checks leave promotion blocked. New dev
+`.local/ci/runs/`. Missing shards, cancellation, flaky tests and failed checks block promotion. New dev
 commits can land while a batch runs. Only the tested SHA can advance main, even if dev is newer.
 
 When a batch fails, the controller compares failures with the last green main and bisects the
