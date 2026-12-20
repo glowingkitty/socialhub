@@ -45,7 +45,8 @@ if (platform === 'web' || platform === 'real') {
   const shared = coreOrProject || (platform !== 'watch' && sources.some((p) => /^apple\/SocialHub\/Sources\/(?:Shell|App)\//.test(p)));
   const composer = sources.some((file) => /\/(?:MessageComposer|ComposerActionRow)\.swift$/.test(file));
   const matchingComposer = new Map([
-    ['ComposerSurfaceUITests.swift', ['testChatAndPostFieldSurfacesInLightAndDark', 'testChatAndPostOpenTheSystemAttachmentMenu']],
+    ['ComposerSurfaceUITests.swift', ['testChatAndPostFieldSurfacesInLightAndDark',
+      ...(platform === 'ios' ? ['testChatAndPostOpenTheSystemAttachmentMenu'] : [])]],
     ['ChatsUITests.swift', ['testComposerDocksToTheSoftwareKeyboard']],
   ]);
   const named = candidates.filter((p) => composer && matchingComposer.has(basename(p)));

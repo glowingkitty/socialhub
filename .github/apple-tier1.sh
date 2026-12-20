@@ -2,16 +2,19 @@
 set -euo pipefail
 
 platform="$1"
-selected="$(node scripts/ci/affected.mjs "$BASE_COMMIT" "$SOURCE_COMMIT" "$platform")"
-tests=()
-while IFS= read -r class; do
-  [[ -z "$class" ]] || tests+=("$class")
-done <<< "$selected"
-
-if [[ "$platform" == kit ]]; then
+phase="$2"
+if [[ "$platform" == kit && "$phase" == build ]]; then exit 0; fi
+if [[ "$phase" == test ]]; then
+  selected="$(node scripts/ci/affected.mjs "$BASE_COMMIT" "$SOURCE_COMMIT" "$platform")"
+  tests=()
+  while IFS= read -r class; do
+    [[ -z "$class" ]] || tests+=("$class")
+  done <<< "$selected"
   (("${#tests[@]}")) || exit 0
-  filter="$(IFS='|'; echo "${tests[*]}")"
-  exec swift test --package-path apple/SocialHubKit --filter "$filter"
+  if [[ "$platform" == kit ]]; then
+    filter="$(IFS='|'; echo "${tests[*]}")"
+    exec swift test --package-path apple/SocialHubKit --filter "$filter"
+  fi
 fi
 
 case "$platform" in
@@ -22,17 +25,39 @@ case "$platform" in
 esac
 common=(-project apple/SocialHub.xcodeproj -scheme "$scheme" -derivedDataPath "apple/build/tier1-$platform"
   -clonedSourcePackagesDirPath apple/build/tier1-spm CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
-xcodebuild "${common[@]}" -destination "generic/platform=$generic" build-for-testing -quiet
-(("${#tests[@]}")) || exit 0
+
+if [[ "$phase" == build ]]; then
+  exec xcodebuild "${common[@]}" -destination "generic/platform=$generic" build-for-testing -quiet
+fi
+[[ "$phase" == test ]] || exit 2
 destination="$(python3 -I .github/apple-daily.py destination "$device")"
 selection=()
 for class in "${tests[@]}"; do selection+=("-only-testing:$target/$class"); done
 bundle="$RUNNER_TEMP/tier1-$platform.xcresult"
+if [[ "$platform" == mac ]]; then
+  (
+    for attempt in {1..20}; do
+      process="$(pgrep -n -f "$PWD/apple/build/tier1-mac/Build/Products/Debug/SocialHub.app/Contents/MacOS/" || true)"
+      if [[ -n "$process" ]]; then
+        sleep 3
+        sample "$process" 2 -file "$RUNNER_TEMP/tier1-mac-startup.txt" >/dev/null 2>&1 || true
+        break
+      fi
+      sleep 1
+    done
+  ) &
+  sampler=$!
+fi
 rc=0
 xcodebuild "${common[@]}" -destination "$destination" test-without-building -quiet \
   -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
   -resultBundlePath "$bundle" "${selection[@]}" || rc=$?
-if (( rc )) && [[ -d "$bundle" ]]; then
-  python3 -I .github/apple-daily.py xcresult-failures "$bundle" || true
+if [[ -n "${sampler:-}" ]]; then wait "$sampler" || true; fi
+if (( rc )); then
+  if [[ -d "$bundle" ]]; then python3 -I .github/apple-daily.py xcresult-failures "$bundle" || true; fi
+  if [[ -f "$RUNNER_TEMP/tier1-mac-startup.txt" ]]; then
+    echo "App startup stack on the hosted Mac:"
+    grep -E 'SocialHub`|SocialHub \+|SocialHubApp|Security`(SecItem|securityd)|__psynch_mutexwait'       "$RUNNER_TEMP/tier1-mac-startup.txt" | head -40 || true
+  fi
 fi
 exit "$rc"
