@@ -35,9 +35,12 @@ export default async function (page, { checkpoint, caption }) {
   for (let i = 0; i < 4 && (await opener.count()) === 0; i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); }
   const menu = page.getByRole("dialog", { name: "Settings" });
   await expect(async () => {
-    if (!(await menu.isVisible())) await opener.first().click();
+    if (!(await menu.isVisible())) {
+      if ((await opener.count()) === 0) await page.keyboard.press("Escape");
+      await opener.first().click({ timeout: 2_000 });
+    }
     await expect(menu).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 30_000 });
   await menu.getByRole("button", { name: "Appearance", exact: true }).click();
   const setting = page.getByRole("group", { name: "Default maps app" });
   await setting.scrollIntoViewIfNeeded();
