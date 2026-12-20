@@ -634,11 +634,11 @@ final class LiveSessionTests: XCTestCase {
         defaults = UserDefaults(suiteName: suite)!
     }
 
-    func makeSession(profile: String? = nil) -> LiveSession {
+    func makeSession(profile: String? = nil, sleep: @escaping LiveSleep = { _ in }) -> LiveSession {
         let store = LocalProfileStore(defaults: defaults)
         if let profile { store.accept(name: profile) }
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys)
-        return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: sleep)
     }
 
     func testContactInviteInspectionAndRedemptionAreSeparateCoreCalls() async throws {
@@ -795,7 +795,9 @@ final class LiveSessionTests: XCTestCase {
     }
 
     func testTheQRIsMadeOnTheDeviceAtOnceWithoutTheNetwork() async throws {
-        let session = makeSession(profile: "ari")
+        // A real wait between codes: with codes made on the device, the rotation loop has
+        // nothing else to wait on, and a no-op sleep would spin on the main actor.
+        let session = makeSession(profile: "ari", sleep: { try await Task.sleep(for: $0) })
         bridge.qrKey = true
         // Airplane mode: every server call fails.
         bridge.failing["connection_code"] = "offline"
