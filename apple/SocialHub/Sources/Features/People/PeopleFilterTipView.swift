@@ -8,7 +8,8 @@ struct PeopleFilterTipView: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let dismiss: () -> Void
-    static let width: CGFloat = 240
+    /// At most 240pt, less on a narrow phone so the tip stops short of the add button on the right.
+    var width: CGFloat = 240
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 0) {
@@ -41,8 +42,8 @@ struct PeopleFilterTipView: View {
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
         // An explicit width: as an overlay on the 48pt button the tip was only offered that width and
-        // wrapped letter by letter. 240 fits a 320pt-wide phone (button 10…58, tip 64…304).
-        .frame(width: Self.width)
+        // wrapped letter by letter.
+        .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .transition(reduced ? .opacity : .opacity.combined(with: .move(edge: .leading)))
         .accessibilityElement(children: .contain)
