@@ -1,9 +1,14 @@
 import { expect } from "@playwright/test";
 
+/** Pretend to be an iPhone (a hash change keeps the page, so the property may already be set). */
+const apple = (page) => page.evaluate(() => {
+  if (navigator.platform !== "iPhone") Object.defineProperty(navigator, "platform", { get: () => "iPhone", configurable: true });
+});
+
 // Settings → Appearance → Default maps app, and Navigate listing it first. Run with --hash spaces.
 export default async function (page, { checkpoint, caption }) {
   // The recorder runs Linux Chromium; show the Apple-device behaviour.
-  await page.evaluate(() => Object.defineProperty(navigator, "platform", { get: () => "iPhone" }));
+  await apple(page);
   const openNavigate = async () => {
     await page.getByRole("button", { name: "View xHain Hack & Makespace", exact: true }).click();
     const space = page.getByRole("region", { name: "Space details" });
@@ -21,7 +26,7 @@ export default async function (page, { checkpoint, caption }) {
   const url = new URL(page.url());
   url.hash = "people";
   await page.goto(url.href);
-  await page.evaluate(() => Object.defineProperty(navigator, "platform", { get: () => "iPhone" }));
+  await apple(page);
   await page.getByRole("button", { name: /Open (settings|menu)/i }).click();
   await page.locator('[data-settings-group="appearance"]').click();
   const setting = page.getByRole("group", { name: "Default maps app" });
@@ -36,7 +41,7 @@ export default async function (page, { checkpoint, caption }) {
 
   url.hash = "spaces";
   await page.goto(url.href);
-  await page.evaluate(() => Object.defineProperty(navigator, "platform", { get: () => "iPhone" }));
+  await apple(page);
   sheet = await openNavigate();
   await expect(sheet.getByRole("link").first()).toHaveText("Apple Maps");
   caption("Now Navigate lists Apple Maps first.");
