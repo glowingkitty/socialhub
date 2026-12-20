@@ -37,7 +37,7 @@ test('a private picture is checked by the real models on the device; only digest
   const outside: string[] = [];
   const checks: { url: string; body: unknown }[] = [];
   const carriesPortrait: string[] = [];
-  const marker = portrait.subarray(400, 1424);
+  const marker = portrait().subarray(400, 1424);
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (request.method() === 'POST' && /\/images\/(?:private-)?check$/.test(url.pathname)) {
