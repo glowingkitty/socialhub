@@ -2,7 +2,6 @@
 import SwiftUI
 import SocialHubKit
 #if os(iOS)
-import OSLog
 import UIKit
 #endif
 
@@ -181,12 +180,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     }
 
     private func finish(_ surface: Surface, travel: CGFloat, velocity: CGFloat, cancelled: Bool) {
-        guard let origin = start else {
-#if os(iOS)
-            ProfilePanTrace.record("\(surface) finished without a start") // i18n-ignore: debug trace
-#endif
-            return
-        }
+        guard let origin = start else { return }
         start = nil
         let destination: Int
         switch surface {
@@ -196,9 +190,6 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
             destination = cancelled ? active
                 : ProfilePaging.destination(start: origin, travel: travel, velocity: velocity, width: width, count: tabs.count)
         }
-#if os(iOS)
-        ProfilePanTrace.record("\(surface) finished: origin=\(origin) active=\(active) destination=\(destination) travel=\(travel) velocity=\(velocity) cancelled=\(cancelled)") // i18n-ignore: debug trace
-#endif
         let token = UUID()
         snapID = token
         settlingFrom = position
@@ -215,7 +206,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
 
 #if os(iOS)
     private func pan(_ surface: Surface) -> ProfilePan {
-        ProfilePan(surface: String(describing: surface), changed: { move(surface, travel: $0) },
+        ProfilePan(changed: { move(surface, travel: $0) },
                    ended: { finish(surface, travel: $0, velocity: $1, cancelled: $2) })
     }
 #endif
@@ -249,19 +240,7 @@ private struct ProfilePageLayout: Layout {
 }
 
 #if os(iOS)
-enum ProfilePanTrace {
-    static let enabled = ProcessInfo.processInfo.arguments.contains("-SHProfilePanTrace")
-    private static let logger = Logger(subsystem: "dev.socialhub.app", category: "profile-pan")
-
-    static func record(_ message: @autoclosure () -> String) {
-        guard enabled else { return }
-        let text = message()
-        logger.notice("\(text, privacy: .public)")
-    }
-}
-
 private struct ProfilePan: UIGestureRecognizerRepresentable {
-    let surface: String
     let changed: (CGFloat) -> Void
     let ended: (CGFloat, CGFloat, Bool) -> Void
 
@@ -284,10 +263,7 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
         let actions = context.coordinator.actions ?? self
         let travel = recognizer.translation(in: recognizer.view).x
         switch recognizer.state {
-        case .began:
-            ProfilePanTrace.record("\(surface) began: travel=\(travel)") // i18n-ignore: debug trace
-            actions.changed(travel)
-        case .changed: actions.changed(travel)
+        case .began, .changed: actions.changed(travel)
         case .ended: actions.ended(travel, recognizer.velocity(in: recognizer.view).x, false)
         case .cancelled, .failed: actions.ended(travel, 0, true)
         default: break
@@ -297,27 +273,12 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var actions: ProfilePan?
 
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            if ProfilePanTrace.enabled {
-                var ancestor = touch.view
-                while let view = ancestor, !(view is UIScrollView) {
-                    ancestor = view.superview
-                }
-                let scroll = ancestor as? UIScrollView
-                let point = touch.location(in: touch.window)
-                ProfilePanTrace.record("\(actions?.surface ?? "unknown") received touch: x=\(point.x) y=\(point.y) decelerating=\(scroll?.isDecelerating ?? false)")
-            }
-            return true
-        }
-
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer, let window = pan.view?.window else { return false }
             let travel = pan.translation(in: window)
             let startX = pan.location(in: window).x - travel.x
             let direction = travel == .zero ? pan.velocity(in: window) : travel
-            let accepted = ProfilePaging.acceptsPan(startX: startX, dx: direction.x, dy: direction.y)
-            ProfilePanTrace.record("\(actions?.surface ?? "unknown") should begin: startX=\(startX) dx=\(direction.x) dy=\(direction.y) accepted=\(accepted)")
-            return accepted
+            return ProfilePaging.acceptsPan(startX: startX, dx: direction.x, dy: direction.y)
         }
 
         // Axis rejection lets the enclosing vertical scroll view take over immediately.

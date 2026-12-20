@@ -52,6 +52,13 @@ CALL_UI_TESTS = {
 }
 
 
+PROFILE_UI_TESTS = {
+    "SocialHubUITests": [
+        "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
+        "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
+    ],
+}
+
 EARLY_UI_TESTS = {
     "SocialHubUITests": [
         "ChatsUITests/testNotificationTapOpensExactChatOnColdLaunch",
@@ -86,11 +93,9 @@ EARLY_UI_TESTS = {
         "PostComposerUITests/testRecordPostAudioAndPlayFromTheFeed",
         "PostComposerUITests/testSharedPostControlsAndScheduleSheet",
         "CommunityReviewUITests/testCommunityReviewDisclosureAndSave",
-        "ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
         "ProfileUITests/testConnectedProfileCentersMessage",
         "ViewControlsPlacementUITests/testPostsViewControlsSitAtTheBottomLeft",
         "ViewControlsPlacementUITests/testFullScreenPostOptionsSitTopRightLikeTheCloseButton",
-        "DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
         "ChatsUITests/testComposerDocksToTheSoftwareKeyboard",
         "CrosspostUITests/testOwnPostDetailsShowsAccountPlatformOpenAndUnfinishedDelivery",
         "LoginFormUITests/testProfileImageOpensLoginAndBackKeepsDraft",
@@ -259,6 +264,13 @@ def main():
         if target and derived and mode != "apple-build":
             selection = [f"-only-testing:{target}"]
             if mode == "apple-ui":
+                profile_checks = [f"{target}/{case}" for case in PROFILE_UI_TESTS.get(target, [])]
+                if profile_checks:
+                    print(f"{name}: running profile paging checks", flush=True)
+                    if run_tests(common, derived, [f"-only-testing:{case}" for case in profile_checks],
+                                 output / f"{name}-profile-paging.xcresult", settings):
+                        failures.append(f"{name}: profile paging UI checks")
+                    selection.extend(f"-skip-testing:{case}" for case in profile_checks)
                 sheets = [f"{target}/{case}" for case in SHEET_UI_TESTS.get(target, [])]
                 if sheets:
                     print(f"{name}: running the shared bottom sheet checks", flush=True)
@@ -295,28 +307,13 @@ def main():
                     selection.extend(f"-skip-testing:{case}" for case in tab_checks)
             early = [f"{target}/{case}" for case in EARLY_UI_TESTS.get(target, [])] if mode == "apple-ui" else []
             if early:
-                profile_checks = [case for case in early if case in (
-                    "SocialHubUITests/ProfileSectionsUITests/testContentPagingAndSwitcherScrub",
-                    "SocialHubUITests/DetailNavigationUITests/testEdgeSwipeBackFromAProfileToItsSection",
-                )]
-                if udid and profile_checks:
-                    # Read the trace while the simulator is still running.
-                    run(["xcrun", "simctl", "bootstatus", udid, "-b"])
-                    print(f"{name}: running profile paging checks", flush=True)
-                    if run_tests(common, derived, [f"-only-testing:{case}" for case in profile_checks],
-                                 output / f"{name}-profile-paging.xcresult", settings):
-                        failures.append(f"{name}: profile paging UI checks")
-                    run(["xcrun", "simctl", "spawn", udid, "log", "show", "--last", "15m",
-                         "--style", "compact", "--predicate",
-                         'subsystem == "dev.socialhub.app" AND category == "profile-pan"'])
-                    run(["xcrun", "simctl", "shutdown", udid])
                 chat_checks = [case for case in early if case.startswith(f"{target}/LongChatUITests/")]
                 if chat_checks:
                     print(f"{name}: checking long-chat opening and history navigation", flush=True)
                     if run_tests(common, derived, [f"-only-testing:{case}" for case in chat_checks],
                                  output / f"{name}-chat-opening.xcresult", settings):
                         failures.append(f"{name}: long-chat UI checks")
-                remaining = [case for case in early if case not in chat_checks and case not in profile_checks]
+                remaining = [case for case in early if case not in chat_checks]
                 if remaining:
                     other_early_checks.append((name, common, derived, remaining, settings))
                 selection.extend(f"-skip-testing:{case}" for case in early)

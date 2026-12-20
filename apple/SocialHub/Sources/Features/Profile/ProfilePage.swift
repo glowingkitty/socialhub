@@ -237,9 +237,6 @@ struct ProfilePage: View {
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in
-#if os(iOS)
-                ProfilePanTrace.record("profile rendered tab: \(tab.rawValue)") // i18n-ignore: debug trace
-#endif
                 filterOpen = false
                 controlsCollapsed = false
                 revealMetHere(reader)
@@ -681,9 +678,6 @@ struct ProfilePage: View {
         var updated = storedViews
         updated.tab = next
         model.profileViews[personId] = updated
-#if os(iOS)
-        ProfilePanTrace.record("profile stored tab: \(storedViews.tab.rawValue)") // i18n-ignore: debug trace
-#endif
         if next != .posts && destination != nil { model.clearOwnPostTarget() }
     }
 

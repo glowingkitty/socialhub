@@ -3,7 +3,7 @@ import XCTest
 
 final class ProfileSectionsUITests: SocialHubUITestCase {
     func testContentPagingAndSwitcherScrub() {
-        let app = launch(section: "profile", extra: ["-SHProfilePanTrace"], reduceMotion: false)
+        let app = launch(section: "profile", reduceMotion: false)
         let profile = app.scrollViews["own-profile"].firstMatch
         let posts = app.buttons["profile-tab-Posts"]
         let about = app.buttons["profile-tab-About me"]
