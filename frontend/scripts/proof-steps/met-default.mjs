@@ -22,6 +22,8 @@ export default async function (page, { caption, checkpoint }) {
   const social = form.getByTestId("place-picker-socialhub");
   await expect(social).toBeVisible();
   caption("Changing it lists SocialHub's own events and spaces first, the map below.");
+  await social.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.querySelector('[data-testid="place-picker-socialhub"]')?.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(800);
   await checkpoint("picker-socialhub-first");
   await page.waitForTimeout(1500);
@@ -30,7 +32,8 @@ export default async function (page, { caption, checkpoint }) {
   const profile = page.getByRole("region", { name: "Contact details" });
   const link = profile.getByTestId("met-target");
   await expect(link).toBeVisible();
-  await link.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.querySelector('[data-testid="met-target"]')?.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(3500);
   caption("The contact links to the event or space page.");
   await page.waitForTimeout(600);
   await checkpoint("met-link");
