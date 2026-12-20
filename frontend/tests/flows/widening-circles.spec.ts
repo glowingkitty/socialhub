@@ -115,11 +115,11 @@ test('private messengers: only visible to you, stored in your own contact data, 
   // Shared and private entries use the same captions.
   await expect(card.locator('[data-field="email"]:not([data-private]) .lock-badge')).toHaveCount(0);
   // Ways not added yet are greyed tiles in the same row; tapping one opens the inline field below it.
-  await card.getByRole('button', { name: 'Add Signal', exact: true }).click();
-  await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
+  await card.getByRole('button', { name: 'Add Telegram', exact: true }).click();
+  await card.getByRole('textbox', { name: 'Telegram' }).fill('@lena_draws');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toHaveAttribute('href', 'https://signal.me/#p/+491515550101');
-  await expect(card.locator('[data-private][data-field="signal"] small')).toHaveText('Signal');
+  await expect(card.locator('[data-private][data-field="telegram"] a')).toHaveAttribute('href', 'https://t.me/lena_draws');
+  await expect(card.locator('[data-private][data-field="telegram"] small')).toHaveText('Telegram');
   await expect(card.locator('.lock-badge')).toHaveCount(0);
   await card.getByRole('button', { name: 'Add Other link', exact: true }).click();
   await card.getByRole('textbox', { name: 'Other link' }).fill('not a link');
@@ -146,13 +146,13 @@ test('private messengers: only visible to you, stored in your own contact data, 
   // Stored in your own contact data, linked to Lena's profile, and not a contact card of its own.
   const record = (await stored(page)).contacts.find((contact: { accounts?: { kind: string; raw: string }[] }) =>
     contact.accounts?.some(({ kind, raw }) => kind === 'socialhub-profile' && raw === 'lena'));
-  expect(record.accounts.some(({ platform }: { platform: string }) => platform === 'signal')).toBe(true);
+  expect(record.accounts.some(({ platform }: { platform: string }) => platform === 'telegram')).toBe(true);
   await page.goto('/#people');
   await expect(page.locator('[data-person-id^="contact:"]')).toHaveCount(0);
   // Not part of the public profile.
   await page.goto('/people?person=lena&view=public');
-  await expect(page.getByText('+491515550101')).toHaveCount(0);
-  for (const request of requests) expect(`${request.url()} ${request.postData() ?? ''}`).not.toMatch(/5550101|example\.org\/lena/);
+  await expect(page.getByText('lena_draws')).toHaveCount(0);
+  for (const request of requests) expect(`${request.url()} ${request.postData() ?? ''}`).not.toMatch(/lena_draws|example\.org\/lena/);
   await healthy(page);
 });
 

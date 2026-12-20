@@ -46,8 +46,7 @@ test('add Bluesky and Mastodon by handle from a saved contact', async ({ page })
     { platform: 'bluesky', handle: '@robin.bsky.social', label: 'Bluesky', href: 'https://bsky.app/profile/robin.bsky.social' },
     { platform: 'mastodon', handle: '@robin@social.example.org', label: 'Mastodon', href: 'https://social.example.org/@robin' },
   ]) {
-    await contact.getByRole('button', { name: 'Add a way to reach Robin' }).click();
-    await contact.getByRole('combobox', { name: 'Type' }).selectOption(platform);
+    await contact.getByRole('button', { name: `Add ${label}`, exact: true }).click();
     await contact.getByRole('textbox', { name: label }).fill(handle);
     await contact.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(contact.getByRole('link', { name: `Open ${label} ${handle}` })).toHaveAttribute('href', href);
