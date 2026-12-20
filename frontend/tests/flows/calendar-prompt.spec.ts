@@ -5,7 +5,7 @@ import { openSettings } from '../settings';
 // After Join or Interested the web asks "Add to your calendar?" (nothing downloads on its own);
 // the star and Join change at once; the card's bottom line never runs under the buttons.
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('socialhub-calendar-prompt', 'on'));
+  await page.addInitScript(() => { if (!localStorage.getItem('socialhub-calendar-prompt')) localStorage.setItem('socialhub-calendar-prompt', 'on'); });
 });
 
 test('starring asks first: calendar file, Google Calendar link or not now', async ({ page }) => {
