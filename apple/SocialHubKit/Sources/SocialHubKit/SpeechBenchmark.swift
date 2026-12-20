@@ -116,10 +116,10 @@ public enum AppleSpeechPolicy {
     /// Languages the benchmark showed Apple at least as good as Voz. Filled from the measured
     /// numbers (docs/reports/apple-speech-evaluation-2026-12.md); until then Apple is only used
     /// when forced for the benchmark.
-    public static var verifiedLanguages: Set<String> = []
+    public static let verifiedLanguages: Set<String> = []
 
     public static func shouldUseApple(preferredLanguages: [String], osSupported: Bool, localeInstalled: Bool,
-                                      forced: Bool = false) -> Bool {
+                                      forced: Bool = false, verifiedLanguages: Set<String> = AppleSpeechPolicy.verifiedLanguages) -> Bool {
         guard osSupported, localeInstalled else { return false }
         if forced { return true }
         guard let first = preferredLanguages.first else { return false }
