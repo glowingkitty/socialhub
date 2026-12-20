@@ -6,5 +6,6 @@
   "frontend/src/design-system/Catalog.tsx": "Design tooling and component examples, outside the app interface",
   "frontend/src/lib/components/DesignSystem.tsx": "Design tooling and component examples, outside the app interface",
   "apple/SocialHub/Sources/Design/DesignCatalogView.swift": "Design tooling and component examples, outside the app interface",
-  "apple/SocialHubKit/Sources/SocialHubKit/SpeechBenchmark.swift": "Speech benchmark sentences (test data in English and German), not UI"
+  "apple/SocialHubKit/Sources/SocialHubKit/SpeechBenchmark.swift": "Speech benchmark sentences (test data in English and German), not UI",
+  "apple/SocialHub/Sources/Features/Chats/SpeechBenchmarkRunner.swift": "Speech benchmark runner: diagnostic skip reasons in the report, not UI"
 }
