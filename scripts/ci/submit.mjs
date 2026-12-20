@@ -12,7 +12,10 @@ const checkOnly = args.includes('--check-only');
 const bootstrap = args.includes('--bootstrap');
 const testflightFlag = args.includes('--testflight');
 const nativeRun = args.find((arg) => arg.startsWith('--native-run='))?.split('=')[1];
-if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg))) {
+const workflowTagOption = /^--workflow-tag=(ci-candidate\/[0-9a-f]{40}-[a-z0-9-]+)$/;
+const workflowTag = args.map((arg) => arg.match(workflowTagOption)).find(Boolean)?.[1];
+if (workflowTag && !bootstrap) throw new Error('A retained workflow tag is only used during cutover');
+if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !workflowTagOption.test(arg))) {
   throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
 }
 const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
@@ -65,7 +68,14 @@ try {
   git('push', '--quiet', 'origin', `${revision}:refs/tags/${temporaryTag}`);
   if (!checkOnly) status(revision, tier1, 'pending', 'Apple and E2B checks in progress');
   // During cutover apple.yml already exists on main, but its Tier 1 job lives on the candidate.
-  const ref = bootstrap || changes.includes('.github/workflows/apple.yml') ? temporaryTag : 'dev';
+  const ref = workflowTag ?? ((bootstrap || changes.includes('.github/workflows/apple.yml')) ? temporaryTag : 'dev');
+  const workflowRevision = workflowTag
+    ? git('ls-remote', '--tags', 'origin', `refs/tags/${workflowTag}`).split('\t')[0] : null;
+  if (workflowTag && (!/^[0-9a-f]{40}$/.test(workflowRevision)
+    || git('rev-parse', `${workflowRevision}:.github/workflows/apple.yml`)
+      !== git('rev-parse', `${revision}:.github/workflows/apple.yml`))) {
+    throw new Error('The retained workflow tag must point to the exact same Apple workflow definition');
+  }
   const nativeInputs = {};
   if (nativeRun) {
     const previous = gh(`actions/runs/${nativeRun}`);
@@ -91,6 +101,7 @@ try {
   log(`Tier 1 Apple run ${id} for ${revision}`);
   const apple = (async () => {
     const run = await watch(id, title, 90);
+    if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
     if (run.conclusion !== 'success') return run;
     const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
     if (!['ios', 'mac', 'watch', 'kit'].every((platform) => jobs.some((job) =>
