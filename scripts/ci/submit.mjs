@@ -11,7 +11,8 @@ const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
 const bootstrap = args.includes('--bootstrap');
 const testflightFlag = args.includes('--testflight');
-if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg))) {
+const nativeRun = args.find((arg) => arg.startsWith('--native-run='))?.split('=')[1];
+if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg))) {
   throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
 }
 const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
@@ -65,8 +66,23 @@ try {
   if (!checkOnly) status(revision, tier1, 'pending', 'Apple and E2B checks in progress');
   // During cutover apple.yml already exists on main, but its Tier 1 job lives on the candidate.
   const ref = bootstrap || changes.includes('.github/workflows/apple.yml') ? temporaryTag : 'dev';
+  const nativeInputs = {};
+  if (nativeRun) {
+    const previous = gh(`actions/runs/${nativeRun}`);
+    const jobs = gh(`actions/runs/${nativeRun}/jobs?per_page=100`).jobs;
+    if (previous.path !== '.github/workflows/apple.yml' || !/^ci-candidate\//.test(previous.head_branch)
+      || !/^Apple CI tier1 /.test(previous.display_title)
+      || !jobs.some((job) => job.name === 'tier1-prepare' && job.conclusion === 'success')) {
+      throw new Error('The previous workflow did not prepare native dependencies for its exact candidate');
+    }
+    const original = execFileSync('git', ['show', `${previous.head_sha}:.github/workflows/apple.yml`], { encoding: 'utf8' });
+    const checkedOut = execFileSync('git', ['show', `${revision}:.github/workflows/apple.yml`], { encoding: 'utf8' });
+    const xcode = /DEVELOPER_DIR: (.+)/;
+    if (original.match(xcode)?.[1] !== checkedOut.match(xcode)?.[1]) throw new Error('The native artifact uses a different Xcode');
+    Object.assign(nativeInputs, { native_run: nativeRun, native_commit: previous.head_sha });
+  }
   const id = await dispatch('apple.yml', ref, {
-    mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: token, candidate_slot: slot,
+    mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: token, candidate_slot: slot, ...nativeInputs,
   }, title);
   log(`Tier 1 Apple run ${id} for ${revision}`);
   const apple = (async () => {

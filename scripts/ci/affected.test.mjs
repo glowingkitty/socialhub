@@ -30,7 +30,9 @@ test('Tier 1 selects changed tests, related tests and a smoke case for unmatched
   write('frontend/tests/flows/profile-images.spec.ts', '// related');
   write('frontend/tests/flows/direct-edit.spec.ts', '// directly edited');
   write('frontend/tests/flows/unrelated.spec.ts', '// unrelated');
-  write('apple/SocialHubUITests/ProfileImagesUITests.swift', 'final class ProfileImagesUITests: XCTestCase {}');
+  const tests = 'final class ProfileImagesUITests: XCTestCase {\n    func testExisting() {}\n}\n';
+  write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests);
+  write('apple/SocialHubWatchUITests/WatchNavigationTests.swift', 'final class WatchNavigationTests: XCTestCase {}');
   write('apple/SocialHubKit/Tests/SocialHubKitTests/ProfileImagesTests.swift', 'struct ProfileImagesTests {}');
   const base = commit();
   write('frontend/src/lib/profile-images.ts', '// source edit');
@@ -46,4 +48,8 @@ test('Tier 1 selects changed tests, related tests and a smoke case for unmatched
   write('frontend/src/lib/other-feature.ts', '// unmatched source edit');
   head = commit();
   assert.equal(run('node', cli, before, head, 'web'), 'tests/flows/hash-navigation.spec.ts');
+  const beforeTest = head;
+  write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests.replace('\n}', '\n\n    func testAdded() {}\n}'));
+  head = commit();
+  assert.equal(run('node', cli, beforeTest, head, 'ios'), 'ProfileImagesUITests/testAdded');
 });

@@ -355,7 +355,20 @@ def main() -> int:
     r.add_argument("--out", type=Path, required=True); r.add_argument("--only", default="")
     s = sub.add_parser("summary"); s.add_argument("--results", type=Path, required=True); s.add_argument("--out", type=Path, required=True)
     v = sub.add_parser("verify-summary"); v.add_argument("--results", type=Path, required=True); v.add_argument("--out", type=Path, required=True)
+    d = sub.add_parser("destination"); d.add_argument("device", choices=DEVICES)
+    x = sub.add_parser("xcresult-failures"); x.add_argument("bundle", type=Path)
     args = parser.parse_args()
+    if args.cmd == "xcresult-failures":
+        for case in parse_xcresult(args.bundle):
+            if case["status"] == "failed":
+                print(f"Failed XCTest: {case['id']}")
+        return 0
+    if args.cmd == "destination":
+        resolved = destination(DEVICES[args.device]["destination"])
+        if not resolved:
+            raise SystemExit(f"No available simulator for {args.device}")
+        print(resolved)
+        return 0
     if args.cmd == "verify-summary":
         return verify_summary(args.results, args.out)
     if args.cmd == "plan":

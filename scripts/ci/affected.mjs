@@ -33,15 +33,24 @@ if (platform === 'web' || platform === 'real') {
   const unit = platform === 'kit';
   const directory = { ios: 'SocialHubUITests', mac: 'SocialHubMacUITests', watch: 'SocialHubWatchUITests', kit: 'SocialHubKit/Tests/SocialHubKitTests' }[platform];
   if (!directory) throw new Error('Unknown platform');
-  const sources = changed.filter((p) => p.startsWith('apple/') && p.includes('/Sources/'));
+  const sources = changed.filter((p) => p.startsWith('apple/') && p.includes('/Sources/')
+    && (platform !== 'watch' || /^apple\/(?:SocialHubWatch|SocialHubKit)\//.test(p)));
   const macShared = platform === 'mac'
     ? (readFileSync('apple/project.yml', 'utf8').split('  SocialHubMacUITests:')[1]?.split('    dependencies:')[0] ?? '')
       .matchAll(/- path: (SocialHubUITests\/\w+\.swift)/g)
     : [];
   const sharedPaths = new Set(Array.from(macShared, (match) => `apple/${match[1]}`));
   const candidates = files.filter((p) => (p.startsWith(`apple/${directory}/`) || sharedPaths.has(p)) && p.endsWith('.swift'));
-  const direct = candidates.filter((p) => changed.includes(p) || relates(p, sources));
-  const shared = changed.some((p) => /^apple\/(?:project\.yml|CoreHeaders\/|SocialHub\/Sources\/(?:Shell|App)\/)|^crates\/socialhub-(?:apple|client)-core\//.test(p));
+  const coreOrProject = changed.some((p) => /^apple\/(?:project\.yml|CoreHeaders\/)|^crates\/socialhub-(?:apple|client)-core\//.test(p));
+  const shared = coreOrProject || (platform !== 'watch' && sources.some((p) => /^apple\/SocialHub\/Sources\/(?:Shell|App)\//.test(p)));
+  const composer = sources.some((file) => /\/(?:MessageComposer|ComposerActionRow)\.swift$/.test(file));
+  const matchingComposer = new Map([
+    ['ComposerSurfaceUITests.swift', ['testChatAndPostFieldSurfacesInLightAndDark', 'testChatAndPostOpenTheSystemAttachmentMenu']],
+    ['ChatsUITests.swift', ['testComposerDocksToTheSoftwareKeyboard']],
+  ]);
+  const named = candidates.filter((p) => composer && matchingComposer.has(basename(p)));
+  const sourceNames = sources.map((file) => basename(file)).filter((name) => !composer || name !== 'ChatScreen.swift');
+  const direct = candidates.filter((p) => changed.includes(p) || named.includes(p) || relates(p, sourceNames));
   const fallback = unit ? /\/(?:Chats|Models|PeopleProfile)Tests\.swift$/ : /\/(?:Shell|WideShellControls|WatchShell|WatchNavigation)(?:UI)?Tests\.swift$/;
   if (shared || (sources.length && direct.length === 0)) {
     const smoke = candidates.find((p) => fallback.test(p)) ?? candidates.find((p) => /Tests\.swift$/.test(p));
@@ -51,7 +60,11 @@ if (platform === 'web' || platform === 'real') {
     const code = readFileSync(file, 'utf8');
     const classes = Array.from(code.matchAll(/^\s*(?:(?:final|private)\s+)*(?:class|struct)\s+(\w*Tests)\b/gm));
     if (unit || !changed.includes(file) || classes.length !== 1) {
-      for (const [, name] of classes) console.log(name);
+      const explicit = !changed.includes(file) && named.includes(file) ? matchingComposer.get(basename(file)) : undefined;
+      for (const [, name] of classes) {
+        if (explicit) for (const method of explicit) console.log(`${name}/${method}`);
+        else console.log(name);
+      }
       continue;
     }
     const diff = git('diff', '--unified=0', base, head, '--', file);
@@ -60,9 +73,12 @@ if (platform === 'web' || platform === 'real') {
       name: method[1], line: code.slice(0, method.index).split('\n').length,
     }));
     const selected = new Set();
+    const lines = code.split('\n');
     for (const [, start, length] of hunks) {
-      const first = Number(start);
-      const last = first + Math.max(1, Number(length ?? 1)) - 1;
+      let first = Number(start);
+      let last = first + Math.max(1, Number(length ?? 1)) - 1;
+      while (first < last && !lines[first - 1]?.trim()) first++;
+      while (last > first && !lines[last - 1]?.trim()) last--;
       const index = methods.findLastIndex((method) => method.line <= first);
       const method = methods[index];
       if (!method?.name.startsWith('test') || last >= (methods[index + 1]?.line ?? Infinity)) {
