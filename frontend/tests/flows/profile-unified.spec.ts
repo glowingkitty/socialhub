@@ -236,9 +236,10 @@ for (const linked of [false, true]) {
     if (linked) {
       await expect(invite).toHaveCount(0);
     } else {
-      // Invite sits left of Message, icon only; Signal is first, so the text is copied and the chat opens.
-      const [inviteBox, messageBox] = await Promise.all([invite.boundingBox(), actions.getByRole('button', { name: 'Message', exact: true }).boundingBox()]);
-      expect(inviteBox!.x).toBeLessThan(messageBox!.x);
+      // Row order: Call · Message · Invite (icon only). Signal is first, so the invite text is copied and the chat opens.
+      const [inviteBox, messageBox, callBox] = await Promise.all([invite.boundingBox(), actions.getByRole('button', { name: 'Message', exact: true }).boundingBox(), actions.getByRole('button', { name: 'Call' }).boundingBox()]);
+      expect(callBox!.x).toBeLessThan(messageBox!.x);
+      expect(messageBox!.x).toBeLessThan(inviteBox!.x);
       await invite.click();
       await expect(page.getByText('Invite copied – paste it in the chat')).toBeVisible();
       await expect.poll(() => inviteCalls(page)).toContain(`copy Hi! Join me on SocialHub: https://socialhub.example/invite/demo`);

@@ -388,5 +388,6 @@
   "birthdayNote": "Ende-zu-Ende-verschlüsselt. Nur die Menschen, die du auswählst, bekommen es; das Jahr bleibt verborgen, solange du es nicht zeigst.",
   "birthdayInvalid": "Dieses Datum gibt es nicht.",
   "birthdaySaveFailed": "Konnte nicht gespeichert werden.",
-  "birthdayNeedsAccount": "Für Geburtstage brauchst du ein Konto."
+  "birthdayNeedsAccount": "Für Geburtstage brauchst du ein Konto.",
+  "noPhoneAdd": "Keine Nummer – hinzufügen"
 }

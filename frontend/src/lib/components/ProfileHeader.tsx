@@ -49,6 +49,8 @@ interface Props {
   /** A saved contact who is not on SocialHub: the icon-only Invite button left of Message. */
   onInvite?: () => void;
   onCall?: () => void;
+  /** Imported contact without a phone number: Call is disabled and the hint opens the Phone editor. */
+  onAddPhone?: () => void;
   onConfirmMet?: () => void;
   onDeferMet?: () => void;
   onRemindMet?: () => void;
@@ -135,9 +137,9 @@ const icons = {
 };
 
 /** A smaller secondary action beside the main one: icon above a short visible label. */
-function SideAction({ label, pressed, onClick, children, title }: { label: ReactNode; pressed?: boolean; onClick?: () => void; children: ReactNode; title?: string }) {
+function SideAction({ label, pressed, onClick, children, title, disabled }: { label: ReactNode; pressed?: boolean; onClick?: () => void; children: ReactNode; title?: string; disabled?: boolean }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} title={title} className="side-action" data-component="ProfileHeader">
+    <button type="button" aria-pressed={pressed} onClick={onClick} title={title} disabled={disabled} className="side-action" data-component="ProfileHeader">
       {children}
       <span className="side-label" data-component="ProfileHeader">
         {label}
@@ -500,15 +502,18 @@ export default function ProfileHeader(props: Props) {
       {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
+            <SideAction label={t("profile.callPerson")} onClick={props.onCall} disabled={!props.onCall}>
+              <CallIcon name="phone" size={22} />
+            </SideAction>
+            <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
+              {icons.message}
+              <span data-component="ProfileHeader">{t("profile.message")}</span>
+            </button>
             {onInvite ? (
               <button type="button" onClick={onInvite} className="side-action invite-action" aria-label={t("profile.invite")} title={t("people.a11yInviteName", { name: first })} data-component="ProfileHeader">
                 <Glyph name="invite" size={22} />
               </button>
             ) : null}
-            <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
-              {icons.message}
-              <span data-component="ProfileHeader">{t("profile.message")}</span>
-            </button>
             {!importedWithoutMeeting(contact) ? <RelationMenu relation={relation} onRelation={onRelation} extra={catchUpItem} /> : <RelationMenu relation={relation} extra={catchUpItem} onlyExtra />}
           </>
         ) : person ? (
@@ -550,6 +555,9 @@ export default function ProfileHeader(props: Props) {
           </>
         ) : null}
       </div> : null}
+      {!readOnly && contact && !props.onCall && props.onAddPhone ? (
+        <button type="button" className="call-hint" onClick={props.onAddPhone} data-component="ProfileHeader">{t("profile.noPhoneAdd")}</button>
+      ) : null}
       {sheet === "meet" ? (
         <ConfirmSheet
           title={t("profile.tellMetTitle", { name: first })}
