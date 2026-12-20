@@ -83,29 +83,36 @@ if (platform === 'web' || platform === 'real') {
     }));
     const selected = new Set();
     const lines = code.split('\n');
+    const changedMethods = new Set();
+    const separator = /^\s*(?:$|\/\/.*|#(?:if|elseif|else|endif)\b.*)$/;
     for (const [, start, length] of hunks) {
       let first = Number(start);
       let last = first + Math.max(1, Number(length ?? 1)) - 1;
-      while (first < last && /^(?:\s*|\s*\/\/.*)$/.test(lines[first - 1] ?? '')) first++;
-      while (last > first && !lines[last - 1]?.trim()) last--;
+      while (first < last && separator.test(lines[first - 1] ?? '')) first++;
+      while (last > first && separator.test(lines[last - 1] ?? '')) last--;
       const index = methods.findLastIndex((method) => method.line <= first);
       const method = methods[index];
       if (!method || last >= (methods[index + 1]?.line ?? Infinity)) {
-        selected.clear();
+        changedMethods.clear();
         break;
       }
-      if (method.name.startsWith('test')) {
-        selected.add(method.name);
+      changedMethods.add(method.name);
+    }
+    const visited = new Set();
+    while (changedMethods.size) {
+      const [name] = changedMethods;
+      changedMethods.delete(name);
+      if (visited.has(name)) continue;
+      visited.add(name);
+      if (name.startsWith('test')) {
+        selected.add(name);
         continue;
       }
-      const calls = new RegExp(`\\b${method.name}\\s*\\(`);
-      const callers = methods.filter((entry, position) => entry.name.startsWith('test')
-        && lines.slice(entry.line, (methods[position + 1]?.line ?? lines.length + 1) - 1).some((line) => calls.test(line)));
-      if (!callers.length) {
-        selected.clear();
-        break;
+      const calls = new RegExp(`\\b${name}\\s*\\(`);
+      for (const [position, method] of methods.entries()) {
+        const end = (methods[position + 1]?.line ?? lines.length + 1) - 1;
+        if (lines.slice(method.line, end).some((line) => calls.test(line))) changedMethods.add(method.name);
       }
-      for (const caller of callers) selected.add(caller.name);
     }
     if (selected.size) {
       for (const method of selected) {
