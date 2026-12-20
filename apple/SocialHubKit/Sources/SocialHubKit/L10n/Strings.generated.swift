@@ -3833,14 +3833,32 @@ extension L10n {
         public static var badgePublic: String { L10n.string("events.badgePublic", "Public") }
         /// Be the first to go
         public static var beFirst: String { L10n.string("events.beFirst", "Be the first to go") }
-        /// Continue
-        public static var calendarAccessAllow: String { L10n.string("events.calendarAccessAllow", "Continue") }
-        /// SocialHub adds events you join or star to your calendar in the background. It only adds and updates its own entries and cannot read your calendar.
-        public static var calendarAccessBody: String { L10n.string("events.calendarAccessBody", "SocialHub adds events you join or star to your calendar in the background. It only adds and updates its own entries and cannot read your calendar.") }
+        /// Busy when you are going, free when you are interested. SocialHub only touches events it added itself and never reads or uploads anything else from your calendar.
+        public static var calendarAccessBody: String { L10n.string("events.calendarAccessBody", "Busy when you are going, free when you are interested. SocialHub only touches events it added itself and never reads or uploads anything else from your calendar.") }
         /// Not now
         public static var calendarAccessSkip: String { L10n.string("events.calendarAccessSkip", "Not now") }
         /// Add events to your calendar?
         public static var calendarAccessTitle: String { L10n.string("events.calendarAccessTitle", "Add events to your calendar?") }
+        /// Calendar access is turned off for SocialHub in the system settings.
+        public static var calendarDeniedNote: String { L10n.string("events.calendarDeniedNote", "Calendar access is turned off for SocialHub in the system settings.") }
+        /// Only add events
+        public static var calendarModeAdd: String { L10n.string("events.calendarModeAdd", "Only add events") }
+        /// Only add
+        public static var calendarModeAddLabel: String { L10n.string("events.calendarModeAddLabel", "Only add") }
+        /// New events are added. Leaving, switching or changes to the event won't update or remove existing entries.
+        public static var calendarModeAddNote: String { L10n.string("events.calendarModeAddNote", "New events are added. Leaving, switching or changes to the event won't update or remove existing entries.") }
+        /// Add and keep them up to date
+        public static var calendarModeKeep: String { L10n.string("events.calendarModeKeep", "Add and keep them up to date") }
+        /// Add and keep up to date
+        public static var calendarModeKeepLabel: String { L10n.string("events.calendarModeKeepLabel", "Add and keep up to date") }
+        /// Entries are updated or removed when you leave, switch between Interested and Going, or the event changes.
+        public static var calendarModeKeepNote: String { L10n.string("events.calendarModeKeepNote", "Entries are updated or removed when you leave, switch between Interested and Going, or the event changes.") }
+        /// Off
+        public static var calendarModeOffLabel: String { L10n.string("events.calendarModeOffLabel", "Off") }
+        /// Calendar
+        public static var calendarModeTitle: String { L10n.string("events.calendarModeTitle", "Calendar") }
+        /// Open Settings
+        public static var calendarOpenSettings: String { L10n.string("events.calendarOpenSettings", "Open Settings") }
         /// Download calendar file (.ics)
         public static var calendarPromptDownload: String { L10n.string("events.calendarPromptDownload", "Download calendar file (.ics)") }
         /// Open in Google Calendar
@@ -3851,8 +3869,8 @@ extension L10n {
         public static var calendarPromptTitle: String { L10n.string("events.calendarPromptTitle", "Add to your calendar?") }
         /// Add joined events to my calendar
         public static var calendarSetting: String { L10n.string("events.calendarSetting", "Add joined events to my calendar") }
-        /// Events you join or star are added to your calendar automatically: busy when you are going, free when you are interested. SocialHub can only add events, never read your calendar.
-        public static var calendarSettingNoteApp: String { L10n.string("events.calendarSettingNoteApp", "Events you join or star are added to your calendar automatically: busy when you are going, free when you are interested. SocialHub can only add events, never read your calendar.") }
+        /// Choose whether SocialHub adds the events you join or star to your calendar, and whether it keeps them up to date. It only touches events it added itself and never reads or uploads anything else from your calendar.
+        public static var calendarSettingNoteApp: String { L10n.string("events.calendarSettingNoteApp", "Choose whether SocialHub adds the events you join or star to your calendar, and whether it keeps them up to date. It only touches events it added itself and never reads or uploads anything else from your calendar.") }
         /// After you join or star an event, ask whether to add it to your calendar.
         public static var calendarSettingNoteWeb: String { L10n.string("events.calendarSettingNoteWeb", "After you join or star an event, ask whether to add it to your calendar.") }
         /// Calendar entry updated.

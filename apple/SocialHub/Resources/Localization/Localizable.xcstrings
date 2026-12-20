@@ -33796,36 +33796,19 @@
         }
       }
     },
-    "events.calendarAccessAllow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weiter"
-          }
-        }
-      }
-    },
     "events.calendarAccessBody": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SocialHub adds events you join or star to your calendar in the background. It only adds and updates its own entries and cannot read your calendar."
+            "value": "Busy when you are going, free when you are interested. SocialHub only touches events it added itself and never reads or uploads anything else from your calendar."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "SocialHub trägt Events, denen du beitrittst oder die du markierst, im Hintergrund in deinen Kalender ein. Es fügt nur eigene Einträge hinzu und aktualisiert sie, deinen Kalender kann es nicht lesen."
+            "value": "Beschäftigt, wenn du dabei bist, frei, wenn du interessiert bist. SocialHub ändert nur Events, die es selbst hinzugefügt hat, und liest oder lädt sonst nichts aus deinem Kalender."
           }
         }
       }
@@ -33860,6 +33843,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events zu deinem Kalender hinzufügen?"
+          }
+        }
+      }
+    },
+    "events.calendarDeniedNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar access is turned off for SocialHub in the system settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kalenderzugriff ist für SocialHub in den Systemeinstellungen ausgeschaltet."
+          }
+        }
+      }
+    },
+    "events.calendarModeAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only add events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Events hinzufügen"
+          }
+        }
+      }
+    },
+    "events.calendarModeAddLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only add"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur hinzufügen"
+          }
+        }
+      }
+    },
+    "events.calendarModeAddNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New events are added. Leaving, switching or changes to the event won't update or remove existing entries."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Events werden eingetragen. Austreten, Wechseln oder Änderungen am Event aktualisieren oder entfernen bestehende Einträge nicht."
+          }
+        }
+      }
+    },
+    "events.calendarModeKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add and keep them up to date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen und aktuell halten"
+          }
+        }
+      }
+    },
+    "events.calendarModeKeepLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add and keep up to date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen und aktuell halten"
+          }
+        }
+      }
+    },
+    "events.calendarModeKeepNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries are updated or removed when you leave, switch between Interested and Going, or the event changes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge werden aktualisiert oder entfernt, wenn du austrittst, zwischen Interessiert und Dabei wechselst oder sich das Event ändert."
+          }
+        }
+      }
+    },
+    "events.calendarModeOffLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus"
+          }
+        }
+      }
+    },
+    "events.calendarModeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalender"
+          }
+        }
+      }
+    },
+    "events.calendarOpenSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen öffnen"
           }
         }
       }
@@ -33955,13 +34108,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events you join or star are added to your calendar automatically: busy when you are going, free when you are interested. SocialHub can only add events, never read your calendar."
+            "value": "Choose whether SocialHub adds the events you join or star to your calendar, and whether it keeps them up to date. It only touches events it added itself and never reads or uploads anything else from your calendar."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events, denen du beitrittst oder die du markierst, kommen automatisch in deinen Kalender: als beschäftigt, wenn du dabei bist, als frei, wenn du interessiert bist. SocialHub kann nur Events hinzufügen, nie deinen Kalender lesen."
+            "value": "Lege fest, ob SocialHub Events, denen du beitrittst oder die du markierst, in deinen Kalender einträgt und ob es sie aktuell hält. Es ändert nur Events, die es selbst hinzugefügt hat, und liest oder lädt sonst nichts aus deinem Kalender."
           }
         }
       }

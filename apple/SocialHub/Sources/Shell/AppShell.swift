@@ -1005,6 +1005,9 @@ private struct ShellDialogLayers: View {
                 .id(doc)
                 .zIndex(40)
             }
+            if CalendarSync.shared.choosing {
+                CalendarChoiceSheet { CalendarSync.shared.answer($0) }.zIndex(45)
+            }
             if let toast = model.toast {
                 ToastView(text: toast, actionTitle: model.toastAction?.title, runAction: model.runToastAction)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

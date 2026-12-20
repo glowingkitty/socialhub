@@ -140,6 +140,38 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         XCTAssertGreaterThan(checked, 0, "at least one card with actions was checked")
     }
 
+    /// The first time someone stars an event the app asks how to use the calendar (before any
+    /// system prompt); the choice is remembered and shown in Settings → Notifications → Calendar.
+    /// The system access itself is not exercised in UI tests (EventKit is skipped under -SHUITest).
+    private func chooseCalendar(_ choice: String, expecting index: Int) {
+        let app = launch(section: "events", extra: ["-SHUICalendarChoice"])
+        let stars = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event-card-interested-'"))
+        waitFor(stars.firstMatch)
+        stars.firstMatch.tap()
+        waitFor(any(app, "calendar-choice-sheet"))
+        for id in ["calendar-choice-add", "calendar-choice-keep", "calendar-choice-off"] { waitFor(app.buttons[id]) }
+        app.buttons[choice].tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: any(app, "calendar-choice-sheet"))
+        waitForExpectations(timeout: 8)
+        // Remembered: starring another event does not ask again.
+        let others = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'event-card-interested-'"))
+        if others.count > 1, others.element(boundBy: 1).isHittable {
+            others.element(boundBy: 1).tap()
+            XCTAssertFalse(any(app, "calendar-choice-sheet").waitForExistence(timeout: 1.5))
+        }
+        revealControlsIfNeeded(app)
+        app.buttons["open-menu"].tap()
+        openSettingsGroup(app, "notifications")
+        let row = app.buttons["calendar-sync-mode-\(index)"]
+        reveal(app, row, in: any(app, "demo-menu"))
+        XCTAssertTrue(row.isSelected, "the chosen calendar mode is selected in Settings")
+        snapshot(app, "\(device)-light-settings-calendar-mode-\(index)")
+    }
+
+    func testCalendarChoiceOnlyAdd() { chooseCalendar("calendar-choice-add", expecting: 1) }
+    func testCalendarChoiceAddAndKeepUpToDate() { chooseCalendar("calendar-choice-keep", expecting: 2) }
+    func testCalendarChoiceNotNow() { chooseCalendar("calendar-choice-off", expecting: 0) }
+
     func testExternalEventRsvpCalendarAndDelete() {
         let app = launch(section: "events")
         openComposer(app)

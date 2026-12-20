@@ -54,6 +54,7 @@ final class EventReminders {
         guard let model, let events else { return }
         KnownNames(spaces: model.catalogSpaces.filter { $0.saved && !model.isFiller(space: $0) }.map(\.title),
                    events: Joined.upcoming(events).map(\.title)).save()
+        CalendarSync.shared.refresh(events)
         guard enabled else { return }
         let now = Date()
         let next = Joined.reminders(events, now: now, locked: model.appLock.settings.enabled) {

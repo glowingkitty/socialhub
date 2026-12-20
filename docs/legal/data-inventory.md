@@ -142,7 +142,7 @@ the protection. Every app folder is excluded from device and iCloud backups.
 | Live contact photos | Caches `SocialHubContactPhotos/` | AES-GCM (key from the master key) | Caches | sign-out |
 | Watch state and People snapshot | Watch `socialhub-watch-{state,people}.sealed` | sealed | excluded | Watch sign-out |
 | Decrypted feed media of this launch; copies for players, Quick Look, share sheet, export, the recovery-key file, Watch videos | `tmp/SocialHubLiveMedia/<launch>/`, `tmp/socialhub-open/`, `tmp/SocialHubExport-*` and similar | protected temp files | not backed up | after use; swept at launch and sign-out (`PrivateTemporaryFiles.sweep`) |
-| Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar sync on/off) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
+| Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar mode off/add/keep) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
 | Spotlight: contacts and public posts, events, spaces (only when "Show in Search" is on) | CoreSpotlight | system index (friends-only posts are no longer indexed) | system | sign-out, app lock, switch off |
 | Chat reminder, birthday, catch-up and message notifications | UNUserNotificationCenter / lock screen | system | system | delivered; withdrawn on sync and sign-out |
 | Public directory pages, public HTTP responses, MapKit tiles | Caches | clear (public) | Caches | sign-out, system |

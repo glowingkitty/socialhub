@@ -253,7 +253,7 @@
   },
   "apple/SocialHub/Sources/Features/Events/CalendarSync.swift": {
    "class": "preference",
-   "reason": "Calendar sync on/off and whether it was asked; the calendar entry ids are in sealed private prefs.",
+   "reason": "The calendar mode (off, only add, add and keep up to date) the person chose; the calendar entry ids are in sealed private prefs.",
    "kinds": {
     "userDefaults": 2
    }
