@@ -29,6 +29,10 @@ struct ContactFormView: View {
     var autoLocate = false
     /// Events and spaces you might be at right now: preferred as "where you met" when close by.
     var gatherings: [GatheringPlace] = []
+    /// The event or space a scanned connection code named (`MetDefault.parseHint`).
+    var metHint: MetHint?
+    /// The default place was already offered for this draft (a removed place stays removed).
+    @Binding var metPrefilled: Bool
     let onAddPlatform: (TypedPlatform) -> Void
     let onSave: () -> Void
     let onOpenContact: (String) -> Void
@@ -55,6 +59,7 @@ struct ContactFormView: View {
         }
         // Transparent while it fades in over the scanner (web `.form-layer form`).
         .background(theme.page.opacity(revealing ? 0 : 1).ignoresSafeArea())
+        .task { await prefillMetPlace() }
         .onAppear {
             useTestFixturesIfAsked()
             if focusName {
@@ -227,7 +232,8 @@ struct ContactFormView: View {
                                      editOnTap: true)
             }
             section(ActionGlyph.pin, L10n.AddContact.formMet) {
-                PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate, gatherings: gatherings,
+                PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate,
+                            socialHub: MetSource(events: model.catalogEvents, spaces: model.catalogSpaces, fixtures: model.fixtures),
                             previousPlaces: model.state.contacts.compactMap(\.meetingPlace),
                             onChoose: changePlace)
                 if let place = draft.meetingPlace {
@@ -376,6 +382,16 @@ struct ContactFormView: View {
         if let last = model.state.contacts.first(where: { $0.meetingPlace?.point != nil })?.meetingPlace?.point { return last }
         let me = model.state.me
         return ContactBook.knownCity(me.currentCity ?? me.homeCity ?? me.location, in: model.fixtures.knownCities)
+    }
+
+    /// A new contact starts with where you probably are (docs/specs/met-default.md): checked in,
+    /// a joined event on now, the event or space of a scanned code, a saved space you are near.
+    /// Only a place nobody chose yet; you can change or remove it. Never prompts for location.
+    private func prefillMetPlace() async {
+        guard editingId == nil, !metPrefilled, draft.meetingPlace == nil else { return }
+        metPrefilled = true
+        guard let place = await model.defaultMetPlace(hint: metHint), draft.meetingPlace == nil else { return }
+        draft.meetingPlace = place
     }
 
     /// Complete the chosen meeting place with its city and country when needed.

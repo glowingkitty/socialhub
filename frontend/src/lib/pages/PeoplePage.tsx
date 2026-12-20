@@ -85,6 +85,7 @@ import PeopleLocation from "#lib/components/PeopleLocation";
 import { locatedMe } from "#lib/own-location";
 import { t } from "#lib/i18n";
 import { goingPeople } from "#lib/event-people";
+import { backfillMetLinks } from "#lib/met-context";
 interface Props {
   view?: "nearby" | "travel";
   inShell?: boolean;
@@ -141,6 +142,10 @@ export default function PeoplePage({
   useEffect(() => {
     void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
   }, []);
+  // Met places that are clearly one of SocialHub's spaces get that link stored once (met-default.ts).
+  useEffect(() => {
+    if (!guestPreview && demo.spaces.length && demo.contacts.length) void backfillMetLinks();
+  }, [guestPreview, demo.spaces.length, demo.contacts.length]);
   // Impressions of this device (people-discovery.ts): sealed here, never sent. Not for guests.
   const discoveryAccount = directoryAccountId() ?? "local";
   useEffect(() => {

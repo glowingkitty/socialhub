@@ -231,8 +231,44 @@ Privacy → Check-ins, Live Activity, geofences, check-in notifications).
 - Kit tests `CheckinsTests` (11) pass on Linux (Swift 6.2, in E2B). Written but unrun: none of the app
   views or controllers have UI tests yet; the app target was not compiled in this task.
 
+## Where did you meet? default (20 Dec 2026)
+
+Smart default and SocialHub-first picker (docs/specs/met-default.md; web `met-default.ts`,
+`met-context.ts`). Nothing in this section was compiled or run: there is no Swift toolchain on the
+dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
+
+- Kit `MetDefault.swift` mirrors `frontend/src/lib/met-default.ts` 1:1: `defaultPlace` (checked in,
+  then joined event on now, then the scanned code's event or space, then a saved space within 150 m,
+  else nil), `eventPlace`/`spacePlace`, `encodeHint`/`parseHint` (`e.<id>` / `s.<id>`),
+  `hintForOwnCode` (public events and any space only; the position never decides it), `link`
+  (an OSM place that is a listed space by name within 30 m gets its `spaceId`), `target`,
+  `rankEntries` (SocialHub entries for the picker) and `dropMapDuplicates`. Reuses `Checkins`,
+  `Gatherings`, `PrivateProfile.gatheringLabel/samePlace`. No `dummy` flag exists in the Swift
+  models, so the web's dummy checks have no counterpart.
+- `MeetingPlace` has `eventId` next to `spaceId`; `LiveContactMap` writes and reads `space_id` /
+  `event_id` of the core `met` place. `ConnectionQR.Code.met` carries the `m` fragment field; the QR
+  text builders take `met:`. `LiveSession.connectionMetHint` (set by the share screen from
+  `AppModel.ownMetHint`) puts the hint into your own code each time it rotates.
+- App: `Features/Common/AppModel+MetDefault.swift` (default place, link, target, open event/space).
+  Picker (`PlacePicker.socialHub`): section "On SocialHub" (icon heading, kit ranking, local filter as
+  you type) above "Other places" (map results without the listed spaces). New contact form and the
+  after-scan "Where did you meet?" sheet pre-fill the default (location only if already allowed,
+  never prompted, never sent); it can be changed or removed. Saving links the place
+  (`saveContact`, `savePlace`). "Met at X" in the profile header, "We met here" and the chat start
+  card open the event or space page when it resolves.
+- Strings: `places.onSocialHub`, `places.otherPlaces`, `places.metOpen` come from the web messages
+  through `frontend/scripts/i18n.mjs` (generated files).
+- Parity: no differences besides the platform-owned ones. The old nearest-event/space suggestion in
+  the contact form's picker is replaced by the SocialHub section (the post picker keeps it). Without a
+  position the picker lists SocialHub entries only after you type; with a position it lists the ones
+  within 2 km first.
+
 ## Written but unrun
 
+- Where did you meet? default (20 Dec 2026): kit `MetDefaultTests` (default order, hint and code
+  fragment, public-only hint, linking, target, core `met` ids, picker ranking and search, map
+  duplicates). Not run. The picker section, form/sheet pre-fill and the open-event/space links are
+  uncompiled and untested; no UI test or screenshot yet (`place-socialhub`, `profile-meeting-open`).
 - Fresh faces on People and the one-time filter tip (19 Dec 2026, docs/specs/people-location.md
   "Fresh faces"): `PeopleDiscoveryTests` (9 cases, run on Linux with the kit: mix, sinking, stable
   visit, bounded log, tip trigger). App side (`PeopleDiscoveryStore`, `PeopleFilterTipView`, the

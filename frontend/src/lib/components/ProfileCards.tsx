@@ -10,7 +10,10 @@ import SectionHeader from "./SectionHeader";
 import PrivateMessengers from "./PrivateMessengers";
 import { mapsHref } from "#lib/places";
 import { sharedProfileAddress } from "#lib/people-map";
-import { contactDisplayName } from "#lib/demo";
+import { contactDisplayName, demo } from "#lib/demo";
+import { metTarget } from "#lib/met-default";
+import { goto } from "#lib/router";
+import { sectionHref } from "#lib/navigation";
 import { formatDate } from "#lib/i18n/format";
 import type { MeetingPlace, Person, SavedContact } from "#lib/types";
 
@@ -65,6 +68,9 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
   const placeLine = place ? [place.name, place.address, place.city && place.country ? `${place.city}, ${place.country}` : place.city].filter(Boolean).join(" · ") : "";
   const placeHref = place ? mapsHref({ label: [place.name, place.address, place.city].filter(Boolean).join(", "), latitude: place.latitude, longitude: place.longitude }) : "";
   const addressHref = address ? mapsHref(address) : "";
+  // "Met at 40C3" / "Met at xHain": the event or space page, when this device lists it.
+  const target = metTarget(place, demo.events, demo.spaces);
+  const targetHref = target ? sectionHref(target.kind === "event" ? "events" : "spaces", { preservePanel: false, query: { panel: `${target.kind}:${target.id}` } }) : "";
 
   return (
     <div className="profile-cards" data-component="ProfileCards">
@@ -97,6 +103,12 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
                 {place.date && meetingDetail(place.date) ? <time className="row-value" dateTime={place.date}>{meetingDetail(place.date)}</time> : null}
                 <a className="row-value" href={placeHref} target={placeHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
                   aria-label={t("people.a11yOpenInMaps", { place: place.name })}>{placeLine}</a>
+                {target ? (
+                  <a className="row-value met-target" href={targetHref} data-testid="met-target"
+                    onClick={(event) => { event.preventDefault(); goto(targetHref); }}>
+                    {t(target.kind === "event" ? "places.metOpenEvent" : "places.metOpenSpace")}
+                  </a>
+                ) : null}
                 <MapPreview latitude={place.latitude} longitude={place.longitude} zoom={MAP_ZOOM} small href={placeHref}
                   linkLabel={t("people.a11yOpenMapOf", { place: place.name })} />
               </>

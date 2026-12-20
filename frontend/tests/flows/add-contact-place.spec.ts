@@ -68,10 +68,12 @@ test.describe('location granted', () => {
     const before = await geoCalls(page);
     await form.getByRole('button', { name: /Add where you met/ }).click();
     expect(await geoCalls(page)).toBe(before + 1);
-    const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-    // The closest place is preselected; an event or space right here comes first.
-    await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
-    await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/Crafting Night|xHain Hack & Makespace/);
+    // SocialHub's own event or space right here comes first and is preselected; the map's places follow below.
+    const social = form.getByTestId('place-picker-socialhub');
+    await expect(social.getByRole('heading', { name: 'On SocialHub' })).toBeVisible();
+    await expect(social.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(social.getByRole('button').first()).toHaveAccessibleName(/Crafting Night|xHain Hack & Makespace/);
+    await expect(form.getByRole('heading', { name: 'Other places' })).toBeVisible();
     await expect(form.locator('.place-picker .leaflet-container')).toBeVisible();
     await expect(form.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
     await expect.poll(() => calls.tiles).toBeGreaterThan(0);

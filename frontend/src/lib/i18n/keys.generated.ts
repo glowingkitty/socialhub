@@ -3961,7 +3961,9 @@ export interface MessageParams {
   "places.gatheringStartsIn": { "span": string | number };
   "places.here": undefined;
   "places.homeAddress": undefined;
+  "places.kindEvent": undefined;
   "places.kindPlace": undefined;
+  "places.kindSpace": undefined;
   "places.legendCurrent": undefined;
   "places.legendHome": undefined;
   "places.legendMet": undefined;
@@ -3983,6 +3985,9 @@ export interface MessageParams {
   "places.metAtWhen": { "place": string | number; "when": string | number };
   "places.metHint": undefined;
   "places.metMap": undefined;
+  "places.metOpen": { "place": string | number };
+  "places.metOpenEvent": undefined;
+  "places.metOpenSpace": undefined;
   "places.metSearch": undefined;
   "places.metTitle": undefined;
   "places.month": undefined;
@@ -3990,8 +3995,10 @@ export interface MessageParams {
   "places.nearbyFailed": undefined;
   "places.nearbyLoading": undefined;
   "places.nearbyNone": undefined;
+  "places.onSocialHub": undefined;
   "places.openInMaps": undefined;
   "places.openInMapsTitle": { "title": string | number };
+  "places.otherPlaces": undefined;
   "places.peopleNearby": undefined;
   "places.pinCurrentCity": { "name": string | number; "city": string | number };
   "places.pinLatestPost": { "name": string | number };

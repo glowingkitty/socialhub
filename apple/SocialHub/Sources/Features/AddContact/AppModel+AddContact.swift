@@ -16,6 +16,9 @@ extension AppModel {
     @discardableResult
     /// Saves through the data boundary (`backend.contacts`, web `ContactsBackend.save`).
     func saveContact(_ draft: ContactDraft, id: String?) -> SavedContact {
+        // A map place that clearly is a SocialHub space keeps that link (docs/specs/met-default.md).
+        var draft = draft
+        draft.meetingPlace = draft.meetingPlace.map(linkedMeetingPlace)
         if let id, let old = state.contacts.first(where: { $0.id == id })?.photoId, old != draft.photoId {
             ContactPhotoStore.shared.delete(old)
         }

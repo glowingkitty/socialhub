@@ -73,6 +73,9 @@ export interface CorePlace {
   country?: string;
   date?: string;
   source?: string;
+  /** A met place that is a SocialHub space or event (met only). */
+  space_id?: string;
+  event_id?: string;
   latitude?: number;
   longitude?: number;
 }

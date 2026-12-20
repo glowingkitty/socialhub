@@ -429,6 +429,9 @@ public final class LiveSession {
 
     /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
     public private(set) var connectionQRText: String?
+    /// The event or space the QR may name (`MetDefault.hintForOwnCode`, encoded): read each time a
+    /// code is made, so it follows check-ins. Set by the app; nil: the code names nothing.
+    @ObservationIgnored public var connectionMetHint: (@MainActor () -> String?)?
     public private(set) var connectionCodeError: String?
 
     /// A banner was added to the queue.
@@ -1262,7 +1265,7 @@ public final class LiveSession {
                 }
                 if let code = upcoming.first(where: { $0.startsAt <= clock() }) ?? upcoming.first {
                     // A code made on the device names nobody: no username beside it.
-                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey)
+                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey, met: connectionMetHint?())
                     connectionCodeError = nil
                     wait = .milliseconds(max(250, Int(code.endsAt.timeIntervalSince(clock()) * 1000) + 50))
                     if lastQRSync.map({ clock().timeIntervalSince($0) > 600 }) ?? true {
@@ -1276,7 +1279,7 @@ public final class LiveSession {
                     // Only an account has a username for the QR text, and only old server codes
                     // carry it; a guest's name stays in the encrypted private profile.
                     let username = code.token.hasPrefix("v1.") && isSignedIn ? self.username : ""
-                    connectionQRText = ConnectionQR.url(token: code.token, username: username, key: code.profileKey)
+                    connectionQRText = ConnectionQR.url(token: code.token, username: username, key: code.profileKey, met: connectionMetHint?())
                     connectionCodeError = nil
                     wait = .milliseconds(max(1_000, code.refreshInMs))
                 }

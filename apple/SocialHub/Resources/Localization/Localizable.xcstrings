@@ -70290,6 +70290,23 @@
         }
       }
     },
+    "places.kindEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event"
+          }
+        }
+      }
+    },
     "places.kindPlace": {
       "extractionState": "manual",
       "localizations": {
@@ -70307,6 +70324,23 @@
         }
       },
       "comment": "Kind of a nearby map place when the map gives none"
+    },
+    "places.kindSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        }
+      }
     },
     "places.legendCurrent": {
       "extractionState": "manual",
@@ -70671,6 +70705,57 @@
         }
       }
     },
+    "places.metOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ öffnen"
+          }
+        }
+      }
+    },
+    "places.metOpenEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open event page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event-Seite öffnen"
+          }
+        }
+      }
+    },
+    "places.metOpenSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open space page"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space-Seite öffnen"
+          }
+        }
+      }
+    },
     "places.metSearch": {
       "extractionState": "manual",
       "localizations": {
@@ -70790,6 +70875,23 @@
         }
       }
     },
+    "places.onSocialHub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf SocialHub"
+          }
+        }
+      }
+    },
     "places.openInMaps": {
       "extractionState": "manual",
       "localizations": {
@@ -70820,6 +70922,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ in Karten öffnen"
+          }
+        }
+      }
+    },
+    "places.otherPlaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other places"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Orte"
           }
         }
       }

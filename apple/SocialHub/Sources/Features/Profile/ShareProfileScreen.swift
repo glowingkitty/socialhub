@@ -91,6 +91,9 @@ struct ShareProfileScreen: View {
         // The live code rotates: a fresh server-signed token after each `refresh_in_ms`.
         .task(id: live && model.guest.isLive) {
             guard live, let session = model.guest.live else { return }
+            // The code may name the public event or space you are at (docs/specs/met-default.md).
+            let owner = model
+            session.connectionMetHint = { [weak owner] in owner?.ownMetHint }
             await session.runConnectionCodes()
         }
         // The profile link is ready before the pill is tapped (the share sheet needs the URL).

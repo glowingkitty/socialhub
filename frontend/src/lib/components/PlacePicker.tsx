@@ -1,10 +1,12 @@
-import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import "./PlacePicker.css";
 import "#lib/map-pin.css";
 import { currentPosition, locationGranted, nearbyPlaces, searchPlaces, type NearbyPlace } from "#lib/places";
 import { placePinSvg } from "#lib/map-pin-svg";
-import { mergeGatheringVenue, metres, nearestGathering, type GatheringPlace } from "#lib/gathering-geo";
-import type { GeoPoint, MeetingPlace } from "#lib/types";
+import { GATHERING_RADIUS_M, mergeGatheringVenue, metres, nearestGathering, type GatheringPlace } from "#lib/gathering-geo";
+import type { EventItem, GeoPoint, MeetingPlace, SpaceItem } from "#lib/types";
+import { dropMapDuplicates, rankMetEntries, type MetEntry } from "#lib/met-default";
+import SectionHeader from "./SectionHeader";
 import { t, useLanguage } from "#lib/i18n";
 import type { PlainKey } from "#lib/gatherings";
 import { formatNumber } from "#lib/i18n/format";
@@ -32,6 +34,11 @@ interface Props {
   startLocating?: boolean;
   inSheet?: boolean;
   previousPlaces?: MeetingPlace[];
+  /**
+   * SocialHub's own events and spaces (docs/specs/met-default.md): listed first, nearby and matching
+   * the search, with the map's places only below them. A chosen one carries its event/space link.
+   */
+  socialhub?: { events: EventItem[]; spaces: SpaceItem[] };
 }
 
 export type PlacePurpose = "met" | "post" | "chat";
@@ -86,7 +93,7 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  */
 const PREVIOUS_RADIUS_M = 1_500;
 
-export default function PlacePicker({ value, onChange, onLocated, fallback, photoPosition, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, inSheet = false, previousPlaces = [] }: Props) {
+export default function PlacePicker({ value, onChange, onLocated, fallback, photoPosition, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, inSheet = false, previousPlaces = [], socialhub }: Props) {
   useLanguage();
   const keys = COPY[purpose];
   const copy = { title: t(keys.title), add: t(keys.add), search: t(keys.search), hint: t(keys.hint), map: t(keys.map) };
@@ -113,6 +120,12 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
     };
   }, []);
   const searchRef = useRef<HTMLInputElement>(null);
+  // SocialHub's own events and spaces: near the device (or the chosen place), or matching the search.
+  const around = position ?? (located(value) ? { latitude: value.latitude, longitude: value.longitude } : null);
+  const entries = useMemo<MetEntry[]>(
+    () => (socialhub ? rankMetEntries({ query, position: around, now: new Date(), events: socialhub.events, spaces: socialhub.spaces }) : []),
+    [socialhub, query, around?.latitude, around?.longitude],
+  );
 
   /** `again`: the composer reopened with a place chosen earlier and asks for the nearby list. */
   async function locate(again = false) {
@@ -143,27 +156,30 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
       .filter((place, index, list) => list.findIndex(({ id }) => id === place.id) === index);
     // A nearby event (only while it is on, about to start or just ended) or space comes first:
     // that is most likely where you met.
-    const gathering = nearestGathering(here, gatherings, new Date());
+    const gathering = socialhub ? null : nearestGathering(here, gatherings, new Date());
     const nearGathering: NearbyPlace[] = gathering
       ? [{ ...gathering.place, id: `gathering:${gathering.place.name}`, kind: gathering.label, distance: gathering.distance }]
       : [];
+    // SocialHub's own events and spaces around you: listed first; one within 300 m is preselected.
+    const hereEntries = socialhub ? rankMetEntries({ query: "", position: here, now: new Date(), events: socialhub.events, spaces: socialhub.spaces }) : [];
+    const closest = hereEntries.find(({ distance }) => distance !== null && distance <= GATHERING_RADIUS_M)?.place;
     const notUsed = (place: NearbyPlace) => !previous.some((used) => located(place) && used.name === place.name && metres(used, place) < 30);
     try {
-      const found = await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000));
+      const found = dropMapDuplicates(await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000)), hereEntries);
       if (!open.current) return;
       // A space that is also on the map is listed once (as the space, with the map's city).
       const merged = mergeGatheringVenue(nearGathering[0], found);
       const ranked = [...previous, ...[...(merged.gathering ? [merged.gathering] : []), ...merged.found].filter(notUsed)];
       setNearby(ranked);
       setNearbyState("ready");
-      if (!valueRef.current) onChange(ranked[0] ?? { name: t("places.here"), ...here, source: "here" });
+      if (!valueRef.current) onChange(closest ?? ranked[0] ?? { name: t("places.here"), ...here, source: "here" });
     } catch {
       if (!open.current) return;
       // Map places failed; the nearby event or space and the places used before still help.
       const kept = [...previous, ...nearGathering.filter(notUsed)];
       setNearbyState("failed");
       setNearby(kept);
-      if (!valueRef.current) onChange(kept[0] ?? { name: t("places.here"), ...here, source: "here" });
+      if (!valueRef.current) onChange(closest ?? kept[0] ?? { name: t("places.here"), ...here, source: "here" });
     }
   }
 
@@ -216,7 +232,10 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
   /** A tap on the map or a dragged pin: keep the chosen place's name, move its spot. */
   function pick(point: GeoPoint) {
     const current = valueRef.current;
-    onChange(current ? { ...current, ...point } : { name: t("places.pinned"), ...point, source: "here" });
+    // Moving the pin away from a SocialHub event or space ends the link to it.
+    const moved = current && located(current) ? metres(current, point) > 50 : false;
+    const base = current && moved ? { ...current, eventId: undefined, spaceId: undefined } : current;
+    onChange(base ? { ...base, ...point } : { name: t("places.pinned"), ...point, source: "here" });
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -239,6 +258,9 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
         </button>
       </div>
     );
+
+  // The map's places come below SocialHub's: the one that is a listed space is not repeated.
+  const shownResults = dropMapDuplicates(results, entries);
 
   const pin = located(value) ? { latitude: value.latitude, longitude: value.longitude } : stage === "here" ? position : null;
   const center = pin ?? position ?? photoPosition ?? fallback ?? DEFAULT_CENTER;
@@ -265,7 +287,9 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
         {value ? (
           <p className="place-picker-chosen" role="status" aria-label={t("places.selected")}>
             <strong>{value.name}</strong>
-            {value.address || value.city ? <small>{[value.address, value.city].filter(Boolean).join(" · ")}</small> : null}
+            {value.address || value.city || value.eventId || value.spaceId ? (
+              <small>{[value.eventId ? t("places.kindEvent") : value.spaceId ? t("places.kindSpace") : "", value.address, value.city].filter(Boolean).join(" · ")}</small>
+            ) : null}
           </p>
         ) : null}
         <input
@@ -289,9 +313,32 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, phot
             {message}
           </p>
         ) : null}
-        {query.trim().length >= 3 && results.length ? (
+        {entries.length && (showNearby || query.trim()) ? (
+          <section className="place-picker-section" data-testid="place-picker-socialhub">
+            <SectionHeader glyph="events">{t("places.onSocialHub")}</SectionHeader>
+            <ul className="place-picker-results" aria-label={t("places.onSocialHub")}>
+              {entries.map((entry) => {
+                const selected = value?.eventId === entry.place.eventId && value?.spaceId === entry.place.spaceId && value?.name === entry.place.name;
+                return (
+                  <li key={`${entry.kind}:${entry.place.eventId ?? entry.place.spaceId}`}>
+                    <button type="button" aria-pressed={selected} onClick={() => choose(entry.place)}>
+                      <strong>{entry.place.name}</strong>
+                      <small>
+                        {[entry.label ?? t(entry.kind === "event" ? "places.kindEvent" : "places.kindSpace"), entry.distance !== null ? distanceLabel(entry.distance) : ""].filter(Boolean).join(" · ")}
+                      </small>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+        {entries.length && (showNearby || query.trim()) && (shownResults.length || (showNearby && nearby.length && !query.trim())) ? (
+          <SectionHeader glyph="pin">{t("places.otherPlaces")}</SectionHeader>
+        ) : null}
+        {query.trim().length >= 3 && shownResults.length ? (
           <ul className="place-picker-results" aria-label={t("places.suggestions")}>
-            {results.map((place, index) => (
+            {shownResults.map((place, index) => (
               <li key={`${place.name}-${index}`}>
                 <button type="button" onClick={() => choose(place)}>
                   <strong>{place.name}</strong>

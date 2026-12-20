@@ -21,6 +21,7 @@ import type { Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { connectionQrText } from "#lib/connection-qr";
+import { ownCodeMetHint } from "#lib/met-context";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "./PersonIcon";
 import { social } from "#lib/social";
@@ -141,7 +142,7 @@ export default function ShareProfile(props: Props) {
     const opened = performance.now();
     let synced = false;
     const show = async (token: string, profileKey: string | null | undefined, username: string) => {
-      const url = connectionQrText(token, username, profileKey);
+      const url = connectionQrText(token, username, profileKey, undefined, await ownCodeMetHint());
       if (url === shareUrlRef.current) return;
       const image = await QRCode.toDataURL(url, {
         width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },

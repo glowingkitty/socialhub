@@ -22,7 +22,9 @@ struct ConnectionScanSheet: View {
                     if openedProfile {
                         Text(scan.map { L10n.AddContact.sharePlaceWith(name: $0.prefill.name) } ?? L10n.AddContact.sharePlaceWithConnection)
                             .font(.lexend(13.6)).foregroundStyle(theme.muted)
-                        PlacePicker(value: $place, autoLocate: true, previousPlaces: model.state.contacts.compactMap(\.meetingPlace))
+                        PlacePicker(value: $place, autoLocate: true,
+                                    socialHub: MetSource(events: model.catalogEvents, spaces: model.catalogSpaces, fixtures: model.fixtures),
+                                    previousPlaces: model.state.contacts.compactMap(\.meetingPlace))
                         HStack {
                             Spacer()
                             ProfileButton(title: L10n.AddContact.skip, kind: .outline, identifier: "connection-skip-place", action: close)
@@ -99,6 +101,10 @@ struct ConnectionScanSheet: View {
                 connected = true
             }
             guard !Task.isCancelled, model.connectionScan == code else { return }
+            // Where you probably met: checked in, a joined event on now, what their code names, a saved
+            // space you are near (docs/specs/met-default.md). You can change or remove it.
+            if place == nil { place = await model.defaultMetPlace(hint: MetDefault.parseHint(code.met)) }
+            guard !Task.isCancelled, model.connectionScan == code else { return }
             model.mirrorLive()
             model.openScannedProfile(scan.personId)
             openedProfile = true
@@ -110,6 +116,7 @@ struct ConnectionScanSheet: View {
 
     private func savePlace() async {
         guard let live = model.guest.live, let scan, let contact, var place else { return }
+        place = model.linkedMeetingPlace(place)
         place.date = contact.meetingPlace?.date ?? SharedFormatters.isoSeconds(Date())
         busy = true
         error = ""

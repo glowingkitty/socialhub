@@ -7938,8 +7938,12 @@ extension L10n {
         public static var here: String { L10n.string("places.here", "Here") }
         /// Home address
         public static var homeAddress: String { L10n.string("places.homeAddress", "Home address") }
+        /// Event
+        public static var kindEvent: String { L10n.string("places.kindEvent", "Event") }
         /// Place
         public static var kindPlace: String { L10n.string("places.kindPlace", "Place") }
+        /// Space
+        public static var kindSpace: String { L10n.string("places.kindSpace", "Space") }
         /// Current city
         public static var legendCurrent: String { L10n.string("places.legendCurrent", "Current city") }
         /// Home
@@ -7982,6 +7986,12 @@ extension L10n {
         public static var metHint: String { L10n.string("places.metHint", "Search for the place you met, or tap the map to set the pin.") }
         /// Map: tap to set where you met, or drag the pin
         public static var metMap: String { L10n.string("places.metMap", "Map: tap to set where you met, or drag the pin") }
+        /// Open {place}
+        public static func metOpen(place: String) -> String { L10n.format("places.metOpen", "Open %1$@", [L10n.Arg.string(place)]) }
+        /// Open event page
+        public static var metOpenEvent: String { L10n.string("places.metOpenEvent", "Open event page") }
+        /// Open space page
+        public static var metOpenSpace: String { L10n.string("places.metOpenSpace", "Open space page") }
         /// Search for the place you met
         public static var metSearch: String { L10n.string("places.metSearch", "Search for the place you met") }
         /// Where did you meet?
@@ -7996,10 +8006,14 @@ extension L10n {
         public static var nearbyLoading: String { L10n.string("places.nearbyLoading", "Looking for places nearby…") }
         /// No named places nearby. Keep this spot or search for the place.
         public static var nearbyNone: String { L10n.string("places.nearbyNone", "No named places nearby. Keep this spot or search for the place.") }
+        /// On SocialHub
+        public static var onSocialHub: String { L10n.string("places.onSocialHub", "On SocialHub") }
         /// Open in Maps
         public static var openInMaps: String { L10n.string("places.openInMaps", "Open in Maps") }
         /// Open {title} in Maps
         public static func openInMapsTitle(title: String) -> String { L10n.format("places.openInMapsTitle", "Open %1$@ in Maps", [L10n.Arg.string(title)]) }
+        /// Other places
+        public static var otherPlaces: String { L10n.string("places.otherPlaces", "Other places") }
         /// People nearby
         public static var peopleNearby: String { L10n.string("places.peopleNearby", "People nearby") }
         /// {name}, current city: {city}

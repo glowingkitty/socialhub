@@ -14,7 +14,8 @@ import "./ContactForm.css";
 import PlatformIcon, { linkText, platformName } from "./PlatformIcon";
 import { t } from "#lib/i18n";
 import PlacePicker from "./PlacePicker";
-import { gatheringPlaces } from "#lib/gathering-geo";
+import { linkMeetingPlace } from "#lib/met-default";
+import { resolveMetDefault } from "#lib/met-context";
 import HomeAddressInput from "./HomeAddressInput";
 import { platformInfo, type TypedPlatform } from "#lib/contact-links";
 import { addressCity, cityAt, cityPoint, knownCity } from "#lib/places";
@@ -46,6 +47,8 @@ type Props = DraftProps & {
   submitLabel?: string;
   /** After a scan: find where you met from your position right away (when location is granted). */
   autoLocate?: boolean;
+  /** The `m` field of the scanned connection code: the event or space the other person is at. */
+  metCode?: string | null;
 };
 
 /** One titled group of the Edit contact form (shared SectionHeader, icon required). */
@@ -79,8 +82,8 @@ export default function ContactForm(props: Props) {
     (draft.homeCities[0] ? (draft.homeCityPoints?.[draft.homeCities[0]] ?? knownCity(draft.homeCities[0])) : undefined) ??
     (lastPlace ? { latitude: lastPlace.latitude!, longitude: lastPlace.longitude! } : undefined) ??
     knownCity(demo.me.currentCity ?? demo.me.homeCity ?? demo.me.location);
-  // Events and spaces you might be at right now: preferred as "where you met" when close by.
-  const gatherings = gatheringPlaces([...demo.events, ...demo.spaces]);
+  // SocialHub's own events and spaces: listed first in the place picker (docs/specs/met-default.md).
+  const socialhub = { events: demo.events, spaces: demo.spaces };
   const shownPhoto = newPhotoUrl ?? (draft.photo ? undefined : photoUrl(draft.photoId));
 
   useEffect(() => {
@@ -129,8 +132,22 @@ export default function ContactForm(props: Props) {
     };
   }, [focusName]);
 
+  // A new contact starts with where you most likely are: checked in, a joined event that is on, the
+  // scanned code's event or space, or a saved space nearby. Changeable before saving.
+  useEffect(() => {
+    if (editing || draft.meetingPlace || draft.importSource) return;
+    let live = true;
+    void resolveMetDefault(props.metCode).then((found) => {
+      if (!live || !found) return;
+      onChange((current) => (current.meetingPlace ? current : { ...current, meetingPlace: found.place }));
+    });
+    return () => { live = false; };
+  }, []);
+
   function changePlace(place: MeetingPlace | null) {
-    onChange((current) => ({ ...current, meetingPlace: place ? { ...place, date: current.meetingPlace?.date } : null }));
+    // A map place that is clearly one of SocialHub's spaces is stored linked to it.
+    const linked = place ? linkMeetingPlace(place, demo.spaces) : null;
+    onChange((current) => ({ ...current, meetingPlace: linked ? { ...linked, date: current.meetingPlace?.date } : null }));
     if (!place || (place.city && place.country) || place.latitude === undefined || place.longitude === undefined) return;
     const { latitude, longitude } = place;
     void cityAt(latitude, longitude).then((label) => {
@@ -201,7 +218,7 @@ export default function ContactForm(props: Props) {
         value={draft.meetingPlace}
         onChange={changePlace}
         autoLocate={props.autoLocate}
-        gatherings={gatherings}
+        socialhub={socialhub}
         fallback={placeFallback}
       />
       {draft.meetingPlace ? <MeetingDateInput key={draft.meetingPlace.name} value={draft.meetingPlace.date}
@@ -390,7 +407,7 @@ export default function ContactForm(props: Props) {
               value={draft.meetingPlace}
               onChange={changePlace}
               autoLocate={props.autoLocate}
-              gatherings={gatherings}
+              socialhub={socialhub}
               fallback={placeFallback}
             />
             {draft.meetingPlace ? <MeetingDateInput key={draft.meetingPlace.name} value={draft.meetingPlace.date}

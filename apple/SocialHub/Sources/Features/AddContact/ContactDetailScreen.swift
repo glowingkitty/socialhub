@@ -107,7 +107,7 @@ struct ContactDetailScreen: View {
         return ProfileHeaderView(name: name, photo: nil, personId: ContactBook.person(contact).id, photoData: photo,
                                  portraitLabel: photo == nil ? name : L10n.People.photoOf(name: name),
                                  lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,
-                                 onMetAt: showMetHere,
+                                 onMetAt: { openMet(contact.meetingPlace) },
                                  backgroundContactPhotoId: contact.backgroundId,
                                  onEditPicture: { origin in
                                      if contact.photoId == nil { choosingPhoto = true }
@@ -161,6 +161,11 @@ struct ContactDetailScreen: View {
     // MARK: "You met at …"
 
     /// Open About me (if needed), then scroll to the We met here card.
+    /// "Met at X": the event or space page when it is one on SocialHub, else the place below.
+    private func openMet(_ place: MeetingPlace?) {
+        if let target = model.metTarget(place) { model.openMetTarget(target) } else { showMetHere() }
+    }
+
     private func showMetHere() {
         pendingMet = true
         if tab != .aboutMe { tab = .aboutMe } else { metRequest += 1 }

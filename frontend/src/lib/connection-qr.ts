@@ -6,12 +6,15 @@ export interface ConnectionCode {
   token: string;
   username: string;
   key?: string;
+  /** The event or space the person showing the code is at (`met-default.ts` `parseMetHint`), a public id. */
+  met?: string;
 }
 
-export function connectionQrText(token: string, username: string, key?: string | null, origin = location.origin) {
+export function connectionQrText(token: string, username: string, key?: string | null, origin = location.origin, met?: string | null) {
   const fields = new URLSearchParams({ c: token });
   if (username) fields.set("u", username);
   if (key) fields.set("k", key);
+  if (met) fields.set("m", met);
   return new URL(`/connect#${fields}`, origin).href;
 }
 
@@ -31,5 +34,6 @@ export function parseConnectionQr(text: string): ConnectionCode | null {
   const params = new URLSearchParams(suffix);
   const username = /^[a-z][a-z0-9_]{2,39}$/.test(params.get("u") ?? "") ? params.get("u")! : "";
   const key = params.get("k") ?? "";
-  return KEY.test(key) ? { token, username, key } : { token, username };
+  const met = /^[es]\.[a-zA-Z0-9_.-]{1,128}$/.test(params.get("m") ?? "") ? params.get("m")! : "";
+  return { token, username, ...(KEY.test(key) ? { key } : {}), ...(met ? { met } : {}) };
 }

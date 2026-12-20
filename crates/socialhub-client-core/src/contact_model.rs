@@ -338,7 +338,12 @@ pub fn validate_field(name: &str, v: &Value) -> Result<()> {
             "label",
             &["street", "housenumber", "postcode", "city", "country"],
         ),
-        "met" => place(v, "met", "name", &["address", "city", "country", "date"]),
+        "met" => place(
+            v,
+            "met",
+            "name",
+            &["address", "city", "country", "date", "space_id", "event_id"],
+        ),
         "birthday" => crate::birthday::validate_day(v),
         _ => bail!("unknown_contact_field"),
     }

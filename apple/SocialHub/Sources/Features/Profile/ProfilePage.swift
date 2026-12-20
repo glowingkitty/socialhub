@@ -440,7 +440,7 @@ struct ProfilePage: View {
                           photoAi: person.avatarAi == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
-                          onMetAt: showMetHere,
+                          onMetAt: { openMet(person.meetingPlace) },
                           background: background,
                           mediaEditable: ownMediaEditable,
                           onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
@@ -683,6 +683,11 @@ struct ProfilePage: View {
     }
 
     /// "You met at …": open About me (if needed), then scroll to the We met here card.
+    /// "Met at X": the event or space page when it is one on SocialHub, else the place below.
+    private func openMet(_ place: MeetingPlace?) {
+        if let target = model.metTarget(place) { model.openMetTarget(target) } else { showMetHere() }
+    }
+
     private func showMetHere() {
         pendingMet = true
         if tab != .aboutMe { preferences.tab.wrappedValue = .aboutMe } else { metRequest += 1 }

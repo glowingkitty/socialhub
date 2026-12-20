@@ -12,6 +12,8 @@ import { useStore } from "#lib/store";
 import type { MeetingPlace, SavedContact } from "#lib/types";
 import Modal from "#lib/Modal";
 import PlacePicker from "./PlacePicker";
+import { linkMeetingPlace } from "#lib/met-default";
+import { resolveMetDefault } from "#lib/met-context";
 import "./ConnectionScanSheet.css";
 import { t } from "#lib/i18n";
 
@@ -63,6 +65,12 @@ export default function ConnectionScanSheet() {
     active.current = operation;
     const scan = backend().connectionCodes;
     if (!scan) return;
+    // Where you most likely met (docs/specs/met-default.md), worked out on this device while the
+    // connection is made; never holds the sheet up for more than a moment.
+    const defaultPlace = Promise.race([
+      resolveMetDefault(code.met).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
     void (async () => {
       try {
         await goto(sectionHref("people", { preservePanel: false }));
@@ -80,7 +88,11 @@ export default function ConnectionScanSheet() {
         demo.profileTabs[id] = "About me"; // i18n-ignore: tab id
         saveDemo();
         await goto(sectionHref("people", { preservePanel: false, query: { panel: `profile:${id}` } }));
-        if (active.current === operation) setConnected(true);
+        const found = await defaultPlace;
+        if (active.current === operation) {
+          if (found) setPlace((current) => current ?? found.place);
+          setConnected(true);
+        }
       } catch (failure) {
         if (active.current !== operation) return;
         if ((failure as Error).message === "profile_required") {
@@ -102,7 +114,7 @@ export default function ConnectionScanSheet() {
       setSaving(true);
       setError("");
       try {
-        const draft = { ...draftFromContact(contact), meetingPlace: { ...place, date: contact.meetingPlace?.date ?? new Date().toISOString() } };
+        const draft = { ...draftFromContact(contact), meetingPlace: { ...linkMeetingPlace(place, demo.spaces), date: contact.meetingPlace?.date ?? new Date().toISOString() } };
         await backend().contacts.save(draft, contact.id);
         const wire = toCoreForm(draft, contact).met;
         if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);
@@ -133,7 +145,7 @@ export default function ConnectionScanSheet() {
       <div className="local-profile-form">
         <h2 id="connection-scan-title">{connected ? t("addContact.whereDidYouMeet") : preview ? t("addContact.connectWith", { name: preview.draft.name }) : t("addContact.openingConnection")}</h2>
         {connected ? <>
-          <PlacePicker value={place} onChange={setPlace} autoLocate previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
+          <PlacePicker value={place} onChange={setPlace} autoLocate socialhub={{ events: demo.events, spaces: demo.spaces }} previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
           {error ? <p role="alert" className="local-profile-error">{error}</p> : null}
           <div className="local-profile-actions">
             <button type="button" className="button outline" disabled={saving} onClick={() => void finish(false)}>{t("addContact.skip")}</button>

@@ -348,7 +348,7 @@ export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed' | 'shared';
 export interface LinkedAccount { id: string; platform: ContactPlatform; kind: string; raw: string; href: string | null; label: string; handle?: string; phone?: string; note?: string; addedAt: string; via: AccountSource; }
 export interface ContactLocation { latitude: number; longitude: number; accuracy: number; }
 /** Where two people met: a nearby OSM place, a searched place, typed text or just coordinates. */
-export interface MeetingPlace { name: string; category?: string; streetAddress?: string; postcode?: string; osmId?: string; spaceId?: string; date?: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
+export interface MeetingPlace { name: string; category?: string; streetAddress?: string; postcode?: string; osmId?: string; /** The SocialHub space (or an event's venue space) this place is, when it is one. */ spaceId?: string; /** The SocialHub event this place is (docs/specs/met-default.md). */ eventId?: string; date?: string; address?: string; city?: string; country?: string; latitude?: number; longitude?: number; source: 'nearby' | 'search' | 'typed' | 'here'; }
 export type HomeVisibility = "close_friends" | "met";
 export interface GeoPoint { latitude: number; longitude: number; }
 /** Home address picked from street-level search (Photon) or typed. Sensitive: kept in browser storage only, never in URLs or logs. */
