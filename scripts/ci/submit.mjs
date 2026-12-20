@@ -75,6 +75,10 @@ try {
       || !jobs.some((job) => job.name === 'tier1-prepare' && job.conclusion === 'success')) {
       throw new Error('The previous workflow did not prepare native dependencies for its exact candidate');
     }
+    const receipt = JSON.parse(readFileSync(join(state, 'candidates', `${previous.head_sha}.json`), 'utf8'));
+    if (receipt.revision !== previous.head_sha || receipt.apple !== previous.html_url) {
+      throw new Error('The previous workflow lacks an exact-candidate submission receipt');
+    }
     const original = execFileSync('git', ['show', `${previous.head_sha}:.github/workflows/apple.yml`], { encoding: 'utf8' });
     const checkedOut = execFileSync('git', ['show', `${revision}:.github/workflows/apple.yml`], { encoding: 'utf8' });
     const xcode = /DEVELOPER_DIR: (.+)/;
