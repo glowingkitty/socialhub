@@ -16,7 +16,8 @@ const context = () => ({
 
 /** What the code you show names (where you are checked in, else the joined event on now), or null. */
 export async function ownCodeMetHint(): Promise<string | null> {
-  if (!checkinState.loaded) await loadCheckins();
+  // Never holds the QR up: the check-ins load in the background and the next rotation names them.
+  if (!checkinState.loaded) { void loadCheckins(); return null; }
   return encodeMetHint(hintForOwnCode(context()));
 }
 
