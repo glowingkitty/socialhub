@@ -205,7 +205,7 @@ final class WidgetsTests: XCTestCase {
     // MARK: Links
 
     func testLinksRoundTrip() {
-        let links: [WidgetLink] = [.chat("8f1c-ab"), .compose("acct:lena/x"), .post("p 1"), .event("e1"), .section(.events)]
+        let links: [WidgetLink] = [.chat("8f1c-ab"), .compose("acct:lena/x"), .post("p 1"), .event("e1"), .section(.events), .section(.people)]
         for link in links {
             XCTAssertEqual(WidgetLink(url: link.url), link, link.url.absoluteString)
         }
@@ -213,7 +213,8 @@ final class WidgetsTests: XCTestCase {
         XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/call/lena")!), "no link starts a call")
         XCTAssertNil(WidgetLink(url: URL(string: "socialhub://contact/lena")!))
         XCTAssertNil(WidgetLink(url: URL(string: "https://widget/chat/c1")!))
-        XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/open/people")!))
+        // People opens from the check-in Live Activity; unknown sections still open nothing.
+        XCTAssertNil(WidgetLink(url: URL(string: "socialhub://widget/open/billing")!))
     }
 
     #if canImport(CryptoKit)

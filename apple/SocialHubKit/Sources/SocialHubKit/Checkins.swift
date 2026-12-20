@@ -124,8 +124,7 @@ public enum Checkins {
     /// The window the server gets for an event it can't read the time of (private or bundled).
     public static func window(_ event: EventItem) -> (startsAt: String, endsAt: String)? {
         guard let start = start(event), let end = end(event) else { return nil }
-        let format = ISO8601DateFormatter()
-        return (format.string(from: start), format.string(from: end))
+        return (SharedFormatters.isoSeconds(start), SharedFormatters.isoSeconds(end))
     }
 
     /// A saved, not muted space within `nearMetres` of `at`, nearest first.
