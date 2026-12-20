@@ -174,9 +174,10 @@ struct SectionViewButtons: View {
         .accessibilityIdentifier("open-filter")
         .fabVisibility(visible && !folded, scales: !reduced)
         .animation(reveal(at: 0), value: folded)
-        .overlay(alignment: .leading) {
+        .overlay(alignment: .bottomLeading) {
             if tipVisible, visible, !folded, let dismissTip {
                 PeopleFilterTipView(dismiss: dismissTip)
+                    .fixedSize()
                     .offset(x: Self.buttonSize + 6)
             }
         }
