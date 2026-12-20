@@ -21,9 +21,16 @@ test("the contact methods preview exposes Signal for copying and Telegram for op
 });
 
 test("the Signal field accepts a Signal share link and rejects a different provider", async ({ page }) => {
-  await page.goto("/dev/preview/PrivateMessengers?chrome=0");
+  await page.goto("/dev/preview/PrivateMessengers?chrome=0&variant=imported");
   const methods = page.getByRole("region", { name: "Ways to reach Robin" });
-  await methods.getByRole("button", { name: "Add Signal", exact: true }).click();
+  const tile = methods.locator('[data-field="signal"] .messenger-tile');
+  await tile.scrollIntoViewIfNeeded();
+  const box = (await tile.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(650); // the long-press threshold itself
+  await page.mouse.up();
+  await tile.click();
   await methods.getByRole("textbox", { name: "Signal" }).fill("https://t.me/robin_example");
   await methods.getByRole("button", { name: "Save" }).click();
   await expect(methods.getByRole("alert")).toBeVisible();

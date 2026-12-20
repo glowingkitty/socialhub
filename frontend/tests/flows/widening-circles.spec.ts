@@ -130,6 +130,7 @@ test('private messengers: only visible to you, stored in your own contact data, 
   const other = card.locator('[data-private][data-field="other"] .messenger-tile');
   await expect(other).toBeVisible();
   // Edit, then remove (your own entries only).
+  await other.scrollIntoViewIfNeeded();
   const tile = (await other.boundingBox())!;
   await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
   await page.mouse.down();

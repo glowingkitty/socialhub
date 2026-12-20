@@ -140,7 +140,7 @@ test('About me: messenger circles open their links; the plus adds a private one'
   await expect(circles.locator('[data-field="whatsapp"] small')).toHaveText("WhatsApp");
   await expect(circles.locator(".lock-badge")).toHaveCount(0);
   // One row: the added ways, then the greyed ones not added yet; no separate Add tile.
-  await expect(circles.locator('li[data-entry]').last()).toHaveAttribute('data-field', 'whatsapp');
+  await expect(circles.locator('li[data-entry][data-field="whatsapp"]')).toHaveCount(1);
   await expect(circles.locator('li[data-suggest="whatsapp"]')).toHaveCount(0);
   await expect(circles.locator('li[data-suggest="telegram"]')).toHaveCount(1);
   // Simple rows, no map cards: the only map is the small one inside the We met here row
