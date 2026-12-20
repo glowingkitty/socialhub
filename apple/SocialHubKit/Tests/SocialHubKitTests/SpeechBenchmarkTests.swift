@@ -27,13 +27,16 @@ final class SpeechBenchmarkTests: XCTestCase {
     }
 
     func testPolicy() {
-        let saved = AppleSpeechPolicy.verifiedLanguages
-        defer { AppleSpeechPolicy.verifiedLanguages = saved }
-        AppleSpeechPolicy.verifiedLanguages = ["en"]
-        XCTAssertTrue(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en-GB"], osSupported: true, localeInstalled: true))
-        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["de-DE"], osSupported: true, localeInstalled: true))
-        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en"], osSupported: false, localeInstalled: true))
-        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en"], osSupported: true, localeInstalled: false))
+        let verified: Set<String> = ["en"]
+        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en-GB"], osSupported: true, localeInstalled: true))
+        XCTAssertTrue(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en-GB"], osSupported: true, localeInstalled: true,
+                                                       verifiedLanguages: verified))
+        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["de-DE"], osSupported: true, localeInstalled: true,
+                                                        verifiedLanguages: verified))
+        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en"], osSupported: false, localeInstalled: true,
+                                                        verifiedLanguages: verified))
+        XCTAssertFalse(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["en"], osSupported: true, localeInstalled: false,
+                                                        verifiedLanguages: verified))
         XCTAssertTrue(AppleSpeechPolicy.shouldUseApple(preferredLanguages: ["de"], osSupported: true, localeInstalled: true, forced: true))
         XCTAssertFalse(AppleSpeechPolicy.needsVozDownload(useApple: true))
     }
