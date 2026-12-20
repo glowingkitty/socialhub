@@ -1,0 +1,3 @@
+.calendar-prompt-event { margin: 0 0 .75rem; font-weight: 700; overflow-wrap: anywhere; }
+.calendar-prompt-actions { display: grid; gap: .5rem; }
+.calendar-prompt-actions .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; text-decoration: none; }

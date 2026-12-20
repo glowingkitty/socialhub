@@ -1,0 +1,22 @@
+export default async (page, { checkpoint }) => {
+  const pause = (ms = 900) => page.waitForTimeout(ms);
+  await pause(1500);
+  await page.goto(new URL("/#events", page.url()).toString());
+  await pause(2000);
+  await checkpoint("cards-star-and-join");
+  await page.goto(new URL("/?panel=event:crafting#events", page.url()).toString());
+  await pause(2000);
+  const pane = page.getByRole("region", { name: "Event details", exact: true });
+  await pane.getByRole("button", { name: "Interested", exact: true }).click();
+  await pause(300);
+  await checkpoint("star-filled-at-once");
+  await pause(900);
+  await checkpoint("add-to-calendar-popup");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await pause(900);
+  await pane.getByRole("button", { name: /^Join event/ }).click();
+  await pause(1000);
+  await checkpoint("join-popup");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await pause(800);
+};

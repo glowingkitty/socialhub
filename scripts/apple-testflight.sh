@@ -156,7 +156,7 @@ done
 verified_core_build() {
   local number="$1" commit="$2" original prior_core="$root/apple/build/testflight-$1"
   local framework="$root/apple/build/core/SocialHubCore.xcframework"
-  [[ "$number" =~ ^[0-9]{12}$ && -f "$prior_core/source-commit" && -f "$prior_core/rust-core.log" &&
+  [[ "$number" =~ ^[0-9]{1,9}$ && -f "$prior_core/source-commit" && -f "$prior_core/rust-core.log" &&
     -f "$framework/Info.plist" ]] || return 1
   original="$(<"$prior_core/source-commit")"
   [[ "$original" =~ ^[0-9a-f]{40}$ ]] &&
@@ -179,7 +179,7 @@ elif [[ -z "$keep_build" ]]; then
     if verified_core_build "$number" "$core_head"; then keep_build="$number"; fi
   done
 fi
-[[ "$keep_build" =~ ^[0-9]{1,18}$ ]] || keep_build=""
+[[ "$keep_build" =~ ^[0-9]{1,9}$ ]] || keep_build=""
 rm -rf "$root"/apple/build/mac-check-* "$root"/apple/build/signal-import "$root"/apple/build/compile-check
 find "$root/apple/build" -maxdepth 1 -name 'testflight-*' ! -name "testflight-$keep_build" -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
 out_early="$root/apple/build/preflight"; mkdir -p "$out_early"
@@ -212,11 +212,12 @@ fi
 commit="$(git rev-parse HEAD)"
 [[ -z "$expect" || "$commit" == "$expect"* ]] || die "HEAD is ${commit:0:12}, expected $expect"
 short="${commit:0:12}"
-[[ -n "$build" ]] || build="$(date -u +%Y%m%d%H%M)"
-[[ "$build" =~ ^[0-9]{1,18}$ ]] || die "build number must be digits"
+[[ -n "$build" ]] || die "no build number (the release script passes --build; counting 1, 2, 3 per version)"
+[[ "$build" =~ ^[0-9]{1,9}$ ]] || die "build number must be a whole number"
 version="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' apple/project.yml)"
 [[ -n "$version" ]] || die "no MARKETING_VERSION in apple/project.yml"
 out="$root/apple/build/testflight-$build"
+(( resume )) || rm -rf "$out"   # build numbers restart at 1 for every version: never reuse an old folder
 mkdir -p "$out"
 if (( resume )); then
   [[ -r "$out/source-commit" ]] || die "the archive source commit is missing"
@@ -340,7 +341,7 @@ if (( ! resume )); then
   for symbols in "$out"/*.xcarchive/dSYMs; do
     [[ -d "$symbols" ]] || continue
     platform="$(basename "$(dirname "$symbols")" .xcarchive)"
-    mkdir -p "$HOME/SocialHub-dSYMs/$build"
+    mkdir -p "$HOME/SocialHub-dSYMs/$version-$build"
     ditto -c -k --keepParent "$symbols" "$HOME/SocialHub-dSYMs/$build/$platform.zip" \
       || say "could not keep the dSYMs of $platform"
   done

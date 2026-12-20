@@ -114,47 +114,46 @@ test('private messengers: only visible to you, stored in your own contact data, 
   const card = pane.getByRole('region', { name: 'Ways to reach Lena' });
   // Shared and private entries use the same captions.
   await expect(card.locator('[data-field="email"]:not([data-private]) .lock-badge')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Add a way to reach Lena' }).click();
-  await card.getByRole('combobox', { name: 'Type' }).selectOption('signal');
-  await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
+  // Ways not added yet are greyed tiles in the same row; tapping one opens the inline field below it.
+  await card.getByRole('button', { name: 'Add Telegram', exact: true }).click();
+  await card.getByRole('textbox', { name: 'Telegram' }).fill('@lena_draws');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toHaveAttribute('href', 'https://signal.me/#p/+491515550101');
-  await expect(card.locator('[data-private][data-field="signal"] small')).toHaveText('Signal');
+  await expect(card.locator('[data-private][data-field="telegram"] a')).toHaveAttribute('href', 'https://t.me/lena_draws');
+  await expect(card.locator('[data-private][data-field="telegram"] small')).toHaveText('Telegram');
   await expect(card.locator('.lock-badge')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Add a way to reach Lena' }).click();
-  await card.getByRole('combobox', { name: 'Type' }).selectOption('email');
-  await card.getByRole('textbox', { name: 'Email' }).fill('not an email');
+  await card.getByRole('button', { name: 'Add Other link', exact: true }).click();
+  await card.getByRole('textbox', { name: 'Other link' }).fill('not a link');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByRole('alert')).toContainText('email address');
-  await card.getByRole('textbox', { name: 'Email' }).fill('lena@example.org');
+  await expect(card.getByRole('alert')).toContainText('https://');
+  await card.getByRole('textbox', { name: 'Other link' }).fill('https://example.org/lena');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card.getByRole('link', { name: 'Email lena@example.org' })).toBeVisible();
+  const other = card.locator('[data-private][data-field="other"] .messenger-tile');
+  await expect(other).toBeVisible();
   // Edit, then remove (your own entries only).
-  const tile = (await card.getByRole('link', { name: 'Email lena@example.org' }).boundingBox())!;
+  await other.scrollIntoViewIfNeeded();
+  const tile = (await other.boundingBox())!;
   await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(650); // the long-press threshold itself
   await page.mouse.up();
-  await card.getByRole('button', { name: /^Email lena@example.org\. Drag to reorder/ }).click();
-  await card.getByRole('textbox', { name: 'Email' }).fill('lena.draws@example.org');
+  await other.click();
+  await card.getByRole('textbox', { name: 'Other link' }).fill('https://example.org/lena-draws');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   // Still in edit mode after saving: remove it.
-  await card.getByRole('button', { name: 'Remove Email lena.draws@example.org' }).click();
-  await expect(card.getByRole('button', { name: /Email lena\.draws/ })).toHaveCount(0);
+  await card.locator('[data-private][data-field="other"]').getByRole('button', { name: /^Remove / }).click();
+  await expect(card.locator('[data-private][data-field="other"]')).toHaveCount(0);
   await card.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(card.getByRole('link', { name: /lena\.draws/ })).toHaveCount(0);
 
   // Stored in your own contact data, linked to Lena's profile, and not a contact card of its own.
   const record = (await stored(page)).contacts.find((contact: { accounts?: { kind: string; raw: string }[] }) =>
     contact.accounts?.some(({ kind, raw }) => kind === 'socialhub-profile' && raw === 'lena'));
-  expect(record.accounts.some(({ platform }: { platform: string }) => platform === 'signal')).toBe(true);
-  expect(record.email).toBe('');
+  expect(record.accounts.some(({ platform }: { platform: string }) => platform === 'telegram')).toBe(true);
   await page.goto('/#people');
   await expect(page.locator('[data-person-id^="contact:"]')).toHaveCount(0);
   // Not part of the public profile.
   await page.goto('/people?person=lena&view=public');
-  await expect(page.getByText('+491515550101')).toHaveCount(0);
-  for (const request of requests) expect(`${request.url()} ${request.postData() ?? ''}`).not.toMatch(/5550101|lena@example|lena\.draws/);
+  await expect(page.getByText('lena_draws')).toHaveCount(0);
+  for (const request of requests) expect(`${request.url()} ${request.postData() ?? ''}`).not.toMatch(/lena_draws|example\.org\/lena/);
   await healthy(page);
 });
 
@@ -176,12 +175,11 @@ test('a saved contact’s Message uses the messengers you added, by priority', a
   const pane = page.getByRole('region', { name: 'Contact details' });
   const card = pane.getByRole('region', { name: 'Ways to reach Robin' });
   // Everything saved for a contact is yours: locked.
-  for (const [type, value] of [['instagram', '@robin.sketches'], ['whatsapp', '+49 151 5550102']]) {
-    await card.getByRole('button', { name: 'Add a way to reach Robin' }).click();
-    await card.getByRole('combobox', { name: 'Type' }).selectOption(type);
+  for (const [type, label, value] of [['instagram', 'Instagram', '@robin.sketches'], ['whatsapp', 'WhatsApp', '+49 151 5550102']]) {
+    await card.getByRole('button', { name: `Add ${label}`, exact: true }).click();
     await card.getByRole('textbox').last().fill(value);
     await card.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(card.getByRole('button', { name: 'Add a way to reach Robin' })).toBeVisible();
+    await expect(card.locator(`[data-private][data-field="${type}"]`)).toBeVisible();
   }
   // WhatsApp comes before Instagram.
   await pane.locator('.profile-header').getByRole('button', { name: 'Message', exact: true }).click();

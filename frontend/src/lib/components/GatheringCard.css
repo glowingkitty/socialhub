@@ -219,9 +219,11 @@ strong[data-component="GatheringCard"] {
 /* Titles match the People grid names (1.05rem bold); details stay at the 16px body size. */
 strong[data-component="GatheringCard"] {
   font-weight: 700;
+  flex: none;
 }
 
 .gathering-search-detail {
+  flex: none;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -233,7 +235,8 @@ strong[data-component="GatheringCard"] {
 .gathering-slot { display: grid; position: relative; min-width: 0; }
 .gathering-slot > .gathering { width: 100%; }
 .gathering-slot > .join-actions { position: absolute; right: .75rem; bottom: .6rem; }
-.gathering-slot:has(> .join-actions) .familiar { padding-inline-end: 8.5rem; }
+.gathering-slot:has(> .join-actions) .familiar { padding-inline-end: calc(var(--join-actions-width, 7.5rem) + 1.25rem); }
+.gathering-slot:has(> .join-actions) .friend-label { min-width: 0; flex: 1 1 auto; }
 /* Narrow cards (large text, small screens): the button gets its own row instead of covering the text. */
 @media (max-width: 300px) {
   .gathering-slot > .join-actions { position: static; justify-self: end; margin-block-start: .25rem; }

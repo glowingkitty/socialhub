@@ -2,7 +2,7 @@
 // TestFlight "What to Test" text. Runs ON THE MAC (CryptoKit + URLSession, no dependencies):
 //
 //   xcrun swift apple/scripts/asc-build-status.swift --bundle-id dev.socialhub.app --build 202611271830 \
-//     [--platforms IOS,MAC_OS] [--whats-new apple/TESTFLIGHT_NOTES.md]
+//     [--app-version 0.3.0] [--platforms IOS,MAC_OS] [--whats-new apple/TESTFLIGHT_NOTES.md]
 //
 // Auth: App Store Connect API key from env ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8). The key,
 // its ids and the token are never printed.
@@ -22,6 +22,7 @@ func fail(_ code: Int32, _ message: String) -> Never { say(message); exit(code) 
 
 var bundleID = ""
 var buildNumber = ""
+var appVersion = ""   // optional: build numbers count per version, so 0.3.0 #1 and 0.4.0 #1 can coexist
 var platforms = ["IOS", "MAC_OS"]
 var notesPath: String?
 var rest = Array(CommandLine.arguments.dropFirst())
@@ -32,6 +33,7 @@ while !rest.isEmpty {
     switch flag {
     case "--bundle-id": bundleID = value
     case "--build": buildNumber = value
+    case "--app-version": appVersion = value
     case "--platforms": platforms = value.split(separator: ",").map { String($0) }
     case "--whats-new": notesPath = value
     default: fail(1, "unknown option \(flag)")
@@ -150,7 +152,8 @@ var found: [(platform: String, id: String)] = []
 for platform in platforms {
     var line: JSON = ["platform": platform, "build": buildNumber, "processingState": "MISSING"]
     for build in builds["data"] as? [JSON] ?? [] {
-        guard let pre = related(build, "preReleaseVersion"), (pre["platform"] as? String) == platform else { continue }
+        guard let pre = related(build, "preReleaseVersion"), (pre["platform"] as? String) == platform,
+              appVersion.isEmpty || (pre["version"] as? String) == appVersion else { continue }
         let attributes = build["attributes"] as? JSON ?? [:]
         line["version"] = pre["version"] as? String ?? ""
         line["processingState"] = attributes["processingState"] as? String ?? "UNKNOWN"

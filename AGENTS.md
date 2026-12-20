@@ -154,9 +154,17 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   blocks direct releases, `job.sh`-wrapped ones and the shared Mac queue for SocialHub.
   `SOCIALHUB_TESTFLIGHT_DIRECT=1` only when Marco asks for an immediate build in that chat.
   Build, archive and upload take about 30–60 min. On the Mac it runs `scripts/apple-testflight.sh`.
-  Bump `MARKETING_VERSION` in `apple/project.yml` only for a new version; the build number is the
-  UTC time and goes up by itself. What to Test comes from `apple/TESTFLIGHT_NOTES.md`. Each build
-  then needs Marco's export-compliance answer in App Store Connect.
+  **Versioning (owner rule, 19 Dec 2026):** bump the minor `MARKETING_VERSION` in `apple/project.yml`
+  (0.3.0, 0.4.0, ...) for each bigger feature drop, in the commit that starts it; iOS, Mac and Watch
+  share it. The build number is a plain count (1, 2, 3 ...) per upload and restarts at 1 for every new
+  version (App Store Connect only needs it to rise within a version); the release script counts it on the
+  dev host (`node scripts/testflight-notes.mjs next-build <version>`). **What to Test is generated**,
+  never edit `apple/TESTFLIGHT_NOTES.md`: add one short plain sentence per user-visible change to
+  `apple/TESTFLIGHT_PENDING.md` in the same commit (`node scripts/testflight-notes.mjs add new|fixed
+  "..."`; no hashes or internal terms). The upload lists them under "New in this build" (only changes
+  since the previous uploaded build, New / Fixed), then clears them, and adds "Worth testing" (features
+  of the last 14 days, max 5). Nothing user-facing: add nothing ("Small fixes and improvements"). Each
+  build then needs Marco's export-compliance answer in App Store Connect.
 - **Needs Marco** (send one `ask` push with the exact step and stop): Mac unreachable, a login or
   password prompt, an expired API key or certificate.
 

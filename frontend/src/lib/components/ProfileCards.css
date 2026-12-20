@@ -11,6 +11,7 @@
 }
 .profile-cards[data-component="ProfileCards"] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* the reach row scrolls sideways instead of widening the page */
   gap: 16px;
   width: min(100% - 30px, 400px);
   margin: 8px auto 0;

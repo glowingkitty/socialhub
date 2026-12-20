@@ -81,6 +81,10 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
   const invites = backend().invites;
   const canInvite = !!contact && canInviteContact(contact);
   const phone = record?.phone?.trim() ?? "";
+  // An imported contact's Signal or WhatsApp entry without a link of its own uses their phone number.
+  const digits = phone.replace(/[ ().-]/g, "").replace(/^00/, "+");
+  const chatFromPhone = (field: string) => !imported || !/^\+[1-9]\d{6,14}$/.test(digits) ? undefined
+    : field === "whatsapp" ? `https://wa.me/${digits.slice(1)}` : field === "signal" ? `https://signal.me/#p/${digits}` : undefined;
   const inviteBusy = useRef(false);
   const [options, setOptions] = useState(false);
 
@@ -251,7 +255,7 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
       <ul ref={rowRef} className="messenger-circles" data-component="PrivateMessengers">
         {entries.map((entry, index) => {
           const mine = !entry.shared;
-          const href = entry.href ?? undefined;
+          const href = entry.href ?? chatFromPhone(entry.field);
           const tile = (
             <>
               <PlatformIcon platform={icon(entry)} tone="accent" size={24} />

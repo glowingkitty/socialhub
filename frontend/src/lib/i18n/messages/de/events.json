@@ -338,5 +338,16 @@
   "changeNotificationTitle": "Programmänderung",
   "ticketRequiredCheck": "Ticket erforderlich",
   "importedFooter": "Automatisch importiert. Du veranstaltest das? Ändere es an der Quelle, die Änderungen erscheinen hier nach etwa 15 Minuten.",
-  "openAtSource": "Dieses Event an der Quelle öffnen"
+  "openAtSource": "Dieses Event an der Quelle öffnen",
+  "calendarPromptTitle": "Zum Kalender hinzufügen?",
+  "calendarPromptDownload": "Kalenderdatei laden (.ics)",
+  "calendarPromptGoogle": "In Google Kalender öffnen",
+  "calendarPromptNotNow": "Jetzt nicht",
+  "calendarSetting": "Beigetretene Events zu meinem Kalender hinzufügen",
+  "calendarSettingNoteWeb": "Nach dem Beitreten oder Markieren eines Events fragen, ob es in deinen Kalender soll.",
+  "calendarSettingNoteApp": "Events, denen du beitrittst oder die du markierst, kommen automatisch in deinen Kalender: als beschäftigt, wenn du dabei bist, als frei, wenn du interessiert bist. SocialHub kann nur Events hinzufügen, nie deinen Kalender lesen.",
+  "calendarAccessTitle": "Events zu deinem Kalender hinzufügen?",
+  "calendarAccessBody": "SocialHub trägt Events, denen du beitrittst oder die du markierst, im Hintergrund in deinen Kalender ein. Es fügt nur eigene Einträge hinzu und aktualisiert sie, deinen Kalender kann es nicht lesen.",
+  "calendarAccessAllow": "Weiter",
+  "calendarAccessSkip": "Jetzt nicht"
 }

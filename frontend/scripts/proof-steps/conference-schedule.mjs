@@ -29,5 +29,7 @@ export default async (page, { checkpoint }) => {
   await page.getByRole("button", { name: "Search and filter", exact: true }).click();
   await page.getByRole("textbox", { name: "Search events" }).fill(word);
   await pause(2500);
+  await page.getByRole("button", { name: "Show results" }).click();
+  await pause(2000);
   await checkpoint("congress-search");
 };

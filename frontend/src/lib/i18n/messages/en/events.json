@@ -338,5 +338,16 @@
   "changeNotificationTitle": "Schedule change",
   "ticketRequiredCheck": "Ticket required",
   "importedFooter": "Imported automatically. Organising this? Change it at the source, and updates appear here within about 15 minutes.",
-  "openAtSource": "Open this event at the source"
+  "openAtSource": "Open this event at the source",
+  "calendarPromptTitle": "Add to your calendar?",
+  "calendarPromptDownload": "Download calendar file (.ics)",
+  "calendarPromptGoogle": "Open in Google Calendar",
+  "calendarPromptNotNow": "Not now",
+  "calendarSetting": "Add joined events to my calendar",
+  "calendarSettingNoteWeb": "After you join or star an event, ask whether to add it to your calendar.",
+  "calendarSettingNoteApp": "Events you join or star are added to your calendar automatically: busy when you are going, free when you are interested. SocialHub can only add events, never read your calendar.",
+  "calendarAccessTitle": "Add events to your calendar?",
+  "calendarAccessBody": "SocialHub adds events you join or star to your calendar in the background. It only adds and updates its own entries and cannot read your calendar.",
+  "calendarAccessAllow": "Continue",
+  "calendarAccessSkip": "Not now"
 }
