@@ -83,7 +83,7 @@ final class WatchVoiceOutboxStore {
         let session = WCSession.default
         guard session.activationState == .activated, session.isCompanionAppInstalled else { return false }
         let url = URL.temporaryDirectory.appendingPathComponent("voice-handoff-\(id).m4a")
-        guard (try? upload.data.write(to: url, options: .atomic)) != nil else { return false }
+        guard (try? upload.data.write(to: url, options: [.atomic, .completeFileProtectionUnlessOpen])) != nil else { return false }
         session.transferFile(url, metadata: WatchVoiceHandoff.request(id: id))
         return true
     }

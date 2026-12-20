@@ -401,9 +401,9 @@
   },
   "apple/SocialHub/Sources/Features/Watch/WatchCompanion.swift": {
    "class": "temporary",
-   "reason": "People snapshot for the Watch transfer, protected temp file removed when the transfer finishes or is cancelled.",
+   "reason": "People snapshot for the Watch transfer, and a voice message from the watch copied for transcription: protected temp files removed when the transfer finishes or right after transcribing.",
    "kinds": {
-    "fileWrite": 1
+    "fileWrite": 2
    }
   },
   "apple/SocialHubKit/Sources/SocialHubKit/AppLockPolicy.swift": {
@@ -1015,6 +1015,21 @@
    "reason": "Legacy minimal client: stores only the core-sealed journal envelope.",
    "kinds": {
     "indexedDB": 1
+   }
+  },
+  "apple/SocialHubWatch/Sources/WatchVoiceOutbox.swift": {
+   "class": "sealed",
+   "reason": "Voice outbox entries (audio, chat id, transcript) are AES-GCM sealed with a this-device-only Keychain key before writing; the only plain file is the protected temp copy queued to the paired iPhone for transcription, removed when that transfer finishes.",
+   "kinds": {
+    "fileWrite": 2,
+    "keychain": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/SpeechBenchmarkRunner.swift": {
+   "class": "non-personal",
+   "reason": "Benchmark report of synthetic sentences (word error rate and speed per engine), written only with the -SHSpeechBenchmark launch argument; no user audio or text.",
+   "kinds": {
+    "fileWrite": 1
    }
   }
  }

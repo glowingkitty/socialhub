@@ -121,6 +121,7 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
         let copy = URL.temporaryDirectory.appendingPathComponent("watch-voice-\(id).m4a")
         try? FileManager.default.removeItem(at: copy)
         guard (try? FileManager.default.copyItem(at: file.fileURL, to: copy)) != nil else { return }
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: copy.path)
         Task { @MainActor in await WatchCompanion.shared.transcribeWatchVoice(id: id, audio: copy) }
     }
 
