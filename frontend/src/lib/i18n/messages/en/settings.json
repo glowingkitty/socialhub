@@ -341,5 +341,7 @@
   "checkinsNearby": "Suggest check-ins near saved spaces",
   "checkinsNearbyHint": "Your location is compared on this device and never sent.",
   "checkinsMuted": "Don't suggest here",
-  "checkinsNoSpaces": "Save a space to check in there."
+  "checkinsNoSpaces": "Save a space to check in there.",
+  "mapsApp": "Default maps app",
+  "mapsAppHint": "Navigate offers this app first. On iPhone the Lock Screen opens it directly."
 }

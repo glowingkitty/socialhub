@@ -381,6 +381,8 @@ export const PRIVATE_PREF_KEYS = [
   // Check-ins (lib/checkin-state.ts, lib/demo-checkins.ts): spaces dismissed today, own demo check-ins.
   "socialhub-checkin-dismissed",
   "socialhub-demo-checkins",
+  // Settings → Appearance → Default maps app (lib/maps-app.ts).
+  "socialhub-maps-app",
   // The public demo build (fixtures, but people type their own contacts, notes and places into it).
   "socialhub-ui-demo-v1",
   "socialhub.demoOwnProfile",

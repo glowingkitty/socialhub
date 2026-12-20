@@ -341,5 +341,7 @@
   "checkinsNearby": "Check-ins in der Nähe gespeicherter Spaces vorschlagen",
   "checkinsNearbyHint": "Dein Standort wird auf diesem Gerät verglichen und nie gesendet.",
   "checkinsMuted": "Hier nicht vorschlagen",
-  "checkinsNoSpaces": "Speichere einen Space, um dort einzuchecken."
+  "checkinsNoSpaces": "Speichere einen Space, um dort einzuchecken.",
+  "mapsApp": "Standard-Karten-App",
+  "mapsAppHint": "Navigieren bietet diese App zuerst an. Auf dem iPhone öffnet der Sperrbildschirm sie direkt."
 }

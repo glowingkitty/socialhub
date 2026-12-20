@@ -87,6 +87,8 @@ import { notificationSwitches, setNotificationSwitch } from "#lib/notification-s
 import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BirthdayReminderSetting } from "./OwnBirthday";
 import CalendarSetting from "./CalendarSetting";
+import MapsAppSetting from "./MapsAppSetting";
+import { prefersAppleMaps } from "#lib/chat-place";
 import CalendarPrompt from "./CalendarPrompt";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
@@ -904,6 +906,7 @@ export default function AppShell({
                   id: "appearance", label: t("settings.groupAppearance"), icon: "appearance",
                   content: <>
               <LanguageSetting />
+              {prefersAppleMaps() ? <MapsAppSetting /> : null}
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {t("settings.appearance")}
                 <select

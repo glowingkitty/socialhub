@@ -102,7 +102,7 @@ real data into the demo too).
 | Voice message drafts (audio, chat id and name) | `socialhub-voice-drafts-v2` (`lib/voice-session.ts`) | **sealed** (was clear `socialhub-voice-drafts` until 19 Dec 2026, migrated) | — | sending/deleting, sign-out, deletion |
 | Unsent post (text, audience, place, media, audio, transcript, poll); demo/guest drafts | `socialhub-post-draft-v2`, `socialhub-post-drafts-v2` (`lib/post-draft-store.ts`) | **sealed** (was clear, migrated) | — | posting, discarding, sign-out, deletion |
 | Text, links and files shared into the installed web app | `socialhub-share-v2` (written by `static/reminder-sw.js`) | **sealed** (was clear Cache Storage `socialhub-share`, deleted) | — | when the app opens it; after 24 h; deletion |
-| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced; check-in spaces dismissed today, own demo check-ins | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
+| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced; check-in spaces dismissed today, own demo check-ins; default maps app (Google or Apple Maps) | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
 | Demo state (profile, people, posts, events, spaces, chats, contacts with phone, email, notes, home address and coordinates), demo own profile, birthday, scheduled messages, moderation | same sealed record | **sealed** (was localStorage `socialhub-ui-demo-v1`, `socialhub.demo*`, migrated) | — | demo reset, sign-out, deletion |
 | Demo contact photos; own demo posts with media | `socialhub-ui-demo-photos-v2`, `socialhub-ui-demo-posts-v2` | **sealed** (was clear, migrated) | — | demo reset, deletion |
 | Reminder snapshot for the service worker (chat names, reminder → chat); shown-reminder ids | `socialhub-reminders` | snapshot sealed; ids in clear (opaque) | — | sign-out, deletion |
@@ -155,6 +155,13 @@ and Watch (F6).
   on and location access "Always", iOS Core Location watches up to 20 saved spaces (150 m) on the
   device. The position and the regions never leave the device; nothing is sent until the person taps
   "I'm here". "Not now" choices for the day, saved spaces and Live Activity marks are in the sealed private settings.
+- **Event reminder pictures** (iPhone and Watch; web: the browser notification's icon): a small
+  thumbnail of the event's picture (or its space's photo), made on the device from the already
+  downloaded or decrypted image and handed to the system notification store with the scheduled
+  reminder, which deletes it once the reminder is shown or removed. None while app lock is on.
+- **Event Live Activity** (iPhone): event title, space name and times on the Lock Screen from 2 hours
+  before a joined or Interested event; no title while app lock is on. The Navigate link is built on
+  the device for the default maps app; nothing is sent until it is tapped.
 
 ### CLI and TUI
 

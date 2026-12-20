@@ -30,6 +30,8 @@ test("reminders: the morning and an hour before, moved by a change and gone afte
   expect(planReminders([{ ...joined, going: false }], now, time)).toEqual([]);
   expect(planReminders([event("early", "2026-12-17T09:00:00")], now, time).map((r) => r.kind)).toEqual(["soon"]);
   expect(planReminders([{ ...joined, audience: "met" }], now, time)[0].place).toBe("");
+  expect(planReminders([{ ...joined, endsAt: "2026-12-16T22:00:00" }], now, time).map((r) => [r.time, r.endTime])[0]).toEqual(["18:00", "22:00"]);
+  expect(planReminders([joined], now, time)[0].endTime).toBe("21:00");
 });
 
 test("interested events follow the going ones and get one softer reminder", () => {

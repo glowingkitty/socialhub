@@ -39,7 +39,8 @@ export function savedFirst(spaces: SpaceItem[], from: GeoPoint | undefined,
   return [...spaces].sort((a, b) => Number(b.saved) - Number(a.saved) || (far.get(a.id)! - far.get(b.id)!) || 0);
 }
 
-export interface EventReminder { id: string; eventId: string; kind: "morning" | "soon"; at: number; title: string; time: string; place: string; interested: boolean }
+/** `time`/`endTime`: the start and end as shown ("14:00", "18:00"). */
+export interface EventReminder { id: string; eventId: string; kind: "morning" | "soon"; at: number; title: string; time: string; endTime: string; place: string; interested: boolean }
 
 /** The venue's name, and only for what is public anyway: a lock screen shows it. */
 export function reminderPlace(event: EventItem): string {
@@ -62,7 +63,7 @@ export function planReminders(events: EventItem[], now: number, timeOf: (at: num
     if (!Number.isFinite(start)) return [];
     const morning = new Date(start);
     morning.setHours(MORNING_HOUR, 0, 0, 0);
-    const base = { eventId: event.id, title: event.title, time: timeOf(start), place: reminderPlace(event), interested: !event.going };
+    const base = { eventId: event.id, title: event.title, time: timeOf(start), endTime: timeOf(endOf(event, startsAt)), place: reminderPlace(event), interested: !event.going };
     const early = start - morning.getTime() < 1.5 * SOON_MS;
     const both = [
       ...(early ? [] : [{ ...base, id: `event-${event.id}-morning`, kind: "morning" as const, at: morning.getTime() }]),
