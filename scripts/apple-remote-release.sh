@@ -105,8 +105,12 @@ if (( batch_release )); then
 fi
 
 # --- 3. checkout, build, and upload under one Mac Xcode lock ---------------------------------
-build="${SOCIALHUB_APPLE_RESUME_BUILD:-$(date -u +%Y%m%d%H%M)}"
-[[ "$build" =~ ^[0-9]{1,18}$ ]] || die "build number must be digits"
+# Build number: 1, 2, 3 ... per marketing version (apple/project.yml), counted on the dev host
+# (scripts/testflight-notes.mjs next-build). A resume reuses the number of the saved archives.
+version="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' apple/project.yml)"
+[[ -n "$version" ]] || die "no MARKETING_VERSION in apple/project.yml"
+build="${SOCIALHUB_APPLE_RESUME_BUILD:-$(node scripts/testflight-notes.mjs next-build "$version")}"
+[[ "$build" =~ ^[0-9]{1,9}$ ]] || die "build number must be a whole number"
 [[ -z "${SOCIALHUB_APPLE_RESUME_BUILD:-}" ]] || mac_args+=(--resume-archives)
 mkdir -p "$root/.local/apple-release"
 log="$root/.local/apple-release/$build.log"
@@ -171,8 +175,8 @@ asc() { # extra args for asc-build-status; prints its JSON lines, returns its ex
   {
     remote_env
     printf 'bin=apple/build/asc-build-status\n'
-    printf '[[ -x "$bin" ]] || { mkdir -p apple/build; lockf -k -t 1800 "$SOCIALHUB_MAC_XCODE_LOCK" xcrun swiftc -O -o "$bin" apple/scripts/asc-build-status.swift >&2; }\n'
-    printf 'exec "$bin" --bundle-id dev.socialhub.app --build %q --platforms %q' "$build" "$platforms"
+    printf '[[ -x "$bin" && "$bin" -nt apple/scripts/asc-build-status.swift ]] || { mkdir -p apple/build; lockf -k -t 1800 "$SOCIALHUB_MAC_XCODE_LOCK" xcrun swiftc -O -o "$bin" apple/scripts/asc-build-status.swift >&2; }\n'
+    printf 'exec "$bin" --bundle-id dev.socialhub.app --build %q --app-version %q --platforms %q' "$build" "$version" "$platforms"
     (( $# )) && printf ' %q' "$@"
     printf ' </dev/null\n'
   } | on_mac
@@ -196,7 +200,14 @@ while :; do
   (( $(date +%s) < deadline )) || { say "timed out after $wait_minutes min; check App Store Connect > TestFlight later"; exit 3; }
   sleep 60
 done
-asc --whats-new apple/TESTFLIGHT_NOTES.md 2> >(sed 's/^/[asc] /' >&2) >/dev/null || say "What to Test not set: paste apple/TESTFLIGHT_NOTES.md in App Store Connect"
+# What to Test: "New in this build" (changes since the previous upload) and "Worth testing", built
+# from apple/TESTFLIGHT_PENDING.md; the entries are consumed only once App Store Connect has them.
+node scripts/testflight-notes.mjs render >/dev/null || say "could not build the What to Test text"
+if asc --whats-new apple/TESTFLIGHT_NOTES.md 2> >(sed 's/^/[asc] /' >&2) >/dev/null; then
+  node scripts/testflight-notes.mjs consume | sed 's/^/[notes] /'
+else
+  say "What to Test not set: paste apple/TESTFLIGHT_NOTES.md in App Store Connect"
+fi
 grep -q MISSING_EXPORT_COMPLIANCE <<<"$result" \
   && say "App Store Connect asks for export compliance: answer it (apple/README.md \"Export compliance\") before testers can install"
 say "done: SocialHub $version ($build), commit ${sha:0:12}, processed: $platforms"
