@@ -64,6 +64,7 @@ EARLY_UI_TESTS = {
         "LongChatUITests/testReadAloudContinuesAcrossAnEntirePageOfSkippedMessages",
         "LongChatUITests/testSendingInALongChatKeepsTheNewestMessagesVisible",
         "LongChatUITests/testTheKeyboardOpeningTypingAndClosingKeepsTheNewestMessagesVisible",
+        "LongChatUITests/testLongPressingAMessageWithTheKeyboardOpenShowsReplyAndKeepsTheDraft",
         "LongChatUITests/testOpeningAChatWhoseLastMessageIsYourVoiceMessageShowsIt",
         "LongChatUITests/testOpeningAGroupWhoseLastMessageIsYourVoiceMessageShowsIt",
         "LongChatUITests/testATranscriptArrivingAfterOpeningKeepsTheVoiceMessageInView",

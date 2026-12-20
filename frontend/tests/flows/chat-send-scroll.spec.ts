@@ -74,3 +74,19 @@ test('a shrinking viewport (on-screen keyboard) and a growing composer keep the 
   await expect.poll(gap).toBeLessThanOrEqual(2);
   await expect(log.getByText('Filler message 60 with a few words in it')).toBeInViewport();
 });
+
+// Marco, 20 Dec 2026: no focus ring around the message field when it is active.
+test('the focused message field has no outline or ring', async ({ page }) => {
+  const { field } = await longChat(page);
+  await field.focus();
+  const rings = await page.evaluate(() => {
+    const ta = document.querySelector('textarea[aria-label="Message"], textarea[data-component="MessageComposer"]') as HTMLElement;
+    const out: string[] = [];
+    for (let el: HTMLElement | null = ta; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) out.push(`${el.className} outline ${cs.outline}`);
+    }
+    return out;
+  });
+  expect(rings).toEqual([]);
+});

@@ -53,6 +53,16 @@ struct ChatScreen: View {
     }
 
     private func showControls(_ panel: MessageControlPanel?) {
+        // A long-press with the keyboard up: close the keyboard first (the draft stays in the composer),
+        // then lift the message, so the preview and the menu get the whole screen, not the strip above the keyboard.
+        if case .actions? = panel, chrome.keyboardOpen {
+            dismissKeyboardForCall()
+            Task { @MainActor in
+                for _ in 0..<14 where chrome.keyboardOpen { try? await Task.sleep(for: .milliseconds(50)) }
+                activeControls = PresentedControls(panel: panel!)
+            }
+            return
+        }
         activeControls = panel.map { PresentedControls(panel: $0) }
     }
     @State private var reply: Message?

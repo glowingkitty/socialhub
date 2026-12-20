@@ -4,9 +4,10 @@
   box-shadow: var(--shadow);
 }
 [data-theme="dark"] .composer-field-surface { background: var(--surface-strong); }
-.composer-field-surface:is(:focus, :has(textarea:focus)) {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+/* No focus ring around the field (owner, 20 Dec 2026): the caret shows focus. */
+.composer-field-surface:is(:focus, :focus-visible, :has(textarea:focus), :has(textarea:focus-visible)),
+.composer-field-surface textarea:is(:focus, :focus-visible) {
+  outline: none;
 }
 .composer-action-row {
   display: flex;

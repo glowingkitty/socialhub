@@ -120,6 +120,28 @@ final class LongChatUITests: SocialHubUITestCase {
         assertNewestRowsShown(app, sent: inLog(app, newest))
     }
 
+    /// Marco, 20 Dec 2026: a long-press with the keyboard open squashed the menu into a strip and
+    /// left a blurred empty screen. The menu opens in full, Reply works and the typed text stays.
+    func testLongPressingAMessageWithTheKeyboardOpenShowsReplyAndKeepsTheDraft() {
+        let app = openLongChat()
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        waitFor(field)
+        field.tap()
+        field.typeText("Was meinst du?") // i18n-ignore: UI test fixture
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard is open")
+        let message = inLog(app, "Workshop note 10000: meet at the front entrance.")
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        message.press(forDuration: 1.0)
+        let reply = app.buttons["message-action-reply"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 10), "Reply is shown")
+        XCTAssertTrue(reply.isHittable, "Reply can be tapped: \(reply.frame)")
+        XCTAssertGreaterThan(reply.frame.height, 20, "the menu is not squashed: \(reply.frame)")
+        reply.tap()
+        XCTAssertTrue(app.buttons["chat-reply-preview"].waitForExistence(timeout: 5), "the quote is attached")
+        XCTAssertEqual(app.descendants(matching: .any)["message-field"].firstMatch.value as? String, "Was meinst du?",
+                       "the draft is still there") // i18n-ignore: UI test fixture
+    }
+
     func testSendingInALongChatKeepsTheNewestMessagesVisible() {
         let app = openLongChat()
         typeAndSend(app, "Sent from a long chat")

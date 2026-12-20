@@ -568,6 +568,7 @@ struct MessageComposer: View {
                 .foregroundStyle(theme.ink)
                 .lineLimit(1...5)
                 .focused($focused)
+                .focusEffectDisabled()
                 .padding(.vertical, 8.8)
                 .padding(.horizontal, 9.6)
                 .frame(minHeight: 37.6)

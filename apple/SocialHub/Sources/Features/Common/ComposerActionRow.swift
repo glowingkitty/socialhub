@@ -55,7 +55,8 @@ struct ComposerFieldSurface: ViewModifier {
             }
             .overlay(shape.strokeBorder(border, lineWidth: 1))
             .overlay(shape.strokeBorder(flagged ? theme.accentSoft : .clear, lineWidth: 2).padding(-2))
-            .overlay(shape.strokeBorder(focused ? theme.focusRing : .clear, lineWidth: 2).padding(-4))
+            // No focus ring around the pill (owner, 20 Dec 2026): the caret and keyboard show focus.
+            .focusEffectDisabled()
     }
 }
 
