@@ -180,12 +180,13 @@ test('generated video has a duration and poster and plays from the profile grid'
 
 test('unsupported and oversized files, drag and drop, paste, removal and quota recovery', async ({ page }) => {
   await page.addInitScript(() => {
-    const add = IDBObjectStore.prototype.add;
-    IDBObjectStore.prototype.add = function (value, key) {
-      if (this.name === 'posts' && sessionStorage.getItem('simulatePostQuota')) {
+    // Own demo posts are sealed in `socialhub-ui-demo-posts-v2` (lib/secure-store.ts).
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (this.name === 'items' && this.transaction.db.name.startsWith('socialhub-ui-demo-posts-v2') && sessionStorage.getItem('simulatePostQuota')) {
         throw new DOMException('Synthetic storage cap', 'QuotaExceededError');
       }
-      return add.call(this, value, key);
+      return put.call(this, value, key);
     };
   });
   await page.goto('/#posts');

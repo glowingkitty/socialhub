@@ -21,7 +21,6 @@ export const variants = {
   guidelines: { kind: "public", state: { step: "rejected", preview: widePicture, point: center, reason: "guidelines" }, ...callbacks },
   unavailable: { state: { step: "rejected", preview: widePicture, point: center, reason: "unavailable" } },
   done: { state: { step: "done", preview: landscapePicture, card: landscapePicture, crop: moved } },
-  publicDoneAi: { kind: "public", state: { step: "done", preview: landscapePicture, card: landscapePicture, crop, ai: true }, ...callbacks },
   compactEmpty: { compact: true, state: { step: "empty" } },
-  compactDone: { compact: true, kind: "public", state: { step: "done", preview: landscapePicture, card: landscapePicture, crop, ai: true }, ...callbacks },
+  compactDone: { compact: true, kind: "public", state: { step: "done", preview: landscapePicture, card: landscapePicture, crop }, ...callbacks },
 };

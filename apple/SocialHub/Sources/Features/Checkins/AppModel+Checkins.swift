@@ -88,7 +88,7 @@ extension AppModel {
 
     /// On sign-in, launch and when People shows: settings and own running check-ins.
     func loadCheckins() async {
-        let day = UserDefaults.standard.dictionary(forKey: Self.dismissedKey)
+        let day = PrivatePrefs.shared.dictionary(forKey: Self.dismissedKey)
         if let day, let stored = day["day"] as? String, stored == Checkins.dismissDay(Date()) {
             checkins.dismissedDay = stored
             checkins.dismissed = day["ids"] as? [String] ?? []
@@ -99,7 +99,7 @@ extension AppModel {
                 checkins.event = own.event
                 checkins.space = own.space
             }
-        } else if let data = UserDefaults.standard.data(forKey: Self.demoSettingsKey),
+        } else if let data = PrivatePrefs.shared.data(forKey: Self.demoSettingsKey),
                   let settings = try? JSONDecoder().decode(Checkins.Settings.self, from: data) {
             checkins.settings = settings
         }
@@ -140,7 +140,7 @@ extension AppModel {
         let today = Checkins.dismissDay(Date())
         if checkins.dismissedDay != today { checkins.dismissedDay = today; checkins.dismissed = [] }
         if !checkins.dismissed.contains(id) { checkins.dismissed.append(id) }
-        UserDefaults.standard.set(["day": today, "ids": checkins.dismissed], forKey: Self.dismissedKey)
+        PrivatePrefs.shared.set(["day": today, "ids": checkins.dismissed], forKey: Self.dismissedKey)
         #if os(iOS)
         CheckinActivity.shared.dismiss(id)
         #endif
@@ -226,7 +226,7 @@ extension AppModel {
     }
 
     private func saveDemoCheckinSettings() {
-        if let data = try? JSONEncoder().encode(checkins.settings) { UserDefaults.standard.set(data, forKey: Self.demoSettingsKey) }
+        if let data = try? JSONEncoder().encode(checkins.settings) { PrivatePrefs.shared.set(data, forKey: Self.demoSettingsKey) }
     }
 
     /// Switching to another account: only the active one can be checked in. Ends both check-ins

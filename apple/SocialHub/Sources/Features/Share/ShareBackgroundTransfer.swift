@@ -18,7 +18,11 @@ final class ShareBackgroundTransfer: NSObject, URLSessionTaskDelegate, @unchecke
         self.completion = completion
     }
 
-    static func prepare(_ file: IncomingShareFile, for chat: String, identity: JSONValue, in folder: URL) async throws -> JSONValue {
+    /// Stages one shared file for `chat`: the core reads a decrypted copy (complete file protection,
+    /// removed right after) and writes its encrypted chunks (`<object>-<n>.sealed`) into the share's
+    /// folder; they go with the folder when the app finished the share (ShareInbox.remove/purge).
+    static func prepare(_ file: IncomingShareFile, for chat: String, identity: JSONValue, in folder: URL,
+                        inbox: ShareInbox) async throws -> JSONValue {
         #if canImport(SocialHubCore)
         #if os(iOS)
         let available = os_proc_available_memory()
@@ -32,9 +36,12 @@ final class ShareBackgroundTransfer: NSObject, URLSessionTaskDelegate, @unchecke
         }
         #endif
         guard !file.path.contains("/"), file.path != ".", file.path != ".." else { throw CocoaError(.fileReadInvalidFileName) }
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("share-stage-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: source) }
+        try inbox.openFile(file.path, in: folder, to: source)
         let args: JSONValue = [
             "identity": identity, "chat": .string(chat),
-            "source": .string(folder.appendingPathComponent(file.path).path), "directory": .string(folder.path),
+            "source": .string(source.path), "directory": .string(folder.path),
             "filename": .string(ChatFilesLogic.cleanName(file.name)), "mime": .string(file.mimeType),
         ]
         return try await withCheckedThrowingContinuation { continuation in

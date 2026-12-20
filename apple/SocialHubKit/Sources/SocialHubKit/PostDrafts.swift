@@ -359,7 +359,7 @@ public final class LocalPostDrafts: PostDraftsStore {
     public var synced: Bool { false }
 
     nonisolated static func entries(_ store: PostDraftStore) -> [Entry] {
-        guard let data = try? Data(contentsOf: store.draftsFile) else { return [] }
+        guard let data = store.readFile(store.draftsFile) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let files = store.files
@@ -373,11 +373,10 @@ public final class LocalPostDrafts: PostDraftsStore {
     func entries() -> [Entry] { Self.entries(store) }
 
     private func write(_ entries: [Entry]) throws {
-        try PostDraftStore.makeDirectory(store.directory)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(entries).write(to: store.draftsFile, options: PostDraftStore.writeOptions)
+        try store.writeFile(encoder.encode(entries), to: store.draftsFile)
     }
 
     public func list() async throws -> [PostDraftSummary] {

@@ -273,6 +273,7 @@ test('long press edits the ways to reach; the leftmost one is what Message opens
   const signal = ways.locator('[data-field="signal"] .messenger-tile');
   expect(await signal.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   // Long press: jiggle/edit mode with remove badges and Done.
+  await signal.scrollIntoViewIfNeeded();
   const box = (await signal.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

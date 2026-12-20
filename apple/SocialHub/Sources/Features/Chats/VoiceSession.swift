@@ -4,15 +4,27 @@
 // recording indicator), and the recording pill (VoiceRecordingPill) shows it on every screen. One
 // recording at a time; starting a call or another recording asks to finish this one first.
 //
-// The recording is written to Application Support/VoiceDrafts as it goes (CAF), with a small JSON
-// note of its chat; the stopped recording stays there until it is sent or deleted. Closing the app
-// mid-recording leaves it as a draft that comes back in that chat. Drafts never leave the device;
-// sending encrypts them like any voice message. Signing out or deleting the account removes them.
+// The recorder writes CAF files into a working folder in the temporary folder (Data Protection,
+// excluded from backups) as it goes. When the recording pauses, stops or the app goes to the
+// background without recording, its files and a small JSON note of its chat are sealed into
+// `SealedFolder(purpose: "voice-drafts")` (Application Support/SocialHub/voice-drafts/, Keychain
+// `dev.socialhub.voice-drafts`; blob names are hashes, never the chat id) and the working files go;
+// Resume and a restored draft decrypt them into the working folder again. A recording cut off by a
+// closed app is sealed at the next launch and comes back as a draft in that chat. Drafts never
+// leave the device; sending encrypts them like any voice message. Signing out or deleting the
+// account removes them. An older build's plaintext Application Support/VoiceDrafts/ is sealed once
+// and shredded (docs/legal/data-inventory.md section 1).
 //
 // Web counterpart: frontend/src/lib/voice-session.ts
 import AVFoundation
+import CryptoKit
 import Foundation
 import SocialHubKit
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 @MainActor
 @Observable
@@ -57,12 +69,36 @@ final class VoiceSession {
     /// A recording became sendable (Stop, or a draft restored): the sender's device transcribes it
     /// at once (TranscriptStore.beginSender; docs/specs/voice-transcription.md "C").
     @ObservationIgnored var onRecorded: (String, ChatFileUpload) -> Void = { _, _ in }
+    /// Where the recorder writes (temporary, protected, no backup).
     let folder: URL
+    /// Where drafts are kept sealed; nil keeps nothing beyond the working files (the post recorder).
+    let drafts: SealedFolder?
     private let synthetic: Bool
+    @ObservationIgnored private var background: NSObjectProtocol?
 
-    init(folder: URL, synthetic: Bool = ProcessInfo.processInfo.arguments.contains("-SHTestVoice")) {
+    /// A recorder without kept drafts (the post audio recorder): working files only.
+    convenience init(folder: URL, synthetic: Bool = ProcessInfo.processInfo.arguments.contains("-SHTestVoice")) {
+        self.init(folder: folder, drafts: nil, synthetic: synthetic)
+    }
+
+    init(folder: URL, drafts: SealedFolder?, legacy: URL? = nil,
+         synthetic: Bool = ProcessInfo.processInfo.arguments.contains("-SHTestVoice")) {
         self.folder = folder
+        self.drafts = drafts
         self.synthetic = synthetic
+        if let drafts {
+            if let legacy { Self.migrateLegacy(legacy, into: drafts) }
+            // A recording cut off by a closed app: sealed now, restored when its chat opens.
+            Self.sealLeftovers(folder, into: drafts)
+        }
+        #if canImport(UIKit)
+        let backgroundName = UIApplication.didEnterBackgroundNotification
+        #elseif canImport(AppKit)
+        let backgroundName = NSApplication.didHideNotification
+        #endif
+        background = NotificationCenter.default.addObserver(forName: backgroundName, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sealIdleDrafts() }
+        }
         #if os(iOS)
         interruption = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             let began = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
@@ -77,16 +113,154 @@ final class VoiceSession {
 
     // MARK: Drafts on this device
 
-    private func audioURL(_ chatId: String) -> URL { folder.appendingPathComponent("\(VoiceSessionLogic.draftName(chatId: chatId)).caf") }
-    private func metaURL(_ chatId: String) -> URL { folder.appendingPathComponent("\(VoiceSessionLogic.draftName(chatId: chatId)).json") }
-    private func writeMeta(_ meta: VoiceSessionLogic.DraftMeta) {
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? JSONEncoder().encode(meta).write(to: metaURL(meta.chatId), options: .atomic)
+    private func audioURL(_ chatId: String) -> URL { Self.audioURL(folder, chatId) }
+    nonisolated private static func audioURL(_ folder: URL, _ chatId: String) -> URL {
+        folder.appendingPathComponent("\(VoiceSessionLogic.draftName(chatId: chatId)).caf")
     }
+
+    /// The draft's sealed blob names: `<hash>-meta`, `<hash>-0` (the first CAF), `<hash>-<n>` (segment n).
+    nonisolated private static func blob(_ chatId: String, _ part: String) -> String {
+        let hash = SHA256.hash(data: Data(VoiceSessionLogic.draftName(chatId: chatId).utf8)).prefix(16)
+        return hash.map { String(format: "%02x", $0) }.joined() + "-" + part
+    }
+
+    private func writeMeta(_ meta: VoiceSessionLogic.DraftMeta) {
+        guard let drafts, let data = try? JSONEncoder().encode(meta) else { return }
+        try? drafts.write(data, name: Self.blob(meta.chatId, "meta"))
+    }
+
+    private func readMeta(_ chatId: String) -> VoiceSessionLogic.DraftMeta? {
+        drafts?.read(Self.blob(chatId, "meta")).flatMap { try? JSONDecoder().decode(VoiceSessionLogic.DraftMeta.self, from: $0) }
+    }
+
     private func dropDraft(_ chatId: String) {
-        try? FileManager.default.removeItem(at: audioURL(chatId))
-        try? FileManager.default.removeItem(at: VoiceRecorder.segmentsFolder(audioURL(chatId)))
-        try? FileManager.default.removeItem(at: metaURL(chatId))
+        Self.removeWorking(folder, chatId)
+        guard let drafts else { return }
+        let prefix = Self.blob(chatId, "")
+        for name in drafts.names() where name.hasPrefix(prefix) { drafts.remove(name) }
+    }
+
+    /// The working folder: Data Protection until first unlock (a call can pause the recording on
+    /// a locked phone and the draft must still be read), excluded from backups.
+    nonisolated static func prepareWorkingFolder(_ folder: URL) throws {
+        try SecureStore.prepare(folder)
+        #if os(iOS)
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                                               ofItemAtPath: folder.path)
+        #endif
+    }
+
+    nonisolated private static func removeWorking(_ folder: URL, _ chatId: String) {
+        let audio = audioURL(folder, chatId)
+        try? FileManager.default.removeItem(at: audio)
+        try? FileManager.default.removeItem(at: VoiceRecorder.segmentsFolder(audio))
+    }
+
+    /// The working CAF files of a draft, in order (`0` is the first file, then the segments).
+    nonisolated private static func workingFiles(_ audio: URL) -> [(Int, URL)] {
+        guard FileManager.default.fileExists(atPath: audio.path) else { return [] }
+        let segments = ((try? FileManager.default.contentsOfDirectory(at: VoiceRecorder.segmentsFolder(audio), includingPropertiesForKeys: nil)) ?? [])
+            .compactMap { url in Int(url.deletingPathExtension().lastPathComponent).map { ($0, url) } }
+        return [(0, audio)] + segments.sorted { $0.0 < $1.0 }
+    }
+
+    /// Seals a draft's working files and removes them; false (files kept) when sealing failed.
+    @discardableResult
+    nonisolated private static func sealWorking(_ folder: URL, _ chatId: String, into drafts: SealedFolder) -> Bool {
+        let files = workingFiles(audioURL(folder, chatId))
+        guard !files.isEmpty else { return true }
+        var written: Set<String> = []
+        for (index, url) in files {
+            guard let data = try? Data(contentsOf: url), (try? drafts.write(data, name: blob(chatId, String(index)))) != nil else { return false }
+            written.insert(blob(chatId, String(index)))
+        }
+        let prefix = blob(chatId, "")
+        for name in drafts.names() where name.hasPrefix(prefix) && name != blob(chatId, "meta") && !written.contains(name) {
+            drafts.remove(name)
+        }
+        removeWorking(folder, chatId)
+        return true
+    }
+
+    /// Decrypts a sealed draft into the working folder (Resume, restoring a draft); false if none.
+    @discardableResult
+    nonisolated private static func unsealWorking(_ folder: URL, _ chatId: String, from drafts: SealedFolder) -> Bool {
+        let audio = audioURL(folder, chatId)
+        if FileManager.default.fileExists(atPath: audio.path) { return true }
+        let prefix = blob(chatId, "")
+        let parts = drafts.names().filter { $0.hasPrefix(prefix) }.compactMap { Int($0.dropFirst(prefix.count)) }.sorted()
+        guard parts.first == 0 else { return false }
+        do {
+            try prepareWorkingFolder(folder)
+            for index in parts {
+                guard let data = drafts.read(blob(chatId, String(index))) else { throw CoreError("secure_store_missing") }
+                let target = index == 0 ? audio : VoiceRecorder.segmentsFolder(audio).appendingPathComponent("\(index).caf")
+                if index != 0 { try prepareWorkingFolder(target.deletingLastPathComponent()) }
+                try data.write(to: target, options: SecureStore.writeOptions)
+            }
+            return true
+        } catch {
+            removeWorking(folder, chatId)
+            return false
+        }
+    }
+
+    /// Seals the working files of a paused or stopped draft (not one being recorded).
+    private func sealIdle(_ chatId: String) {
+        guard let drafts, live?.chatId != chatId || live?.phase == .paused else { return }
+        Self.sealWorking(folder, chatId, into: drafts)
+    }
+
+    /// The app went to the background: every draft that isn't being recorded is sealed.
+    private func sealIdleDrafts() {
+        guard let drafts, !synthetic else { return }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.hasSuffix(".caf") {
+            guard let meta = readMeta(Self.chatId(fromDraftFile: name)) else { continue }
+            if live?.chatId == meta.chatId, live?.phase != .paused { continue }
+            Self.sealWorking(folder, meta.chatId, into: drafts)
+        }
+    }
+
+    /// The chat id a working CAF's name was made from (`VoiceSessionLogic.draftName`, URL-safe base64).
+    nonisolated private static func chatId(fromDraftFile name: String) -> String {
+        var base = String(name.dropLast(".caf".count)).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while base.count % 4 != 0 { base += "=" }
+        return Data(base64Encoded: base).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+
+    /// Launch: working files a closed app left are sealed as drafts (their note was sealed while
+    /// recording); files without a note are removed.
+    nonisolated private static func sealLeftovers(_ folder: URL, into drafts: SealedFolder) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names {
+            guard name.hasSuffix(".caf") else {
+                if !name.hasSuffix(".segments") { try? FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
+                continue
+            }
+            let chatId = chatId(fromDraftFile: name)
+            if chatId.isEmpty || !drafts.exists(blob(chatId, "meta")) || !sealWorking(folder, chatId, into: drafts) {
+                SecureStore.shred(folder.appendingPathComponent(name))
+                SecureStore.shred(VoiceRecorder.segmentsFolder(folder.appendingPathComponent(name)))
+            }
+        }
+    }
+
+    /// An older build's plaintext drafts (Application Support/VoiceDrafts): sealed, then shredded.
+    nonisolated private static func migrateLegacy(_ legacy: URL, into drafts: SealedFolder) {
+        guard FileManager.default.fileExists(atPath: legacy.path) else { return }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: legacy.path)) ?? []
+        for name in names where name.hasSuffix(".json") {
+            guard let data = try? Data(contentsOf: legacy.appendingPathComponent(name)),
+                  let meta = try? JSONDecoder().decode(VoiceSessionLogic.DraftMeta.self, from: data) else { continue }
+            let files = workingFiles(audioURL(legacy, meta.chatId))
+            guard !files.isEmpty else { continue }
+            try? drafts.write(data, name: blob(meta.chatId, "meta"))
+            for (index, url) in files {
+                if let audio = try? Data(contentsOf: url) { try? drafts.write(audio, name: blob(meta.chatId, String(index))) }
+            }
+        }
+        SecureStore.shred(legacy)
     }
 
     // MARK: Recording
@@ -179,6 +353,7 @@ final class VoiceSession {
                 guard !Task.isCancelled, self.source === source, live?.phase == .paused else { return }
                 if let duration = upload.duration { live?.elapsed = duration }
                 pausedPlayback = upload
+                if let chatId = live?.chatId { sealIdle(chatId) }
             } catch {
                 if !Task.isCancelled, self.source === source, live?.phase == .paused {
                     notify(L10n.Voice.prepareFailed)
@@ -193,8 +368,10 @@ final class VoiceSession {
         interruptedDuringSetup = false
         current.phase = .starting
         live = current
+        let chatId = current.chatId
         transition = Task { @MainActor in
             do {
+                if let drafts { Self.unsealWorking(folder, chatId, from: drafts) }
                 try await source.resume()
                 guard self.source === source, var again = live else { return }
                 pausedPlayback = nil
@@ -252,11 +429,13 @@ final class VoiceSession {
             previews[current.chatId] = preview
             onRecorded(current.chatId, preview.upload)
             writeMeta(.init(chatId: current.chatId, title: current.title, complete: true, elapsed: upload.duration ?? current.elapsed))
+            sealIdle(current.chatId)
             return preview
         } catch {
             guard self.source === source else { return nil }
-            // The CAF files stay as the draft.
+            // The CAF files stay as the draft (sealed).
             endLive()
+            sealIdle(current.chatId)
             notify(L10n.Voice.prepareFailed)
             return nil
         }
@@ -283,7 +462,7 @@ final class VoiceSession {
         let pending = current.phase == .starting ? transition : nil
         source?.cancel()
         endLive()
-        try? FileManager.default.removeItem(at: metaURL(current.chatId))
+        if let drafts { drafts.remove(Self.blob(current.chatId, "meta")) }
         // Close before deleting the CAF or letting another recording reuse its path.
         pendingCleanup = Task { @MainActor in
             await pending?.value
@@ -301,15 +480,20 @@ final class VoiceSession {
     /// A draft left by a closed app becomes this chat's preview again.
     func restoreDraft(_ chatId: String) {
         guard live?.chatId != chatId, previews[chatId] == nil, !restoring.contains(chatId), !synthetic,
-              let data = try? Data(contentsOf: metaURL(chatId)),
-              let meta = try? JSONDecoder().decode(VoiceSessionLogic.DraftMeta.self, from: data) else { return }
+              let drafts, let meta = readMeta(chatId) else { return }
         let audio = audioURL(chatId)
-        guard FileManager.default.fileExists(atPath: audio.path) else { dropDraft(chatId); return }
+        guard drafts.exists(Self.blob(chatId, "0")) || FileManager.default.fileExists(atPath: audio.path) else { dropDraft(chatId); return }
         restoring.insert(chatId)
+        let folder = folder
         Task { @MainActor in
             defer { restoring.remove(chatId) }
             do {
-                let upload = try await Task.detached { try VoiceRecorder.prepare(audio, fallback: meta.elapsed) }.value
+                let upload = try await Task.detached {
+                    guard Self.unsealWorking(folder, chatId, from: drafts) else { throw CoreError("secure_store_missing") }
+                    // The decrypted working copy is sealed again (and removed) once the preview is ready.
+                    defer { Self.sealWorking(folder, chatId, into: drafts) }
+                    return try VoiceRecorder.prepare(audio, fallback: meta.elapsed)
+                }.value
                 let preview = await Self.withShortenedPauses(upload, recovered: !meta.complete)
                 guard live?.chatId != chatId, previews[chatId] == nil else { return }
                 previews[chatId] = preview
@@ -329,6 +513,7 @@ final class VoiceSession {
         pendingCleanup = Task { @MainActor in
             await cleanup?.value
             try? FileManager.default.removeItem(at: folder)
+            drafts?.clear()
         }
     }
 

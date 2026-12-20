@@ -34,7 +34,9 @@ final class LocalProfileTests: XCTestCase {
         let decoded = try JSONDecoder().decode(LocalConsent.self, from: Data(raw.utf8))
         XCTAssertEqual(decoded.terms, "2026-12-07-draft")
         XCTAssertEqual(decoded.privacy, "2026-12-07-draft")
-        XCTAssertTrue(try XCTUnwrap(defaults.string(forKey: "socialhub-local-profile")).contains("\"name\":\"Mika\""))
+        // The private name is in the sealed private settings, never in UserDefaults.
+        XCTAssertTrue(try XCTUnwrap(PrivatePrefs.for(defaults).string(forKey: "socialhub-local-profile")).contains("\"name\":\"Mika\""))
+        XCTAssertNil(defaults.object(forKey: "socialhub-local-profile"))
     }
 
     /// Minimum age 16 (7 Dec 2026): the checkbox says so, with the web's exact words; nothing
@@ -55,6 +57,7 @@ final class LocalProfileTests: XCTestCase {
         let (store, defaults) = makeStore()
         defaults.set(#"{"username":"ari_a"}"#, forKey: LocalProfileStore.profileKey)
         XCTAssertEqual(store.name, "ari_a")
+        XCTAssertNil(defaults.object(forKey: LocalProfileStore.profileKey), "moved to the sealed private settings")
         XCTAssertEqual(store.username, "ari_a")
         store.setName("Ari")
         XCTAssertEqual(store.name, "Ari")

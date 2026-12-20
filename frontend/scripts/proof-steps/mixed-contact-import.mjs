@@ -57,7 +57,7 @@ export default async function mixedImport(page, { caption }) {
     name, mimeType: "application/json", buffer: Buffer.from(text),
   });
   const selectAll = () => page.getByRole("checkbox", { name: "Select all", exact: true }).check();
-  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")).contacts);
+  const stored = () => page.evaluate(() => JSON.parse(globalThis.__shStored("socialhub-ui-demo-v1")).contacts);
 
   await page.goto(`${origin}/?import=signal#add_contact`);
   await pick("main.jsonl", signalFile);

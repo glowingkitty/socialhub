@@ -51,7 +51,7 @@ type Props = DraftProps & {
 /** One titled group of the Edit contact form (shared SectionHeader, icon required). */
 function Section({ id, glyph, title, children }: { id: string; glyph: ProfileGlyph; title: string; children: ReactNode }) {
   return (
-    <section className="form-section" aria-labelledby={id} data-component="ContactForm">
+    <section className="form-section" data-component="ContactForm">
       <SectionHeader id={id} glyph={glyph}>{title}</SectionHeader>
       {children}
     </section>

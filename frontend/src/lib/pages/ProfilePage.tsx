@@ -1,7 +1,7 @@
 import { startCall } from "#lib/calls/state";
 import ProfileSections from "#lib/components/ProfileSections";
 import AddGlyph from "#lib/components/AddGlyph";
-import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
+import AvatarViewer from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
 import { language, t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
 import ProfilePictureCarousel from "#lib/components/ProfilePictureCarousel";
@@ -97,6 +97,7 @@ import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
 import PhotoConfirmation from "#lib/components/PhotoConfirmation";
+import { questionContext } from "#lib/photo-question-context";
 import type { PhotoConfirmation as Confirmation } from "#lib/backend/types";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
@@ -201,7 +202,7 @@ export default function ProfilePage({
       : person;
   // Real account, own public view: the public photo (what everyone sees), not the private one.
   if (own && publicProfile && person.publicAvatar !== undefined)
-    displayPerson = { ...displayPerson, avatar: person.publicAvatar, avatarAi: person.publicAvatarAi };
+    displayPerson = { ...displayPerson, avatar: person.publicAvatar };
   // …and the public background.
   if (own && publicProfile && person.publicBackground !== undefined)
     displayPerson = { ...displayPerson, background: person.publicBackground };
@@ -776,8 +777,9 @@ export default function ProfilePage({
             confirmation={shownConfirmation}
             own={own}
             onUpdate={own && ownMediaEditable ? () => { state.mediaSheet = "picture"; } : undefined}
-            onAnswer={profileImages?.confirmPhoto ? async (check, yes) => {
-              await profileImages.confirmPhoto?.(personId, check, yes);
+            context={questionContext(personId).context}
+            onAnswer={profileImages?.confirmPhoto ? async (check, answer) => {
+              await profileImages.confirmPhoto?.(personId, check, answer);
               const value = await profileImages.confirmation?.(personId).catch(() => null);
               setPhotoConfirmation({ person: personId, value: value ?? null });
             } : undefined}
@@ -875,7 +877,6 @@ export default function ProfilePage({
               : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}
                   origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)}
                   header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}</h2>
-                    {(state.mediaSheet === "picture" ? displayPerson.avatarAi : shownBackground?.ai) ? <ViewerAiLabel /> : null}
                     <button className="button outline" type="button" onClick={close}>{t("common.close")}</button></div>}>
                   {pictureViewer && shownPictures?.length ? (
                     <ProfilePictureCarousel personId={own ? "me" : person.id} own={own} pictures={shownPictures} alt={displayPerson.name}

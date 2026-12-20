@@ -562,6 +562,18 @@ fn cli_account_free_start_scan_accept_and_upgrade() {
         a.authenticated(&["chat-history", &id(&chat)])[0]["body"]["text"],
         "CLI anonymous chat"
     );
+
+    // Private data at rest: `logout` ends the session and leaves nothing of it on this device.
+    let cache = a.journal.with_extension("media-cache");
+    std::fs::create_dir_all(&cache).unwrap();
+    let out = a.run(&["logout"], &[PASSWORD]);
+    assert_eq!(out["signed_out"], "server_and_local");
+    assert!(!a.journal.exists(), "journal left after logout");
+    assert!(!cache.exists(), "media cache left after logout");
+    // Without a journal the device is signed out; --local-only needs no password.
+    let peer_out = b.run(&["logout", "--local-only"], &[]);
+    assert_eq!(peer_out["signed_out"], "local");
+    assert!(!b.journal.exists());
 }
 
 /// The connection-code token from `connection-code --once` output, whose last line is the

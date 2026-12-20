@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 test("a shared event location returns to regular event cards and clear restores the list", async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.goto("/#events");
+  // The app starts after the sealed values open (main.tsx): change its demo once it runs.
+  await expect(page.getByRole("button", { name: "Show map", exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const storePath = "/src/lib/demo.ts";
     const previewPath = "/src/lib/components/CommunityMap.preview.ts";
@@ -32,6 +34,7 @@ test("a shared event location returns to regular event cards and clear restores 
 test("shared Space pins filter the regular Spaces list", async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.goto("/#spaces");
+  await expect(page.getByRole("button", { name: "Show map", exact: true })).toBeVisible();
   await page.evaluate(async () => {
     const storePath = "/src/lib/demo.ts";
     const { demo, saveDemo } = await import(storePath);

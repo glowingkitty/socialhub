@@ -41,7 +41,7 @@ export default async function recovery(page, { caption }) {
   await card.scrollIntoViewIfNeeded();
   await expect(card).toBeVisible();
   await expect.poll(() => page.evaluate(() =>
-    JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")).contacts[0].name
+    JSON.parse(globalThis.__shStored("socialhub-ui-demo-v1")).contacts[0].name
   )).toBe("� " + name);
   await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
     const open = indexedDB.open("socialhub-ui-demo-photos", 1);

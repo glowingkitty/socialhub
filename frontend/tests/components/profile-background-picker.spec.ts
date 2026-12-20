@@ -98,10 +98,10 @@ test('saved: preview with Reposition and Remove; an AI-generated public one carr
   await page.getByRole('button', { name: 'Reposition private background' }).click();
   await page.getByRole('button', { name: 'Remove private background' }).click();
   await expect.poll(() => events(page)).toEqual(['reposition', 'remove']);
-  await preview(page, 'ProfileBackgroundPicker', 'publicDoneAi');
+  await preview(page, 'ProfileBackgroundPicker', 'compactDone');
   await expect(page.getByRole('img', { name: 'Your public background' })).toBeVisible();
-  await expect(page.locator('.pbp-ai')).toBeVisible();
-  await expect(page.getByRole('status')).toHaveText('Saved. It’s labelled “AI generated”.');
+  // No outside check looks at a background, so it never carries an AI label.
+  await expect(page.locator('[data-media-badge="ai"]')).toHaveCount(0);
 });
 
 test('compact sheet slot: the audience label, Add when empty, Replace when saved', async ({ page }) => {

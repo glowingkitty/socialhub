@@ -687,13 +687,20 @@ public final class LocalStickerStore: StickerStore {
         var width: Int; var height: Int; var parts: [StickerPart]
     }
 
+    /// The library and artwork are sealed (`library.json.sealed`, `<id>.<part>.sealed`, purpose
+    /// `stickers`; PrivateFiles.swift), the folder excluded from backups; plaintext files of
+    /// older builds are sealed and shredded on first read.
+    public static let purpose = "stickers"
     public let directory: URL
+    public let container: String?
     public var canEdit: Bool { editable() }
     private let editable: @MainActor () -> Bool
     private let makeId: () -> String
 
-    public init(directory: URL, canEdit: @escaping @MainActor () -> Bool = { true }, makeId: @escaping () -> String = { UUID().uuidString.lowercased() }) {
+    public init(directory: URL, container: String? = nil, canEdit: @escaping @MainActor () -> Bool = { true },
+                makeId: @escaping () -> String = { UUID().uuidString.lowercased() }) {
         self.directory = directory
+        self.container = container
         self.editable = canEdit
         self.makeId = makeId
     }
@@ -702,12 +709,22 @@ public final class LocalStickerStore: StickerStore {
     private func partURL(_ id: String, _ part: StickerPart) -> URL { directory.appendingPathComponent("\(id).\(part.rawValue)") }
 
     private func read() -> Index {
-        guard let data = try? Data(contentsOf: indexURL), let index = try? JSONDecoder().decode(Index.self, from: data) else { return Index() }
+        guard let data = PrivateFiles.read(indexURL, purpose: Self.purpose, container: container),
+              let index = try? JSONDecoder().decode(Index.self, from: data) else { return Index() }
         return index
     }
     private func write(_ index: Index) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try JSONEncoder().encode(index).write(to: indexURL, options: .atomic)
+        try PrivateFiles.write(JSONEncoder().encode(index), to: indexURL, purpose: Self.purpose, container: container)
+    }
+    private func put(_ data: Data, _ id: String, _ part: StickerPart) throws {
+        try PrivateFiles.write(data, to: partURL(id, part), purpose: Self.purpose, container: container)
+    }
+
+    /// Every sticker file and the key (sign-out).
+    public func clear() {
+        PrivateFiles.shredPlaintext(in: directory)
+        try? FileManager.default.removeItem(at: directory)
+        PrivateFiles.sealer.forget(purpose: Self.purpose, container: container)
     }
 
     public func limits() async -> StickerLimits { StickerLimits(perPack: 120, packs: 100, telegramImport: false) }
@@ -769,7 +786,7 @@ public final class LocalStickerStore: StickerStore {
     }
 
     private func removeFiles(_ sticker: StoredSticker) {
-        for part in sticker.parts { try? FileManager.default.removeItem(at: partURL(sticker.id, part)) }
+        for part in sticker.parts { PrivateFiles.remove(partURL(sticker.id, part)) }
     }
 
     public func addSticker(_ packId: String, _ prepared: PreparedSticker, emoji: String) async throws -> OwnSticker {
@@ -782,11 +799,10 @@ public final class LocalStickerStore: StickerStore {
             throw StickerError("sticker_too_large")
         }
         let id = makeId()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var parts: [StickerPart] = [.main]
-        try prepared.main.data.write(to: partURL(id, .main), options: .atomic)
-        if let still = prepared.still { try still.data.write(to: partURL(id, .still), options: .atomic); parts.append(.still) }
-        if let anim = prepared.anim { try anim.data.write(to: partURL(id, .anim), options: .atomic); parts.append(.anim) }
+        try put(prepared.main.data, id, .main)
+        if let still = prepared.still { try put(still.data, id, .still); parts.append(.still) }
+        if let anim = prepared.anim { try put(anim.data, id, .anim); parts.append(.anim) }
         let stored = StoredSticker(id: id, packId: packId, order: (inPack.map(\.order).max() ?? 0) + 1, emoji: emoji,
                                    format: prepared.format, width: prepared.main.width, height: prepared.main.height, parts: parts)
         index.stickers.append(stored)
@@ -809,7 +825,9 @@ public final class LocalStickerStore: StickerStore {
     }
 
     public func bytes(_ id: String, part: StickerPart) async throws -> Data {
-        guard let data = try? Data(contentsOf: partURL(id, part)) else { throw StickerError("sticker_part_missing") }
+        guard let data = PrivateFiles.read(partURL(id, part), purpose: Self.purpose, container: container) else {
+            throw StickerError("sticker_part_missing")
+        }
         return data
     }
 

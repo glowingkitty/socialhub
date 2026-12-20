@@ -11,4 +11,7 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: The star and Join buttons on events now react instantly instead of waiting.
 - new: Events you join or star are added to your calendar in the background (busy when going, free when interested); you can turn this off in Settings.
 - fixed: Event card text no longer runs under the star and Join buttons.
+- new: Everything private on your device (drafts, media, shared files, private settings) is now stored encrypted, on iPhone, iPad and Mac.
+- new: Profile photos are never sent to outside services anymore.
+- new: Now and then you're asked whether someone you met looks like their photo: a routine, random check with Yes, No and Not sure.
 <!-- pending:end -->

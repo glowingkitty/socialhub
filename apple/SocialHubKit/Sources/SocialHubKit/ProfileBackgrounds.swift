@@ -291,14 +291,15 @@ public struct ProfileBackgroundStatus: Equatable, Sendable {
         shownKind == .private ? privateBackground?.crop ?? .default : publicBackground?.crop ?? .default
     }
 
-    public var shownAi: Bool { shownKind == .private ? privateBackground?.ai == true : publicBackground?.ai == true }
+    /// Backgrounds carry no AI label (owner, 19 Dec 2026).
+    public var shownAi: Bool { false }
 }
 
 extension ProfileImageRejection {
     /// The background picker's sentence (web `BACKGROUND_REJECTION_TEXT`; no face is needed).
     public var backgroundText: String {
         switch self {
-        case .noFace, .aiGenerated, .notAllowed: L10n.Profile.rejectNotAllowed
+        case .noFace, .notAllowed: L10n.Profile.rejectNotAllowed
         case .accountRequired: L10n.Profile.rejectAccountRequiredBackground
         default: text
         }
@@ -356,7 +357,7 @@ public enum ProfileMediaKind: String, Identifiable, Sendable {
         case .preparing: L10n.Profile.preparingPhoto
         case .cropping: ProfileCrop.pictureStatus
         case .checking: L10n.Profile.checkingPhoto
-        case .done(_, let ai): ai ? L10n.Profile.savedAiShort : L10n.Profile.saved
+        case .done: L10n.Profile.saved
         default: ""
         }
     }
@@ -411,7 +412,8 @@ public enum BackgroundPickerState: Equatable, Sendable {
 
     public var busy: Bool { self == .preparing || step == "checking" }
     public var isDone: Bool { step == "done" }
-    public var ai: Bool { if case .done(_, _, _, true) = self { true } else { false } }
+    /// No AI label on a background (owner, 19 Dec 2026).
+    public var ai: Bool { false }
     public var rejection: ProfileImageRejection? { if case .rejected(_, _, let reason) = self { reason } else { nil } }
     /// The crop editor shows while cropping, checking, and after a rejection of a cropped picture.
     public var editing: Bool {
@@ -442,7 +444,7 @@ public enum BackgroundPickerState: Equatable, Sendable {
         case .preparing: L10n.Profile.preparingPicture
         case .checking: L10n.Profile.checkingPicture
         case .cropping: ProfileCrop.backgroundStatus
-        case .done(_, _, _, let ai): ai ? L10n.Profile.savedAiLabelled : L10n.Profile.saved
+        case .done: L10n.Profile.saved
         default: ""
         }
     }

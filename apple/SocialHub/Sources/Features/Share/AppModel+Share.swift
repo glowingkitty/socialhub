@@ -184,7 +184,9 @@ extension AppModel {
             try await deliverToChats(&request, inbox: inbox, live: live, ids: ids, message: message)
         case let .publishPost(text, audience):
             guard live.isSignedIn else { throw CoreError.accountRequired }
-            let sources = postSources(loadSharedFiles(request.share, folder: inbox.folder(request.id)))
+            let files = loadSharedFiles(request.share, folder: inbox.folder(request.id))
+            defer { removeSharedCopies(files) }
+            let sources = postSources(files)
             guard sources.count == request.share.files.count else { throw CocoaError(.fileReadUnknown) }
             try await publishSharedPost(text, audience: audience, sources: sources)
         case let .publishEvent(body, audience):
@@ -226,8 +228,8 @@ extension AppModel {
                                 let sent = try await live.sendStagedShare(id, text: parts.text, files: prepared, directory: folder, messageId: messageId)
                                 if !sent.isEmpty {
                                     for (index, file) in share.files.enumerated() {
-                                        if let url = inbox.url(of: file, in: shareID),
-                                           let bytes = try? Data(contentsOf: url, options: .mappedIfSafe) {
+                                        if inbox.url(of: file, in: shareID) != nil,
+                                           let bytes = inbox.fileData(file.path, in: folder) {
                                             await storeMediaPart(bytes, chat: id, message: sent, index: index,
                                                                  part: .full, kind: .file, at: Date(), thumbnail: false)
                                         }
@@ -240,6 +242,7 @@ extension AppModel {
                             }
                         }
                         let files = loadSharedFiles(share, folder: folder)
+                        defer { removeSharedCopies(files) }
                         guard files.count == share.files.count else { throw CocoaError(.fileReadUnknown) }
                         var visual: [(PreparedPostMedia, blur: String?, filename: String?)] = []
                         var documents: [ChatFileUpload] = []
@@ -353,28 +356,41 @@ extension AppModel {
         var voice: ChatFileUpload?
     }
 
+    /// Files the extension sealed with the share key are opened here (ShareInbox.fileData); the
+    /// in-app sheet's UI test fixtures and a share an older build queued are plain.
     func loadSharedFiles(_ share: IncomingShare, folder: URL, voice: String? = nil) -> [LoadedSharedFile] {
-        var loaded = loadSharedFileItems(share, folder: folder)
+        let inbox = ShareContainer.inbox()
+        var loaded = loadSharedFileItems(share, folder: folder, inbox: inbox)
         if let voice, !voice.contains("/"), !voice.contains(".."),
-           let upload = try? VoiceRecorder.prepare(folder.appendingPathComponent(voice), fallback: 0) {
+           let upload = try? ShareInbox.withReadableFile(inbox, path: voice, in: folder, { try VoiceRecorder.prepare($0, fallback: 0) }) {
             loaded.append(LoadedSharedFile(file: IncomingShareFile(name: voice, kind: .file, mimeType: "audio/mp4",
                                                                    byteCount: upload.data.count, path: voice), voice: upload))
         }
         return loaded
     }
 
-    private func loadSharedFileItems(_ share: IncomingShare, folder: URL) -> [LoadedSharedFile] {
+    private func loadSharedFileItems(_ share: IncomingShare, folder: URL, inbox: ShareInbox?) -> [LoadedSharedFile] {
         share.files.compactMap { file in
             guard !file.path.hasPrefix("/"), !file.path.split(separator: "/").contains("..") else { return nil }
-            let url = folder.appendingPathComponent(file.path)
             if file.kind == .video {
+                // A decrypted copy with complete file protection (`share-` temporary files are
+                // removed after sending and swept at launch: PrivateTemporaryFiles).
                 let copy = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)-\(ChatFilesLogic.cleanName(file.name))")
-                guard (try? FileManager.default.copyItem(at: url, to: copy)) != nil else { return nil }
+                if let inbox {
+                    guard (try? inbox.openFile(file.path, in: folder, to: copy)) != nil else { return nil }
+                } else {
+                    guard (try? FileManager.default.copyItem(at: folder.appendingPathComponent(file.path), to: copy)) != nil else { return nil }
+                }
                 return LoadedSharedFile(file: file, videoURL: copy)
             }
-            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+            guard let data = ShareInbox.fileData(inbox, path: file.path, in: folder) else { return nil }
             return LoadedSharedFile(file: file, data: data)
         }
+    }
+
+    /// Removes the decrypted video copies once their send or post is done.
+    private func removeSharedCopies(_ files: [LoadedSharedFile]) {
+        for url in files.compactMap(\.videoURL) { try? FileManager.default.removeItem(at: url) }
     }
 
     // MARK: Finishing a share
@@ -402,6 +418,7 @@ extension AppModel {
         case let .publishPost(text, audience):
             do { try await publishSharedPost(text, audience: audience, sources: postSources(files)) }
             catch { notify(CoreErrors.message(error)) }
+            removeSharedCopies(files)
         case let .publishEvent(body, audience):
             do {
                 let outcome = try await saveEvent(body, audience: audience, invitees: [], media: [], id: nil) { _ in }

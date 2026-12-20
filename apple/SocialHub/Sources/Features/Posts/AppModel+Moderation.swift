@@ -160,7 +160,7 @@ extension AppModel {
     // MARK: Blocked people
 
     nonisolated static func storedBlockedPeople() -> [String] {
-        UserDefaults.standard.stringArray(forKey: BlockedPeople.storageKey) ?? []
+        PrivatePrefs.shared.stringArray(forKey: BlockedPeople.storageKey) ?? []
     }
 
     func isBlocked(_ personId: String?) -> Bool {
@@ -172,7 +172,7 @@ extension AppModel {
     func blockPerson(_ personId: String) {
         guard !isBlocked(personId) else { return }
         blockedPeople = BlockedPeople.adding(personId, to: blockedPeople)
-        UserDefaults.standard.set(blockedPeople, forKey: BlockedPeople.storageKey)
+        PrivatePrefs.shared.set(blockedPeople, forKey: BlockedPeople.storageKey)
         guard let live = guest.live, live.isSignedIn else { return }
         // The synced private setting (web blocks.ts); the server accepts it once the core's
         // preference keys include it, until then this device keeps the list.
@@ -186,7 +186,7 @@ extension AppModel {
               let preferences = try? await live.loadPreferences(),
               let merged = BlockedPeople.merged(blockedPeople, synced: preferences) else { return }
         if merged != blockedPeople { blockedPeople = merged }
-        UserDefaults.standard.set(merged, forKey: BlockedPeople.storageKey)
+        PrivatePrefs.shared.set(merged, forKey: BlockedPeople.storageKey)
     }
 
     /// Posts without blocked people's (web PostsPage / ProfilePosts `isBlocked`).

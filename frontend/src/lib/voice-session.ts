@@ -4,7 +4,7 @@
  * chats, and the recording pill (VoiceRecordingPill) shows it on every screen. One recording at a
  * time; starting a call or another recording asks to finish this one first.
  *
- * What was recorded so far is kept in this browser (IndexedDB, `socialhub-voice-drafts`) every
+ * What was recorded so far is kept in this browser, sealed (IndexedDB `socialhub-voice-drafts-v2`, AES-GCM, lib/secure-store.ts), every
  * second, and the stopped recording until it is sent or deleted, so closing or reloading the page
  * leaves it as a draft in that chat instead of losing it. Drafts never leave the device; sending
  * encrypts them like any voice message. Sign-out and "Delete account" remove them.
@@ -16,6 +16,7 @@ import { MAX_VOICE_SECONDS, prepareVoice, voiceMinuteHaptic, voiceMinuteMark, st
 import { openPanel } from "./panels";
 import { notify } from "./demo";
 import { t } from "./i18n";
+import { migrateClearDatabase, sealedBlobs, secureStoreAvailable } from "./secure-store";
 
 /** Shown when a recording reaches the length limit and stops by itself. */
 export function voiceLimitNote() {
@@ -77,8 +78,12 @@ export const recordingNow = () => !!state.live;
 
 // ---- drafts on this device ----
 
-const DB_NAME = "socialhub-voice-drafts";
-const STORE = "drafts";
+// Sealed at rest (lib/secure-store.ts): AES-GCM under a non-extractable key, chat id as the only
+// readable value. Builds before 19 Dec 2026 kept them in clear in `socialhub-voice-drafts`; those
+// are moved into the sealed store once and the old database is deleted.
+const LEGACY_DB = "socialhub-voice-drafts";
+type DraftMeta = Omit<StoredVoiceDraft, "chunks" | "chatId">;
+const drafts = sealedBlobs<DraftMeta>("socialhub-voice-drafts-v2", "socialhub-voice-draft");
 interface StoredVoiceDraft {
   chatId: string;
   title: string;
@@ -90,36 +95,29 @@ interface StoredVoiceDraft {
   complete: boolean;
   savedAt: string;
 }
-let queue: Promise<unknown> = Promise.resolve();
-function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const result = queue.then(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "chatId" });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    try {
-      return await new Promise<T>((resolve, reject) => {
-        const tx = db.transaction(STORE, mode);
-        const request = action(tx.objectStore(STORE));
-        tx.oncomplete = () => resolve(request.result);
-        tx.onabort = () => reject(request.error ?? tx.error);
-      });
-    } finally {
-      db.close();
-    }
-  });
+let queue: Promise<unknown> = migrateLegacyDrafts();
+function serial<T>(action: () => Promise<T>): Promise<T> {
+  const result = queue.then(action);
   queue = result.catch(() => {});
   return result;
 }
-const saveDraft = (draft: Omit<StoredVoiceDraft, "savedAt">) =>
-  typeof indexedDB === "undefined" ? Promise.resolve() : transact("readwrite", (store) => store.put({ ...draft, savedAt: new Date().toISOString() })).catch(() => {});
+function migrateLegacyDrafts(): Promise<void> {
+  return migrateClearDatabase(LEGACY_DB, "drafts", async (_key, value) => {
+    const { chatId, chunks, ...meta } = value as StoredVoiceDraft;
+    if (chatId && chunks?.length) await drafts.put(chatId, meta, new Blob(chunks, { type: meta.mime }));
+  });
+}
+const saveDraft = ({ chatId, chunks, ...meta }: Omit<StoredVoiceDraft, "savedAt">) =>
+  !secureStoreAvailable() ? Promise.resolve()
+    : serial(() => drafts.put(chatId, { ...meta, savedAt: new Date().toISOString() }, new Blob(chunks, { type: meta.mime }))).catch(() => {});
 const dropDraft = (chatId: string) =>
-  typeof indexedDB === "undefined" ? Promise.resolve() : transact("readwrite", (store) => store.delete(chatId)).catch(() => {});
-const loadDraft = (chatId: string) =>
-  typeof indexedDB === "undefined" ? Promise.resolve(undefined)
-    : transact<StoredVoiceDraft | undefined>("readonly", (store) => store.get(chatId)).catch(() => undefined);
+  !secureStoreAvailable() ? Promise.resolve() : serial(() => drafts.delete(chatId)).catch(() => {});
+const loadDraft = (chatId: string): Promise<StoredVoiceDraft | undefined> =>
+  !secureStoreAvailable() ? Promise.resolve(undefined)
+    : serial(async () => {
+      const entry = await drafts.get(chatId);
+      return entry ? { chatId, ...entry.meta, chunks: [entry.blob] } : undefined;
+    }).catch(() => undefined);
 
 function saveLive(force = false) {
   const live = state.live;
@@ -326,7 +324,7 @@ export async function restoreVoiceDraft(chatId: string) {
 export async function discardVoiceDrafts() {
   cancelRecording();
   for (const chatId of Object.keys(state.previews)) setPreview(chatId, null);
-  if (typeof indexedDB !== "undefined") await transact("readwrite", (store) => store.clear()).catch(() => {});
+  if (secureStoreAvailable()) await serial(() => drafts.clear()).catch(() => {});
 }
 
 /** A composer for this chat is on screen until the returned function runs. */

@@ -38,6 +38,9 @@ const paths = {
   storage: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
   continue: <path d="M5 12h14m-5-5 5 5-5 5" />,
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
+  yes: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  no: <path d="M6 6l12 12M18 6 6 18" />,
+  unsure: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01" /></>,
   group: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3M16 5a3 3 0 0 1 0 6m5 9v-3a4 4 0 0 0-3-4" /></>,
 };
 

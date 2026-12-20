@@ -1,6 +1,6 @@
 // Private, on-device system search (Core Spotlight) on iPhone, iPad and Mac: your contacts (name,
 // nickname, a small thumbnail; tapping one opens their profile, and Siri/Spotlight offer Message
-// and Call through ContactIntents.swift), other profiles, events, spaces and posts. The index is
+// and Call through ContactIntents.swift), other profiles, and public events, spaces and posts. The index is
 // protected on iOS, cleared on sign-out, while app lock is on and when the Privacy setting
 // "Show SocialHub in Spotlight" is off. Nothing is sent anywhere for it.
 //
@@ -124,7 +124,9 @@ extension AppModel {
         // Index only the app's current authorized records. Omit private contact fields,
         // addresses, attachments, chats, drafts and data loaded by a share link.
         // Contacts (people you have met and are connected with) come first, with their nickname
-        // and thumbnail; their other entries are left out so each person appears once.
+        // and thumbnail; their other entries are left out so each person appears once. They are
+        // the person's own contacts on their own device, in the system's protected on-device index
+        // and only while the Privacy setting is on (docs/legal/data-inventory.md, Spotlight).
         var contactIds = Set<String>()
         for person in state.people where person.connected && person.id != guestMe.id && !isFiller(person: person) && !isBlocked(person.id) {
             let thumbnail = ProfileImageStore.isPath(person.avatar) ? person.avatar : nil
@@ -148,13 +150,15 @@ extension AppModel {
         for person in state.people + [guestMe] where !contactIds.contains(person.id) && !isFiller(person: person) && !isBlocked(person.id) {
             add(SpotlightEntry(kind: .profile, id: person.id, title: person.name, text: person.handle))
         }
-        for event in catalogEvents where !isFiller(event: event) && !isBlocked(event.hostId) {
+        // Only already-public content goes into the system index (owner rule: nothing private at
+        // rest outside the app's sealed stores): public events and posts, and spaces (always public).
+        for event in catalogEvents where (event.audience ?? .everyone) == .everyone && !isFiller(event: event) && !isBlocked(event.hostId) {
             add(SpotlightEntry(kind: .event, id: event.id, title: event.title))
         }
         for space in catalogSpaces where !isFiller(space: space) && !isBlocked(space.hostId) {
             add(SpotlightEntry(kind: .community, id: space.id, title: space.title))
         }
-        let posts = authorPosts.values.flatMap { $0.filter { $0.audience == "public" } } + state.posts
+        let posts = (authorPosts.values.flatMap { $0 } + state.posts).filter { $0.audience == ItemAudience.everyone.rawValue }
         for post in withoutBlocked(posts) where post.live == true && (post.status == nil || post.status == "published") {
             let author = person(post.authorId)?.name
             add(SpotlightEntry(kind: .post, id: post.id, title: author.map { L10n.Settings.spotlightPostBy(name: $0) } ?? L10n.Settings.spotlightPost, text: post.text))

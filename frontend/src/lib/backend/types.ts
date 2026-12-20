@@ -1019,7 +1019,10 @@ export interface ProfileImagesBackend {
   set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob; aiProvenance?: import("./media-provenance").AiProvenance }, options?: { samePicture?: boolean }): Promise<{ ai: boolean; verification?: PictureVerification }>;
   remove(kind: ProfileImageKind): Promise<void>;
   confirmation?(person: string): Promise<PhotoConfirmation | null>;
-  confirmPhoto?(person: string, check: string, yes: boolean): Promise<void>;
+  /** Answer a routine photo question: yes, no or "Not sure" (no vote). */
+  confirmPhoto?(person: string, check: string, answer: import("../photo-questions").PhotoAnswer): Promise<void>;
+  /** The routine photo questions the server offered this account (no context: the device adds it). */
+  photoQuestions?(): Promise<import("../photo-questions").OfferedQuestion[]>;
   /**
    * A larger size of a shown picture as an object URL, loaded once and cached: `person` is "me"
    * or a person id, `shown` the small URL that person's avatar shows now (it picks the own

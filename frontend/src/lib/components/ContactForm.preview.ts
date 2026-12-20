@@ -37,8 +37,23 @@ export const variants = {
       accounts: [structuredClone(sampleInstagram)],
     },
   },
+  editing: {
+    editing: true,
+    contactId: "contact-robin",
+    initialDraft: {
+      ...empty,
+      name: "Robin Lee",
+      phone: "+49 151 2345678",
+      notes: "Met at the open evening. Likes plotters and bad puns.",
+      birthday: { m: 6, d: 14 },
+      homeCities: ["Berlin, Germany"],
+      homeAddress: exampleAddress,
+      meetingPlace: { name: "xHain Hack & Makespace", city: "Berlin", country: "Germany", latitude: 52.5132, longitude: 13.4537, source: "nearby" },
+      accounts: [structuredClone(sampleInstagram)],
+    },
+  },
   yearOnly: { initialDraft: { ...empty, name: "Robin Lee", meetingPlace: { name: "xHain Hack & Makespace", date: "2024", source: "search" } } },
   monthAndYear: { initialDraft: { ...empty, name: "Robin Lee", meetingPlace: { name: "xHain Hack & Makespace", date: "2024-06", source: "search" } } },
-  editing: { editing: true, initialDraft: { ...empty, name: "Robin Lee", homeCities: ["Berlin, Germany", "Lisbon, Portugal"] } },
+  editingCities: { editing: true, initialDraft: { ...empty, name: "Robin Lee", homeCities: ["Berlin, Germany", "Lisbon, Portugal"] } },
 };
 export const layout = "fill";

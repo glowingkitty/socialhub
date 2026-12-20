@@ -6,6 +6,7 @@
  * this device. Pure functions; the storage wrapper is at the bottom.
  */
 import type { EventItem, ImportedChange } from "./types";
+import { privatePrefs } from "./secure-store";
 
 export type NoticeKind = "cancelled" | "time" | "room" | "time_room" | "restored";
 export interface ChangeNotice { eventId: string; title: string; kind: NoticeKind; revision: number; cancelled: boolean }
@@ -64,7 +65,12 @@ export function record(known: Known, notices: readonly ChangeNotice[]): Known {
 
 const KEY = "socialhub.conference-notices";
 interface Stored { seen: Known; notified: Known }
-export function loadStored(storage: Pick<Storage, "getItem"> = localStorage): Stored {
+/** The starred session ids are private: sealed with the other private values (lib/secure-store.ts). */
+const sealed: Pick<Storage, "getItem" | "setItem"> = {
+  getItem: () => privatePrefs.get(KEY),
+  setItem: (_key, value) => privatePrefs.set(KEY, value),
+};
+export function loadStored(storage: Pick<Storage, "getItem"> = sealed): Stored {
   try {
     const parsed = JSON.parse(storage.getItem(KEY) ?? "{}") as Partial<Stored>;
     return { seen: parsed.seen ?? {}, notified: parsed.notified ?? {} };
@@ -72,6 +78,6 @@ export function loadStored(storage: Pick<Storage, "getItem"> = localStorage): St
     return { seen: {}, notified: {} };
   }
 }
-export function saveStored(stored: Stored, storage: Pick<Storage, "setItem"> = localStorage) {
+export function saveStored(stored: Stored, storage: Pick<Storage, "setItem"> = sealed) {
   try { storage.setItem(KEY, JSON.stringify(stored)); } catch { /* storage full or blocked: the notice shows again */ }
 }

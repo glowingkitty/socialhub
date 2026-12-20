@@ -13,6 +13,7 @@
  * Web counterpart of apple/SocialHubKit/Tests/SocialHubKitTests/CatchUpTests.swift:
  * frontend/tests/unit/catch-up.spec.ts.
  */
+import { privatePrefs } from "./secure-store";
 import { t } from "./i18n";
 import { messageTarget } from "./invite";
 import { linkedProfileId } from "./private-messengers";
@@ -360,7 +361,7 @@ export function copy(pick: Candidate, now: Date): { title: string; body: string 
 const STORE_KEY = "socialhub-catch-up-state";
 function load(): CatchUpState {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    const saved = JSON.parse(privatePrefs.get(STORE_KEY) || "null");
     return fromPreferences({ [CATCH_UP_KEY]: saved }) ?? newState();
   } catch {
     return newState();
@@ -370,7 +371,7 @@ export const catchUp = observable({ state: typeof window === "undefined" ? newSt
 
 function persist() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(catchUp.state));
+    privatePrefs.set(STORE_KEY, JSON.stringify(catchUp.state));
   } catch {
     /* This visit only. */
   }

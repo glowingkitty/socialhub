@@ -38,8 +38,10 @@ final class AddContactLaunch {
 
 // MARK: Photos
 
-/// Contact photos as JPEG files (at most 1024 px per side) in Application Support, with
-/// complete file protection, so they survive relaunches and are never purged like caches;
+/// Contact photos as JPEG files (at most 1024 px per side) in Application Support, sealed
+/// (`SocialHubDemo/ContactPhotos/<id>.jpg.sealed`, purpose `contact-photos`; PrivateFiles.swift;
+/// plaintext photos of older builds are sealed and shredded on first read), so they survive
+/// relaunches and are never purged like caches;
 /// in memory for UI tests (web: IndexedDB photo store, `photo-store.ts`). Thread-safe so
 /// thumbnails decode off the main thread. Photo ids are unique per stored photo: a changed
 /// photo gets a new id, and the old one is deleted with its thumbnails.
@@ -48,6 +50,7 @@ final class ContactPhotoStore: @unchecked Sendable {
 
     /// Longest side of a stored photo (web `preparePhoto` MAX_SIDE).
     static let maxSide = 1024
+    static let purpose = "contact-photos"
 
     private let lock = NSLock()
     /// UI tests only (no directory): the photos themselves.
@@ -75,15 +78,8 @@ final class ContactPhotoStore: @unchecked Sendable {
         let id = UUID().uuidString.lowercased()
         let jpeg = ContactPhotoImaging.prepared(data) ?? data
         if let url = url(id) {
-            let folder = url.deletingLastPathComponent()
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            DeviceFiles.excludeFromBackup(folder)
-            var options: Data.WritingOptions = [.atomic]
-            #if os(iOS)
-            options.insert(.completeFileProtection)
-            #endif
             do {
-                try jpeg.write(to: url, options: options)
+                try PrivateFiles.write(jpeg, to: url, purpose: Self.purpose)
             } catch {
                 // Disk full or unavailable: keep it for this session rather than losing it.
                 lock.lock(); memory[id] = jpeg; lock.unlock()
@@ -114,7 +110,7 @@ final class ContactPhotoStore: @unchecked Sendable {
         lock.unlock()
         if let cached { return cached }
         guard let url = url(id) else { return nil }
-        return try? Data(contentsOf: url, options: .mappedIfSafe)
+        return PrivateFiles.read(url, purpose: Self.purpose)
     }
 
     /// Whether a photo with this id exists (cards report "photo" vs "initials" to tests).
@@ -125,12 +121,12 @@ final class ContactPhotoStore: @unchecked Sendable {
         lock.unlock()
         if inMemory { return true }
         guard let url = url(id) else { return false }
-        return FileManager.default.fileExists(atPath: url.path)
+        return PrivateFiles.exists(url)
     }
 
     func delete(_ id: String) {
         lock.lock(); memory[id] = nil; lock.unlock()
-        if let url = url(id) { try? FileManager.default.removeItem(at: url) }
+        if let url = url(id) { PrivateFiles.remove(url) }
         ContactPhotoThumbnails.shared.evict(id)
     }
 }
@@ -169,7 +165,13 @@ actor LiveContactPhotoCache {
         guard let folder, let file = file(id), let key = key(),
               let bytes = try? AES.GCM.seal(data, using: key, authenticating: Data(id.utf8)).combined else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? bytes.write(to: file, options: .atomic)
+        // Ciphertext, but still never in backups; Data Protection where the platform has it.
+        DeviceFiles.excludeFromBackup(folder)
+        var options: Data.WritingOptions = [.atomic]
+        #if os(iOS) || os(watchOS)
+        options.insert(.completeFileProtectionUntilFirstUserAuthentication)
+        #endif
+        try? bytes.write(to: file, options: options)
     }
 
     func keep(_ ids: Set<String>) {

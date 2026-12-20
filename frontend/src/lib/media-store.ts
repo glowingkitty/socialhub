@@ -31,9 +31,36 @@ export interface StoredMeta {
   at: number;
   filename?: string;
 }
-interface Row extends StoredMeta {
+/** What IndexedDB holds: only the part key (ids), the chat id (index) and the size are readable;
+ * the type, sent time and file name are sealed with the bytes (`metaIv`/`metaSealed`). Rows from
+ * builds before 19 Dec 2026 carried them in clear and are resealed when first listed. */
+interface Row {
+  key: string;
+  chat: string;
+  bytes: number;
   iv: Uint8Array<ArrayBuffer>;
   sealed: ArrayBuffer;
+  metaIv?: Uint8Array<ArrayBuffer>;
+  metaSealed?: ArrayBuffer;
+  /** Legacy clear fields. */
+  message?: string; index?: number; part?: StoredPart; type?: string; at?: number; filename?: string;
+}
+type SealedMeta = Omit<StoredMeta, "key" | "chat" | "bytes">;
+const metaAad = (key: string) => new TextEncoder().encode(`socialhub-media-meta:${key}`);
+async function sealMeta(key: string, meta: SealedMeta) {
+  const metaIv = crypto.getRandomValues(new Uint8Array(12));
+  const metaSealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv: metaIv, additionalData: metaAad(key) }, await mediaKey(), new TextEncoder().encode(JSON.stringify(meta)));
+  return { metaIv, metaSealed };
+}
+async function openMeta(row: Row): Promise<StoredMeta> {
+  if (!row.metaIv || !row.metaSealed) {
+    const meta: SealedMeta = { message: row.message ?? "", index: row.index ?? 0, part: row.part ?? "full", type: row.type ?? "", at: row.at ?? 0, filename: row.filename };
+    const resealed: Row = { key: row.key, chat: row.chat, bytes: row.bytes, iv: row.iv, sealed: row.sealed, ...(await sealMeta(row.key, meta)) };
+    await run([PARTS], "readwrite", (t) => { t.objectStore(PARTS).put(resealed); }).catch(() => {});
+    return { key: row.key, chat: row.chat, bytes: row.bytes, ...meta };
+  }
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.metaIv, additionalData: metaAad(row.key) }, await mediaKey(), row.metaSealed);
+  return { key: row.key, chat: row.chat, bytes: row.bytes, ...(JSON.parse(new TextDecoder().decode(plain)) as SealedMeta) };
 }
 /** One photo (all its kept sizes) on the Storage screen. */
 export interface StoredItem {
@@ -103,6 +130,7 @@ function run<T>(stores: string[], mode: IDBTransactionMode, body: (t: IDBTransac
 }
 
 let sealing: Promise<CryptoKey> | null = null;
+const mediaKey = () => key();
 /** This browser's sealing key: made once, non-extractable, kept in IndexedDB. */
 function key(): Promise<CryptoKey> {
   sealing ??= (async () => {
@@ -129,7 +157,9 @@ export async function putMedia(meta: Omit<StoredMeta, "key" | "bytes" | "type">,
   try {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await key(), await blob.arrayBuffer());
-    const row: Row = { ...meta, key: partKey(meta.chat, meta.message, meta.index, meta.part), bytes: sealed.byteLength, type: blob.type, iv, sealed };
+    const id = partKey(meta.chat, meta.message, meta.index, meta.part);
+    const { chat, ...rest } = meta;
+    const row: Row = { key: id, chat, bytes: sealed.byteLength, iv, sealed, ...(await sealMeta(id, { ...rest, type: blob.type })) };
     await run([PARTS], "readwrite", (t) => { t.objectStore(PARTS).put(row); });
     changedStore();
     return true;
@@ -145,7 +175,7 @@ export async function getMedia(chat: string, message: string, index: number, par
     const row = await run<Row | undefined>([PARTS], "readonly", (t) => t.objectStore(PARTS).get(partKey(chat, message, index, part)));
     if (!row) return undefined;
     const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: row.iv }, await key(), row.sealed);
-    return new Blob([plain], { type: row.type });
+    return new Blob([plain], { type: (await openMeta(row)).type });
   } catch {
     return undefined;
   }
@@ -199,7 +229,9 @@ async function metas(chat?: string): Promise<StoredMeta[]> {
     const rows = await run<Row[]>([PARTS], "readonly", (t) => chat
       ? t.objectStore(PARTS).index("chat").getAll(chat)
       : t.objectStore(PARTS).getAll());
-    return rows.map(({ iv: _iv, sealed: _sealed, ...meta }) => meta);
+    const out: StoredMeta[] = [];
+    for (const row of rows) out.push(await openMeta(row).catch(() => ({ key: row.key, chat: row.chat, bytes: row.bytes, message: "", index: 0, part: "full" as const, type: "", at: 0 })));
+    return out;
   } catch {
     return [];
   }

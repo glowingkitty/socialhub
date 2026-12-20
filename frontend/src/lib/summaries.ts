@@ -4,6 +4,7 @@
 // browser's on-device model, then shared end-to-end encrypted with everyone in the chat (core
 // `message_summary_record`), so all their devices show it. Until it is shared (offline) it is kept
 // sealed in this browser (media-store) and sent later. The server only ever sees ciphertext.
+import { privatePrefs } from "./secure-store";
 import { knownNames } from "./known-names";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { acceptSummary, isSummaryEligible, type SummaryKind } from "./message-summary";
@@ -37,10 +38,10 @@ const states = new Map<string, SummaryState>();
 const requests = new Map<string, number>();
 const cancelledKey = "socialhub-summaries-cancelled";
 const cancelled = (): string[] => {
-  try { return JSON.parse(localStorage.getItem(cancelledKey) ?? "[]") as string[]; } catch { return []; }
+  try { return JSON.parse(privatePrefs.get(cancelledKey) ?? "[]") as string[]; } catch { return []; }
 };
 const queue = new SummaryQueue(cancelled(), (keys) => {
-  try { localStorage.setItem(cancelledKey, JSON.stringify(keys)); } catch { /* memory-only */ }
+  try { privatePrefs.set(cancelledKey, JSON.stringify(keys)); } catch { /* memory-only */ }
 });
 /** The job now wanted for a part (queued or running); a late answer of an older one is dropped. */
 const wanted = new Map<string, symbol>();

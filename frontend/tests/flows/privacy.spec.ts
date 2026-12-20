@@ -85,6 +85,7 @@ async function seedGuestData(page: Page) {
     localStorage.setItem('socialhub-local-profile', JSON.stringify({ username: 'robin_guest' }));
     localStorage.setItem('socialhub-consent', JSON.stringify({ acceptedAt: '2026-11-28T10:00:00.000Z', terms: '2026-12-07-draft', privacy: '2026-12-07-draft' }));
     localStorage.setItem('socialhub-appearance', 'dark');
+    await (globalThis as any).__shFlush();
   });
   await page.reload();
   await expect(page.locator('[data-person-id]').first()).toBeVisible();
@@ -160,7 +161,7 @@ test('a guest deletes everything this device stored', async ({ page, context }, 
   // Starting over is a fresh device: the sample data is back, the guest's own data is not.
   await done.getByRole('button', { name: 'Start over' }).click();
   await expect(page.locator('[data-person-id]').first()).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('socialhub-local-profile'))).toBeNull();
-  expect(await page.evaluate(() => (localStorage.getItem('socialhub-ui-demo-v1') ?? '').includes('Robin Privacy'))).toBe(false);
+  expect(await page.evaluate(() => (globalThis as any).__shStored('socialhub-local-profile'))).toBeNull();
+  expect(await page.evaluate(() => ((globalThis as any).__shStored('socialhub-ui-demo-v1') ?? '').includes('Robin Privacy'))).toBe(false);
   void context;
 });

@@ -88,7 +88,7 @@ test('signing out clears this browser completely', async ({ page }) => {
   const a = account('signout');
   await signUp(page, a);
   await addContact(page, { name: 'Robin Signout', phone: '+49 151 1112223' });
-  expect(await page.evaluate(() => localStorage.getItem('socialhub-local-profile'))).not.toBeNull();
+  expect(await page.evaluate(() => (globalThis as any).__shStored('socialhub-local-profile'))).not.toBeNull();
   await openAccount(page);
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
   // No passkey or recovery key: sign-out asks to protect the account first (docs/specs/login.md).

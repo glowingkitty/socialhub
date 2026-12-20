@@ -32,7 +32,7 @@ test('Lexend Deca loads and is used for headings, body, controls, nav, maps and 
   await page.goto('/#events');
   await expect(page.locator('.leaflet-container').first()).toBeVisible();
   const events = await families(page, ['.gathering strong', '.gathering .metadata', '.leaflet-container', '.leaflet-control-attribution', '.community-pin-label']);
-  await page.goto('/?panel=chat:' + (await page.evaluate(() => JSON.parse(localStorage.getItem('socialhub-ui-demo-v1') ?? '{"conversations":[]}').conversations[0]?.id ?? 'x')) + '#chats');
+  await page.goto('/?panel=chat:' + (await page.evaluate(() => JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1') ?? '{"conversations":[]}').conversations[0]?.id ?? 'x')) + '#chats');
   const chat = await families(page, ['textarea', '.composer .send']);
   const all = { ...people, ...events, ...chat };
   expect(Object.keys(all).length).toBeGreaterThan(10);

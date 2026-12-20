@@ -78,8 +78,8 @@ for(const schemaVersion of [1,2,3])test(`feed adds varied examples to saved sche
  // .post-entry); cards render only near the viewport.
  await expect(page.locator('.latest-own-row')).toContainText(authored.text);
  await expect(page.locator('.post-entry')).toHaveCount(Math.min(10,-1+visiblePosts([authored,...oldPosts,...fixtures.posts.filter(post=>!oldPosts.some(saved=>saved.id===post.id))],saved.people,saved.me).filter(post=>post.authorId!=='me'||post.id===authored.id).length));
- await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).schemaVersion,key)).toBe(5);
- const merged=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key);
+ await expect.poll(()=>page.evaluate(key=>JSON.parse((globalThis as any).__shStored(key)!).schemaVersion,key)).toBe(5);
+ const merged=await page.evaluate(key=>JSON.parse((globalThis as any).__shStored(key)!),key);
  expect(merged.posts).toHaveLength(fixtures.posts.length+1);
  expect(new Set(merged.posts.map((post:{id:string})=>post.id)).size).toBe(merged.posts.length);
  expect(merged.posts[0]).toEqual(authored);
@@ -91,7 +91,7 @@ for(const schemaVersion of [1,2,3])test(`feed adds varied examples to saved sche
  expect(additions.some((post:{audience:string})=>post.audience==='public')).toBe(true);
  expect(additions.some((post:{image?:string})=>!post.image)).toBe(true);
  expect(additions.filter((post:{comments:unknown[]})=>post.comments.length>0).length).toBeGreaterThanOrEqual(7);
- await page.reload();await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();
- expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key)).toEqual(merged);
+ await page.evaluate(()=>(globalThis as any).__shFlush());await page.reload();await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();
+ expect(await page.evaluate(key=>JSON.parse((globalThis as any).__shStored(key)!),key)).toEqual(merged);
  await healthy(page);
 });

@@ -6,7 +6,13 @@ import SwiftUI
 
 @main
 struct SocialHubWatchApp: App {
-    @State private var model = WatchModel()
+    @State private var model: WatchModel
+    init() {
+        // Private files are sealed from the first write (Core/PrivateFileSealer.swift).
+        KeychainFileSealer.install()
+        PrivateTemporaryFiles.sweep()
+        _model = State(initialValue: WatchModel())
+    }
     var body: some Scene {
         WindowGroup {
             // The UI language (docs/i18n.md): the iPhone app's choice, else this watch's own;

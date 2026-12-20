@@ -33,12 +33,9 @@ struct ProfileMediaSheet: View {
     @State private var likedBy: [ProfilePictureLike]?
     @State private var likedByOpen = false
     private var background: ProfileBackground? { live.currentBackground(audience == .private ? .private : .public) }
-    /// "AI generated" top right (the post viewer's label): the public picture or either
-    /// background; the private picture is never AI generated (web ProfileMediaSheet `ai`).
-    private var ai: Bool {
-        kind == .picture ? (past ? pastCarousel.current?.ai == true : audience == .public && live.currentProfileImage(.public)?.ai == true)
-            : !showBackgroundControls && background?.ai == true
-    }
+    /// Profile pictures and backgrounds carry no AI label (owner, 19 Dec 2026; web
+    /// ProfileMediaSheet): no outside service looks at them.
+    private var ai: Bool { false }
 
     var body: some View {
         FullProfileMediaViewer(title: kind.title, picture: kind == .picture || (background != nil && !showBackgroundControls),
@@ -369,7 +366,6 @@ struct ProfilePictureSlotView: View {
             if state.step == "checking" {
                 PickerSpinner().frame(width: previewSize, height: previewSize)
             }
-            if state.showsAiLabel(for: kind) { AiLabel(compact: true) }
         }
         .frame(width: previewSize, height: previewSize)
     }

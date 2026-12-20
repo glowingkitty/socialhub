@@ -2,7 +2,7 @@
 
 # Data inventory
 
-Version: 2026-11-28-draft. Written from the code on 28 November 2026 (main at `b709673`, plus the
+Version: 2026-12-19-draft (section 1 rewritten from the code on 19 Dec 2026, `origin/main` `9789e6f8c` plus the at-rest fixes). Earlier: 2026-11-28-draft. Written from the code on 28 November 2026 (main at `b709673`, plus the
 unmerged moderation branch `moderation-v2` at `e82b6f1`, marked **[branch]**). Re-check it whenever
 a migration, a storage key or a provider changes. Update: the moderation branch (the **[branch]** items) was merged into main on 28 November 2026 (`26dc0cb`); those items are now live code. The [Privacy Policy](privacy-policy.md) and the
 [record of processing activities](ropa.md) are written from this file.
@@ -71,58 +71,99 @@ minimal; it needs a client-core change. Recommendation: (a) now, (b) later.
 
 ## 1. On the device
 
+Owner rule (19 Dec 2026, AGENTS.md "Private data at rest"): **nothing private is kept in clear on
+any client.** Private data lives in the core's sealed device journal or in the platform's sealed
+store; only public data (public events, spaces, public profiles and posts) and preferences without
+personal data are kept unencrypted. Audit and fixes:
+[privacy-at-rest-2026-12-19.md](../reports/privacy-at-rest-2026-12-19.md). Every direct storage
+write in client code is counted by `scripts/check-private-storage.mjs` against the reviewed list
+`scripts/private-storage-allowlist.json`; new storage needs a row here.
+
+"Sealed" = AES-GCM under a random 256-bit key held only by this device: a **non-extractable
+WebCrypto key** in IndexedDB on the web (`frontend/src/lib/secure-store.ts`), a **Keychain item
+`AfterFirstUnlockThisDeviceOnly`**, never synchronized and never in backups, on Apple
+(`apple/SocialHub/Sources/Core/SecureStore.swift`; kit `PrivateFiles.swift`). Older builds' clear
+stores are moved into the sealed stores once and then deleted (Apple: overwritten first).
+
 ### Web (browser)
 
 There are two builds. The public demo (`VITE_BACKEND_MODE` unset) uses browser-local fixtures; the
-"real" build ships the WASM core. No cookies, no Cache Storage, no service worker, no OPFS.
+"real" build ships the WASM core. No cookies, no OPFS. Both builds follow the rule (people type
+real data into the demo too).
 
-| Data | Where | Encrypted at rest | Removed by |
-|---|---|---|---|
-| Device journal: session token, account id, email, keys, MLS state, chat history, contacts (notes, messengers, where you met, home address), username, connections, close friends, peer names, outbox, upload state | IndexedDB `socialhub-device-v1` / `journal` (`frontend/src/lib/backend/core.worker.ts:25`) | yes, sealed with the master key; `api_url`, `device_id`, public `bundle` in clear | sign-out (`clearDevice`) |
-| Wrapped master key | IndexedDB `socialhub-device-v1` / `keys` / `master` | yes (AES-GCM with the device key) | sign-out |
-| Device key (non-extractable WebCrypto key) | IndexedDB `socialhub-device-v1` / `keys` / `device` | non-extractable | **nothing (F2)** |
-| Device epoch (a counter; the tab that has the device open fences its writes with it, one tab at a time) | IndexedDB `socialhub-device-v1` / `keys` / `epoch` | no (not personal data) | nothing |
-| Demo state: profile, people, posts, events, spaces, chats and messages, contacts with phone, email, private notes, messengers, home cities and **home address with coordinates**, where-you-met with coordinates | localStorage `socialhub-ui-demo-v1` (`lib/demo.ts:32`) | **no (F3)** | "Reset demo data" puts examples back |
-| Contact photos (demo) | IndexedDB `socialhub-ui-demo-photos` | no | demo reset |
-| Your demo posts with original media | IndexedDB `socialhub-ui-demo-posts` | no | demo reset |
-| Local (guest) username | localStorage `socialhub-local-profile` | no | **nothing (F2)** |
-| Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | no | **nothing** (kept on purpose across sign-out; removed by account deletion) |
-| Preferences: appearance, palette, demo settings, recent emoji, people view, video muted | localStorage `socialhub-appearance`, `socialhub-palette`, `socialhub-demo-settings-v1`, `socialhub-recent-emoji`, `socialhub-people-view`, `socialhub-video-muted` | no | nothing |
-| Chat list cache: per chat id, title, members, group name and thumbnail, last message, unread/pinned/archived/muted, order; chat partners' names and small pictures (docs/specs/chat-list.md) | IndexedDB `socialhub-chat-list-v1` / `lists` / `current` (`lib/backend/chat-list-cache.ts`) | yes (AES-GCM, non-extractable key in `keys` / `list`; account id inside the sealed record) | sign-out, account deletion, another account opening |
-| Chat photos kept in this browser (thumb, feed and full size per photo; chat id, message id, sent time, file name, size) (docs/specs/media-sync.md) | IndexedDB `socialhub-media-v1` / `parts` (`lib/media-store.ts`) | yes (AES-GCM per part, non-extractable key in `keys` / `media`) | Settings → Storage & data (per file or chat), sign-out, account deletion |
-| Auto-download choices, the demo's media-sync flag, the one-time "kept for 30 days" note | localStorage `socialhub-media-autodownload-v1`, `socialhub-media-demo`, `socialhub-media-keep-note-v1` | no (no personal data) | sign-out, account deletion |
-| Reminder snapshot for the service worker (chat names, reminder id → chat) | IndexedDB `socialhub-reminders` (AES-GCM, non-extractable key) | yes (wrapped by a non-extractable key) | sign-out, account deletion |
-| Reminder service worker, push subscription id, reply reminder delay | service worker `/reminder-sw.js`; localStorage `socialhub-push-subscription-v1`, `socialhub-reply-reminders-v1` | no (no personal data) | sign-out (subscription); nothing (delay) |
-| Voice message drafts: the recording so far (every second, and when the page is hidden or closed) and a stopped recording not yet sent, with the chat id and name | IndexedDB `socialhub-voice-drafts` (`lib/voice-session.ts`) | no (device only, like the composer's preview) | sending or deleting it, sign-out, account deletion |
-| App lock (off by default): on/off, "Lock after" time, and when on a **check value of the PIN** (salt + Argon2id hash from the core; PBKDF2 in the fixture demo), never the PIN itself | localStorage `socialhub-app-lock` (`lib/app-lock.ts`) | hash only | turning the lock off, "Log out" on the lock screen, sign-out, account deletion |
-| Device secret for the device list (random; tells this browser apart, hashed on the server) | inside the device journal (`session_device`) | yes (sealed journal) | sign-out, remote sign-out |
-| Session-only: people order seed, media mode | sessionStorage `socialhub-circle-order-v1`, `socialhub-media` | no | tab close |
+| Data | Where | At rest | In backups | Removed by |
+|---|---|---|---|---|
+| Device journal: session token, account id, email, keys, MLS state, chat history, contacts (notes, messengers, where you met, home address), username, connections, close friends, peer names, outbox, upload state; chat pages | IndexedDB `socialhub-device-v1` / `journal`, `pages` (`backend/core.worker.ts`, `chat-page-store.ts`) | **sealed** by the core under the master key (pages: device key); `api_url`, `device_id`, public `bundle` in clear | browser profile only | sign-out, account deletion (`wipeDevice`) |
+| Wrapped master key; device key; device epoch | `socialhub-device-v1` / `keys` | AES-GCM under the non-extractable device key; key non-extractable; epoch is a counter | — | sign-out, deletion |
+| Chat list cache (titles, members, last message, names, small pictures) | `socialhub-chat-list-v1` | sealed | — | sign-out, deletion, another account |
+| Offline feed (10 posts with card media, 20 events, 50 spaces, avatars) | `socialhub-feed-v1` | sealed | — | sign-out, deletion |
+| Own profile photo | `socialhub-own-photo-v1` | sealed | — | sign-out, deletion |
+| Kept chat photos (thumb, feed, full); on-device summaries | `socialhub-media-v1` / `parts`, `voice-maps` | sealed bytes **and metadata** (type, sent time, file name); readable: part id (chat/message ids), chat id, size | — | Settings → Storage, sign-out, deletion |
+| Voice message drafts (audio, chat id and name) | `socialhub-voice-drafts-v2` (`lib/voice-session.ts`) | **sealed** (was clear `socialhub-voice-drafts` until 19 Dec 2026, migrated) | — | sending/deleting, sign-out, deletion |
+| Unsent post (text, audience, place, media, audio, transcript, poll); demo/guest drafts | `socialhub-post-draft-v2`, `socialhub-post-drafts-v2` (`lib/post-draft-store.ts`) | **sealed** (was clear, migrated) | — | posting, discarding, sign-out, deletion |
+| Text, links and files shared into the installed web app | `socialhub-share-v2` (written by `static/reminder-sw.js`) | **sealed** (was clear Cache Storage `socialhub-share`, deleted) | — | when the app opens it; after 24 h; deletion |
+| Private name; own city and coarse point (~5 km); own city per account; blocked ids; catch-up marks (contact ids); event reminder and cancelled-summary marks; starred conference sessions already announced; check-in spaces dismissed today, own demo check-ins | IndexedDB `socialhub-private-prefs-v2`, one sealed row per key (`privatePrefs`, `lib/secure-store.ts`) | **sealed** (was localStorage, migrated) | — | sign-out, deletion |
+| Demo state (profile, people, posts, events, spaces, chats, contacts with phone, email, notes, home address and coordinates), demo own profile, birthday, scheduled messages, moderation | same sealed record | **sealed** (was localStorage `socialhub-ui-demo-v1`, `socialhub.demo*`, migrated) | — | demo reset, sign-out, deletion |
+| Demo contact photos; own demo posts with media | `socialhub-ui-demo-photos-v2`, `socialhub-ui-demo-posts-v2` | **sealed** (was clear, migrated) | — | demo reset, deletion |
+| Reminder snapshot for the service worker (chat names, reminder → chat); shown-reminder ids | `socialhub-reminders` | snapshot sealed; ids in clear (opaque) | — | sign-out, deletion |
+| Notification key (X25519) | `socialhub-notify` | non-extractable | — | sign-out, deletion |
+| Demo sticker packs (own images; demo build only) | `socialhub-stickers` | **clear (open item)** | — | deletion |
+| Public directory (public profiles, 24 h) | localStorage `socialhub-directory-v1` | clear (public profiles); the lookup key (account and coarse own point) only as a salted hash | — | sign-out |
+| Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | clear (no personal data) | — | sign-out, deletion (`wipeDevice`) |
+| App lock: on/off, delay, check value of the PIN (salt + Argon2id) | localStorage `socialhub-app-lock` | hash only | — | lock off, sign-out, deletion |
+| Preferences (appearance, palette, language, demo settings, recent emoji and stickers, people view and filters, map layers, notification switches, reply-reminder delay, auto-download, video muted, last-seen on/off, calendar prompt on/off, composer defaults keyed by account id, one-time notes) | localStorage `socialhub-*` (reviewed in `scripts/private-storage-allowlist.json`) | clear (no personal data) | — | sign-out, deletion |
+| Push subscription id | localStorage `socialhub-push-subscription-v1` | clear (technical) | — | sign-out |
+| Invite token, group invite key, profile link code (until opened) | sessionStorage `socialhub-invite`, `socialhub-group-invite`, `socialhub-profile-link` | clear, tab lifetime **(open item: keep in memory)** | browsers may keep it for session restore | opening it, tab close |
+| Diagnostics (numbers only), model and translation files, photo-check licence | `socialhub-diagnostics`, Cache Storage `socialhub-model-*`, `socialhub-whistle-v1`, `socialhub-private-photo-*`, `socialhub-private-photo-license` | clear (no personal data) | — | retention, deletion |
+| Notification previews (sender, up to 200 characters) | the operating system's notification centre | system | system | the OS |
 
 Legal basis for all of it: § 25(2) TDDDG (strictly necessary) and Contract. Nothing is used for
 tracking.
 
-### Apple (iPhone, iPad, Mac)
+### Apple (iPhone, iPad, Mac, Watch, extensions)
 
-| Data | Where | Protection | Removed by |
-|---|---|---|---|
-| Master key | Keychain, service `dev.socialhub.core`, account `master` | `AfterFirstUnlockThisDeviceOnly` | sign-out |
-| Device journal (same content as web) | Application Support `SocialHub/core-journal.json` | sealed by the core; iOS file protection; excluded from backup | sign-out |
-| App state incl. **saved contacts in plaintext JSON** (phone, email, notes, home address with coordinates, meeting place) | Application Support `SocialHubLive/` or `SocialHubDemo/demo-state.json` | iOS `completeFileProtection`; **none on macOS; included in device backups (F4)** | demo reset only |
-| Settings | `…/demo-settings.json` | as above | nothing |
-| Own post media and **decrypted live feed media** | `…/post-media/` | iOS `completeFileProtection` | sign-out; **orphans after relaunch (F5)** |
-| Contact photos | `SocialHubDemo/ContactPhotos/` | iOS `completeFileProtection` | per-contact delete only |
-| Chat list cache (same content as web) | Application Support `SocialHub/chat-list.sealed`; key: Keychain service `dev.socialhub.chatlist` (`Core/ChatListVault.swift`; Watch the same in its own container) | AES-GCM (CryptoKit), key `AfterFirstUnlockThisDeviceOnly`; iOS/watchOS `completeFileProtectionUntilFirstUserAuthentication`; excluded from backup | sign-out, account deletion, another account opening |
-| App lock (off by default): on/off and "Lock after" time; unlocking uses Face ID, Touch ID or the device passcode (LocalAuthentication), so the app stores no PIN or biometric data | UserDefaults `socialhub-app-lock` (`AppLockPolicy.swift`) | app container | turning it off, sign-out, remote sign-out, account deletion |
-| Local username, consent record, recent emoji, video muted | UserDefaults `socialhub-local-profile`, `socialhub-consent`, `socialhub-recent-emoji`, `socialhub-video-muted` | app container | nothing |
-| Chat reminder notifications (manual and reply reminders) | UNUserNotificationCenter; title/body name the chat or person only, never message text (`ChatReminders.swift`) | lock screen | when delivered, withdrawn on sync, sign-out and account deletion |
-| Voice message drafts: the recording as it is made (CAF) and a stopped one not yet sent, with a JSON note of the chat | Application Support `VoiceDrafts/` (`VoiceSession.swift`) | iOS file protection | sending or deleting it, sign-out, account deletion |
-| System caches (MapKit tiles, AVFoundation) | Caches | system | system |
+On iOS, iPadOS and watchOS sealed files also get Data Protection ("complete until first user
+authentication" or "complete"); macOS has no per-file Data Protection, so there the sealing is
+the protection. Every app folder is excluded from device and iCloud backups.
 
-There is no `PrivacyInfo.xcprivacy` (required-reason API: UserDefaults) **(F6)**.
+| Data | Where | At rest | Backups | Removed by |
+|---|---|---|---|---|
+| Master key; notification, share and widget keys; sealed-store keys | Keychain `dev.socialhub.core`, `dev.socialhub.<purpose>[.<container>]` | `AfterFirstUnlockThisDeviceOnly`, not synchronized | never | sign-out, deletion |
+| Device journal (same as web) | `Application Support/SocialHub/core-journal.json` | sealed by the core | excluded | sign-out |
+| Chat list, offline feed, own profile photo, message summaries | `SocialHub/{chat-list,feed,own-profile-photo}.sealed`, `summaries-v2/` | sealed | excluded | sign-out, deletion |
+| Decrypted chat photos, videos, voice and files, and their index | `SocialHub/chat-media/` | **sealed** (was clear `SocialHub/ChatMedia/`, migrated and overwritten) | excluded | Storage settings, sign-out, deletion |
+| Voice message drafts (audio, chat id and name) | `SocialHub/voice-drafts/`; the recording in progress in `tmp/SocialHubVoiceWork/` | **sealed** on pause, stop and when the app goes to the background (was clear `VoiceDrafts/`, in backups; migrated); in progress: protected temp file | excluded | sending, deleting, sign-out |
+| Post drafts and their media; prepared chat media | `SocialHub/PostDraft/`, `ChatMediaDrafts/` | **sealed** (was clear) | excluded | posting, discarding, sign-out |
+| Own post media; demo state and settings (live mode: ids only); demo contact photos; own stickers | `SocialHubLive|Demo/post-media/`, `…/demo-state.json.sealed`, `SocialHubDemo/ContactPhotos/`, `SocialHubStickers/` | **sealed** (was clear; F4 contacts in live mode were already only in the journal) | excluded | demo reset, sign-out, deletion |
+| Private settings: private name and username, own location, blocked ids, saved space and event names, RSVPs, calendar ids, directory city, catch-up and birthday marks, starred conference sessions already announced, transcript corrections, demo transcripts | `SocialHub/private-prefs.plist.sealed`, `transcript-corrections.sealed` | **sealed** (were UserDefaults, in backups; migrated and removed) | excluded | sign-out, deletion |
+| Catch-up queue (planned reminder texts with names) | App Group `CatchUp/catchup-queue.sealed` (macOS `Application Support/CatchUp/`) | **sealed** (was clear, in backups, not wiped) | excluded | re-planning, sign-out |
+| Widget snapshot; notification previews, sender thumbnails, quick-reply outbox | App Group `Widgets/`, `NotificationPreviews/`, `NotificationAvatars/`, `NotificationActionOutbox/` | sealed | excluded | sign-out, TTL |
+| Files and voice notes shared through the share extension; share manifests | App Group `ShareInbox/` | **sealed** with the share key (files were clear) | excluded | delivery, expiry, sign-out |
+| Live contact photos | Caches `SocialHubContactPhotos/` | AES-GCM (key from the master key) | Caches | sign-out |
+| Watch state and People snapshot | Watch `socialhub-watch-{state,people}.sealed` | sealed | excluded | Watch sign-out |
+| Decrypted feed media of this launch; copies for players, Quick Look, share sheet, export, the recovery-key file, Watch videos | `tmp/SocialHubLiveMedia/<launch>/`, `tmp/socialhub-open/`, `tmp/SocialHubExport-*` and similar | protected temp files | not backed up | after use; swept at launch and sign-out (`PrivateTemporaryFiles.sweep`) |
+| Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar sync on/off) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
+| Spotlight: contacts and public posts, events, spaces (only when "Show in Search" is on) | CoreSpotlight | system index (friends-only posts are no longer indexed) | system | sign-out, app lock, switch off |
+| Chat reminder, birthday, catch-up and message notifications | UNUserNotificationCenter / lock screen | system | system | delivered; withdrawn on sync and sign-out |
+| Public directory pages, public HTTP responses, MapKit tiles | Caches | clear (public) | Caches | sign-out, system |
+
+Privacy manifests (`PrivacyInfo.xcprivacy`): app (UserDefaults CA92.1, FileTimestamp C617.1/3B52.1,
+DiskSpace E174.1/85F4.1, SystemBootTime 35F9.1), notification extension, share extension, widgets
+and Watch (F6).
+
 - **Check-in geofences** (iPhone, docs/specs/check-ins.md): with "Suggest check-ins near saved spaces"
   on and location access "Always", iOS Core Location watches up to 20 saved spaces (150 m) on the
   device. The position and the regions never leave the device; nothing is sent until the person taps
-  "I'm here". "Not now" choices for the day are in `UserDefaults`.
+  "I'm here". "Not now" choices for the day, saved spaces and Live Activity marks are in the sealed private settings.
+
+### CLI and TUI
+
+| Data | Where | At rest | Removed by |
+|---|---|---|---|
+| Device journal | `$SOCIALHUB_SESSION` (default `.local/client/default.json`), 0600 | sealed by the core (header with the password-wrapped master key in clear, as on web/Apple) | `socialhub logout` / TUI Logout (zeroed, then deleted) |
+| Media chunk cache | `<session>.media-cache/`, 0600 | ciphertext | size cap (512 MiB); `socialhub logout` / TUI Logout |
+| Exports the person asks for (`--export`, `download-file`, `event-ics`) | the path they give, 0600 | clear (user-directed output) | the person |
+
 
 ## 2. On the server (PostgreSQL)
 
@@ -200,7 +241,7 @@ Basis: Contract.
 | `media_objects`, `media_chunks`, `post_media` | owner, purpose (`chat`, `chat_file` for voice messages and files up to 100 MB, `post`, `profile`, `group`), conversation, size, chunk count/digests | metadata; public-post media keys are in the plaintext manifest | chat and chat_file 7 days; post media while the post exists; unfinished/unattached 1 day; **expired rows kept (F12)** |
 | `post_share_links` | keyed hash of a share-link token, post id, time | metadata (the content key is only in the link, never sent to the server) | until the author stops sharing, changes the audience or deletes the post |
 | `media_ai_checks` | per uploaded public-draft media object: owner, the checked object ids, AI score and label, provider calls, time | metadata (the verdict only; never the media or its key) | as long as the media object (unattached uploads: one day) |
-| `ai_recheck_queue` | an AI-generated check that waits for Sightengine: post id and media index, or account id and picture kind; a fingerprint of the media object ids or the check id; attempts, status, the AI verdict | metadata (never the media or its key) | finished entries 7 days; unfinished ones are given up after 30 days |
+| `ai_recheck_queue` | an AI-generated check of public post media that waits for Sightengine: post id and media index (profile pictures are never queued; migration 0132 dropped earlier entries); a fingerprint of the media object ids or the check id; attempts, status, the AI verdict | metadata (never the media or its key) | finished entries 7 days; unfinished ones are given up after 30 days |
 | `post_likes` | post, account, time | plaintext | until unliked or post deleted |
 | `post_hides` | what a reader hid | plaintext | while the account exists |
 | `events`, `event_attendance` | title, description, times, link, curated interest ids; attendees | plaintext | while the account exists |
@@ -209,8 +250,8 @@ Basis: Contract.
 | `spaces`, `space_saves` | title, category, description, **address, hours, city, coordinates**, curated interest ids; saves | plaintext | while the account exists |
 | `event_checkins` (0130, docs/specs/check-ins.md) | account, event id (an account event, a community listing or an event bundled in the apps such as `40c3`), check-in time, the event's end | plaintext metadata, written only after the person taps "I'm here"; shown only to accounts checked in to the same event, and then only for listed (public) profiles with their public directory fields; **never a location** | until the event ends (maintenance deletes it), "I left", a check-in elsewhere, switching to another account, or account deletion |
 | space check-ins (docs/specs/check-ins.md) | **not stored on the server.** The running check-in (space id, until, audience) is in the E2EE `preferences` record and in the sealed peer cards of the chosen audience; the opt-in notification is a preview sealed on the sender's device to each audience device and passed on as an Apple background push, never stored | E2EE | 3 hours at most |
-| **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures | public: plaintext; private: E2EE | until replaced/deleted |
-| `image_checks` | account, kind, SHA-256 of each checked variant, result | metadata + verdict | 1 day unless a profile image uses it |
+| **[branch]** `profile_images` | current public (plaintext objects) and private (E2EE object ids) profile pictures and backgrounds. No AI label: the `ai`/`ai_generated` columns stay false/empty (migration 0132 cleared earlier ones; no profile picture goes to an outside service, owner 19 Dec 2026) | public: plaintext; private: E2EE | until replaced/deleted |
+| `image_checks` | account, kind, SHA-256 of each checked variant, result (public: passed the size and known-CSAM checks; private: the device's check, attested or unverified) | metadata + verdict | 1 day unless a profile image uses it |
 | `quota_usage` | account, quota (public posts, public media units, Met/close posts, private media items, video minutes, upload bytes), month or day, count | counts only | the worker drops rows older than two months; with the account |
 | `promo_grants`, `promo_counters` | launch promo: account, grant time, expiry (no email or other data); one counter of grants handed out | plaintext | grant: while the account exists; counter: kept (a number, no personal data) |
 | `accounts.public_profile.interests` | **public interests**: curated ids and up to 5 custom tags the person made public (docs/specs/interests.md) | plaintext, shown to signed-in people and in the public preview | until changed or the account is deleted |
@@ -318,10 +359,10 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 |---|---|---|---|---|
 | Hetzner Online GmbH (Germany): Cloud VM and Object Storage, own account and projects | processor | everything in sections 2-5 (database, ciphertext objects, encrypted backups, TLS termination) | Falkenstein (DE) for the VM and objects, Nuremberg (DE) for backups. **Until the cutover the staging stack still runs on the OpenMates dev host** (F21) | Art. 28 DPA to be concluded in the Hetzner account **before** the cutover (Hetzner provides a standard AV contract); technical measures in the runbook (client-side encrypted objects, age-encrypted backups, key-only SSH, firewall) |
 | Brevo (Sendinblue SAS, France) | processor | email address, code, email text | EU | DPA needed |
-| TypeSafe AI "Jev" (USA), fallback OpenRouter (USA) | processor | public post text and images; reported content (incl. disclosed private posts); **[branch]** profile images | USA | off by default (`none`); DPA + SCC/DPF needed |
-| **[branch]** Sightengine (France) | processor | public post images/frames and public profile photos | EU | off by default; DPA needed |
+| TypeSafe AI "Jev" (USA), fallback OpenRouter (USA) | processor | public post, event and project text and images; group names, tags; reported text (reports with pictures go to a person). **Never profile pictures or backgrounds, public or private, or group photos** (owner, 19 Dec 2026) | USA | off by default (`none`); DPA + SCC/DPF needed |
+| **[branch]** Sightengine (France) | processor | public post, event and project images and video frames only, checked once Post is pressed with Everyone (never while drafting). **Never profile pictures or backgrounds, public or private, or group photos** (owner, 19 Dec 2026) | EU | off by default; DPA needed |
 | Desert Ant Labs | SDK licensing | random installation ID, app identity, platform, model and SDK versions, licence key or token, and network headers. [Exact fields](../reports/private-photo-sdk.md) | — | used for on-device model licensing |
-| Shield (C3P, Canada) | known abuse material matching | PDQ hashes of public images and sampled public video frames | Canada | enabled on staging; EU Standard Contractual Clauses where required |
+| Shield (C3P, Canada) | known abuse material matching | PDQ hashes (computed on our server) of public post images, sampled public video frames and public profile pictures and backgrounds; never an image | Canada | enabled on staging; EU Standard Contractual Clauses where required |
 | Vercel Inc. (USA) | processor | IP and request data when loading the web app | USA | DPA (DPF) needed |
 | OpenStreetMap tiles (OSMF, UK), Photon (komoot, Germany), Overpass API (FOSSGIS, Germany) | **independent controllers**, called from the browser | IP, viewed map area, typed search text, coordinates for "near me"; the contact form reverse-geocodes the current position automatically when permission was granted earlier **(F22)** | UK/DE | to decide: proxy or disclose |
 | Apple (MapKit, CLGeocoder, App Store, TestFlight) | independent controller | search text, coordinates | — | disclosed |
@@ -335,9 +376,9 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | F1 | Chat messages kept 30 days, not deleted on delivery | shorten (recommend 14 days) or per-device acks | open: Marco to decide |
 | F2 | Web sign-out leaves the device key and local username | clear them on sign-out; full wipe on deletion | **fixed**: sign-out and deletion wipe the browser completely (owner decision 28 Nov) |
 | F3 | Demo contacts unencrypted in localStorage | real build keeps contacts in the encrypted journal; demo stays a demo | documented |
-| F4 | Apple contacts plaintext JSON, in backups, no macOS protection | move contacts into the core journal; exclude from backup | **fixed**: live mode keeps contacts only in the encrypted core journal; app files excluded from backups, file protection on macOS too |
+| F4 | Apple contacts plaintext JSON, in backups, no macOS protection | move contacts into the core journal; exclude from backup | **fixed**: live mode keeps contacts only in the encrypted core journal; app files excluded from backups. Correction 19 Dec: file protection was iOS-only; since 19 Dec every private file is sealed, so macOS is covered (F24) |
 | F5 | Apple decrypted feed media orphaned after relaunch | clear at launch in the background; memory cache; wipe on sign-out | **fixed** |
-| F6 | No `PrivacyInfo.xcprivacy` | add the manifest (UserDefaults CA92.1) | **fixed** |
+| F6 | No `PrivacyInfo.xcprivacy` | add the manifest (UserDefaults CA92.1) | **fixed**; 19 Dec: manifests for the notification extension and Watch, DiskSpace and SystemBootTime reasons added |
 | F7 | Inactive guest identities never cleaned | delete after 90 days without the device connecting; tell guests once | **fixed** (90 days, `accounts.last_seen_at`) |
 | F8 | `auth_throttle` never cleaned | delete rows idle > 1 day | **fixed** |
 | F9 | `key_material_audit` with User-Agent never cleaned | keep 90 days | **fixed** |
@@ -355,6 +396,8 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | F21 | Hosting not decided | Hetzner Cloud + Object Storage in SocialHub's own account (decided 18 Dec 2026); conclude the DPA, then run the migration ([checklist](../runbooks/hetzner-checklist.md)); record the DPA date here | Marco |
 | F22 | Map/search calls to third parties from the browser | proxy or disclose; stop the automatic reverse-geocode | automatic reverse-geocode **removed**; disclosed; proxy is an open question |
 | F23 | No backups | encrypted nightly backups, 14 days; deleted data not restored | Marco/ops |
+| F24 | Private data in clear on clients: web voice and post drafts, shared forms, media metadata, private name/location/ids in localStorage, demo state; Apple chat media, voice and post drafts, transcripts and private values in UserDefaults, catch-up queue, shared files, temp leftovers, Spotlight friends-only posts | seal everything private (owner rule 19 Dec 2026), migrate, add a CI check | **fixed** ([report](../reports/privacy-at-rest-2026-12-19.md)); open: web session-only invite tokens, demo stickers, Apple demo chat media copies |
+| F25 | Composer AI check sends a picture to Sightengine while the audience is Everyone, also when the post is then switched to Met | check only when posting publicly | open: Marco to decide (report, "Review only") |
 
 ## 9. Added by the deletion feature (migration 0016)
 

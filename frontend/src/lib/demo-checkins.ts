@@ -5,20 +5,21 @@
 import type { CheckinsBackend } from "./backend/types";
 import { DEFAULT_SETTINGS, SPACE_MS, windowOpen, type CheckinSettings, type EventCheckin, type HerePerson, type PeerSpaceCheckin, type SpaceCheckin } from "./checkins";
 import { demo } from "./demo";
+import { privatePrefs } from "./secure-store";
 
 const KEY = "socialhub-demo-checkins";
 interface Stored { event: EventCheckin | null; space: SpaceCheckin | null; settings: CheckinSettings }
 
 function read(): Stored {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Stored> | null;
+    const raw = JSON.parse(privatePrefs.get(KEY) ?? "null") as Partial<Stored> | null;
     return { event: raw?.event ?? null, space: raw?.space ?? null, settings: { ...DEFAULT_SETTINGS, ...raw?.settings } };
   } catch {
     return { event: null, space: null, settings: { ...DEFAULT_SETTINGS } };
   }
 }
 function write(next: Stored) {
-  localStorage.setItem(KEY, JSON.stringify(next));
+  privatePrefs.set(KEY, JSON.stringify(next));
 }
 
 /** Sample people at the event: two you've met, three others (one without a public profile). */

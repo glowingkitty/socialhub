@@ -50,6 +50,10 @@ struct SocialHubApp: App {
     #endif
 
     init() {
+        // Private files are sealed from the first write (Core/PrivateFileSealer.swift).
+        KeychainFileSealer.install()
+        // Decrypted temporary copies an earlier launch left behind.
+        PrivateTemporaryFiles.sweep()
         AudioSessionGate.configureAtLaunch()
         if ProcessInfo.processInfo.arguments.contains("-SHResetVoiceTapHint") {
             UserDefaults.standard.removeObject(forKey: "voice-tap-hint-seen")
@@ -82,7 +86,7 @@ struct SocialHubApp: App {
         // relaunches to check they were kept (`-SHKeepModeration`; ModerationPreviewStates.swift).
         if testing, !arguments.contains("-SHKeepModeration") {
             UserDefaults.standard.removeObject(forKey: DemoModeration.storageKey)
-            UserDefaults.standard.removeObject(forKey: BlockedPeople.storageKey)
+            PrivatePrefs.shared.removeObject(forKey: BlockedPeople.storageKey)
         }
         // UI tests: the app lock starts off unless a test relaunches to see it lock (`-SHKeepAppLock`).
         if testing, !arguments.contains("-SHKeepAppLock") {

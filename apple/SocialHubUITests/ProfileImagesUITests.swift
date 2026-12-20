@@ -110,7 +110,6 @@ final class ProfileImagesUITests: SocialHubUITestCase {
     func testPickerRejectionsShowTheWebSentences() {
         let sentences: [(String, String)] = [
             ("noFace", "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you."),
-            ("aiGenerated", "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you."),
             ("explicit", "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine."),
             ("invalid", "This picture couldn’t be prepared. Try another one."),
             ("notAllowed", "This picture can’t be used."),
@@ -124,28 +123,6 @@ final class ProfileImagesUITests: SocialHubUITestCase {
                 XCTAssertFalse(app.buttons["profile-image-retry-\(kind)"].exists, "no retry for \(variant)")
                 XCTAssertEqual(app.buttons["Choose a \(kind) photo"].exists, true)
             }
-        }
-    }
-
-    /// Owner rule (5 Dec 2026): an AI-generated private picture is refused with the "recognise you"
-    /// sentence and only "Choose another" and "Cancel"; the private picture never shows the AI label.
-    /// Web: profile-image-picker.spec.ts, flows/profile-ai-labels.spec.ts.
-    func testAiGeneratedPrivatePictureOffersOnlyChooseAnotherAndCancel() {
-        picker("aiGenerated") { app in
-            XCTAssertTrue(element(app, "profile-image-error-private").label.contains(
-                "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you."))
-            XCTAssertFalse(app.buttons["profile-image-retry-private"].exists, "the same picture would fail again")
-            XCTAssertTrue(app.buttons["profile-image-choose-private"].exists)
-            XCTAssertTrue(text(app, containing: "Choose another").exists)
-            XCTAssertFalse(app.buttons["profile-image-remove-private"].exists)
-            XCTAssertFalse(element(app, "media-ai-label").exists)
-            let cancel = app.buttons["profile-image-cancel-private"]
-            XCTAssertEqual(cancel.label, "Cancel")
-            cancel.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "cancel")
-        }
-        picker("privateDoneAi") { app in
-            XCTAssertFalse(element(app, "media-ai-label").exists, "never on the private picture")
         }
     }
 
@@ -170,7 +147,8 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         }
     }
 
-    func testPickerSavedStatesOfferChangeAndRemoveAndLabelAiPictures() {
+    /// No profile picture carries the AI label (owner, 19 Dec 2026). Web: profile-image-picker.spec.ts.
+    func testPickerSavedStatesOfferChangeAndRemoveWithoutAiLabels() {
         picker("done") { app in
             XCTAssertTrue(text(app, containing: "Saved.").exists)
             XCTAssertFalse(app.buttons["Remove private photo"].exists)
@@ -179,10 +157,6 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         picker("publicDone") { app in
             XCTAssertTrue(app.buttons["Remove public photo"].exists)
             XCTAssertFalse(element(app, "media-ai-label").exists)
-        }
-        picker("publicDoneAi") { app in
-            XCTAssertTrue(text(app, containing: "Saved. It’s labelled “AI generated” for everyone.").exists)
-            XCTAssertEqual(element(app, "media-ai-label").label, "AI generated")
         }
     }
 
@@ -210,9 +184,6 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         step("privateNoFace") { app in
             XCTAssertTrue(element(app, "profile-image-error-private").label.contains("We couldn’t clearly see a face."))
         }
-        step("privateAi") { app in
-            XCTAssertTrue(element(app, "profile-image-error-private").label.contains("AI-generated images aren’t allowed as your private profile picture"))
-        }
         step("privateDone") { app in
             let next = app.buttons["profile-photos-continue"]
             XCTAssertEqual(next.label, "Continue")
@@ -231,9 +202,9 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         step("publicChecking") { app in
             XCTAssertTrue(text(app, containing: "Checking your photo…").exists)
         }
-        step("publicDoneAi") { app in
+        step("publicDone") { app in
             XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Continue")
-            XCTAssertTrue(element(app, "media-ai-label").exists)
+            XCTAssertFalse(element(app, "media-ai-label").exists)
         }
     }
 

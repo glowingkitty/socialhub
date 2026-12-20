@@ -425,13 +425,16 @@ struct ProfilePage: View {
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
                           photoConfirmation: photoConfirmation.map { confirmation in
-                              PhotoConfirmationView(confirmation: confirmation, own: own, onAnswer: { check, yes in
+                              PhotoConfirmationView(confirmation: confirmation, own: own,
+                                                    context: PhotoQuestions.Context(person: person, contacts: model.state.contacts),
+                                                    onAnswer: { check, answer in
                                   guard let live = model.guest.live, let account = model.profileAccountId(person.id) else {
                                       throw CoreError("404: profile_photo_unavailable")
                                   }
-                                  try await live.confirmProfilePhoto(person: account, check: check, yes: yes)
+                                  try await live.answerPhotoQuestion(person: account, check: check, answer: answer)
                                   photoConfirmation = try? await live.profilePhotoConfirmation(person: account)
-                              }, onUpdate: own && ownMediaEditable ? { openMediaSheet(.picture) } : nil)
+                              }, onUpdate: own && ownMediaEditable ? { openMediaSheet(.picture) } : nil,
+                                                    learnMore: { model.guest.openLegal(.privacy, section: PhotoQuestions.learnMoreSection) })
                           },
                           photoConfirmed: photoConfirmation?.state == .verified,
                           photoAi: person.avatarAi == true,

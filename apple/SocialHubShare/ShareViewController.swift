@@ -41,7 +41,7 @@ struct ShareExtensionRoot: View {
         Group {
             if model.loaded {
                 ShareSheetView(share: model.share, targets: model.targets, suggestedChat: model.suggestedChat,
-                               fileFolder: model.folder, guest: model.access?.guest == true,
+                               fileFolder: model.folder, fileInbox: model.inbox, guest: model.access?.guest == true,
                                compactComposers: true, publishingAllowed: model.access?.publishingAllowed, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -109,7 +109,7 @@ final class ShareViewController: PlatformViewController {
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         do {
             let folder = try inbox.prepare(model.id)
-            model.share = try await ShareItemLoader.load(items, into: folder)
+            model.share = try await ShareItemLoader.load(items, into: folder, inbox: inbox)
             model.folder = folder
         } catch ShareLoadError.tooLarge(let name) {
             inbox.remove(model.id)
@@ -165,7 +165,7 @@ final class ShareViewController: PlatformViewController {
                     var prepared: [JSONValue] = []
                     for file in request.share.files {
                         guard ContinuousClock.now < deadline else { throw CoreError("share_staging_time") }
-                        let descriptor = try await ShareBackgroundTransfer.prepare(file, for: recipient, identity: identity, in: folder)
+                        let descriptor = try await ShareBackgroundTransfer.prepare(file, for: recipient, identity: identity, in: folder, inbox: inbox)
                         prepared.append(descriptor)
                     }
                     staged[recipient] = prepared

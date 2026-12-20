@@ -11,6 +11,7 @@
  * Saves are queued, so two fields saved at once never overwrite each other (each save reads the
  * current profile first). The fixtures demo keeps the same shape in this browser.
  */
+import { privatePrefs } from "./secure-store";
 import { backend, REAL_BACKEND } from "./backend";
 import type { PublicLink, PublicProfileFields, SharedProfile } from "./backend/types";
 import { demo, saveDemo } from "./demo";
@@ -48,7 +49,7 @@ const DEMO_KEY = "socialhub.demoOwnProfile";
 interface DemoOwn { shared: SharedProfile; public: PublicProfileFields }
 function demoLoad(): DemoOwn {
   try {
-    const saved = JSON.parse(localStorage.getItem(DEMO_KEY) ?? "null") as DemoOwn | null;
+    const saved = JSON.parse(privatePrefs.get(DEMO_KEY) ?? "null") as DemoOwn | null;
     if (saved?.shared && saved.public) return saved;
   } catch {
     // A broken entry starts over.
@@ -59,7 +60,7 @@ function demoLoad(): DemoOwn {
   };
 }
 function demoSave(next: DemoOwn) {
-  localStorage.setItem(DEMO_KEY, JSON.stringify(next));
+  privatePrefs.set(DEMO_KEY, JSON.stringify(next));
   demo.me.about = next.shared.note ?? "";
   if (next.shared.name) demo.me.name = demo.me.privateName = next.shared.name;
   if (next.shared.home_city?.name) demo.me.homeCity = next.shared.home_city.name;

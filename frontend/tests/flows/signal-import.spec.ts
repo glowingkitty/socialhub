@@ -32,7 +32,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
   await page.getByRole("checkbox", { name: "Select all matches" }).check();
   await page.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(page.getByRole("status")).toHaveText("1 contact added.");
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!));
+  const stored = await page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!));
   expect(stored.contacts).toHaveLength(1);
   expect(stored.contacts[0]).toMatchObject({
     name: "Juniper Vale", phone: "+12025550101", notes: "Last contact on Signal: 2024-12-06",
@@ -77,7 +77,7 @@ test("settings leads to Add contact and closing import discards results", async 
   await page.getByRole("link", { name: "Import instead" }).click();
   await page.getByRole("button", { name: "Signal", exact: true }).click();
   await expect(page.getByRole("button", { name: "Try with a sample file" })).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1") ?? "{}").contacts ?? [])).toEqual([]);
+  expect(await page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1") ?? "{}").contacts ?? [])).toEqual([]);
   if (page.viewportSize()!.width >= 900) {
     const sample = await readFile(path.resolve("src/lib/signal-import/sample.jsonl"), "utf8");
     const dataTransfer = await page.evaluateHandle((jsonl) => {
@@ -111,7 +111,7 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
 
   const corrupted = await page.evaluate(async () => {
     const key = "socialhub-ui-demo-v1";
-    const state = JSON.parse(localStorage.getItem(key)!);
+    const state = JSON.parse((globalThis as any).__shStored(key)!);
     state.contacts[0].name = "\ud83c " + state.contacts[0].name;
     state.contacts[0].notes = "\ud83c private synthetic note";
     state.contacts[0].photoId = "synthetic-corrupt-photo";
@@ -140,17 +140,19 @@ test("Unicode imports and corrupted browser contacts survive opening People", as
   await page.goto("/#people");
   const cards = page.getByRole("button", { name: /^View .*👩🏽‍💻/ });
   await expect(cards.first()).toBeVisible();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  const stored = await page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts);
   expect(stored).toHaveLength(2);
   expect(stored[0].name).toBe("� " + repairedName);
   expect(stored[0].notes).toBe("� private synthetic note");
   await expect.poll(() => page.evaluate(() => new Promise<unknown>((resolve, reject) => {
-    const open = indexedDB.open("socialhub-ui-demo-photos", 1);
+    // The unreadable photo was dropped when the clear store was moved into the sealed one.
+    const open = indexedDB.open("socialhub-ui-demo-photos-v2", 1);
     open.onerror = reject;
+    open.onupgradeneeded = () => { open.result.createObjectStore("keys"); open.result.createObjectStore("items"); };
     open.onsuccess = () => {
       const db = open.result;
-      const tx = db.transaction("photos");
-      const request = tx.objectStore("photos").get("synthetic-corrupt-photo");
+      const tx = db.transaction("items");
+      const request = tx.objectStore("items").get("synthetic-corrupt-photo");
       tx.oncomplete = () => { db.close(); resolve(request.result); };
       tx.onerror = reject;
     };
@@ -196,6 +198,6 @@ test("imports a UTF-8 vCard from the Add contact screen", async ({ page }) => {
   await page.getByRole("checkbox", { name: /Éline Example/ }).check();
   await page.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(page.getByRole("heading", { name: "Import complete" })).toBeVisible();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  const saved = await page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts);
   expect(saved).toEqual(expect.arrayContaining([expect.objectContaining({ name: "Éline Example", phone: "+12025550129" })]));
 });

@@ -47,7 +47,9 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   // Christopher's reply arrives (demo: written into this browser's demo chat, then reloaded).
   await page.evaluate(() => {
     const key = "socialhub-ui-demo-v1";
-    const data = JSON.parse(localStorage.getItem(key));
+    // The demo state is sealed (lib/secure-store.ts): read it through the test hook; a value in
+    // clear localStorage is moved into the sealed store on the next load.
+    const data = JSON.parse(globalThis.__shStored ? globalThis.__shStored(key) : localStorage.getItem(key));
     const chat = data.conversations.find((entry) => entry.id === "christopher" || entry.personIds?.[0] === "christopher");
     chat.messages.push({
       id: "mention-reply", authorId: "christopher", time: "18:05", sentAt: new Date().toISOString(),

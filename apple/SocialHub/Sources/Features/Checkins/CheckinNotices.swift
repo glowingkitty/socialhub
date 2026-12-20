@@ -24,16 +24,16 @@ enum CheckinNotices {
     /// What a background launch needs to decide (this device only).
     @MainActor
     static func remember(saved: [String], settings: Checkins.Settings) {
-        UserDefaults.standard.set(saved.sorted(), forKey: savedKey)
-        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: settingsKey) }
+        PrivatePrefs.shared.set(saved.sorted(), forKey: savedKey)
+        if let data = try? JSONEncoder().encode(settings) { PrivatePrefs.shared.set(data, forKey: settingsKey) }
     }
 
     /// Handles a `space_checkin` push. True when a notification was raised.
     static func handle(_ userInfo: [AnyHashable: Any], now: Date = Date()) async -> Bool {
         guard let sealed = userInfo["sealed"] as? String, let key = NotificationKeychain.load(),
               let plaintext = try? NotificationSeal.open(sealed, privateKey: key) else { return false }
-        let saved = Set(UserDefaults.standard.stringArray(forKey: savedKey) ?? [])
-        let settings = UserDefaults.standard.data(forKey: settingsKey)
+        let saved = Set(PrivatePrefs.shared.stringArray(forKey: savedKey) ?? [])
+        let settings = PrivatePrefs.shared.data(forKey: settingsKey)
             .flatMap { try? JSONDecoder().decode(Checkins.Settings.self, from: $0) } ?? Checkins.Settings()
         guard let notice = Checkins.notice(plaintext, saved: saved, settings: settings, now: now) else { return false }
         let content = UNMutableNotificationContent()

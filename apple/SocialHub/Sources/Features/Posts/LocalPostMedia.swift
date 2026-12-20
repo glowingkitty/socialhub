@@ -206,7 +206,14 @@ enum LocalMediaPart: Sendable {
 
 /// Files live beside the fixture JSON (demo posts) or in this launch's folder (live posts). The
 /// caller persists metadata after the files are written and removes them if saving fails.
+///
+/// Own media (demo and guest posts, `SocialHubDemo|SocialHubLive/post-media`) are sealed outside
+/// the temporary folder (`<id>.<ext>.sealed`, purpose `post-media`; SocialHubKit
+/// PrivateWorkingFiles.swift, docs/legal/data-inventory.md): views and players get a protected
+/// working copy in the temporary folder. Plaintext media of older builds are sealed and shredded
+/// at launch (`migrate`).
 struct LocalPostMediaStore: Sendable {
+    static let purpose = "post-media"
     let directory: URL
     /// Decrypted media of live posts: a folder per launch in the temporary directory, never in
     /// backups, removed on sign-out and swept in the background at the next launch
@@ -214,11 +221,31 @@ struct LocalPostMediaStore: Sendable {
     /// "cache" is this short-lived folder rather than memory.
     let liveDirectory: URL
     let liveIDs: LiveMediaIDs
+    private let kept: PrivateWorkingFiles
 
-    init(directory: URL, liveDirectory: URL = LocalPostMediaStore.liveRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)) {
+    init(directory: URL, liveDirectory: URL = LocalPostMediaStore.liveRoot.appendingPathComponent(UUID().uuidString, isDirectory: true),
+         container: String? = nil) {
         self.directory = directory
         self.liveDirectory = liveDirectory
         self.liveIDs = LiveMediaIDs()
+        kept = PrivateWorkingFiles(directory: directory, purpose: Self.purpose, container: container)
+    }
+
+    /// Seals own media an older build kept in plaintext (launch, in the background).
+    func migrate() { kept.migrateAll() }
+
+    /// A decrypted copy of an own attachment's part in `folder` (the data export), complete file
+    /// protection; nil when there is none. The caller removes the folder when done.
+    func exportCopy(_ attachment: PostAttachment, _ part: LocalMediaPart = .full, into folder: URL) -> URL? {
+        guard exists(attachment, part), let data = try? Data(contentsOf: url(attachment, part)) else { return nil }
+        let target = folder.appendingPathComponent(name(attachment, part))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: target, options: options)
+        } catch {
+            return nil
+        }
+        return target
     }
 
     static var liveRoot: URL {
@@ -240,35 +267,50 @@ struct LocalPostMediaStore: Sendable {
         try? FileManager.default.removeItem(at: liveDirectory)
     }
 
-    private func folder(for attachment: PostAttachment) -> URL {
-        liveIDs.contains(attachment.id) ? liveDirectory : directory
-    }
 
     func url(_ attachment: PostAttachment, thumbnail: Bool = false) -> URL {
         url(attachment, thumbnail ? .thumb : .full)
     }
 
-    func url(_ attachment: PostAttachment, _ part: LocalMediaPart) -> URL {
+    private func name(_ attachment: PostAttachment, _ part: LocalMediaPart) -> String {
         let id = attachment.id.uuidString
-        let directory = folder(for: attachment)
         switch part {
-        case .thumb: return directory.appendingPathComponent(id + "-preview.png")
-        case .feed: return directory.appendingPathComponent(id + "-feed.jpg")
-        case .poster: return directory.appendingPathComponent(id + "-poster.jpg")
-        case .document: return directory.appendingPathComponent(id + "-document")
+        case .thumb: return id + "-preview.png"
+        case .feed: return id + "-feed.jpg"
+        case .poster: return id + "-poster.jpg"
+        case .document: return id + "-document"
         case .full:
             let ext = ["jpg", "png", "mp4", "mov", "webm", "m4v", "wav"].contains(attachment.fileExtension) ? attachment.fileExtension : "bin"
-            return directory.appendingPathComponent(id + "." + ext)
+            return id + "." + ext
         }
     }
 
+    /// A file URL for the part: live media in this launch's folder; own media a protected
+    /// working copy, decrypted when needed.
+    func url(_ attachment: PostAttachment, _ part: LocalMediaPart) -> URL {
+        if liveIDs.contains(attachment.id) { return liveDirectory.appendingPathComponent(name(attachment, part)) }
+        return kept.url(name(attachment, part))
+    }
+
     func exists(_ attachment: PostAttachment, _ part: LocalMediaPart) -> Bool {
-        FileManager.default.fileExists(atPath: url(attachment, part).path)
+        if liveIDs.contains(attachment.id) {
+            return FileManager.default.fileExists(atPath: liveDirectory.appendingPathComponent(name(attachment, part)).path)
+        }
+        return kept.exists(name(attachment, part))
     }
 
     /// The first of `parts` that is on disk.
     func available(_ attachment: PostAttachment, _ parts: [LocalMediaPart]) -> URL? {
-        parts.lazy.map { url(attachment, $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
+        parts.first { exists(attachment, $0) }.map { url(attachment, $0) }
+    }
+
+    /// Writes a part: live media to this launch's folder, own media sealed.
+    private func put(_ data: Data, _ attachment: PostAttachment, _ part: LocalMediaPart) throws {
+        if liveIDs.contains(attachment.id) {
+            try data.write(to: liveDirectory.appendingPathComponent(name(attachment, part)), options: options)
+        } else {
+            try kept.write(data, name(attachment, part))
+        }
     }
 
     private var options: Data.WritingOptions {
@@ -290,12 +332,12 @@ struct LocalPostMediaStore: Sendable {
                 let attachment = PostAttachment(id: UUID(uuidString: item.id) ?? UUID(), fileExtension: item.fileExtension,
                                                 width: item.width, height: item.height, duration: item.duration, document: item.document)
                 written.append(attachment)
-                try files.data(item, .full).write(to: url(attachment, .full), options: options)
+                try put(files.data(item, .full), attachment, .full)
                 if item.isAudio { continue }
-                try files.data(item, .thumb).write(to: url(attachment, .thumb), options: options)
-                if files.exists(item, .feed) { try files.data(item, .feed).write(to: url(attachment, .feed), options: options) }
-                if item.hasPoster { try files.data(item, .poster).write(to: url(attachment, .poster), options: options) }
-                if item.document != nil { try files.data(item, .document).write(to: url(attachment, .document), options: options) }
+                try put(files.data(item, .thumb), attachment, .thumb)
+                if files.exists(item, .feed) { try put(files.data(item, .feed), attachment, .feed) }
+                if item.hasPoster { try put(files.data(item, .poster), attachment, .poster) }
+                if item.document != nil { try put(files.data(item, .document), attachment, .document) }
             }
         } catch {
             remove(written)
@@ -306,12 +348,19 @@ struct LocalPostMediaStore: Sendable {
 
     func remove(_ attachments: [PostAttachment]) {
         for attachment in attachments {
-            for part in [LocalMediaPart.full, .thumb, .feed, .poster, .document] { try? FileManager.default.removeItem(at: url(attachment, part)) }
+            for part in [LocalMediaPart.full, .thumb, .feed, .poster, .document] {
+                if liveIDs.contains(attachment.id) {
+                    try? FileManager.default.removeItem(at: liveDirectory.appendingPathComponent(name(attachment, part)))
+                } else {
+                    kept.remove(name(attachment, part))
+                }
+            }
         }
     }
 
+    /// Removes every own media file, its working copies and its key (reset, sign-out).
     func reset() throws {
-        if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
+        kept.clear()
     }
 
     static func fileExtension(_ mime: String, video: Bool) -> String {
@@ -343,7 +392,7 @@ struct LocalPostMediaStore: Sendable {
         case .full: [.full]
         case .document: []
         }
-        for local in parts { try data.write(to: url(attachment, local), options: options) }
+        for local in parts { try put(data, attachment, local) }
         return attachment
     }
 
@@ -357,7 +406,7 @@ struct LocalPostMediaStore: Sendable {
         case .full: .full
         case .document: .document
         }
-        try data.write(to: url(attachment, local), options: options)
+        try put(data, attachment, local)
         guard part == .full, attachment.isVideo else { return attachment }
         let seconds = (try? await AVURLAsset(url: url(attachment, .full)).load(.duration).seconds) ?? 0
         return PostAttachment(id: attachment.id, fileExtension: attachment.fileExtension, width: attachment.width,

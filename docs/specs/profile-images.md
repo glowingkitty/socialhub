@@ -1,5 +1,16 @@
 # Profile images
 
+> **19 December 2026 (owner decision): no profile picture, public or private, background or group
+> photo is ever sent to any outside service.** The public picture and the public background no
+> longer go to Jev or Sightengine: no guideline model, no nudity or AI-generated detection, no AI
+> label (migration 0132 cleared the stored labels and queued rechecks). What remains: the face and
+> nudity check on the owner's device (private picture, private background, group photo), the
+> known-CSAM check (public kinds: this server computes the PDQ fingerprints of the pictures it holds
+> in plaintext anyway and only those go to Shield; private kinds: only client-computed SHA-256
+> digests are registered) and the routine check by people who met the owner
+> ([profile verification](profile-verification.md)). Sections below that still describe Jev or
+> Sightengine for profile pictures are history.
+>
 > Since 11 December 2026 (pictures) and 12 December 2026 (backgrounds), private profile pictures
 > and private backgrounds are checked **only on the owner's device** (owner decisions of 6, 11 and
 > 12 Dec 2026). Their bytes reach SocialHub only as end-to-end encrypted media, so they never go to
@@ -17,15 +28,13 @@ decisions of 28 Nov 2026.
 - Only signed-up accounts have profile images. Guests show the person icon.
 - Two images, both optional (the signup flow offers them; Edit profile changes or removes them):
   - **Public image**: shown to everyone. Anything the [Community Guidelines](../legal/community-guidelines.md)
-    allow (people, objects, architecture). Likely AI-generated images get the "AI generated" label.
+    allow (people, objects, architecture). No AI label and no outside check (19 Dec 2026).
   - **Private image**: shown only to people the account has met. It must show a face and no
     nudity, so people they met can recognise them later; the owner's device checks both (no AI
     detection runs on it, and it never carries the AI label). Web uploads stay "unverified" until
     people the owner met by QR confirm the picture looks like them (below).
-- AI labels (owner, 5 Dec 2026): an AI public picture's small icon sits centred on the circle's
-  bottom edge (People cards: centred under the picture, above the name); an AI background's sits
-  centred at the top of the profile header (People cards: the card's top centre). Full screen
-  shows the post viewer's "AI generated" label top right, next to Close.
+- AI labels (owner, 5 Dec 2026) were removed for profile pictures and backgrounds on 19 Dec 2026
+  (web and Apple): nothing outside the device looks at them, so nothing can label them.
 - Both are cropped to a square on the device and only the crop is processed like post photos:
   orientation fixed, metadata (EXIF, GPS) stripped by re-encoding, in three JPEG sizes (see
   "Crop before upload" and "Sizes" below).
@@ -63,8 +72,10 @@ media for the owner's devices and connections.
   bare concatenation, which no real device signs). Only then is the check `attested`.
 - **Trust**: an `attested` private picture is trusted fully (status `verified`, nobody is asked).
   An `unverified` one (the web, or an Apple device without App Attest) is accepted and shown, and
-  the first five people the owner met by QR are asked 12–72 h later, through a push linking to the
-  profile, whether it looks like them: 3 Yes confirm it, 2 No mark it "unverified, please update
+  the first five people the owner met by QR are asked at a random time 12–72 h later whether it
+  looks like them (routine and random, never triggered by reports or moderation; the question is
+  written on the asked person's device, see [profile verification](profile-verification.md)
+  "Routine questions"): 3 Yes confirm it, 2 No mark it "unverified, please update
   your photo"; it is never removed automatically ([profile verification](profile-verification.md)).
 - **No server-side CSAM check** for private media: the server can't see it, and there is no
   client-side scanning. Abuse is handled through reports with verified evidence.
@@ -74,8 +85,10 @@ media for the owner's devices and connections.
 
 Test: `crates/socialhub-server/tests/private_media_providers.rs` points the real Jev,
 Sightengine and Arachnid clients at a capture server and asserts that saving a private picture and
-background, and every legacy plaintext attempt, makes no request to any of them (a public picture
-does), that the device sends neither picture's bytes, and that only ciphertext is stored.
+background, and every legacy plaintext attempt, makes no request to any of them, that the device
+sends neither picture's bytes, and that only ciphertext is stored. Since 19 Dec 2026
+`public_pictures_and_backgrounds_reach_only_the_hash_lookup_and_only_as_hashes` asserts the same
+for the public picture and background: only the hash lookup is asked, with PDQ fingerprints only.
 
 ## Public picture: checked once, before anything is saved
 
@@ -83,18 +96,17 @@ does), that the device sends neither picture's bytes, and that only ciphertext i
 older apps send `[thumb, large]`; accounts only, not while suspended) runs,
 in order, and stores **only the outcome and the SHA-256 of each variant** (`image_checks`):
 
-1. The variants must show the same picture (perceptual hash), else `image_variants_mismatch`.
-2. Known CSAM (hash providers, see below). A match: `image_not_allowed` plus the CSAM handling.
-3. The community guidelines (Jev). Refusal: `image_guidelines`. No checker configured: `503`.
-4. Sightengine on the large variant: explicit nudity or sexual content (`image_explicit`; the
-   Instagram-like standard: swimwear, bikinis and swimming shorts are fine; sexual activity,
-   sexual display and erotica are not, at probability ≥ 0.5) and AI generation (the "AI
-   generated" label at the AI threshold, default 0.90). Models `genai,nudity-2.1`; no face check.
+1. No variant larger than the devices make (`image_too_large`), and the variants must show the
+   same picture (perceptual hash), else `image_variants_mismatch`.
+2. Known CSAM (hash providers, see below): this server computes the PDQ fingerprints and only
+   those go to Shield. A match: `image_not_allowed` plus the CSAM handling.
+3. Nothing else (owner, 19 Dec 2026): no guideline model, no nudity or AI-generated detection,
+   no AI label. `image_checks.result` is `{"ai":false,"ai_generated":null,"by":"none"}`; an
+   `ai_provenance` an older client still sends is ignored. Kinds: `public`, `background`.
 
-Jev's call for a profile picture also asks its photo questions (AI-generated or drawn, nudity or
-sexual content) in the same request. When Sightengine can't answer (step 4), these answers decide
-with the same rules (explicit ≥ 0.5, AI at the AI threshold); `image_checks.result.by` says which
-provider decided (`sightengine` or `jev`). Kinds: `public`, `background`.
+Until 19 Dec 2026 steps 3 and 4 were Jev (guidelines, `image_guidelines`) and Sightengine
+(`image_explicit`, the AI label), with Jev's photo reading as the fallback; that history is kept
+in the sections below.
 
 ### Provider outages (5 Dec 2026)
 
@@ -132,10 +144,10 @@ Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, ti
   post is held (`moderation.nudity_unchecked`, `explicit_check: "pending"`, no review email) and
   queued as `post_nudity` in `ai_recheck_queue`; once Sightengine answers, a clean post is
   published by itself and an explicit one is rejected like a check up front (admin-only record,
-  a rejected attempt). Profile pictures, backgrounds and group photos: Jev's photo reading
-  (above) decides, and they are refused when it can't answer.
-- **AI detection is checked later.** Items the server can read again (public post media, public
-  profile pictures and backgrounds) go to `ai_recheck_queue` (ids and a fingerprint only, never
+  a rejected attempt). Profile pictures, backgrounds and group photos don't depend on either
+  provider (19 Dec 2026).
+- **AI detection is checked later.** Items the server can read again (public post media; no
+  profile pictures since 19 Dec 2026) go to `ai_recheck_queue` (ids and a fingerprint only, never
   content). The worker retries with back-off (1, 2, 4 … min, at most 1 h; given up after 30 days)
   and then applies the same rules as up front: the post's `labels` (feed icon, full-screen marker;
   a `post.updated` event refreshes readers) or the picture's `ai`. Edited, deleted or replaced items
@@ -277,7 +289,7 @@ math is shared by both (web `lib/profile-crop.ts`, Apple kit `ProfileCrop`):
 
 - Public: `PUT /me/profile-image/public {check_id, variants}`; the hashes must match a passed,
   fresh (one hour) check. Stored as plaintext objects. `GET /people/{id}/profile-image?size=` and
-  `GET /people/{id}/profile-image/meta` (version, AI label).
+  `GET /people/{id}/profile-image/meta` (version; `ai` stays false for older clients).
 - Private: the client encrypts each variant with its own key (media purpose `profile`), uploads
   the ciphertext and calls `PUT /me/profile-image/private {check_id, object_ids}`. The keys
   (manifests) go into the owner's encrypted `private_profile` record (other devices) and into
@@ -331,9 +343,10 @@ tests only; a server without a provider holds public pictures and refuses profil
 
 `crates/socialhub-server/tests/profile_images.rs`: guests can't upload; public images are
 checked, stored and shared; the private image is registered as digests only and is ciphertext on
-the server; the legacy plaintext private check is refused before decoding; an AI-generated
-public image is allowed and labelled; explicit images are refused and swimwear
-is allowed; known CSAM (generated test pattern) is blocked, nothing of it is stored (uploaded
+the server; the legacy plaintext private check is refused before decoding; a public image the AI
+mock would flag is saved without a label and nothing but the size, variant and known-CSAM checks
+runs on it (`public_images_are_checked_only_for_size_variants_and_known_csam`,
+`profile_pictures_never_depend_on_sightengine_or_jev`); known CSAM (generated test pattern) is blocked, nothing of it is stored (uploaded
 media are deleted at once), the report keeps only hashes, the account is suspended and the admin
 emailed. All images are generated markers; nothing explicit or
 abusive is ever created. Sizes: `pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working` (each size

@@ -134,7 +134,7 @@ export default function GatheringCard(props: Props) {
           {isEvent(item) && item.parentEventId && item.conference
             ? <span className="gathering-search-detail" data-testid="session-tag">{t(item.ticketRequired ? "events.atConferenceTicket" : "events.atConference", { name: item.conference.shortName })}</span>
             : isEvent(item) && item.ticketRequired ? <TicketBadge /> : null}
-          {details.map((detail) => <span className="gathering-search-detail" key={detail}><Highlight text={detail} query={query} /></span>)}
+          {(isEvent(item) && item.parentEventId ? [] : details).map((detail) => <span className="gathering-search-detail" key={detail}><Highlight text={detail} query={query} /></span>)}
           <span
             className={["metadata"].filter(Boolean).join(" ")}
             data-component="GatheringCard"

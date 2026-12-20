@@ -123,8 +123,9 @@ struct LegalDocumentView: View {
 
     /// The section id to scroll to and highlight (web `guidelineSection`), nil without one.
     private var target: String? {
-        guard doc == .guidelines, let section, !section.isEmpty else { return nil }
-        return GuidelineSections.section(section)
+        guard let section, !section.isEmpty else { return nil }
+        // Other documents: a heading's id ("private-profile-photo-checks").
+        return doc == .guidelines ? GuidelineSections.section(section) : section
     }
 
     /// Highlighted like the web's `[data-highlight]` (accent at 12 %, 8 pt corners).

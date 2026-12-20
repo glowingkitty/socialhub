@@ -1,7 +1,7 @@
 //! Sightengine outages (staging, 5–6 Dec 2026: "quota_exhausted"; docs/specs/trust-moderation.md
 //! "When Sightengine is down"). Posting and picture uploads never fail or wait on Sightengine:
 //! nudity falls back to Jev, AI-generated detection goes to the recheck queue and the worker labels
-//! the post or picture afterwards; the admin gets one urgent outage email and one recovery email
+//! the post afterwards (profile pictures never go to Sightengine, owner 19 Dec 2026); the admin gets one urgent outage email and one recovery email
 //! with counts; CSAM hash matching is unaffected. A local stub answers like Sightengine: a used-up
 //! plan, a 503, no answer in time, then success. Every image is generated here.
 mod common;
@@ -391,14 +391,15 @@ fn server_errors_and_timeouts_fall_back_too_and_stale_items_are_dropped() {
 }
 
 #[test]
-fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_skipped() {
+fn pictures_never_go_to_sightengine_and_csam_is_never_skipped() {
     let st = stub();
     let t = token();
     let s = system(&st, &t);
     let mut alice = s.user("alice", true);
     let me = id(&alice.account);
+    let before = st.calls();
 
-    // Public picture: saved with Jev's reading (no AI), its AI check queued.
+    // Public picture: saved without asking Sightengine (owner, 19 Dec 2026), nothing queued.
     alice
         .set_profile_image("public", &png(480, 360, SKY), &png(1280, 960, SKY))
         .unwrap();
@@ -406,7 +407,7 @@ fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_sk
         alice.profile_image_status("me").unwrap()["public"]["ai"],
         false
     );
-    // Private picture: Jev decides up front (it is encrypted afterwards): nothing queued.
+    // Private picture: checked on the device and encrypted: nothing queued either.
     let face = |w: u32, h: u32| {
         let img = image::RgbImage::from_fn(w, h, |x, y| {
             let (cx, cy) = (x as f64 / w as f64 - 0.5, y as f64 / h as f64 - 0.5);
@@ -427,16 +428,11 @@ fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_sk
         .unwrap();
     assert_eq!(
         s.count(&format!(
-            "SELECT count(*) FROM ai_recheck_queue WHERE kind='profile_image' AND target_id='{me}'"
+            "SELECT count(*) FROM ai_recheck_queue WHERE target_id='{me}'"
         )),
-        1
+        0
     );
-    assert_eq!(
-        s.json(&format!(
-            "SELECT to_json(item) FROM ai_recheck_queue WHERE target_id='{me}'"
-        )),
-        json!("public")
-    );
+    assert_eq!(st.calls(), before, "no profile picture reached Sightengine");
 
     // Known CSAM is still matched and refused while Sightengine is down (other accounts: a
     // match suspends the account).
@@ -467,14 +463,14 @@ fn pictures_are_saved_during_an_outage_and_relabelled_later_and_csam_is_never_sk
     );
     assert_eq!(s.count("SELECT count(*) FROM csam_reports"), 2);
 
-    // Back: the stub calls the picture AI-generated; the public picture gets the label.
+    // Back: the stub would call any picture AI-generated, but the profile picture is never
+    // sent to it and keeps no label.
     st.set(OK);
     time_passes(&s);
-    let run = s.maintain();
-    assert_eq!(run["ai_rechecked"]["checked"], 1, "{run}");
+    s.maintain();
     assert_eq!(
         alice.profile_image_status("me").unwrap()["public"]["ai"],
-        true
+        false
     );
 }
 

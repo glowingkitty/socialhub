@@ -8,6 +8,7 @@
  * Signed-in viewers get the entries as ordinary account people (`acct:` ids, so their profile
  * page, Follow and Message work); guests and signed-out visitors as public-preview people.
  */
+import { privatePrefs } from "./secure-store";
 import { API_URL } from "./backend/mode";
 import { publicPhotoUrl } from "./backend/public-posts";
 import { isBlocked } from "./blocks";
@@ -98,7 +99,7 @@ export function setDirectoryAccount(id: string | null) {
   directoryAccount = id;
   if (!id || ownPublic.loaded || ownPublic.point) return;
   try {
-    const saved = JSON.parse(localStorage.getItem(OWN_POINT) ?? "null")?.[id];
+    const saved = JSON.parse(privatePrefs.get(OWN_POINT) ?? "null")?.[id];
     if (saved?.point && Number.isFinite(saved.point.latitude) && Number.isFinite(saved.point.longitude)) {
       ownPublic.point = saved.point;
       if (typeof saved.city === "string" && !ownPublic.city) ownPublic.city = saved.city;
@@ -109,9 +110,9 @@ export function setDirectoryAccount(id: string | null) {
 function rememberOwnPoint() {
   if (!directoryAccount) return;
   try {
-    const all = JSON.parse(localStorage.getItem(OWN_POINT) ?? "null") ?? {};
+    const all = JSON.parse(privatePrefs.get(OWN_POINT) ?? "null") ?? {};
     const next = { ...all, [directoryAccount]: { city: ownPublic.city, point: ownPublic.point } };
-    localStorage.setItem(OWN_POINT, JSON.stringify(next));
+    privatePrefs.set(OWN_POINT, JSON.stringify(next));
   } catch {
   }
 }

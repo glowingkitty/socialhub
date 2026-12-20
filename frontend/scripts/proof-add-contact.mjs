@@ -107,7 +107,7 @@ for (const [device, viewport] of Object.entries(devices)) {
   await page.getByRole('region', { name: 'Contact details' }).getByRole('button', { name: 'People', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Contact details' })).toHaveCount(0);
   await caption('Back slides the profile out to the right.', 1000);
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')).contacts[0]);
+  const stored = await page.evaluate(() => JSON.parse(globalThis.__shStored('socialhub-ui-demo-v1')).contacts[0]);
   expect(stored.accounts.map((account) => account.raw).sort()).toEqual([INSTAGRAM_QR, TELEGRAM_QR].sort());
   expect(errors).toEqual([]);
   await page.waitForTimeout(400);

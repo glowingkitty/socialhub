@@ -1,8 +1,8 @@
 // Change notices for starred sessions (docs/specs/conference-schedules.md "Who is notified"):
 // the server cannot know who starred a session, so each device compares `imported.revision` and
 // `cancelled` of the sessions it has marked with the last state it announced, and tells the person
-// in the app (banner on the session) and with a local notification. Pure logic; the app keeps the
-// announced state in UserDefaults. Web counterpart: frontend/src/lib/conference-changes.ts.
+// in the app (banner on the session) and with a local notification. Pure logic; the announced
+// state (which sessions this person starred) is private and kept in the sealed PrivatePrefs. Web counterpart: frontend/src/lib/conference-changes.ts.
 import Foundation
 
 /// The state of a session when it was last announced (or first seen).
@@ -96,11 +96,11 @@ public enum ConferenceChanges {
     }
 
     public static func load(_ defaults: UserDefaults = .standard) -> [String: ConferenceSeen] {
-        defaults.data(forKey: defaultsKey).flatMap { try? JSONDecoder().decode([String: ConferenceSeen].self, from: $0) } ?? [:]
+        PrivatePrefs.for(defaults).data(forKey: defaultsKey).flatMap { try? JSONDecoder().decode([String: ConferenceSeen].self, from: $0) } ?? [:]
     }
 
     public static func save(_ seen: [String: ConferenceSeen], _ defaults: UserDefaults = .standard) {
-        if let data = try? JSONEncoder().encode(seen) { defaults.set(data, forKey: defaultsKey) }
+        if let data = try? JSONEncoder().encode(seen) { PrivatePrefs.for(defaults).set(data, forKey: defaultsKey) }
     }
 
     /// The banner on a marked session page: cancelled, or what changed and what it was before.

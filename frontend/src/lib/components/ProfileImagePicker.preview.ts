@@ -19,7 +19,6 @@ export const variants = {
   repositioning: { state: { step: "cropping", preview: portraitPicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: false } },
   checking: { state: { step: "checking", preview: portraitPicture } },
   noFace: rejected("no_face"),
-  aiGenerated: rejected("ai_generated"),
   explicit: rejected("explicit"),
   guidelines: rejected("guidelines", "public"),
   invalid: { kind: "private", state: { step: "rejected", reason: "invalid" }, ...callbacks },
@@ -29,7 +28,4 @@ export const variants = {
   suspended: rejected("suspended"),
   done: { state: { step: "done", preview: portraitPicture } },
   publicDone: { kind: "public", state: { step: "done", preview: landscapePicture }, ...callbacks },
-  /** Never shown with the AI label: the private picture can't be AI generated. */
-  privateDoneAi: { state: { step: "done", preview: portraitPicture, ai: true } },
-  publicDoneAi: { kind: "public", state: { step: "done", preview: landscapePicture, ai: true }, ...callbacks },
 };

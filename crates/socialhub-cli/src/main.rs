@@ -271,6 +271,14 @@ enum Command {
     /// Recent releases of this account's key material to new devices (and refused attempts).
     KeyReleases,
     Me,
+    /// Sign out on this device: ends the session on the server (unless --local-only) and
+    /// deletes this device's journal and media cache. Contacts and chats stay on your other
+    /// devices; an anonymous device without a backup loses them.
+    Logout {
+        /// Only delete the local files; don't contact the server (no password needed).
+        #[arg(long)]
+        local_only: bool,
+    },
     ChangePassword,
     /// Encrypted images and videos for chats and private posts.
     Media {
@@ -1506,6 +1514,11 @@ fn run() -> Result<()> {
             return output(&result);
         }
         Command::Pair { api_url } => return pair(&api_url),
+        Command::Logout { local_only: true } => {
+            let journal = store().locked()?;
+            journal.wipe()?;
+            return output(&json!({ "signed_out": "local" }));
+        }
         _ => {}
     }
     let journal = store().locked()?;
@@ -1560,6 +1573,13 @@ fn run() -> Result<()> {
         c.journal = None;
         drop(journal);
         return show_connection_code(&mut c, once);
+    }
+    if let Command::Logout { .. } = command {
+        // Best effort: the local files go even when the server can't be reached.
+        let server = c.post_json("/auth/logout", json!({})).is_ok();
+        c.journal = None;
+        journal.wipe()?;
+        return output(&json!({ "signed_out": if server { "server_and_local" } else { "local" } }));
     }
     let result = match command {
         Command::Me => identity(&c),

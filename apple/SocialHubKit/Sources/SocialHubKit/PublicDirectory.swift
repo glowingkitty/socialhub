@@ -371,7 +371,8 @@ public enum PublicDirectory {
     }
 }
 
-/// The account's own city point from its last profile fetch (UserDefaults), so the People list
+/// The account's own city point from its last profile fetch (sealed private settings,
+/// `PrivatePrefs`; `defaults` picks which), so the People list
 /// can show its cache at once on the next launch, before the session has restored.
 public enum DirectoryMemory {
     static let key = "socialhub.directory.remembered"
@@ -382,17 +383,18 @@ public enum DirectoryMemory {
     }
 
     public static func remember(account: String, near: String?, defaults: UserDefaults = .standard) {
-        defaults.set(["account": account, "near": near ?? ""], forKey: key)
+        PrivatePrefs.for(defaults).set(["account": account, "near": near ?? ""], forKey: key)
     }
 
     public static func recall(defaults: UserDefaults = .standard) -> Entry? {
-        guard let raw = defaults.dictionary(forKey: key) as? [String: String],
+        guard let raw = PrivatePrefs.for(defaults).dictionary(forKey: key) as? [String: String],
               let account = raw["account"], !account.isEmpty else { return nil }
         let near = raw["near"] ?? ""
         return Entry(account: account, near: near.isEmpty ? nil : near)
     }
 
     public static func forget(defaults: UserDefaults = .standard) {
+        PrivatePrefs.for(defaults).removeObject(forKey: key)
         defaults.removeObject(forKey: key)
     }
 }

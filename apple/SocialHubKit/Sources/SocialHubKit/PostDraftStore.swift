@@ -47,17 +47,35 @@ public struct StoredPostDraft: Codable, Equatable, Sendable {
     public var isEmpty: Bool { text.isEmpty && media.isEmpty && poll == nil }
 }
 
+/// The open draft and the demo's drafts. Outside the temporary folder everything is sealed
+/// (AGENTS.md "Private data at rest"; docs/legal/data-inventory.md): `draft.json.sealed` and
+/// `drafts.json.sealed` (purpose `post-draft`), media through `PostDraftFiles` (`post-draft-media`).
+/// Plaintext files of older builds are sealed and shredded on first read.
 public struct PostDraftStore: Sendable, Equatable {
+    public static let purpose = "post-draft"
     public let directory: URL
+    public let container: String?
+    /// Whether the files are sealed (false in the temporary folder: tests, UI tests).
+    public let sealed: Bool
+    public let files: PostDraftFiles
 
-    public init(directory: URL) { self.directory = directory }
+    /// `sealed: nil`: sealed unless `directory` is in the temporary folder.
+    public init(directory: URL, container: String? = nil, sealed: Bool? = nil) {
+        self.directory = directory
+        self.container = container
+        files = PostDraftFiles(directory: directory.appendingPathComponent("media", isDirectory: true), container: container, sealed: sealed)
+        self.sealed = files.sealed
+    }
 
-    /// Application Support/SocialHub/PostDraft.
-    public static func standard() -> PostDraftStore {
+    /// Application Support/SocialHub/PostDraft (or the container's folder).
+    public static func standard(container: String? = nil) -> PostDraftStore {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return PostDraftStore(directory: base.appendingPathComponent("SocialHub", isDirectory: true)
-            .appendingPathComponent("PostDraft", isDirectory: true))
+        var root = base.appendingPathComponent("SocialHub", isDirectory: true)
+        if let container, !container.isEmpty {
+            root = root.appendingPathComponent("containers", isDirectory: true).appendingPathComponent(container, isDirectory: true)
+        }
+        return PostDraftStore(directory: root.appendingPathComponent("PostDraft", isDirectory: true), container: container)
     }
 
     /// A fresh folder for tests, UI test launches and the fixture demo (never restored).
@@ -66,7 +84,6 @@ public struct PostDraftStore: Sendable, Equatable {
             .appendingPathComponent("SocialHubPostDraft-" + UUID().uuidString, isDirectory: true))
     }
 
-    public var files: PostDraftFiles { PostDraftFiles(directory: directory.appendingPathComponent("media", isDirectory: true)) }
     var manifest: URL { directory.appendingPathComponent("draft.json") }
     /// The demo's several drafts (`LocalPostDrafts`).
     var draftsFile: URL { directory.appendingPathComponent("drafts.json") }
@@ -78,6 +95,24 @@ public struct PostDraftStore: Sendable, Equatable {
         #else
         return [.atomic]
         #endif
+    }
+
+    /// Reads a draft file (sealed, or once a plaintext one of an older build).
+    func readFile(_ url: URL) -> Data? {
+        sealed ? PrivateFiles.read(url, purpose: Self.purpose, container: container) : try? Data(contentsOf: url)
+    }
+
+    func writeFile(_ data: Data, to url: URL) throws {
+        try Self.makeDirectory(directory)
+        if sealed {
+            try PrivateFiles.write(data, to: url, purpose: Self.purpose, container: container)
+        } else {
+            try data.write(to: url, options: Self.writeOptions)
+        }
+    }
+
+    func removeFile(_ url: URL) {
+        if sealed { PrivateFiles.remove(url) } else { try? FileManager.default.removeItem(at: url) }
     }
 
     static func makeDirectory(_ url: URL) throws {
@@ -93,7 +128,7 @@ public struct PostDraftStore: Sendable, Equatable {
 
     /// The saved draft, without attachments whose files are gone; nil when there is none.
     public func load() -> StoredPostDraft? {
-        guard let data = try? Data(contentsOf: manifest) else { return nil }
+        guard let data = readFile(manifest) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard var draft = try? decoder.decode(StoredPostDraft.self, from: data) else { return nil }
@@ -110,16 +145,15 @@ public struct PostDraftStore: Sendable, Equatable {
             forget()
             return
         }
-        try Self.makeDirectory(directory)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        try encoder.encode(draft).write(to: manifest, options: Self.writeOptions)
+        try writeFile(encoder.encode(draft), to: manifest)
     }
 
     /// Removes the saved copy (the media stay).
     public func forget() {
-        try? FileManager.default.removeItem(at: manifest)
+        removeFile(manifest)
     }
 
     /// Removes these attachments' files (removed, posted or discarded).
@@ -127,8 +161,10 @@ public struct PostDraftStore: Sendable, Equatable {
         for id in ids { files.remove(id) }
     }
 
-    /// At launch: removes media folders that no saved draft refers to.
+    /// At launch: removes media folders that no saved draft refers to (and seals what an older
+    /// build kept in plaintext).
     public func pruneOrphans() {
+        files.migrate()
         let stored = LocalPostDrafts.entries(self).flatMap { $0.draft.media.map(\.id) }
         files.prune(keeping: Set((load()?.media ?? []).map(\.id) + stored))
     }
@@ -136,7 +172,8 @@ public struct PostDraftStore: Sendable, Equatable {
     /// Forgets the draft and every prepared file (signed out).
     public func clear() {
         forget()
-        try? FileManager.default.removeItem(at: draftsFile)
-        try? FileManager.default.removeItem(at: files.directory)
+        removeFile(draftsFile)
+        files.clear()
+        if sealed { PrivateFiles.sealer.forget(purpose: Self.purpose, container: container) }
     }
 }

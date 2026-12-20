@@ -1,10 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
+import { plaintextAt } from "../at-rest";
 
 /**
  * Sharing into SocialHub through the installed web app's share target
- * (docs/specs/share-extension.md). The service worker keeps the POSTed form in the
- * `socialhub-share` cache and opens `/?share=<id>`; this spec puts a form there the same way.
+ * (docs/specs/share-extension.md). The service worker keeps the POSTed form sealed in IndexedDB
+ * `socialhub-share-v2` (static/reminder-sw.js) and opens `/?share=<id>`; this spec seals a form
+ * there the same way and checks nothing of it is readable before the app opens it.
  */
 async function share(page: Page, fields: Record<string, string>, files: { name: string; type: string; base64: string }[] = [], free = false) {
   await page.goto(free ? "/?demo-plan=free#chats" : "/#chats");
@@ -15,10 +17,37 @@ async function share(page: Page, fields: Record<string, string>, files: { name: 
       const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
       form.append("files", new File([bytes], file.name, { type: file.type }));
     }
-    const key = crypto.randomUUID();
-    await (await caches.open("socialhub-share")).put(`/share-target/${key}`, new Response(form));
-    return key;
+    const id = crypto.randomUUID();
+    const body = new Response(form);
+    const type = body.headers.get("content-type") || "";
+    const plain = await body.arrayBuffer();
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("socialhub-share-v2", 1);
+      open.onupgradeneeded = () => { open.result.createObjectStore("keys"); open.result.createObjectStore("items"); };
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const tx = (store: string, run: (s: IDBObjectStore) => IDBRequest | void) => new Promise<unknown>((resolve, reject) => {
+      const t = db.transaction(store, "readwrite");
+      const request = run(t.objectStore(store));
+      t.oncomplete = () => resolve(request?.result);
+      t.onerror = () => reject(t.error);
+    });
+    let key = (await tx("keys", (s) => s.get("share"))) as CryptoKey | undefined;
+    if (!key) {
+      key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      await tx("keys", (s) => void s.put(key, "share"));
+    }
+    const aad = new TextEncoder().encode(`socialhub-share:${id}`);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const typeIv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, plain);
+    const sealedType = await crypto.subtle.encrypt({ name: "AES-GCM", iv: typeIv, additionalData: aad }, key, new TextEncoder().encode(type));
+    await tx("items", (s) => void s.put({ at: Date.now(), iv, data, typeIv, type: sealedType }, id));
+    db.close();
+    return id;
   }, { fields, files });
+  for (const value of Object.values(fields)) expect(await plaintextAt(page, value)).toEqual([]);
   const url = new URL(page.url());
   url.searchParams.set("share", id);
   await page.goto(url.href);

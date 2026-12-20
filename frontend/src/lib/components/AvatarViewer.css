@@ -45,8 +45,6 @@ dialog.avatar-viewer[data-component="AvatarViewer"] {
 }
 .avatar-viewer .av-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .avatar-viewer .av-heading h2 { margin: 0; font-size: 1.15rem; }
-/* The post viewer's "AI generated" label, top right next to Close (ViewerAiLabel). */
-.avatar-viewer .av-heading .viewer-ai { margin-inline-start: auto; margin-inline-end: -4px; pointer-events: none; }
 .avatar-viewer .profile-media-tabs { margin: 0 auto; }
 .avatar-viewer .av-chrome .button {
   background: var(--page);

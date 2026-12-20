@@ -77,6 +77,6 @@ test('unshared follower presence cannot be found through People search or leak m
  await expect(pane.getByText(posts.find(post=>post.id==='canal-loop')!.text,{exact:true})).toHaveCount(0);
  await expect(pane.getByText(posts.find(post=>post.id==='jonas-public-notebook')!.text,{exact:true})).toBeVisible();
  await pane.getByRole('tab',{name:'About me',exact:true}).click();await expect(pane.getByText('From Berlin, Germany',{exact:true})).toBeVisible();
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')!).people.find((person:any)=>person.id==='jonas').currentCity)).toBe('PrivateCity');
+ expect(await page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')!).people.find((person:any)=>person.id==='jonas').currentCity)).toBe('PrivateCity');
  await healthy(page);
 });

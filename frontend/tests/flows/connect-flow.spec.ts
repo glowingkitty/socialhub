@@ -132,16 +132,17 @@ test('About me: messenger circles open their links; the plus adds a private one'
   await expect(circles.getByRole('link', { name: 'Email lena@example.test' })).toHaveAttribute('href', 'mailto:lena@example.test');
   await expect(circles.locator('[data-field="email"] .lock-badge')).toHaveCount(0);
   // The plus adds a private messenger.
-  await circles.getByRole('button', { name: 'Add a way to reach Lena' }).click();
-  await circles.getByRole('combobox', { name: 'Type' }).selectOption('whatsapp');
+  await circles.getByRole('button', { name: 'Add WhatsApp', exact: true }).click();
   await circles.getByRole('textbox', { name: 'WhatsApp' }).fill('+49 151 5550102');
   await circles.getByRole('button', { name: 'Save', exact: true }).click();
   const whatsapp = circles.getByRole('link', { name: 'Open WhatsApp +491515550102' });
   await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/491515550102');
   await expect(circles.locator('[data-field="whatsapp"] small')).toHaveText("WhatsApp");
   await expect(circles.locator(".lock-badge")).toHaveCount(0);
-  // No broken empty items: only filled messengers and the plus.
-  await expect(circles.locator('li')).toHaveCount(4);
+  // One row: the added ways, then the greyed ones not added yet; no separate Add tile.
+  await expect(circles.locator('li[data-entry][data-field="whatsapp"]')).toHaveCount(1);
+  await expect(circles.locator('li[data-suggest="whatsapp"]')).toHaveCount(0);
+  await expect(circles.locator('li[data-suggest="telegram"]')).toHaveCount(1);
   // Simple rows, no map cards: the only map is the small one inside the We met here row
   // (restored with the meeting date in 2805acc5).
   await expect(pane.locator('.about-rows')).toBeVisible();

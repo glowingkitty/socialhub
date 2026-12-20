@@ -3,7 +3,6 @@ import { useEffect, useId, useState } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import ImageUpload from "./ImageUpload";
 import { BACKGROUND_REJECTION_TEXT, type BackgroundKind, type BackgroundPickerState, type CropPoint } from "#lib/profile-backgrounds";
-import { AiLabel } from "./MediaBadges";
 import BackgroundImage from "./BackgroundImage";
 import ProfileCropEditor from "./ProfileCropEditor";
 import { t, useLanguage } from "#lib/i18n";
@@ -65,7 +64,6 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
           {state.step === "done" ? (
             <span role="img" aria-label={copy.alt} className="pbp-image" data-component="ProfileBackgroundPicker">
               <BackgroundImage src={state.preview} crop={state.crop.header} />
-              {state.ai ? <AiLabel compact className="pbp-ai" /> : null}
             </span>
           ) : (
             <span className="pbp-empty" data-component="ProfileBackgroundPicker">{state.step === "preparing" ? "" : t("profile.noBackground")}</span>
@@ -76,7 +74,7 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
         {state.step === "preparing" ? t("profile.preparingPicture")
           : state.step === "checking" ? t("profile.checkingPicture")
           : state.step === "cropping" ? t("profile.cropBackgroundStatus")
-          : state.step === "done" ? (state.ai ? t("profile.savedAiLabelled") : t("profile.saved"))
+          : state.step === "done" ? t("profile.saved")
           : ""}
       </p>
       {state.step === "rejected" ? (

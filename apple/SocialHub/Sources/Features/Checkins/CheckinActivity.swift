@@ -22,11 +22,11 @@ final class CheckinActivity {
     private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest")
 
     private var started: Set<String> {
-        get { Set(UserDefaults.standard.stringArray(forKey: Self.startedKey) ?? []) }
+        get { Set(PrivatePrefs.shared.stringArray(forKey: Self.startedKey) ?? []) }
         set {
             // Only today's keys matter.
             let today = Checkins.dismissDay(Date()) + "|"
-            UserDefaults.standard.set(newValue.filter { $0.hasPrefix(today) }.sorted(), forKey: Self.startedKey)
+            PrivatePrefs.shared.set(newValue.filter { $0.hasPrefix(today) }.sorted(), forKey: Self.startedKey)
         }
     }
 

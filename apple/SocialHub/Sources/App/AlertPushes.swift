@@ -137,6 +137,7 @@ final class AlertPushes: NSObject {
             ], intentIdentifiers: [], options: []),
             CatchUp.category,
             BirthdayScheduler.notificationCategory,
+            PhotoQuestions.category,
             // "At xHain?" while the app was in the background (docs/specs/check-ins.md).
             CheckinNotices.notificationCategory,
         ])
@@ -368,6 +369,7 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let kind = info["kind"] as? String
         // The test push always shows, so "Send test notification" can be checked in the app.
         if kind == "test" || kind == "profile_photo_confirmation" || kind == MessageNotificationActions.deliveryNotice
+            || notification.request.content.categoryIdentifier == PhotoQuestions.categoryId
             || info[CheckinNotices.spaceKey] != nil {
             completionHandler([.banner, .list, .sound])
             return
@@ -404,11 +406,20 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         let event = info[EventReminders.eventKey] as? String
         // Catch-up nudges (docs/specs/catch-up-nudges.md): the tap is "Message", plus two buttons.
         let nudge = info["catchup"] != nil ? (key: info["key"] as? String, chat: info["chat"] as? String, contact: info["contact"] as? String) : nil
+        // Routine photo questions: the tap opens the sheet; Yes / No / Not sure answer at once.
+        let question = (info[PhotoQuestions.personKey] as? String).flatMap { person in
+            (info[PhotoQuestions.checkKey] as? String).map { (person: person, check: $0) }
+        }
         // Birthday reminders (docs/specs/birthdays.md): the tap is "Message".
         let birthday = info["birthday"] != nil ? (person: info["person"] as? String, contact: info["contact"] as? String) : nil
         // Check-ins: a friend's space check-in, or "At xHain?" (I'm here / Not now).
         let checkinSpace = info[CheckinNotices.spaceKey] as? String
         NotificationResponseCompletion.run({
+            if let question {
+                PhotoQuestionScheduler.shared.handle(action: action, person: question.person, check: question.check,
+                                                     model: AlertPushes.shared.model)
+                return
+            }
             if let checkinSpace {
                 let model = AlertPushes.shared.model
                 if action == UNNotificationDefaultActionIdentifier { model?.select(.people) }
@@ -517,6 +528,10 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        if userInfo["kind"] as? String == "photo_questions" {
+            await MainActor.run { PhotoQuestionScheduler.shared.wake() }
+            return .newData
+        }
         // A space check-in from someone you met: shown only if that space is saved here.
         if userInfo["kind"] as? String == CheckinNotices.kind {
             return await CheckinNotices.handle(userInfo) ? .newData : .noData
@@ -565,6 +580,10 @@ final class SocialHubAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
+        if userInfo["kind"] as? String == "photo_questions" {
+            Task { @MainActor in PhotoQuestionScheduler.shared.wake() }
+            return
+        }
         if userInfo["kind"] as? String == CheckinNotices.kind {
             Task { _ = await CheckinNotices.handle(userInfo) }
             return

@@ -80,7 +80,7 @@ test('space check-in: near a saved space, ask once with Nobody preselected, save
   await studio.getByRole('button', { name: 'I left' }).click();
   await banner.getByRole('button', { name: 'Check in' }).click();
   await expect(page.getByRole('dialog', { name: 'The Open Studio' }).getByRole('radio')).toHaveCount(0);
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('socialhub-demo-checkins') ?? '{}'));
+  const stored = await page.evaluate(() => JSON.parse((globalThis as any).__shStored('socialhub-demo-checkins') ?? '{}'));
   expect(stored.settings).toMatchObject({ audience: 'met', notify: true, asked: true });
   // Nothing stored or sent carries a position.
   expect(JSON.stringify(stored)).not.toMatch(/latitude|longitude/);

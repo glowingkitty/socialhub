@@ -709,8 +709,12 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     );
     return meta.confirmation ?? null;
   },
-  async confirmPhoto(person, check, yes) {
-    await core("profile_photo_confirm", { person: person.replace(/^acct:/, ""), check_id: check, looks_like_them: yes });
+  async confirmPhoto(person, check, answer) {
+    await core("profile_photo_confirm", { person: person.replace(/^acct:/, ""), check_id: check, answer });
+  },
+  async photoQuestions() {
+    const value = await core<{ questions?: import("../photo-questions").OfferedQuestion[] }>("photo_questions", {});
+    return value.questions ?? [];
   },
   async set(kind, { small, medium, large, aiProvenance }, options) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");

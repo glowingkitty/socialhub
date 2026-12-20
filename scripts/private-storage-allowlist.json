@@ -1,0 +1,1021 @@
+{
+ "note": "Reviewed direct storage writes (scripts/check-private-storage.mjs). Private data never goes here: use the sealed store. Each entry: why this file stores nothing private in clear. Keep counts exact; a new write needs review and a data-inventory row.",
+ "files": {
+  "apple/SocialHub/Sources/App/AppModel.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/App/HangMonitor.swift": {
+   "class": "non-personal",
+   "reason": "Run-loop timings only, debug env SH_HANG_LOG.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHub/Sources/App/NotificationAskFlow.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/App/SocialHubApp.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Core/AudioSessionGate.swift": {
+   "class": "temporary",
+   "reason": "Recording into a protected, backup-excluded temp file that is sealed or removed after use.",
+   "kinds": {
+    "recorder": 1
+   }
+  },
+  "apple/SocialHub/Sources/Core/CoreStores.swift": {
+   "class": "key",
+   "reason": "Core master key in the Keychain (AfterFirstUnlockThisDeviceOnly).",
+   "kinds": {
+    "keychain": 1
+   }
+  },
+  "apple/SocialHub/Sources/Core/NotificationKeychain.swift": {
+   "class": "key",
+   "reason": "Notification key in the shared Keychain group (ThisDeviceOnly).",
+   "kinds": {
+    "keychain": 2
+   }
+  },
+  "apple/SocialHub/Sources/Core/PrivateFileSealer.swift": {
+   "class": "sealed",
+   "reason": "Installs the sealer the kit uses for private files; protected temp writes.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Core/SecureStore.swift": {
+   "class": "sealed",
+   "reason": "The sealed-store API itself (CryptoKit AES-GCM, Keychain ThisDeviceOnly).",
+   "kinds": {
+    "fileWrite": 4,
+    "keychain": 1
+   }
+  },
+  "apple/SocialHub/Sources/Core/ShareKeychain.swift": {
+   "class": "key",
+   "reason": "Share key in the shared Keychain group (ThisDeviceOnly).",
+   "kinds": {
+    "keychain": 1
+   }
+  },
+  "apple/SocialHub/Sources/Core/WidgetKeychain.swift": {
+   "class": "key",
+   "reason": "Widget key in the shared Keychain group (ThisDeviceOnly).",
+   "kinds": {
+    "keychain": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/AddContact/ContactSupport.swift": {
+   "class": "sealed",
+   "reason": "Demo contact photos through the sealer; live contact photo cache is AES-GCM ciphertext (HKDF of the master key), protected, excluded from backup.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Calls/AppModel+Calls.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Calls/CallKitController.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Calls/CallTranscriptionViews.swift": {
+   "class": "temporary",
+   "reason": "Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/CatchUpScheduler.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/ChatMediaViews.swift": {
+   "class": "preference",
+   "reason": "UI preference flags.",
+   "kinds": {
+    "appStorage": 3
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/DocumentAttachment.swift": {
+   "class": "temporary",
+   "reason": "Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep).",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/EmojiPanel.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/LongChatBenchmark.swift": {
+   "class": "test",
+   "reason": "Benchmark output (debug builds only).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/MessageComposer.swift": {
+   "class": "preference",
+   "reason": "UI preference flags. Kinds: fileWrite: Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep)., appStorage: UI preference flags.",
+   "kinds": {
+    "fileWrite": 1,
+    "appStorage": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/MessageSummaryStore.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/NotificationTypeSettingsView.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/OfflineModelAsset.swift": {
+   "class": "non-personal",
+   "reason": "Downloaded model files.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/ReadAloud/ReadAloudModel.swift": {
+   "class": "non-personal",
+   "reason": "Downloaded read-aloud model files.",
+   "kinds": {
+    "fileWrite": 3
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/ReadAloud/ReadAloudPlayer.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/SpeechModelStore.swift": {
+   "class": "non-personal",
+   "reason": "Speech model files and consent; transcripts and notices are in sealed private prefs.",
+   "kinds": {
+    "fileWrite": 2,
+    "userDefaults": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/Summary/ModelBackgroundDownload.swift": {
+   "class": "non-personal",
+   "reason": "Model download resume data.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/Summary/SummaryModelSettingsView.swift": {
+   "class": "preference",
+   "reason": "UI preference flags.",
+   "kinds": {
+    "appStorage": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/Summary/SummaryModelStore.swift": {
+   "class": "non-personal",
+   "reason": "Summary model files and consent flags.",
+   "kinds": {
+    "fileWrite": 1,
+    "userDefaults": 4
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/VoiceSession.swift": {
+   "class": "sealed",
+   "reason": "Voice drafts sealed in SealedFolder; the recording in progress is a protected, backup-excluded temp file sealed on pause/stop/background (see privacy report).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Chats/VozAssetLocations.swift": {
+   "class": "non-personal",
+   "reason": "Speech model asset locations.",
+   "kinds": {
+    "fileWrite": 1,
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Common/DrawingCanvas.swift": {
+   "class": "preference",
+   "reason": "UI preference flags.",
+   "kinds": {
+    "appStorage": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Common/SchedulePanel.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Common/StrangerPhotoGuard.swift": {
+   "class": "preference",
+   "reason": "UI preference flags.",
+   "kinds": {
+    "appStorage": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Events/CalendarSync.swift": {
+   "class": "preference",
+   "reason": "Calendar sync on/off and whether it was asked; the calendar entry ids are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Events/JoinButton.swift": {
+   "class": "sealed",
+   "reason": "Joined listings in sealed private prefs.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Guest/GuestSession.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/People/AppModel+Directory.swift": {
+   "class": "public",
+   "reason": "Public directory pages (public profiles) in Caches.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/People/PeopleMapView.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/AppModel+AiFilter.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/AppModel+Moderation.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/LocalPostMedia.swift": {
+   "class": "sealed",
+   "reason": "Own post media sealed; decrypted feed media in a per-launch protected temp folder swept at launch and sign-out.",
+   "kinds": {
+    "fileWrite": 3,
+    "recorder": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/PostAudioRecorder.swift": {
+   "class": "temporary",
+   "reason": "Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/PostComposerModel.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 3
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/PostDownload.swift": {
+   "class": "user-export",
+   "reason": "Saves a post the person chose to download (Photos/Files), via a protected temp file removed after.",
+   "kinds": {
+    "fileWrite": 4
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/PostMediaProcessing.swift": {
+   "class": "temporary",
+   "reason": "Recording into a protected, backup-excluded temp file that is sealed or removed after use.",
+   "kinds": {
+    "recorder": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/PostsPreviewStates.swift": {
+   "class": "test",
+   "reason": "SwiftUI preview fixtures.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Posts/SystemPostCamera.swift": {
+   "class": "temporary",
+   "reason": "Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Profile/EventVisibilityView.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Profile/OwnBirthdayView.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Profile/PrivatePhotoAttest.swift": {
+   "class": "key",
+   "reason": "App Attest key id (a device identifier, no content).",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Profile/PrivatePhotoChecks.swift": {
+   "class": "non-personal",
+   "reason": "Photo-check model files and SDK licence values.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Settings/AppModel+History.swift": {
+   "class": "user-export",
+   "reason": "Chat history backup the person asked for (core-sealed), temp folder removed after sharing.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHub/Sources/Features/Share/AppModel+Share.swift": {
+   "class": "temporary",
+   "reason": "Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep).",
+   "kinds": {
+    "fileWrite": 3
+   }
+  },
+  "apple/SocialHub/Sources/Features/Share/ShareVoiceRecorder.swift": {
+   "class": "temporary",
+   "reason": "Recording into a protected, backup-excluded temp file that is sealed or removed after use.",
+   "kinds": {
+    "recorder": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Watch/WatchCompanion.swift": {
+   "class": "temporary",
+   "reason": "People snapshot for the Watch transfer, protected temp file removed when the transfer finishes or is cancelled.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/AppLockPolicy.swift": {
+   "class": "preference",
+   "reason": "App-lock on/off and delay (no PIN stored; LocalAuthentication).",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/CallSpeechTape.swift": {
+   "class": "temporary",
+   "reason": "Call audio pieces for on-device transcription in protected temp files, removed after use.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/CatchUpNotifications.swift": {
+   "class": "sealed",
+   "reason": "Catch-up queue sealed and excluded from backup.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/ChatMediaLogic.swift": {
+   "class": "temporary",
+   "reason": "Demo/fixture chat media copies (fixture build); open item in the privacy report.",
+   "kinds": {
+    "fileWrite": 3
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/ConnectAccountsCard.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/DiagnosticLog.swift": {
+   "class": "non-personal",
+   "reason": "Numeric diagnostics only; retention preference.",
+   "kinds": {
+    "fileWrite": 2,
+    "userDefaults": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/FileJournalStore.swift": {
+   "class": "sealed",
+   "reason": "Core device journal (core-sealed), file protection, excluded from backup.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/L10n/L10n.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/LastSeen.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/LiveHistory.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/LocalProfile.swift": {
+   "class": "non-personal",
+   "reason": "Consent record only; the private name is in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/MediaCacheCap.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/MediaSyncLogic.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/NotificationActionOutbox.swift": {
+   "class": "sealed",
+   "reason": "Quick-reply outbox, AES-GCM sealed.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/NotificationAsk.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/NotificationAvatarCache.swift": {
+   "class": "sealed",
+   "reason": "Sender thumbnails, AES-GCM sealed.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/NotificationPreviewCache.swift": {
+   "class": "sealed",
+   "reason": "Notification previews, AES-GCM sealed, 30 min.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/OnDeviceTranscription.swift": {
+   "class": "temporary",
+   "reason": "Audio converted for on-device transcription in a protected temp file, removed after use.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/PeopleFilters.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/PostDraftStore.swift": {
+   "class": "sealed",
+   "reason": "Post drafts through the sealer (PrivateFiles).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/PostSharing.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/PrivateFiles.swift": {
+   "class": "sealed",
+   "reason": "Kit sealed-file and private-prefs API (writes only sealed bytes).",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/PrivateWorkingFiles.swift": {
+   "class": "sealed",
+   "reason": "Sealed folder with short-lived protected working copies for AVFoundation.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/PublicAudioChoice.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/ShareInbox.swift": {
+   "class": "sealed",
+   "reason": "Share inbox: sealed manifests and files under the share key.",
+   "kinds": {
+    "fileWrite": 9
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/Stickers.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/Widgets.swift": {
+   "class": "sealed",
+   "reason": "Widget snapshot, AES-GCM sealed.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubKit/Sources/SocialHubKit/Zip.swift": {
+   "class": "user-export",
+   "reason": "Builds the data-export zip the person asked for, in a protected temp folder removed after sharing.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "apple/SocialHubWatch/Sources/SocialHubWatchApp.swift": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHubWatch/Sources/WatchChatViews.swift": {
+   "class": "preference",
+   "reason": "UI preference flags. Kinds: appStorage: UI preference flags., recorder: Recording into a protected, backup-excluded temp file that is sealed or removed after use.",
+   "kinds": {
+    "appStorage": 1,
+    "recorder": 1
+   }
+  },
+  "apple/SocialHubWatch/Sources/WatchModel.swift": {
+   "class": "sealed",
+   "reason": "Watch state and people sealed (key WhenUnlockedThisDeviceOnly); decrypted chat video copy protected and removed after playback.",
+   "kinds": {
+    "fileWrite": 2,
+    "userDefaults": 1,
+    "keychain": 1
+   }
+  },
+  "apple/scripts/asc-release-profiles.swift": {
+   "class": "test",
+   "reason": "Release tooling on the build Mac (no user data).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "crates/socialhub-cli/src/main.rs": {
+   "class": "user-export",
+   "reason": "Files the user asks the CLI to write (download, export), 0600, create_new.",
+   "kinds": {
+    "fileWrite": 2
+   }
+  },
+  "crates/socialhub-client-core/src/avatar.rs": {
+   "class": "test",
+   "reason": "Writes test vectors only when UPDATE_AVATAR_VECTORS is set.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "crates/socialhub-client-core/src/media.rs": {
+   "class": "ciphertext",
+   "reason": "Share-extension staging: encrypted chunks only (0600).",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
+  "crates/socialhub-client-core/src/native.rs": {
+   "class": "sealed",
+   "reason": "CLI/TUI device journal (core-sealed, 0600), media chunk cache (ciphertext, 0600), and zeroing the journal before deleting it on logout.",
+   "kinds": {
+    "fileWrite": 3
+   }
+  },
+  "frontend/src/App.tsx": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/ai-filter.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 2
+   }
+  },
+  "frontend/src/lib/app-lock.ts": {
+   "class": "key",
+   "reason": "App-lock on/off, delay and an Argon2id check value (never the PIN).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/appearance.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/backend/chat-page-store.ts": {
+   "class": "sealed",
+   "reason": "Core device journal and chat pages: sealed by the core / device key.",
+   "kinds": {
+    "indexedDB": 1
+   }
+  },
+  "frontend/src/lib/billing.ts": {
+   "class": "preference",
+   "reason": "Session-only UI state without personal data.",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
+  "frontend/src/lib/calendar-prompt.ts": {
+   "class": "preference",
+   "reason": "On/off for asking before adding events to the calendar; no personal data.",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/calls/state.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/circles.ts": {
+   "class": "preference",
+   "reason": "Session-only UI state without personal data.",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
+  "frontend/src/lib/components/ChatPhotoProtection.tsx": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/components/DrawingSurface.tsx": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/components/MessageComposer.tsx": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 2
+   }
+  },
+  "frontend/src/lib/components/PostComposer.tsx": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 2
+   }
+  },
+  "frontend/src/lib/components/PostMediaViewer.tsx": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/conference-notices.ts": {
+   "class": "sealed",
+   "reason": "Writes through an injected Storage whose default is the sealed privatePrefs (starred session ids); tests pass a memory store.",
+   "kinds": {
+    "storageSetItem": 1
+   }
+  },
+  "frontend/src/lib/connect-accounts-card.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/demo-settings.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/diagnostics/log.ts": {
+   "class": "non-personal",
+   "reason": "Numeric diagnostic events only (redacted), retention marker.",
+   "kinds": {
+    "localStorage": 2,
+    "indexedDB": 2,
+    "cacheStorage": 1
+   }
+  },
+  "frontend/src/lib/emoji.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/floating.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 2
+   }
+  },
+  "frontend/src/lib/group-invite.ts": {
+   "class": "temporary",
+   "reason": "Group invite link held for this tab only (sessionStorage) until it is opened; open item: move to memory.",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
+  "frontend/src/lib/history-prompt.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/i18n/index.ts": {
+   "class": "preference",
+   "reason": "UI language and cached translation files.",
+   "kinds": {
+    "localStorage": 1,
+    "cacheStorage": 1
+   }
+  },
+  "frontend/src/lib/invite-link.ts": {
+   "class": "temporary",
+   "reason": "Invite link held for this tab only (sessionStorage) until it is opened.",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
+  "frontend/src/lib/last-seen.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/local-profile.ts": {
+   "class": "non-personal",
+   "reason": "Consent record {acceptedAt, terms, privacy}; the private name is sealed (privatePrefs).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/media-store.ts": {
+   "class": "sealed",
+   "reason": "Kept chat photos: bytes and metadata AES-GCM sealed; only ids and size readable.",
+   "kinds": {
+    "indexedDB": 1
+   }
+  },
+  "frontend/src/lib/media-sync.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 3
+   }
+  },
+  "frontend/src/lib/media.ts": {
+   "class": "preference",
+   "reason": "Session-only UI state without personal data.",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
+  "frontend/src/lib/notification-ask-flow.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/notification-ask.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/notification-settings.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/on-device-models.ts": {
+   "class": "non-personal",
+   "reason": "Downloaded on-device model files (Cache Storage).",
+   "kinds": {
+    "cacheStorage": 2
+   }
+  },
+  "frontend/src/lib/people-filters.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/people-map.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/privacy/device-data.ts": {
+   "class": "non-personal",
+   "reason": "Opens databases only to read them for the export or to delete them.",
+   "kinds": {
+    "indexedDB": 1
+   }
+  },
+  "frontend/src/lib/private-photo/check.worker.ts": {
+   "class": "non-personal",
+   "reason": "Downloaded photo-check model files (Cache Storage).",
+   "kinds": {
+    "cacheStorage": 1
+   }
+  },
+  "frontend/src/lib/private-photo/license-store.ts": {
+   "class": "non-personal",
+   "reason": "Photo-check SDK install id and licence values.",
+   "kinds": {
+    "indexedDB": 1
+   }
+  },
+  "frontend/src/lib/profile-link.ts": {
+   "class": "temporary",
+   "reason": "Profile link code held for this tab only (sessionStorage) until it is opened.",
+   "kinds": {
+    "sessionStorage": 2
+   }
+  },
+  "frontend/src/lib/public-audio-choice.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/public-directory.ts": {
+   "class": "public",
+   "reason": "Public directory entries (public profiles), 24 h cache.",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/reply-reminders.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/secure-store.ts": {
+   "class": "sealed",
+   "reason": "The sealed-store API itself (AES-GCM, non-extractable keys).",
+   "kinds": {
+    "indexedDB": 2
+   }
+  },
+  "frontend/src/lib/share-intake.ts": {
+   "class": "sealed",
+   "reason": "Reads the share-target store the service worker sealed (socialhub-share-v2).",
+   "kinds": {
+    "indexedDB": 1
+   }
+  },
+  "frontend/src/lib/share-link.ts": {
+   "class": "preference",
+   "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/sticker-library.ts": {
+   "class": "preference",
+   "reason": "Recent sticker ids (localStorage). The demo sticker library (IndexedDB socialhub-stickers, demo build only) is an open item in docs/reports/privacy-at-rest-2026-12-19.md.",
+   "kinds": {
+    "localStorage": 1,
+    "indexedDB": 1
+   }
+  },
+  "frontend/src/lib/summaries.ts": {
+   "class": "preference",
+   "reason": "Summary on/off and show preferences; cancelled ids are sealed (privatePrefs).",
+   "kinds": {
+    "localStorage": 2
+   }
+  },
+  "frontend/src/lib/web-push.ts": {
+   "class": "sealed",
+   "reason": "Reminder snapshot sealed (AES-GCM); notification key non-extractable; subscription id is technical.",
+   "kinds": {
+    "localStorage": 1,
+    "indexedDB": 2
+   }
+  },
+  "frontend/static/reminder-sw.js": {
+   "class": "sealed",
+   "reason": "Reminder snapshot and shared forms sealed with non-extractable keys; `shown` holds reminder ids only.",
+   "kinds": {
+    "indexedDB": 3
+   }
+  },
+  "web/client.js": {
+   "class": "sealed",
+   "reason": "Legacy minimal client: stores only the core-sealed journal envelope.",
+   "kinds": {
+    "indexedDB": 1
+   }
+  }
+ }
+}

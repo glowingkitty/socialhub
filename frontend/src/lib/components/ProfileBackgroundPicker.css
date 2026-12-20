@@ -42,11 +42,6 @@
   border: 2px dashed color-mix(in srgb, var(--muted) 45%, transparent);
   border-radius: 14px;
 }
-.pbp-ai[data-component="MediaBadges"] {
-  position: absolute;
-  inset-inline-end: 6px;
-  top: 6px;
-}
 .pbp-status[data-component="ProfileBackgroundPicker"] {
   font-size: 0.85rem;
   font-weight: 500;

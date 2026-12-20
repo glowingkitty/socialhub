@@ -142,6 +142,9 @@ final class NotificationService: UNNotificationServiceExtension {
 
     #if os(iOS)
     private static func catchUpTouched(chat: String) {
+        // The catch-up queue is sealed under a key derived from the shared widget key
+        // (SocialHubKit CatchUpNotifications.swift); the extension only reads it, never makes it.
+        if CatchUpQueueStore.sharedKey == nil { CatchUpQueueStore.sharedKey = { WidgetKeychain.load() } }
         guard let store = CatchUpQueueStore.shared else { return }
         var queue = store.load()
         let same: (CatchUp.Planned) -> Bool = { $0.chatId?.lowercased() == chat.lowercased() }

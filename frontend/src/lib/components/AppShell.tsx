@@ -64,7 +64,6 @@ import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
 import PersonIcon from "./PersonIcon";
-import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
 import NotificationAskCard from "./NotificationAskCard";
 import { answerCard, dismissCard, notificationAsk } from "#lib/notification-ask-flow";
@@ -762,7 +761,7 @@ export default function AppShell({
               </span>
             </button>}
             <button
-              aria-label={demo.me.avatarAi ? t("a11y.ownProfileAi") : t("a11y.ownProfile")}
+              aria-label={t("a11y.ownProfile")}
               aria-expanded={ownProfile}
               aria-hidden={ownProfile || undefined}
               tabIndex={ownProfile ? -1 : undefined}
@@ -784,7 +783,6 @@ export default function AppShell({
                   <PersonIcon />
                 </span>
               )}
-              {demo.me.avatar && demo.me.avatarAi ? <AiLabel compact className="my-profile-ai" /> : null}
             </button>
           </div>
         </header>

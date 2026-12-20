@@ -31,7 +31,7 @@ public struct ShareAccess: Codable, Equatable, Sendable {
     }
 }
 
-public struct ShareInbox {
+public struct ShareInbox: Sendable {
     public let directory: URL
     private let key: SymmetricKey
 
@@ -172,6 +172,170 @@ public struct ShareInbox {
     }
 
     // MARK: Files
+
+    /// Shared files are sealed under the share key in 1 MiB records, so the extension never holds a
+    /// whole file in memory (docs/legal/data-inventory.md section 1, App Group ShareInbox). Each
+    /// record is `[4-byte big-endian length][AES-GCM combined box]`, bound to the share folder, the
+    /// file's path, the record's index and whether it is the last one (no reordering or cutting).
+    public static let fileRecord = 1 << 20
+
+    public static func sealedName(_ path: String) -> String { path + ".sealed" }
+
+    private static func validPath(_ path: String) -> Bool {
+        !path.isEmpty && !path.hasPrefix("/") && !path.split(separator: "/").contains("..")
+    }
+
+    private func recordContext(_ folder: URL, _ path: String, _ index: Int, last: Bool) -> Data {
+        Data("share-file:\(folder.lastPathComponent):\(path):\(index):\(last ? 1 : 0)".utf8)
+    }
+
+    /// Seals `source` into the share folder as `<path>.sealed`, streaming.
+    public func sealFile(from source: URL, path: String, in folder: URL) throws {
+        guard Self.validPath(path) else { throw CocoaError(.fileWriteInvalidFileName) }
+        let target = folder.appendingPathComponent(Self.sealedName(path))
+        try? FileManager.default.removeItem(at: target)
+        #if os(iOS) || os(watchOS)
+        let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        #else
+        let attributes: [FileAttributeKey: Any] = [:]
+        #endif
+        guard FileManager.default.createFile(atPath: target.path, contents: nil, attributes: attributes) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        do {
+            let input = try FileHandle(forReadingFrom: source)
+            defer { try? input.close() }
+            let output = try FileHandle(forWritingTo: target)
+            defer { try? output.close() }
+            var index = 0
+            var chunk = try input.read(upToCount: Self.fileRecord) ?? Data()
+            while true {
+                let next = chunk.count < Self.fileRecord ? Data() : (try input.read(upToCount: Self.fileRecord) ?? Data())
+                let last = next.isEmpty
+                guard let combined = try AES.GCM.seal(chunk, using: key,
+                                                      authenticating: recordContext(folder, path, index, last: last)).combined else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                var length = UInt32(combined.count).bigEndian
+                try output.write(contentsOf: Data(bytes: &length, count: 4))
+                try output.write(contentsOf: combined)
+                if last { break }
+                chunk = next
+                index += 1
+            }
+            try output.synchronize()
+        } catch {
+            try? FileManager.default.removeItem(at: target)
+            throw error
+        }
+    }
+
+    /// Seals bytes already in memory (small files, a recorded voice message).
+    public func sealFile(_ data: Data, path: String, in folder: URL) throws {
+        let staging = folder.appendingPathComponent(".\(UUID().uuidString).plain")
+        // Never left on disk: the plain copy exists only while it is sealed.
+        defer { try? FileManager.default.removeItem(at: staging) }
+        #if os(iOS) || os(watchOS)
+        try data.write(to: staging, options: [.atomic, .completeFileProtection])
+        #else
+        try data.write(to: staging, options: .atomic)
+        #endif
+        try sealFile(from: staging, path: path, in: folder)
+    }
+
+    /// Opens `<path>.sealed` record by record; `body` gets each plain record in order.
+    private func openRecords(_ path: String, in folder: URL, _ body: (Data) throws -> Void) throws {
+        let file = folder.appendingPathComponent(Self.sealedName(path))
+        let size = ((try FileManager.default.attributesOfItem(atPath: file.path))[.size] as? NSNumber)?.uint64Value ?? 0
+        let input = try FileHandle(forReadingFrom: file)
+        defer { try? input.close() }
+        var offset: UInt64 = 0
+        var index = 0
+        while offset < size {
+            guard let head = try input.read(upToCount: 4), head.count == 4 else { throw CocoaError(.fileReadCorruptFile) }
+            let length = head.reduce(0) { ($0 << 8) | UInt64($1) }
+            guard length >= 28, length <= UInt64(Self.fileRecord + 28),
+                  let combined = try input.read(upToCount: Int(length)), combined.count == Int(length) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            offset += 4 + length
+            let box = try AES.GCM.SealedBox(combined: combined)
+            try body(try AES.GCM.open(box, using: key, authenticating: recordContext(folder, path, index, last: offset >= size)))
+            index += 1
+        }
+        guard index > 0 else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    /// The shared file's bytes: sealed, or (a share an older build queued, at most a day old) the
+    /// plain file it left. nil when it is missing or doesn't open.
+    public func fileData(_ path: String, in folder: URL) -> Data? {
+        guard Self.validPath(path) else { return nil }
+        if FileManager.default.fileExists(atPath: folder.appendingPathComponent(Self.sealedName(path)).path) {
+            var plain = Data()
+            do { try openRecords(path, in: folder) { plain.append($0) } } catch { return nil }
+            return plain
+        }
+        return try? Data(contentsOf: folder.appendingPathComponent(path), options: .mappedIfSafe)
+    }
+
+    /// Decrypts the shared file to `destination` (complete file protection), streaming. The caller
+    /// removes it after use.
+    public func openFile(_ path: String, in folder: URL, to destination: URL) throws {
+        guard Self.validPath(path) else { throw CocoaError(.fileReadInvalidFileName) }
+        try? FileManager.default.removeItem(at: destination)
+        let sealed = folder.appendingPathComponent(Self.sealedName(path))
+        guard FileManager.default.fileExists(atPath: sealed.path) else {
+            try FileManager.default.copyItem(at: folder.appendingPathComponent(path), to: destination)
+            return
+        }
+        #if os(iOS) || os(watchOS)
+        let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.complete]
+        #else
+        let attributes: [FileAttributeKey: Any] = [:]
+        #endif
+        guard FileManager.default.createFile(atPath: destination.path, contents: nil, attributes: attributes) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        do {
+            let output = try FileHandle(forWritingTo: destination)
+            defer { try? output.close() }
+            try openRecords(path, in: folder) { try output.write(contentsOf: $0) }
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+    }
+
+    public func hasFile(_ path: String, in folder: URL) -> Bool {
+        Self.validPath(path) && (FileManager.default.fileExists(atPath: folder.appendingPathComponent(Self.sealedName(path)).path)
+            || FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path))
+    }
+
+    /// Runs `body` with a readable file URL for a system API that needs one (PDF and image
+    /// previews, the core's staging, the voice message's duration): a decrypted temporary copy
+    /// (complete file protection) removed right after, or the plain file when `inbox` is nil (the
+    /// in-app sheet's UI test fixtures) or an older build left one.
+    public static func withReadableFile<T>(_ inbox: ShareInbox?, path: String, in folder: URL,
+                                           _ body: (URL) throws -> T) throws -> T {
+        guard validPath(path) else { throw CocoaError(.fileReadInvalidFileName) }
+        let sealed = folder.appendingPathComponent(sealedName(path))
+        guard let inbox, FileManager.default.fileExists(atPath: sealed.path) else {
+            return try body(folder.appendingPathComponent(path))
+        }
+        let ext = (path as NSString).pathExtension
+        var copy = FileManager.default.temporaryDirectory.appendingPathComponent("share-open-\(UUID().uuidString)")
+        if !ext.isEmpty { copy.appendPathExtension(ext) }
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try inbox.openFile(path, in: folder, to: copy)
+        return try body(copy)
+    }
+
+    /// The bytes with or without an inbox (see `withReadableFile`).
+    public static func fileData(_ inbox: ShareInbox?, path: String, in folder: URL) -> Data? {
+        if let inbox { return inbox.fileData(path, in: folder) }
+        guard validPath(path) else { return nil }
+        return try? Data(contentsOf: folder.appendingPathComponent(path), options: .mappedIfSafe)
+    }
 
     private func ensure(_ folder: URL) throws {
         guard !FileManager.default.fileExists(atPath: folder.path) else { return }

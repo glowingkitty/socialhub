@@ -224,9 +224,13 @@ public enum DataExport {
 public enum DeviceWipe {
     public static let keyPrefix = "socialhub"
     /// Folders under Application Support the app creates.
-    public static let folders = ["SocialHub", "SocialHubLive", "SocialHubDemo"]
+    /// (`CatchUp` is the macOS catch-up queue; iOS keeps it in the App Group, wiped by the app.)
+    public static let folders = ["SocialHub", "SocialHubLive", "SocialHubDemo", "SocialHubStickers", "CatchUp"]
+    /// Older builds' defaults keys without the prefix (their values now live in `PrivatePrefs`).
+    public static let unprefixedKeys = PrivatePrefs.migratedKeys.filter { !$0.hasPrefix(keyPrefix) }
 
-    /// Removes the folders, temporary files and `socialhub…` defaults. Returns what was removed.
+    /// Removes the folders, temporary files, `socialhub…` defaults and the private settings.
+    /// Returns what was removed.
     @discardableResult
     public static func wipe(applicationSupport: URL, temporary: URL? = nil, defaults: UserDefaults = .standard) -> (folders: [String], keys: [String]) {
         var removed: [String] = []
@@ -240,20 +244,25 @@ public enum DeviceWipe {
         if let temporary, let items = try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil) {
             for item in items { try? FileManager.default.removeItem(at: item) }
         }
-        let keys = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(keyPrefix) }.sorted()
+        let keys = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(keyPrefix) || unprefixedKeys.contains($0) }.sorted()
         for key in keys { defaults.removeObject(forKey: key) }
+        // The sealed private settings: file, Keychain key and the copy in memory.
+        PrivatePrefs.for(defaults).clear()
         return (removed, keys)
     }
 
-    /// `socialhub…` defaults as JSON values (export; the values are JSON strings or plain values).
-    public static func defaultsSnapshot(_ defaults: UserDefaults = .standard) -> [String: JSONValue] {
+    /// `socialhub…` defaults and every sealed private setting (`PrivatePrefs`) as JSON values
+    /// (export; the values are JSON strings or plain values).
+    public static func defaultsSnapshot(_ defaults: UserDefaults = .standard, privatePrefs: PrivatePrefs? = nil) -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
-        for (key, value) in defaults.dictionaryRepresentation() where key.hasPrefix(keyPrefix) {
+        let plain = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix(keyPrefix) }
+        for (key, value) in plain.merging(privatePrefs?.dictionaryRepresentation() ?? [:], uniquingKeysWith: { _, sealed in sealed }) {
             switch value {
             case let text as String: out[key] = (try? JSONValue.parse(text)) ?? .string(text)
             case let flag as Bool: out[key] = .bool(flag)
             case let number as NSNumber: out[key] = .number(number.doubleValue)
             case let list as [String]: out[key] = .array(list.map { .string($0) })
+            case let data as Data: out[key] = (try? JSONValue.parse(String(decoding: data, as: UTF8.self))) ?? .string(data.base64EncodedString())
             default: out[key] = .string(String(describing: value))
             }
         }

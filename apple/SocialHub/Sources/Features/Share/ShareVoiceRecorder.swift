@@ -6,6 +6,10 @@
 // Share Extension. UI tests (`-SHTestVoice`) record a synthetic tone: the simulator has no
 // microphone to drive.
 //
+// At rest: only the in-app sheet passes a folder (ShareSheetView `voiceFolder`; the extension shows
+// no microphone), its temporary fixture folder; a recording there is read through
+// ShareInbox.withReadableFile like the sealed shared files (docs/legal/data-inventory.md section 1).
+//
 // Web counterpart: the sheet records with voice-session.ts (ShareIncomingSheet.tsx).
 import AVFoundation
 import Foundation

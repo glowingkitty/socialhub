@@ -582,9 +582,8 @@ enum ProfileBackgroundPreviews {
         case "guidelines": return Variant(kind: .public, state: .rejected(preview: picture, point: .center, reason: .guidelines))
         case "unavailable": return Variant(state: .rejected(preview: picture, point: .center, reason: .unavailable))
         case "done": return Variant(state: .done(preview: picture, card: picture, crop: moved, ai: false))
-        case "publicDoneAi": return Variant(kind: .public, state: .done(preview: picture, card: picture, crop: crop, ai: true))
         case "compactEmpty": return Variant(state: .empty, compact: true)
-        case "compactDone": return Variant(kind: .public, state: .done(preview: picture, card: picture, crop: crop, ai: true), compact: true)
+        case "compactDone": return Variant(kind: .public, state: .done(preview: picture, card: picture, crop: crop, ai: false), compact: true)
         default: return nil
         }
     }

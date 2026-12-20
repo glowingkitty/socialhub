@@ -18,7 +18,7 @@ test("imports Telegram offline and adds links to a matching Signal contact", asy
   await page.getByRole("checkbox", { name: /Juniper Vale/ }).check();
   await page.getByRole("button", { name: "Import selected (1)" }).click();
   await expect(page.getByRole("status")).toHaveText("1 contact added.");
-  const contacts = () => page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+  const contacts = () => page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts);
   const [signal] = await contacts();
 
   await page.getByRole("button", { name: "Change source" }).click();
@@ -104,7 +104,7 @@ test("recognizes an existing Telegram link even when two saved contacts share it
 
   await page.evaluate(() => {
     const key = "socialhub-ui-demo-v1";
-    const state = JSON.parse(localStorage.getItem(key)!);
+    const state = JSON.parse((globalThis as any).__shStored(key)!);
     state.contacts = [
       { id: "manual-synthetic", name: "First copy", phone: "+1 202-555-0106", notes: "" },
       { id: "linked-synthetic", name: "Second copy", phone: "", notes: "", accounts: [{
@@ -154,7 +154,7 @@ for (const order of [["signal", "telegram"], ["telegram", "signal"]] as const) {
         await expect(row).toBeVisible();
         return row;
       }
-      const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")!).contacts);
+      const stored = () => page.evaluate(() => JSON.parse((globalThis as any).__shStored("socialhub-ui-demo-v1")!).contacts);
 
       await (await load(first)).check();
       await page.getByRole("button", { name: "Import selected (1)" }).click();

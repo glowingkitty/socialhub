@@ -92,6 +92,7 @@ final class DeviceWipeTests: XCTestCase {
         defaults.set("{\"username\":\"ari\"}", forKey: "socialhub-local-profile")
         defaults.set(true, forKey: "socialhub-video-muted")
         defaults.set("keep", forKey: "unrelated")
+        defaults.set(["Sam"], forKey: "knownNames")
         let snapshot = DeviceWipe.defaultsSnapshot(defaults)
         XCTAssertEqual(snapshot["socialhub-local-profile"]?["username"], "ari")
         let removed = DeviceWipe.wipe(applicationSupport: root, temporary: tmp, defaults: defaults)
@@ -101,6 +102,8 @@ final class DeviceWipeTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: tmp.path), [])
         XCTAssertNil(defaults.object(forKey: "socialhub-local-profile"))
         XCTAssertNil(defaults.object(forKey: "socialhub-video-muted"))
+        XCTAssertNil(defaults.object(forKey: "knownNames"), "older builds' unprefixed private keys go too")
+        XCTAssertTrue(PrivatePrefs.for(defaults).keys().isEmpty)
         XCTAssertEqual(defaults.string(forKey: "unrelated"), "keep")
     }
 }

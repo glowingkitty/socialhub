@@ -16,6 +16,7 @@ import { ownMatchKeys, sharedCount } from "./interests";
 import { observable } from "./store";
 import type { EventItem, SpaceItem } from "./types";
 import { eventDate } from "./list-groups";
+import { privatePrefs } from "./secure-store";
 
 const DISMISS_KEY = "socialhub-checkin-dismissed";
 
@@ -34,7 +35,7 @@ export const checkinState = observable({
 
 function readDismissed(now: number): string[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(DISMISS_KEY) ?? "null") as { day: string; ids: string[] } | null;
+    const raw = JSON.parse(privatePrefs.get(DISMISS_KEY) ?? "null") as { day: string; ids: string[] } | null;
     return raw?.day === dismissDay(now) ? raw.ids : [];
   } catch {
     return [];
@@ -122,7 +123,7 @@ export function currentBanner(events: EventItem[], spaces: SpaceItem[], now = Da
 export function dismissCheckin(id: string) {
   const now = Date.now();
   const ids = [...new Set([...readDismissed(now), id])];
-  localStorage.setItem(DISMISS_KEY, JSON.stringify({ day: dismissDay(now), ids }));
+  privatePrefs.set(DISMISS_KEY, JSON.stringify({ day: dismissDay(now), ids }));
   checkinState.dismissed = ids;
 }
 

@@ -40,7 +40,7 @@ export default async function telegramImport(page, { caption }) {
   await page.getByRole("checkbox", { name: "Select all", exact: true }).check();
   await page.getByRole("button", { name: "Import selected (2)" }).click();
   await expect(page.getByRole("status")).toHaveText("2 contacts imported.");
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("socialhub-ui-demo-v1")).contacts);
+  const stored = await page.evaluate(() => JSON.parse(globalThis.__shStored("socialhub-ui-demo-v1")).contacts);
   expect(stored).toHaveLength(2);
   expect(stored.find((contact) => contact.name === "Juniper Vale").accounts.map((link) => link.platform)).toEqual([
     "signal", "signal", "telegram", "telegram",

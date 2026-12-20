@@ -328,3 +328,5 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
 .reach-tiles .private-form[data-component="PrivateMessengers"] { text-align: start; }
 .reach-tiles .private-form input { text-align: start; }
 .reach-tiles .private-form label[data-component="PrivateMessengers"] > span { display: block; text-align: start; }
+.reach-tiles[data-component="PrivateMessengers"] { min-width: 0; max-width: 100%; }
+.reach-tiles .messenger-circles[data-component="PrivateMessengers"] { max-width: 100%; }

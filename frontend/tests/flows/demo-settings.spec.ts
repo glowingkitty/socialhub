@@ -37,7 +37,7 @@ test('keyboard settings persist and a smaller population keeps an edited sample 
  await openMenu(page);await population.selectOption('24');await expect(population).toHaveValue('24');
  await expect(page.locator(generated)).toHaveCount(25);
  await expect(page.locator('[data-person-id="example-person-180"]')).toHaveCount(1);
- await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('socialhub-ui-demo-v1')||'{}').people?.find((person:{id:string})=>person.id==='example-person-180')?.following)).toBe(false);
+ await expect.poll(()=>page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')||'{}').people?.find((person:{id:string})=>person.id==='example-person-180')?.following)).toBe(false);
  await page.reload();await expect(page.locator(generated)).toHaveCount(25);
  await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
  await openMenu(page);await expect(population).toHaveValue('24');await openSettings(page,'Appearance');await expect(style).toHaveValue('portrait');await openSettings(page,'About');

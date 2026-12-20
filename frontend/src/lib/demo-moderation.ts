@@ -4,6 +4,7 @@
  * model, answers and strikes kept in this browser. The real build asks the server through the
  * shared core; nothing here is used there.
  */
+import { privatePrefs } from "./secure-store";
 import type { ModerationNotice, ModerationStanding, ModerationStrike, ReportAnswer, ReportCategory } from "./backend/types";
 import type { ModerationStatement } from "./types";
 import { PRIORITY_REASONS } from "./report-reasons";
@@ -76,14 +77,14 @@ interface DemoModeration {
 }
 function load(): DemoModeration {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<DemoModeration> | null;
+    const data = JSON.parse(privatePrefs.get(KEY) ?? "null") as Partial<DemoModeration> | null;
     return { answers: data?.answers ?? {}, strikes: data?.strikes ?? [], reviews: data?.reviews ?? [], attempts: data?.attempts ?? [], notices: data?.notices ?? [] };
   } catch {
     return { answers: {}, strikes: [], reviews: [], attempts: [], notices: [] };
   }
 }
 function save(data: DemoModeration) {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* this visit only */ }
+  try { privatePrefs.set(KEY, JSON.stringify(data)); } catch { /* this visit only */ }
 }
 
 function savedReport(data: DemoModeration, key: string): ReportAnswer | null {

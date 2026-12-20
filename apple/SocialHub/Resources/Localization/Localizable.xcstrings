@@ -356,23 +356,6 @@
         }
       }
     },
-    "a11y.ownProfileAi": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your profile, picture AI generated"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Profil, Bild KI-generiert"
-          }
-        }
-      }
-    },
     "a11y.postDetails": {
       "extractionState": "manual",
       "localizations": {
@@ -61554,36 +61537,291 @@
       },
       "comment": "Button on a reminder toast: open the chat (verb)."
     },
-    "notifications.photoConfirmationBody": {
+    "notifications.photoQuestionAnon": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open their profile to answer privately."
+            "value": "Just a routine check, nothing's wrong. Does this photo look like the person you met?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffne das Profil, um die Frage privat zu beantworten."
+            "value": "Nur ein Routine-Check, alles in Ordnung. Erkennst du die Person, die du getroffen hast, auf diesem Foto?"
           }
         }
       }
     },
-    "notifications.photoConfirmationTitle": {
+    "notifications.photoQuestionAt": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Does this photo look like them?"
+            "value": "Just a routine check, nothing's wrong. You met %1$@ at %2$@. Does this photo look like them?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sieht die Person auf diesem Foto so aus wie in echt?"
+            "value": "Nur ein Routine-Check, alles in Ordnung. Du hast %1$@ bei %2$@ getroffen. Erkennst du %1$@ auf diesem Foto?"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionExplainer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a routine, random check. It doesn't mean anyone was reported or that anything is wrong with %1$@. To keep SocialHub a place for real people, without sending anyone's photos to outside services, we ask people who've met each other in person instead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist ein routinemäßiger, zufälliger Check. Er bedeutet nicht, dass jemand gemeldet wurde oder dass mit %1$@ etwas nicht stimmt. Damit SocialHub ein Ort für echte Menschen bleibt, ohne Fotos an externe Dienste zu schicken, fragen wir stattdessen Leute, die sich persönlich getroffen haben."
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionExplainerAnon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a routine, random check. It doesn't mean anyone was reported or that anything is wrong. To keep SocialHub a place for real people, without sending anyone's photos to outside services, we ask people who've met each other in person instead."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist ein routinemäßiger, zufälliger Check. Er bedeutet nicht, dass jemand gemeldet wurde oder dass etwas nicht stimmt. Damit SocialHub ein Ort für echte Menschen bleibt, ohne Fotos an externe Dienste zu schicken, fragen wir stattdessen Leute, die sich persönlich getroffen haben."
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn’t save your answer. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Antwort konnte nicht gespeichert werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionLearnMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr erfahren"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just a routine check, nothing's wrong. You met %1$@ %2$@. Does this photo look like them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ein Routine-Check, alles in Ordnung. Du hast %1$@ %2$@ getroffen. Erkennst du %1$@ auf diesem Foto?"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionMetAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just a routine check, nothing's wrong. You met %1$@ at %2$@ %3$@. Does this photo look like them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ein Routine-Check, alles in Ordnung. Du hast %1$@ %3$@ bei %2$@ getroffen. Erkennst du %1$@ auf diesem Foto?"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionNamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Just a routine check, nothing's wrong. You met %1$@ in person. Does this photo look like them?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ein Routine-Check, alles in Ordnung. Du hast %1$@ persönlich getroffen. Erkennst du %1$@ auf diesem Foto?"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionNo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionPhotoAlt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile photo of %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profilfoto von %1$@"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionPhotoAltAnon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Their profile photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Profilfoto"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionThanks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thanks! Your answer stays private."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danke! Deine Antwort bleibt privat."
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick routine check"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzer Routine-Check"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionUnsure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sure"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht sicher"
+          }
+        }
+      }
+    },
+    "notifications.photoQuestionYes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes, looks like them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja, das passt"
           }
         }
       }
@@ -80094,24 +80332,6 @@
       },
       "comment": "{label} is a section name (people, events…), lowercased in English"
     },
-    "profile.a11yBackgroundAiSuffix": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", background AI generated"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", Hintergrund KI-generiert"
-          }
-        }
-      },
-      "comment": "appended to a card’s accessibility label"
-    },
     "profile.a11yChangeBackground": {
       "extractionState": "manual",
       "localizations": {
@@ -80708,41 +80928,6 @@
           }
         }
       }
-    },
-    "profile.a11yOwnAvatarAi": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your profile, picture AI generated"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Profil, Bild KI-generiert"
-          }
-        }
-      }
-    },
-    "profile.a11yPictureAiSuffix": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", profile picture AI generated"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": ", Profilbild KI-generiert"
-          }
-        }
-      },
-      "comment": "appended to a card’s accessibility label"
     },
     "profile.a11yPictureAudience": {
       "extractionState": "manual",
@@ -84319,23 +84504,6 @@
         }
       }
     },
-    "profile.photoConfirmationFailed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "We couldn’t save your answer. Try again."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deine Antwort konnte nicht gespeichert werden. Versuch es noch einmal."
-          }
-        }
-      }
-    },
     "profile.photoConfirmationLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -84349,23 +84517,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profilfoto bestätigen"
-          }
-        }
-      }
-    },
-    "profile.photoConfirmationQuestion": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Does this photo look like them?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sieht die Person auf diesem Foto so aus wie in echt?"
           }
         }
       }
@@ -85248,23 +85399,6 @@
         }
       }
     },
-    "profile.rejectAiGenerated": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "KI-generierte Bilder sind als privates Profilbild nicht erlaubt, weil Leute, die du getroffen hast, dich erkennen müssen."
-          }
-        }
-      }
-    },
     "profile.rejectExplicit": {
       "extractionState": "manual",
       "localizations": {
@@ -85790,57 +85924,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gespeichert."
-          }
-        }
-      }
-    },
-    "profile.savedAiForEveryone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved. It’s labelled “AI generated” for everyone."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeichert. Es ist für alle als „KI-generiert“ gekennzeichnet."
-          }
-        }
-      }
-    },
-    "profile.savedAiLabelled": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved. It’s labelled “AI generated”."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeichert. Es ist als „KI-generiert“ gekennzeichnet."
-          }
-        }
-      }
-    },
-    "profile.savedAiShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved. Labelled “AI generated”."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeichert. Als „KI-generiert“ gekennzeichnet."
           }
         }
       }

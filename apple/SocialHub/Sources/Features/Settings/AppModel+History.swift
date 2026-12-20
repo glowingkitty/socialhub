@@ -56,7 +56,7 @@ extension AppModel {
         #else
         try data.write(to: url, options: .atomic)
         #endif
-        PrivacyShare.present(url)
+        PrivacyShare.present(url, removing: folder)
         Task.detached(priority: .utility) {
             try? await Task.sleep(for: .seconds(600))
             try? FileManager.default.removeItem(at: folder)

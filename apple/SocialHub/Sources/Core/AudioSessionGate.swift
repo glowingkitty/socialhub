@@ -208,7 +208,8 @@ enum AudioSessionGate {
             }
             #endif
             do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                // Protected and excluded from backups; sealed into the drafts when it pauses or stops.
+                try VoiceSession.prepareWorkingFolder(url.deletingLastPathComponent())
                 let recorder = try AVAudioRecorder(url: url, settings: settings)
                 recorder.isMeteringEnabled = true
                 recorder.prepareToRecord()

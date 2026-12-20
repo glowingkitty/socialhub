@@ -173,31 +173,6 @@
 @container (min-width:240px) {
   .identity[data-component="ProfileCard"] { --id-inset: 14px; }
 }
-.profile-card[data-component="ProfileCard"] .identity .portrait-ai[data-component="MediaBadges"] {
-  justify-self: start;
-  margin-bottom: 3px;
-  /* identity width w = card - 2 inset: card centre - inset - 14 = w centre + (2 centre - 1) inset - 14. */
-  margin-inline-start: calc(var(--pic-centre) * 100% + (2 * var(--pic-centre) - 1) * var(--id-inset) - 14px);
-  text-shadow: none;
-  transition: margin-inline-start var(--collection-hover-duration) ease-out;
-}
-/* A background labelled AI generated: centred at the card's top. Where the picture covers the
-   background at rest, it shows with the background (hover, focus, press). */
-.profile-card[data-component="ProfileCard"] > .background-ai[data-component="MediaBadges"] {
-  position: absolute;
-  z-index: 1;
-  top: 8px;
-  inset-inline-start: calc(50% - 14px);
-  transition: opacity var(--collection-hover-duration) ease-out;
-}
-.profile-card.portrait-reveal[data-component="ProfileCard"] > .background-ai[data-component="MediaBadges"] { opacity: 0; }
-.profile-card.portrait-reveal[data-component="ProfileCard"]:is(:focus-visible, :active) > .background-ai[data-component="MediaBadges"] { opacity: 1; }
-@media (hover: hover) and (pointer: fine) {
-  .profile-card.portrait-reveal[data-component="ProfileCard"]:hover > .background-ai[data-component="MediaBadges"] { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .profile-card[data-component="ProfileCard"] :is(.portrait-ai, .background-ai)[data-component="MediaBadges"] { transition: none; }
-}
 
 .profile-card.people-card { container-type: inline-size; }
 .profile-card.people-card[data-component="ProfileCard"] .identity strong {

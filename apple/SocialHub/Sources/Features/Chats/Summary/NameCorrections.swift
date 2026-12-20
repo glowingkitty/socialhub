@@ -44,6 +44,9 @@ extension AppModel {
 }
 
 /// Corrections of this device, shown over the stored transcript, which stays as it was.
+/// Name corrections of voice transcripts (original and corrected text): one sealed file
+/// (`SocialHub/transcript-corrections.sealed`, Core/SecureStore.swift; data-inventory section 1),
+/// never UserDefaults. An older build's UserDefaults copy moves here once and is removed.
 @MainActor @Observable
 final class NameCorrections {
     static let shared = NameCorrections()
@@ -52,12 +55,19 @@ final class NameCorrections {
         /// Nil: looked at and left as it is (or restored by the reader).
         var corrected: String?
     }
-    private let storage = "socialhub-transcript-corrections"
+    private static let legacyKey = "socialhub-transcript-corrections" // i18n-ignore: defaults key
+    private let file = SealedFile(purpose: "transcript-corrections", name: "transcript-corrections.sealed")
     private var entries: [String: Entry]
 
     private init() {
-        entries = UserDefaults.standard.data(forKey: storage)
-            .flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+        let decode = { (data: Data) in try? JSONDecoder().decode([String: Entry].self, from: data) }
+        if let legacy = UserDefaults.standard.data(forKey: Self.legacyKey) {
+            entries = (file.load().flatMap(decode) ?? [:]).merging(decode(legacy) ?? [:]) { kept, _ in kept }
+            persist()
+            UserDefaults.standard.removeObject(forKey: Self.legacyKey)
+        } else {
+            entries = file.load().flatMap(decode) ?? [:]
+        }
     }
 
     func needs(_ key: String) -> Bool { entries[key] == nil }
@@ -78,10 +88,12 @@ final class NameCorrections {
 
     func clear() {
         entries = [:]
-        persist()
+        file.clear()
+        UserDefaults.standard.removeObject(forKey: Self.legacyKey)
     }
 
     private func persist() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(entries), forKey: storage)
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? file.save(data)
     }
 }

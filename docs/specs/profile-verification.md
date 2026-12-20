@@ -24,10 +24,27 @@ meeting or picture change makes it eligible. An old accepted QR meeting can ente
 with its own 12 to 72 hour delay. A vote requires a current active connection and a due,
 unanswered question tied to the photo revision. Remote requests cannot create a voting slot.
 
-The notification opens the other person's profile. Below the private photo, the voter sees
-“Does this photo look like them?” with Yes and No. The hint disappears after an accepted answer.
-The server records one dispatch claim per question. If a push cannot be delivered, a due question
-remains available from the profile. The profile response exposes the current state and only
+### Routine questions (19 Dec 2026)
+
+A question is always routine and random: it exists only because an unverified private photo was
+set or a new QR meeting happened, its due time is random (12–72 h) and, when several are due for
+one voter, the offered one is picked at random. Selection never reads reports, moderation, strikes
+or flags (`photo_confirmation.rs`; `tests/photo_questions.rs` proves reports change nothing). The
+server offers a voter at most one question per 7 days (`notified_at`, exposed as `offered_at`), sends the Apple app only a
+content-free background push (no name, no text) and browsers nothing; the device fetches
+`GET /me/photo-questions`. The device writes the text from its own encrypted data (first name,
+where and when they met): "Just a routine check, nothing's wrong. You met {name} at {place} {when}.
+Does this photo look like them?". It never shows one 21:00–08:00 local time, counts it as one of
+the week's two catch-up nudges ([catch-up nudges](catch-up-nudges.md)), never on a day with another
+nudge or a birthday reminder, and shows each question once per device. Apple books a local
+notification (11:00–18:00) with Yes / No / Not sure actions (the photo is shown in the sheet it opens, never attached: the system would keep a clear copy); the web shows a card at
+the top of Chats that opens the same sheet. The sheet explains that the check is routine and links
+to the privacy policy section "Private profile photo checks". "Not sure" (`unsure_at`) counts as no
+vote and closes the question.
+
+Below the private photo on the profile, a voter with a due question also sees “Does this photo
+look like them?” with Yes, No and Not sure. The hint disappears after an accepted answer.
+A due question remains available from the profile. The profile response exposes the current state and only
 the viewer's own pending question. The owner sees neither the voter roster nor individual votes.
 
 Three Yes answers with at most one No confirm the photo. Two No answers take precedence and

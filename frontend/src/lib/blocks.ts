@@ -10,6 +10,7 @@
  * Blocked people lists everyone and undoes it (`unblockPerson`); unblocking never reconnects.
  * Apple: `AppModel+Blocks.swift`.
  */
+import { privatePrefs } from "./secure-store";
 import { backend } from "./backend";
 import { observable } from "./store";
 
@@ -17,7 +18,7 @@ const KEY = "socialhub-blocked-people";
 
 function stored(): string[] {
   try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const list = JSON.parse(privatePrefs.get(KEY) ?? "[]");
     return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
   } catch {
     return [];
@@ -31,7 +32,7 @@ export const isBlocked = (personId: string | undefined) => !!personId && blocks.
 export function blockPerson(personId: string) {
   if (isBlocked(personId)) return;
   blocks.ids = [...blocks.ids, personId];
-  try { localStorage.setItem(KEY, JSON.stringify(blocks.ids)); } catch { /* this visit only */ }
+  try { privatePrefs.set(KEY, JSON.stringify(blocks.ids)); } catch { /* this visit only */ }
   void backend().preferences?.set("blocked_people", blocks.ids).catch(() => {});
 }
 
@@ -41,11 +42,11 @@ export async function syncBlocks() {
   const list = prefs?.blocked_people;
   if (!Array.isArray(list)) return;
   blocks.ids = [...new Set([...blocks.ids, ...list.filter((id): id is string => typeof id === "string")])];
-  try { localStorage.setItem(KEY, JSON.stringify(blocks.ids)); } catch { /* this visit only */ }
+  try { privatePrefs.set(KEY, JSON.stringify(blocks.ids)); } catch { /* this visit only */ }
 }
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(blocks.ids)); } catch { /* this visit only */ }
+  try { privatePrefs.set(KEY, JSON.stringify(blocks.ids)); } catch { /* this visit only */ }
   void backend().preferences?.set("blocked_people", blocks.ids).catch(() => {});
 }
 

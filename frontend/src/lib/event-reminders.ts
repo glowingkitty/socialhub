@@ -2,6 +2,7 @@
  * Reminders for joined events while SocialHub is open: a browser notification when allowed, else
  * a toast. A closed tab gets none; the Apple app schedules local notifications instead.
  */
+import { privatePrefs } from "./secure-store";
 import { demo, notify } from "./demo";
 import { backend, REAL_BACKEND } from "./backend";
 import { planReminders, type EventReminder } from "./joined";
@@ -19,7 +20,7 @@ export function reminderText(reminder: EventReminder) {
   return { title: t(key, params), body: reminder.place };
 }
 
-const read = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? "[]") as string[]; } catch { return []; } };
+const read = (): string[] => { try { return JSON.parse(privatePrefs.get(SEEN) ?? "[]") as string[]; } catch { return []; } };
 
 export function startEventReminders() {
   if (started || typeof window === "undefined" || !REAL_BACKEND) return;
@@ -41,7 +42,7 @@ export function startEventReminders() {
         shown.onclick = () => { window.focus(); openPanel({ kind: "event", id: reminder.eventId }); };
       } else notify([text.title, text.body].filter(Boolean).join(", "));
     }
-    localStorage.setItem(SEEN, JSON.stringify([...seen].slice(-100)));
+    privatePrefs.set(SEEN, JSON.stringify([...seen].slice(-100)));
     due = planReminders(demo.events, now - LATE_MS, eventTimeText);
   }, 15_000);
 }

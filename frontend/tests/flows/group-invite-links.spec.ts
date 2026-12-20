@@ -90,13 +90,15 @@ test('a turned-off link shows a clear message', async ({ page }) => {
   await expect(linkView(page).getByText(/Expires today|Expires tomorrow/)).toBeVisible();
   // The demo's guest asks to join a new link after a moment and saves the demo from memory,
   // which would undo the edit below: wait until that request is stored.
-  await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((value) => /"inviteLink":\{[^}]*"joins":[1-9]/.test(value)))).toBe(true);
-  // Make it expire: the demo keeps links in this browser (only the link's own expiry).
-  await page.evaluate(() => {
-    for (const [name, value] of Object.entries(localStorage)) {
-      if (value.includes('"inviteLink"')) localStorage.setItem(name, value.replace(/("inviteLink":\{[^}]*?"expiresAt":)"[^"]+"/, '$1"2020-01-01T00:00:00.000Z"'));
-    }
-  });
+  // The demo state is sealed (lib/secure-store.ts privatePrefs): read it through the test hook.
+  const demoKey = 'socialhub-ui-demo-v1';
+  await expect.poll(() => page.evaluate((key) => /"inviteLink":\{[^}]*"joins":[1-9]/.test((globalThis as any).__shStored(key) ?? ''), demoKey)).toBe(true);
+  // Make it expire: the demo keeps links in this browser (only the link's own expiry). A value
+  // in clear localStorage is moved into the sealed store on the next load and wins.
+  await page.evaluate((key) => {
+    const value: string = (globalThis as any).__shStored(key);
+    localStorage.setItem(key, value.replace(/("inviteLink":\{[^}]*?"expiresAt":)"[^"]+"/, '$1"2020-01-01T00:00:00.000Z"'));
+  }, demoKey);
   await page.goto(new URL(url).pathname + new URL(url).hash);
   await expect(page.getByRole('alert')).toContainText('This invite link has expired');
   await page.getByRole('button', { name: 'Close' }).click();

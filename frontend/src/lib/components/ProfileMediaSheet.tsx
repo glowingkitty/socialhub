@@ -9,7 +9,7 @@ import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgroun
 import PersonIcon from "./PersonIcon";
 import Modal from "#lib/Modal";
 import ProfileBackgroundPicker from "./ProfileBackgroundPicker";
-import AvatarViewer, { ViewerAiLabel } from "./AvatarViewer";
+import AvatarViewer from "./AvatarViewer";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import { CENTER, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint } from "#lib/profile-crop";
 import { useCroppedImage } from "#lib/use-cropped-image";
@@ -66,15 +66,9 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
       setAudience(tabOrder[Math.min(tabOrder.length - 1, Math.max(0, at + (distance < 0 ? 1 : -1)))]);
     }
   };
-  // "AI generated" top right (the post viewer's label): the public picture or either background.
-  // The private picture is never AI generated (the server refuses it).
-  const ai = kind === "picture"
-    ? audience === "public" && !!backend().profileImages?.current("public")?.ai
-    : !!ownBackground?.ai;
   const heading = (close: () => void) => (
     <>
         <h2 id={titleId}>{title}</h2>
-        {ai ? <ViewerAiLabel /> : null}
         <button type="button" className="button outline" onClick={close}>{t("common.close")}</button>
     </>
   );
@@ -164,7 +158,7 @@ function PictureSlot({ kind, picture }: { kind: ProfileImageKind; picture?: Prof
       ) : null}
       {likers && picture ? <PictureLikers picture={picture} onClose={() => setLikers(false)} /> : null}
       <p className="pms-status" role="status" data-component="ProfileMediaSheet">
-        {state.step === "preparing" ? t("profile.preparingPhoto") : state.step === "cropping" ? t("profile.cropPictureStatus") : state.step === "checking" ? t("profile.checkingPhoto") : state.step === "done" ? (state.ai ? t("profile.savedAiShort") : t("profile.saved")) : ""}
+        {state.step === "preparing" ? t("profile.preparingPhoto") : state.step === "cropping" ? t("profile.cropPictureStatus") : state.step === "checking" ? t("profile.checkingPhoto") : state.step === "done" ? t("profile.saved") : ""}
       </p>
       {state.step === "rejected" ? <p className="pms-error" role="alert" data-component="ProfileMediaSheet">{REJECTION_TEXT[state.reason]}</p> : null}
       <div className="pms-actions" data-component="ProfileMediaSheet">
