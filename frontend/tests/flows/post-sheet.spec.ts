@@ -91,7 +91,7 @@ test('profile maps open the same sheet for a post pin', async ({ page }) => {
   await profile.locator('[data-post-id="demo-post-balcony-morning"] [data-post-action="location"]').click();
   const map = profile.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
-  const pin = map.getByRole('button', { name: /: / }).first();
+  const pin = map.locator('.focused-post-marker');
   await expect(pin).toBeVisible();
   await pin.click();
   const sheet = page.getByRole('dialog', { name: /^(Post|Posts at this location)$/ });

@@ -248,11 +248,6 @@ final class ProfileUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-profile")
 
             app.buttons["profile-back"].tap()
-            openSecondPerson(app)
-            Thread.sleep(forTimeInterval: 0.8)
-            snapshot(app, "\(device)-\(appearance)-person")
-
-            app.buttons["breadcrumb"].tap()
             waitFor(app.buttons["share-profile"])
             app.buttons["share-profile"].tap()
             waitFor(element(app, "share-qr"))
@@ -261,6 +256,8 @@ final class ProfileUITests: SocialHubUITestCase {
 
             app.terminate()
             let person = launch(appearance: appearance, extra: ["-SHOpenPerson", "lena"])
+            waitFor(person.buttons["profile-message"])
+            snapshot(person, "\(device)-\(appearance)-person")
             waitFor(element(person, "profile-posts-grid"))
             waitFor(person.buttons["post-tile-drawing"])
             snapshot(person, "\(device)-\(appearance)-person-posts-grid")

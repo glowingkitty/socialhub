@@ -101,7 +101,9 @@ test('profiles show their own posts and events without floating view buttons', a
   const scoped = fixtures.events.filter((event) => event.attendees.includes('lena'));
   await expect(events.locator('.gathering')).toHaveCount(scoped.length);
   await expect(floating).toHaveCount(0);
-  await miniMap.click({ position: { x: 25, y: 25 } });
+  const surface = miniMap.locator('.leaflet-container');
+  await expect(surface).toBeVisible();
+  await surface.click({ position: { x: 25, y: 25 } });
   await expect(profile.locator('.section-map-wrap.expanded')).toBeVisible();
   await profile.getByRole('button', { name: 'Hide map' }).click();
   await expect(profile.locator('.section-map-wrap.expanded')).toHaveCount(0);

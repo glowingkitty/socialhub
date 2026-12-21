@@ -131,7 +131,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
   await expect(viewer).toHaveCount(0);
 
-  await page.goto('/#posts');
+  await page.locator('.app-shell > .grid-fab').click();
   await expect(pin).toHaveAttribute('data-post-id', id);
   await expect(pin.locator('[data-latest-thumb] img')).toHaveAttribute('src', /^blob:/);
   await page.keyboard.press('Control+f');

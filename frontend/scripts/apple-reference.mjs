@@ -919,7 +919,7 @@ export const STATES = [
   { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: gridMeasure },
   { id: "person-events", hash: "people", fresh: true, click: [lena, profileEvents], measure: [".context-pane .map-wrap", ".context-pane .gathering"] },
   { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents],
-    steps: [{ click: '.context-pane [data-component="CommunityMap"]', fraction: 0.12 }],
+    steps: [{ click: '.context-pane [data-component="CommunityMap"] .leaflet-container', fraction: 0.12 }],
     measure: [".profile-map-close", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
   { id: "people-add-contact-sheet", hash: "people", fresh: true, devices: ["iphone", "ipad", "mac"],
