@@ -7,7 +7,7 @@ rehearsal, the approval checkpoint and rollback.
 ## 1. Account
 
 - Use the managed `hcloud --context socialhub` and `gandi --account personal` clients on the dev host.
-  The host requires Marco to authorize each exact provider write via `infra-owner` in his terminal.
+  Handle cost approval in one SocialHub Discord message as described in the [runbook](hetzner-migration.md#approvals).
 - Marco signs Hetzner's Art. 28 DPA (AVV) in the new account before moving user data. Keep the signed
   copy privately and record the date in [GDPR compliance](../legal/gdpr-compliance.md).
 - Set the project alert to about €30/month in [Hetzner Console Usage](https://console.hetzner.com/usage).
