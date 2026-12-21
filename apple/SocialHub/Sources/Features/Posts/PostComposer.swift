@@ -111,6 +111,14 @@ struct PostComposerTap: Equatable {
     private let id = UUID()
 }
 
+struct PostsComposerExpanded: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 struct PostComposer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -119,6 +127,7 @@ struct PostComposer: View {
     var pageTap: PostComposerTap?
     var shareReference: String?
     var sharedComposer: PostComposerModel?
+    var inlineOnPosts = false
     var onSent: () -> Void = {}
     var onPublished: (Bool) -> Void = { _ in }
 
@@ -194,11 +203,24 @@ struct PostComposer: View {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
             if let clip = composer.audio {
-                PostAudioPlayer(clip: PostAudioClip(transcript: clip.audioTranscript ?? .init(text: ""),
-                                                    duration: clip.duration ?? 0),
-                                postID: clip.id, autoplay: false,
-                                draftURL: model.postDraft.files.url(clip, .full))
-                    .id(clip.id)
+                HStack(alignment: .top, spacing: 8) {
+                    PostAudioPlayer(clip: PostAudioClip(transcript: .init(text: ""), duration: clip.duration ?? 0),
+                                    postID: clip.id, autoplay: false,
+                                    draftURL: model.postDraft.files.url(clip, .full))
+                        .id(clip.id)
+                    Button {
+                        Haptics.tap()
+                        composer.removeAudio()
+                    } label: {
+                        UtilityCircle(size: 44) { Text(verbatim: "×").font(.lexend(20.8)) }
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(L10n.Composer.removeAudio)
+                    .accessibilityIdentifier("post-remove-audio")
+                    .disabled(composer.locked)
+                }
+                .transition(.identity)
+                if composer.audioTranscriptionFailed { ItemHint(text: L10n.Composer.audioTranscriptError) }
             }
             textArea
             postMentions
@@ -214,7 +236,6 @@ struct PostComposer: View {
             if composer.textFlagged, let flag = composer.flaggedText {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
-            if let clip = composer.audio { audioDraft(clip) }
             if composer.poll != nil, picker != .poll {
                 ItemButton(title: L10n.Posts.pollPoll, identifier: "post-poll-edit") { toggle(.poll) }
                     .disabled(composer.locked)
@@ -227,10 +248,7 @@ struct PostComposer: View {
             toolRow
             if picker == .audio {
                 PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
-                    composer.audio = clip
-                    composer.includeAudio = true
-                    composer.audioTranscriptionFailed = failed
-                    composer.picker = nil
+                    composer.finishRecording(clip, transcriptionFailed: failed)
                 }
             }
             if let bar = composer.bar { postingBar(bar) }
@@ -254,7 +272,7 @@ struct PostComposer: View {
             // No general "public posts are checked" note while posting (owner decision, 29 Nov
             // 2026): the legal pages say it; the blocked-post warning and AI labels stay.
             if let blocked = composer.blocked { blockedNotice(blocked) }
-            if let counter = PostTextLimit.counter(composer.limitedText) { textCounter(counter) }
+            if let counter = PostTextLimit.counter(composer.text) { textCounter(counter) }
             if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
             if let over = composer.overQuota, textFocused || composer.hasDraft, !composer.publishing {
                 notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
@@ -277,6 +295,7 @@ struct PostComposer: View {
         .background(RoundedRectangle(cornerRadius: 23).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+        .preference(key: PostsComposerExpanded.self, value: inlineOnPosts && expanded)
         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: expanded)
         .animation(reduced ? nil : .easeInOut(duration: 0.2), value: composer.media.count)
@@ -687,7 +706,7 @@ struct PostComposer: View {
             .modifier(ComposerFieldSurface(radius: 12, focused: textFocused, flagged: flagged, invalid: composer.overText))
             .accessibilityLabel(L10n.Composer.labelYourPost)
             .accessibilityValue(flagged ? L10n.Composer.a11yFlagged : "")
-            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.limitedText) ?? ""
+            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? ""
                                : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
             .accessibilityIdentifier("post-text-input")
             .onChange(of: composer.text) { _, _ in composer.held = false }
@@ -785,44 +804,6 @@ struct PostComposer: View {
             .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
         )
-    }
-
-    private func audioDraft(_ clip: PreparedPostMedia) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { audioDraftControls(clip) }
-                VStack(alignment: .leading, spacing: 8) { audioDraftControls(clip) }
-            }
-            if composer.audioTranscriptionFailed { ItemHint(text: L10n.Composer.audioTranscriptError) }
-            Text(L10n.Composer.audioTranscript).font(.lexend(14))
-            TextField(L10n.Composer.audioTranscript,
-                      text: Binding(get: { composer.audio?.audioTranscript?.text ?? "" }, set: composer.setAudioTranscript),
-                      axis: .vertical)
-                .font(.lexend(16))
-                .lineLimit(2...5)
-                .padding(10)
-                .background(theme.page, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
-                .accessibilityIdentifier("post-audio-transcript")
-            if composer.publicAudio && composer.audioChoice == .transcript { ItemHint(text: L10n.Composer.publicAudioTranscriptOnly) }
-        }
-        .padding(12)
-        .disabled(composer.locked)
-    }
-
-    @ViewBuilder private func audioDraftControls(_ clip: PreparedPostMedia) -> some View {
-        Button {
-            composer.includeAudio.toggle()
-        } label: {
-            Label(L10n.Composer.includeAudio, systemImage: composer.includeAudio ? "checkmark.square.fill" : "square")
-                .font(.lexend(14))
-                .foregroundStyle(theme.ink)
-        }
-        .buttonStyle(.pressableFlat)
-        .accessibilityAddTraits(composer.includeAudio ? .isSelected : [])
-        .accessibilityIdentifier("post-include-audio")
-        Text(PostMediaPreparation.durationLabel(clip.duration ?? 0)).font(.lexend(14)).monospacedDigit()
-        ItemButton(title: L10n.Composer.removeAudio, identifier: "post-remove-audio", action: composer.removeAudio)
     }
 
     private var moreItems: [ComposerAction] {

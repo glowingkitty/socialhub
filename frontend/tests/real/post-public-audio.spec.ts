@@ -18,12 +18,12 @@ async function recordClip(page: Page) {
   const recorder = page.getByRole("region", { name: "Record audio clip" });
   await expect(recorder).toContainText("0:02");
   await recorder.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(composer.getByRole("textbox", { name: "Transcript" })).toHaveValue(spoken, { timeout: 90_000 });
+  await expect(composer.getByRole("textbox", { name: "Your post" })).toHaveValue(spoken, { timeout: 90_000 });
 }
 
 async function postAndWait(page: Page, text: string, answer?: "Post with audio" | "Post transcript only") {
   const composer = page.locator("[data-post-composer]");
-  await composer.getByRole("textbox", { name: "Your post" }).fill(text);
+  await composer.getByRole("textbox", { name: "Your post" }).fill(`${text}\n\n${spoken}`);
   const created = page.waitForResponse((r) => r.url() === API_URL + "/posts" && r.request().method() === "POST");
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Audio for Everyone", exact: true });
@@ -62,7 +62,7 @@ test("public post audio: asked once, remembered, reset in Settings, and checked 
   await page.getByRole("dialog", { name: "Choose audience" }).getByRole("button", { name: "Everyone", exact: true }).click();
   await expect(audience).toHaveAccessibleName(/Everyone/);
 
-  // First time: the sheet. Transcript only drops the clip and puts its transcript in the text.
+  // First time: the sheet. Transcript only drops the clip and keeps the post text.
   await recordClip(page);
   const first = await postAndWait(page, "Garden notes", "Post transcript only");
   expect(sql(`SELECT count(*) FROM post_media WHERE post_id='${first}'`)).toBe("0");

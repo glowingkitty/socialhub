@@ -67,16 +67,43 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testAudioClipDraft() {
         snapshots("audioClip") { app in
-            let include = element(app, "post-include-audio")
-            let transcript = element(app, "post-audio-transcript")
-            waitFor(transcript)
-            XCTAssertTrue(include.isSelected)
-            include.tap()
-            XCTAssertFalse(include.isSelected)
-            XCTAssertEqual(transcript.value as? String, "The first seedlings are ready to move outside.")
-            include.tap()
-            XCTAssertTrue(include.isSelected)
+            let field = element(app, "post-text-input")
+            waitFor(field)
+            XCTAssertEqual(field.value as? String, "Notes from the garden.\n\nThe first seedlings are ready to move outside.")
+            waitFor(app.buttons["post-remove-audio"])
+            XCTAssertFalse(element(app, "post-audio-transcript").exists)
+            XCTAssertFalse(element(app, "post-include-audio").exists)
         }
+    }
+
+    func testRecordingAppendsPostTextAndRemovalKeepsIt() {
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        waitFor(app.buttons["add-fab"])
+        waitFor(app.buttons["open-filter"])
+        let field = element(app, "post-text-input")
+        typeText(into: field, "Notes from the garden.")
+        app.buttons["post-record-audio"].tap()
+        waitFor(element(app, "voice-timer"))
+        app.buttons["post-audio-done"].tap()
+
+        let remove = app.buttons["post-remove-audio"]
+        waitFor(remove)
+        waitFor(app.buttons["post-audio-play"])
+        waitFor(element(app, "post-audio-waveform"))
+        XCTAssertFalse(element(app, "post-audio-transcript").exists)
+        XCTAssertFalse(element(app, "post-include-audio").exists)
+        let expected = "Notes from the garden.\n\nBring the drill to the workshop on Saturday."
+        XCTAssertEqual(field.value as? String, expected)
+        for id in ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
+            XCTAssertFalse(app.buttons[id].exists, "\(id) must not obscure the expanded composer")
+        }
+        snapshot(app, "\(device)-light-post-audio-draft-inline")
+
+        remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["post-audio-play"].exists)
+        XCTAssertEqual(field.value as? String, expected)
+        snapshot(app, "\(device)-light-post-audio-draft-removed")
     }
 
     /// The first post for Everyone with a clip asks once in a bottom sheet: audio, transcript only,
@@ -92,7 +119,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-composer-public-audio")
         element(app, "public-audio-cancel").tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        XCTAssertTrue(app.buttons["post-remove-audio"].exists)
         post.tap()
         waitFor(sheet)
         element(app, "public-audio-transcript-only").tap()
@@ -121,8 +148,8 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-audio-recorder")
         waitFor(element(app, "voice-timer"))
         start.tap()
-        waitFor(element(app, "post-audio-transcript"))
-        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        waitFor(app.buttons["post-remove-audio"])
+        XCTAssertTrue(app.buttons["post-remove-audio"].exists)
         let wave = element(app, "post-audio-waveform")
         waitFor(wave)
         XCTAssertLessThanOrEqual(wave.frame.maxY, field.frame.minY)
@@ -242,7 +269,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(start)
         waitFor(element(app, "voice-timer"))
         start.tap()
-        waitFor(element(app, "post-audio-transcript"))
+        waitFor(app.buttons["post-remove-audio"])
         element(app, "share-post").tap()
         let row = element(app, "latest-own-row")
         let play = element(app, "post-audio-play")

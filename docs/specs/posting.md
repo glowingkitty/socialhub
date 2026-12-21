@@ -35,15 +35,16 @@ press-and-hold on Post (and on a chat's send button); there is no separate sched
 
 The Posts composer’s More menu records one clip of up to three minutes. The browser uses
 Whistle locally and the Apple apps use the same local speech engine as voice messages. The
-author can edit the transcript. Include audio starts on. Turning it off adds the edited
-transcript to the post text and omits the recording. The local draft keeps both until posting
-or discarding; scheduled sends use the same payload and frozen audience as other posts.
+transcript is appended to the editable post text. The shared waveform player sits above that
+field with a close button that immediately removes the recording and preserves the text.
+The Posts tab hides its floating view controls and add button while the inline composer is
+expanded. Scheduled sends use the same payload and frozen audience as other posts.
 
 Met and close-friends clips use the normal encrypted post media pipeline. The core accepts
 canonical 16 kHz mono PCM WAV without metadata chunks (up to 5,760,044 bytes). The clip is one
-media item for the quota. It can sit alongside a post video and its transcript and word timings
-are kept within the encrypted post body. The player highlights aligned words, and reduces
-inline video sound while the clip plays. Automatic playback requires a confirmed headphone
+media item for the quota. It can sit alongside a post video. Speech from new recordings is
+part of the regular post text. Previously published clips with word timings still highlight
+aligned words. The player reduces inline video sound while the clip plays. Automatic playback requires a confirmed headphone
 route or Loud mode. A browser without an available headphone sink falls back to tap-to-play
 until Loud mode is chosen.
 
@@ -55,7 +56,7 @@ A post for Everyone may carry its clip (owner decision, 13 Dec 2026):
 
 - The first time an account posts a clip to Everyone, a bottom sheet says "Anyone can hear and
   download this audio, and voices can be copied by AI." with Post with audio, Post transcript
-  only (the clip is dropped and its transcript joins the post text) and Cancel. The choice is kept
+  only (only the edited post text is shared with any other attachments) and Cancel. The choice is kept
   per account in the encrypted preferences (`public_post_audio`, synced to the account's devices,
   with a device copy) and is applied without asking again. Settings → Privacy shows it and "Ask me
   again" resets it. People I've met and Close friends never see the notice.

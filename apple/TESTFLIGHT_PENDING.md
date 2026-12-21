@@ -6,14 +6,5 @@ exactly these (deduplicated, grouped New / Fixed) and then clears them. No commi
 internal terms. Nothing user-visible changed: leave it empty ("Small fixes and improvements").
 
 <!-- pending:start -->
-- new: Apple Watch: posts with several pictures page through them with a dot indicator, and long-press shows Like, Comment and Share.
-- new: Apple Watch: Events and Spaces open at once from the last visit, with My upcoming events, nearby sections, a space link and Share with a QR code.
-- fixed: Apple Watch: larger list and grid buttons, and your latest post now shows in the grid.
-- new: Imported contacts: Call sits left of Message and starts a phone call; section headings are bigger.
-- fixed: Event cards: the space name now stops before the star and Join buttons, and the Going badge moved clear of the map and filter buttons.
-- new: Calendar: choose once whether SocialHub only adds events or also keeps them up to date, and change it any time in Settings.
-- new: Event reminders show the space in the title and a picture; the Lock Screen card stays from 2 hours before until the event ends, with Navigate.
-- fixed: Spotlight contacts show where you met and open their chat directly.
-- fixed: The QR code now appears instantly every time you open Share, even on a slow connection.
-- new: Voice messages you record on your Apple Watch wait safely on the watch and are sent when it is online, with a transcript from your iPhone.
+- fixed: Posts now put recorded speech in the editable post text, with one tap to remove the audio and clear space around the composer.
 <!-- pending:end -->

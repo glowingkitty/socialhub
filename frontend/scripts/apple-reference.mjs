@@ -100,6 +100,30 @@ async function prepareSharedPost(page) {
 
 const chooseSharedPost = { click: 'role=button[name="New post"s]' };
 
+async function preparePostAudioDraft(page) {
+  await page.addInitScript(() => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (constraints) => {
+      if (!constraints?.audio) return getUserMedia(constraints);
+      const context = new AudioContext();
+      const tone = context.createOscillator();
+      const destination = context.createMediaStreamDestination();
+      tone.connect(destination);
+      tone.start();
+      return destination.stream;
+    };
+    window.__socialhubRoughTranscript = async () => ({ text: "Bring the drill to the workshop on Saturday.", language: "en" });
+  });
+}
+
+const postAudioDraftSteps = [
+  { fill: '#main-content .post-composer textarea', value: "Notes from the garden." },
+  { click: 'role=button[name="Record audio clip"]' },
+  { click: 'role=button[name="Done"s]', waitFor: 'role=button[name="Remove audio clip"]' },
+];
+const postAudioDraftReference = { hash: "posts", fresh: true, explicit: true, devices: composerDevices,
+  prepare: preparePostAudioDraft, measure: [...composerMeasure, ".composer-audio", ".composer-audio-close", ".latest-own-row"] };
+
 export const STATES = [
   { id: "share-sheet-compact-post", hash: "chats", fresh: true, explicit: true, devices: ["iphone", "ipad", "mac"],
     prepare: prepareSharedPost, steps: [{ ...chooseSharedPost, waitFor: ".share-post-sheet img[alt='Photo preview']" }],
@@ -958,6 +982,9 @@ export const STATES = [
     measure: [".post-poll", ".post-poll fieldset", ".poll-option"] },
   { id: "post-composer-audioClip", path: "/dev/preview/PostComposer", explicit: true, devices: ["iphone", "ipad", "mac"],
     query: { chrome: "0", variant: "audioClip" }, measure: [".composer-audio", ".composer-tools"] },
+  { id: "post-audio-draft-inline", ...postAudioDraftReference, steps: postAudioDraftSteps },
+  { id: "post-audio-draft-removed", ...postAudioDraftReference,
+    steps: [...postAudioDraftSteps, { click: 'role=button[name="Remove audio clip"]' }] },
   { id: "post-audio-recorder", path: "/dev/preview/PostAudioRecorder", explicit: true, devices: ["iphone", "ipad", "mac"],
     query: { chrome: "0" }, measure: [".composer-record-audio"] },
   { id: "post-audio-playback", path: "/dev/preview/PostAudioPlayer", explicit: true, devices: ["iphone", "ipad", "mac"],
