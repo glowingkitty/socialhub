@@ -20,6 +20,8 @@ also runs affected Swift kit and bridge tests. Cache
 keys include the Xcode version and architecture. The core and summary runtime keys cover their inputs.
 SwiftPM and DerivedData restore only within the matching scheme and project/package configuration.
 Candidate runs from the same chat supersede one another on GitHub Actions.
+For a retry with a verified native artifact, `--native-run=RUN_ID` lets the three platform jobs
+start without a separate preparation job. Each job verifies the native input files before reuse.
 
 Tier 1 selects directly edited tests and matches changed source paths to test names. When all edits
 to a UI test file are inside individual XCTest cases, it selects those cases. It includes a
