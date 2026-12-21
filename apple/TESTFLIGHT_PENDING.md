@@ -26,4 +26,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Adding a photo or file to a post or chat works again: + now shows Photo and File, each opening the picker directly.
 - fixed: Opening + in the post composer no longer makes the card jump.
 - fixed: VoiceOver finds the post text field once, and the post composer field can be tapped again.
+- fixed: Posts now put recorded speech in the editable post text, with one tap to remove the audio and clear space around the composer.
 <!-- pending:end -->
