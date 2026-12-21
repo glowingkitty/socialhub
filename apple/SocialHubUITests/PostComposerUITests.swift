@@ -24,9 +24,9 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func postInput(_ app: XCUIApplication) -> XCUIElement {
-        let input = app.textViews["post-text-input"].firstMatch
-        let singleLine = app.textFields["post-text-input"].firstMatch
+    private func postInput(_ root: XCUIElement) -> XCUIElement {
+        let input = root.textViews["post-text-input"].firstMatch
+        let singleLine = root.textFields["post-text-input"].firstMatch
         let available = NSPredicate { _, _ in input.exists || singleLine.exists }
         let ready = XCTNSPredicateExpectation(predicate: available, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
@@ -219,7 +219,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertTrue(element(app, "composer-schedule").waitForNonExistence(timeout: 5))
         XCTAssertEqual(toggle.label, "Add")
 
-        let text = element(app, "post-text-input")
+        let text = postInput(app)
         text.tap()
         typeText(into: text, "A draft")
         XCTAssertTrue(post.isEnabled)
@@ -232,7 +232,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     /// Open switches back, Delete asks first.
     func testDemoKeepsSeveralDraftsAndSwitchesBetweenThem() {
         let app = launch(section: "posts")
-        let input = element(app, "post-text-input")
+        let input = postInput(app)
         waitFor(input)
         input.tap()
         input.typeText("First idea for the weekend")
@@ -289,7 +289,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
-            let input = element(app, "post-text-input")
+            let input = postInput(app)
             waitFor(input)
             let surface = element(app, "post-text-field")
             let collapsedHeight = surface.frame.height
@@ -314,7 +314,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     #if os(iOS)
     func testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft() {
         let app = launch(section: "posts")
-        let input = element(app, "post-text-input")
+        let input = postInput(app)
         waitFor(input)
         input.tap()
         typeText(into: input, "Keep this draft")
@@ -391,7 +391,7 @@ final class PostComposerUITests: SocialHubUITestCase {
             waitFor(element(app, "post-blocked"))
             waitFor(app.staticTexts["This post violates the community guidelines: threat of violence"])
             waitFor(app.staticTexts["It wasn’t published. Change the highlighted text and post again."])
-            XCTAssertEqual(element(app, "post-text-input").value as? String, "I know where you live.")
+            XCTAssertEqual(postInput(app).value as? String, "I know where you live.")
             let note = element(app, "post-text-flag")
             waitFor(note)
             XCTAssertTrue(note.label.contains("This text breaks the community guidelines: threat of violence."))
@@ -445,7 +445,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testFlagTextOnPostUntilItChanges() {
         let app = preview("flagTextOnPost")
         app.buttons["share-post"].tap()
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         waitFor(element(app, "post-text-flag"))
         XCTAssertEqual(field.value as? String, "I know where you live.")
         XCTAssertFalse(app.buttons["share-post"].isEnabled)
@@ -477,7 +477,7 @@ final class PostComposerUITests: SocialHubUITestCase {
             waitFor(restriction)
             XCTAssertTrue(restriction.label.hasPrefix("Posting is paused for your account. You can post again on "))
             waitFor(app.staticTexts["You can still read posts and chat. Details are in Settings → Account and profile → Moderation status."])
-            XCTAssertFalse(element(app, "post-text-input").isEnabled)
+            XCTAssertFalse(postInput(app).isEnabled)
             XCTAssertFalse(app.buttons["post-add-media"].isEnabled)
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
             XCTAssertNoStrikeText(app)
@@ -516,7 +516,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testPlentyLeftShowsNoCounterAtAll() {
         for variant in ["quotaPlenty", "quotaPromo"] {
             snapshots(variant) { app in
-                waitFor(element(app, "post-text-input"))
+                waitFor(postInput(app))
                 XCTAssertFalse(element(app, "post-quota").exists)
                 XCTAssertFalse(text(app, containing: " left today").exists)
                 XCTAssertFalse(text(app, containing: " left this month").exists)
@@ -585,7 +585,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     /// says nothing about it, before or after sharing (web tests/flows/post-quota.spec.ts).
     func testDemoComposerCountsTheFreePlanQuietly() {
         let app = launch(section: "posts")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         waitFor(field)
         XCTAssertFalse(element(app, "post-quota").exists, "no quota note until a post is started")
         field.tap()
@@ -606,7 +606,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         let post = app.buttons["share-post"]
         XCTAssertFalse(post.exists)
         snapshot(app, "\(device)-light-post-composer-basics-empty")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         typeText(into: field, "Hello")
         waitFor(post)
         XCTAssertTrue(post.isEnabled)
@@ -620,7 +620,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     /// and stops at its maximum height (168pt), where it scrolls.
     func testTheFieldGrowsWithTheTextAndStopsAtItsMaximum() {
         let app = preview("basics")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         waitFor(field)
         // The drawn field around the text: the text field itself is only as tall as its lines.
         let surface = element(app, "post-text-field")
@@ -643,7 +643,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     /// From 2,000 characters a counter; above 2,200 an alert and Post waits.
     func testTheCounterAppearsNearTheLimitAndPostIsBlockedAbove() {
         let app = preview("textLimit")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         let post = app.buttons["share-post"]
         waitFor(field)
         XCTAssertFalse(element(app, "post-text-count").exists, "1,999 characters: no counter")
@@ -728,7 +728,7 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testCreatePostSheetSharesTheInlineDraftAndAttachment() {
         let app = launch(section: "posts", extra: ["-SHTestPostDocument"])
-        let input = element(app, "post-text-input")
+        let input = postInput(app)
         waitFor(input)
         // One "Your post" for VoiceOver: a second, frameless copy could not be tapped (22 Dec 2026).
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "post-text-input").count, 1)
@@ -742,7 +742,7 @@ final class PostComposerUITests: SocialHubUITestCase {
 
         let sheet = element(app, "post-create-sheet")
         waitFor(sheet)
-        let sheetInput = sheet.descendants(matching: .any).matching(identifier: "post-text-input").firstMatch
+        let sheetInput = postInput(sheet)
         XCTAssertEqual(sheetInput.value as? String, "Workshop plans")
         waitFor(element(app, "post-media-preview"))
         snapshot(app, "\(device)-light-post-create-sheet")
