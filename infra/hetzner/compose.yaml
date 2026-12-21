@@ -82,6 +82,7 @@ services:
   dragonfly:
     <<: *hardened
     image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.25.0
+    user: dfly  # use the image user directly, without its root-to-dfly setpriv step
     mem_limit: 768m
     command: ["--logtostderr", "--maxmemory=512mb", "--proactor_threads=1"]
   migrate:
@@ -106,6 +107,7 @@ services:
   web:
     <<: *hardened
     image: "socialhub-web:${SOCIALHUB_IMAGE_TAG}"
+    cap_add: [NET_BIND_SERVICE]  # the Caddy image marks its executable with this capability
     pull_policy: never
     mem_limit: 128m
     environment:
