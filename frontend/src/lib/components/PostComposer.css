@@ -6,6 +6,7 @@
 .app-shell.context-open .shell-stage .posts-composer-slot { width: min(calc(100% - 48px), var(--posts-list-max-width)); }
 .post-composer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
   width: 100%;
