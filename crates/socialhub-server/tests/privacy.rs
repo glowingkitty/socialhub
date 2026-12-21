@@ -71,6 +71,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("account_authenticators", "account_id"),
     ("peer_cards", "owner_id"),
     ("peer_cards", "peer_id"),
+    ("post_poll_votes", "account_id"),
     ("reports", "reporter_id"),
     ("post_hides", "account_id"),
     ("peer_removals", "owner_id"),
@@ -122,6 +123,10 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("quota_usage", "account_id"),
     ("promo_grants", "account_id"),
     ("interest_checks", "account_id"),
+    ("billing_customers", "account_id"),
+    ("billing_subscriptions", "account_id"),
+    ("quota_prepaid", "account_id"),
+    ("account_backup_codes", "account_id"),
     // Questions, attestation and scheduled delivery all cascade when an identity is deleted.
     ("profile_photo_questions", "subject_id"),
     ("profile_photo_questions", "voter_id"),
@@ -179,14 +184,20 @@ fn assert_inventory_complete(s: &System) {
            FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
           WHERE c.contype='f' AND c.confrelid='accounts'::regclass",
     );
+    let mut missing = Vec::new();
     for fk in fks.as_array().unwrap() {
         let (table, column) = (fk[0].as_str().unwrap(), fk[1].as_str().unwrap());
         let table = table.rsplit('.').next().unwrap();
-        assert!(
-            IDENTITY_COLUMNS.contains(&(table, column)),
-            "{table}.{column} references accounts but is not checked by the deletion test"
-        );
+        if !IDENTITY_COLUMNS.contains(&(table, column)) {
+            missing.push(format!("{table}.{column}"));
+        }
     }
+    missing.sort_unstable();
+    assert!(
+        missing.is_empty(),
+        "account references missing from the deletion test: {}",
+        missing.join(", ")
+    );
 }
 
 fn mailbox_dir() -> std::path::PathBuf {
