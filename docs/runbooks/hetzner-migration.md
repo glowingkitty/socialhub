@@ -4,8 +4,9 @@ Moves SocialHub from the OpenMates dev host (Docker Compose, Garage, Postgres) t
 account: one Cloud VM plus Hetzner Object Storage (S3), as recommended in
 [staging-hosting.md](../specs/staging-hosting.md) option (a). Marco's part is the click list in
 [hetzner-checklist.md](hetzner-checklist.md); everything else is in `infra/hetzner/` and `scripts/s3/`.
-Status: **prepared and tested against a local S3 server and Postgres; not yet run against Hetzner**
-(no account exists yet).
+Status on 21 December 2026: the managed SocialHub project token and Gandi DNS reads work.
+The live API reports CX23 availability in `fsn1`. The managed client blocked the first Hetzner
+write pending Marco's interactive authorization. No VM, buckets, rehearsal or DNS cutover yet.
 
 ## What moves and what does not
 
@@ -15,7 +16,8 @@ Status: **prepared and tested against a local S3 server and Postgres; not yet ru
 | Database | Postgres 16 volume | Postgres 16 on the VM | `pg_dump -Fc` streamed into `pg_restore` over SSH |
 | Cache and rate limits | Dragonfly | Dragonfly on the VM | not copied; rebuilt empty (counters restart) |
 | Secrets | Vault `kv socialhub/staging` | Vault `kv socialhub/production`, rendered to `/etc/socialhub/stack.env` (mode 600) on the VM | `provision.sh` over SSH; the VM never talks to Vault |
-| Web, TLS | host Caddy on the dev host | Caddy on the VM, automatic Let's Encrypt | `setup.sh` |
+| Public API and TLS | `socialhub-api.glowingkitty.com`, Caddy on the dev host | Same API name on the VM, automatic Let's Encrypt | `setup.sh` |
+| Web origin and RP ID | `socialhub.glowingkitty.com` on Vercel | Same name on Vercel | Preserve the CNAME and confirm the Vercel API target |
 
 `identifier_key` must be copied unchanged (the checklist does it): it keys the HMACs of emails and IPs.
 
@@ -34,7 +36,7 @@ Checked against the server code (`crates/socialhub-server/src/storage.rs`) and H
 | CORS | Not needed: no browser request ever reaches the bucket. `apply-bucket-config.sh` clears CORS by default and can set it (`--cors-origin`) if presigned browser access is ever added. | by design |
 | Lifecycle | `AbortIncompleteMultipartUpload` (7 days) for everything; `Expiration` (2 days) only for the prefix `tmp/` (reserved for short-lived relay objects, such as older-history transfers). Hetzner supports `Expiration.Days`, `AbortIncompleteMultipartUpload` and prefix filters. Durable objects get **no** bucket expiry: the worker deletes them at their own expiry and a bucket rule would also delete photos that contacts or posts still reference. | docs + tested locally |
 | Bucket creation | Production never creates the bucket (`initialize` runs only in development); you create it in the console. Hetzner's CreateBucket accepts only a few headers, which does not matter here. | docs |
-| Credentials | Keys are valid for every bucket of their project, so backups live in a second project. | docs |
+| Credentials | Project keys can access all its buckets by default. Use separate keys and verified per-bucket policies in the same billing account. | docs |
 | Encryption at rest | Hetzner offers only SSE-C; not used. Objects are already client-encrypted, backups are age-encrypted. | by design |
 | Limits | 750 requests/s per bucket, 50 million objects, 64 kB minimum billable size (many tiny chunks cost more than their bytes). | docs |
 
@@ -67,7 +69,9 @@ changing anything.
 
 ## Migration timeline
 
-Day before: lower the DNS TTL to 300 s; `go.sh` does the rest in one sitting.
+Lower the API DNS TTL to 300 seconds and wait out the former TTL before cutover. The Vercel CNAME
+serves the browser origin and RP ID. Keep its AASA file in place. The intended A/AAAA and CAA
+changes apply to the API hostname.
 
 1. **Smoke and bucket rules** (no downtime). Both buckets pass `smoke.sh`; lifecycle applied and read back.
 2. **Provision**: VM hardened, Docker and Caddy installed, secrets from Vault, images loaded, empty stack healthy
@@ -75,23 +79,29 @@ Day before: lower the DNS TTL to 300 s; `go.sh` does the rest in one sitting.
 3. **Rehearsal** (no downtime): objects copied, counts, bytes and hashes verified; the live database is dumped and
    restored into a scratch database on the VM, row counts compared; the scratch database is dropped.
 4. **Cutover** (maintenance window, typically 10 to 20 minutes, mostly the final sync and dump):
+   get Marco's explicit approval after the rehearsal. Take one snapshot of the Hetzner VM;
    pre-sync objects while live; stop `web`, `worker`, `server` on the old host (Postgres and Garage stay up);
    final `rclone sync` (also removes objects the worker expired meanwhile) and full hash verification; dump and
    restore Postgres into the VM (`--clean --if-exists`); compare row counts of every table; start the stack;
    health on loopback; **DNS flip** (manual, or `--dns-hook`); the script waits for the new A record, Caddy
    fetches the certificate on first contact, `https://host/api/health`, then `two-account-sync.sh`.
-5. **After**: the old stack stays stopped and intact for 14 days.
+5. **After**: the old stack stays stopped and intact for 14 days. Give dev a new staging Compose
+   project with fresh database, bucket and test accounts. Point previews and dev builds at staging.
+   Delete the temporary snapshot after the rollback window.
 
 ## Verification (what "done" means)
 
 - `OBJECTS ok count=N bytes=B` (counts, sizes, content hashes of both buckets equal).
 - Row counts of all tables identical before and after the restore.
-- `/api/health` on loopback and through `https://socialhub.glowingkitty.com`.
+- `/api/health` on loopback and through `https://socialhub-api.glowingkitty.com` on both IP families.
+- Origin and CORS from Vercel, the existing RP ID and AASA at the Vercel hostname, sign-in and sync
+  from TestFlight, and calls that exercise TURN over the new hostname.
 - `STORAGE CHECK ok` (`socialhub-server storage-check` on the VM): the server's own adapter writes, reads and
   deletes an object in the new bucket with the production region, addressing and keys.
 - `TWO-ACCOUNT SYNC ok`: two new anonymous test accounts connect and exchange a message through the public name
   (media needs an email account, so the bucket itself is covered by the storage check and the smoke test).
-- Next day: `restore-test.sh --env production` prints `RESTORE TEST ok`, and `socialhub-backup.timer` has run.
+- Next day: `restore-test.sh --env production` prints `RESTORE TEST ok`, and `socialhub-backup.timer`
+  has run. Schedule the full check monthly from the Vault-capable host.
 
 ## Rollback
 
@@ -122,9 +132,10 @@ API is healthy on the approved VM. A successful deployment records its exact SHA
 `.local/production-deploy/` in the canonical checkout. If a launch fails after migration,
 check the VM and schema before rolling back the image.
 
-`infra/hetzner/provision.sh --env production --host IP --steps images,up` loads freshly built images
-(the same images the dev host builds with `scripts/staging.sh ... build`) and restarts. For a build on the VM:
-`--images build-on-vm` (about 40 minutes on 2 vCPU). Secrets change in Vault, then `--steps secrets,up`.
+The promotion lane must pass an approved main revision to the production deploy. Use x86 images
+for the VM. For a build on the VM, run `infra/hetzner/provision.sh --env production --host IP
+--steps images,up --images build-on-vm --revision SHA`. Secrets change in Vault, then apply
+`--steps secrets,up`.
 
 ## Tests and what they do not cover
 
@@ -133,7 +144,7 @@ unsafe values); bucket config, smoke test, probe and a wrong-key failure against
 resume, sync deletion, count and hash verification with a deliberately corrupted object; Postgres dump and
 restore over a migrated schema with row-count manifests; encrypted backup, restore test, wrong key, tampered
 file and empty dump; the Rust S3 adapter tests (path and virtual-host URLs, round trip against Garage); the
-`storage-check` command, and the two-account CLI sync against a local server. Not covered because no Hetzner account or VM exists: the real
+`storage-check` command, and the two-account CLI sync against a local server. Still unverified in the production account: the real
 Hetzner endpoint (region and addressing), SSH/cloud-init/`setup.sh`/Caddy certificate issuance on a real VM,
 the image transfer, and `migrate.sh`/`go.sh` end to end (they only parse and run `--help` in the suite). The
 rehearsal phase is the first full exercise and changes nothing live.

@@ -2,7 +2,7 @@
 # The one command for the whole move, once the Hetzner account, VM, buckets and Vault secrets exist
 # (docs/runbooks/hetzner-checklist.md). Run it on the dev host (or let a chat run it):
 #
-#   infra/hetzner/go.sh --vm 203.0.113.10 [--ssh-key FILE] [--env production] [--yes]
+#   infra/hetzner/go.sh --vm 203.0.113.10 [--ssh-key FILE] [--rehearse-only] [--images build-on-vm --revision SHA] [--yes]
 #
 # 1. checks both buckets with the S3 smoke test (and, if that fails, probes region/addressing)
 # 2. applies the bucket lifecycle rules
@@ -15,14 +15,16 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 # shellcheck source=lib/vault.sh
 . "$here/lib/vault.sh"
-env_name=production vm="" pass=() prov=()
+env_name=production vm="" pass=() prov=() rehearse_only=0 dry=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --vm) vm="$2"; shift 2 ;;
     --env) env_name="$2"; shift 2 ;;
     --ssh-key) pass+=("$1" "$2"); prov+=("$1" "$2"); shift 2 ;;
-    --dns-hook|--dns-timeout|--staging-config|--old-project) pass+=("$1" "$2"); shift 2 ;;
-    --dry-run) pass+=("$1"); prov+=("$1"); shift ;;
+    --images|--revision) prov+=("$1" "$2"); shift 2 ;;
+    --rehearse-only) rehearse_only=1; shift ;;
+    --dns-hook|--dns-timeout|--old-project) pass+=("$1" "$2"); shift 2 ;;
+    --dry-run) dry=1; pass+=("$1"); prov+=("$1"); shift ;;
     --yes) pass+=("$1"); shift ;;
     -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
@@ -33,7 +35,6 @@ done
 step() { printf '\n##### %s\n' "$*"; }
 
 data="$(vault_read "$env_name")"
-step "1/5 object storage: data bucket and backup bucket"
 s3() { # $1 prefix ("" or backup_), rest: extra smoke args
   local p="$1"; shift
   S3_ENDPOINT="$(jq -r ".${p}s3_endpoint" <<<"$data")" S3_REGION="$(jq -r ".${p}s3_region" <<<"$data")" \
@@ -41,19 +42,23 @@ s3() { # $1 prefix ("" or backup_), rest: extra smoke args
   S3_ADDRESSING="$(jq -r ".${p}s3_addressing // \"path\"" <<<"$data")" \
   S3_BUCKET="$(jq -r "if \"$p\" == \"\" then .s3_bucket else .backup_bucket end" <<<"$data")" "$@"
 }
-if ! s3 "" "$root/scripts/s3/smoke.sh"; then
-  echo "The data bucket failed the smoke test. Probing region and addressing:"
-  s3 "" "$root/scripts/s3/smoke.sh" --probe || true
-  echo "Store the working values as s3_region / s3_addressing in Vault socialhub/$env_name and run this again." >&2
-  exit 1
-fi
-s3 backup_ "$root/scripts/s3/smoke.sh" || { echo "The backup bucket failed the smoke test (check backup_* values in Vault)." >&2; exit 1; }
+if (( ! dry )); then
+  step "1/5 object storage: data bucket and backup bucket"
+  if ! s3 "" "$root/scripts/s3/smoke.sh"; then
+    echo "The data bucket failed the smoke test. Probing region and addressing:"
+    s3 "" "$root/scripts/s3/smoke.sh" --probe || true
+    echo "Store the working values as s3_region / s3_addressing in Vault socialhub/$env_name and run this again." >&2
+    exit 1
+  fi
+  s3 backup_ "$root/scripts/s3/smoke.sh" || { echo "The backup bucket failed the smoke test (check backup_* values in Vault)." >&2; exit 1; }
 
-step "2/5 bucket rules (abort stale multipart uploads, expire tmp/)"
-s3 "" "$root/scripts/s3/apply-bucket-config.sh"
+  step "2/5 bucket rules (abort stale multipart uploads, expire tmp/)"
+  s3 "" "$root/scripts/s3/apply-bucket-config.sh"
+fi
 step "3/5 provision the VM"
 "$here/provision.sh" --env "$env_name" --host "$vm" "${prov[@]}"
 step "4/5 rehearsal (no downtime)"
 "$here/migrate.sh" --env "$env_name" --vm "$vm" "${pass[@]}" rehearse
+if (( rehearse_only || dry )); then exit 0; fi
 step "5/5 cutover (maintenance window)"
 "$here/migrate.sh" --env "$env_name" --vm "$vm" "${pass[@]}" cutover

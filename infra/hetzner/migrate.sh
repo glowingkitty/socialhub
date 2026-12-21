@@ -8,8 +8,8 @@
 #   migrate.sh --env production --vm IP rollback [--carry-back]
 #   migrate.sh --env production --vm IP status
 #
-# Options: --ssh-key FILE  --old-project socialhub-staging  --staging-config FILE (host-local env, for
-#   scripts/staging.sh)  --dns-hook CMD (called as CMD vm|old with the target; otherwise you flip DNS by
+# Options: --ssh-key FILE  --old-project socialhub-staging
+#    --dns-hook CMD (called as CMD vm|old with the target; otherwise you flip DNS by
 #   hand and the script waits)  --dns-timeout SECONDS (1800)  --yes  --dry-run
 #
 # The old stack is only ever STOPPED, never deleted: its volumes stay untouched for the rollback.
@@ -21,7 +21,7 @@ root="$(cd "$here/../.." && pwd)"
 # shellcheck source=lib/vault.sh
 . "$here/lib/vault.sh"
 
-env_name="" vm_host="" key="" old_project="${SOCIALHUB_OLD_PROJECT:-socialhub-staging}" old_config="${SOCIALHUB_STAGING_ENV:-$HOME/.config/socialhub-staging/staging.env}"
+env_name="" vm_host="" key="" old_project="${SOCIALHUB_OLD_PROJECT:-socialhub-staging}"
 dns_hook="" dns_timeout=1800 yes=0 dry=0 carry=0 phase=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -29,7 +29,6 @@ while [[ $# -gt 0 ]]; do
     --vm) vm_host="$2"; shift 2 ;;
     --ssh-key) key="$2"; shift 2 ;;
     --old-project) old_project="$2"; shift 2 ;;
-    --staging-config) old_config="$2"; shift 2 ;;
     --dns-hook) dns_hook="$2"; shift 2 ;;
     --dns-timeout) dns_timeout="$2"; shift 2 ;;
     --carry-back) carry=1; shift ;;
@@ -48,15 +47,28 @@ state="$state_dir/$env_name.state"; log="$state_dir/$env_name.log"
 say() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" | tee -a "$log"; }
 step() { printf '\n=== %s ===\n' "$*" | tee -a "$log"; }
 die() { say "FAILED: $*"; exit 1; }
-mark() {
-  if (( ! dry )); then printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" >> "$state"; fi
-}
-marked() { grep -q " $1\$" "$state" 2>/dev/null; }
+mark() { if (( dry )); then return; fi; printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" >> "$state"; }
+marked() { [[ -f "$state" ]] && awk -v marker="$1" '$2 == marker { found = 1 } END { exit !found }' "$state"; }
 confirm() { (( yes )) && return 0; read -r -p "$1 [type yes] " a; [[ "$a" == yes ]]; }
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15); [[ -n "$key" ]] && ssh_opts+=(-i "$key")
 vm() { ssh "${ssh_opts[@]}" "root@$vm_host" "$@"; }
-dc_old() { docker compose -p "$old_project" "$@"; }
-old_pg() { docker exec -i "$(dc_old ps -q postgres)" "$@"; }
+old_container() {
+  local id
+  id="$(docker ps -aq --filter "label=com.docker.compose.project=$old_project" \
+    --filter "label=com.docker.compose.service=$1" --filter "label=com.docker.compose.oneoff=False")"
+  [[ -n "$id" && "$id" != *$'\n'* ]] || die "expected one $1 container in $old_project"
+  printf '%s\n' "$id"
+}
+old_pg() {
+  local id
+  id="$(old_container postgres)" || return
+  docker exec -i "$id" "$@"
+}
+old_app() {
+  local web worker server
+  web="$(old_container web)" && worker="$(old_container worker)" && server="$(old_container server)" || return
+  docker "$1" "$server" "$worker" "$web" >/dev/null
+}
 vm_compose() { vm "socialhub-compose $*"; }
 vm_pg() { vm "docker exec -i \$(socialhub-compose ps -q postgres) $*"; }
 act() { if (( dry )); then printf '[dry-run] %s\n' "$*" | tee -a "$log"; else "$@"; fi; }
@@ -64,7 +76,9 @@ act() { if (( dry )); then printf '[dry-run] %s\n' "$*" | tee -a "$log"; else "$
 step "load settings (Vault socialhub/$env_name and socialhub/staging)"
 new="$(vault_read "$env_name")" || die "Vault socialhub/$env_name"
 old="$(vault_read staging)" || die "Vault socialhub/staging (the running stack's S3 keys)"
-origin="$(jq -r .origin <<<"$new")"; host="${origin#https://}"
+origin="$(jq -r .origin <<<"$new")"
+host="$(jq -er --arg host "${origin#https://}" '(.api_host // $host) | select(type == "string" and test("^[a-z0-9.-]+$"))' <<<"$new")" ||
+  die "Vault api_host must be a DNS hostname"
 export DST_S3_ENDPOINT="$(jq -r .s3_endpoint <<<"$new")" DST_S3_REGION="$(jq -r .s3_region <<<"$new")" DST_BUCKET="$(jq -r .s3_bucket <<<"$new")"
 export DST_S3_ACCESS_KEY="$(jq -r .s3_access_key <<<"$new")" DST_S3_SECRET_KEY="$(jq -r .s3_secret_key <<<"$new")" DST_S3_ADDRESSING="$(jq -r '.s3_addressing // "path"' <<<"$new")"
 export SRC_S3_ENDPOINT="${SRC_S3_ENDPOINT:-http://s3:3900}" SRC_S3_REGION=garage SRC_BUCKET="${SRC_BUCKET:-socialhub-encrypted}"
@@ -73,7 +87,11 @@ export RCLONE_DOCKER_NETWORK="${RCLONE_DOCKER_NETWORK:-${old_project}_default}"
 
 objects_copy() { act "$here/copy-objects.sh" --mode "$1"; }
 objects_verify() { act "$here/verify-objects.sh"; }
-pg_manifest_old() { "$here/pg-manifest.sh" --psql "docker exec -i $(dc_old ps -q postgres) psql -U socialhub -d socialhub -qAt"; }
+pg_manifest_old() {
+  local id
+  id="$(old_container postgres)" || return
+  "$here/pg-manifest.sh" --psql "docker exec -i $id psql -U socialhub -d socialhub -qAt"
+}
 pg_manifest_new() { local c; c="$(vm "docker ps -q -f name=socialhub-postgres")"; "$here/pg-manifest.sh" --psql "ssh ${ssh_opts[*]} root@$vm_host docker exec -i $c psql -U socialhub -d ${1:-socialhub} -qAt"; }
 health_vm() { vm "curl -fsS -H 'Host: $host' http://127.0.0.1:18017/api/health" >/dev/null; }
 
@@ -85,7 +103,7 @@ status)
 
 rehearse)
   step "rehearsal: nothing live is changed"
-  health_vm || die "the new VM is not healthy (run provision.sh first)"
+  act health_vm || die "the new VM is not healthy (run provision.sh first)"
   say "1/4 objects: copy Garage -> Hetzner (the old site keeps running)"
   objects_copy copy
   say "2/4 verify object counts, bytes and hashes"
@@ -104,17 +122,22 @@ rehearse)
   say "4/4 the new stack answers /api/health on loopback and its adapter can use the bucket"
   act health_vm
   act vm_compose "run --rm --no-deps server storage-check"
-  mark rehearsal-ok; say "rehearsal ok. Next: lower the DNS TTL for $host to 300 s, then run: migrate.sh --env $env_name --vm $vm_host cutover" ;;
+  if (( dry )); then
+    say "dry run complete. Run a live rehearsal before cutover."
+  else
+    mark "rehearsal-ok:$vm_host"
+    say "rehearsal ok. Get approval for the maintenance window before running cutover."
+  fi ;;
 
 cutover)
-  marked rehearsal-ok || die "run the rehearsal first"
+  marked "rehearsal-ok:$vm_host" || die "run the rehearsal first"
   ttl="$(dig +noall +answer A "$host" @1.1.1.1 | awk 'NR==1{print $2}')"
   [[ -z "$ttl" || "$ttl" -le 600 ]] || say "WARNING: DNS TTL is ${ttl}s; rollback by DNS will take that long (lower it to 300 first)"
   confirm "Start the maintenance window now? The site at $origin goes down until the new host answers." || die "cancelled"
   step "cutover"; mark cutover-started
   say "1/7 pre-sync objects while the site is still up"; objects_copy copy
   say "2/7 MAINTENANCE: stop web, server and worker on the old host (Postgres and Garage stay up, read-only in effect)"
-  act dc_old stop web worker server
+  act old_app stop
   say "3/7 final object sync (also deletes what expired meanwhile) and verification"
   objects_copy sync; objects_verify
   say "4/7 database: dump the old Postgres into the new one (replaces the empty schema)"
@@ -165,7 +188,7 @@ rollback)
   else
     say "without --carry-back, anything written on the new host since the cutover is NOT in the old database"
   fi
-  act dc_old up -d server worker web
+  act old_app start
   if (( ! dry )); then for _ in $(seq 1 24); do curl -fsS -H "Host: $host" http://127.0.0.1:18017/api/health >/dev/null 2>&1 && break; sleep 5; done; fi
   if [[ -n "$dns_hook" ]]; then act $dns_hook old "$vm_host"; else say "ACTION: set the A record of $host back to the OLD host's address"; fi
   mark rollback; say "rollback done" ;;

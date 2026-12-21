@@ -145,4 +145,19 @@ t "provision.sh and migrate.sh --dry-run and --help"
 "$kit/provision.sh" --help >/dev/null; "$kit/migrate.sh" --help >/dev/null
 ok "entry points parse"
 
+t "go.sh dry run uses the API host and stops before cutover"
+jq '.api_host = "api.example.org"' "$kit/tests/vault-fixture.example.json" > "$work/split-host.json"
+rendered="$("$kit/lib/render-env.sh" < "$work/split-host.json")"
+grep -q "^SOCIALHUB_API_HOST='api.example.org'$" <<<"$rendered"
+out="$(SOCIALHUB_VAULT_FIXTURE="$work/split-host.json" "$kit/go.sh" --vm 203.0.113.9 --dry-run --rehearse-only)"
+grep -Fq "setup.sh --host 'api.example.org'" <<<"$out"
+grep -Fq "dry run complete" <<<"$out"
+if grep -Fq "5/5 cutover" <<<"$out"; then echo "dry run proceeded to cutover" >&2; exit 1; fi
+if SOCIALHUB_VAULT_FIXTURE="$work/split-host.json" "$kit/migrate.sh" --env production --vm 203.0.113.9 --yes cutover >"$work/cutover.log" 2>&1; then
+  echo "cutover accepted a dry-run rehearsal" >&2
+  exit 1
+fi
+grep -Fq "run the rehearsal first" "$work/cutover.log"
+ok "split API host and rehearsal gate"
+
 echo; echo "HOSTING TESTS ok ($pass groups)"

@@ -4,7 +4,7 @@
 # VM named by --host; it never touches the running site, DNS or the old stack.
 #
 #   infra/hetzner/provision.sh --env production --host 203.0.113.10 [--ssh-key ~/.ssh/id_ed25519]
-#                              [--steps preflight,setup,secrets,images,up] [--images from-host|build-on-vm]
+#                              [--steps preflight,setup,secrets,images,up] [--images from-host|build-on-vm] [--revision SHA]
 #                              [--tag TAG] [--no-turn] [--dry-run]
 #
 # Steps (all idempotent, run in this order; default is all of them):
@@ -21,7 +21,7 @@ root="$(cd "$here/../.." && pwd)"
 # shellcheck source=lib/vault.sh
 . "$here/lib/vault.sh"
 
-env_name="" host="" user=root key="" steps="preflight,setup,secrets,images,up" images=from-host tag="" turn=1 dry=0
+env_name="" host="" user=root key="" steps="preflight,setup,secrets,images,up" images=from-host revision="" tag="" turn=1 dry=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env) env_name="$2"; shift 2 ;;
@@ -30,6 +30,7 @@ while [[ $# -gt 0 ]]; do
     --ssh-key) key="$2"; shift 2 ;;
     --steps) steps="$2"; shift 2 ;;
     --images) images="$2"; shift 2 ;;
+    --revision) revision="$2"; shift 2 ;;
     --tag) tag="$2"; shift 2 ;;
     --no-turn) turn=0; shift ;;
     --dry-run) dry=1; shift ;;
@@ -47,12 +48,27 @@ ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout
 vm() { ssh "${ssh_opts[@]}" "$user@$host" "$@"; }
 run() { if (( dry )); then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
 
+if [[ -n "$revision" ]]; then
+  [[ "$images" == build-on-vm ]] || { echo "--revision requires --images build-on-vm" >&2; exit 2; }
+  revision="$(git -C "$root" rev-parse --verify --end-of-options "$revision^{commit}")"
+  if [[ "$env_name" == production ]]; then
+    git -C "$root" merge-base --is-ancestor "$revision" origin/main ||
+      { echo "Production image revision must be on origin/main" >&2; exit 2; }
+  fi
+elif [[ "$env_name" == production && "$images" == build-on-vm ]]; then
+  echo "Pass --revision with the approved main commit to build" >&2
+  exit 2
+fi
+
 data="$(vault_read "$env_name")" || exit 1
 public_ip="$host"; [[ "$host" =~ ^[0-9.]+$ ]] || public_ip="$(getent ahostsv4 "$host" | awk 'NR==1{print $1}')"
 rendered="$("$here/lib/render-env.sh" --public-ip "$public_ip" <<<"$data")" || { echo "Vault socialhub/$env_name is incomplete (see message above)" >&2; exit 1; }
 origin_host="$(jq -r .origin <<<"$data" | sed 's#^https://##')"
 [[ "$(jq -r .rp_id <<<"$data")" == "$origin_host" || "$(jq -r .origin <<<"$data")" == https://*."$(jq -r .rp_id <<<"$data")" ]] \
   || { echo "rp_id must equal the origin host (or be its parent domain)" >&2; exit 1; }
+
+api_host="$(jq -er --arg host "$origin_host" '(.api_host // $host) | select(type == "string" and test("^[a-z0-9.-]+$"))' <<<"$data")" ||
+  { echo "Vault api_host must be a DNS hostname" >&2; exit 2; }
 
 if want preflight; then
   step "preflight"
@@ -71,7 +87,7 @@ if want setup; then
   if (( dry )); then echo "[dry-run] tar infra/hetzner | ssh ... tar -x"; else
     tar -C "$here" --exclude=tests -cf - . | vm 'tar -C /opt/socialhub-kit -xf -'
   fi
-  run vm "bash /opt/socialhub-kit/setup.sh --host '$origin_host' $([[ $turn == 0 ]] && echo --no-turn)"
+  run vm "bash /opt/socialhub-kit/setup.sh --host '$api_host' $([[ $turn == 0 ]] && echo --no-turn)"
 fi
 
 if want secrets; then
@@ -86,19 +102,23 @@ if want images; then
   tag="${tag:-$(date -u +%Y%m%d%H%M)}"
   if [[ "$images" == from-host ]]; then
     server_src="${SOCIALHUB_SERVER_IMAGE:-socialhub-staging-server}" web_src="${SOCIALHUB_WEB_IMAGE:-socialhub-staging-web}"
-    for i in "$server_src" "$web_src"; do docker image inspect "$i" >/dev/null 2>&1 || { echo "image $i not found on this host (set SOCIALHUB_SERVER_IMAGE / SOCIALHUB_WEB_IMAGE, or use --images build-on-vm)" >&2; exit 1; }; done
+    if (( ! dry )); then
+      for image in "$server_src" "$web_src"; do
+        docker image inspect "$image" >/dev/null 2>&1 ||
+          { echo "image $image not found on this host (provide the image or use --images build-on-vm)" >&2; exit 1; }
+      done
+    fi
     run docker tag "$server_src" "socialhub-server:$tag"
     run docker tag "$web_src" "socialhub-web:$tag"
     if (( dry )); then echo "[dry-run] docker save socialhub-server:$tag socialhub-web:$tag | gzip | ssh docker load"; else
       docker save "socialhub-server:$tag" "socialhub-web:$tag" | gzip -1 | vm 'gunzip | docker load'
     fi
   else
-    if (( ! dry )); then git -C "$root" fetch --quiet origin main; fi
-    rev="$(git -C "$root" rev-parse origin/main)"
+    rev="${revision:-$(git -C "$root" rev-parse HEAD)}"
     echo "building $rev on the VM (about 40 minutes on 2 vCPU; the swap file covers the memory peak)"
     if (( dry )); then echo "[dry-run] git archive $rev | ssh docker build"; else
       git -C "$root" archive "$rev" | vm 'rm -rf /opt/socialhub-src && mkdir -p /opt/socialhub-src && tar -C /opt/socialhub-src -xf -'
-      vm "cd /opt/socialhub-src && docker build -f infra/staging/Dockerfile --target server -t socialhub-server:$tag . && docker build -f infra/staging/Dockerfile --target web --build-arg SOCIALHUB_ORIGIN='https://$origin_host' --build-arg SOCIALHUB_PUBLIC_API_URL='https://$origin_host/api' -t socialhub-web:$tag ."
+      vm "cd /opt/socialhub-src && docker build -f infra/staging/Dockerfile --target server -t socialhub-server:$tag . && docker build -f infra/staging/Dockerfile --target web --build-arg SOCIALHUB_ORIGIN='https://$origin_host' --build-arg SOCIALHUB_PUBLIC_API_URL='https://$api_host/api' -t socialhub-web:$tag ."
     fi
   fi
   run vm "printf 'SOCIALHUB_IMAGE_TAG=%s\n' '$tag' > /etc/socialhub/image.env"
@@ -110,7 +130,7 @@ if want up; then
   run vm 'socialhub-compose up -d'
   if (( ! dry )); then
     for _ in $(seq 1 60); do
-      if vm "curl -fsS -H 'Host: $origin_host' http://127.0.0.1:18017/api/health" >/dev/null 2>&1; then echo "health ok on the VM (loopback)"; healthy=1; break; fi
+      if vm "curl -fsS -H 'Host: $api_host' http://127.0.0.1:18017/api/health" >/dev/null 2>&1; then echo "health ok on the VM (loopback)"; healthy=1; break; fi
       sleep 5
     done
     [[ "${healthy:-0}" == 1 ]] || { vm 'socialhub-compose ps; socialhub-compose logs --tail 40 server' || true; echo "stack did not become healthy" >&2; exit 1; }
