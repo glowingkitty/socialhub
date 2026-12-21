@@ -110,6 +110,10 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHSeed", "apple-reference", "-SHAppearance", "light"]
         app.launch()
+        app.activate()
+        if !app.windows.firstMatch.exists {
+            app.typeKey("n", modifierFlags: .command)
+        }
 
         let window = app.windows.firstMatch
         guard window.waitForExistence(timeout: 20) else {

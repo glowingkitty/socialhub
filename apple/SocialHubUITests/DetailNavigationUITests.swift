@@ -60,11 +60,11 @@ final class DetailNavigationUITests: SocialHubUITestCase {
 
     func testReselectingPeopleEventsAndSpacesReturnsToTheirLists() {
         let app = launch()
-        let people = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "person-"))
-        for (tab, row) in [("people", people.firstMatch), ("events", app.buttons["event-crafting"]),
-                           ("spaces", app.buttons["space-xhain"])] {
+        for (tab, rowPattern) in [("people", "person-.+"), ("events", "event-(?!card-).+"),
+                                  ("spaces", "space-.+")] {
             let active = app.buttons["tab-\(tab)"]
             if !active.isSelected { active.tap() }
+            let row = app.buttons.matching(NSPredicate(format: "identifier MATCHES %@", rowPattern)).firstMatch
             waitFor(row)
             let item = app.buttons[row.identifier]
             item.tap()
@@ -98,7 +98,12 @@ final class DetailNavigationUITests: SocialHubUITestCase {
         list.scroll(byDeltaX: 0, deltaY: -600)
         #endif
         XCTAssertTrue(waitForPredicate { !composer.exists || composer.frame.minY < top - 50 })
-        revealControlsIfNeeded(app)
+        if !waitForPredicate({ tab.exists && tab.isHittable }) {
+            revealControlsIfNeeded(app)
+            // The controls may unfold as the scroll settles, putting Filters under the tap.
+            let closeFilters = app.buttons["close-filters"].firstMatch
+            if closeFilters.exists && closeFilters.isHittable { closeFilters.tap() }
+        }
         XCTAssertTrue(waitForPredicate { tab.exists && tab.isHittable })
         XCTAssertTrue(!composer.exists || composer.frame.minY < top - 50)
         tab.tap()
