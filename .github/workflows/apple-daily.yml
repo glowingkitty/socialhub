@@ -53,8 +53,8 @@ jobs:
           git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
           plan="$(python3 -I .github/apple-daily.py plan --tests-per-shard "$PER_SHARD" --only "$ONLY")"
-          echo "matrix=$plan" >> "$GITHUB_OUTPUT"
-          echo "ui=$(echo "$plan" | python3 -c 'import json,sys; print(json.load(sys.stdin)["ui"])')" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c '{include}' <<< "$plan")" >> "$GITHUB_OUTPUT"
+          echo "ui=$(jq -r '.ui' <<< "$plan")" >> "$GITHUB_OUTPUT"
 
   # Needs no Rust core: the kit tests use their own test doubles.
   kit:
