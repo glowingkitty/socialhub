@@ -50,7 +50,7 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: |
           plan="$(python3 -I .github/apple-daily.py plan --tests-per-shard "$PER_SHARD" --only "$ONLY")"
-          echo "matrix=$plan" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(echo "$plan" | python3 -c 'import json,sys; print(json.dumps({"include": json.load(sys.stdin)["include"]}))')" >> "$GITHUB_OUTPUT"
           echo "ui=$(echo "$plan" | python3 -c 'import json,sys; print(json.load(sys.stdin)["ui"])')" >> "$GITHUB_OUTPUT"
 
   # Needs no Rust core: the kit tests use their own test doubles.
