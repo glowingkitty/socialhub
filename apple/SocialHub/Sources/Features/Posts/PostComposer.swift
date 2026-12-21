@@ -684,7 +684,7 @@ struct PostComposer: View {
     /// counter and Post enforce the 2,200 characters (web removed `maxLength`).
     private var textArea: some View {
         @Bindable var bindable = composer
-        let open = textFocused
+        let open = textFocused || composer.audio != nil
         let flagged = composer.textFlagged
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
