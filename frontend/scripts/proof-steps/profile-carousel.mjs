@@ -7,10 +7,11 @@ export default async function steps(page, { device, caption, checkpoint }) {
   async function check(tab) {
     await tab.and(bar.getByRole("tab", { selected: true })).waitFor();
     await page.waitForFunction(() => {
-      const strip = document.querySelector(".profile-sections-bar");
-      const box = strip?.getBoundingClientRect();
-      const tab = strip?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
-      return !!box && !!tab && Math.abs(box.left + box.width / 2 - tab.left - tab.width / 2) <= 4;
+      const box = document.querySelector("#context-pane")?.getBoundingClientRect();
+      const tab = document.querySelector('.profile-page [aria-selected="true"]')?.getBoundingClientRect();
+      if (!box || !tab) return false;
+      const center = window.innerWidth < 900 ? window.innerWidth / 2 : box.left + box.width / 2;
+      return Math.abs(center - tab.left - tab.width / 2) <= 4;
     });
     if (await profile.locator(".grid-fab, .map-fab, .filter-fab").count()) {
       throw new Error("Floating view buttons appeared on the profile");

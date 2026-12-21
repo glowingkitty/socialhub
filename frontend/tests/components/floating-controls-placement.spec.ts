@@ -28,15 +28,27 @@ test("Posts: grid, map and filter buttons sit at the bottom left", async ({ page
   ]);
 });
 
-test("another person's profile has no floating list, map or filter buttons", async ({ page }) => {
+test("another person's profile centres the selected tab without floating view buttons", async ({ page }) => {
   await page.goto("/#people");
   await page.getByRole("button", { name: "View Marco's profile", exact: true }).click();
   const profile = page.locator(".profile-page");
-  await profile.getByRole("tab", { name: "Posts" }).click();
+  const tabs = profile.getByRole("tab");
   const controls = profile.locator("button.grid-fab, button.map-fab, button.filter-fab");
-  await expect(controls).toHaveCount(0);
-  await profile.getByRole("tab", { name: "Events", exact: true }).click();
-  await expect(controls).toHaveCount(0);
+  const viewport = page.viewportSize()!;
+  const middle = Math.floor(await tabs.count() / 2);
+  for (let index = 0; index <= middle; index++) {
+    const tab = tabs.nth(index);
+    if (index > 0) await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect.poll(async () => {
+      const label = await tab.boundingBox();
+      const pane = await page.locator("#context-pane").boundingBox();
+      if (!label || !pane) return Infinity;
+      const center = viewport.width < 900 ? viewport.width / 2 : pane.x + pane.width / 2;
+      return Math.abs(label.x + label.width / 2 - center);
+    }).toBeLessThanOrEqual(4);
+    await expect(controls).toHaveCount(0);
+  }
 });
 
 test("full-screen post: … sits top right, styled like the close button; core actions stay put", async ({ page }) => {
