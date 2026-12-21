@@ -41,6 +41,7 @@ jq -er --arg ip "$ip" '
   # Optional values, passed through when present.
   ({
     SOCIALHUB_S3_ADDRESSING: "s3_addressing",
+    BACKUP_S3_ADDRESSING: "backup_s3_addressing",
     SOCIALHUB_ADMIN_EMAIL: "admin_email",
     SOCIALHUB_TYPESAFE_API_KEY: "typesafe_api_key",
     SOCIALHUB_SIGHTENGINE_API_USER: "sightengine_api_user",
