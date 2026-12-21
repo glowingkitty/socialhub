@@ -121,10 +121,10 @@ final class WideShellControlsUITests: XCTestCase {
         let chats = app.buttons["tab-chats"]
         XCTAssertTrue(chats.waitForExistence(timeout: 10), app.debugDescription)
         chats.click()
-        let row = app.descendants(matching: .any)["chat-makers"].firstMatch
+        let row = app.buttons["chat-christopher"]
         guard row.waitForExistence(timeout: 15) else {
             snapshot(window, "mac-light-active-tab-chat-startup")
-            XCTFail("Missing the Friday Makers row after selecting Chats: \(app.debugDescription)")
+            XCTFail("Missing the Christopher row after selecting Chats: \(app.debugDescription)")
             return
         }
         XCTAssertTrue(row.isHittable)

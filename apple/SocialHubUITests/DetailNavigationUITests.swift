@@ -60,11 +60,13 @@ final class DetailNavigationUITests: SocialHubUITestCase {
 
     func testReselectingPeopleEventsAndSpacesReturnsToTheirLists() {
         let app = launch()
-        for (tab, rowID) in [("people", "person-lena"), ("events", "event-crafting"), ("spaces", "space-xhain")] {
-            let item = app.buttons[rowID]
+        let people = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "person-"))
+        for (tab, row) in [("people", people.firstMatch), ("events", app.buttons["event-crafting"]),
+                           ("spaces", app.buttons["space-xhain"])] {
             let active = app.buttons["tab-\(tab)"]
             if !active.isSelected { active.tap() }
-            waitFor(item)
+            waitFor(row)
+            let item = app.buttons[row.identifier]
             item.tap()
             let back = app.buttons["breadcrumb"].firstMatch
             waitFor(back)
@@ -89,12 +91,16 @@ final class DetailNavigationUITests: SocialHubUITestCase {
         waitFor(composer)
         let top = composer.frame.minY
         #if os(iOS)
-        list.swipeUp()
+        let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.47))
+        let end = start.withOffset(CGVector(dx: 0, dy: -100))
+        start.press(forDuration: 0.06, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.22)
         #else
         list.scroll(byDeltaX: 0, deltaY: -600)
         #endif
         XCTAssertTrue(waitForPredicate { !composer.exists || composer.frame.minY < top - 50 })
         revealControlsIfNeeded(app)
+        XCTAssertTrue(waitForPredicate { tab.exists && tab.isHittable })
+        XCTAssertTrue(!composer.exists || composer.frame.minY < top - 50)
         tab.tap()
         XCTAssertTrue(waitForPredicate { composer.exists && abs(composer.frame.minY - top) <= 2 })
         snapshot(app, "\(device)-light-active-tab-posts-top")
