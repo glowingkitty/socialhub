@@ -24,6 +24,24 @@ final class PostAudioTests: XCTestCase {
         XCTAssertEqual(try store.files.data(restored.media[0], .full), bytes)
     }
 
+    func testDraftKeepsPostTextAfterRemovingAudio() throws {
+        let store = PostDraftStore.temporary()
+        defer { store.clear() }
+        let text = "Notes from the garden.\n\nThe seedlings are ready."
+        var clip = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0, duration: 1)
+        clip.audioTranscript = PostAudioTranscript(text: "")
+        let bytes = [Float(0), 0.5, -0.5].withUnsafeBufferPointer(PostAudioPCM.encode)
+        try store.files.write(bytes, clip, .full)
+        try store.save(StoredPostDraft(text: text, audience: "met", media: [clip]))
+
+        store.remove([clip.id])
+        try store.save(StoredPostDraft(text: text, audience: "met", media: []))
+        let restored = try XCTUnwrap(store.load())
+        XCTAssertEqual(restored.text, text)
+        XCTAssertTrue(restored.media.isEmpty)
+        XCTAssertNil(restored.includeAudio)
+    }
+
     func testCoreDescriptorKeepsAudioOutsideTheVisualMedia() throws {
         let clip: JSONValue = ["index": 1, "mime": "audio/wav", "size": 200_044, "duration": .number(6.25),
                                "transcript": ["text": "Good morning", "lang": "en",
