@@ -107,7 +107,6 @@ final class PostComposerModel {
         var media: [String]
         var flagged: Int
         var audio: PreparedPostMedia?
-        var includeAudio: Bool
         var poll: PostPollDefinition?
     }
 
@@ -203,13 +202,11 @@ final class PostComposerModel {
     var locating = ""
     var media: [PreparedPostMedia] = []
     var audio: PreparedPostMedia?
-    var includeAudio = true
     var audioTranscriptionFailed = false
 
-    var audioForPost: PreparedPostMedia? { includeAudio ? audio : nil }
-    var mediaForPost: [PreparedPostMedia] { media + (audioForPost.map { [$0] } ?? []) }
+    var mediaForPost: [PreparedPostMedia] { publicAudio && audioChoice == .transcript ? media : mediaWithAudio }
     /// A post for Everyone with its clip on: the first one asks once (docs/specs/posting.md "Audio clips").
-    var publicAudio: Bool { audience == "public" && audioForPost != nil }
+    var publicAudio: Bool { audience == "public" && audio != nil }
     /// The account's remembered public audio decision (SocialHubKit PublicAudioChoice).
     var audioChoice: PublicAudioChoice?
     /// Posting waits here for the answer to the public audio notice (nil: cancelled).
@@ -233,13 +230,33 @@ final class PostComposerModel {
         audioNoticeAnswer = nil
         answer?.resume(returning: choice)
     }
-    var transcriptOnly: String {
-        includeAudio ? "" : audio?.audioTranscript?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    /// The editable post body is the source of truth for the recorded speech.
+    private func appendTranscript(from clip: PreparedPostMedia?) {
+        guard let spoken = clip?.audioTranscript?.text.trimmingCharacters(in: .whitespacesAndNewlines),
+              !spoken.isEmpty else { return }
+        text = [text, spoken].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
-    func setAudioTranscript(_ text: String) {
-        let lang = audio?.audioTranscript?.lang
-        audio?.audioTranscript = PostAudioTranscript(text: text, lang: lang)
+    private func attachAudio(_ clip: PreparedPostMedia) {
+        var attachment = clip
+        attachment.audioTranscript = PostAudioTranscript(text: "")
+        audio = attachment
+    }
+
+    func finishRecording(_ clip: PreparedPostMedia, transcriptionFailed: Bool) {
+        removeAudio()
+        appendTranscript(from: clip)
+        attachAudio(clip)
+        audioTranscriptionFailed = transcriptionFailed
+        picker = nil
+    }
+
+    private func restoreAudio(_ clip: PreparedPostMedia?, includeAudio: Bool?) {
+        // Older drafts kept their transcript inside the attachment and could exclude the clip.
+        appendTranscript(from: clip)
+        audio = nil
+        audioTranscriptionFailed = false
+        if let clip, includeAudio != false { attachAudio(clip) }
     }
 
     func removeAudio() {
@@ -343,7 +360,7 @@ final class PostComposerModel {
 
     var live: Bool { !isPreview && app?.livePostsActive == true }
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var hasDraft: Bool { audioForPost != nil || !transcriptOnly.isEmpty || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
+    var hasDraft: Bool { audio != nil || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
     var suspended: Bool { standing?.suspended() ?? false }
     var paused: Bool { standing?.publicPaused() ?? false }
     var working: Bool { publishing || !preparing.isEmpty }
@@ -388,14 +405,9 @@ final class PostComposerModel {
     }
     var hasVideo: Bool { media.contains(where: \.isVideo) }
     /// Above 2,200 characters (web `overText`): the counter turns into an alert, Post waits.
-    var limitedText: String {
-        let combined = [text, transcriptOnly].filter { !$0.isEmpty }.joined(separator: "\n\n")
-        let transcript = audioForPost?.audioTranscript?.text ?? ""
-        return transcript.unicodeScalars.count > combined.unicodeScalars.count ? transcript : combined
-    }
-    var overText: Bool { PostTextLimit.isOver(limitedText) }
+    var overText: Bool { PostTextLimit.isOver(text) }
     var draftKey: DraftKey {
-        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, includeAudio: includeAudio, poll: poll)
+        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, poll: poll)
     }
 
     /// The flag of an attachment: flagged as this id, or the same bytes as a flagged item.
@@ -546,8 +558,7 @@ final class PostComposerModel {
             }
         }
         media = draft.media.filter { !$0.isAudio }
-        audio = draft.media.first(where: \.isAudio)
-        includeAudio = draft.includeAudio ?? true
+        restoreAudio(draft.media.first(where: \.isAudio), includeAudio: draft.includeAudio)
         poll = draft.poll
         flagged = draft.flagged ?? []
         draftId = draft.draftId
@@ -562,8 +573,7 @@ final class PostComposerModel {
         location = draft.location
         place = draft.place
         media = draft.media.filter { !$0.isAudio }
-        audio = draft.media.first(where: \.isAudio)
-        includeAudio = draft.includeAudio ?? true
+        restoreAudio(draft.media.first(where: \.isAudio), includeAudio: draft.includeAudio)
         poll = draft.poll
         flagged = draft.flagged ?? []
         draftId = id
@@ -593,7 +603,7 @@ final class PostComposerModel {
     }
 
     private var draftContent: PostDraftContent {
-        PostDraftContent(text: text, audience: audience, location: location, place: place, poll: poll, includeAudio: includeAudio,
+        PostDraftContent(text: text, audience: audience, location: location, place: place, poll: poll,
                          flagged: flagged, media: mediaWithAudio)
     }
 
@@ -715,7 +725,7 @@ final class PostComposerModel {
     func scheduleSave() {
         guard !isPreview, !usesShareReference, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        var draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio, poll: poll)
+        var draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, poll: poll)
         draft.draftId = draftId
         draft.revision = draftId == nil ? nil : draftRevision
         saveTask = Task {
@@ -740,7 +750,6 @@ final class PostComposerModel {
         media = []
         audio = nil
         poll = nil
-        includeAudio = true
         audioTranscriptionFailed = false
         originals = [:]
         photoPositions = [:]
@@ -1151,9 +1160,7 @@ final class PostComposerModel {
                 picker = .publicAudio
                 decision = await withCheckedContinuation { audioNoticeAnswer = $0 }
             }
-            guard let decision else { return false }
-            // Transcript only: the clip stays off and its edited transcript joins the post text.
-            if decision == .transcript { includeAudio = false }
+            guard decision != nil else { return false }
         }
         publishing = true
         error = ""
@@ -1177,7 +1184,7 @@ final class PostComposerModel {
         viewing = nil
         editing = nil
         let location = self.location
-        let text = [textWithReferences, transcriptOnly].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let text = textWithReferences
         if PostTextLimit.isOver(text) {
             error = L10n.Composer.linksRoom
             if live { background.finish(shared: false, notify: false) }
@@ -1541,7 +1548,8 @@ final class PostComposerModel {
             text = "Notes from the garden." // i18n-ignore: preview fixture
             var clip = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0, duration: 7)
             clip.audioTranscript = PostAudioTranscript(text: "The first seedlings are ready to move outside.", lang: "en") // i18n-ignore: preview fixture
-            audio = clip
+            appendTranscript(from: clip)
+            attachAudio(clip)
         case "uploading":
             text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos

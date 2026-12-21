@@ -746,6 +746,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     }
     state.media = draft.media;
     // Older drafts kept their transcript inside the attachment and could exclude the clip.
+    state.audioTranscriptionFailed = false;
     state.audio = draft.audio && draft.includeAudio !== false
       ? { ...draft.audio, transcript: { text: "" } }
       : undefined;
@@ -860,7 +861,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const pollBlocked = !!poll && (state.audience !== "public" || poll.questions.some(({ prompt, options }) =>
     !prompt || options.some((option) => !option) || new Set(options.map((option) => option.toLowerCase())).size !== options.length));
   const hasDraft = !!(state.text.trim() || audio || state.media.length || state.preparing.length || project || poll);
-  const postMediaCost = audio ? [...state.media, audio] : state.media;
+  const postMediaCost = audio && !(publicAudio && state.audioChoice === "transcript") ? [...state.media, audio] : state.media;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
