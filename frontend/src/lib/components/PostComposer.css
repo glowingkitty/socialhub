@@ -261,6 +261,10 @@
   padding-inline-end: 0;
 }
 
+.composer-audio .cf-bars {
+  justify-content: space-between;
+}
+
 .composer-audio .composer-audio-close {
   margin-inline-start: .5rem;
 }
