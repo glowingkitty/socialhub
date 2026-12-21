@@ -95785,13 +95785,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your contacts can appear in system search with a photo and where you met or their city. Spotlight can use saved phone numbers for phone calls. Siri and Shortcuts can open chats or call SocialHub contacts. The index stays on this device. Turning this off removes it and the suggestions."
+            "value": "Your contacts can appear in system search with a photo and where you met or their city. Spotlight can use saved phone numbers for phone calls. Siri and Shortcuts can call SocialHub contacts. The index stays on this device. Turning this off removes it and the suggestions."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Kontakte können in der Systemsuche mit einem Foto und eurem Treffpunkt oder ihrer Stadt angezeigt werden. Spotlight kann gespeicherte Telefonnummern für Anrufe verwenden. Siri und Kurzbefehle können Chats öffnen oder SocialHub-Kontakte anrufen. Der Index bleibt auf diesem Gerät. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht."
+            "value": "Deine Kontakte können in der Systemsuche mit einem Foto und eurem Treffpunkt oder ihrer Stadt angezeigt werden. Spotlight kann gespeicherte Telefonnummern für Anrufe verwenden. Siri und Kurzbefehle können SocialHub-Kontakte anrufen. Der Index bleibt auf diesem Gerät. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht."
           }
         }
       }

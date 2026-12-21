@@ -5,7 +5,7 @@ public struct SpotlightEntry: Equatable, Sendable {
     public enum Kind: String, Sendable {
         case contact = "Contact"
         /// A contact you saved or imported (Signal, WhatsApp, Telegram, Instagram, SMS, …) who is
-        /// not on SocialHub: it opens their preferred messenger when available.
+        /// not on SocialHub: it opens their saved contact profile.
         case imported = "Imported"
         case profile = "Profile"
         case event = "Event"
@@ -15,7 +15,7 @@ public struct SpotlightEntry: Equatable, Sendable {
         /// A public profile result opens the person's profile.
         public var opensProfile: Bool { self == .profile }
 
-        /// Both kinds of contact get a thumbnail and can open a conversation.
+        /// Both kinds of contact get a thumbnail.
         public var isContact: Bool { self == .contact || self == .imported }
     }
 

@@ -2,10 +2,13 @@
 
 On iPhone, iPad and Mac, a contact result shows their name, photo or generated avatar, and one
 line for the meeting place and month or year. The line falls back to the city when one is known.
-Alternate names help match a search. Tapping the result opens the SocialHub conversation or the
-saved contact's first usable messenger in profile order. A contact without a messenger link opens
-their saved profile. The existing `socialhub://contact/<id>` profile link and `/message` chat link
-are independent of Spotlight.
+Alternate names help match a search. Tapping the result opens that person's profile in SocialHub,
+including the saved profile for an imported contact. The profile's Message button opens the chat.
+The existing `socialhub://contact/<id>` profile link and `/message` chat link remain available.
+
+The result row uses only its stable account-scoped Core Spotlight identifier and
+`CSSearchableItemActionType`. Calling has a separate account-scoped entity. The contact result has
+no App Intents association or parameter resolution step.
 
 ## System actions
 
@@ -18,12 +21,8 @@ are independent of Spotlight.
   handler also resolves SocialHub recipients and hands off to the same call flow. “Call [name]
   in SocialHub” identifies the app. When the request omits the app name, Siri chooses the calling
   app according to system preferences and interactions.
-- **Message [name]** uses a contact-parameter App Shortcut. The app supplies contact suggestions
-  with images, publishes parameter changes and associates the entity with the result. Apple
-  documents this mechanism for parameterized shortcuts in Spotlight. It does not guarantee a
-  Message button on each contact row. Test using the contact name and by searching for SocialHub.
-- Signal, WhatsApp and Telegram are opened through the contact's saved chat link. SocialHub
-  makes no call on the contact's behalf in those apps.
+- Signal, WhatsApp and Telegram are opened from the contact profile. SocialHub does not start
+  calls in those apps.
 
 Sources: [Core Spotlight indexing and phone actions](https://developer.apple.com/documentation/CoreSpotlight/adding-your-app-s-content-to-spotlight-indexes), [SiriKit Start Call](https://developer.apple.com/documentation/Intents/INStartCallIntent), [App Shortcuts in Spotlight](https://developer.apple.com/videos/play/wwdc2023/10102/), [App Intents in Spotlight](https://developer.apple.com/videos/play/wwdc2025/260/).
 
@@ -59,9 +58,10 @@ not upload the index or the donations. The web has no system search counterpart.
 
 Kit tests cover the one-line summary, phone-only metadata, account-scoped identifiers, deletions,
 photo updates and full reindexing after a reset. The iPhone/iPad and Mac privacy-setting UI tests
-capture the settings text. For system verification, install a TestFlight build on an iPhone with
+capture the settings text. The contact activation UI tests deliver a Core Spotlight activity for
+each type of contact and check that the correct profile opens. For system verification, install a TestFlight build on an iPhone with
 synthetic contacts. Check a SocialHub contact and an imported contact with a reordered messenger,
 a phone number and a thumbnail. Capture the compact result and expanded actions. Try the
-app-qualified Siri call and the parameterized Message shortcut, then repeat searches after force
+app-qualified Siri call and the profile’s Message button, then repeat searches after force
 quitting, updating the app, editing and deleting a contact, switching accounts and turning off the
 Privacy setting. A settings screenshot alone does not verify the system surfaces.

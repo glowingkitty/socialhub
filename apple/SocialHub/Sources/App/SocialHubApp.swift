@@ -178,6 +178,17 @@ struct SocialHubApp: App {
         // Siri, Shortcuts and Spotlight's contact actions (ContactIntents.swift), also when the
         // system starts the app in the background before a window exists.
         ContactActions.shared.attach(model)
+        #if DEBUG
+        if model.spotlightFixtureIdentifier == "Imported:spotlight-imported-test" {
+            let signalLink = ContactLinks.parse("https://signal.me/#p/+12025550104")
+            let signal = signalLink?.linkedAccount(id: "spotlight-test-signal", addedAt: "2023-04-01", via: "typed")
+            model.state.contacts += [
+                SavedContact(id: "spotlight-imported-other", name: "Other Spotlight Contact"), // i18n-ignore: UI test fixture
+                SavedContact(id: "spotlight-imported-test", name: "Synthetic Spotlight Contact", // i18n-ignore: UI test fixture
+                             phone: "+12025550104", accounts: signal.map { [$0] }),
+            ]
+        }
+        #endif
         // The voice recording's Live Activity and its Send and Cancel buttons.
         #if os(iOS)
         VoiceRecordingActivity.shared.attach(model)
@@ -226,6 +237,13 @@ struct RootView: View {
         }
     }
 
+    private func continueSpotlightActivity(_ activity: NSUserActivity) {
+        guard activity.activityType == CSSearchableItemActionType, model.spotlightEnabled,
+              !model.appLock.settings.enabled,
+              let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
+        spotlightResult = model.openSpotlightResult(identifier, snapshot: model.spotlightSnapshot) ? nil : identifier
+    }
+
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
         let spotlight = model.spotlightSnapshot
@@ -269,11 +287,18 @@ struct RootView: View {
                 }
                 if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
             }
-            .onContinueUserActivity(CSSearchableItemActionType) { activity in
-                guard model.spotlightEnabled, !model.appLock.settings.enabled,
-                      let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-                if !model.openSpotlightResult(identifier, snapshot: spotlight) { spotlightResult = identifier }
+            .onContinueUserActivity(CSSearchableItemActionType, perform: continueSpotlightActivity)
+            #if DEBUG
+            .task {
+                // Exercise the same activity parser and model router without indexing UI test data on the host.
+                guard let identifier = model.spotlightFixtureIdentifier,
+                      let entry = spotlight.entries[identifier], let account = spotlight.account else { return }
+                let item = SpotlightSearch.item(entry, account: account)
+                let activity = NSUserActivity(activityType: CSSearchableItemActionType)
+                activity.userInfo = [CSSearchableItemActivityIdentifier: item.uniqueIdentifier]
+                continueSpotlightActivity(activity)
             }
+            #endif
             #if os(iOS)
             // A message suggestion for a contact (ContactDonations.swift) opens that chat.
             .onContinueUserActivity("INSendMessageIntent") { activity in
@@ -286,7 +311,7 @@ struct RootView: View {
             .onContinueUserActivity("INStartCallIntent") { activity in
                 guard let intent = activity.interaction?.intent as? INStartCallIntent else { return }
                 if let identifier = activity.userInfo?[SocialHubStartCallHandler.activityContactKey] as? String {
-                    Task { try? await ContactEntities.perform(identifier, call: true) }
+                    Task { try? await ContactEntities.call(identifier) }
                 } else if let recipient = intent.contacts?.first, let handle = recipient.personHandle?.value {
                     if recipient.customIdentifier != nil && (!model.spotlightEnabled || model.appLock.settings.enabled) { return }
                     CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)

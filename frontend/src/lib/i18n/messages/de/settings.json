@@ -196,7 +196,7 @@
   "limitedMedia": "Der freie Speicher auf diesem Gerät begrenzt die Größe auf {size}.",
   "spotlightTitle": "SocialHub in Spotlight anzeigen",
   "spotlightPaused": "Die Spotlight-Suche ist pausiert, solange die App-Sperre für SocialHub aktiv ist.",
-  "spotlightSummary": "Deine Kontakte können in der Systemsuche mit einem Foto und eurem Treffpunkt oder ihrer Stadt angezeigt werden. Spotlight kann gespeicherte Telefonnummern für Anrufe verwenden. Siri und Kurzbefehle können Chats öffnen oder SocialHub-Kontakte anrufen. Der Index bleibt auf diesem Gerät. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht.",
+  "spotlightSummary": "Deine Kontakte können in der Systemsuche mit einem Foto und eurem Treffpunkt oder ihrer Stadt angezeigt werden. Spotlight kann gespeicherte Telefonnummern für Anrufe verwenden. Siri und Kurzbefehle können SocialHub-Kontakte anrufen. Der Index bleibt auf diesem Gerät. Wenn du das ausschaltest, werden er und die Vorschläge gelöscht.",
   "spotlightPost": "Beitrag",
   "spotlightPostBy": "Beitrag von {name}",
   "spotlightContactType": "SocialHub-Kontakt",

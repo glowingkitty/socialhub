@@ -2,17 +2,17 @@
 // names its shared catalog key (settings.spotlight*), so the shown text comes from
 // Localizable.xcstrings like every L10n string; Siri phrases are translated in AppShortcuts.xcstrings.
 //
-// On-device contact entities and shortcuts for opening conversations and calling through SocialHub.
+// On-device contact entities and shortcuts for calling through SocialHub.
 // Web counterpart: none (system search and Siri are native-only).
 import AppIntents
-import CoreSpotlight
 import SocialHubKit
 import SwiftUI
 
-struct ContactEntity: IndexedEntity {
+/// A call recipient has the same stable account-scoped ID as its Spotlight record.
+struct CallableContactEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = TypeDisplayRepresentation(
         name: LocalizedStringResource("settings.spotlightContactType", defaultValue: "SocialHub contact"))
-    static let defaultQuery: ContactEntityQuery = ContactEntityQuery()
+    static let defaultQuery = CallableContactQuery()
 
     let id: String
     let name: String
@@ -26,42 +26,17 @@ struct ContactEntity: IndexedEntity {
     }
 }
 
-struct ContactEntityQuery: EntityStringQuery {
-    func entities(for identifiers: [String]) async throws -> [ContactEntity] {
+struct CallableContactQuery: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [CallableContactEntity] {
         await ContactEntities.find(identifiers)
     }
 
-    func entities(matching string: String) async throws -> [ContactEntity] {
+    func entities(matching string: String) async throws -> [CallableContactEntity] {
         await ContactEntities.search(string)
     }
 
-    func suggestedEntities() async throws -> [ContactEntity] {
-        await ContactEntities.search(nil)
-    }
-}
-
-/// A separate parameter type keeps imported contacts out of the SocialHub VoIP picker and phrases.
-struct CallableContactEntity: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = TypeDisplayRepresentation(
-        name: LocalizedStringResource("settings.spotlightContactType", defaultValue: "SocialHub contact"))
-    static let defaultQuery = CallableContactQuery()
-
-    let contact: ContactEntity
-    var id: String { contact.id }
-    var displayRepresentation: DisplayRepresentation { contact.displayRepresentation }
-}
-
-struct CallableContactQuery: EntityStringQuery {
-    func entities(for identifiers: [String]) async throws -> [CallableContactEntity] {
-        await ContactEntities.find(identifiers, callable: true).map { CallableContactEntity(contact: $0) }
-    }
-
-    func entities(matching string: String) async throws -> [CallableContactEntity] {
-        await ContactEntities.search(string, callable: true).map { CallableContactEntity(contact: $0) }
-    }
-
     func suggestedEntities() async throws -> [CallableContactEntity] {
-        await ContactEntities.search(nil, callable: true).map { CallableContactEntity(contact: $0) }
+        await ContactEntities.search(nil)
     }
 }
 
@@ -72,40 +47,37 @@ enum ContactEntities {
               ProtectedData.available, let live = model.guest.live else { return nil }
         await live.start()
         guard model.guest.live === live, live.isSignedIn, model.spotlightEnabled, !model.appLock.settings.enabled,
-              ProtectedData.available, let account = live.status?.accountId else { return nil }
+              ProtectedData.available else { return nil }
         model.restoreFeedCache()
-        if model.spotlightContactsAccount != account { await model.loadLiveContacts() }
-        guard model.guest.live === live, live.status?.accountId == account, live.isSignedIn,
-              model.spotlightEnabled, !model.appLock.settings.enabled, ProtectedData.available else { return nil }
         return model.spotlightSnapshot
     }
 
-    static func find(_ identifiers: [String], callable: Bool = false) async -> [ContactEntity] {
+    static func find(_ identifiers: [String]) async -> [CallableContactEntity] {
         guard let snapshot = await snapshot() else { return [] }
         return identifiers.compactMap { id in
             guard let unscoped = snapshot.resolve(id), let entry = snapshot.entries[unscoped],
-                  entry.kind.isContact, !callable || entry.canCallInSocialHub else { return nil }
+                  entry.canCallInSocialHub else { return nil }
             return entity(entry, id: id)
         }
     }
 
-    static func search(_ text: String?, callable: Bool = false) async -> [ContactEntity] {
+    static func search(_ text: String?) async -> [CallableContactEntity] {
         guard let snapshot = await snapshot() else { return [] }
-        let entries = snapshot.entries.values.filter { !callable || $0.canCallInSocialHub }
+        let entries = snapshot.entries.values.filter(\.canCallInSocialHub)
         let matches = text.map { ContactShortcuts.matches(entries, query: $0) } ?? ContactShortcuts.suggested(entries)
         return matches.compactMap { entry in
             snapshot.scope(entry.identifier).map { entity(entry, id: $0) }
         }
     }
 
-    static func entity(_ entry: SpotlightEntry, id: String, withImage: Bool = true) -> ContactEntity {
-        ContactEntity(id: id, name: entry.title, subtitle: entry.text.isEmpty ? nil : entry.text,
-                      image: withImage ? SpotlightSearch.thumbnailData(entry) : nil)
+    private static func entity(_ entry: SpotlightEntry, id: String) -> CallableContactEntity {
+        CallableContactEntity(id: id, name: entry.title, subtitle: entry.text.isEmpty ? nil : entry.text,
+                              image: SpotlightSearch.thumbnailData(entry))
     }
 
-    static func perform(_ id: String, call: Bool = false) async throws {
+    static func call(_ id: String) async throws {
         guard let model = ContactActions.shared.model else { throw CancellationError() }
-        try await model.performIndexedContactAction(id, call: call)
+        try await model.callIndexedContact(id)
     }
 }
 
@@ -136,42 +108,6 @@ final class ContactActions {
     }
 }
 
-struct OpenContactIntent: OpenIntent {
-    static let title: LocalizedStringResource = LocalizedStringResource("settings.spotlightOpenAction", defaultValue: "Open contact")
-
-    @Parameter(title: LocalizedStringResource("settings.spotlightContactParameter", defaultValue: "Contact"))
-    var target: ContactEntity
-
-    init() {}
-    init(target: ContactEntity) { self.target = target }
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try await ContactEntities.perform(target.id)
-        return .result()
-    }
-}
-
-struct MessageContactIntent: AppIntent {
-    static let title: LocalizedStringResource = LocalizedStringResource("settings.spotlightMessageAction", defaultValue: "Message contact")
-    static let openAppWhenRun: Bool = true
-
-    @Parameter(title: LocalizedStringResource("settings.spotlightContactParameter", defaultValue: "Contact"))
-    var contact: ContactEntity
-
-    static var parameterSummary: some ParameterSummary {
-        Summary("Message \(\.$contact)")
-    }
-
-    init() {}
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        try await ContactEntities.perform(contact.id)
-        return .result()
-    }
-}
-
 struct CallContactIntent: AppIntent {
     static let title: LocalizedStringResource = LocalizedStringResource("settings.spotlightCallAction", defaultValue: "Call contact")
     static let openAppWhenRun: Bool = true
@@ -187,31 +123,20 @@ struct CallContactIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await ContactEntities.perform(contact.id, call: true)
+        try await ContactEntities.call(contact.id)
         return .result()
     }
 }
 
-/// Siri phrases and the actions Spotlight shows for SocialHub (refreshed when contacts change).
+/// Siri calling phrases, refreshed when the available recipients change.
 struct SocialHubShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: MessageContactIntent(),
-                    phrases: ["Message \(\.$contact) in \(.applicationName)",
-                              "Send a message to \(\.$contact) in \(.applicationName)",
-                              "Message someone in \(.applicationName)"],
-                    shortTitle: LocalizedStringResource("settings.spotlightMessageShort", defaultValue: "Message"),
-                    systemImageName: "message")
         AppShortcut(intent: CallContactIntent(),
                     phrases: ["Call \(\.$contact) in \(.applicationName)",
                               "Call \(\.$contact) with \(.applicationName)",
                               "Call someone in \(.applicationName)"],
                     shortTitle: LocalizedStringResource("settings.spotlightCallShort", defaultValue: "Call"),
                     systemImageName: "phone")
-        AppShortcut(intent: OpenContactIntent(),
-                    phrases: ["Open \(\.$target) in \(.applicationName)",
-                              "Show \(\.$target) in \(.applicationName)"],
-                    shortTitle: LocalizedStringResource("settings.spotlightOpenAction", defaultValue: "Open contact"),
-                    systemImageName: "person.crop.circle")
     }
 }
 
@@ -227,14 +152,14 @@ final class SocialHubStartCallHandler: NSObject, INStartCallIntentHandling {
         guard let recipients = intent.contacts, recipients.count == 1, let recipient = recipients.first else {
             return [INStartCallContactResolutionResult(personResolutionResult: .needsValue())]
         }
-        let matches: [ContactEntity]
+        let matches: [CallableContactEntity]
         if let identifier = recipient.customIdentifier {
-            matches = await ContactEntities.find([identifier], callable: true)
+            matches = await ContactEntities.find([identifier])
         } else {
             guard !ContactShortcuts.folded(recipient.displayName).isEmpty else {
                 return [INStartCallContactResolutionResult(personResolutionResult: .needsValue())]
             }
-            matches = await ContactEntities.search(recipient.displayName, callable: true)
+            matches = await ContactEntities.search(recipient.displayName)
         }
         let exact = matches.filter { ContactShortcuts.folded($0.name) == ContactShortcuts.folded(recipient.displayName) }
         let people = (exact.isEmpty ? matches : exact).prefix(5).map { contact in
@@ -255,7 +180,7 @@ final class SocialHubStartCallHandler: NSObject, INStartCallIntentHandling {
               intent.callCapability != .videoCall,
               let people = intent.contacts, people.count == 1,
               let identifier = people.first?.customIdentifier,
-              !(await ContactEntities.find([identifier], callable: true)).isEmpty else {
+              !(await ContactEntities.find([identifier])).isEmpty else {
             return INStartCallIntentResponse(code: .failure, userActivity: nil)
         }
         let activity = NSUserActivity(activityType: "INStartCallIntent")

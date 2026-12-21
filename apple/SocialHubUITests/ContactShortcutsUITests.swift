@@ -36,6 +36,28 @@ final class ContactShortcutsUITests: SocialHubUITestCase {
         XCTAssertFalse(any(app, "person-profile").exists)
     }
 
+    func testSpotlightActivationOpensTheExactSocialHubProfile() {
+        let app = launch(section: "chats", extra: ["-SHSpotlightActivation", "Contact:lena"])
+        assertSpotlightProfile(app, identifier: "person-profile", name: "Lena")
+        snapshot(app, "\(device)-light-spotlight-socialhub-profile")
+    }
+
+    func testSpotlightActivationOpensTheExactImportedProfile() {
+        let app = launch(section: "chats", extra: ["-SHSpotlightActivation", "Imported:spotlight-imported-test"])
+        assertSpotlightProfile(app, identifier: "contact-profile", name: "Synthetic Spotlight Contact")
+        snapshot(app, "\(device)-light-spotlight-imported-profile")
+    }
+
+    private func assertSpotlightProfile(_ app: XCUIApplication, identifier: String, name: String) {
+        waitFor(any(app, identifier))
+        let title = app.staticTexts["profile-name"].firstMatch
+        waitFor(title)
+        XCTAssertEqual(title.label, name)
+        XCTAssertEqual(app.state, .runningForeground)
+        XCTAssertFalse(any(app, "chat-screen").exists)
+        XCTAssertFalse(app.staticTexts["SocialHub contact"].exists)
+    }
+
     func testPrivacySettingExplainsIndexedContactDetails() {
         let app = launch(section: "people")
         app.buttons["open-menu"].tap()

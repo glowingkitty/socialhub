@@ -1,4 +1,4 @@
-// Contact actions from outside the app (iPhone, iPad and Mac): Spotlight's Message and Call,
+// Contact actions from outside the app (iPhone, iPad and Mac): calls,
 // Siri and Shortcuts (ContactIntents.swift), the `socialhub://contact/<id>[/message]` deep link and
 // the system's message suggestions (ContactDonations.swift). Calls go through `startCall`, so
 // iPhone and iPad use the same CallKit flow as a call started in the chat.
@@ -33,45 +33,21 @@ extension AppModel {
     }
 
     /// Revalidate the account and kind when executing a cached system action.
-    func performIndexedContactAction(_ identifier: String, call: Bool) async throws {
+    func callIndexedContact(_ identifier: String) async throws {
         guard spotlightEnabled, !appLock.settings.enabled, ProtectedData.available, let live = guest.live else {
             throw CancellationError()
         }
         await live.start()
         guard guest.live === live, let account = live.status?.accountId, live.isSignedIn,
               let unscoped = SpotlightEntry.unscopedIdentifier(identifier, account: account),
-              let route = SpotlightEntry.route(for: unscoped), route.kind.isContact else { throw CancellationError() }
+              let route = SpotlightEntry.route(for: unscoped), route.kind == .contact else { throw CancellationError() }
         if spotlightSnapshot.entries[unscoped] == nil {
-            if route.kind == .imported { await loadLiveContacts() }
-            else { try? await live.refreshConnections() }
+            try? await live.refreshConnections()
         }
         guard !Task.isCancelled, ContactActions.shared.model === self, spotlightEnabled,
               !appLock.settings.enabled, ProtectedData.available, guest.live === live, live.isSignedIn, live.status?.accountId == account,
-              let entry = spotlightSnapshot.entries[unscoped] else { throw CancellationError() }
-        if call {
-            guard entry.canCallInSocialHub else { throw CancellationError() }
-            callContact(entry.id, video: false)
-        } else if !openSpotlightContact(entry) {
-            throw CancellationError()
-        }
-    }
-
-    @discardableResult
-    func openSpotlightContact(_ entry: SpotlightEntry) -> Bool {
-        if entry.kind == .contact {
-            if let chat = directChat(with: entry.id) { openChat(chat.id) }
-            else { startChat(with: entry.id) }
-            return true
-        }
-        guard entry.kind == .imported,
-              let contact = spotlightImportedContacts[entry.id] else { return false }
-        if let target = ContactReach.messageTarget(for: contact, order: messengerOrder(for: contact)) {
-            ContactLinkOpener.open(target.href)
-        } else {
-            if section != .people { prepareSwitch(to: .people); select(.people) }
-            show(.contact(contact.id))
-        }
-        return true
+              let entry = spotlightSnapshot.entries[unscoped], entry.canCallInSocialHub else { throw CancellationError() }
+        callContact(entry.id, video: false)
     }
 
     /// The contact's own order of messengers (the editable order stored in the contact's encrypted

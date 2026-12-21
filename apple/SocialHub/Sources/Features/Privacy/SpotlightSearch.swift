@@ -1,6 +1,5 @@
-// Protected, on-device Core Spotlight search. Contact results open the relevant conversation.
+// Protected, on-device Core Spotlight search. Contact results open their profile.
 // Web counterpart: none (system search is native-only).
-import AppIntents
 import CoreSpotlight
 import ImageIO
 import OSLog
@@ -76,7 +75,7 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
                     for start in stride(from: 0, to: changes.count, by: 100) {
                         guard desired?.account == next.account else { break }
                         let batch = changes[start..<min(start + 100, changes.count)]
-                        try await index.indexSearchableItems(batch.map { item($0, account: account) })
+                        try await index.indexSearchableItems(batch.map { Self.item($0, account: account) })
                     }
                 }
                 indexed = next
@@ -181,7 +180,7 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
     }
 
     /// The system index item, under the account-scoped identifier.
-    private func item(_ entry: SpotlightEntry, account: String) -> CSSearchableItem {
+    static func item(_ entry: SpotlightEntry, account: String) -> CSSearchableItem {
         let attributes = CSSearchableItemAttributeSet(contentType: entry.kind.isContact ? .contact : .text)
         attributes.title = entry.title
         attributes.displayName = entry.title
@@ -197,14 +196,38 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
         let item = CSSearchableItem(uniqueIdentifier: scoped, domainIdentifier: "socialhub.active-account",
                                     attributeSet: attributes)
         item.expirationDate = .distantFuture
-        // Associate the contact with the app's conversation-opening intent.
-        if entry.kind.isContact { item.associateAppEntity(ContactEntities.entity(entry, id: scoped, withImage: false), priority: 1) }
+        // Keep the result row on the Core Spotlight activity path. Calling has its own intent.
         return item
     }
 }
 
 extension AppModel {
+    private var spotlightAccount: String? {
+        #if DEBUG
+        if spotlightFixtureIdentifier != nil { return "spotlight-ui-test" }
+        #endif
+        return guest.live?.status?.accountId
+    }
+
+    #if DEBUG
+    var spotlightFixtureIdentifier: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard AppLockController.testing, let flag = arguments.firstIndex(of: "-SHSpotlightActivation"),
+              arguments.indices.contains(flag + 1) else { return nil }
+        return arguments[flag + 1]
+    }
+    #endif
+
     var spotlightSnapshot: SpotlightSearch.Snapshot {
+        #if DEBUG
+        if spotlightFixtureIdentifier != nil {
+            let entries = state.people.filter(\.connected).compactMap {
+                SpotlightEntry.contact(id: $0.id, name: $0.name, privateName: nil, handle: $0.handle, thumbnail: nil)
+            } + state.contacts.compactMap(SpotlightEntry.imported)
+            return SpotlightSearch.Snapshot(account: spotlightAccount,
+                entries: Dictionary(entries.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first }))
+        }
+        #endif
         guard spotlightEnabled, !appLock.settings.enabled, let live = guest.live,
               live.isSignedIn, let account = live.status?.accountId else { return .init(account: nil) }
         var snapshot = SpotlightSearch.Snapshot(account: account)
@@ -325,13 +348,12 @@ extension AppModel {
 
     func openSpotlightResult(_ identifier: String, snapshot: SpotlightSearch.Snapshot) -> Bool {
         guard ContactActions.shared.model === self, spotlightEnabled, !appLock.settings.enabled, ProtectedData.available,
-              snapshot.account == guest.live?.status?.accountId,
+              snapshot.account == spotlightAccount,
               let unscoped = snapshot.resolve(identifier), let entry = snapshot.entries[unscoped] else { return false }
         let destination: (AppSection, Route)
         switch entry.kind {
-        case .contact, .imported:
-            return openSpotlightContact(entry)
-        case .profile: destination = (.people, .person(entry.id == guestMe.id ? "me" : entry.id))
+        case .contact, .profile: destination = (.people, .person(entry.id == guestMe.id ? "me" : entry.id))
+        case .imported: destination = (.people, .contact(entry.id))
         case .event: destination = (.events, .event(entry.id))
         case .community: destination = (.spaces, .space(entry.id))
         case .post: destination = (.posts, .post(entry.id))

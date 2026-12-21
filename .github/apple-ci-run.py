@@ -110,6 +110,8 @@ EARLY_UI_TESTS = {
         "ContactShortcutsUITests/testContactLinkOpensTheProfile",
         "ContactShortcutsUITests/testMessageLinkOpensTheChat",
         "ContactShortcutsUITests/testCallLinksAndUnknownContactsDoNothing",
+        "ContactShortcutsUITests/testSpotlightActivationOpensTheExactSocialHubProfile",
+        "ContactShortcutsUITests/testSpotlightActivationOpensTheExactImportedProfile",
         "ContactShortcutsUITests/testPrivacySettingExplainsIndexedContactDetails",
         "EventsUITests/testAddSpaceLocationAndInterestsStartEmptyAndCompact",
         "EventsUITests/testSignedOutCreationShowsAccountPrompt",

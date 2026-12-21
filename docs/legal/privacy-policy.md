@@ -204,7 +204,7 @@ We share data with the police or other authorities only when a court order or an
 
 Spotlight can show contacts from your active SocialHub account. The on-device index contains their name, alternate names, a small photo, and where and when you met or their city when available. It can contain saved phone numbers for the system's phone action. It also contains limited profile information, public event and community titles, and public post text. The index excludes home addresses, contact notes, attachments and chat messages. On iPhone and iPad the index is protected while the device is locked.
 
-Opening a contact result opens their SocialHub chat or their first available messenger. Siri and Shortcuts can open chats, and can call SocialHub contacts. On iPhone and iPad, the app can tell the system when you message or call a SocialHub contact so the system can suggest that person. The suggestion contains their name, thumbnail and an internal reference. SocialHub does not upload the index or those suggestions.
+Opening a contact result shows their profile in SocialHub. The profile’s Message button opens their conversation. Siri and Shortcuts can call SocialHub contacts. On iPhone and iPad, the app can tell the system when you message or call a SocialHub contact so the system can suggest that person. The suggestion contains their name, thumbnail and an internal reference. SocialHub does not upload the index or those suggestions.
 
 Turn off Show SocialHub in Spotlight under Privacy to remove the index and suggestions. SocialHub also clears them on sign-out, when you switch accounts, and while app lock is enabled.
 
