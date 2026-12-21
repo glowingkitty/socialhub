@@ -390,7 +390,12 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
         &fresh.journal,
         &["Private CLI friend", "CLI encrypted message one"],
     );
-    assert_eq!(system.count("SELECT COUNT(*) FROM encrypted_records"), 4);
+    let records_by_purpose = system.json(
+        "SELECT json_object_agg(purpose, n) FROM (
+            SELECT purpose, count(*) AS n FROM encrypted_records GROUP BY purpose
+        ) counts",
+    );
+    assert_eq!(records_by_purpose, json!({"contact": 4, "preferences": 1}));
     let persisted = system.json("SELECT envelope FROM encrypted_records LIMIT 1");
     assert!(!persisted.to_string().contains("Private CLI friend"));
     assert_ne!(alice_id, bob_id);

@@ -55,7 +55,10 @@ fn guests_and_accounts_exchange_names_end_to_end_after_a_qr_scan() {
     // Pending: the scanner's card already reaches the person deciding on the request.
     let request = scan(&mut ari, &mut bo);
     let names = ari.sync_peer_cards().unwrap();
-    assert_eq!(names, json!({"names":{},"mutuals":{}}));
+    assert_eq!(
+        names,
+        json!({"names":{},"mutuals":{},"connection_revision":0})
+    );
     let names = bo.sync_peer_cards().unwrap();
     assert_eq!(names["names"][id(&ari.account)], "ari_local");
     bo.accept_connection(&request).unwrap();
@@ -187,7 +190,7 @@ fn recipients_decline_pending_requests_idempotently() {
     // Declined people no longer exchange cards, and a new scan is possible.
     assert_eq!(
         a.sync_peer_cards().unwrap(),
-        json!({"names":{},"mutuals":{}})
+        json!({"names":{},"mutuals":{},"connection_revision":0})
     );
     fail(
         put_card(card(&g, &a, "hopeful", u64::MAX >> 12), &mut g),

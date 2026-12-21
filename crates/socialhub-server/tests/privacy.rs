@@ -138,6 +138,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("community_channel_adds", "account_id"),
     ("community_history_grants", "account_id"),
     ("community_history_grants", "holder_account_id"),
+    ("community_media_sends", "account_id"),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {
