@@ -295,6 +295,7 @@ final class WideShellControlsUITests: XCTestCase {
             let grid = app.buttons["toggle-grid"].firstMatch
             let plus = app.buttons["add-fab"]
             let restore = app.buttons["show-controls"]
+            app.collapsePostsComposer()
             XCTAssertTrue(grid.waitForExistence(timeout: 5))
             let row = posts.frame.midY
             let viewport = window.frame
