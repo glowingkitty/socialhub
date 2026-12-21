@@ -24,7 +24,7 @@ export function evaluateE2B(checks, expected, policy, now = new Date()) {
       && !counts?.failed && !counts?.flaky && (!browser.has(suite) || counts?.passed > 0)) continue;
 
     const completeBrowserResult = browser.has(suite) && rc === 1 && !incomplete
-      && !flakies.length && counts?.failed > 0 && counts.failed === tests.length;
+      && counts?.failed > 0 && counts.failed === tests.length && (counts.flaky ?? 0) === flakies.length;
     for (const { id, error } of tests) {
       const failure = { area, id, message: error };
       result.failures.push(failure);

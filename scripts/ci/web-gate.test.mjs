@@ -43,3 +43,13 @@ test('blocks interrupted, missing, flaky and mismatched evidence', () => {
     assert.equal(result.problems.length, 1);
   }
 });
+
+test('reports identified flaky tests separately from reproduced failures', () => {
+  const { accepted, flaky, problems } = evaluate([{
+    ...browser, counts: { ...browser.counts, flaky: 1 },
+    flakies: [{ id: 'flaky', error: 'passed on retry' }],
+  }]);
+  assert.equal(accepted.length, 1);
+  assert.equal(flaky.length, 1);
+  assert.deepEqual(problems, []);
+});

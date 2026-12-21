@@ -143,8 +143,9 @@ function stepFailure(lines, job) {
 
 function parseJob(name) {
   const read = (ext) => readFileSafe(join(run, `${name}.${ext}`)).trim();
-  const kind = read('kind') || 'infra';
-  const rc = Number(read('rc') || 1);
+  const exitMarker = read('rc');
+  const kind = /^\d+$/.test(exitMarker) ? read('kind') || 'infra' : 'infra';
+  const rc = Number(exitMarker || 1);
   const lines = clean(readFileSafe(join(run, `${name}.log`))).split('\n');
   const job = { name, suite: suiteOf(name), kind, rc, attempts: Number(read('attempts') || 1) };
   if (kind === 'infra') {
