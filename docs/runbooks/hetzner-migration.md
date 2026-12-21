@@ -4,12 +4,13 @@ Moves SocialHub from the OpenMates dev host (Docker Compose, Garage, Postgres) t
 account: one Cloud VM plus Hetzner Object Storage (S3), as recommended in
 [staging-hosting.md](../specs/staging-hosting.md) option (a). Marco's part is the click list in
 [hetzner-checklist.md](hetzner-checklist.md); everything else is in `infra/hetzner/` and `scripts/s3/`.
-Status on 21 December 2026: `socialhub-1` is running in `fsn1` on CX23 x86 with Ubuntu 24.04,
-both IP families, a firewall, automatic backups and deletion and rebuild protection. The VM costs
-€7.09/month before VAT. SSH and host bootstrap succeeded. The bootstrap installed Docker, Caddy,
-the Compose files and the backup scripts. Caddy and the backup timers are disabled until
-provisioning can supply the production settings. Both Object Storage buckets are private and reachable with the project credential stored in Vault.
-The live rehearsal and cutover are pending. The existing public API still serves production.
+Status on 21 December 2026: `socialhub-1` runs in `fsn1` on CX23 x86 with Ubuntu 24.04, both IP
+families, a firewall, automatic backups and deletion and rebuild protection. The VM costs
+€7.09/month before VAT. Both Object Storage buckets are private and reachable with the project
+credential in Vault. Images were built from main `4879de0e9`. The no-downtime rehearsal matched
+244 encrypted objects (119,936,155 bytes) and all 163 PostgreSQL table counts after a scratch
+restore. VM API health and the server's storage check passed. The existing public API still
+serves production. Caddy and the application backup timers on the VM stay disabled until cutover.
 
 ## Approvals
 
