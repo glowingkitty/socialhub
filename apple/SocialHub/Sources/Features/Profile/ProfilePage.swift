@@ -55,6 +55,7 @@ struct ProfilePage: View {
     @State private var externalBackground: ProfileBackground?
     @State private var filterOpen = false
     @State private var controlsCollapsed = false
+    @State private var pendingTab: ProfileTab?
     @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
     @State private var sheet: ProfilePageSheet?
@@ -85,8 +86,11 @@ struct ProfilePage: View {
         guard let person = model.person(personId) else { return false }
         return person.publicDirectory == true && !person.connected
     }
-    private var views: ProfileViews {
-        var current = storedViews
+    private var views: ProfileViews { presentedViews(storedViews) }
+
+    private func presentedViews(_ stored: ProfileViews) -> ProfileViews {
+        var current = stored
+        current.tab = pendingTab ?? stored.tab
         if destination != nil {
             current.tab = .posts
             current.postsGrid = false
@@ -124,9 +128,8 @@ struct ProfilePage: View {
     private var mapOpen: Bool { tab == .posts ? views.postsMap : (tab == .events && views.eventsMap) }
 
     var body: some View {
-        // Read the observable preferences in body so a tab change invalidates this view
-        // even when the GeometryReader's size and position stay the same.
-        let currentViews = views
+        let stored = storedViews
+        let currentViews = presentedViews(stored)
         GeometryReader { proxy in
             let inPane = proxy.frame(in: .global).minX > 200
             let wide = inPane || proxy.size.width >= AppShell.wideBreakpoint
@@ -138,6 +141,8 @@ struct ProfilePage: View {
                 missing(topOffset: topOffset)
             }
         }
+        .onChange(of: stored.tab) { _, _ in pendingTab = nil }
+        .onChange(of: personId) { _, _ in pendingTab = nil }
         .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded {
             composeTap = PostComposerTap(point: $0.location)
         })
@@ -679,6 +684,9 @@ struct ProfilePage: View {
 
     private func select(_ next: ProfileTab) {
         Haptics.tap()
+        // Invalidate the visible section immediately during a gesture. The model
+        // keeps the choice for navigation and can still select a tab from outside this view.
+        pendingTab = next
         var updated = storedViews
         updated.tab = next
         model.profileViews[personId] = updated

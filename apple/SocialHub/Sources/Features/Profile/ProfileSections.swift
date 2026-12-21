@@ -264,13 +264,7 @@ private struct ProfilePan: UIGestureRecognizerRepresentable {
         let travel = recognizer.translation(in: recognizer.view).x
         switch recognizer.state {
         case .began, .changed: actions.changed(travel)
-        case .ended:
-            let velocity = recognizer.velocity(in: recognizer.view).x
-            // Commit the page after UIKit finishes delivering the gesture, so SwiftUI
-            // applies the selection and updates the page in its next transaction.
-            DispatchQueue.main.async {
-                actions.ended(travel, velocity, false)
-            }
+        case .ended: actions.ended(travel, recognizer.velocity(in: recognizer.view).x, false)
         case .cancelled, .failed: actions.ended(travel, 0, true)
         default: break
         }
