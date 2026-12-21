@@ -19,8 +19,7 @@ final class PostAudioUITests: XCTestCase {
 
         let remove = app.buttons["post-remove-audio"]
         XCTAssertTrue(remove.waitForExistence(timeout: 10))
-        let field = app.descendants(matching: .any)["post-text-input"].firstMatch
-        XCTAssertEqual(field.value as? String, "Bring the drill to the workshop on Saturday.")
+        XCTAssertEqual(postInput(app).value as? String, "Bring the drill to the workshop on Saturday.")
         XCTAssertFalse(app.buttons["post-include-audio"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["post-audio-transcript"].exists)
         snapshot(app, "mac-light-post-audio-draft-inline")
@@ -42,8 +41,7 @@ final class PostAudioUITests: XCTestCase {
 
         let add = app.buttons["add-fab"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
-        let field = app.descendants(matching: .any)["post-text-input"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let field = postInput(app)
         field.click()
         field.typeText("Notes from the garden.")
         app.buttons["post-record-audio"].click()
@@ -52,7 +50,7 @@ final class PostAudioUITests: XCTestCase {
         let remove = app.buttons["post-remove-audio"]
         XCTAssertTrue(remove.waitForExistence(timeout: 10))
         let expected = "Notes from the garden.\n\nBring the drill to the workshop on Saturday."
-        XCTAssertEqual(field.value as? String, expected)
+        XCTAssertEqual(postInput(app).value as? String, expected)
         for id in ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
             XCTAssertFalse(app.buttons[id].exists)
         }
@@ -60,8 +58,17 @@ final class PostAudioUITests: XCTestCase {
         remove.click()
         XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["post-audio-play"].exists)
-        XCTAssertEqual(field.value as? String, expected)
+        XCTAssertEqual(postInput(app).value as? String, expected)
         snapshot(app, "mac-light-post-audio-draft-removed")
+    }
+
+    private func postInput(_ app: XCUIApplication) -> XCUIElement {
+        let input = app.textViews["post-text-input"].firstMatch
+        let singleLine = app.textFields["post-text-input"].firstMatch
+        let available = NSPredicate { _, _ in input.exists || singleLine.exists }
+        let ready = XCTNSPredicateExpectation(predicate: available, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        return input.exists ? input : singleLine
     }
 
     private func snapshot(_ app: XCUIApplication, _ name: String) {
