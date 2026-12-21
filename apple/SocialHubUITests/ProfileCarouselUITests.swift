@@ -3,7 +3,7 @@ import XCTest
 final class ProfileCarouselUITests: XCTestCase {
     func testPersonProfileCentresSelectedTabsWithoutFloatingViewControls() {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
                                "-SHSeed", "apple-reference", "-SHSection", "people", "-SHOpenPerson", "marco"]
         app.launch()
 #if os(macOS)
@@ -73,8 +73,13 @@ final class ProfileCarouselUITests: XCTestCase {
     }
 
     private func snapshot(_ app: XCUIApplication, _ name: String) {
+#if os(macOS)
+        let device = "mac"
+#else
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+#endif
         let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "proof-\(name)"
+        attachment.name = "\(device)-light-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
     }
