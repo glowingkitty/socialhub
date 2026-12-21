@@ -58,11 +58,23 @@ if [[ "$action" == verify ]]; then verify_live; exit; fi
 
 require_promoted_tip
 mkdir -p -m 700 "$state"
+source_checkout="$state/source-$revision"
 if [[ "$action" == request ]]; then
   [[ -f "$state/$revision.verified" ]] && exit 0
-  "$root/scripts/job.sh" start "production-${revision:0:12}" -- "$root/scripts/production-deploy.sh" run "$revision"
+  exec 8>"$state/requests.lock"
+  flock 8
+  if [[ ! -e "$source_checkout/.git" ]]; then
+    git -C "$root" worktree add --quiet --detach "$source_checkout" "$revision"
+  fi
+  [[ "$(git -C "$source_checkout" rev-parse HEAD)" == "$revision" ]] || die 'release worktree moved'
+  "$source_checkout/scripts/job.sh" start "production-${revision:0:12}" -- \
+    env SOCIALHUB_MAIN_CHECKOUT="$main" SOCIALHUB_PRODUCTION_CUTOVER_CONFIG="$approval" \
+    "$source_checkout/scripts/production-deploy.sh" run "$revision"
   exit
 fi
+[[ "$root" == "$source_checkout" && "$(git rev-parse HEAD)" == "$revision" ]] \
+  || die 'deployment must run from the exact release worktree'
+git diff --quiet "$revision" -- scripts infra/hetzner || die 'release scripts have local changes'
 
 exec 9>"$state/lock"
 flock 9
