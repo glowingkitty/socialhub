@@ -109,7 +109,7 @@ services:
     pull_policy: never
     mem_limit: 128m
     environment:
-      SOCIALHUB_ORIGIN: "http://${SOCIALHUB_RP_ID:?required}"
+      SOCIALHUB_ORIGIN: "http://${SOCIALHUB_API_HOST:-${SOCIALHUB_RP_ID:?required}}"
     # Only the host's Caddy (TLS, automatic certificates) reaches it, over loopback.
     ports: ["127.0.0.1:18017:80"]
     depends_on: ["server"]
