@@ -218,14 +218,11 @@ test('profile: "You met at" scrolls to the We met here row; the place is a row w
   await met.click();
   await expect(card).toBeInViewport();
   await expect(card).toBeFocused();
-  // Simple rows (Marco, 28 Nov): the place opens in Maps. Since 2805acc5 (Apple 1d7117ec) the
-  // row also has one small map below it that opens the same place; no other map cards.
+  // Marco, 21 Dec: the date, then the place once (the space card when it is on SocialHub); no map, no text links.
   await expect(page.getByRole('heading', { name: 'We met here' }).first()).toBeVisible();
-  const row = card.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' });
-  await expect(row).toHaveAttribute('href', /.+/);
-  await expect(card.getByRole('link', { name: 'Open map of xHain Hack & Makespace' })).toHaveAttribute('href', (await row.getAttribute('href'))!);
-  await expect(card.locator('.map-preview.small')).toHaveCount(1);
-  await expect(page.locator('.profile-cards .map-preview:not(.small)')).toHaveCount(0);
+  await expect(card.getByText('xHain Hack & Makespace')).toHaveCount(1);
+  await expect(card.locator('a')).toHaveCount(0);
+  await expect(page.locator('.profile-cards .map-preview')).toHaveCount(0);
 });
 
 test('posts map opens with zero, one and many located posts, never crashing', async ({ page }) => {

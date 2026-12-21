@@ -35,7 +35,7 @@ test('a joined event that is on now is the place you met, and the contact links 
   await expect(pane.getByRole('heading', { name: 'Robin Lee' })).toBeVisible();
   const data = await stored(page);
   expect(data.contacts[0].meetingPlace).toMatchObject({ name: 'Neurodivergent Crafting Night', eventId: 'crafting' });
-  await pane.getByTestId('met-target').click();
+  await pane.getByTestId('met-target').getByRole('button').click();
   await expect(page.getByRole('region', { name: 'Event details', exact: true })).toContainText('Neurodivergent Crafting Night');
 });
 

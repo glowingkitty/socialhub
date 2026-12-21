@@ -1,6 +1,6 @@
 import { t } from "#lib/i18n";
 import { meetingDetail } from "#lib/meeting-date";
-import MapPreview from "./MapPreview";
+import GatheringCard from "./GatheringCard";
 import { forwardRef, useState, type Ref } from "react";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
@@ -65,11 +65,11 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
 
   // A person's city is the "From …" line above; contacts list their home cities here.
   const cities = contact?.homeCities ?? [];
-  const placeLine = place ? [place.name, place.address, place.city && place.country ? `${place.city}, ${place.country}` : place.city].filter(Boolean).join(" · ") : "";
-  const placeHref = place ? mapsHref({ label: [place.name, place.address, place.city].filter(Boolean).join(", "), latitude: place.latitude, longitude: place.longitude }) : "";
+  const placeAddress = place ? [place.address, place.city].filter(Boolean).join(", ") : "";
   const addressHref = address ? mapsHref(address) : "";
   // "Met at 40C3" / "Met at xHain": the event or space page, when this device lists it.
   const target = metTarget(place, demo.events, demo.spaces);
+  const targetItem = target ? (target.kind === "event" ? demo.events : demo.spaces).find((item) => item.id === target.id) : undefined;
   const targetHref = target ? sectionHref(target.kind === "event" ? "events" : "spaces", { preservePanel: false, query: { panel: `${target.kind}:${target.id}` } }) : "";
 
   return (
@@ -101,16 +101,16 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
             {place ? (
               <>
                 {place.date && meetingDetail(place.date) ? <time className="row-value" dateTime={place.date}>{meetingDetail(place.date)}</time> : null}
-                <a className="row-value" href={placeHref} target={placeHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-                  aria-label={t("people.a11yOpenInMaps", { place: place.name })}>{placeLine}</a>
-                {target ? (
-                  <a className="row-value met-target" href={targetHref} data-testid="met-target"
-                    onClick={(event) => { event.preventDefault(); goto(targetHref); }}>
-                    {t(target.kind === "event" ? "places.metOpenEvent" : "places.metOpenSpace")}
-                  </a>
-                ) : null}
-                <MapPreview latitude={place.latitude} longitude={place.longitude} zoom={MAP_ZOOM} small href={placeHref}
-                  linkLabel={t("people.a11yOpenMapOf", { place: place.name })} />
+                {targetItem ? (
+                  <div className="met-card" data-testid="met-target">
+                    <GatheringCard kind={target!.kind} item={targetItem} onOpen={() => goto(targetHref)} />
+                  </div>
+                ) : (
+                  <p className="row-value met-place" data-testid="met-place">
+                    <span className="met-place-name">{place.name}</span>
+                    {placeAddress ? <span className="met-place-address">{placeAddress}</span> : null}
+                  </p>
+                )}
               </>
             ) : (
               <span className="row-value empty-note">{t("people.notRecorded")}</span>
