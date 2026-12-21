@@ -252,30 +252,14 @@
 
 .composer-audio {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
 }
 
-.composer-audio-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+.composer-audio .post-audio {
+  padding-inline-end: 0;
 }
 
-.composer-audio textarea {
-  display: block;
-  width: 100%;
-  margin-block-start: 0.25rem;
-}
-
-.composer-audio-controls label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.composer-audio-controls input {
-  width: auto;
-  margin: 0;
+.composer-audio .composer-audio-close {
+  margin-inline-start: .5rem;
 }
