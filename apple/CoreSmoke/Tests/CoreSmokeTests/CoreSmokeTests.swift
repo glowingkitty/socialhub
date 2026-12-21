@@ -71,6 +71,7 @@ final class CoreSmokeTests: XCTestCase {
         XCTAssertEqual(session.status?.guestOnline, false)
         try await session.rename("noa_renamed")
         let profile = try await session.client.call("profile")
-        XCTAssertEqual(profile["username"], "noa_renamed")
+        XCTAssertEqual(profile["shared"]["name"], "noa_renamed")
+        XCTAssertEqual(profile["username"], .null)
     }
 }

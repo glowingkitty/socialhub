@@ -277,6 +277,14 @@ KIT_ERROR = re.compile(r"error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)")
 
 def run_kit(out: Path, package: str) -> int:
     area = "core-smoke" if package == "CoreSmoke" else "kit"
+    if package == "CoreSmoke" and sys.platform == "darwin":
+        core = APPLE / "build" / "core"
+        library = "libsocialhub_apple_core.a"
+        bundled = core / "SocialHubCore.xcframework" / "macos-arm64" / library
+        link = core / "macos" / library
+        if bundled.is_file() and not link.exists():
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(bundled)
     out.mkdir(parents=True, exist_ok=True)
     log = out / f"{area}.log"
     with log.open("w") as handle:
