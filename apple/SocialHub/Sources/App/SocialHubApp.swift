@@ -179,7 +179,7 @@ struct SocialHubApp: App {
         // system starts the app in the background before a window exists.
         ContactActions.shared.attach(model)
         #if DEBUG
-        if model.spotlightFixtureIdentifier == "Imported:spotlight-imported-test" {
+        if model.spotlightFixtureIdentifier == "Imported:spotlight-imported-test" { // i18n-ignore: UI test fixture ID
             let signalLink = ContactLinks.parse("https://signal.me/#p/+12025550104")
             let signal = signalLink?.linkedAccount(id: "spotlight-test-signal", addedAt: "2023-04-01", via: "typed")
             model.state.contacts += [
