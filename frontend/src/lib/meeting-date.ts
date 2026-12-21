@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import { formatDate, formatDateTime, locale } from "./i18n/format";
+import { formatDate, formatTime, locale } from "./i18n/format";
 
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -52,7 +52,8 @@ export function meetingDetail(value?: string): string {
   if (partial) return partial;
   const date = meetingDate(value);
   if (!date || !value) return "";
-  return dateOnly.test(value) ? formatDate(date, { dateStyle: "long" }) : formatDateTime(date, { dateStyle: "long", timeStyle: "short" });
+  // "10 December 2026 · 22:31" (the locale's own order for the date, the time after a dot).
+  return dateOnly.test(value) ? formatDate(date, { dateStyle: "long" }) : `${formatDate(date, { dateStyle: "long" })} · ${formatTime(date)}`;
 }
 
 export function localMeetingInput(value?: string): string {

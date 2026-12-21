@@ -222,3 +222,15 @@ h2[data-component="ProfileCards"] {
 }
 
 .about-rows .contact-notes { margin: 0; white-space: pre-wrap; }
+.met-here .met-place[data-component] , .met-here .met-place {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.met-here .met-place-name {
+  font-weight: 600;
+}
+.met-here .met-place-address {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
