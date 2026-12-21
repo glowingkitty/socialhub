@@ -9,7 +9,7 @@ The browser allowance expires on 28 December.
 | Area | Finding | Check |
 |---|---|---|
 | Wide profile panel | Six tests waited for controls that the desktop shell hides while a profile is open. They now check that both controls are absent and keep the layout checks for the navigation, add button and detail pane. | All 11 wide-shell cases passed on `429f21617f41`. |
-| Scan viewport | Nine cases report document overflow while the scanner's own layout fits. Measure which container moves during an actual scroll in the scanner before changing the expectation. | Reproduced on main and dev. |
+| Scan viewport | The scanner is a fixed dialog over a long People list. An actual wheel gesture left both scroll offsets unchanged in all nine viewports. The two desktop cases also expected a sidebar that the dialog no longer renders. The revised tests check the gesture, scanner controls and retained People list. | Gesture measured on `9ba903e97dd3`. |
 | iPhone UI | First 14 shard reports contain 289 failures. Post composer presses target a zero-frame accessibility element in several cases. The Events and Profiles failures also include missing controls. | Apple [run 50743734453](https://github.com/glowingkitty/socialhub/actions/runs/50743734453), still collecting results. |
 
 Use the full-run report and the matching GitHub job or E2B suite log to triage each row in the

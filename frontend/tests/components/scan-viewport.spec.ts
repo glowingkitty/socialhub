@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { settled } from '../settle';
 
 // The scan screen must fit the viewport without scrolling: the camera area shrinks, while the
 // instruction, search field, "Or" and the bottom sheet stay visible. Heights below the device
@@ -31,7 +32,13 @@ async function checkFits(page: Page, desktop: boolean) {
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
   const overflow = await scroller.evaluate((element) => element.scrollHeight - element.clientHeight);
   expect(overflow, 'scan screen scrolls').toBeLessThanOrEqual(1);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'page scrolls').toBeLessThanOrEqual(1);
+  const scrollOffsets = () => scroller.evaluate((element) => ({ page: scrollY, panel: element.scrollTop }));
+  const beforeScroll = await scrollOffsets();
+  const bounds = (await scroller.boundingBox())!;
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.wheel(0, 360);
+  await settled(page);
+  expect(await scrollOffsets(), 'scroll gesture stays within the fixed scanner').toEqual(beforeScroll);
   await fullyVisible(page, page.getByText('Scan the QR code from SocialHub'), 'instruction');
   await fullyVisible(page, page.getByRole('textbox', { name: 'Search SocialHub username' }), 'search field');
   await fullyVisible(page, page.getByText('Or', { exact: true }), '"Or"');
@@ -61,10 +68,13 @@ for (const [name, width, height] of phones)
   });
 
 for (const [name, width, height] of desktops)
-  test(`side-by-side scan panel fits ${name} ${width}×${height} without scrolling`, async ({ page }) => {
+  test(`scan dialog fits ${name} ${width}×${height} while People stays behind it`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await checkFits(page, true);
-    await expect(page.getByRole('complementary', { name: 'People nearby' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Add contact' })).toBeInViewport({ ratio: 1 });
+    const shell = page.locator('.app-shell');
+    await expect(shell).toHaveAttribute('aria-hidden', 'true');
+    await expect(shell.locator('#main-content .people-list')).toBeVisible();
   });
 
 test('"Back to editing contact" sheet also fits on the smallest Safari size', async ({ page }) => {
