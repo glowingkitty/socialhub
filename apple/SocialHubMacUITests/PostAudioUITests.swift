@@ -9,6 +9,12 @@ extension XCUIApplication {
         }
         return window
     }
+
+    func collapsePostsComposer() {
+        let heading = descendants(matching: .any)["latest-own-heading"].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 10), "Missing the latest post heading")
+        heading.click()
+    }
 }
 
 final class PostAudioUITests: XCTestCase {
@@ -54,6 +60,7 @@ final class PostAudioUITests: XCTestCase {
     func testRemoveClipKeepsEditableText() {
         let app = launchComposer()
 
+        app.collapsePostsComposer()
         let add = app.buttons["add-fab"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         let field = postInput(app)
@@ -75,6 +82,8 @@ final class PostAudioUITests: XCTestCase {
         XCTAssertFalse(app.buttons["post-audio-play"].exists)
         XCTAssertEqual(postInput(app).value as? String, expected)
         snapshot(app, "mac-light-post-audio-draft-removed")
+        app.collapsePostsComposer()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
     }
 
     private func postInput(_ app: XCUIApplication) -> XCUIElement {
