@@ -5,7 +5,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [apple-build, apple-unit, apple-ui]
+        options: [apple-build, apple-unit, apple-ui, tier1]
         required: true
       source_commit:
         type: string
@@ -15,7 +15,23 @@ on:
         required: true
       devices:
         type: string
-        required: true
+        default: ''
+      base_commit:
+        type: string
+        default: ''
+      candidate_slot:
+        type: string
+        default: ''
+      tier1_platforms:
+        description: Optional matrix override for standalone Apple diagnostics
+        type: string
+        default: '["ios","mac","watch","kit"]'
+      native_run:
+        type: string
+        default: ''
+      native_commit:
+        type: string
+        default: ''
       unit_package:
         type: string
         default: ''
@@ -26,9 +42,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: apple-ci-${{ inputs.candidate_slot || inputs.dispatch_token }}
+  cancel-in-progress: true
+
 jobs:
   apple:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && inputs.mode != 'tier1'
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -64,5 +84,141 @@ jobs:
         with:
           name: apple-proof
           path: ${{ runner.temp }}/apple-proof
+          if-no-files-found: ignore
+          retention-days: 7
+
+  tier1-prepare:
+    if: github.event.repository.private == false && inputs.mode == 'tier1'
+    runs-on: macos-26
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+      - name: Verify native dependency inputs
+        if: inputs.native_run != ''
+        env:
+          NATIVE_COMMIT: ${{ inputs.native_commit }}
+        run: |
+          [[ "$NATIVE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$NATIVE_COMMIT"
+          git diff --exit-code "$NATIVE_COMMIT" "$SOURCE_COMMIT" -- Cargo.toml Cargo.lock 'rust-toolchain*' .cargo crates apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh
+      - name: Reuse prepared dependencies from the verified run
+        if: inputs.native_run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tier1-native
+          run-id: ${{ inputs.native_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Unpack verified dependencies for caching
+        if: inputs.native_run != ''
+        run: tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"
+      - name: Restore Apple Rust core
+        id: core
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: apple/build/core/SocialHubCore.xcframework
+          key: tier1-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
+      - name: Restore summary runtime
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: apple/build/summary-runtime
+          key: tier1-summary-Xcode26.6-${{ runner.arch }}-${{ hashFiles('apple/scripts/prepare-summary-runtime.sh') }}
+      - name: Prepare shared native dependencies
+        run: |
+          if [[ ! -f apple/build/core/SocialHubCore.xcframework/Info.plist ]]; then ./apple/scripts/build-core.sh --hosted-ci; fi
+          ./apple/scripts/prepare-summary-runtime.sh --with-simulator
+          tar -C apple -cf "$RUNNER_TEMP/tier1-native.tar" build/core/SocialHubCore.xcframework build/summary-runtime
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tier1-native
+          path: ${{ runner.temp }}/tier1-native.tar
+          retention-days: 1
+          compression-level: 0
+
+  tier1:
+    needs: tier1-prepare
+    if: github.event.repository.private == false && inputs.mode == 'tier1'
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.tier1_platforms) }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      BASE_COMMIT: ${{ inputs.base_commit }}
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - name: Fetch comparison commit
+        run: |
+          [[ "$BASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$BASE_COMMIT"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          xcodebuild -version
+      - name: Restore SPM and DerivedData
+        id: products
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            apple/build/tier1-spm
+            apple/build/tier1-${{ matrix.platform }}
+            apple/SocialHubKit/.build
+          key: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-${{ inputs.source_commit }}
+          restore-keys: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-
+      - if: matrix.platform != 'kit'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tier1-native
+          path: ${{ runner.temp }}
+      - name: Generate project
+        if: matrix.platform != 'kit'
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"
+          xcodegen generate --spec apple/project.yml
+      - name: Compile targets
+        if: matrix.platform != 'kit'
+        run: .github/apple-tier1.sh "$PLATFORM" build
+      - name: Save reusable Apple build products
+        if: matrix.platform != 'kit' && steps.products.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            apple/build/tier1-spm
+            apple/build/tier1-${{ matrix.platform }}
+            apple/SocialHubKit/.build
+          key: ${{ steps.products.outputs.cache-primary-key }}
+      - name: Run affected tests
+        run: .github/apple-tier1.sh "$PLATFORM" test
+      - name: Save Swift kit cache
+        if: matrix.platform == 'kit' && steps.products.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            apple/build/tier1-spm
+            apple/build/tier1-${{ matrix.platform }}
+            apple/SocialHubKit/.build
+          key: ${{ steps.products.outputs.cache-primary-key }}
+      - name: Keep targeted test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tier1-${{ matrix.platform }}
+          path: ${{ runner.temp }}/tier1-*.xcresult
           if-no-files-found: ignore
           retention-days: 7

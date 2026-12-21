@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect the daily SocialHub test results once the Apple run and the E2B suites have ended
+Description=Refresh the SocialHub daily report from Tier 2
 Wants=network-online.target
 After=network-online.target
 

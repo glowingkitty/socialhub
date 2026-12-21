@@ -13,18 +13,20 @@ install -D -m 755 "$here/nightly-tests-start.sh" "$HOME/.local/libexec/socialhub
 install -D -m 644 "$here/systemd/socialhub-nightly-tests.service" "$units/socialhub-nightly-tests.service"
 install -D -m 644 "$here/systemd/socialhub-nightly-tests.timer" "$units/socialhub-nightly-tests.timer"
 install -D -m 755 "$here/daily-run.sh" "$HOME/.local/libexec/socialhub-daily-run.sh"
-for unit in socialhub-daily-tests socialhub-daily-collect; do
+install -D -m 755 "$here/ci-full-run.sh" "$HOME/.local/libexec/socialhub-ci-full-run.sh"
+for unit in socialhub-daily-tests socialhub-daily-collect socialhub-ci-full; do
   install -D -m 644 "$here/systemd/$unit.service" "$units/$unit.service"
   install -D -m 644 "$here/systemd/$unit.timer" "$units/$unit.timer"
 done
+install -D -m 644 "$here/systemd/socialhub-ci-full.path" "$units/socialhub-ci-full.path"
 install -D -m 755 "$here/testflight-batch-start.sh" "$HOME/.local/libexec/socialhub-testflight-batch-start.sh"
 install -D -m 644 "$here/systemd/socialhub-testflight-batch.service" "$units/socialhub-testflight-batch.service"
 install -D -m 644 "$here/systemd/socialhub-testflight-batch.timer" "$units/socialhub-testflight-batch.timer"
 install -D -m 644 "$here/systemd/10-oom-continue.conf" "$units/scope.d/10-oom-continue.conf"
 systemctl --user daemon-reload
-# The daily run (scripts/daily/daily.mjs) replaces the old 03:00 nightly timer; it calls the same E2B runner.
+# Tier 2 supplies the nightly report and runs the Linux suites; retire the duplicate suite timer.
 systemctl --user disable --now socialhub-nightly-tests.timer 2>/dev/null || true
-systemctl --user enable --now socialhub-oom-prefer.timer socialhub-daily-tests.timer socialhub-daily-collect.timer socialhub-testflight-batch.timer
+systemctl --user enable --now socialhub-oom-prefer.timer socialhub-daily-tests.timer socialhub-daily-collect.timer socialhub-ci-full.timer socialhub-ci-full.path socialhub-testflight-batch.timer
 # The nightly run includes the former daily onboarding check (web-core onboarding-daily.spec.ts).
 if systemctl --user list-unit-files socialhub-onboarding-daily.timer --no-legend | grep -q .; then
   systemctl --user disable --now socialhub-onboarding-daily.timer

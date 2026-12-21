@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily SocialHub tests: dispatch the sharded Apple run on GitHub, run the E2B suites, collect
+Description=Snapshot the latest SocialHub Tier 2 result
 Wants=network-online.target
 After=network-online.target
 

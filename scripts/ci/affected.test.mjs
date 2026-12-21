@@ -1,0 +1,55 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('./affected.mjs', import.meta.url));
+
+test('Tier 1 selects changed tests, related tests and a smoke case for unmatched changes', (t) => {
+  const checkout = mkdtempSync(join(tmpdir(), 'socialhub-ci-test-'));
+  t.after(() => rmSync(checkout, { recursive: true, force: true }));
+  const run = (cmd, ...args) => execFileSync(cmd, args, { cwd: checkout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (...args) => run('git', ...args);
+  const write = (path, text) => {
+    const file = join(checkout, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  const commit = () => {
+    git('add', '.');
+    git('commit', '-qm', 'Fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  git('config', 'user.email', 'fixture@example.com');
+  git('config', 'user.name', 'Fixture');
+  write('frontend/tests/flows/hash-navigation.spec.ts', '// smoke');
+  write('frontend/tests/flows/profile-images.spec.ts', '// related');
+  write('frontend/tests/flows/direct-edit.spec.ts', '// directly edited');
+  write('frontend/tests/flows/unrelated.spec.ts', '// unrelated');
+  const tests = 'final class ProfileImagesUITests: XCTestCase {\n    func testExisting() {}\n}\n';
+  write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests);
+  write('apple/SocialHubWatchUITests/WatchNavigationTests.swift', 'final class WatchNavigationTests: XCTestCase {}');
+  write('apple/SocialHubKit/Tests/SocialHubKitTests/ProfileImagesTests.swift', 'struct ProfileImagesTests {}');
+  const base = commit();
+  write('frontend/src/lib/profile-images.ts', '// source edit');
+  write('frontend/tests/flows/direct-edit.spec.ts', '// edited');
+  write('apple/SocialHub/Sources/Profile/ProfileImages.swift', '// source edit');
+  let head = commit();
+  assert.equal(run('node', cli, base, head, 'web'), 'tests/flows/direct-edit.spec.ts\ntests/flows/profile-images.spec.ts');
+  assert.equal(run('node', cli, base, head, 'kit'), 'ProfileImagesTests');
+  assert.equal(run('node', cli, base, head, 'ios'), 'ProfileImagesUITests');
+  assert.equal(run('node', cli, base, head, 'watch'), '');
+  assert.throws(() => run('node', cli, base, base, 'web'), /Checkout differs from candidate/);
+  const before = head;
+  write('frontend/src/lib/other-feature.ts', '// unmatched source edit');
+  head = commit();
+  assert.equal(run('node', cli, before, head, 'web'), 'tests/flows/hash-navigation.spec.ts');
+  const beforeTest = head;
+  write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests.replace('\n}', '\n\n    /// Tests the new behavior.\n    func testAdded() {}\n}'));
+  head = commit();
+  assert.equal(run('node', cli, beforeTest, head, 'ios'), 'ProfileImagesUITests/testAdded');
+});

@@ -1,0 +1,172 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID, createHash } from 'node:crypto';
+import { mkdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
+  state, status, tier1, waiter, watch,
+} from './github.mjs';
+
+const args = process.argv.slice(2);
+const checkOnly = args.includes('--check-only');
+const bootstrap = args.includes('--bootstrap');
+const testflightFlag = args.includes('--testflight');
+const nativeRun = args.find((arg) => arg.startsWith('--native-run='))?.split('=')[1];
+const workflowTagOption = /^--workflow-tag=(ci-candidate\/[0-9a-f]{40}-[a-z0-9-]+)$/;
+const workflowTag = args.map((arg) => arg.match(workflowTagOption)).find(Boolean)?.[1];
+if (workflowTag && !bootstrap) throw new Error('A retained workflow tag is only used during cutover');
+if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !workflowTagOption.test(arg))) {
+  throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
+}
+const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
+const chat = process.env.OPENMATES_CHAT_ID || process.env.CLAUDE_CODE_SESSION_ID;
+const slot = chat || createHash('sha256').update(process.cwd()).digest('hex').slice(0, 20);
+const token = `tier1-${slot}-${randomUUID()}`;
+const tag = `ci-candidate/${revision}`;
+const started = Date.now();
+mkdirSync(join(state, 'candidates'), { recursive: true, mode: 0o700 });
+const recordPath = join(state, 'candidates', `${revision}.json`);
+const current = join(state, 'candidates', `slot-${slot}`);
+
+const remoteDev = () => git('ls-remote', '--heads', 'origin', 'refs/heads/dev').split('\t')[0];
+const devAtStart = remoteDev();
+if (bootstrap && !devAtStart) git('fetch', '--quiet', 'origin', 'main');
+else fetchBranches();
+const main = sha('origin/main');
+const dev = devAtStart ? sha('origin/dev') : null;
+const base = dev ?? (bootstrap ? main : null);
+if (!base || (dev && !ancestor(main, dev))) {
+  throw new Error('Dev is missing or still a divergent scratch branch; wait for its coordinated cutover');
+}
+if (revision !== sha('HEAD')) throw new Error('Check out the exact candidate in its own worktree');
+if (!ancestor(base, revision) || (dev && !ancestor(dev, revision))) {
+  throw new Error('Rebase onto origin/dev before submitting');
+}
+if (revision === (dev ?? base)) throw new Error('The candidate is already at its integration base');
+
+writeFileSync(current, token, { mode: 0o600 });
+const changes = git('diff', '--name-only', base, revision).split('\n');
+const testflight = testflightFlag || changes.some((file) => /^apple\//.test(file)
+  && !/Tests?\/|\.md$|^apple\/scripts\//.test(file));
+const record = { revision, base, chat, token, started, testflight, state: 'pending' };
+const completion = join(home, 'projects/openmates-dev-mcp/chat_completion.py');
+const waitKey = chat ? `socialhub-release-${chat}-tier-1-${revision}` : null;
+const lifecycle = (...arguments_) => execFileSync('python3', [completion, ...arguments_], { stdio: 'inherit' });
+if (chat && !checkOnly) lifecycle('wait-release', 'socialhub', revision, 'tier-1');
+function save() {
+  const temp = `${recordPath}.${token}.tmp`;
+  writeFileSync(temp, JSON.stringify(record), { mode: 0o600 });
+  renameSync(temp, recordPath);
+}
+function selected(platform) {
+  return execFileSync('node', ['scripts/ci/affected.mjs', base, revision, platform], { encoding: 'utf8' }).split('\n').filter(Boolean);
+}
+save();
+const title = `Apple CI tier1 ${token}`;
+const temporaryTag = `${tag}-${token.slice(-12)}`;
+try {
+  git('push', '--quiet', 'origin', `${revision}:refs/tags/${temporaryTag}`);
+  if (!checkOnly) status(revision, tier1, 'pending', 'Apple and E2B checks in progress');
+  // During cutover apple.yml already exists on main, but its Tier 1 job lives on the candidate.
+  const ref = workflowTag ?? ((bootstrap || changes.includes('.github/workflows/apple.yml')) ? temporaryTag : 'dev');
+  const workflowRevision = workflowTag
+    ? git('ls-remote', '--tags', 'origin', `refs/tags/${workflowTag}`).split('\t')[0] : null;
+  if (workflowTag && (!/^[0-9a-f]{40}$/.test(workflowRevision)
+    || git('rev-parse', `${workflowRevision}:.github/workflows/apple.yml`)
+      !== git('rev-parse', `${revision}:.github/workflows/apple.yml`))) {
+    throw new Error('The retained workflow tag must point to the exact same Apple workflow definition');
+  }
+  const nativeInputs = {};
+  if (nativeRun) {
+    const previous = gh(`actions/runs/${nativeRun}`);
+    const jobs = gh(`actions/runs/${nativeRun}/jobs?per_page=100`).jobs;
+    if (previous.path !== '.github/workflows/apple.yml' || !/^ci-candidate\//.test(previous.head_branch)
+      || !/^Apple CI tier1 /.test(previous.display_title)
+      || !jobs.some((job) => job.name === 'tier1-prepare' && job.conclusion === 'success')) {
+      throw new Error('The previous workflow did not prepare native dependencies for its exact candidate');
+    }
+    const receipt = JSON.parse(readFileSync(join(state, 'candidates', `${previous.head_sha}.json`), 'utf8'));
+    if (receipt.revision !== previous.head_sha || receipt.apple !== previous.html_url) {
+      throw new Error('The previous workflow lacks an exact-candidate submission receipt');
+    }
+    const original = execFileSync('git', ['show', `${previous.head_sha}:.github/workflows/apple.yml`], { encoding: 'utf8' });
+    const checkedOut = execFileSync('git', ['show', `${revision}:.github/workflows/apple.yml`], { encoding: 'utf8' });
+    const xcode = /DEVELOPER_DIR: (.+)/;
+    if (original.match(xcode)?.[1] !== checkedOut.match(xcode)?.[1]) throw new Error('The native artifact uses a different Xcode');
+    Object.assign(nativeInputs, { native_run: nativeRun, native_commit: previous.head_sha });
+  }
+  const id = await dispatch('apple.yml', ref, {
+    mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: token, candidate_slot: slot, ...nativeInputs,
+  }, title);
+  log(`Tier 1 Apple run ${id} for ${revision}`);
+  const apple = (async () => {
+    const run = await watch(id, title, 90);
+    if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
+    if (run.conclusion !== 'success') return run;
+    const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
+    if (!['ios', 'mac', 'watch', 'kit'].every((platform) => jobs.some((job) =>
+      job.name === `tier1 (${platform})` && job.conclusion === 'success'))) {
+      throw new Error('The run did not pass all four Tier 1 Apple jobs');
+    }
+    return run;
+  })();
+  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...selected('web')]);
+  const real = selected('real');
+  const backend = real.length
+    ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0'])
+    : Promise.resolve(0);
+  const results = await Promise.allSettled([apple, web, backend]);
+  if (readFileSync(current, 'utf8') !== token) throw new Error('A newer candidate superseded this submission');
+  for (const result of results) if (result.status === 'rejected') log(result.reason.message);
+  const [appleResult, webResult, backendResult] = results.map((r) => r.status === 'fulfilled' ? r.value : null);
+  const green = appleResult?.conclusion === 'success' && webResult === 0 && backendResult === 0;
+  Object.assign(record, {
+    state: green ? 'success' : 'failure', apple: appleResult?.html_url, web: webResult, backend: backendResult,
+    seconds: Math.round((Date.now() - started) / 1000),
+  });
+  if (!checkOnly) status(revision, tier1, record.state, `Apple ${appleResult?.conclusion ?? 'error'}, web ${webResult}, real ${backendResult}; ${record.seconds}s`, record.apple);
+  save();
+  log(`Tier 1 ${record.state} ${revision} ${record.seconds}s (Apple ${record.apple ?? id})`);
+  if (!green) process.exitCode = 1;
+  else if (!checkOnly) {
+    // The branch rules apply the same status on GitHub. The update can only fast-forward;
+    // a candidate based on an older dev receives a rejection and must be retested after rebasing.
+    if (bootstrap) {
+      git('fetch', '--quiet', 'origin', 'main');
+      if (remoteDev() !== devAtStart || sha('origin/main') !== main) throw new Error('Release branches changed during bootstrap');
+      execFileSync('node', ['scripts/ci/rules.mjs', '--apply'], { stdio: 'inherit' });
+    } else {
+      fetchBranches();
+      if (sha('origin/dev') !== base) throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
+    }
+    lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/dev`);
+    record.integrated = true;
+    save();
+    if (chat) {
+      lifecycle('register-candidate', 'socialhub', revision, ...(testflight ? ['--testflight'] : []));
+      lifecycle('wait-release', 'socialhub', revision, 'promotion');
+    }
+  }
+} catch (error) {
+  log(error.message);
+  if (record.state === 'pending') {
+    record.state = readFileSync(current, 'utf8') === token ? 'error' : 'superseded';
+    save();
+    if (!checkOnly && record.state === 'error') status(revision, tier1, 'error', 'Tier 1 did not complete');
+  }
+  process.exitCode = 1;
+} finally {
+  if (waitKey && !checkOnly && record.state !== 'superseded') {
+    try {
+      waiter('fire', chat, waitKey, ['--message', `SocialHub Tier 1 ${record.state} for ${revision}. ${record.integrated ? 'Integrated on dev and waiting for promotion.' : 'The candidate needs attention before integration.'} ${record.apple ?? ''}`]);
+    } catch (error) {
+      log(`Could not deliver Tier 1 result for ${revision}: ${error.message}`);
+    }
+  }
+  try {
+    if (waitKey && !checkOnly && record.state === 'superseded') waiter('clear', chat, waitKey, []);
+    git('push', '--quiet', 'origin', `:refs/tags/${temporaryTag}`);
+  } catch {
+    log(`Could not remove temporary tag ${temporaryTag}`);
+  }
+}

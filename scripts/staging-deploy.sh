@@ -61,7 +61,7 @@ sha="$(git -C "$root" rev-parse --verify "$revision^{commit}")"
 short="${sha:0:12}"
 echo "staging-deploy: $parts at $short ($(git -C "$root" log -1 --format=%s "$sha" | cut -c1-80))"
 git -C "$root" merge-base --is-ancestor "$sha" origin/main \
-  || echo "staging-deploy: note: $short is not on origin/main" >&2
+  || { echo "staging-deploy: $short must be promoted to origin/main first" >&2; exit 1; }
 
 # Build arguments (public values; the team id is not printed).
 envval() { sed -n "s/^$1=//p" "$env_file" | tail -1 | sed "s/^['\"]//; s/['\"]$//"; }

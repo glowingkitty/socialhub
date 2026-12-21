@@ -1,18 +1,31 @@
+#!/usr/bin/env bash
 set -euo pipefail
-# Runs scripts/daily/daily.mjs (start | collect | status) from a clean checkout of origin/main.
-# `start` first moves the checkout to the newest main (the nightly start script shares it and its
-# lock); the other commands use whatever is there so a running day is never disturbed.
 main="${SOCIALHUB_MAIN_CHECKOUT:-$HOME/projects/socialhub}"
-src="$main/.local/nightly/src"
-mkdir -p "$main/.local/nightly"
-if [[ "${1:-}" == start || ! -f "$src/scripts/daily/daily.mjs" ]]; then
-  git -C "$main" fetch --quiet origin main
-  if [[ ! -e "$src/.git" ]]; then
-    git -C "$main" worktree prune
-    git -C "$main" worktree add --quiet --detach "$src" origin/main
-  fi
-  git -C "$src" checkout --quiet --force --detach origin/main
-  git -C "$src" clean -fdq
+state="${SOCIALHUB_CI_STATE:-$main/.local/ci}"
+reports="${SOCIALHUB_DAILY_DIR:-$HOME/.local/state/socialhub-daily}/results"
+date="$(TZ=Europe/Berlin date +%F)"
+if (( $(TZ=Europe/Berlin date +%H | sed 's/^0*//;s/^$/0/') >= 12 )); then
+  date="$(TZ=Europe/Berlin date -d tomorrow +%F)"
 fi
-export SOCIALHUB_MAIN_CHECKOUT="$main"
-exec node "$src/scripts/daily/daily.mjs" "$@"
+mkdir -p -m 700 "$reports"
+case "${1:-}" in
+  start|collect)
+    # Publish completed evidence while a newer batch runs. The morning job can
+    # continue using the latest completed batch without treating a running batch as red.
+    latest="$state/latest.json"
+    if [[ ! -s "$latest" ]] || ! jq -e '.finalization == "final"' "$latest" >/dev/null; then
+      latest=""
+      shopt -s nullglob
+      for candidate in "$state"/runs/*/result.json; do
+        if jq -e '.purpose == "batch" and .finalization == "final"' "$candidate" >/dev/null; then
+          latest="$candidate"
+        fi
+      done
+    fi
+    if [[ -n "$latest" ]]; then
+      jq --arg date "$date" '. + {date: $date}' "$latest" > "$reports/$date.tmp.$$"
+      mv "$reports/$date.tmp.$$" "$reports/$date.json"
+    fi ;;
+  status) [[ ! -s "$reports/$date.json" ]] || cat "$reports/$date.json" ;;
+  *) exit 2 ;;
+esac

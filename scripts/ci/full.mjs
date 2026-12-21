@@ -1,0 +1,212 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  ancestor, checkStatus, dispatch, fetchBranches, git, lockedGit, log, mainCheckout, processResult,
+  promotion, repo, sha, state, status, tier1, waiter, watch,
+} from './github.mjs';
+
+const runs = join(state, 'runs');
+const latest = join(state, 'latest.json');
+const request = join(state, 'request');
+mkdirSync(runs, { recursive: true, mode: 0o700 });
+const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const maybeRead = (file) => existsSync(file) ? read(file) : undefined;
+function save(file, value) {
+  const temp = `${file}.tmp`;
+  writeFileSync(temp, JSON.stringify(value, null, 2), { mode: 0o600 });
+  renameSync(temp, file);
+}
+
+const e2bJobs = ['frontend', 'playwright-1', 'playwright-2', 'playwright-3', 'playwright-4', 'motion', 'web-core', 'rust-test', 'rust-lint', 'cli', 'shell-lint'];
+async function full(revision, previous, purpose) {
+  const started = Date.now();
+  const id = `${new Date(started).toISOString().replaceAll(':', '')}-${randomUUID().slice(0, 8)}`;
+  const dir = join(runs, id);
+  const target = join(dir, 'result.json');
+  mkdirSync(dir, { mode: 0o700 });
+  const result = {
+    purpose, branch: 'dev', sha: revision, previous_sha: previous, started: new Date(started).toISOString(),
+    status: 'running', finalization: 'open', areas: {}, failed_tests: [], flaky_tests: [], problems: [],
+    commit_range: `${previous.slice(0, 9)}..${revision.slice(0, 9)}`, apple: {}, e2b: {},
+  };
+  save(target, result);
+  if (purpose === 'batch') save(latest, result);
+
+  const apple = (async () => {
+    const title = `Apple daily ${id} ${revision}`;
+    const runId = await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date: id }, title);
+    result.apple = { run_id: runId, url: `https://github.com/${repo}/actions/runs/${runId}` };
+    save(target, result);
+    const run = await watch(runId, title, 600);
+    result.apple.conclusion = run.conclusion;
+    execFileSync('gh', ['run', 'download', String(runId), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
+    const data = read(join(dir, 'apple-daily-summary.json'));
+    Object.assign(result.areas, data.areas);
+    result.failed_tests.push(...data.failed_tests);
+    result.flaky_tests.push(...data.flaky_tests);
+    result.problems.push(...data.problems);
+    if (run.conclusion !== 'success') result.problems.push(`Apple full suite: ${run.conclusion}`);
+  })();
+  const e2b = (async () => {
+    const file = join(dir, 'e2b.json');
+    const exit = await processResult('scripts/nightly-tests.sh', ['--revision', revision, '--no-notify'], {
+      env: {
+        ...process.env, SOCIALHUB_MAIN_CHECKOUT: mainCheckout, SOCIALHUB_CI_E2B_RESULT: file,
+        ...(purpose !== 'batch' ? { SOCIALHUB_NIGHTLY_STATE: join(dir, 'logs'), SOCIALHUB_TEST_STATUS: join(dir, 'status.md') } : {}),
+      },
+    });
+    const data = maybeRead(file);
+    if (exit || data?.sha !== revision) throw new Error(`E2B did not produce evidence for ${revision} (exit ${exit})`);
+    result.e2b = { logs: data.logs };
+    const failedJobs = [];
+    for (const job of e2bJobs) {
+      const jobFile = join(data.logs, `${job}.rc`);
+      if (!existsSync(jobFile) || readFileSync(jobFile, 'utf8').trim() !== '0') failedJobs.push(job);
+    }
+    for (const [suite, counts] of Object.entries(data.suites)) {
+      result.areas[`e2b-${suite}`] = { ...counts, collected: counts.passed + counts.failed + counts.flaky + counts.skipped };
+      if (counts.failed || counts.flaky || counts.result !== 'passed') failedJobs.push(suite);
+    }
+    const report = read(join(purpose === 'batch' ? mainCheckout : dir, purpose === 'batch' ? '.local/nightly/state.json' : 'logs/state.json'));
+    if (report.history?.at(-1)?.sha === revision) {
+      for (const failure of Object.values(report.failing ?? {}).filter((entry) => !entry.unknownTonight)) {
+        result.failed_tests.push({ area: `e2b-${failure.suite}`, id: failure.id, message: failure.error, since_sha: failure.sinceSha });
+      }
+    }
+    for (const job of new Set(failedJobs)) result.problems.push(`E2B ${job} did not pass`);
+    for (const problem of data.infra ?? []) result.problems.push(`E2B infrastructure: ${problem}`);
+  })();
+
+  const settled = await Promise.allSettled([apple, e2b]);
+  for (const [index, outcome] of settled.entries()) {
+    if (outcome.status === 'rejected') result.problems.push(`${index === 0 ? 'Apple' : 'E2B'} evidence unavailable: ${outcome.reason.message.split('\n')[0]}`);
+  }
+  result.known_failed_tests = result.failed_tests.length;
+  result.known_total_tests = Object.values(result.areas).reduce((sum, area) => sum + area.collected, 0);
+  result.status = result.problems.length || result.failed_tests.length || result.flaky_tests.length ? 'failed' : 'passed';
+  result.finalization = 'final';
+  result.seconds = Math.round((Date.now() - started) / 1000);
+  save(target, result);
+  if (purpose === 'batch') save(latest, result);
+  log(`Tier 2 ${result.status} ${revision} ${result.seconds}s (${result.apple.url ?? 'Apple run unavailable'})`);
+  return result;
+}
+
+const fingerprints = (result) => new Set([...result.failed_tests, ...result.flaky_tests].map(({ area, id }) => `${area}: ${id}`));
+function candidates() {
+  const candidates = join(state, 'candidates');
+  if (!existsSync(candidates)) return [];
+  return readdirSync(candidates).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
+    .map((file) => read(join(candidates, file))).filter((record) => record.integrated && record.chat);
+}
+function ownerOf(commit) {
+  return candidates().find((record) => ancestor(commit, record.revision) && !ancestor(commit, record.base))?.chat;
+}
+function releaseChats(from, tip, appleUrl) {
+  for (const candidate of candidates()) {
+    const { chat, revision, testflight } = candidate;
+    if (candidate.released || !ancestor(revision, tip) || ancestor(revision, from)) continue;
+    if (testflight) {
+      execFileSync('scripts/testflight-batch.sh', ['request', '--chat', chat, '--commit', revision], { stdio: 'inherit' });
+    }
+    const key = `socialhub-release-${chat}-promotion-${revision}`;
+    waiter('add', chat, key, ['--kind', 'background', '--on', 'SocialHub promotion']);
+    waiter('fire', chat, key, ['--message', `SocialHub candidate ${revision} is included in promoted main ${tip}. ${testflight ? 'TestFlight is queued from main.' : 'No TestFlight build was requested.'} ${appleUrl ?? ''}`]);
+    save(join(state, 'candidates', `${revision}.json`), { ...candidate, released: new Date().toISOString() });
+  }
+}
+async function diagnose(previous, result) {
+  const commits = git('rev-list', '--first-parent', '--reverse', `${previous}..${result.sha}`).split('\n').filter(Boolean);
+  if (!commits.length) return;
+  const targets = fingerprints(result);
+  if (!targets.size) {
+    log('No individual failing test was reported; inspect the Apple and E2B job results before attributing the batch');
+    return;
+  }
+
+  const probes = new Map([[result.sha, result]]);
+  const probe = async (revision) => {
+    if (!probes.has(revision)) probes.set(revision, await full(revision, previous, 'bisect'));
+    return probes.get(revision);
+  };
+  const lastGreen = checkStatus(previous, promotion) === 'success';
+  const baselineResult = lastGreen ? null : await probe(previous);
+  if (baselineResult?.problems.some((problem) => /evidence unavailable|infrastructure|Missing Apple result/.test(problem))) {
+    log('No reliable full-suite baseline; promotion remains blocked');
+    return;
+  }
+  const baseline = baselineResult ? fingerprints(baselineResult) : new Set();
+  const culprits = new Map();
+  for (const fingerprint of targets) {
+    if (baseline.has(fingerprint)) continue;
+    let low = -1;
+    let high = commits.length - 1;
+    let attributable = true;
+    while (high - low > 1) {
+      const mid = Math.floor((high + low) / 2);
+      const candidate = await probe(commits[mid]);
+      if (fingerprints(candidate).has(fingerprint)) high = mid;
+      else if (!candidate.problems.some((problem) => /evidence unavailable|infrastructure|Missing Apple result/.test(problem))
+        && candidate.areas[fingerprint.split(': ')[0]]?.collected > 0) low = mid;
+      else { attributable = false; break; }
+    }
+    if (!attributable) continue;
+    const commit = commits[high];
+    if (!culprits.has(commit)) culprits.set(commit, []);
+    culprits.get(commit).push(fingerprint);
+  }
+  for (const [commit, failures] of culprits) {
+    const chat = ownerOf(commit);
+    log(`First failing revision ${commit} for ${failures.length} failure(s)`);
+    if (!chat) continue;
+    const key = `socialhub-ci-failure-${result.sha}-${commit}`;
+    waiter('add', chat, key, ['--kind', 'background', '--on', 'SocialHub Tier 2 failure']);
+    waiter('fire', chat, key, ['--message', `SocialHub Tier 2 blocked promotion at ${result.sha}. First failing commit: ${commit}. ${failures.slice(0, 4).join('; ')}. Apple: ${result.apple.url ?? 'unavailable'}. E2B logs: ${result.e2b.logs ?? 'unavailable'}. Submit a fix through Tier 1 on dev and request a full run.`]);
+  }
+}
+
+async function batch(force) {
+  fetchBranches();
+  const revision = sha('origin/dev');
+  const previous = sha('origin/main');
+  const last = maybeRead(latest);
+  if (last?.status === 'passed' && ancestor(last.sha, previous)) {
+    releaseChats(last.previous_sha, last.sha, last.apple.url);
+  }
+  if (revision === previous && !force) { log('Dev and main match'); return; }
+  if (!force && last?.sha === revision && (last.status === 'failed' || last.promoted)) return;
+  if (!ancestor(previous, revision)) throw new Error('Main is not an ancestor of dev');
+  if (checkStatus(revision, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${revision}`);
+  status(revision, promotion, 'pending', 'Full dev batch running');
+  const verified = maybeRead(latest);
+  const result = !force && verified?.sha === revision && verified.status === 'passed'
+    ? verified : await full(revision, previous, 'batch');
+  if (result.status !== 'passed') {
+    status(revision, promotion, 'failure', 'Full dev batch failed', result.apple.url);
+    await diagnose(previous, result);
+    return;
+  }
+  fetchBranches();
+  if (!ancestor(revision, sha('origin/dev'))) throw new Error('The tested revision is no longer on dev');
+  if (!ancestor(sha('origin/main'), revision)) throw new Error('Main already passed this batch');
+  status(revision, promotion, 'success', 'Exact dev revision passed full Apple and E2B', result.apple.url);
+  // The host hook and GitHub rules both apply to the fast-forward.
+  lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/main`);
+  fetchBranches();
+  if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');
+  save(latest, { ...result, promoted: new Date().toISOString() });
+  log(`Promoted ${revision} to main`);
+  releaseChats(previous, revision, result.apple.url);
+}
+
+let force = process.argv.includes('--force');
+do {
+  if (existsSync(request)) {
+    renameSync(request, join(state, 'last-request'));
+    force = true;
+  }
+  await batch(force);
+  force = false;
+} while (existsSync(request));
