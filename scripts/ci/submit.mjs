@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
@@ -80,20 +80,22 @@ try {
   if (nativeRun) {
     const previous = gh(`actions/runs/${nativeRun}`);
     const jobs = gh(`actions/runs/${nativeRun}/jobs?per_page=100`).jobs;
-    if (previous.path !== '.github/workflows/apple.yml' || !/^ci-candidate\//.test(previous.head_branch)
-      || !/^Apple CI tier1 /.test(previous.display_title)
+    if (previous.path !== '.github/workflows/apple.yml'
+      || (previous.head_branch !== 'dev' && !/^ci-candidate\//.test(previous.head_branch))
       || !jobs.some((job) => job.name === 'tier1-prepare' && job.conclusion === 'success')) {
       throw new Error('The previous workflow did not prepare native dependencies for its exact candidate');
     }
-    const receipt = JSON.parse(readFileSync(join(state, 'candidates', `${previous.head_sha}.json`), 'utf8'));
-    if (receipt.revision !== previous.head_sha || receipt.apple !== previous.html_url) {
+    const receipt = readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
+      .map((name) => JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')))
+      .find((record) => record.apple === previous.html_url && `Apple CI tier1 ${record.token}` === previous.display_title);
+    if (!receipt || !/^[0-9a-f]{40}$/.test(receipt.revision)) {
       throw new Error('The previous workflow lacks an exact-candidate submission receipt');
     }
     const original = execFileSync('git', ['show', `${previous.head_sha}:.github/workflows/apple.yml`], { encoding: 'utf8' });
     const checkedOut = execFileSync('git', ['show', `${revision}:.github/workflows/apple.yml`], { encoding: 'utf8' });
     const xcode = /DEVELOPER_DIR: (.+)/;
     if (original.match(xcode)?.[1] !== checkedOut.match(xcode)?.[1]) throw new Error('The native artifact uses a different Xcode');
-    Object.assign(nativeInputs, { native_run: nativeRun, native_commit: previous.head_sha });
+    Object.assign(nativeInputs, { native_run: nativeRun, native_commit: receipt.revision });
   }
   const id = await dispatch('apple.yml', ref, {
     mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: token, candidate_slot: slot, ...nativeInputs,
@@ -104,9 +106,9 @@ try {
     if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
     if (run.conclusion !== 'success') return run;
     const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
-    if (!['ios', 'mac', 'watch', 'kit'].every((platform) => jobs.some((job) =>
+    if (!['ios', 'mac', 'watch'].every((platform) => jobs.some((job) =>
       job.name === `tier1 (${platform})` && job.conclusion === 'success'))) {
-      throw new Error('The run did not pass all four Tier 1 Apple jobs');
+      throw new Error('The run did not pass all three Tier 1 Apple platform jobs');
     }
     return run;
   })();

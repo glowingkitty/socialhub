@@ -25,7 +25,7 @@ on:
       tier1_platforms:
         description: Optional matrix override for standalone Apple diagnostics
         type: string
-        default: '["ios","mac","watch","kit"]'
+        default: '["ios","mac","watch"]'
       native_run:
         type: string
         default: ''
@@ -165,11 +165,14 @@ jobs:
           ref: ${{ inputs.source_commit }}
           persist-credentials: false
       - name: Fetch comparison commit
+        id: source
         run: |
           [[ "$BASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags --depth=1 origin "$BASE_COMMIT"
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           xcodebuild -version
+          echo "apple=$(git rev-parse HEAD:apple)" >> "$GITHUB_OUTPUT"
+          echo "crates=$(git rev-parse HEAD:crates)" >> "$GITHUB_OUTPUT"
       - name: Restore SPM and DerivedData
         id: products
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -178,10 +181,10 @@ jobs:
             apple/build/tier1-spm
             apple/build/tier1-${{ matrix.platform }}
             apple/SocialHubKit/.build
-          key: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-${{ inputs.source_commit }}
+          key: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-${{ steps.source.outputs.apple }}-${{ steps.source.outputs.crates }}
           restore-keys: tier1-build-Xcode26.6-${{ runner.arch }}-${{ matrix.platform }}-${{ hashFiles('apple/project.yml', 'apple/**/Package.swift', 'apple/**/Package.resolved') }}-
       - name: Select affected bridge smoke tests
-        if: matrix.platform == 'kit'
+        if: matrix.platform == 'mac' || matrix.platform == 'kit'
         id: core-smoke
         run: |
           if git diff --quiet "$BASE_COMMIT" "$SOURCE_COMMIT" -- apple/CoreSmoke apple/CoreHeaders apple/SocialHubKit/Sources crates/socialhub-apple-core crates/socialhub-client-core; then
@@ -214,10 +217,13 @@ jobs:
           key: ${{ steps.products.outputs.cache-primary-key }}
       - name: Run affected tests
         run: .github/apple-tier1.sh "$PLATFORM" test
+      - name: Run affected Swift kit tests on the Mac lane
+        if: matrix.platform == 'mac'
+        run: .github/apple-tier1.sh kit test
       - name: Run affected Swift bridge smoke tests
         if: steps.core-smoke.outputs.run == 'true'
         run: |
-          tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"
+          if [[ "$PLATFORM" == kit ]]; then tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"; fi
           if ! python3 -I .github/apple-daily.py kit --package CoreSmoke --out "$RUNNER_TEMP/core-smoke"; then
             cat "$RUNNER_TEMP/core-smoke/core-smoke.log"
             exit 1

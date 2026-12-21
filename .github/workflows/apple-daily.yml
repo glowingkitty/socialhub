@@ -169,8 +169,15 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: result-${{ matrix.key }}
-          path: ${{ runner.temp }}/out
+          path: ${{ runner.temp }}/out/result.json
           retention-days: 14
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diagnostics-${{ matrix.key }}
+          path: ${{ runner.temp }}/out/*.xcresult
+          if-no-files-found: ignore
+          retention-days: 1
 
   summary:
     needs: [plan, kit, prepare, core-smoke, ui]

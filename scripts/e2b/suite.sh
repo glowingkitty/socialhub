@@ -100,7 +100,7 @@ run_suite() {
   case "$name" in
     tier1-web)
       if [[ -f scripts/ci/affected.test.mjs ]]; then
-        step "CI test selection"; node --test scripts/ci/affected.test.mjs
+        step "CI test selection and release gate"; node --test scripts/ci/*.test.mjs
       fi
       frontend_deps
       browsers chromium

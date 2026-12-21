@@ -124,8 +124,8 @@ echo "nightly: $summary"
 echo "nightly: status → $status_file"
 if [[ -n "${SOCIALHUB_CI_E2B_RESULT:-}" ]]; then
   # The controller checks every expected job and exact revision before promotion.
-  jq --arg sha "$sha" --arg logs "$run" '
-    .history[-1] | select(.sha == $sha) | . + {logs: $logs}
+  jq --arg sha "$sha" --arg logs "$run" --slurpfile report "$run/report.json" '
+    .history[-1] | select(.sha == $sha) | . + {logs: $logs, checks: $report[0].checks}
   ' "$state/state.json" > "$SOCIALHUB_CI_E2B_RESULT.tmp"
   mv "$SOCIALHUB_CI_E2B_RESULT.tmp" "$SOCIALHUB_CI_E2B_RESULT"
 fi

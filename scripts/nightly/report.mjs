@@ -34,6 +34,7 @@ function parsePlaywright(lines, job) {
   const failing = new Map();
   const flaky = new Map();
   const errors = new Map();
+  let incomplete = 0;
   const entry = (project, rest) => {
     const parts = rest.replace(/\s*─+\s*$/, '').trim().split(' › ');
     const file = parts.shift().replace(/:\d+:\d+$/, '');
@@ -46,6 +47,7 @@ function parsePlaywright(lines, job) {
     const count = line.match(/^\s{2}(\d+) (passed|failed|flaky|skipped|did not run|interrupted)\b/);
     if (count) {
       const kind = count[2] === 'did not run' || count[2] === 'interrupted' ? 'skipped' : count[2];
+      if (kind !== count[2]) incomplete += Number(count[1]);
       counts[kind] += Number(count[1]);
       if (kind === 'failed' || kind === 'flaky') {
         for (let j = i + 1; j < lines.length; j++) {
@@ -71,7 +73,7 @@ function parsePlaywright(lines, job) {
   }
   const tests = [...failing.values()].map((e) => ({ id: e.id, file: e.file, error: errors.get(e.key) ?? '' }));
   const flakies = [...flaky.values()].map((e) => ({ id: e.id, file: e.file, error: errors.get(e.key) ?? '' }));
-  return { counts, tests, flakies, seen: Object.values(counts).some((n) => n > 0) };
+  return { counts, tests, flakies, incomplete, seen: Object.values(counts).some((n) => n > 0) };
 }
 
 const crateDirs = () => {
@@ -153,7 +155,7 @@ function parseJob(name) {
   const parsed = usesCargo ? parseCargo(lines) : parsePlaywright(lines, name);
   const tests = parsed.tests.map((t) => ({ ...t, job: name, suite: job.suite }));
   if (rc !== 0 && tests.length === 0) tests.push({ ...stepFailure(lines, name), job: name, suite: job.suite });
-  return { ...job, counts: parsed.seen ? parsed.counts : null, tests, flakies: parsed.flakies };
+  return { ...job, counts: parsed.seen ? parsed.counts : null, tests, flakies: parsed.flakies, incomplete: parsed.incomplete ?? 0 };
 }
 
 // ---------------------------------------------------------------- history
@@ -307,4 +309,4 @@ if (baseline) {
   }
 }
 const summary = `${short(sha)} · ${total} failing · ${newly.length} new · ${fixed.length} fixed · infra: ${infraJobs.map((j) => j.name).join(', ') || 'none'}`;
-process.stdout.write(`${JSON.stringify({ summary, notify, push: fit(push), baseline, newly: newly.length, fixed: fixed.length, failing: total })}\n`);
+process.stdout.write(`${JSON.stringify({ summary, notify, push: fit(push), baseline, newly: newly.length, fixed: fixed.length, failing: total, checks: jobs })}\n`);

@@ -4,8 +4,8 @@ set -euo pipefail
 platform="$1"
 phase="$2"
 if [[ "$platform" == kit && "$phase" == build ]]; then exit 0; fi
+selected="$(node scripts/ci/affected.mjs "$BASE_COMMIT" "$SOURCE_COMMIT" "$platform")"
 if [[ "$phase" == test ]]; then
-  selected="$(node scripts/ci/affected.mjs "$BASE_COMMIT" "$SOURCE_COMMIT" "$platform")"
   tests=()
   while IFS= read -r class; do
     [[ -z "$class" ]] || tests+=("$class")
@@ -27,7 +27,9 @@ common=(-project apple/SocialHub.xcodeproj -scheme "$scheme" -derivedDataPath "a
   -clonedSourcePackagesDirPath apple/build/tier1-spm CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
 
 if [[ "$phase" == build ]]; then
-  exec xcodebuild "${common[@]}" -destination "generic/platform=$generic" build-for-testing -quiet
+  action=build
+  if [[ -n "$selected" ]]; then action=build-for-testing; fi
+  exec xcodebuild "${common[@]}" -destination "generic/platform=$generic" "$action" -quiet
 fi
 [[ "$phase" == test ]] || exit 2
 destination="$(python3 -I .github/apple-daily.py destination "$device")"

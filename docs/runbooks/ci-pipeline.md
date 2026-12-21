@@ -14,8 +14,9 @@ temporary per-candidate tag so GitHub can fetch the exact SHA without first movi
 GitHub Actions runs on the dev workflow definition. The host supplies the exact source SHA and the
 dev SHA used to select affected tests. The tag is removed when the check ends.
 
-The Apple lane builds each scheme for testing once. Its selected UI cases use those build products
-through `test-without-building`. Changes without selected UI cases incur no simulator test. Cache
+The Apple lane compiles the iOS, macOS and Watch schemes in three jobs. Schemes with selected UI
+cases build for testing once and reuse the products through `test-without-building`. The macOS job
+also runs affected Swift kit and bridge tests. Cache
 keys include the Xcode version and architecture. The core and summary runtime keys cover their inputs.
 SwiftPM and DerivedData restore only within the matching scheme and project/package configuration.
 Candidate runs from the same chat supersede one another on GitHub Actions.
@@ -50,6 +51,12 @@ Each batch stores its GitHub run URL, exact SHA, E2B log directory, timing and r
 commits can land while a batch runs. Only the tested SHA can advance main, even if dev is newer.
 The Swift bridge smoke tests and UI shards share prepared Apple dependencies and produce
 independent results. A smoke-test failure still blocks promotion while the UI shards finish.
+
+During baseline cleanup, `scripts/ci/web-baseline.json` tracks browser failures reproduced on
+the recorded main and dev revisions with identical test IDs and diagnostics. The full suite still
+runs each case and keeps its failure in the report. The temporary Tier 2 allowance expires at
+the timestamp in that file. New or different failures, flakes, incomplete jobs, and all Apple,
+Rust, and CLI failures block promotion. Remove entries as their fixes land. Tier 1 remains strict.
 
 When a batch fails, the controller compares failures with the last green main and bisects the
 dev batch as needed. Each probe checks the same full suite and publishes no promotion status.

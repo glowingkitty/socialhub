@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { evaluateE2B } from './web-gate.mjs';
 import {
   ancestor, checkStatus, dispatch, fetchBranches, git, lockedGit, log, mainCheckout, processResult,
   promotion, repo, sha, state, status, tier1, waiter, watch,
@@ -60,22 +61,16 @@ async function full(revision, previous, purpose) {
     const data = maybeRead(file);
     if (exit || data?.sha !== revision) throw new Error(`E2B did not produce evidence for ${revision} (exit ${exit})`);
     result.e2b = { logs: data.logs, infra: data.infra ?? [] };
-    const failedJobs = [];
-    for (const job of e2bJobs) {
-      const jobFile = join(data.logs, `${job}.rc`);
-      if (!existsSync(jobFile) || readFileSync(jobFile, 'utf8').trim() !== '0') failedJobs.push(job);
-    }
     for (const [suite, counts] of Object.entries(data.suites)) {
       result.areas[`e2b-${suite}`] = { ...counts, collected: counts.passed + counts.failed + counts.flaky + counts.skipped };
-      if (counts.failed || counts.flaky || counts.result !== 'passed') failedJobs.push(suite);
     }
-    const report = read(join(purpose === 'batch' ? mainCheckout : dir, purpose === 'batch' ? '.local/nightly/state.json' : 'logs/state.json'));
-    if (report.history?.at(-1)?.sha === revision) {
-      for (const failure of Object.values(report.failing ?? {}).filter((entry) => !entry.unknownTonight)) {
-        result.failed_tests.push({ area: `e2b-${failure.suite}`, id: failure.id, message: failure.error, since_sha: failure.sinceSha });
-      }
-    }
-    for (const job of new Set(failedJobs)) result.problems.push(`E2B ${job} did not pass`);
+    const policy = purpose === 'batch' ? maybeRead('scripts/ci/web-baseline.json') : undefined;
+    const evidence = evaluateE2B(data.checks ?? [], e2bJobs, policy);
+    result.failed_tests.push(...evidence.failures);
+    result.flaky_tests.push(...evidence.flaky);
+    result.problems.push(...evidence.problems);
+    result.e2b.baseline_failures = evidence.accepted;
+    result.e2b.blocking_failures = evidence.blocked;
     for (const problem of data.infra ?? []) result.problems.push(`E2B infrastructure: ${problem}`);
   })();
 
@@ -85,7 +80,9 @@ async function full(revision, previous, purpose) {
   }
   result.known_failed_tests = result.failed_tests.length;
   result.known_total_tests = Object.values(result.areas).reduce((sum, area) => sum + area.collected, 0);
-  result.status = result.problems.length || result.failed_tests.length || result.flaky_tests.length ? 'failed' : 'passed';
+  const blockingFailures = result.failed_tests.filter(({ area }) => !area.startsWith('e2b-'))
+    .concat(result.e2b.blocking_failures ?? []);
+  result.status = result.problems.length || blockingFailures.length || result.flaky_tests.length ? 'failed' : 'passed';
   result.finalization = 'final';
   result.seconds = Math.round((Date.now() - started) / 1000);
   save(target, result);
@@ -206,7 +203,11 @@ async function batch(force) {
   fetchBranches();
   if (!ancestor(revision, sha('origin/dev'))) throw new Error('The tested revision is no longer on dev');
   if (!ancestor(sha('origin/main'), revision)) throw new Error('Main already passed this batch');
-  status(revision, promotion, 'success', 'Exact dev revision passed full Apple and E2B', result.apple.url);
+  const baselineCount = result.e2b.baseline_failures?.length ?? 0;
+  const description = baselineCount
+    ? `Full checks complete; ${baselineCount} tracked browser baseline failures`
+    : 'Exact dev revision passed full Apple and E2B';
+  status(revision, promotion, 'success', description, result.apple.url);
   // The host hook and GitHub rules both apply to the fast-forward.
   lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/main`);
   fetchBranches();
