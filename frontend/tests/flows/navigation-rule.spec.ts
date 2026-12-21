@@ -9,10 +9,11 @@ const topBar = (page: Page) => page.locator('header.app-header');
 
 /** The top bar's controls are shown and tappable. Phone detail screens have no ••• menu: only the
  *  back button sits top left (owner request, 29 Nov 2026). */
-async function topBarUsable(page: Page) {
+async function topBarUsable(page: Page, gathering: boolean) {
   const detail = phone(page) && (await page.locator('.context-pane').count()) > 0;
   if (detail) await expect(topBar(page).getByRole('button', { name: 'Open menu', exact: true })).toBeHidden();
-  for (const name of [...(detail ? [] : ['Open menu']), 'Share your profile', 'Your profile']) {
+  if (gathering) await expect(topBar(page).getByRole('button', { name: 'Share your profile', exact: true })).toHaveCount(0);
+  for (const name of [...(detail ? [] : ['Open menu']), ...(gathering ? [] : ['Share your profile']), 'Your profile']) {
     const button = topBar(page).getByRole('button', { name, exact: true });
     await expect(button).toBeInViewport({ ratio: 1 });
     // Nothing covers it: the button itself receives a tap at its centre.
@@ -33,17 +34,21 @@ for (const [name, url, crumbName] of [
     await page.goto(url);
     const pane = page.locator('.context-pane');
     await expect(pane).toBeVisible();
-    await topBarUsable(page);
+    const gathering = name !== 'profile';
+    await topBarUsable(page, gathering);
+    if (gathering) {
+      const share = pane.getByRole('button', { name: 'Share', exact: true });
+      await expect(share).toHaveCount(1);
+      await expect(share).toBeVisible();
+    }
     const crumb = pane.getByRole('button', { name: crumbName }).first();
     await expect(crumb).toBeInViewport({ ratio: 1 });
-    const barBottom = (await topBar(page).boundingBox())!;
     if (phone(page)) {
-      // In the ••• menu's place: top left, level with the share button on the right.
-      const share = (await topBar(page).getByRole('button', { name: 'Share your profile' }).boundingBox())!;
+      // The breadcrumb takes the menu's place, level with the profile button.
+      const profile = (await topBar(page).getByRole('button', { name: 'Your profile', exact: true }).boundingBox())!;
       const box = (await crumb.boundingBox())!;
       expect(box.x, 'top left').toBeLessThan(40);
-      expect(Math.abs(box.y + box.height / 2 - (share.y + share.height / 2)), 'level with Share').toBeLessThanOrEqual(14);
-      void barBottom;
+      expect(Math.abs(box.y + box.height / 2 - (profile.y + profile.height / 2)), 'level with profile').toBeLessThanOrEqual(14);
     }
     await pane.evaluate((element) => element.scrollTo(0, 600));
     await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
@@ -53,7 +58,7 @@ for (const [name, url, crumbName] of [
       const box = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     }), 'breadcrumb still tappable after scrolling').toBe(true);
-    await topBarUsable(page);
+    await topBarUsable(page, gathering);
     await crumb.click();
     await expect(pane).toHaveCount(0);
   });

@@ -76,8 +76,8 @@ test('posts use the ordinary page width and the floating control collapses while
   await expect(options).toBeVisible();
   await addButton.click();
   await endScrollGesture(page);
-  const composer = page.getByRole('form', { name: 'Create a post' });
-  await expect(composer.getByRole('textbox', { name: 'Your post' })).toBeFocused();
+  const composer = page.getByRole('dialog', { name: 'Create post', exact: true });
+  await expect(composer).toBeVisible();
   await expect(shell).not.toHaveAttribute('data-chrome-hidden');
   await composer.getByRole('textbox', { name: 'Your post' }).fill('A new post');
   await expect(shell).not.toHaveAttribute('data-chrome-hidden');
@@ -89,9 +89,7 @@ test('profile controls track only the profile scroller and respect the Posts rea
   const pane = page.getByRole('region', { name: 'Profile details' });
   const postControls = pane.getByRole('group', { name: 'Profile post views' });
   const grid = pane.locator('.post-grid');
-  // The tab body (the page-content that holds the tab bar); the Block · Report row above it is a
-  // sibling page-content since b47fa766.
-  const tabBody = pane.locator('.page-content').filter({ has: page.getByRole('tablist', { name: 'Profile sections' }) });
+  const tabBody = pane.locator('.profile-section-pane:not([inert]) > .page-content');
   await widthMatches(grid, tabBody);
   await postControls.getByRole('button', { name: 'Show list' }).click();
   const feed = pane.getByRole('region', { name: 'Profile posts' });
@@ -107,11 +105,8 @@ test('profile controls track only the profile scroller and respect the Posts rea
   if (page.viewportSize()!.width >= 900) {
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
     await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden');
-    await expect(page.locator('.app-shell > .options-fab')).toHaveAttribute('inert', '');
-    const mainMap = await page.locator('.app-shell > .map-fab').boundingBox();
-    const paneBox = await pane.boundingBox();
-    expect(mainMap!.x + mainMap!.width).toBeLessThan(paneBox!.x);
   }
+  await expect(page.locator('.app-shell > :is(.options-fab, .map-fab, .filter-fab)')).toHaveCount(0);
   await options.click();
   await endScrollGesture(page);
   await expect(postControls.getByRole('button', { name: 'Show map' })).toBeVisible();
