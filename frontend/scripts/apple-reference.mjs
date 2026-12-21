@@ -58,8 +58,6 @@ const lena = 'button[aria-label="View Lena\'s profile"]';
 // Jonas (spokeandsteel.cc): followed, never met, no mutual connections.
 const jonas = 'button[aria-label="View spokeandsteel.cc\'s profile"]';
 const profileTab = (name) => `.profile-page [role="tab"][data-tab="${name}"]`;
-const profileMap = ".profile-view-controls .map-fab";
-const profileGrid = ".profile-view-controls .grid-fab";
 const profileEvents = '.profile-page [role="tab"][data-tab="Events"]';
 const emptyProfileSteps = [
   { fill: 'role=textbox[name="Search people"]', value: 'Ada' },
@@ -912,13 +910,17 @@ export const STATES = [
     steps: [{ scroll: ".story-form" }], measure: [".story-form", ".story-prompts", ".story-choice", ".story-form-row"] },
   { id: "people-bars-idle-restored", hash: "people", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" },
     wait: 3200, measure: [...shell] },
-  { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: [".profile-view-controls", ...gridMeasure] },
-  { id: "person-posts-list", hash: "people", fresh: true, click: [lena, profileGrid], measure: [".profile-view-controls", ".profile-posts-content", ".profile-posts-content .post-card"] },
-  { id: "person-posts-controls-collapsed", hash: "people", fresh: true, click: [lena, profileGrid], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".profile-posts-content"] },
-  { id: "person-posts-map", hash: "people", fresh: true, click: [lena, profileGrid, profileMap], measure: [".profile-view-controls", ".people-map", ".people-map-pin", ".people-map-cluster"] },
-  { id: "person-events", hash: "people", fresh: true, click: [lena, profileEvents], measure: [".profile-view-controls", ".context-pane .map-wrap", ".context-pane .gathering"] },
-  { id: "person-events-controls-collapsed", hash: "people", fresh: true, click: [lena, profileEvents], wheel: { owner: "#context-pane", button: ".profile-view-controls .options-fab" }, measure: [...controlMeasure, ".context-pane .map-wrap"] },
-  { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
+  { id: "profile-carousel-posts", hash: "people", query: { panel: "profile:marco" }, fresh: true,
+    devices: ["iphone", "ipad", "mac"], measure: [".profile-sections-bar", '[role="tab"][aria-selected="true"]', ...gridMeasure] },
+  { id: "profile-carousel-middle", hash: "people", query: { panel: "profile:marco" }, fresh: true,
+    devices: ["iphone", "ipad", "mac"],
+    click: [".profile-sections-track button >> nth=1", ".profile-sections-track button >> nth=2"],
+    measure: [".profile-sections-bar", '[role="tab"][aria-selected="true"]'] },
+  { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: gridMeasure },
+  { id: "person-events", hash: "people", fresh: true, click: [lena, profileEvents], measure: [".context-pane .map-wrap", ".context-pane .gathering"] },
+  { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents],
+    steps: [{ click: '.context-pane [data-component="CommunityMap"]', fraction: 0.12 }],
+    measure: [".profile-map-close", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
   { id: "people-add-contact-sheet", hash: "people", fresh: true, devices: ["iphone", "ipad", "mac"],
     click: ".add-fab", measure: ["dialog.add-contact-sheet", ".camera-area", ".scan-import-link", ".task-back"] },

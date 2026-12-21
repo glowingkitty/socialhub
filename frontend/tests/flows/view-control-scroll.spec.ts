@@ -83,42 +83,22 @@ test('posts use the ordinary page width and the floating control collapses while
   await expect(shell).not.toHaveAttribute('data-chrome-hidden');
 });
 
-test('profile controls track only the profile scroller and respect the Posts reading width', async ({ page }) => {
+test('profile scroll keeps floating list controls off the profile', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/?panel=profile:lena#people');
   const pane = page.getByRole('region', { name: 'Profile details' });
-  const postControls = pane.getByRole('group', { name: 'Profile post views' });
-  const grid = pane.locator('.post-grid');
+  const floating = pane.locator('.grid-fab, .map-fab, .filter-fab');
   const tabBody = pane.locator('.profile-section-pane:not([inert]) > .page-content');
-  await widthMatches(grid, tabBody);
-  await postControls.getByRole('button', { name: 'Show list' }).click();
-  const feed = pane.getByRole('region', { name: 'Profile posts' });
-  const tabBox = (await tabBody.boundingBox())!;
-  const feedBox = (await feed.boundingBox())!;
-  expect(feedBox.width).toBeCloseTo(Math.min(tabBox.width, 720), 0);
-  expect(feedBox.x + feedBox.width / 2).toBeCloseTo(tabBox.x + tabBox.width / 2, 0);
-  await widthMatches(pane.locator('.post-card').first(), feed);
+  await widthMatches(pane.locator('.post-grid'), tabBody);
   const scroller = page.locator('#context-pane');
   await beginScrollGesture(page, 380, scroller);
-  const options = postControls.getByRole('button', { name: 'Show controls' });
-  await expect(options).toBeVisible();
-  if (page.viewportSize()!.width >= 900) {
-    await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
-    await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden');
-  }
-  await expect(page.locator('.app-shell > :is(.options-fab, .map-fab, .filter-fab)')).toHaveCount(0);
-  await options.click();
+  await expect(floating).toHaveCount(0);
   await endScrollGesture(page);
-  await expect(postControls.getByRole('button', { name: 'Show map' })).toBeVisible();
+  await expect(floating).toHaveCount(0);
 
   await pane.getByRole('tab', { name: 'Events', exact: true }).click();
-  const eventControls = pane.getByRole('group', { name: 'Profile event views' });
   await widthMatches(pane.getByRole('region', { name: 'Profile events' }), tabBody);
-  await beginScrollGesture(page, 410, scroller);
-  await expect(eventControls.getByRole('button', { name: 'Show controls' })).toBeVisible();
-  await eventControls.getByRole('button', { name: 'Show controls' }).click();
-  await endScrollGesture(page);
-  await expect(eventControls.getByRole('button', { name: 'Search and filter' })).toBeVisible();
+  await expect(floating).toHaveCount(0);
 });
 
 test('the detail breadcrumb hides with the top bars and returns at scroll end', async ({ page }, info) => {

@@ -86,9 +86,9 @@ test('the close button and swipe down close the sheet', async ({ page }) => {
 
 test('profile maps open the same sheet for a post pin', async ({ page }) => {
   await mockPlaces(page);
-  await page.goto('/?panel=profile:me#posts');
+  await page.goto('/profile/own/posts/demo-post-balcony-morning?comments=0#posts');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('button', { name: 'Show map', exact: true }).click();
+  await profile.locator('[data-post-id="demo-post-balcony-morning"] [data-post-action="location"]').click();
   const map = profile.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
   const pin = map.getByRole('button', { name: /: / }).first();

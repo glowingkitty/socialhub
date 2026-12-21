@@ -115,10 +115,9 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
 
   await page.reload();
   await expect((await ownPostOnProfile(page, id)).locator('.post-attachment-tile img').first()).toHaveAttribute('src', /^blob:/);
-  await page.goto('/?panel=profile:me#people');
-  const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
-  const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
+  await page.goto('/#posts');
+  await page.locator('.app-shell > .grid-fab').click();
+  const tile = page.locator('#main-content').locator(`.post-grid-tile[data-post-id="${id}"]`);
   await expect(tile.getByText('2 photos')).toBeVisible();
   await expect(tile.locator('img')).toHaveAttribute('src', /^blob:/);
   await tile.click();
@@ -153,7 +152,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   expect(outgoing).toEqual([]);
 });
 
-test('generated video has a duration and poster and plays from the profile grid', async ({ page }) => {
+test('generated video has a duration and poster and plays from the Posts grid', async ({ page }) => {
   await page.goto('/#posts');
   const clip = await video(page);
   await inputOn(page).setInputFiles(clip);
@@ -163,10 +162,9 @@ test('generated video has a duration and poster and plays from the profile grid'
   await expect(pinOn(page)).toContainText('Local video caption');
   await expect(pinOn(page).locator('[data-latest-thumb] .latest-own-play')).toBeVisible();
   const id = await pinOn(page).getAttribute('data-post-id');
-  await page.goto('/?panel=profile:me#people');
-  const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
-  const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
+  await page.goto('/#posts');
+  await page.locator('.app-shell > .grid-fab').click();
+  const tile = page.locator('#main-content').locator(`.post-grid-tile[data-post-id="${id}"]`);
   await expect(tile.getByText(/^0:\d\d$/)).toBeVisible();
   await tile.click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });

@@ -29,6 +29,7 @@ test('posts show the private name to people met and the username on public posts
 test('the profile Posts tab follows the same rule', async ({ page }) => {
   await page.goto('/?panel=profile:lena#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true }).click();
-  await expect(profile.locator('[data-post-id="drawing"] .author strong')).toHaveText('lena');
+  await profile.locator('.post-grid-tile[data-post-id="drawing"]').click();
+  await page.getByRole('dialog', { name: 'Fullscreen post media' }).getByRole('button', { name: 'View post' }).click();
+  await expect(page.getByRole('region', { name: 'Post details' }).locator('.author strong')).toHaveText('lena');
 });

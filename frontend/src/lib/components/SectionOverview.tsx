@@ -70,6 +70,12 @@ export default function SectionOverview({ section, expanded, onCollapse, map, mi
         data-component="SectionOverview"
       >
         {mini || opened.current ? map : null}
+        {inProfile && expanded && (
+          <button type="button" className="button outline profile-map-close" onClick={onCollapse}
+            aria-label={t("a11y.hideMap")}>
+            <span aria-hidden="true">×</span>
+          </button>
+        )}
       </div>
       <section aria-label={listLabel} data-map-expanded={expanded || undefined} className={["section-body", listClassName].filter(Boolean).join(" ")} data-section={section} data-component="SectionOverview">
         {locationFilter && !expanded && <div className="map-location-filter">

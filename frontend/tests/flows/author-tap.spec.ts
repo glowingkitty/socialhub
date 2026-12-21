@@ -45,16 +45,12 @@ test('the audience and share-link icons open their own panels, never the profile
 });
 
 test('in a profile’s Posts tab and its full-screen viewer the name opens that profile', async ({ page }) => {
-  await page.goto('/?panel=profile:lena#people');
-  const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true }).click();
-  // From another profile (Marco's) the author of a post there is opened.
   await page.goto('/?panel=profile:marco#people');
   const marco = page.getByRole('region', { name: 'Profile details' });
-  const list = marco.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true });
-  await list.click();
-  const card = marco.locator('[data-post-id="craft-night"]');
-  await card.locator('.author img.avatar').click();
+  await marco.locator('.post-grid-tile[data-post-id="craft-night"]').click();
+  await page.getByRole('dialog', { name: 'Fullscreen post media' }).getByRole('button', { name: 'View post' }).click();
+  const detail = page.getByRole('region', { name: 'Post details' });
+  await detail.locator('.author img.avatar').click();
   await profileOf(page, 'marco');
   // The viewer's author row.
   await page.goto('/#posts');

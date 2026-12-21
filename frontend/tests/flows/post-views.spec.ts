@@ -63,17 +63,15 @@ test('Posts switches between grouped list, grid and map and opens the selected p
   await expect(main.locator('.post-entry').first()).toBeVisible();
 });
 
-test('profiles have independent posts and events views, maps and filters', async ({ page }) => {
+test('profiles show their own posts and events without floating view buttons', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/?panel=profile:lena#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  const postControls = profile.getByRole('group', { name: 'Profile post views' });
   const tiles = profile.locator('.post-grid-tile');
   await expect(tiles.first()).toBeVisible();
   expect(await tiles.evaluateAll((elements) => [...new Set(elements.map((element) => element.getAttribute('data-author-id')))])).toEqual(['lena']);
-  for (const name of ['Search and filter', 'Show map', 'Show list']) {
-    await expect(postControls.getByRole('button', { name, exact: true })).toBeVisible();
-  }
+  const floating = profile.locator('.grid-fab, .map-fab, .filter-fab');
+  await expect(floating).toHaveCount(0);
   await tiles.first().click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
   await expect(viewer).toBeVisible();
@@ -96,41 +94,17 @@ test('profiles have independent posts and events views, maps and filters', async
   await detail.getByRole('button', { name: 'Back to Lena' }).click();
   await expect(tiles.first()).toBeVisible();
 
-  await postControls.getByRole('button', { name: 'Show list' }).click();
-  await expect(profile.locator('.post-entry').first()).toBeVisible();
-  await postControls.getByRole('button', { name: 'Search and filter' }).click();
-  const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
-  await postFilter.getByRole('textbox', { name: 'Search posts' }).fill('printing table');
-  await postFilter.getByRole('button', { name: 'Show results' }).click();
-  // Lena's own "printing table" post is the one match (as in a666093a; 83e36419 changed the
-  // counts to 0, which contradicts the toBeVisible below and the fixture).
-  await expect(profile.locator('.post-entry')).toHaveCount(1);
-  await expect(profile.locator('.post-entry')).toContainText('printing table');
-  await postControls.getByRole('button', { name: 'Show map' }).click();
-  const postsMap = profile.getByRole('region', { name: 'Map of posts' });
-  // A pin's name may start with the post time when zoomed in (83e36419); it names the match.
-  await expect(postsMap.getByRole('button', { name: /Lena: I filmed a few seconds at the printing table/ })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(profile.locator('.post-entry')).toHaveCount(1);
-  await expect(profile.locator('.post-entry')).toBeVisible();
-
   await profile.getByRole('tab', { name: 'Events' }).click();
-  const eventControls = profile.getByRole('group', { name: 'Profile event views' });
   const events = profile.getByRole('region', { name: 'Profile events' });
   const miniMap = profile.getByRole('region', { name: 'Map of events' });
   await expect(miniMap).toBeVisible();
   const scoped = fixtures.events.filter((event) => event.attendees.includes('lena'));
   await expect(events.locator('.gathering')).toHaveCount(scoped.length);
-  await eventControls.getByRole('button', { name: 'Show map' }).click();
+  await expect(floating).toHaveCount(0);
+  await miniMap.click({ position: { x: 25, y: 25 } });
   await expect(profile.locator('.section-map-wrap.expanded')).toBeVisible();
-  await expect(eventControls.locator('.grid-fab')).toHaveCount(0);
-  await eventControls.getByRole('button', { name: 'Hide map' }).click();
+  await profile.getByRole('button', { name: 'Hide map' }).click();
   await expect(profile.locator('.section-map-wrap.expanded')).toHaveCount(0);
-  await eventControls.getByRole('button', { name: 'Search and filter' }).click();
-  const eventFilter = page.getByRole('dialog', { name: 'Filter events' });
-  await eventFilter.getByRole('textbox', { name: 'Search events' }).fill(scoped[0].title);
-  await eventFilter.getByRole('button', { name: 'Show results' }).click();
-  await expect(events.locator('.gathering')).toHaveCount(1);
 });
 
 test('all eligible discovery fixtures can load and scroll in one feed', { tag: '@motion' }, async ({ page }) => {

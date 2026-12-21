@@ -51,7 +51,7 @@ test('a profile’s Posts tab follows the same filter', async ({ page }) => {
   await page.goto('/?panel=profile:lena#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
   await expect(profile.locator('[data-post-id="studio-motion"]')).toHaveCount(1);
-  await profile.getByRole('button', { name: 'Search and filter' }).click();
+  await page.keyboard.press('Control+f');
   await page.getByRole('dialog', { name: 'Filter posts' }).getByRole('switch', { name: 'Hide AI-generated media' }).click();
   await page.keyboard.press('Escape');
   await expect(profile.locator('[data-post-id="studio-motion"]')).toHaveCount(0);

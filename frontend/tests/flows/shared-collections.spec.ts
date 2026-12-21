@@ -122,12 +122,7 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
 
     await page.goto('/?panel=profile:lena#people');
     const profile = page.getByRole('region', { name: 'Profile posts' });
-    const profileToggle = page.getByRole('group', { name: 'Profile post views' }).locator('> .grid-fab');
     const profileGridWidth = Math.min(width - (width >= 900 ? 444 + 2 : 0) - 28, 1280);
     await expect(profile).toHaveCSS('width', `${profileGridWidth}px`);
-    await profileToggle.click();
-    const profileListWidth = Math.min(profileGridWidth, 720);
-    await expect(profile).toHaveCSS('width', `${profileListWidth}px`);
-    await expect(profile.locator('.post-card').first()).toHaveCSS('width', `${profileListWidth}px`);
   });
 }
