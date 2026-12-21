@@ -63,9 +63,9 @@ final class ComposerSurfaceUITests: XCTestCase {
             XCTAssertTrue(more.waitForExistence(timeout: 10))
             activate(more)
             let attachment = app.buttons[attach].firstMatch
-            XCTAssertTrue(attachment.waitForExistence(timeout: 10))
+            XCTAssertTrue(attachment.waitForExistence(timeout: 5))
             XCTAssertEqual(attachment.label, "Add attachment")
-            tapVisibleComposerControl(attachment, in: app)
+            activate(attachment)
             XCTAssertTrue(app.buttons["Photo Library"].firstMatch.waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["Choose File"].firstMatch.exists)
             snapshot(app, "\(device)-light-\(section)-composer-attachment-menu")
@@ -155,13 +155,6 @@ final class ComposerSurfaceUITests: XCTestCase {
                                "-SHSection", section, "-SHAppearance", appearance, "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         defer { app.terminate() }
-        #if os(macOS)
-        app.activate()
-        if !app.windows.firstMatch.exists {
-            app.typeKey("n", modifierFlags: .command)
-        }
-        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
-        #endif
 
         if section == "chats" {
             let chat = app.buttons["chat-christopher"]
@@ -171,23 +164,9 @@ final class ComposerSurfaceUITests: XCTestCase {
             if notificationPrompt.exists { activate(notificationPrompt) }
         }
 
-        let taggedField = app.descendants(matching: .any)[fieldID].firstMatch
-        XCTAssertTrue(taggedField.waitForExistence(timeout: 10))
-        let field: XCUIElement
-        #if os(iOS)
-        if section == "posts", taggedField.frame.isEmpty {
-            // SwiftUI can give the identifier to a zero-sized accessibility wrapper on iOS.
-            // Use the editable control inside the post composer for the tap and typing checks.
-            let surface = app.descendants(matching: .any)["post-composer"].firstMatch
-            let editable = surface.textViews.firstMatch
-            field = editable.exists ? editable : surface.textFields.firstMatch
-            XCTAssertTrue(field.waitForExistence(timeout: 10))
-        } else {
-            field = taggedField
-        }
-        #else
-        field = taggedField
-        #endif
+        let field = app.descendants(matching: .any)[fieldID].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(field.isHittable)
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]
@@ -200,29 +179,13 @@ final class ComposerSurfaceUITests: XCTestCase {
             XCTAssertLessThanOrEqual(app.descendants(matching: .any)["post-composer"].firstMatch.frame.width, 721)
         }
         snapshot(app, "\(device)-\(appearance)-\(section)-composer-surface")
-        #if os(macOS)
-        XCTAssertTrue(field.isHittable)
         activate(field)
-        #else
-        tapVisibleComposerControl(field, in: app)
-        #endif
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         snapshot(app, "\(device)-\(appearance)-\(section)-composer-surface-focus")
         field.typeText("A brighter place to type.")
         XCTAssertTrue((field.value as? String)?.contains("A brighter place to type.") == true)
     }
-
-    #if os(iOS)
-    private func tapVisibleComposerControl(_ element: XCUIElement, in app: XCUIApplication) {
-        XCTAssertTrue(element.isEnabled)
-        let frame = element.frame
-        XCTAssertFalse(frame.isEmpty)
-        XCTAssertTrue(app.frame.contains(CGPoint(x: frame.midX, y: frame.midY)))
-        // SwiftUI can expose these controls without an XCTest-generated hit point.
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-    }
-    #endif
 
     private func activate(_ element: XCUIElement) {
         #if os(macOS)

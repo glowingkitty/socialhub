@@ -31,7 +31,9 @@ selected real-backend Playwright specs can take longer. Logs and receipts live u
 
 After both checks pass, the controller writes `socialhub/tier-1` on that SHA and serializes the
 fast-forward. If another chat moved dev, rebase or merge locally and re-submit the resulting SHA.
-A successful check on an older SHA grants no credit to a rebased commit. Use
+A successful check on an older SHA grants no credit to a rebased commit. Tier 1 compares each candidate with the current
+dev base. Tier 2 covers the complete dev revision, including changes already present at cutover,
+before main can advance. Use
 `scripts/ci-submit.sh --check-only` for diagnosis without integration. Never use `dev` as a
 scratch ref. GitHub allows only `main` and `dev` branch updates.
 

@@ -34,7 +34,7 @@ if (bootstrap && !devAtStart) git('fetch', '--quiet', 'origin', 'main');
 else fetchBranches();
 const main = sha('origin/main');
 const dev = devAtStart ? sha('origin/dev') : null;
-const base = bootstrap ? main : dev;
+const base = dev ?? (bootstrap ? main : null);
 if (!base || (dev && !ancestor(main, dev))) {
   throw new Error('Dev is missing or still a divergent scratch branch; wait for its coordinated cutover');
 }
