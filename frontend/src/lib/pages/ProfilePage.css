@@ -199,7 +199,6 @@
     --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + var(--mini-player-space, 0px) + 12px);
   }
 }
-.profile-view-section .profile-view-controls button,
 .profile-view-section .filter-panel {
   inset-inline-start: var(--profile-controls-left);
 }

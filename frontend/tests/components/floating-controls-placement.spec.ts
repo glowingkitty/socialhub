@@ -28,13 +28,15 @@ test("Posts: grid, map and filter buttons sit at the bottom left", async ({ page
   ]);
 });
 
-test("another person's Posts tab keeps the view buttons at the bottom left, not in the page", async ({ page }) => {
+test("another person's profile has no floating list, map or filter buttons", async ({ page }) => {
   await page.goto("/#people");
   await page.getByRole("button", { name: "View Marco's profile", exact: true }).click();
   const profile = page.locator(".profile-page");
   await profile.getByRole("tab", { name: "Posts" }).click();
-  await expectBottomLeft(page, [profile.locator("button.filter-fab"), profile.locator("button.map-fab")]);
-  await expect(profile.locator(".inline-profile-controls")).toHaveCount(0);
+  const controls = profile.locator("button.grid-fab, button.map-fab, button.filter-fab");
+  await expect(controls).toHaveCount(0);
+  await profile.getByRole("tab", { name: "Events", exact: true }).click();
+  await expect(controls).toHaveCount(0);
 });
 
 test("full-screen post: … sits top right, styled like the close button; core actions stay put", async ({ page }) => {

@@ -19,7 +19,6 @@ import PostsOverview from "./PostsOverview";
 import AiMediaToggle from "./AiMediaToggle";
 import { aiFilter, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
 import { isBlocked } from "#lib/blocks";
-import ViewControls from "./ViewControls";
 import PostComposer, { focusPostComposer } from "./PostComposer";
 import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
 import { backend } from "#lib/backend";
@@ -98,18 +97,7 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
             aria-label={t("posts.a11yCreatePost")} onClick={() => { view.map = false; focusPostComposer(composer.current); }}><AddGlyph /></button>
         </>
       ) : null}
-      {posts.length > 0 && <>
-      <div className="profile-view-controls" role="group" aria-label={t("posts.a11yProfileViews")}>
-        <ViewControls
-          filterId={id}
-          search={query}
-          mapOn={map}
-          gridOn={grid}
-          onMap={() => { if (target) clearOwnPostTarget(); view.map = !map; }}
-          onGrid={() => { if (target) clearOwnPostTarget(); view.grid = !grid; view.map = false; }}
-        />
-      </div>
-      <FilterPanel
+      {posts.length > 0 && <FilterPanel
         section="posts"
         count={filtered.length}
         local={{ id, query, sort, onSearch: (value) => {
@@ -129,8 +117,7 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
           </select>
         </label>
         <AiMediaToggle />
-      </FilterPanel>
-      </>}
+      </FilterPanel>}
       <PostsOverview dummy={dummy}
         query={query}
         profile

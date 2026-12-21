@@ -8,6 +8,30 @@ function touch(client: CDPSession, type: "touchStart" | "touchMove" | "touchEnd"
   });
 }
 
+test("a connected profile centres its first and middle sections without floating view buttons", async ({ page }) => {
+  await page.goto("/dev/preview/pages/ProfilePage?chrome=0&variant=connected");
+  const profile = page.locator(".profile-page");
+  const bar = profile.getByRole("tablist", { name: "Profile sections" });
+  const tabs = bar.getByRole("tab");
+  const selected = bar.getByRole("tab", { selected: true });
+  const width = page.viewportSize()!.width;
+  const expectCentered = async () => {
+    await expect.poll(async () => {
+      const tab = await selected.boundingBox();
+      return tab ? Math.abs(tab.x + tab.width / 2 - width / 2) : Infinity;
+    }).toBeLessThanOrEqual(4);
+    await expect(profile.locator("button.grid-fab, button.map-fab, button.filter-fab")).toHaveCount(0);
+  };
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await expectCentered();
+  const middle = Math.floor(await tabs.count() / 2);
+  for (let index = 1; index <= middle; index++) {
+    await tabs.nth(index).click();
+    await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
+    await expectCentered();
+  }
+});
+
 test("profile sections page horizontally, yield to vertical scroll, and scrub while held", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/dev/preview/pages/ProfilePage?chrome=0&variant=own");

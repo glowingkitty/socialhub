@@ -761,9 +761,7 @@ export default function ProfilePage({
             </span>
           </button>
         </div>
-        {(contact || (state.tab !== "Posts" && state.tab !== "Events")) && (
-          <ViewControls filterId={`profile-${person.id}-${state.tab}`} mapOn={false} restoreOnly />
-        )}
+        <ViewControls filterId={`profile-${person.id}-${state.tab}`} mapOn={false} restoreOnly />
         <ProfileHeader
           readOnly={guestSample}
           dummy={guestSample}
@@ -894,7 +892,7 @@ export default function ProfilePage({
           {state.closeFriendNote}
         </p>
         {!guestPerson && (
-          <ProfileSections key={tabKey} fitTabs={!own} tabs={tabs} selected={state.tab}
+          <ProfileSections key={tabKey} tabs={tabs} selected={state.tab}
             label={t("profile.a11yTabs")} title={tabLabel} select={selectTab}>
             {renderSection}
           </ProfileSections>
