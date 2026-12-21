@@ -47,7 +47,7 @@
 
 .post-audio .cf-wave { flex: 1; }
 
-.post-audio .cf-wave input {
+:root .post-audio .cf-wave input[type="range"] {
   position: absolute;
   inset: 0;
   width: 100%;
