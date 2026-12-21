@@ -705,7 +705,6 @@ struct PostComposer: View {
             .background(alignment: .topLeading) { textMeasure }
             .modifier(ComposerFieldSurface(radius: 12, focused: textFocused, flagged: flagged, invalid: composer.overText))
             .accessibilityLabel(L10n.Composer.labelYourPost)
-            .accessibilityValue(flagged ? L10n.Composer.a11yFlagged : "")
             .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? ""
                                : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
             .accessibilityIdentifier("post-text-input")

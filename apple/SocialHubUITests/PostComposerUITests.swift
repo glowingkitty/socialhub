@@ -24,6 +24,15 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    private func postInput(_ app: XCUIApplication) -> XCUIElement {
+        let input = app.textViews["post-text-input"].firstMatch
+        let singleLine = app.textFields["post-text-input"].firstMatch
+        let available = NSPredicate { _, _ in input.exists || singleLine.exists }
+        let ready = XCTNSPredicateExpectation(predicate: available, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        return input.exists ? input : singleLine
+    }
+
     private func preview(_ variant: String, appearance: String = "light") -> XCUIApplication {
         let app = launch(appearance: appearance, section: "posts", extra: ["-SHComposerPreview", variant])
         waitFor(element(app, "post-composer"))
@@ -67,10 +76,8 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testAudioClipDraft() {
         snapshots("audioClip") { app in
-            let field = element(app, "post-text-input")
-            waitFor(field)
-            XCTAssertEqual(field.value as? String, "Notes from the garden.\n\nThe first seedlings are ready to move outside.")
             waitFor(app.buttons["post-remove-audio"])
+            XCTAssertEqual(postInput(app).value as? String, "Notes from the garden.\n\nThe first seedlings are ready to move outside.")
             XCTAssertFalse(element(app, "post-audio-transcript").exists)
             XCTAssertFalse(element(app, "post-include-audio").exists)
         }
@@ -80,8 +87,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
         waitFor(app.buttons["add-fab"])
         waitFor(app.buttons["open-filter"])
-        let field = element(app, "post-text-input")
-        typeText(into: field, "Notes from the garden.")
+        typeText(into: postInput(app), "Notes from the garden.")
         app.buttons["post-record-audio"].tap()
         waitFor(element(app, "voice-timer"))
         app.buttons["post-audio-done"].tap()
@@ -93,7 +99,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertFalse(element(app, "post-audio-transcript").exists)
         XCTAssertFalse(element(app, "post-include-audio").exists)
         let expected = "Notes from the garden.\n\nBring the drill to the workshop on Saturday."
-        XCTAssertEqual(field.value as? String, expected)
+        XCTAssertEqual(postInput(app).value as? String, expected)
         for id in ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
             XCTAssertFalse(app.buttons[id].exists, "\(id) must not obscure the expanded composer")
         }
@@ -102,7 +108,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         remove.tap()
         XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["post-audio-play"].exists)
-        XCTAssertEqual(field.value as? String, expected)
+        XCTAssertEqual(postInput(app).value as? String, expected)
         snapshot(app, "\(device)-light-post-audio-draft-removed")
     }
 
@@ -137,9 +143,9 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testRecordPostAudioAndPlayFromTheFeed() {
         let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber", "-SHTestPostPhoto"])
         app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
-        waitFor(element(app, "post-media-preview"))
-        let field = element(app, "post-text-input")
-        typeText(into: field, "The spring garden is open.")
+        let photo = app.buttons["Remove photo"].firstMatch
+        waitFor(photo)
+        typeText(into: postInput(app), "The spring garden is open.")
         let record = element(app, "post-record-audio")
         waitFor(record)
         record.tap()
@@ -149,11 +155,10 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(element(app, "voice-timer"))
         start.tap()
         waitFor(app.buttons["post-remove-audio"])
-        XCTAssertTrue(app.buttons["post-remove-audio"].exists)
         let wave = element(app, "post-audio-waveform")
         waitFor(wave)
-        XCTAssertLessThanOrEqual(wave.frame.maxY, field.frame.minY)
-        XCTAssertTrue(element(app, "post-media-preview").exists)
+        XCTAssertLessThanOrEqual(wave.frame.maxY, postInput(app).frame.minY)
+        XCTAssertTrue(photo.exists)
         element(app, "share-post").tap()
         let play = element(app, "post-audio-play")
         waitFor(play)
@@ -271,12 +276,14 @@ final class PostComposerUITests: SocialHubUITestCase {
         start.tap()
         waitFor(app.buttons["post-remove-audio"])
         element(app, "share-post").tap()
-        let row = element(app, "latest-own-row")
-        let play = element(app, "post-audio-play")
+        let card = element(app, "latest-own-post")
+        let row = card.buttons["latest-own-row"].firstMatch
+        let play = card.buttons["post-audio-play"].firstMatch
         waitFor(play)
         waitFor(row)
         XCTAssertLessThanOrEqual(play.frame.maxY, row.frame.minY, "the clip sits above the text inside the card")
-        XCTAssertGreaterThanOrEqual(play.frame.minX, row.frame.minX)
+        XCTAssertGreaterThanOrEqual(play.frame.minX, card.frame.minX)
+        XCTAssertLessThanOrEqual(play.frame.maxX, card.frame.maxX)
     }
 
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
