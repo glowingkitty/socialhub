@@ -143,10 +143,11 @@ test('About me: messenger circles open their links; the plus adds a private one'
   await expect(circles.locator('li[data-entry][data-field="whatsapp"]')).toHaveCount(1);
   await expect(circles.locator('li[data-suggest="whatsapp"]')).toHaveCount(0);
   await expect(circles.locator('li[data-suggest="telegram"]')).toHaveCount(1);
-  // Simple rows, no map: the We met here row names the place once (no SocialHub space for it).
+  // Simple rows, no map: the We met here row names the place once (a SocialHub space shows as its card).
   await expect(pane.locator('.about-rows')).toBeVisible();
   await expect(pane.locator('.profile-cards .leaflet-container')).toHaveCount(0);
   await expect(pane.locator('.profile-cards .map-preview')).toHaveCount(0);
-  await expect(pane.locator('.met-here .met-place')).toContainText('Neighbourhood Garden');
+  await expect(pane.locator('.met-here')).toContainText('Neighbourhood Garden');
+  await expect(pane.locator('.met-here').getByText('Neighbourhood Garden')).toHaveCount(1);
   await expect(pane.locator('.met-here a')).toHaveCount(0);
 });
