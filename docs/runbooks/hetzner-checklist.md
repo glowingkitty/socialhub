@@ -1,44 +1,44 @@
-# Hetzner move: checklist for Marco (one page)
+# Hetzner production move checklist
 
-You do the clicks and the Vault commands below. Then one command moves everything. Nothing is
-ordered, created or changed for you; the running site is not touched until the cutover step, and
-the old stack stays intact for rollback. Why and how it works: [hetzner-migration.md](hetzner-migration.md).
+Production runs approved main revisions in the separate SocialHub Hetzner account, project
+`socialhub`. The dev host runs staging for `dev`. See [the runbook](hetzner-migration.md) for the
+rehearsal, the approval checkpoint and rollback.
 
-## 1. Hetzner account and projects (console.hetzner.com)
+## 1. Account
 
-1. Register at Hetzner with the SocialHub billing details. Verify the account (ID check can take a day).
-2. **Data processing agreement:** conclude Hetzner's DPA (Auftragsverarbeitungsvertrag) in your
-   account's data-protection/legal settings, download the signed PDF, keep it where the other DPAs
-   are. (I could not confirm the exact menu from Hetzner's public docs; if you cannot find it, ask
-   Hetzner support for the AVV and note the date in `docs/legal/gdpr-compliance.md`.)
-3. Create **two projects** (separate projects mean separate S3 keys, so a stolen VM key cannot touch backups):
-   - `socialhub`: the server and the data bucket
-   - `socialhub-backup`: only the backup bucket
-4. Set a budget alert in each project's billing settings (about 30 EUR a month).
+- Use the managed `hcloud --context socialhub` and `gandi --account personal` clients on the dev host.
+  The host requires Marco to authorize each exact provider write via `infra-owner` in his terminal.
+- Marco signs Hetzner's Art. 28 DPA (AVV) in the new account before moving user data. Keep the signed
+  copy privately and record the date in [GDPR compliance](../legal/gdpr-compliance.md).
+- Set the project alert to about €30/month in [Hetzner Console Usage](https://console.hetzner.com/usage).
+  The public Cloud API does not expose this alert.
 
 ## 2. Server (project `socialhub` > Servers > Add Server)
 
 - Location **Falkenstein (fsn1)**. Image **Ubuntu 24.04**. Type **Shared vCPU, x86 (Intel/AMD): CX23**
-  (2 vCPU, 4 GB, 40 GB). **Not Arm/Ampere:** the images are built for x86.
+  (2 vCPU, 4 GB, 40 GB). Check live capacity. Try CX23 in `fsn1`, `nbg1`, then `hel1`, then
+  repeat for CX33. Ask Marco before selecting a more expensive type.
 - Networking: IPv4 **and** IPv6 on.
 - SSH key: add the dev host's public key. If none exists yet, on the dev host run
   `ssh-keygen -t ed25519 -N "" -f ~/.config/socialhub/hetzner_ed25519` and paste
   `~/.config/socialhub/hetzner_ed25519.pub`. Do not set a root password.
 - Backups option: on (about +20%), a second safety net next to the nightly database backup.
-- Cloud config: paste the contents of `infra/hetzner/cloud-init.yaml`.
+- Cloud config: use `infra/hetzner/cloud-init.yaml` in the Console if the managed client cannot send
+  user data. The provisioning kit applies the same SSH and firewall settings after first boot.
 - Name: `socialhub-1`. Create it and note the **public IPv4**.
 - **Firewall** (project > Firewalls > Create, then apply to `socialhub-1`), inbound only:
   TCP 22, TCP 80, TCP 443, TCP+UDP 3478, UDP 49160-49260 (voice calls), ICMP. Outbound: allow all.
 
 ## 3. Object Storage (S3)
 
-1. Project `socialhub` > Object Storage > Create bucket: name `socialhub-encrypted`
-   (names are unique across all of Hetzner; if taken, use `socialhub-encrypted-<4 random letters>` and
-   put that name in Vault below), location **Falkenstein (fsn1)**, **private**, no object lock.
-2. Project `socialhub` > Security > S3 credentials > Generate credentials. Copy the access key and the
-   secret now: the secret is shown once.
-3. Project `socialhub-backup` > Object Storage > Create bucket: `socialhub-backups`
-   (same naming rule), location **Nuremberg (nbg1)**, private. Generate credentials there too.
+- Create private `socialhub-encrypted` in `fsn1` and private `socialhub-backups` in `nbg1`, both in
+  the new SocialHub account. Budget one €6.49/month Object Storage base fee.
+- Generate S3 credentials in Hetzner Console. Use distinct data and backup keys and scope them with
+  bucket policies, since keys can access every bucket in their project by default. Keep a policy
+  administrator credential off the VM. Verify each permitted operation and test that each runtime
+  key is denied on the opposite bucket before transferring user data.
+- Use the Hetzner S3 API to create the buckets once credentials are available. If either name is
+  taken, use a unique suffix and record the real bucket name in Vault.
 
 ## 4. Vault (on the dev host)
 
@@ -58,9 +58,10 @@ shred -u /tmp/socialhub-backup.key
 # stack (a new identifier_key would orphan every hashed email and rate limit).
 v kv put -mount=kv socialhub/production \
   origin="https://socialhub.glowingkitty.com" rp_id="socialhub.glowingkitty.com" \
+  api_host="socialhub-api.glowingkitty.com" \
   smtp_from="<the verified sender address already used on staging>" \
   postgres_password="$(openssl rand -hex 24)" \
-  identifier_key="$(v kv get -mount=kv -field=identifier_key socialhub/staging)" \
+  identifier_key="$(v kv get -mount=kv -field=identifier_key socialhub/staging 2>/dev/null || v kv get -mount=kv -field=evidence_key socialhub/staging)" \
   brevo_api_key="$(v kv get -mount=kv -field=brevo_api_key socialhub/staging)" \
   turn_secret="$(openssl rand -hex 32)" \
   s3_endpoint="https://fsn1.your-objectstorage.com" s3_region="fsn1" s3_bucket="socialhub-encrypted" \
@@ -74,34 +75,41 @@ v policy write socialhub-staging - < infra/hetzner/vault-policy.hcl
 unset ADMIN_TOKEN
 ```
 
+Use the active staging identifier key unchanged. Older staging Vault entries name the same value
+`evidence_key`. Compare it with the running server's `SOCIALHUB_IDENTIFIER_KEY` without printing
+either value. Verify `brevo_api_key` the same way.
+
 Optional keys (copy from `socialhub/staging` the same way if the running site uses them): `admin_email`,
 `typesafe_api_key`, `sightengine_api_user`, `sightengine_api_secret`, `photodna_key`, `arachnid_user`,
 `arachnid_token`, `telegram_bot_token`, `moderation`, `calls`, `signup_cap`, `product_name`.
-Add them with `v kv patch -mount=kv socialhub/production key=value`. `calls` must name the new host: `{"turn_urls":["turn:socialhub.glowingkitty.com:3478?transport=udp","turn:socialhub.glowingkitty.com:3478?transport=tcp"],"stun_urls":["stun:socialhub.glowingkitty.com:3478"]}`.
+Add them with `v kv patch -mount=kv socialhub/production key=value`. `calls` must name the new host: `{"turn_urls":["turn:socialhub-api.glowingkitty.com:3478?transport=udp","turn:socialhub-api.glowingkitty.com:3478?transport=tcp"],"stun_urls":["stun:socialhub-api.glowingkitty.com:3478"]}`.
 
 ## 5. DNS (one day before)
 
-At the DNS provider of `glowingkitty.com`, lower the TTL of `socialhub.glowingkitty.com` to **300 seconds**.
-Do not change the address yet; the script tells you when.
+The live web name `socialhub.glowingkitty.com` is a Vercel CNAME and the WebAuthn RP ID.
+The existing web and TestFlight builds use `socialhub-api.glowingkitty.com` for the backend. The
+proposed cutover moves that API name and preserves the web CNAME. Lower the API A/AAAA TTL to 300
+and wait out the previous TTL. Add a CAA record allowing Let's Encrypt at the API name.
 
-## 6. The command
+## 6. Rehearsal and cutover
 
-On the dev host (or tell a chat to run it):
+From the checkout, run:
 
 ```sh
-infra/hetzner/go.sh --vm <server IPv4> --ssh-key ~/.config/socialhub/hetzner_ed25519
+infra/hetzner/go.sh --vm <server IPv4> --ssh-key /home/superdev/.config/socialhub/hetzner_ed25519 \
+  --images build-on-vm --revision <approved main commit SHA> --rehearse-only
 ```
 
-It tests both buckets, applies the bucket rules, builds the server, rehearses the migration with no
-downtime, asks "Start the maintenance window now?", then runs the cutover (about 10 to 20 minutes of
-downtime). When it prints **ACTION: set the A record**, change the A record of
-`socialhub.glowingkitty.com` to the server's IPv4 (and AAAA to its IPv6, or delete the AAAA). It waits
-for DNS, fetches the certificate, runs the two-account test through the public name and prints
-`TWO-ACCOUNT SYNC ok`. If anything fails: `infra/hetzner/migrate.sh --env production --vm <IP> rollback`.
+The existing host's images are arm64. The CX23 needs x86 images from the approved main commit.
+After the no-downtime rehearsal, send the result to Marco in Discord and get his explicit yes.
+Take one VM snapshot before the maintenance window. Run `migrate.sh cutover` and use Gandi to
+set the API A and AAAA records to the VM at TTL 300. Verify production from the public name,
+Vercel and TestFlight. If verification fails, follow the runbook's rollback steps.
 
 ## 7. Afterwards
 
-- Keep the old stack stopped but intact for 14 days, then let the host's disk policy retire it.
-- Next day: `infra/hetzner/restore-test.sh --env production --log .local/hetzner/restore-tests.log`
-  must print `RESTORE TEST ok`; repeat monthly.
-- Ask Hetzner to confirm the DPA is on file; update the processor note in the legal docs if the date changes.
+- Keep the stopped rollback stack and its volumes for 14 days. Use separate volumes and test
+  accounts for staging. Delete the temporary Hetzner snapshot after the rollback period.
+- Next day, run `infra/hetzner/restore-test.sh --env production --log .local/hetzner/restore-tests.log`
+  and require `RESTORE TEST ok`. Schedule the full restore monthly from the host that can access
+  Vault. The VM's timer checks backup freshness.
