@@ -1,12 +1,31 @@
 import XCTest
 
+extension XCUIApplication {
+    func openMainTestWindow() -> XCUIElement {
+        activate()
+        let window = windows.firstMatch
+        if !window.exists {
+            typeKey("n", modifierFlags: .command)
+        }
+        return window
+    }
+}
+
 final class PostAudioUITests: XCTestCase {
-    func testAudioDraftAndFeedPlayback() {
+    private func launchComposer() -> XCUIApplication {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSection", "posts",
-                               "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber"]
+                               "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber",
+                               "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
-        app.activate()
+        let window = app.openMainTestWindow()
+        XCTAssertTrue(window.waitForExistence(timeout: 20), "Missing the app window")
+        return app
+    }
+
+    func testAudioDraftAndFeedPlayback() {
+        let app = launchComposer()
 
         let record = app.buttons["post-record-audio"]
         XCTAssertTrue(record.waitForExistence(timeout: 10))
@@ -33,11 +52,7 @@ final class PostAudioUITests: XCTestCase {
     }
 
     func testRemoveClipKeepsEditableText() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSection", "posts",
-                               "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber"]
-        app.launch()
-        app.activate()
+        let app = launchComposer()
 
         let add = app.buttons["add-fab"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
