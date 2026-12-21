@@ -21,6 +21,7 @@ function save(file, value) {
 }
 
 const e2bJobs = ['frontend', 'playwright-1', 'playwright-2', 'playwright-3', 'playwright-4', 'motion', 'web-core', 'rust-test', 'rust-lint', 'cli', 'shell-lint'];
+const appleWorkflowMinutes = 30 * 60;
 async function full(revision, previous, purpose) {
   const started = Date.now();
   const id = `${new Date(started).toISOString().replaceAll(':', '')}-${randomUUID().slice(0, 8)}`;
@@ -40,7 +41,8 @@ async function full(revision, previous, purpose) {
     const runId = await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date: id }, title);
     result.apple = { run_id: runId, url: `https://github.com/${repo}/actions/runs/${runId}` };
     save(target, result);
-    const run = await watch(runId, title, 600);
+    if (purpose === 'batch') save(latest, result);
+    const run = await watch(runId, title, appleWorkflowMinutes);
     result.apple.conclusion = run.conclusion;
     execFileSync('gh', ['run', 'download', String(runId), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
     const data = read(join(dir, 'apple-daily-summary.json'));
@@ -128,6 +130,10 @@ function releaseChats(from, tip, appleUrl) {
   }
 }
 async function diagnose(previous, result) {
+  if (existsSync(request)) {
+    log('A full run request is queued; preserving this failure for diagnosis after the next batch');
+    return;
+  }
   const commits = git('rev-list', '--first-parent', '--reverse', `${previous}..${result.sha}`).split('\n').filter(Boolean);
   if (!commits.length) return;
   const targets = fingerprints(result);
@@ -147,6 +153,7 @@ async function diagnose(previous, result) {
   const culprits = new Map();
   let inconclusive = 0;
   for (const fingerprint of targets) {
+    if (existsSync(request)) break;
     if (baseline.has(fingerprint)) continue;
     const area = fingerprint.split(': ')[0];
     if (baselineResult && !hasComparableEvidence(baselineResult, area)) {
@@ -158,6 +165,7 @@ async function diagnose(previous, result) {
     let attributable = true;
     while (high - low > 1) {
       const mid = Math.floor((high + low) / 2);
+      if (!probes.has(commits[mid]) && existsSync(request)) { attributable = false; break; }
       const candidate = await probe(commits[mid]);
       if (fingerprints(candidate).has(fingerprint)) high = mid;
       else if (hasComparableEvidence(candidate, area)) low = mid;
@@ -168,6 +176,7 @@ async function diagnose(previous, result) {
     if (!culprits.has(commit)) culprits.set(commit, []);
     culprits.get(commit).push(fingerprint);
   }
+  if (existsSync(request)) log('Paused diagnosis because a full run request is queued');
   if (inconclusive) log(`Could not attribute ${inconclusive} failure(s) because the corresponding probe results were incomplete`);
   for (const [commit, failures] of culprits) {
     const chat = ownerOf(commit);
@@ -217,12 +226,6 @@ async function batch(force) {
   releaseChats(previous, revision, result.apple.url);
 }
 
-let force = process.argv.includes('--force');
-do {
-  if (existsSync(request)) {
-    renameSync(request, join(state, 'last-request'));
-    force = true;
-  }
-  await batch(force);
-  force = false;
-} while (existsSync(request));
+const requested = existsSync(request);
+if (requested) renameSync(request, join(state, 'last-request'));
+await batch(requested || process.argv.includes('--force'));

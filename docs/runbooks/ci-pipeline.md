@@ -46,6 +46,8 @@ Run `scripts/ci-full-run.sh` on the dev host. It requests the same full run used
 timer. Requests while a run is active are coalesced into one follow-up. The service dispatches the
 GitHub `apple-daily.yml` workflow on dev and starts the E2B suites for the same SHA. Dispatching the
 Apple workflow alone is useful for diagnosis but does not produce promotion evidence.
+An on-demand request takes priority between bisect probes. The watcher starts a fresh service
+invocation for the queued request, which reads the controller and source from the current dev.
 
 Follow `journalctl --user -u socialhub-ci-full.service -f` or read `.local/ci/latest.json`.
 Each batch stores its GitHub run URL, exact SHA, E2B log directory, timing and result under
