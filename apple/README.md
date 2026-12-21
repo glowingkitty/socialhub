@@ -5511,3 +5511,10 @@ v2 codes, same server errors). No differences; the views themselves did not chan
   post viewer the "…" (report, hide) sits top right, drawn like the close button; like, comment and
   share stay in the side stack. `ViewControlsPlacementUITests` is written and unrun (screenshots
   `posts-view-controls-bottom-left`, `viewer-options-top-right`).
+
+### We met here card (21 Dec 2026)
+The profile's We met here section is the icon heading, the date and time ("10 December 2026 · 22:31"),
+then either the Spaces/Events list card (a SocialHub place; tap opens its page) or the place name once
+with a short address. No map, no text links. Web `ProfileCards.tsx`; Apple `MeetingPlaceDetails`
+(`ContactProfileCards.swift`); Watch shows date and name as text. UI tests: `MeetingCardUITests` (written,
+run in the GitHub lanes), web `tests/flows/met-card.spec.ts`. No parity differences.
