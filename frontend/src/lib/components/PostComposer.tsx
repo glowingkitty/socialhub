@@ -692,6 +692,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   }, []);
   // Autosize: the field is as tall as its text (at least one line, or the open height), and
   // scrolls only past its maximum, so an empty or fitting field never scrolls.
+  const showPostText = state.textEngaged || !!state.audio;
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
@@ -700,11 +701,11 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     const base = element.clientHeight;
     const needed = element.scrollHeight + (element.offsetHeight - element.clientHeight);
     // Collapsed (not being written): one line, never scrolling; open: grows with the text.
-    if (state.textEngaged && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
-    element.toggleAttribute("data-overflow", state.textEngaged && needed > max);
+    if (showPostText && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
+    element.toggleAttribute("data-overflow", showPostText && needed > max);
     // Collapsed with a draft: show its beginning, not wherever the caret was.
     if (!state.textEngaged) element.scrollTop = 0;
-  }, [state.text, state.textEngaged]);
+  }, [state.text, state.textEngaged, showPostText]);
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
     state.audio?.id, state.poll]);
   useEffect(() => {
