@@ -23,7 +23,7 @@ Identity checks for email requests: answer only from the account's address, or a
 
 | Provider | Role | Status | Needed |
 |---|---|---|---|
-| Hetzner Online GmbH (Germany): Cloud VM, Object Storage (data and backup buckets) | Processor | Separate SocialHub account confirmed 21 Dec 2026. The current backend is still on the dev host | Marco must sign Hetzner's standard Art. 28 DPA (AVV) in the new account before transferring user data and file the signed copy privately (date: _pending_); regions: Falkenstein and Nuremberg (Germany); objects are client-encrypted ciphertext and backups are `age`-encrypted, so the processor holds no readable content beyond the database the server itself can read (data inventory sections 2 to 3) |
+| Hetzner Online GmbH (Germany): Cloud VM, Object Storage (data and backup buckets) | Processor | Separate SocialHub account and Falkenstein VM confirmed 21 Dec 2026. The current backend is still on the dev host | Marco must sign Hetzner's standard Art. 28 DPA (AVV) in the new account before transferring user data and file the signed copy privately (date: _pending_); regions: Falkenstein and Nuremberg (Germany); objects are client-encrypted ciphertext and backups are `age`-encrypted, so the processor holds no readable content beyond the database the server itself can read (data inventory sections 2 to 3) |
 | Brevo (Sendinblue SAS, France) | Processor, email | In use on staging | Accept Brevo's DPA |
 | Vercel Inc. (USA) | Processor, static web hosting | In use (demo) | Vercel DPA (includes SCC; Vercel is DPF-certified) |
 | TypeSafe AI "Jev" (USA), OpenRouter (USA) | Processors, moderation model | Off (`none`) | DPA + SCC/DPF before switching on; transfer impact assessment |
