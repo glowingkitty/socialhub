@@ -59,8 +59,16 @@ independent results. A smoke-test failure still blocks promotion while the UI sh
 During baseline cleanup, `scripts/ci/web-baseline.json` tracks browser failures reproduced on
 the recorded main and dev revisions with identical test IDs and diagnostics. The full suite still
 runs each case and keeps its failure in the report. The temporary Tier 2 allowance expires at
-the timestamp in that file. New or different failures, flakes, incomplete jobs, and all Apple,
-Rust, and CLI failures block promotion. Remove entries as their fixes land. Tier 1 remains strict.
+the timestamp in that file. New or different failures, flakes, incomplete jobs, and all Rust and
+CLI failures block promotion. Remove entries as their fixes land. Tier 1 remains strict.
+
+For the Apple UI baseline, run `scripts/ci-full-run.sh --apple-baseline`. The controller
+requests the full Apple workflow on historical main `4879de0e9a2c` and records its
+exact revision, run and eligible failures in `.local/ci/apple-baseline.json`. Only the same
+device, test ID and diagnostic can be accepted on dev. Apple unit tests, crashes, unclassified
+errors and incomplete reports remain blocking. A batch gives Apple four hours including one
+retry for hosted runner allocation failures. If the retry still lacks capacity, promotion
+stays pending and the next scheduled or on-demand run can try again.
 
 When a batch fails, the controller compares failures with the last green main and bisects the
 dev batch as needed. Each probe checks the same full suite and publishes no promotion status.

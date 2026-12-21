@@ -103,6 +103,25 @@ Day before: lower the DNS TTL to 300 s; `go.sh` does the rest in one sitting.
 
 ## Updating the new server later
 
+The promotion controller queues `scripts/production-deploy.sh request FULL_SHA` after the
+exact revision reaches `origin/main`. The trigger is off until the approved cutover has a real
+`cutover-ok` receipt in the canonical dev checkout and
+`$HOME/.config/socialhub-production/cutover-host` contains the approved VM's IPv4 address.
+Create that file with mode 600 after verifying the API DNS and TLS. A rollback disarms the
+trigger. The deploy checks both GitHub gates and the exact `origin/main` tip before building
+in E2B and again before activation. It updates the backend image for server, worker and migrate.
+
+The web origin and passkey RP ID stay on `socialhub.glowingkitty.com`. TestFlight uses
+`https://socialhub-api.glowingkitty.com/api`. Include that existing API hostname in the
+coordinated Caddy and DNS cutover. Dev and Vercel previews use staging with isolated test data.
+The production backend trigger does not deploy the Vercel frontend.
+
+After activation, run `scripts/production-deploy.sh verify FULL_SHA` on the dev host. It checks
+the revision label from the running server and worker image IDs and confirms that the public
+API is healthy on the approved VM. A successful deployment records its exact SHA under
+`.local/production-deploy/` in the canonical checkout. If a launch fails after migration,
+check the VM and schema before rolling back the image.
+
 `infra/hetzner/provision.sh --env production --host IP --steps images,up` loads freshly built images
 (the same images the dev host builds with `scripts/staging.sh ... build`) and restarts. For a build on the VM:
 `--images build-on-vm` (about 40 minutes on 2 vCPU). Secrets change in Vault, then `--steps secrets,up`.

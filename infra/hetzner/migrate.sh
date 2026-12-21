@@ -48,7 +48,9 @@ state="$state_dir/$env_name.state"; log="$state_dir/$env_name.log"
 say() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*" | tee -a "$log"; }
 step() { printf '\n=== %s ===\n' "$*" | tee -a "$log"; }
 die() { say "FAILED: $*"; exit 1; }
-mark() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" >> "$state"; }
+mark() {
+  if (( ! dry )); then printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" >> "$state"; fi
+}
 marked() { grep -q " $1\$" "$state" 2>/dev/null; }
 confirm() { (( yes )) && return 0; read -r -p "$1 [type yes] " a; [[ "$a" == yes ]]; }
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15); [[ -n "$key" ]] && ssh_opts+=(-i "$key")
@@ -150,6 +152,7 @@ cutover)
 
 rollback)
   step "rollback"; confirm "Restart the OLD stack and stop the new one?" || die "cancelled"
+  mark rollback-started
   act vm_compose "stop worker server web" || true
   if (( carry )); then
     say "carry back: copy changes made on the new host to the old stack (objects, then database)"

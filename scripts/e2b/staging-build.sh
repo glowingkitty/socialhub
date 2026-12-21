@@ -34,7 +34,7 @@ build() { # $1 target, $2 tag, rest: build args
     --label "dev.socialhub.revision=$rev" -t "$tag" "$@" .
   images+=("$tag")
 }
-[[ ",$parts," == *",server,"* ]] && build server socialhub-staging-server:latest
+[[ ",$parts," == *",server,"* ]] && build server "${SOCIALHUB_SERVER_IMAGE:-socialhub-staging-server:latest}"
 [[ ",$parts," == *",web,"* ]] && build web socialhub-staging-web:latest \
   --build-arg "SOCIALHUB_ORIGIN=${SOCIALHUB_ORIGIN:?}" \
   --build-arg "SOCIALHUB_BUILD_REV=$rev" \

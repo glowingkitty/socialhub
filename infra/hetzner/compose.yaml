@@ -19,7 +19,7 @@ x-hardened: &hardened
 
 x-app: &app
   <<: *hardened
-  image: "socialhub-server:${SOCIALHUB_IMAGE_TAG:?set by provision.sh (image.env)}"
+  image: "socialhub-server:${SOCIALHUB_BACKEND_IMAGE_TAG:-${SOCIALHUB_IMAGE_TAG:?set by provision.sh (image.env)}}"
   pull_policy: never
   mem_limit: 768m
   environment:

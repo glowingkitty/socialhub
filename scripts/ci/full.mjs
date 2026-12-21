@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluateE2B } from './web-gate.mjs';
+import { appleBaselineMain, evaluateApple, makeAppleBaseline } from './apple-gate.mjs';
 import {
   ancestor, checkStatus, dispatch, fetchBranches, git, lockedGit, log, mainCheckout, processResult,
   promotion, repo, sha, state, status, tier1, waiter, watch,
@@ -11,6 +12,7 @@ import {
 const runs = join(state, 'runs');
 const latest = join(state, 'latest.json');
 const request = join(state, 'request');
+const appleBaselineFile = join(state, 'apple-baseline.json');
 mkdirSync(runs, { recursive: true, mode: 0o700 });
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const maybeRead = (file) => existsSync(file) ? read(file) : undefined;
@@ -21,7 +23,31 @@ function save(file, value) {
 }
 
 const e2bJobs = ['frontend', 'playwright-1', 'playwright-2', 'playwright-3', 'playwright-4', 'motion', 'web-core', 'rust-test', 'rust-lint', 'cli', 'shell-lint'];
-const appleWorkflowMinutes = 30 * 60;
+const appleWorkflowMinutes = 240;
+async function appleRun(revision, id, dir, report) {
+  const deadline = Date.now() + appleWorkflowMinutes * 60_000;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const date = `${id}-${attempt}`;
+    const title = `Apple daily ${date} ${revision}`;
+    const runId = await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date }, title);
+    const evidence = { run_id: runId, url: `https://github.com/${repo}/actions/runs/${runId}` };
+    report(evidence);
+    const run = await watch(runId, title, Math.max(1, Math.ceil((deadline - Date.now()) / 60_000)));
+    evidence.conclusion = run.conclusion;
+    const jobs = gh(`actions/runs/${runId}/jobs?per_page=100`).jobs;
+    const capacity = jobs.some((job) => job.conclusion === 'cancelled'
+      && !job.runner_name && !(job.steps ?? []).length);
+    if (capacity && attempt === 1 && Date.now() < deadline) {
+      log(`Retrying Apple for ${revision}: a hosted runner was unavailable`);
+      continue;
+    }
+    if (capacity) return { ...evidence, capacity: true };
+    execFileSync('gh', ['run', 'download', String(runId), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
+    const summary = read(join(dir, 'apple-daily-summary.json'));
+    if (summary.source_sha !== revision) throw new Error(`Apple report does not cover ${revision}`);
+    return { ...evidence, summary };
+  }
+}
 async function full(revision, previous, purpose) {
   const started = Date.now();
   const id = `${new Date(started).toISOString().replaceAll(':', '')}-${randomUUID().slice(0, 8)}`;
@@ -37,20 +63,27 @@ async function full(revision, previous, purpose) {
   if (purpose === 'batch') save(latest, result);
 
   const apple = (async () => {
-    const title = `Apple daily ${id} ${revision}`;
-    const runId = await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date: id }, title);
-    result.apple = { run_id: runId, url: `https://github.com/${repo}/actions/runs/${runId}` };
-    save(target, result);
-    if (purpose === 'batch') save(latest, result);
-    const run = await watch(runId, title, appleWorkflowMinutes);
-    result.apple.conclusion = run.conclusion;
-    execFileSync('gh', ['run', 'download', String(runId), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
-    const data = read(join(dir, 'apple-daily-summary.json'));
+    const { summary: data, ...metadata } = await appleRun(revision, id, dir, (evidence) => {
+      result.apple = evidence;
+      save(target, result);
+      if (purpose === 'batch') save(latest, result);
+    });
+    result.apple = metadata;
+    if (result.apple.capacity) {
+      result.problems.push('Apple hosted runner capacity prevented complete verification');
+      return;
+    }
     Object.assign(result.areas, data.areas);
     result.failed_tests.push(...data.failed_tests);
     result.flaky_tests.push(...data.flaky_tests);
     result.problems.push(...data.problems);
-    if (run.conclusion !== 'success') result.problems.push(`Apple full suite: ${run.conclusion}`);
+    const evidence = evaluateApple(data, purpose === 'batch' ? maybeRead(appleBaselineFile) : undefined);
+    result.apple.baseline_failures = evidence.accepted;
+    result.apple.blocking_failures = evidence.blocked;
+    if (metadata.conclusion !== 'success'
+      && (metadata.conclusion !== 'failure' || !data.failed_tests.length)) {
+      result.problems.push(`Apple full suite: ${metadata.conclusion}`);
+    }
   })();
   const e2b = (async () => {
     const file = join(dir, 'e2b.json');
@@ -82,9 +115,9 @@ async function full(revision, previous, purpose) {
   }
   result.known_failed_tests = result.failed_tests.length;
   result.known_total_tests = Object.values(result.areas).reduce((sum, area) => sum + area.collected, 0);
-  const blockingFailures = result.failed_tests.filter(({ area }) => !area.startsWith('e2b-'))
-    .concat(result.e2b.blocking_failures ?? []);
-  result.status = result.problems.length || blockingFailures.length || result.flaky_tests.length ? 'failed' : 'passed';
+  const blockingFailures = [...(result.apple.blocking_failures ?? []), ...(result.e2b.blocking_failures ?? [])];
+  result.status = result.apple.capacity ? 'waiting-for-runners'
+    : result.problems.length || blockingFailures.length || result.flaky_tests.length ? 'failed' : 'passed';
   result.finalization = 'final';
   result.seconds = Math.round((Date.now() - started) / 1000);
   save(target, result);
@@ -127,6 +160,13 @@ function releaseChats(from, tip, appleUrl) {
     waiter('add', chat, key, ['--kind', 'background', '--on', 'SocialHub promotion']);
     waiter('fire', chat, key, ['--message', `SocialHub candidate ${revision} is included in promoted main ${tip}. ${testflight ? 'TestFlight is queued from main.' : 'No TestFlight build was requested.'} ${appleUrl ?? ''}`]);
     save(join(state, 'candidates', `${revision}.json`), { ...candidate, released: new Date().toISOString() });
+  }
+}
+function queueProduction(revision) {
+  try {
+    execFileSync('scripts/production-deploy.sh', ['request', revision], { stdio: 'inherit' });
+  } catch (error) {
+    log(`Production backend request failed for ${revision}: ${error.message}`);
   }
 }
 async function diagnose(previous, result) {
@@ -195,6 +235,7 @@ async function batch(force) {
   const last = maybeRead(latest);
   if (last?.status === 'passed' && ancestor(last.sha, previous)) {
     releaseChats(last.previous_sha, last.sha, last.apple.url);
+    if (last.sha === previous) queueProduction(previous);
   }
   if (revision === previous && !force) { log('Dev and main match'); return; }
   if (!force && last?.sha === revision && (last.status === 'failed' || last.promoted)) return;
@@ -204,6 +245,10 @@ async function batch(force) {
   const verified = maybeRead(latest);
   const result = !force && verified?.sha === revision && verified.status === 'passed'
     ? verified : await full(revision, previous, 'batch');
+  if (result.status === 'waiting-for-runners') {
+    status(revision, promotion, 'pending', 'Waiting to retry on hosted Apple runners', result.apple.url);
+    return;
+  }
   if (result.status !== 'passed') {
     status(revision, promotion, 'failure', 'Full dev batch failed', result.apple.url);
     await diagnose(previous, result);
@@ -212,9 +257,9 @@ async function batch(force) {
   fetchBranches();
   if (!ancestor(revision, sha('origin/dev'))) throw new Error('The tested revision is no longer on dev');
   if (!ancestor(sha('origin/main'), revision)) throw new Error('Main already passed this batch');
-  const baselineCount = result.e2b.baseline_failures?.length ?? 0;
+  const baselineCount = (result.apple.baseline_failures?.length ?? 0) + (result.e2b.baseline_failures?.length ?? 0);
   const description = baselineCount
-    ? `Full checks complete; ${baselineCount} tracked browser baseline failures`
+    ? `Full checks complete; ${baselineCount} tracked baseline test failures`
     : 'Exact dev revision passed full Apple and E2B';
   status(revision, promotion, 'success', description, result.apple.url);
   // The host hook and GitHub rules both apply to the fast-forward.
@@ -224,8 +269,22 @@ async function batch(force) {
   save(latest, { ...result, promoted: new Date().toISOString() });
   log(`Promoted ${revision} to main`);
   releaseChats(previous, revision, result.apple.url);
+  queueProduction(revision);
 }
 
 const requested = existsSync(request);
-if (requested) renameSync(request, join(state, 'last-request'));
-await batch(requested || process.argv.includes('--force'));
+const claimedRequest = join(state, 'last-request');
+if (requested) renameSync(request, claimedRequest);
+const baselineRequested = requested && readFileSync(claimedRequest, 'utf8').trim() === 'apple-baseline';
+if (baselineRequested || process.argv.includes('--apple-baseline')) {
+  const id = `baseline-${Date.now()}`;
+  const dir = join(runs, id);
+  mkdirSync(dir, { mode: 0o700 });
+  const { summary, run_id, capacity } = await appleRun(appleBaselineMain, id, dir,
+    ({ url }) => log(`Historical Apple UI baseline ${url}`));
+  if (capacity) throw new Error('Historical Apple baseline is waiting for hosted runners');
+  save(appleBaselineFile, makeAppleBaseline(summary, run_id));
+  log(`Saved the historical Apple baseline from run ${run_id}`);
+} else {
+  await batch(requested || process.argv.includes('--force'));
+}

@@ -247,8 +247,8 @@ def run_shard(device: str, shard: str, out: Path, only: str = "") -> int:
         if not any(c["status"] == "failed" for c in cases):
             sh(["rm", "-rf", str(bundle)])  # keep only the bundles that have a failure
     failed = [c for c in seen.values() if c["status"] == "failed"]
-    if failed and time.time() - started < BUDGET_SECONDS + 15 * 60:
-        # One retry of the failed tests only: passing now means flaky, never silently green.
+    if only and failed and time.time() - started < BUDGET_SECONDS + 15 * 60:
+        # A focused diagnostic can distinguish a repeatable failure from a flaky case.
         bundle = out / "retry.xcresult"
         ids = [c["id"] for c in failed]
         xcodebuild(common, derived, "test-without-building", [f"-only-testing:{target}/{i}" for i in ids], bundle, settings)
@@ -338,7 +338,16 @@ def verify_summary(results: Path, output: Path) -> int:
     only = os.environ.get("ONLY", "")
     required = ["PLAN_RESULT"]
     if expected:
-        required.extend(("PREPARE_RESULT", "UI_RESULT"))
+        required.append("PREPARE_RESULT")
+        # A complete matrix can fail for named UI assertions. The release controller compares
+        # those with historical main. Missing, cancelled and broken shards still block.
+        ui_result = os.environ.get("UI_RESULT")
+        if ui_result not in ("success", "failure"):
+            problems.append(f"UI_RESULT: {ui_result}")
+        elif ui_result == "failure" and not any(
+            row["area"] not in ("apple-kit", "apple-core-smoke") for row in summary["failed_tests"]
+        ):
+            problems.append("UI_RESULT failed without named UI test failures")
     if not only or "kit" in only.split(","):
         expected.append("kit")
         required.append("KIT_RESULT")
@@ -353,6 +362,7 @@ def verify_summary(results: Path, output: Path) -> int:
             problems.append(f"{job}: {os.environ.get(job, 'missing')}")
     if not expected:
         problems.append("No Apple jobs were planned")
+    summary["source_sha"] = os.environ.get("SOURCE_COMMIT")
     output.write_text(json.dumps(summary, indent=1))
     return int(bool(problems or summary["failed_tests"] or summary["flaky_tests"]))
 

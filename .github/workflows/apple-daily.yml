@@ -140,7 +140,7 @@ jobs:
     timeout-minutes: 110
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.key }}
     steps:
@@ -203,8 +203,10 @@ jobs:
           UI_RESULT: ${{ needs.ui.result }}
           ONLY: ${{ inputs.only }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
         run: |
           set -o pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
           python3 -I .github/apple-daily.py summary --results results --out apple-daily-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
