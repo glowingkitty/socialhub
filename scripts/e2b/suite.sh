@@ -178,8 +178,9 @@ run_suite() {
       cargo clippy --locked -p socialhub-vad --target wasm32-unknown-unknown -- -D warnings
       step "node --check"; node --check web/client.js && node --check web/app.js && node --check tests/browser-parity.mjs ;;
     rust-test)
-      # Each E2B checkout is disposable. Reserve room for the integration-test databases.
-      export CARGO_INCREMENTAL=0
+      # The workspace links many separate integration-test binaries. Strip their
+      # symbol tables to leave room for every binary and the service data.
+      export CARGO_PROFILE_DEV_STRIP=symbols CARGO_PROFILE_TEST_STRIP=symbols
       rust_toolchain; wasm_bindgen
       step "voice pause fixtures"; vad_fixtures
       services  # before browsers: both use apt, which takes a lock

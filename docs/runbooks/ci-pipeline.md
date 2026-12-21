@@ -48,12 +48,15 @@ Follow `journalctl --user -u socialhub-ci-full.service -f` or read `.local/ci/la
 Each batch stores its GitHub run URL, exact SHA, E2B log directory, timing and result under
 `.local/ci/runs/`. Missing shards, cancellation, flaky tests and failed checks block promotion. New dev
 commits can land while a batch runs. Only the tested SHA can advance main, even if dev is newer.
+The Swift bridge smoke tests and UI shards share prepared Apple dependencies and produce
+independent results. A smoke-test failure still blocks promotion while the UI shards finish.
 
 When a batch fails, the controller compares failures with the last green main and bisects the
 dev batch as needed. Each probe checks the same full suite and publishes no promotion status.
 When a first failing commit is established and it belongs to a submitted candidate, the controller
 wakes its chat through the registered connector waiter. Missing test coverage or infrastructure
-failures are reported as unattributed. The daily report can pick up unresolved failures. Submit the
+failures in a probe leave the affected suite unattributed. Results from other suites can still
+identify their failing commits. The daily report can pick up unresolved failures. Submit the
 fix through Tier 1 and request another full run. TestFlight keeps building from the last promoted main.
 
 ## Host setup

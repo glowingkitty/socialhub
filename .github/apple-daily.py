@@ -275,11 +275,12 @@ KIT_CASE = re.compile(r"Test Case '-\[(?:\w+\.)?(\w+) (\w+)\]' (passed|failed|sk
 KIT_ERROR = re.compile(r"error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)")
 
 
-def run_kit(out: Path) -> int:
+def run_kit(out: Path, package: str) -> int:
+    area = "core-smoke" if package == "CoreSmoke" else "kit"
     out.mkdir(parents=True, exist_ok=True)
-    log = out / "kit.log"
+    log = out / f"{area}.log"
     with log.open("w") as handle:
-        proc = subprocess.run(["swift", "test", "--package-path", str(APPLE / "SocialHubKit")],
+        proc = subprocess.run(["swift", "test", "--package-path", str(APPLE / package)],
                               stdout=handle, stderr=subprocess.STDOUT, text=True)
     text = log.read_text(errors="replace")
     messages: dict[str, str] = {}
@@ -287,12 +288,12 @@ def run_kit(out: Path) -> int:
         messages.setdefault(f"{m.group(1)}/{m.group(2)}", m.group(3)[:400])
     tests = [{"id": f"{m.group(1)}/{m.group(2)}", "status": m.group(3), "seconds": float(m.group(4)),
               "message": messages.get(f"{m.group(1)}/{m.group(2)}", "")} for m in KIT_CASE.finditer(text)]
-    result = {"device": "kit", "shard": "1/1", "tests": tests, "build": "ok" if tests else "failed", "not_run": []}
+    result = {"device": area, "shard": "1/1", "tests": tests, "build": "ok" if tests else "failed", "not_run": []}
     if not tests:
         result["error"] = "no test result in the swift test output (build failure?): " + " | ".join(text.strip().splitlines()[-5:])[:600]
     (out / "result.json").write_text(json.dumps(result, indent=1))
     failed = [t for t in tests if t["status"] == "failed"]
-    print(f"kit: {len(tests)} tests, {len(failed)} failed (exit {proc.returncode})", flush=True)
+    print(f"{area}: {len(tests)} tests, {len(failed)} failed (exit {proc.returncode})", flush=True)
     return 1 if failed or not tests or proc.returncode else 0
 
 
@@ -306,7 +307,7 @@ def summarize(results: Path) -> dict:
     problems: list[str] = []
     for path in sorted(results.rglob("result.json")):
         data = json.loads(path.read_text())
-        area = "apple-" + re.sub(r"-\d+-of-\d+$", "", data["device"]) if data["device"] != "kit" else "apple-kit"
+        area = "apple-" + re.sub(r"-\d+-of-\d+$", "", data["device"])
         a = areas.setdefault(area, {"passed": 0, "failed": 0, "flaky": 0, "skipped": 0, "not_run": 0, "collected": 0})
         for t in data["tests"]:
             a["collected"] += 1
@@ -327,16 +328,18 @@ def verify_summary(results: Path, output: Path) -> int:
     matrix = json.loads(os.environ.get("MATRIX") or "{}")
     expected = [entry["key"] for entry in matrix.get("include", [])]
     only = os.environ.get("ONLY", "")
+    required = ["PLAN_RESULT"]
+    if expected:
+        required.extend(("PREPARE_RESULT", "UI_RESULT"))
     if not only or "kit" in only.split(","):
         expected.append("kit")
+        required.append("KIT_RESULT")
+    if not only:
+        expected.append("core-smoke")
+        required.append("CORE_SMOKE_RESULT")
     for key in expected:
         if not (results / f"result-{key}" / "result.json").is_file():
             problems.append(f"Missing Apple result: {key}")
-    required = ["PLAN_RESULT"]
-    if "kit" in expected:
-        required.append("KIT_RESULT")
-    if any(key != "kit" for key in expected):
-        required.extend(("PREPARE_RESULT", "UI_RESULT"))
     for job in required:
         if os.environ.get(job) != "success":
             problems.append(f"{job}: {os.environ.get(job, 'missing')}")
@@ -351,6 +354,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan"); p.add_argument("--tests-per-shard", type=int, default=45); p.add_argument("--only", default="")
     k = sub.add_parser("kit"); k.add_argument("--out", type=Path, required=True)
+    k.add_argument("--package", choices=("SocialHubKit", "CoreSmoke"), default="SocialHubKit")
     r = sub.add_parser("run"); r.add_argument("--device", required=True); r.add_argument("--shard", required=True)
     r.add_argument("--out", type=Path, required=True); r.add_argument("--only", default="")
     s = sub.add_parser("summary"); s.add_argument("--results", type=Path, required=True); s.add_argument("--out", type=Path, required=True)
@@ -375,7 +379,7 @@ def main() -> int:
         print(json.dumps(plan(args.tests_per_shard, args.only), separators=(",", ":")))
         return 0
     if args.cmd == "kit":
-        return run_kit(args.out)
+        return run_kit(args.out, args.package)
     if args.cmd == "run":
         return run_shard(args.device, args.shard, args.out, args.only)
     summary = summarize(args.results)

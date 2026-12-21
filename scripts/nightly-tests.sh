@@ -70,7 +70,7 @@ infra() {
   [[ "$rc" == 0 ]] && return 1
   [[ "$rc" == 124 ]] && return 0
   grep -q 'in Linux E2B sandbox' "$log" || return 0
-  grep -qE 'E2B repository run timed out|RemoteUnavailable|SandboxException|no E2B capacity|sandbox (was )?not found|e2b: (standalone|runner)' "$log" && return 0
+  grep -qE 'E2B repository run timed out|RemoteUnavailable|SandboxException|no E2B capacity|sandbox (was )?not found|e2b: (standalone|runner)|No space left on device' "$log" && return 0
   # The sandbox started, but the suite printed nothing of its own (killed before the first step).
   grep -q '^=== ' "$log" || return 0
   # A download that failed while the sandbox was being set up (toolchain, services, browsers):

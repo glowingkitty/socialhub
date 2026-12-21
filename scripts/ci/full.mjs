@@ -59,7 +59,7 @@ async function full(revision, previous, purpose) {
     });
     const data = maybeRead(file);
     if (exit || data?.sha !== revision) throw new Error(`E2B did not produce evidence for ${revision} (exit ${exit})`);
-    result.e2b = { logs: data.logs };
+    result.e2b = { logs: data.logs, infra: data.infra ?? [] };
     const failedJobs = [];
     for (const job of e2bJobs) {
       const jobFile = join(data.logs, `${job}.rc`);
@@ -95,6 +95,19 @@ async function full(revision, previous, purpose) {
 }
 
 const fingerprints = (result) => new Set([...result.failed_tests, ...result.flaky_tests].map(({ area, id }) => `${area}: ${id}`));
+function hasComparableEvidence(result, area) {
+  const counts = result.areas[area];
+  if (!counts?.collected || counts.not_run) return false;
+  if (area.startsWith('e2b-')) {
+    const suite = area.slice('e2b-'.length);
+    if (result.e2b.infra?.some((job) => job === suite || job.replace(/-\d+$/, '') === suite)) return false;
+    return counts.result === 'passed' || counts.failed > 0;
+  }
+  const device = area.slice('apple-'.length);
+  return !result.problems.some((problem) => problem.startsWith(`${area} `)
+    || problem === `Missing Apple result: ${device}`
+    || new RegExp(`^Missing Apple result: ${device}-(?:[0-9]+-of-[0-9]+|rerun)$`).test(problem));
+}
 function candidates() {
   const candidates = join(state, 'candidates');
   if (!existsSync(candidates)) return [];
@@ -133,14 +146,16 @@ async function diagnose(previous, result) {
   };
   const lastGreen = checkStatus(previous, promotion) === 'success';
   const baselineResult = lastGreen ? null : await probe(previous);
-  if (baselineResult?.problems.some((problem) => /evidence unavailable|infrastructure|Missing Apple result/.test(problem))) {
-    log('No reliable full-suite baseline; promotion remains blocked');
-    return;
-  }
   const baseline = baselineResult ? fingerprints(baselineResult) : new Set();
   const culprits = new Map();
+  let inconclusive = 0;
   for (const fingerprint of targets) {
     if (baseline.has(fingerprint)) continue;
+    const area = fingerprint.split(': ')[0];
+    if (baselineResult && !hasComparableEvidence(baselineResult, area)) {
+      inconclusive++;
+      continue;
+    }
     let low = -1;
     let high = commits.length - 1;
     let attributable = true;
@@ -148,15 +163,15 @@ async function diagnose(previous, result) {
       const mid = Math.floor((high + low) / 2);
       const candidate = await probe(commits[mid]);
       if (fingerprints(candidate).has(fingerprint)) high = mid;
-      else if (!candidate.problems.some((problem) => /evidence unavailable|infrastructure|Missing Apple result/.test(problem))
-        && candidate.areas[fingerprint.split(': ')[0]]?.collected > 0) low = mid;
+      else if (hasComparableEvidence(candidate, area)) low = mid;
       else { attributable = false; break; }
     }
-    if (!attributable) continue;
+    if (!attributable) { inconclusive++; continue; }
     const commit = commits[high];
     if (!culprits.has(commit)) culprits.set(commit, []);
     culprits.get(commit).push(fingerprint);
   }
+  if (inconclusive) log(`Could not attribute ${inconclusive} failure(s) because the corresponding probe results were incomplete`);
   for (const [commit, failures] of culprits) {
     const chat = ownerOf(commit);
     log(`First failing revision ${commit} for ${failures.length} failure(s)`);

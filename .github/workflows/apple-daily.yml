@@ -48,7 +48,10 @@ jobs:
         env:
           PER_SHARD: ${{ inputs.tests_per_shard }}
           ONLY: ${{ inputs.only }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
           plan="$(python3 -I .github/apple-daily.py plan --tests-per-shard "$PER_SHARD" --only "$ONLY")"
           echo "matrix=$plan" >> "$GITHUB_OUTPUT"
           echo "ui=$(echo "$plan" | python3 -c 'import json,sys; print(json.load(sys.stdin)["ui"])')" >> "$GITHUB_OUTPUT"
@@ -84,7 +87,6 @@ jobs:
           persist-credentials: false
       - name: Build the core and the summary runtime
         env:
-          ONLY: ${{ inputs.only }}
           APPLE_CI_MODE: apple-ui   # also writes the long-chat journal that LongChatUITests read
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
@@ -92,9 +94,6 @@ jobs:
           ./apple/scripts/prepare-summary-runtime.sh --with-simulator
           mkdir -p "$RUNNER_TEMP/share"
 
-          if [[ -z "$ONLY" ]]; then
-            swift test --package-path apple/CoreSmoke
-          fi
           tar -C apple -cf "$RUNNER_TEMP/share/prepared.tar" build/core/SocialHubCore.xcframework build/summary-runtime
           cp "$RUNNER_TEMP/long-chat-journal.json" "$RUNNER_TEMP/share/" 2>/dev/null || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -103,6 +102,35 @@ jobs:
           path: ${{ runner.temp }}/share
           retention-days: 2
           compression-level: 0
+
+  core-smoke:
+    needs: prepare
+    if: inputs.only == ''
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: prepared
+          path: ${{ runner.temp }}/share
+      - name: Run the Swift bridge smoke tests
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          tar -C apple -xf "$RUNNER_TEMP/share/prepared.tar"
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
+          python3 -I .github/apple-daily.py kit --package CoreSmoke --out "$RUNNER_TEMP/out"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: result-core-smoke
+          path: ${{ runner.temp }}/out
+          retention-days: 14
 
   ui:
     needs: [plan, prepare]
@@ -130,7 +158,12 @@ jobs:
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate --spec apple/project.yml
       - name: Build, run the shard, retry its failures once
-        run: python3 -I .github/apple-daily.py run --device "${{ matrix.device }}" --shard "${{ matrix.shard }}" --only "${{ matrix.only }}" --out "$RUNNER_TEMP/out"
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
+          python3 -I .github/apple-daily.py run --device "${{ matrix.device }}" --shard "${{ matrix.shard }}" --only "${{ matrix.only }}" --out "$RUNNER_TEMP/out"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -139,7 +172,7 @@ jobs:
           retention-days: 14
 
   summary:
-    needs: [plan, kit, prepare, ui]
+    needs: [plan, kit, prepare, core-smoke, ui]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -158,10 +191,14 @@ jobs:
           PLAN_RESULT: ${{ needs.plan.result }}
           KIT_RESULT: ${{ needs.kit.result }}
           PREPARE_RESULT: ${{ needs.prepare.result }}
+          CORE_SMOKE_RESULT: ${{ needs.core-smoke.result }}
           UI_RESULT: ${{ needs.ui.result }}
           ONLY: ${{ inputs.only }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           set -o pipefail
+          git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+          git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
           python3 -I .github/apple-daily.py summary --results results --out apple-daily-summary.json | tee -a "$GITHUB_STEP_SUMMARY"
           python3 -I .github/apple-daily.py verify-summary --results results --out apple-daily-summary.json
       - if: always()
