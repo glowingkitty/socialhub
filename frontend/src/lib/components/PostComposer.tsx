@@ -41,6 +41,7 @@ import { localPostDrafts } from "#lib/post-drafts";
 import type { DraftContent, PostDrafts as PostDraftsApi } from "#lib/backend/types";
 import PostDrafts from "./PostDrafts";
 import PostAudioPlayer from "./PostAudioPlayer";
+import { tick } from "#lib/haptics";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import { photoGPS } from "#lib/photo-gps";
@@ -140,6 +141,11 @@ function pendingCrosspostDefaults(key: string): string[] | undefined {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
     return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : undefined;
   } catch { return undefined; }
+}
+
+function appendTranscript(text: string, transcript?: string) {
+  const spoken = transcript?.trim();
+  return spoken ? [text, spoken].filter(Boolean).join("\n\n") : text;
 }
 
 function DraftAudioPlayer({ audio }: { audio: PreparedPostAudio }) {
@@ -421,7 +427,6 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     media: preview?.media ?? [] as PreparedPostMedia[],
     audio: preview?.audio,
     poll: preview?.poll,
-    includeAudio: true,
     audioTranscriptionFailed: false,
     /** The one-time public audio notice is open; posting resumes with the choice (and schedule). */
     audioNotice: null as null | { scheduleAt: string | null },
@@ -701,7 +706,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     if (!state.textEngaged) element.scrollTop = 0;
   }, [state.text, state.textEngaged]);
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
-    state.audio?.id, state.audio?.transcript.text, state.includeAudio, state.poll]);
+    state.audio?.id, state.poll]);
   useEffect(() => {
     if (preview || fromShare || !draftReady.current) return;
     const timer = setTimeout(() => {
@@ -721,11 +726,11 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
 
   function draftContent(): DraftContent {
     return { text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media,
-      flagged: state.flagged, audio: state.audio, includeAudio: state.includeAudio, poll: state.poll };
+      flagged: state.flagged, audio: state.audio, poll: state.poll };
   }
   /** Show a stored draft (from this browser's copy or from the list). */
   function applyDraft(draft: DraftContent, draftId?: string, revision?: number) {
-    state.text = draft.text;
+    state.text = appendTranscript(draft.text, draft.audio?.transcript.text);
     state.audience = draft.audience;
     state.usesDefaultAudience = false;
     if (draft.location !== undefined) {
@@ -740,9 +745,11 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       }
     }
     state.media = draft.media;
-    state.audio = draft.audio;
+    // Older drafts kept their transcript inside the attachment and could exclude the clip.
+    state.audio = draft.audio && draft.includeAudio !== false
+      ? { ...draft.audio, transcript: { text: "" } }
+      : undefined;
     state.poll = draft.poll;
-    state.includeAudio = draft.includeAudio ?? true;
     state.flagged = draft.flagged ?? [];
     state.draftId = draftId;
     state.draftRevision = revision ?? 0;
@@ -845,15 +852,14 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     if (project && !references.some(({ kind, id }) => kind === project.kind && id === project.id)) references.unshift(project);
     return [state.text.trim(), ...references.slice(0, 10).map(({ kind, id }) => gatheringLink(kind, id))].filter(Boolean).join("\n");
   }
-  const audio = state.includeAudio ? state.audio : undefined;
-  const transcriptOnly = !state.includeAudio ? state.audio?.transcript.text.trim() : undefined;
+  const audio = state.audio;
   const publicAudio = !!audio && state.audience === "public";
   const poll = state.poll && { questions: state.poll.questions.map(({ prompt, options }) => ({
     prompt: prompt.trim(), options: options.map((option) => option.trim()),
   })) };
   const pollBlocked = !!poll && (state.audience !== "public" || poll.questions.some(({ prompt, options }) =>
     !prompt || options.some((option) => !option) || new Set(options.map((option) => option.toLowerCase())).size !== options.length));
-  const hasDraft = !!(state.text.trim() || transcriptOnly || audio || state.media.length || state.preparing.length || project || poll);
+  const hasDraft = !!(state.text.trim() || audio || state.media.length || state.preparing.length || project || poll);
   const postMediaCost = audio ? [...state.media, audio] : state.media;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
@@ -903,7 +909,6 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     state.media = [];
     state.audio = undefined;
     state.poll = undefined;
-    state.includeAudio = true;
     state.audioTranscriptionFailed = false;
     originals.current.clear();
     photoPositions.current.clear();
@@ -1282,7 +1287,6 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     const pending = state.audioNotice;
     state.audioNotice = null;
     state.audioChoice = choice;
-    if (choice === "transcript") state.includeAudio = false;
     void savePublicAudioChoice(preview ? null : account, preview ? null : choice).catch(() => {});
     void publish(pending?.scheduleAt ?? undefined, choice);
   }
@@ -1290,9 +1294,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   async function publish(scheduleAt?: string, audioDecision?: PublicAudioChoice) {
     // The first public post with a clip asks once: audio, or only its transcript (docs/specs/posting.md).
     const decision = publicAudio ? audioDecision ?? state.audioChoice : undefined;
-    const transcriptInstead = decision === "transcript";
-    const sendAudio = transcriptInstead ? undefined : audio;
-    const spokenText = transcriptInstead ? state.audio?.transcript.text.trim() : transcriptOnly;
+    const sendAudio = decision === "transcript" ? undefined : audio;
     if (!hasDraft || pollBlocked || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
     if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
@@ -1327,7 +1329,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
         await (processing.current ?? Promise.all(edits.current));
       }
       if (!mounted.current) return;
-      const text = [textWithReferences(), spokenText].filter(Boolean).join("\n\n");
+      const text = textWithReferences();
       const media = state.media;
       if (state.error || (!text && !media.length && !sendAudio && !poll)) return;
       if ([...text].length > POST_TEXT_LIMIT) { state.error = t("composer.linksRoom"); return; }
@@ -1447,8 +1449,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     ? quotaNote(state.quota, state.audience) : "";
   // Text limit (owner decision, 29 Nov 2026): 2,200 characters like Instagram; the counter shows
   // from 2,000 and posting is blocked above the limit (the server refuses longer text too).
-  const characters = [[state.text, transcriptOnly].filter(Boolean).join("\n\n"), audio?.transcript.text ?? ""]
-    .reduce((count, text) => Math.max(count, [...text].length), 0);
+  const characters = [...state.text].length;
   const overText = characters > POST_TEXT_LIMIT;
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
@@ -1505,7 +1506,17 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
         <button type="button" className="text-button" onClick={discardDraft}>{t("composer.discardDraft")}</button>
       </div>}
       <label htmlFor={id} className="sr-only">{t("composer.labelYourPost")}</label>
-      {state.audio && <DraftAudioPlayer audio={state.audio} />}
+      {audio && <div className="composer-audio">
+        <DraftAudioPlayer audio={audio} />
+        <button type="button" className="bottom-sheet-close composer-audio-close" disabled={locked}
+          aria-label={t("composer.removeAudio")} onClick={() => {
+            tick();
+            uploads?.discard(audio.id);
+            state.audio = undefined;
+            state.audioTranscriptionFailed = false;
+          }}>×</button>
+      </div>}
+      {audio && state.audioTranscriptionFailed && <p role="status">{t("composer.audioTranscriptError")}</p>}
       <textarea ref={field} id={id} className="composer-field-surface" placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
         aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
         aria-describedby={textFlagged ? id + "-text-flag" : undefined}
@@ -1550,25 +1561,6 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
         <strong>{t("composer.textFlagged", { category: flagLabel(state.flaggedText!.category) })}</strong>{" "}
         {state.flaggedText!.reason} {t("composer.textFlaggedFix")}
       </p>}
-      {state.audio && <section className="composer-audio" aria-label={t("composer.postAudio")}>
-        <div className="composer-audio-controls">
-          <label><input type="checkbox" checked={state.includeAudio} disabled={locked}
-            onChange={(event) => { state.includeAudio = event.currentTarget.checked; }} /> {t("composer.includeAudio")}</label>
-          <span>{mediaDuration(state.audio.duration)}</span>
-          <button type="button" className="button outline" disabled={locked} onClick={() => {
-            state.audio = undefined;
-            state.audioTranscriptionFailed = false;
-          }}>{t("composer.removeAudio")}</button>
-        </div>
-        {state.audioTranscriptionFailed && <p role="status">{t("composer.audioTranscriptError")}</p>}
-        <label>{t("composer.audioTranscript")}
-          <textarea value={state.audio.transcript.text} readOnly={locked} onChange={(event) => {
-            const clip = state.audio;
-            if (clip) state.audio = { ...clip, transcript: { text: event.currentTarget.value, lang: clip.transcript.lang } };
-          }} />
-        </label>
-        {publicAudio && state.audioChoice === "transcript" && <p role="status">{t("composer.publicAudioTranscriptOnly")}</p>}
-      </section>}
       {state.audioNotice && <BottomSheet heading={t("composer.publicAudioNoticeTitle")} className="composer-public-audio"
         onClose={() => { state.audioNotice = null; }}>
         <p>{t("composer.publicAudioNotice")}</p>
@@ -1663,8 +1655,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       {sketch && <SketchEditor onCancel={() => setSketch(false)} onDone={(file) => { setSketch(false); attach([file]); }} />}
       {state.picker === "audio" && <PostAudioRecorder onClose={() => { state.picker = ""; }}
         onRecorded={(clip, failed) => {
-          state.audio = clip;
-          state.includeAudio = true;
+          if (state.audio) uploads?.discard(state.audio.id);
+          state.text = appendTranscript(state.text, clip.transcript.text);
+          state.audio = { ...clip, transcript: { text: "" } };
           state.audioTranscriptionFailed = failed;
           state.picker = "";
         }} />}

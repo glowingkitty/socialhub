@@ -67,12 +67,12 @@ test("recorded post audio survives reload and is published through the encrypted
   const recorder = page.getByRole("region", { name: "Record audio clip" });
   await expect(recorder).toContainText(speech ? "0:05" : "0:02");
   await recorder.getByRole("button", { name: "Done", exact: true }).click();
-  const transcript = composer.getByRole("textbox", { name: "Transcript" });
+  const transcript = composer.getByRole("textbox", { name: "Your post" });
   await expect(transcript).toHaveValue(speech ? /\S/ : "The seedlings are ready.", { timeout: 90_000 });
   const spoken = await transcript.inputValue();
   await expect(composer.getByRole("slider", { name: "Voice message position" })).toBeVisible();
   captions.endStep("Record a clip and review its editable transcript.");
-  await expect(composer.getByRole("checkbox", { name: "Include audio" })).toBeChecked();
+  await expect(composer.getByRole("button", { name: "Remove audio clip" })).toBeVisible();
   // The draft (with the clip) is kept sealed: one sealed row, and its transcript nowhere in clear.
   await expect.poll(() => page.evaluate(async () => new Promise<boolean>((resolve) => {
     const db = indexedDB.open("socialhub-post-draft-v2");
@@ -89,8 +89,8 @@ test("recorded post audio survives reload and is published through the encrypted
   await expect(transcript).toHaveValue(spoken);
   captions.endStep("The recording and transcript return after reloading the draft.");
 
-  const caption = "An update from the garden.";
-  await composer.getByRole("textbox", { name: "Your post" }).fill(caption);
+  const caption = `An update from the garden.\n\n${spoken}`;
+  await transcript.fill(caption);
   const bodies: Buffer[] = [];
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -130,7 +130,7 @@ test("recorded post audio survives reload and is published through the encrypted
   sql(`UPDATE posts SET scheduled_at=now()-interval '2 seconds' WHERE id='${result.id}'`);
   await expect.poll(() => sql(`SELECT status FROM posts WHERE id='${result.id}'`), { timeout: 45_000 }).toBe("published");
   await page.reload();
-  const player = page.locator(".post-audio").filter({ hasText: spoken }).first();
+  const player = page.locator("[data-pinned-post]").filter({ hasText: spoken }).locator(".post-audio").first();
   await expect(player.getByRole("button", { name: "Play audio clip" })).toBeVisible({ timeout: 30_000 });
   await expect(player.locator("audio")).toHaveJSProperty("paused", true);
   await expect(player.getByRole("slider", { name: "Voice message position" })).toBeVisible();
@@ -163,7 +163,6 @@ test("recorded post audio survives reload and is published through the encrypted
   // The photo travels as three encrypted objects (file, preview, feed size); the clip is the fourth.
   expect(sql(`SELECT count(*) FROM post_media WHERE post_id='${result.id}'`)).toBe("4");
   captions.endStep("The feed plays the clip after a tap. The media and transcript travel encrypted.");
-  if (speech) await expect(player.locator("mark")).toBeVisible();
   await page.screenshot({ path: info.outputPath("post-audio-playback.png") });
   if (speech) {
     const clip = await audio.evaluate((element: HTMLAudioElement & {
@@ -171,7 +170,6 @@ test("recorded post audio survives reload and is published through the encrypted
     }) => element.proof!);
     await writeFile(info.outputPath("browser-audio.webm"), Uint8Array.from(clip.bytes));
     await writeFile(info.outputPath("browser-audio.start"), String(clip.at - started));
-    captions.endStep("The highlighted word follows the recorded speech.");
   }
   await captions.save();
 });

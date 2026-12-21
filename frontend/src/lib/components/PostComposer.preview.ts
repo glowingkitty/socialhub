@@ -1,4 +1,5 @@
 import { namingPoll } from "./PostPoll.preview";
+import { postAudioWav } from "#lib/post-audio";
 import type { ComposerPreview } from './PostComposer';
 import type { ModerationStanding, PublishResult } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
@@ -54,20 +55,20 @@ const blockedAnswer = (category: string, reason: string, flagged: { text: boolea
   id: 'rejected-post', status: 'blocked', reason,
   moderation: { outcome: 'block', category, reason, flagged, attempt: { strike: false }, statement: statement('not_published', category, reason, 'rejected-post') },
 });
+const audioPostText = "Notes from the garden.\n\nThe first seedlings are ready to move outside.";
+const previewClip = {
+  ...postAudioWav(Float32Array.from({ length: 7 * 16_000 }, (_, i) =>
+    Math.sin(i * 0.1) * (0.12 + 0.1 * Math.sin(i * 0.0007)))),
+  id: "preview-clip",
+  kind: "audio" as const,
+  transcript: { text: "" },
+};
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
   questionnaire: { preview: { audience: 'public', publicAudience: true, poll: namingPoll } },
-  audioClip: { preview: {
-    text: 'Notes from the garden.',
-    audio: { kind: 'audio', id: 'preview-clip', duration: 7, file: new Blob([], { type: 'audio/wav' }),
-      transcript: { text: 'The first seedlings are ready to move outside.', lang: 'en' } },
-  } },
+  audioClip: { preview: { text: audioPostText, audio: previewClip } },
   // The first post for Everyone with a clip asks once: audio, or only the transcript.
-  publicAudioClip: { preview: {
-    text: 'Notes from the garden.', audience: 'public', publicAudience: true,
-    audio: { kind: 'audio', id: 'preview-clip', duration: 7, file: new Blob([], { type: 'audio/wav' }),
-      transcript: { text: 'The first seedlings are ready to move outside.', lang: 'en' } },
-  } },
+  publicAudioClip: { preview: { text: audioPostText, audio: previewClip, audience: 'public', publicAudience: true } },
   // Buffer connected (synthetic channels, crosspost-preview.ts): the picker on a public draft,
   // with what Bluesky and Instagram would refuse.
   crosspostPicker: { preview: {
