@@ -13,8 +13,7 @@ final class EventsUITests: SocialHubUITestCase {
         let app = launch(section: "events")
         waitFor(app.staticTexts["Events nearby"])
         waitFor(app.descendants(matching: .any).matching(identifier: "community-map").firstMatch)
-        let card = app.buttons["event-crafting"]
-        waitFor(card)
+        let card = revealEvent("crafting", in: app)
         card.tap()
         XCTAssertFalse(app.buttons["share-profile"].exists)
         XCTAssertTrue(app.buttons["event-calendar"].exists)
@@ -28,12 +27,12 @@ final class EventsUITests: SocialHubUITestCase {
         app.buttons["event-going"].tap()
         XCTAssertTrue(app.buttons["Join event"].waitForExistence(timeout: 5))
         app.buttons["breadcrumb"].tap()
-        XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
+        revealEvent("crafting", in: app)
     }
 
     func testVenueLinkOpensTheSpace() {
         let app = launch(section: "events")
-        app.buttons["event-crafting"].tap()
+        revealEvent("crafting", in: app).tap()
         let venue = app.buttons["venue-link"]
         waitFor(venue)
         // The link sits near the bottom edge on phones: scroll it fully into view first.
@@ -94,6 +93,22 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertLessThan(button.frame.midY, bottom)
     }
 
+    @discardableResult
+    private func revealEvent(_ id: String, in app: XCUIApplication,
+                             file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let list = app.scrollViews["events-list"]
+        waitFor(list, file: file, line: line)
+        let card = list.buttons["event-\(id)"]
+        for _ in 0..<8 where !card.isHittable {
+            // Start below the overview map so the drag scrolls the lazy list.
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
+            let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(card.isHittable, "Could not reveal event-\(id)", file: file, line: line)
+        return card
+    }
+
     func testMapToggleExpandsAndCollapses() {
         let app = launch(section: "events")
         waitFor(app.descendants(matching: .any).matching(identifier: "community-map").firstMatch)
@@ -103,7 +118,7 @@ final class EventsUITests: SocialHubUITestCase {
         XCTAssertEqual(app.buttons["toggle-map"].label, "Hide map")
         app.buttons["toggle-map"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch.waitForNonExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["event-crafting"].waitForExistence(timeout: 5))
+        revealEvent("crafting", in: app)
     }
 
     func testCoLocatedEventsOpenInChronologicalOrderFromMap() {
@@ -118,8 +133,8 @@ final class EventsUITests: SocialHubUITestCase {
         let chip = app.buttons["map-location-filter"]
         let morning = app.buttons["event-morning"]
         let evening = app.buttons["event-evening"]
+        XCTAssertTrue(map.waitForNonExistence(timeout: 5), "A same-place cluster should close the full map")
         waitFor(chip)
-        XCTAssertTrue(map.waitForNonExistence(timeout: 5))
         waitFor(morning)
         waitFor(evening)
         XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")
@@ -135,7 +150,7 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(chip)
         chip.tap()
         XCTAssertTrue(chip.waitForNonExistence(timeout: 5))
-        waitFor(app.buttons["event-zine-fair"])
+        revealEvent("zine-fair", in: app)
     }
 
     func testAddEvent() {
@@ -224,11 +239,11 @@ final class EventsUITests: SocialHubUITestCase {
     func testEventsScreenshots() {
         for appearance in ["light", "dark"] {
             var app = launch(appearance: appearance, section: "events")
-            waitFor(app.buttons["event-crafting"])
+            waitFor(app.staticTexts["Events nearby"])
             Thread.sleep(forTimeInterval: 1.5)
             snapshot(app, "\(device)-\(appearance)-events")
 
-            app.buttons["event-crafting"].tap()
+            revealEvent("crafting", in: app).tap()
             waitFor(app.buttons["event-rsvp-open"])
             Thread.sleep(forTimeInterval: 1.0)
             snapshot(app, "\(device)-\(appearance)-event-detail")

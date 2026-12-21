@@ -92,11 +92,11 @@ struct CommunityMap: View {
 
     // MARK: Map
 
-    private var map: some View {
+    @ViewBuilder private var map: some View {
         let (markers, titles) = currentMarkers
         let singles = markers.filter { !$0.isCluster }
         let bubbles = markers.filter { $0.isCluster }
-        return Map(position: $position, interactionModes: interactionModes) {
+        let surface = Map(position: $position, interactionModes: interactionModes) {
             ForEach(places.filter { $0.radiusM != nil }) { place in
                 MapCircle(center: place.point.mapCoordinate, radius: place.radiusM ?? 0)
                     .foregroundStyle(theme.accent.opacity(0.12))
@@ -121,12 +121,14 @@ struct CommunityMap: View {
         .onMapCameraChange(frequency: .onEnd) { context in
             viewport = ClusterViewport(region: context.region, size: size)
         }
-        // Full-map annotation buttons own their taps. A map-wide tap is only needed in the
-        // mini map and on detail pages, where the uncovered map has its own action.
-        .gesture(TapGesture().onEnded {
-            if mode == .still { openInMaps() }
-            else { onExpand?() }
-        }, including: mode == .full ? .none : .all)
+        if mode == .full {
+            surface
+        } else {
+            surface.gesture(TapGesture().onEnded {
+                if mode == .still { openInMaps() }
+                else { onExpand?() }
+            })
+        }
     }
 
     private var interactionModes: MapInteractionModes {
