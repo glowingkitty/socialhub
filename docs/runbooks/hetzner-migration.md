@@ -4,9 +4,26 @@ Moves SocialHub from the OpenMates dev host (Docker Compose, Garage, Postgres) t
 account: one Cloud VM plus Hetzner Object Storage (S3), as recommended in
 [staging-hosting.md](../specs/staging-hosting.md) option (a). Marco's part is the click list in
 [hetzner-checklist.md](hetzner-checklist.md); everything else is in `infra/hetzner/` and `scripts/s3/`.
-Status on 21 December 2026: the managed SocialHub project token and Gandi DNS reads work.
-The live API reports CX23 availability in `fsn1`. The managed client blocked the first Hetzner
-write pending Marco's interactive authorization. No VM, buckets, rehearsal or DNS cutover yet.
+Status on 21 December 2026: the managed Hetzner and Gandi clients can read the project and DNS.
+The API reports CX23 availability in `fsn1`. Marco authorized the quoted production resources
+via the authenticated owner connector. The installed provider guard still requires a terminal
+grant and does not consume that receipt. The VM, buckets, rehearsal and cutover are pending.
+
+## Approvals
+
+For any request that creates costs, send one short Discord message labelled **SocialHub**. Include
+a two-column table with what gets created and the monthly price, then the total. Ask for yes or no.
+A verified yes authorizes that purchase. Keep terminal commands out of the message and limit
+status updates to one to three lines.
+
+| What gets created | Monthly price excl. VAT |
+|---|---:|
+| One CX23 in Falkenstein, with IPv4 and automatic backups | €7.09 |
+| Object Storage base fee for both buckets | €6.49 |
+| **Total before usage overages** | **€13.58 (about €13.60)** |
+
+After the live no-downtime rehearsal, send the result in Discord and ask one separate yes/no
+question for the maintenance window.
 
 ## What moves and what does not
 
