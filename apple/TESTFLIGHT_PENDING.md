@@ -28,4 +28,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: VoiceOver finds the post text field once, and the post composer field can be tapped again.
 - fixed: Tapping a Spotlight contact opens their profile directly.
 - fixed: Profile sections switch when you swipe between them on iPhone and iPad.
+- fixed: Profile tabs stay centred, and floating view buttons stay on lists and maps.
 <!-- pending:end -->

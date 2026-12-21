@@ -53,8 +53,6 @@ struct ProfilePage: View {
     var destination: OwnPostDestination? = nil
 
     @State private var externalBackground: ProfileBackground?
-    @State private var filterOpen = false
-    @State private var controlsCollapsed = false
     @State private var pendingTab: ProfileTab?
     @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
@@ -108,14 +106,6 @@ struct ProfilePage: View {
     private var tab: ProfileTab {
         ProfileTab.shown(views.tab, in: ProfileTab.order(contact: false, wide: false, hasMutuals: hasMutuals))
     }
-    private var hasViewButtons: Bool {
-        guard let person = model.person(personId), !guestPerson(person) else { return false }
-        switch tab {
-        case .posts: return !ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own).isEmpty
-        case .events: return !model.profileEvents(of: person, own: own).isEmpty
-        default: return false
-        }
-    }
     /// Someone else's real profile (not yours, a sample or a guest-preview card): Block and Report
     /// (web ProfilePage `otherPerson`).
     private func otherPerson(_ person: Person) -> Bool {
@@ -147,7 +137,7 @@ struct ProfilePage: View {
             composeTap = PostComposerTap(point: $0.location)
         })
         .background(theme.page)
-        .holdsShellControls(when: sheet != nil || filterOpen || menuOpen)
+        .holdsShellControls(when: sheet != nil || menuOpen)
         .animation(Motion.small(reduced: reduced), value: menuOpen)
         .animation(Motion.fade, value: sheet)
         .coverPresentation(item: $postsAtLocation) { selection in
@@ -176,8 +166,6 @@ struct ProfilePage: View {
         let columns = CollectionLayout.columns(for: postsWidth)
         // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
         let controlBottom: CGFloat = own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
-        let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
-        let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -196,7 +184,7 @@ struct ProfilePage: View {
                     // Guests have a card in place of profile sections.
                     if !guestPerson(person) {
                         ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth,
-                                        width: size.width, fitTabs: !own,
+                                        width: size.width,
                                         title: { $0.label }, identifier: { "profile-tab-" + $0.rawValue }, select: select) { section, active in
                             let sectionWidth = section == .posts
                                 ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
@@ -216,6 +204,7 @@ struct ProfilePage: View {
                                                   eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
                                                   mapHeight: max(280, min(480, size.height * 0.56)),
                                                   openMapPosts: { showMapPosts($0) },
+                                                  closePostsMap: { preferences.postsMap.wrappedValue = false },
                                                   setEventsMap: { preferences.eventsMap.wrappedValue = $0 },
                                                   destination: active ? destination : nil,
                                                   openProject: { id in
@@ -231,7 +220,7 @@ struct ProfilePage: View {
                         .id("profile-tabs")
                     }
                 }
-                .padding(.bottom, scrollBottom)
+                .padding(.bottom, inPane ? 30 : metrics.bottomInset)
             }
             .environment(\.centerPostPanel, { id in
                 withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
@@ -242,12 +231,10 @@ struct ProfilePage: View {
                 guard case .post(let id) = PostViewerFlow.landing(exit, shownIDs: [], hasMore: false, paged: false) else { return }
                 reader.scrollTo(id, anchor: .center)
             })
-            .collapsesViewOptions(onCollapse: collapseControls, onTop: { controlsCollapsed = false })
+            .collapsesViewOptions(onCollapse: collapseControls)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier(own ? "own-profile" : "person-profile")
             .onChange(of: tab) { _, _ in
-                filterOpen = false
-                controlsCollapsed = false
                 revealMetHere(reader)
             }
             .onChange(of: model.pendingAdd) { _, request in
@@ -292,16 +279,7 @@ struct ProfilePage: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if filterOpen && hasViewButtons {
-                profileFilters()
-                    .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
-            }
-            if hasViewButtons {
-                profileViewButtons()
-                    .viewControlsDock()
-                    .padding(.bottom, chrome.hidden ? ScrollChrome.edgeBottom : controlBottom)
-                    .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
-            } else if chrome.hidden {
+            if chrome.hidden {
                 ShowControlsButton(action: chrome.restore)
                     .padding(.leading, 10)
                     .padding(.bottom, ScrollChrome.edgeBottom)
@@ -358,57 +336,8 @@ struct ProfilePage: View {
     }
 
     private var collapseControls: (() -> Void)? {
-        guard !controlsCollapsed, !chrome.hidden, !chrome.locked,
-              !filterOpen, !menuOpen, sheet == nil else { return nil }
-        if let collapse = chrome.collapse { return collapse }
-        return hasViewButtons ? { controlsCollapsed = true } : nil
-    }
-
-    private func profileViewButtons() -> some View {
-        let posts = tab == .posts
-        let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all || model.hideAiMedia)
-                           : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
-        return SectionViewButtons(
-            collapsed: controlsCollapsed || chrome.hidden, expand: {
-                controlsCollapsed = false
-                if chrome.hidden { chrome.restore() }
-            },
-            filterOpen: filterOpen, filterActive: active, mapOn: mapOpen, gridOn: views.postsGrid,
-            toggleMap: {
-                if posts {
-                    if destination != nil {
-                        preferences.tab.wrappedValue = .posts
-                        model.clearOwnPostTarget()
-                    }
-                    preferences.postsMap.wrappedValue = !mapOpen
-                }
-                else { preferences.eventsMap.wrappedValue.toggle() }
-            },
-            toggleGrid: posts ? {
-                var next = preferences.wrappedValue
-                next.postsGrid = !views.postsGrid
-                if destination != nil {
-                    next.tab = .posts
-                    model.clearOwnPostTarget()
-                }
-                next.postsMap = false
-                preferences.wrappedValue = next
-            } : nil,
-            toggleFilter: { filterOpen.toggle() }
-        )
-    }
-
-    @ViewBuilder private func profileFilters() -> some View {
-        if tab == .posts {
-            PostsFilterPanel(filter: .constant(.all), visibility: preferences.postsAudience, sort: preferences.postsSort,
-                             searchText: model.searchBinding(.profile(personId, .posts)), showsRelationship: false,
-                             onClose: { filterOpen = false })
-        } else if tab == .events {
-            GatheringFilterPanel(section: .events, labels: (all: L10n.Profile.filterAllEvents, mine: L10n.Profile.filterGoing),
-                                 onlyMine: preferences.eventsGoing, sort: preferences.eventsSort,
-                                 searchText: preferences.eventsSearch,
-                                 onClose: { filterOpen = false })
-        }
+        guard !chrome.hidden, !chrome.locked, !menuOpen, sheet == nil else { return nil }
+        return chrome.collapse
     }
 
     private func showMapPosts(_ ids: [String]?) {

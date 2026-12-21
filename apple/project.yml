@@ -850,6 +850,7 @@ targets:
       - path: SocialHubUITests/ComposerSurfaceUITests.swift
       - path: SocialHubUITests/ImageCropGestureUITests.swift
       - path: SocialHubUITests/ContactInviteUITests.swift
+      - path: SocialHubUITests/ProfileCarouselUITests.swift
     dependencies:
       - target: SocialHub_macOS
     settings:

@@ -88,44 +88,20 @@ final class PostAuthorTapUITests: SocialHubUITestCase {
         expectProfile(app, named: "Marco")
     }
 
-    /// The profile's Posts tab (list, viewer, map): the author's name and avatar stay enabled and
-    /// open that author's profile (here the profile already shown, so it stays, without a second
-    /// copy pushed on top).
+    /// The author row stays enabled when opening a post from the same profile.
     func testInAProfilesPostsTabTheNameAndAvatarOpenThatProfile() {
         let app = launch(section: "posts", extra: ["-SHOpenPerson", "marco"])
         expectProfile(app, named: "Marco")
-        let grid = app.buttons["toggle-grid"]
-        if grid.exists, grid.label == "Show list" { grid.tap() }
-        let author = app.buttons.matching(identifier: "post-author-craft-night").firstMatch
-        reveal(app, author)
-        waitFor(author)
-        XCTAssertTrue(author.isEnabled)
-        tap("avatar", of: author)
-        expectProfile(app, named: "Marco")
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "person-profile").count, 1, "not pushed twice")
-
-        // Its viewer.
-        let media = app.buttons.matching(identifier: "post-media-demo-post-folded-light").firstMatch
-        reveal(app, media)
-        waitFor(media)
-        media.tap()
-        app.buttons["media-author"].tap()
+        let tile = app.buttons["post-tile-craft-night"]
+        reveal(app, tile)
+        waitFor(tile)
+        tile.tap()
+        let viewerAuthor = app.buttons["media-author"]
+        waitFor(viewerAuthor)
+        viewerAuthor.tap()
         XCTAssertTrue(app.buttons["close-media"].waitForNonExistence(timeout: 3))
         expectProfile(app, named: "Marco")
-
-        // Its map: a pin opens the post, whose author row opens the profile.
-        for _ in 0..<8 where !app.buttons["toggle-map"].isHittable { app.swipeDown() }
-        app.buttons["toggle-map"].tap()
-        waitFor(element(app, "profile-posts-map"))
-        let pin = app.buttons["map-pin-craft-night"]
-        waitFor(pin)
-        pin.tap()
-        let dialog = element(app, "post-dialog")
-        let opened = app.buttons.matching(identifier: "post-author-craft-night").firstMatch
-        waitFor(opened)
-        tap("name", of: opened)
-        if dialog.exists { XCTAssertTrue(dialog.waitForNonExistence(timeout: 3)) }
-        expectProfile(app, named: "Marco")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "person-profile").count, 1)
     }
 
     func testTheAudienceAndLinkIconsOpenTheirPanelsNeverTheProfile() {

@@ -33,6 +33,7 @@ struct ProfileTabContent: View {
     let eventColumns: Int
     let mapHeight: CGFloat
     let openMapPosts: ([String]) -> Void
+    let closePostsMap: () -> Void
     let setEventsMap: (Bool) -> Void
     @State private var locationFilter: MapLocationFilter?
     let destination: OwnPostDestination?
@@ -117,6 +118,7 @@ struct ProfileTabContent: View {
                     PostsMap(pins: pins, center: nil, embedded: true, focus: focus, open: openMapPosts)
                         .frame(height: mapHeight)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .overlay(alignment: .topTrailing) { mapCloseButton(closePostsMap) }
                         .accessibilityIdentifier("profile-posts-map")
                         .transition(postsViewTransition(reduced: reduced))
                 }
@@ -244,6 +246,7 @@ struct ProfileTabContent: View {
                 results.fullMap
                     .frame(height: mapHeight)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .overlay(alignment: .topTrailing) { mapCloseButton { setEventsMap(false) } }
                     .accessibilityIdentifier("profile-events-map")
             } else {
                 results.list(embedded: true, showMap: !items.isEmpty && locationFilter == nil)
@@ -256,6 +259,17 @@ struct ProfileTabContent: View {
         .task(id: own && model.guest.isLive) {
             model.refreshEvents()
         }
+    }
+
+    private func mapCloseButton(_ close: @escaping () -> Void) -> some View {
+        Button(action: close) {
+            Image(systemName: "xmark")
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(theme.accent)
+        .accessibilityLabel(L10n.A11y.hideMap)
+        .accessibilityIdentifier("close-profile-map")
+        .padding(12)
     }
 
     /// Live accounts: this person's projects as this account may see them (end-to-end encrypted

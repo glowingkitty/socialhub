@@ -4518,9 +4518,11 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   containing app's media preparation. A browser page can only finish its sends while it stays open.
 
 
-- Connected profiles center Message between Call and Met, show one relationship glyph, and keep
-  the profile view controls bottom left on web and Apple (never inline; owner, 20 Dec 2026).
-  The tabs fit when possible and fade while paging when wider than the screen.
+- Connected profiles center Message between Call and Met and show one relationship glyph.
+  On web and Apple, the selected section centers in the profile pane and the list, map and filter
+  dock stays with the standalone collections. Expanded profile maps have their own close button.
+  `ProfileCarouselUITests` captures the matching `profile-carousel-posts` and `profile-carousel-middle`
+  states. Native maps use Apple Maps tiles and the shell uses OS safe areas.
   `ProfileUITests.testConnectedProfileCentersMessage` captures the matching `profile-connected-actions` state. Apple uses SF Symbols for the handset
   and OS safe areas for shell navigation. The simulator screenshot comparison is pending.
 

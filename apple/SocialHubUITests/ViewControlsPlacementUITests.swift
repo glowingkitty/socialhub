@@ -1,6 +1,6 @@
 // Placement rules (owner, 20 Dec 2026; AGENTS.md "App-wide presentation rules"): the floating view
-// controls (grid/list, map, filter) always sit at the bottom left, stacked, in Posts and in
-// another person's profile Posts tab; the "…" of a full-screen post sits at the top right, drawn
+// controls (grid/list, map, filter) sit at the bottom left in the Posts list. The "…" of a
+// full-screen post sits at the top right, drawn
 // like the close button at the top left. Web counterpart:
 // frontend/tests/components/floating-controls-placement.spec.ts.
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
@@ -39,18 +39,6 @@ final class ViewControlsPlacementUITests: SocialHubUITestCase {
             XCTAssertLessThan(map.maxY, filter.minY + 1)
         }
         snapshot(app, "\(device)-light-posts-view-controls-bottom-left")
-    }
-
-    func testAnotherPersonsPostsTabKeepsTheControlsAtTheBottomLeft() {
-        let app = launch()
-        let person = app.buttons["person-marco"]
-        waitFor(person)
-        person.tap()
-        let tab = app.buttons["profile-tab-posts"]
-        waitFor(tab)
-        tab.tap()
-        assertBottomLeft(app, ["open-filter"])
-        XCTAssertFalse(element(app, "profile-inline-view-controls").exists, "no controls inline at the top of the page")
     }
 
     func testFullScreenPostOptionsSitTopRightLikeTheCloseButton() {

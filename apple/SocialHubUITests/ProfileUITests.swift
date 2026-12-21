@@ -168,10 +168,7 @@ final class ProfileUITests: SocialHubUITestCase {
     }
 
     func testProfileMediaGridFillsItsContainer() {
-        let app = launch()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+        let app = launch(extra: ["-SHOpenPerson", "lena"])
         waitFor(element(app, "profile-posts-grid"))
         let tiles = ["drawing", "studio-motion", "quiet-sunday"].map {
             app.buttons["post-tile-\($0)"]
@@ -190,29 +187,13 @@ final class ProfileUITests: SocialHubUITestCase {
         XCTAssertEqual(tiles[1].frame.minX - first.maxX, 12, accuracy: 1)
         let third = tiles[2].frame
         XCTAssertEqual(third.minY, columns == 3 ? first.minY : first.maxY + 12, accuracy: 1)
-        app.buttons["toggle-grid"].tap()
-        let card = element(app, "post-drawing")
-        waitFor(card)
-        XCTAssertEqual(card.frame.width, min(width, 720), accuracy: 2)
     }
 
     func testProfilePostsDefaultToMediaGrid() {
-        let app = launch()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+        let app = launch(extra: ["-SHOpenPerson", "lena"])
         waitFor(element(app, "profile-posts-grid"))
-        XCTAssertEqual(app.buttons["toggle-grid"].label, "Show list")
-        XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")
-        waitFor(app.buttons["open-filter"])
         XCTAssertFalse(app.buttons["post-tile-demo-post-balcony-morning"].exists)
 
-        app.buttons["toggle-grid"].tap()
-        waitFor(element(app, "profile-posts-list"))
-        app.buttons["toggle-map"].tap()
-        waitFor(element(app, "profile-posts-map"))
-        app.buttons["toggle-grid"].tap()
-        waitFor(element(app, "profile-posts-grid"))
         let tile = app.buttons["post-tile-drawing"]
         waitFor(tile)
         if !tile.isHittable { app.swipeUp() }
@@ -224,26 +205,11 @@ final class ProfileUITests: SocialHubUITestCase {
         waitFor(element(app, "profile-posts-grid"))
     }
 
-    func testProfileEventsReuseMiniMapAndFilters() {
-        let app = launch()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+    func testProfileEventsKeepTheirEmbeddedMap() {
+        let app = launch(extra: ["-SHOpenPerson", "lena"])
         selectEventsTab(app)
         waitFor(element(app, "community-map"))
-        XCTAssertFalse(app.buttons["toggle-grid"].exists)
-        app.buttons["toggle-map"].tap()
-        waitFor(element(app, "profile-events-map"))
-        XCTAssertEqual(app.buttons["toggle-map"].label, "Hide map")
-        app.buttons["toggle-map"].tap()
         waitFor(element(app, "profile-events-list"))
-
-        app.buttons["open-filter"].tap()
-        waitFor(element(app, "events-search"))
-        app.buttons["filter-mine"].tap()
-        app.buttons["show-results"].tap()
-        waitFor(app.buttons["event-drawing-circle"])
-        XCTAssertFalse(app.buttons["event-crafting"].exists)
     }
 
     private func selectEventsTab(_ app: XCUIApplication) {
@@ -293,30 +259,15 @@ final class ProfileUITests: SocialHubUITestCase {
             Thread.sleep(forTimeInterval: 0.8)
             snapshot(app, "\(device)-\(appearance)-share-profile")
 
-            app.buttons["share-back"].tap()
-            let lena = app.buttons["person-lena"]
-            waitFor(lena)
-            lena.tap()
-            waitFor(element(app, "profile-posts-grid"))
-            waitFor(app.buttons["post-tile-drawing"])
-            snapshot(app, "\(device)-\(appearance)-person-posts-grid")
-            app.buttons["toggle-grid"].tap()
-            waitFor(element(app, "profile-posts-list"))
-            snapshot(app, "\(device)-\(appearance)-person-posts-list")
-            app.buttons["toggle-map"].tap()
-            waitFor(element(app, "profile-posts-map"))
-            Thread.sleep(forTimeInterval: 3)
-            snapshot(app, "\(device)-\(appearance)-person-posts-map")
-            app.buttons["toggle-map"].tap()
-            selectEventsTab(app)
-            waitFor(element(app, "community-map"))
-            Thread.sleep(forTimeInterval: 3)
-            snapshot(app, "\(device)-\(appearance)-person-events")
-            app.buttons["toggle-map"].tap()
-            waitFor(element(app, "profile-events-map"))
-            Thread.sleep(forTimeInterval: 3)
-            snapshot(app, "\(device)-\(appearance)-person-events-map")
             app.terminate()
+            let person = launch(appearance: appearance, extra: ["-SHOpenPerson", "lena"])
+            waitFor(element(person, "profile-posts-grid"))
+            waitFor(person.buttons["post-tile-drawing"])
+            snapshot(person, "\(device)-\(appearance)-person-posts-grid")
+            selectEventsTab(person)
+            waitFor(element(person, "community-map"))
+            snapshot(person, "\(device)-\(appearance)-person-events")
+            person.terminate()
         }
     }
 }

@@ -77,17 +77,13 @@ final class AiMediaFilterUITests: SocialHubUITestCase {
     }
 
     func testAProfilesPostsTabFollowsTheSameFilter() {
-        let app = launch(extra: ["-SHOpenPerson", "lena"])
+        let app = launch(extra: ["-SHOpenPerson", "lena", "-SHHideAiMedia"])
         waitFor(element(app, "person-profile"))
-        let studio = element(app, "post-tile-studio-motion")
-        reveal(app, studio)
-        XCTAssertTrue(studio.exists)
-        setFilter(app, on: true)
-        XCTAssertTrue(studio.waitForNonExistence(timeout: 3))
+        waitFor(element(app, "profile-posts-grid"))
+        XCTAssertFalse(element(app, "post-tile-studio-motion").exists)
         let note = element(app, "ai-hidden-note")
         reveal(app, note)
         XCTAssertEqual(note.label, "1 post with AI media hidden")
-        XCTAssertTrue(app.buttons.matching(identifier: "open-filter").firstMatch.isSelected)
     }
 
     func testTheLatestOwnPostWithAiMediaIsCollapsedNotHidden() {

@@ -177,29 +177,6 @@ final class PostPlaceUITests: SocialHubUITestCase {
         }
     }
 
-    /// Web posts-place.spec.ts: the place on a profile opens that profile's own map (owner report,
-    /// 29 Nov 2026); it never jumps to the Posts feed map.
-    func testThePlaceOfAPostOnAProfileOpensThatProfilesMap() {
-        let app = launch(section: "posts")
-        let author = app.buttons["post-author-craft-night"]
-        reveal(app, author)
-        author.tap()
-        waitFor(element(app, "person-profile"))
-        if app.buttons["toggle-grid"].exists, app.buttons["toggle-grid"].label == "Show list" { app.buttons["toggle-grid"].tap() }
-        let place = app.buttons.matching(identifier: "post-location-craft-night").firstMatch
-        reveal(app, place)
-        waitFor(place)
-        place.tap()
-        let map = element(app, "profile-posts-map")
-        waitFor(map)
-        XCTAssertTrue(element(app, "person-profile").exists, "still on the profile")
-        let pin = app.buttons["map-pin-craft-night"]
-        XCTAssertTrue(pin.waitForExistence(timeout: 5))
-        XCTAssertTrue(pin.isSelected)
-        XCTAssertTrue(element(app, "focused-post-tip").label.hasPrefix("Marco: "))
-        XCTAssertEqual(app.buttons["toggle-map"].label, "Hide map")
-    }
-
     /// Marco's case: an own older post (coarse place Berlin) opened from "Show my older posts".
     func testAnOwnOlderPostsPlaceOpensTheOwnProfileMapAndTheListComesBack() {
         continueAfterFailure = false
@@ -221,7 +198,7 @@ final class PostPlaceUITests: SocialHubUITestCase {
             XCTAssertTrue(tip.label.contains("balcony seedlings"), tip.label)
             snapshot(app, "\(device)-\(appearance)-post-place-profile-map")
             // Back to the list: the post is in view again.
-            app.buttons["toggle-map"].tap()
+            app.buttons["close-profile-map"].tap()
             XCTAssertTrue(map.waitForNonExistence(timeout: 3))
             let card = element(app, "post-demo-post-balcony-morning")
             waitFor(card)

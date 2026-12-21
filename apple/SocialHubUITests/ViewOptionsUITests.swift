@@ -1,4 +1,4 @@
-// Floating view options in section lists and profile tabs. Run on Marco’s Mac.
+// Floating view options in section lists. Run on Marco’s Mac.
 // Web counterpart: frontend/src/lib/components/ViewControls.tsx.
 import XCTest
 
@@ -95,71 +95,32 @@ final class ViewOptionsUITests: SocialHubUITestCase {
         }
     }
 
-    func testProfilePostsAndEventsCollapseTheirOwnOptions() {
-        let app = launch()
-        let profile = openLena(app)
-        let grid = app.buttons["toggle-grid"]
-        let options = app.buttons["show-controls"]
-        waitFor(grid)
-        grid.tap()
-        waitFor(app.descendants(matching: .any)["profile-posts-list"])
-
-        dragContent(profile, by: 72)
-        waitFor(options)
-        XCTAssertFalse(grid.exists)
-        XCTAssertFalse(app.buttons["open-menu"].exists)
-        options.tap()
-        waitFor(grid)
-        dragContent(profile, by: -55)
-        waitFor(options)
-        options.tap()
-        waitFor(app.buttons["open-menu"])
-
-        let tabs = app.descendants(matching: .any)["profile-tabs"].firstMatch
-        let events = app.buttons["profile-tab-Events"]
-        waitFor(tabs)
-        if !events.isHittable { tabs.swipeLeft() }
-        events.tap()
-        waitFor(app.buttons["toggle-map"])
-        XCTAssertFalse(options.exists)
-        dragContent(profile, by: 72, at: 0.33)
-        waitFor(options)
-        XCTAssertFalse(app.buttons["toggle-map"].exists)
-        options.tap()
-        waitFor(app.buttons["toggle-map"])
-        XCTAssertFalse(grid.exists)
-    }
-
     func testSplitPaneScrollDoesNotCollapseTheOtherStack() throws {
         try XCTSkipIf(device != "ipad", "The split pane needs an iPad in landscape.")
         let precedingOrientation = XCUIDevice.shared.orientation
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = precedingOrientation }
 
-        let app = launch()
-        let profile = openLena(app)
-        let grid = app.buttons["toggle-grid"]
-        waitFor(grid)
+        let app = launch(extra: ["-SHOpenPerson", "lena"])
+        let profile = app.scrollViews["person-profile"]
+        waitFor(profile)
         XCTAssertGreaterThanOrEqual(app.frame.width, 900)
-        grid.tap()
-        waitFor(app.descendants(matching: .any)["profile-posts-list"])
+        waitFor(app.descendants(matching: .any)["profile-posts-grid"].firstMatch)
 
         let mainList = app.scrollViews["people-list"]
         dragContent(mainList, by: 72)
         let options = app.buttons["show-controls"]
         waitFor(options)
         XCTAssertLessThan(options.frame.midX, profile.frame.minX)
-        XCTAssertTrue(grid.isHittable)
         XCTAssertTrue(app.buttons["open-menu"].isHittable)
         XCTAssertTrue(app.buttons["tab-people"].isHittable)
         options.tap()
         waitFor(app.buttons["open-filter"].firstMatch)
 
         dragContent(profile, by: 72)
-        waitFor(options)
-        XCTAssertGreaterThan(options.frame.midX, profile.frame.minX)
-        XCTAssertFalse(grid.exists)
-        XCTAssertTrue(app.buttons["open-filter"].firstMatch.isHittable)
+        let mainFilter = app.buttons.matching(identifier: "open-filter").firstMatch
+        XCTAssertTrue(mainFilter.isHittable)
+        XCTAssertLessThan(mainFilter.frame.midX, profile.frame.minX)
         XCTAssertTrue(app.buttons["open-menu"].isHittable)
         XCTAssertTrue(app.buttons["tab-people"].isHittable)
     }
@@ -267,26 +228,6 @@ final class ViewOptionsUITests: SocialHubUITestCase {
             waitFor(app.buttons["show-controls"])
             snapshot(app, "\(device)-\(appearance)-posts-controls-collapsed")
             app.terminate()
-
-            let postsApp = launch(appearance: appearance)
-            let posts = openLena(postsApp)
-            postsApp.buttons["toggle-grid"].tap()
-            waitFor(postsApp.descendants(matching: .any)["profile-posts-list"])
-            dragContent(posts, by: 72)
-            waitFor(postsApp.buttons["show-controls"])
-            snapshot(postsApp, "\(device)-\(appearance)-person-posts-controls-collapsed")
-            postsApp.terminate()
-
-            let eventsApp = launch(appearance: appearance)
-            let events = openLena(eventsApp)
-            let tab = eventsApp.buttons["profile-tab-Events"]
-            if !tab.isHittable { eventsApp.descendants(matching: .any)["profile-tabs"].firstMatch.swipeLeft() }
-            tab.tap()
-            waitFor(eventsApp.buttons["toggle-map"])
-            dragContent(events, by: 72, at: 0.33)
-            waitFor(eventsApp.buttons["show-controls"])
-            snapshot(eventsApp, "\(device)-\(appearance)-person-events-controls-collapsed")
-            eventsApp.terminate()
 
             let detailApp = launch(appearance: appearance, section: "events")
             dragContent(openEventDetail(detailApp), by: 72)
