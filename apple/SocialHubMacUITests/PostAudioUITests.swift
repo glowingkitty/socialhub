@@ -6,6 +6,7 @@ final class PostAudioUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSection", "posts",
                                "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber"]
         app.launch()
+        app.activate()
 
         let record = app.buttons["post-record-audio"]
         XCTAssertTrue(record.waitForExistence(timeout: 10))
@@ -16,10 +17,13 @@ final class PostAudioUITests: XCTestCase {
         snapshot(app, "mac-light-post-audio-recorder")
         stop.click()
 
-        let draft = app.descendants(matching: .any)["post-audio-transcript"].firstMatch
-        XCTAssertTrue(draft.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["post-include-audio"].isSelected)
-        snapshot(app, "mac-light-post-composer-audioClip")
+        let remove = app.buttons["post-remove-audio"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        let field = app.descendants(matching: .any)["post-text-input"].firstMatch
+        XCTAssertEqual(field.value as? String, "Bring the drill to the workshop on Saturday.")
+        XCTAssertFalse(app.buttons["post-include-audio"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["post-audio-transcript"].exists)
+        snapshot(app, "mac-light-post-audio-draft-inline")
         app.buttons["share-post"].click()
         let play = app.buttons["post-audio-play"]
         XCTAssertTrue(play.waitForExistence(timeout: 10))
@@ -27,6 +31,37 @@ final class PostAudioUITests: XCTestCase {
         let playing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Pause audio clip"), object: play)
         XCTAssertEqual(XCTWaiter.wait(for: [playing], timeout: 5), .completed)
         snapshot(app, "mac-light-post-audio-playback")
+    }
+
+    func testRemoveClipKeepsEditableText() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSection", "posts",
+                               "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber"]
+        app.launch()
+        app.activate()
+
+        let add = app.buttons["add-fab"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        let field = app.descendants(matching: .any)["post-text-input"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.click()
+        field.typeText("Notes from the garden.")
+        app.buttons["post-record-audio"].click()
+        XCTAssertTrue(app.staticTexts["voice-timer"].waitForExistence(timeout: 5))
+        app.buttons["post-audio-done"].click()
+        let remove = app.buttons["post-remove-audio"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 10))
+        let expected = "Notes from the garden.\n\nBring the drill to the workshop on Saturday."
+        XCTAssertEqual(field.value as? String, expected)
+        for id in ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
+            XCTAssertFalse(app.buttons[id].exists)
+        }
+
+        remove.click()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["post-audio-play"].exists)
+        XCTAssertEqual(field.value as? String, expected)
+        snapshot(app, "mac-light-post-audio-draft-removed")
     }
 
     private func snapshot(_ app: XCUIApplication, _ name: String) {

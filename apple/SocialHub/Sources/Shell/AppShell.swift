@@ -107,6 +107,7 @@ struct AppShell: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var collapsedControls: AppSection?
+    @State private var postsComposerExpanded = false
     @State private var chromeHidden = false
     @State private var keyboardOpen = false
     @State private var dockedKeyboardTop: CGFloat?
@@ -326,6 +327,7 @@ struct AppShell: View {
                 ShellProfileLayers()
                 ShellDialogLayers(keyboardTop: keyboardTop)
             })
+            .onPreferenceChange(PostsComposerExpanded.self) { postsComposerExpanded = $0 }
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)
             .environment(\.scrollChrome, chrome)
@@ -544,7 +546,7 @@ struct AppShell: View {
     private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
         let section = model.section == .addContact ? .people : model.section
         let phoneDetail = !wide && model.topRoute != nil
-        let showFabs = !phoneDetail && model.section != .profile
+        let showFabs = !phoneDetail && model.section != .profile && !(section == .posts && postsComposerExpanded)
         let peopleProfileOpen = switch model.topRoute {
         case .person, .contact: section == .people
         default: false
