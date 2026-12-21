@@ -196,35 +196,43 @@ struct ContactInviteState: View {
 // Web counterpart: frontend/src/lib/components/ProfileCards.tsx.
 struct MeetingPlaceDetails: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openURL) private var openURL
     @Environment(\.theme) private var theme
     let place: MeetingPlace
 
+    private var address: String { [place.address, place.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ") } // i18n-ignore: no words (a list separator)
+
     var body: some View {
-        VStack(spacing: 8) {
-            AboutRow(label: L10n.People.weMetHere, value: MapsLink.placeLine(place), action: open,
-                     actionLabel: L10n.People.a11yOpenInMaps(place: place.name), icon: ActionGlyph.pin)
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(glyph: ActionGlyph.pin, title: L10n.People.weMetHere)
             if let date = MeetingDate.detail(place.date) {
-                Text(date).font(.lexend(13)).foregroundStyle(theme.ink)
+                Text(date).font(.lexend(16)).foregroundStyle(theme.ink)
                     .accessibilityIdentifier("profile-meeting-date")
             }
-            // The place is an event or space on SocialHub: its page (docs/specs/met-default.md).
-            if let target = model.metTarget(place) {
-                TextLink(title: L10n.Places.metOpen(place: place.name)) { model.openMetTarget(target) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            // A SocialHub event or space: the same card as in its tab, opening its page
+            // (docs/specs/met-default.md). Anything else is the name once with a short address.
+            if let target = model.metTarget(place), let card = card(for: target) {
+                Button { model.openMetTarget(target) } label: { GatheringCard(card: card) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(L10n.Places.metOpen(place: place.name))
                     .accessibilityIdentifier("profile-meeting-open")
-            }
-            if let point = place.point {
-                Button(action: open) { MapPreviewView(point: point, small: true, span: 2_500) }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityLabel(L10n.People.a11yOpenMapOf(place: place.name))
-                    .accessibilityIdentifier("profile-meeting-map")
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(place.name).font(.lexend(16, .semibold)).foregroundStyle(theme.ink)
+                    if !address.isEmpty { Text(address).font(.lexend(13)).foregroundStyle(theme.muted) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("profile-meeting-place")
             }
         }
+        .padding(.vertical, 12).padding(.horizontal, 4)
     }
 
-    private func open() {
-        if let url = MapsLink.url(label: MapsLink.placeLabel(place), point: place.point) { openURL(url) }
+    private func card(for target: MetTarget) -> GatheringCardModel? {
+        switch target.kind {
+        case .event: model.event(target.id).map { model.gatheringCard($0) }
+        case .space: model.space(target.id).map { model.gatheringCard($0) }
+        }
     }
 }
 

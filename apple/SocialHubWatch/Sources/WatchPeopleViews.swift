@@ -125,7 +125,17 @@ struct ContactScreen: View {
                     section(L10n.Watch.livesIn) { MapCard(point: lives.point, title: lives.name, chip: nil, height: 80) }
                 }
                 if let met = person.flatMap({ CircleOrder.isMet($0) ? $0.meetingPlace : nil }) ?? contact?.meetingPlace {
-                    section(L10n.Watch.whereMet) { MapCard(point: met.point, title: met.name, chip: met.name, height: 86) }
+                    section(L10n.Watch.whereMet) {
+                        // The date, then the place once; no map (like the phone's We met here).
+                        VStack(spacing: 2) {
+                            if let date = MeetingDate.detail(met.date) {
+                                Text(date).font(WatchFont.lexend(13, .regular)).foregroundStyle(WatchColor.muted)
+                            }
+                            Text(met.name).font(WatchFont.lexend(15, .medium)).multilineTextAlignment(.center)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("watch-met-place")
+                    }
                 }
                 if let person, person.connected {
                     PrimaryButton(title: L10n.Watch.message, identifier: "watch-message-person") {

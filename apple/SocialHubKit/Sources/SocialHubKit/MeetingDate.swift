@@ -71,6 +71,10 @@ public enum MeetingDate {
     public static func detail(_ value: String?) -> String? {
         if let partial = partialDisplay(value) { return partial }
         guard let value, let date = parse(value) else { return nil }
-        return date.formatted(Date.FormatStyle(date: .long, time: value.count == 10 ? .omitted : .shortened).locale(L10n.locale))
+        // "10 December 2026 · 22:31", like the web.
+        let day = date.formatted(Date.FormatStyle(date: .long, time: .omitted).locale(L10n.locale))
+        if value.count == 10 { return day }
+        let time = date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
+        return "\(day) · \(time)" // i18n-ignore: no words (a separator between the date and the time)
     }
 }
