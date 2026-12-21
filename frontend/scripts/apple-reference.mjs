@@ -101,7 +101,7 @@ async function prepareSharedPost(page) {
 const chooseSharedPost = { click: 'role=button[name="New post"s]' };
 
 async function preparePostAudioDraft(page) {
-  await page.addInitScript(() => {
+  await page.evaluate(() => {
     const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       if (!constraints?.audio) return getUserMedia(constraints);
@@ -118,7 +118,7 @@ async function preparePostAudioDraft(page) {
 
 const postAudioDraftSteps = [
   { fill: '#main-content .post-composer textarea', value: "Notes from the garden." },
-  { click: 'role=button[name="Record audio clip"]' },
+  { click: 'role=button[name="Record audio clip"]', waitFor: 'text=/^0:02/' },
   { click: 'role=button[name="Done"s]', waitFor: 'role=button[name="Remove audio clip"]' },
 ];
 const postAudioDraftReference = { hash: "posts", fresh: true, explicit: true, devices: composerDevices,
