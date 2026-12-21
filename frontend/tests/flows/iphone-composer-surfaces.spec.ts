@@ -20,8 +20,8 @@ async function checkSurface(surface: Locator, field: Locator, circle: Locator, d
 
   await field.click();
   await expect(field).toBeFocused();
-  await expect(surface).toHaveCSS("outline-color", swatch.focus);
-  await expect(surface).toHaveCSS("outline-width", "2px");
+  // Owner, 20 Dec 2026: no focus ring around the message field.
+  await expect(surface).toHaveCSS("outline-style", "none");
   await field.fill("A brighter place to type.");
   await expect(field).toHaveValue("A brighter place to type.");
   await field.blur();
