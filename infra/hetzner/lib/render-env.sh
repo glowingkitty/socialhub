@@ -53,6 +53,11 @@ jq -er --arg ip "$ip" '
     SOCIALHUB_TURN_SECRET: "turn_secret",
     SOCIALHUB_CALLS: "calls",
     SOCIALHUB_MODERATION: "moderation",
+    SOCIALHUB_AI_DETECTION: "ai_detection",
+    SOCIALHUB_CSAM: "csam",
+    SOCIALHUB_APNS_KEY: "apns_key",
+    SOCIALHUB_APNS_KEY_ID: "apns_key_id",
+    SOCIALHUB_APNS_TEAM_ID: "apns_team_id",
     SOCIALHUB_SIGNUP_CAP: "signup_cap",
     SOCIALHUB_PRODUCT_NAME: "product_name"
   } | to_entries[]

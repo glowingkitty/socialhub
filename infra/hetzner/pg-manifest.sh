@@ -6,7 +6,19 @@
 set -euo pipefail
 [[ "${1:-}" == --psql && -n "${2:-}" ]] || { echo "usage: pg-manifest.sh --psql \"<psql command ending in -qAt>\"" >&2; exit 2; }
 read -r -a psql <<<"$2"
-while IFS= read -r table; do
-  [[ -n "$table" ]] || continue
-  printf '%s %s\n' "$table" "$("${psql[@]}" -c "SELECT count(*) FROM \"$table\"")"
-done < <("${psql[@]}" -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1")
+
+# Keep the listing and counts in one transaction. A second SSH or docker exec -i would
+# otherwise inherit the table loop's stdin and consume the remaining table names.
+manifest="$("${psql[@]}" -X -f - <<'SQL'
+\set ON_ERROR_STOP on
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT format('SELECT %L || chr(32) || count(*) FROM %I.%I;', table_name, table_schema, table_name)
+FROM information_schema.tables
+WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+ORDER BY table_name
+\gexec
+COMMIT;
+SQL
+)"
+[[ -n "$manifest" ]] || { echo "No public base tables found for the row-count manifest" >&2; exit 1; }
+printf '%s\n' "$manifest"
