@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import QRCode from "qrcode";
 
-async function recordClip(page: Page) {
+async function recordClip(page: Page, expectedText = "A garden update.") {
   const composer = page.locator("[data-post-composer]");
   await composer.getByRole("button", { name: "Record audio clip" }).click();
   const dialog = page.getByRole("region", { name: "Record audio clip" });
   await expect(dialog).toContainText("0:02");
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(composer.getByRole("textbox", { name: "Transcript" })).toHaveValue("A garden update.");
+  await expect(composer.getByRole("textbox", { name: "Your post" })).toHaveValue(expectedText);
   return composer;
 }
 
@@ -28,12 +28,23 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/#posts");
 });
 
-test("turning off audio publishes the edited transcript without a player", async ({ page }) => {
-  const composer = await recordClip(page);
-  const include = composer.getByRole("checkbox", { name: "Include audio" });
-  await expect(include).toBeChecked();
-  await include.uncheck();
-  await composer.getByRole("textbox", { name: "Transcript" }).fill("The garden opens tomorrow.");
+test("recording appends editable post text, and removing the clip keeps the text", async ({ page }) => {
+  const form = page.locator("[data-post-composer]");
+  const text = form.getByRole("textbox", { name: "Your post" });
+  const shell = page.locator(".app-shell");
+  const docks = shell.locator(":scope > :is(.grid-fab, .map-fab, .filter-fab, .add-fab)");
+  await expect(shell.locator(":scope > .add-fab")).toBeVisible();
+  await text.fill("Notes from the garden.");
+  const composer = await recordClip(page, "Notes from the garden.\n\nA garden update.");
+  await expect(composer.locator(".composer-audio")).toBeVisible();
+  await expect(composer.getByRole("slider", { name: "Voice message position" })).toBeVisible();
+  await expect(composer.getByRole("textbox")).toHaveCount(1);
+  await expect(composer.getByRole("checkbox", { name: "Include audio" })).toHaveCount(0);
+  for (const button of await docks.all()) await expect(button).toBeHidden();
+  await text.fill("The garden opens tomorrow.");
+  await composer.getByRole("button", { name: "Remove audio clip" }).click();
+  await expect(composer.locator(".composer-audio")).toHaveCount(0);
+  await expect(text).toHaveValue("The garden opens tomorrow.");
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const latest = page.locator('[data-latest-own="list"]');
   await expect(latest).toContainText("The garden opens tomorrow.");
