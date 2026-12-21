@@ -34,6 +34,10 @@ jq -er --arg ip "$ip" '
     elif $name == "SOCIALHUB_ORIGIN" and ($v | test("^https://[a-z0-9.-]+$") | not) then error("origin must be https://host (no path, no slash)")
     elif $name == "BACKUP_AGE_RECIPIENT" and ($v | test("^age1[a-z0-9]+$") | not) then error("backup_age_recipient must be an age public key (age1...)")
     else $name + "=" + $q + $v + $q end),
+  (if $d.api_host == null then empty
+   elif ($d.api_host | type) == "string" and ($d.api_host | test("^[a-z0-9.-]+$"))
+   then "SOCIALHUB_API_HOST=" + $q + $d.api_host + $q
+   else error("Vault api_host must be a DNS hostname") end),
   # Optional values, passed through when present.
   ({
     SOCIALHUB_S3_ADDRESSING: "s3_addressing",
