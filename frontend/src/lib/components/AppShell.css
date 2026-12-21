@@ -1000,3 +1000,11 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   .beta-link.sc-appshell { padding-inline: 8px; font-size: 0.75rem; }
   .beta-link.sc-appshell span { font-size: 0.6875rem; }
 }
+
+/* The inline Posts composer owns the available space while expanded. */
+.app-shell[data-section="posts"]:has(#main-content .posts-composer-slot [data-expanded])
+  > :is(.grid-fab, .map-fab, .filter-fab, .options-fab, .add-fab) {
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
