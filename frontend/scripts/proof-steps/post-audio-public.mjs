@@ -25,7 +25,7 @@ export default async (page, { width, caption, checkpoint }) => {
   await page.waitForTimeout(600);
   await sheet.getByRole("button", { name: "Post transcript only" }).click();
   await sheet.waitFor({ state: "detached" });
-  caption("Transcript only: the clip stays off the post, its words join the text.");
+  caption("Transcript only keeps the text and leaves out the clip.");
   await page.waitForTimeout(1500);
 
   await page.goto(home);
