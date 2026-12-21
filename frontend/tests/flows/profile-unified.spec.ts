@@ -109,7 +109,7 @@ test('SocialHub person you have met: wide Message and the connection menu, no Fo
   const card = pane.locator('.met-here');
   await expect(card).toBeFocused();
   await expect(card).toBeInViewport();
-  await expect(card.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
+  await expect(card.getByText('xHain Hack & Makespace')).toHaveCount(1);
   await healthy(page);
 });
 

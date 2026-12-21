@@ -28,7 +28,7 @@ test('We met here: a SocialHub space is the Spaces card, once, and opens the spa
   await expect(met.getByTestId('met-target')).toContainText('xHain Hack & Makespace');
   await expect(met.getByText('xHain Hack & Makespace')).toHaveCount(1);
   await expect(met.locator('.map-preview, a')).toHaveCount(0);
-  await met.getByTestId('met-target').getByRole('button').click();
+  await met.getByTestId('met-target').getByRole('button').first().click();
   await expect(page.getByRole('region', { name: 'Space details', exact: true })).toContainText('xHain Hack & Makespace');
 });
 
