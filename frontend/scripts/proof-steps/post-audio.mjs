@@ -48,6 +48,7 @@ export default async (page, { caption, checkpoint, armAudio }) => {
   caption("On-device speech recognition appends to the editable post text. The floating controls hide while composing.");
   await checkpoint("audio-draft");
   if (!withVideo) {
+    await page.waitForTimeout(1200);
     const collect = await armAudio(".composer-audio audio");
     await composer.getByRole("button", { name: "Play audio clip" }).click();
     caption("Play the clip from the shared waveform player.");
@@ -56,6 +57,8 @@ export default async (page, { caption, checkpoint, armAudio }) => {
     await remove.waitFor({ state: "detached" });
     if (await text.inputValue() !== draft) throw new Error("Removing the clip changed the text");
     caption("Tap the X to remove the recording and keep the post text.");
+    await text.click();
+    await page.waitForTimeout(300);
     await checkpoint("audio-removed");
     await page.waitForTimeout(1000);
     return;
