@@ -82,7 +82,6 @@
     ["web-core", "frontend/tests/real/account-contacts.spec.ts › @engines signup, add a contact with photo, reload restores it, edit and delete [chromium]", "Error: expect(locator).toBeVisible() failed", "locator"],
     ["web-core", "frontend/tests/real/account-contacts.spec.ts › @engines signup, add a contact with photo, reload restores it, edit and delete [firefox]", "Error: expect(locator).toBeVisible() failed", "locator"],
     ["web-core", "frontend/tests/real/account-contacts.spec.ts › @engines signup, add a contact with photo, reload restores it, edit and delete [webkit]", "Error: expect(locator).toBeVisible() failed", "locator"],
-    ["web-core", "frontend/tests/real/ai-preview.spec.ts › a public draft’s photo is checked for AI right after upload and posting reuses it [chromium]", "Error: expect(locator).toBeVisible() failed", "locator"],
     ["web-core", "frontend/tests/real/billing-welcome.spec.ts › See plans acknowledges the live launch gift and opens Billing @phone [phone]", "Error: expect(locator).toBeVisible() failed", "locator"],
     ["web-core", "frontend/tests/real/calls.spec.ts › a voice call becomes video both ways mid-call; the answering side hangs up and both screens close [chromium]", "Error: expect(locator).toHaveText(expected) failed", "locator"],
     ["web-core", "frontend/tests/real/calls.spec.ts › met in person: decline, missed, and \"Always relay\" hides the address [chromium]", "Error: expect(locator).toHaveText(expected) failed", "locator"],
