@@ -141,8 +141,8 @@ final class PostComposerUITests: SocialHubUITestCase {
     }
 
     func testRecordPostAudioAndPlayFromTheFeed() {
-        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber", "-SHTestPostPhoto"])
-        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber",
+                                                   "-SHComposerPreview", "photoLocation"])
         let photo = app.buttons["Remove photo"].firstMatch
         waitFor(photo)
         typeText(into: postInput(app), "The spring garden is open.")
