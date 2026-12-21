@@ -33,10 +33,9 @@ rehearsal, the approval checkpoint and rollback.
 
 - Create private `socialhub-encrypted` in `fsn1` and private `socialhub-backups` in `nbg1`, both in
   the new SocialHub account. Budget one €6.49/month Object Storage base fee.
-- Generate S3 credentials in Hetzner Console. Use distinct data and backup keys and scope them with
-  bucket policies, since keys can access every bucket in their project by default. Keep a policy
-  administrator credential off the VM. Verify each permitted operation and test that each runtime
-  key is denied on the opposite bucket before transferring user data.
+- Generate S3 credentials in Hetzner Console. During the initial migration Marco approved one
+  project key for both buckets. Store it in the four corresponding Vault fields. Move to separate
+  scoped keys in the January credential-hardening task and check that cross-bucket access is denied.
 - Use the Hetzner S3 API to create the buckets once credentials are available. If either name is
   taken, use a unique suffix and record the real bucket name in Vault.
 

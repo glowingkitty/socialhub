@@ -8,8 +8,8 @@ Status on 21 December 2026: `socialhub-1` is running in `fsn1` on CX23 x86 with 
 both IP families, a firewall, automatic backups and deletion and rebuild protection. The VM costs
 €7.09/month before VAT. SSH and host bootstrap succeeded. The bootstrap installed Docker, Caddy,
 the Compose files and the backup scripts. Caddy and the backup timers are disabled until
-provisioning can supply the production settings. Object Storage credentials, buckets, the live
-rehearsal and cutover are pending. The existing public API still serves production.
+provisioning can supply the production settings. Both Object Storage buckets are private and reachable with the project credential stored in Vault.
+The live rehearsal and cutover are pending. The existing public API still serves production.
 
 ## Approvals
 
@@ -55,7 +55,7 @@ Checked against the server code (`crates/socialhub-server/src/storage.rs`) and H
 | CORS | Not needed: no browser request ever reaches the bucket. `apply-bucket-config.sh` clears CORS by default and can set it (`--cors-origin`) if presigned browser access is ever added. | by design |
 | Lifecycle | `AbortIncompleteMultipartUpload` (7 days) for everything; `Expiration` (2 days) only for the prefix `tmp/` (reserved for short-lived relay objects, such as older-history transfers). Hetzner supports `Expiration.Days`, `AbortIncompleteMultipartUpload` and prefix filters. Durable objects get **no** bucket expiry: the worker deletes them at their own expiry and a bucket rule would also delete photos that contacts or posts still reference. | docs + tested locally |
 | Bucket creation | Production never creates the bucket (`initialize` runs only in development); you create it in the console. Hetzner's CreateBucket accepts only a few headers, which does not matter here. | docs |
-| Credentials | Project keys can access all its buckets by default. Use separate keys and verified per-bucket policies in the same billing account. | docs |
+| Credentials | One project key serves both private buckets during the migration, as approved by Marco. The January hardening task separates the keys and verifies per-bucket access. | docs |
 | Encryption at rest | Hetzner offers only SSE-C; not used. Objects are already client-encrypted, backups are age-encrypted. | by design |
 | Limits | 750 requests/s per bucket, 50 million objects, 64 kB minimum billable size (many tiny chunks cost more than their bytes). | docs |
 
