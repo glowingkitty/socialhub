@@ -70,12 +70,12 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   await expect(pane.getByRole('region', { name: /^Ways to reach/ })).toBeVisible();
   await expect(pane.getByRole('link', { name: /Call \+49 151 2345678/ })).toHaveAttribute('href', 'tel:+491512345678');
   await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
-  await expect(pane.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
-  // Linked to the space it is on SocialHub.
-  await expect(pane.getByTestId('met-target')).toHaveText('Open space page');
-  // A row with one small map that opens the place too (2805acc5; Apple 1d7117ec).
-  await expect(pane.locator('.met-here .map-preview.small')).toHaveCount(1);
-  await expect(pane.getByRole('link', { name: 'Open map of xHain Hack & Makespace' })).toBeVisible();
+  // A SocialHub space shows as the same card as in the Spaces tab: one name, no map, no text links.
+  const card = pane.locator('.met-here').getByTestId('met-target');
+  await expect(card).toContainText('xHain Hack & Makespace');
+  await expect(card.getByRole('button')).toHaveCount(1);
+  await expect(pane.locator('.met-here .map-preview')).toHaveCount(0);
+  await expect(pane.locator('.met-here a')).toHaveCount(0);
   await expect(fab(page)).toBeVisible();
 
   const data = await stored(page);
