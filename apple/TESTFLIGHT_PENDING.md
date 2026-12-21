@@ -27,4 +27,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Opening + in the post composer no longer makes the card jump.
 - fixed: VoiceOver finds the post text field once, and the post composer field can be tapped again.
 - fixed: Tapping a Spotlight contact opens their profile directly.
+- fixed: Profile sections switch when you swipe between them on iPhone and iPad.
 <!-- pending:end -->

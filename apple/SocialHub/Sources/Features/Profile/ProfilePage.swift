@@ -124,13 +124,16 @@ struct ProfilePage: View {
     private var mapOpen: Bool { tab == .posts ? views.postsMap : (tab == .events && views.eventsMap) }
 
     var body: some View {
+        // Read the observable preferences in body so a tab change invalidates this view
+        // even when the GeometryReader's size and position stay the same.
+        let currentViews = views
         GeometryReader { proxy in
             let inPane = proxy.frame(in: .global).minX > 200
             let wide = inPane || proxy.size.width >= AppShell.wideBreakpoint
             // The shell hides the top bar in the profile section.
             let topOffset: CGFloat = (own || inPane || model.section == .profile) ? 0 : TopBar.height
             if let person = model.person(personId) {
-                page(person, size: proxy.size, wide: wide, inPane: inPane, topOffset: topOffset)
+                page(person, views: currentViews, size: proxy.size, wide: wide, inPane: inPane, topOffset: topOffset)
             } else {
                 missing(topOffset: topOffset)
             }
@@ -160,8 +163,9 @@ struct ProfilePage: View {
 
     // MARK: Page
 
-    private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
+    private func page(_ person: Person, views: ProfileViews, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
         let tabs = ProfileTab.order(contact: false, wide: wide, hasMutuals: hasMutuals)
+        let tab = ProfileTab.shown(views.tab, in: tabs)
         let contentWidth = min(size.width - 28, 700)
         let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
         let columns = CollectionLayout.columns(for: postsWidth)
