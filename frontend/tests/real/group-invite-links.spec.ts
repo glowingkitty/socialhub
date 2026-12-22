@@ -119,10 +119,14 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(guestPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     // No history from before joining.
     await expect(messages(guestPage).getByText('Before the link: seedlings on Saturday.')).toHaveCount(0);
-    // Guests: text only; the attach button explains why.
-    await guestPage.locator(".composer-action-toggle").click();
-    await expect(guestPage.getByRole('button', { name: 'File' })).toHaveAttribute('aria-disabled', 'true');
+    // Guests: text only; File explains why and offers a free account (since e21260ae).
     await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
+    await guestPage.locator(".composer-action-toggle").click();
+    await guestPage.getByRole('button', { name: 'File', exact: true }).click();
+    const accountSheet = guestPage.getByRole('dialog', { name: 'SocialHub account' });
+    await expect(accountSheet.getByText('Create a free account to send photos and files')).toBeVisible();
+    await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(accountSheet).toHaveCount(0);
     await send(guestPage, 'Hi all, I can water on Sundays.');
     captions.endStep('A guest opens the link, gives a name, accepts the terms and joins without an account.');
 
@@ -144,7 +148,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(carolSheet).toHaveCount(0, { timeout: 90_000 });
     await expect(carolPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await carolPage.locator(".composer-action-toggle").click();
-    await expect(carolPage.getByRole('button', { name: 'File' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(carolPage.getByRole('button', { name: 'File', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
     captions.endStep('With "Anyone with the link can join", Carol, signed in, joins with one tap.');
 
     // Everyone reads new messages, end to end.
