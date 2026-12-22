@@ -1,0 +1,87 @@
+// GitHub macOS capacity handling for Apple runs (owner decision, 22 Dec 2026).
+// GitHub sometimes never assigns a runner to a macOS job and cancels it after about 15-30 min
+// ("The job was not acquired by Runner of type hosted even after multiple attempts"), even with
+// free account slots. Such a job ran no test, so it is never a test result: it is detected within
+// minutes and the run is dispatched again, alternating between the free arm64 and Intel pools.
+// Watch always runs on arm64 (Rust ships no std for the x86_64 watch simulator).
+import { execFileSync } from 'node:child_process';
+import { gh, log } from './github.mjs';
+
+const api = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', timeout: 60_000 }));
+
+export const labels = ['macos-26', 'macos-26-intel'];
+export const accountSlots = 5;
+const stallMinutes = Number(process.env.SOCIALHUB_APPLE_STALL_MINUTES ?? 8);
+const notAcquired = /not acquired by Runner|could not find any runners|no runner/i;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** True for a job GitHub ended without ever running it on a runner. */
+export function neverRan(job) {
+  return job.status === 'completed' && job.conclusion === 'cancelled' && !job.runner_name
+    && !(job.steps ?? []).some((step) => step.conclusion && step.conclusion !== 'skipped');
+}
+
+/**
+ * Decide about one Apple run from its jobs.
+ * - 'dropped': GitHub cancelled at least one macOS job unrun (annotation names it, or no runner and no step).
+ * - 'stalled': a job has waited longer than the stall limit although the account has a free macOS slot.
+ * - 'ok': anything else (running, queued behind our own jobs, finished).
+ */
+export function classify(jobs, { now = Date.now(), freeSlots = 0, annotations = () => [], stall = stallMinutes } = {}) {
+  const macos = jobs.filter((job) => (job.labels ?? []).some((label) => /^macos/.test(label)));
+  if (macos.some((job) => neverRan(job) && (annotations(job).some((text) => notAcquired.test(text)) || !job.runner_name))) {
+    return 'dropped';
+  }
+  const waiting = macos.filter((job) => job.status === 'queued' && job.created_at
+    && now - Date.parse(job.created_at) > stall * 60_000);
+  return waiting.length && freeSlots > 0 ? 'stalled' : 'ok';
+}
+
+/** macOS jobs in progress across the account's public repositories that share the 5-slot limit. */
+export function busyMacosJobs(repositories = (process.env.SOCIALHUB_MACOS_REPOS ?? 'glowingkitty/socialhub glowingkitty/OpenMates').split(/\s+/)) {
+  let busy = 0;
+  for (const repository of repositories) {
+    const runs = api(`repos/${repository}/actions/runs?status=in_progress&per_page=50`).workflow_runs ?? [];
+    for (const run of runs) {
+      const jobs = api(`repos/${repository}/actions/runs/${run.id}/jobs?per_page=100`).jobs ?? [];
+      busy += jobs.filter((job) => job.status === 'in_progress' && (job.labels ?? []).some((label) => /^macos/.test(label))).length;
+    }
+  }
+  return busy;
+}
+
+const annotationsOf = (job) => {
+  try { return gh(`check-runs/${job.id}/annotations`).map((item) => item.message); } catch { return []; }
+};
+
+/**
+ * Watch an Apple run; returns {run} when it finished with a real result, or {retry: reason} after
+ * cancelling it when GitHub dropped or stalled it. Checks every minute, capacity every third.
+ */
+export async function watchCapacity(id, title, minutes, cancel = (runId) => gh(`actions/runs/${runId}/cancel`, {})) {
+  const deadline = Date.now() + minutes * 60_000;
+  for (let check = 0; Date.now() < deadline; check++) {
+    let run;
+    try { run = gh(`actions/runs/${id}`); } catch (error) {
+      log(`GitHub run ${id} is temporarily unavailable (${error.status ?? error.code})`);
+      await sleep(20_000);
+      continue;
+    }
+    const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs ?? [];
+    const queued = jobs.some((job) => job.status === 'queued');
+    const freeSlots = queued && check % 3 === 0 ? accountSlots - busyMacosJobs() : 0;
+    const verdict = classify(jobs, { freeSlots, annotations: annotationsOf });
+    if (verdict !== 'ok') {
+      if (run.status !== 'completed') cancel(id);
+      return { retry: verdict === 'dropped' ? 'GitHub dropped a macOS job without running it' : `a macOS job waited over ${stallMinutes} min with ${freeSlots} free account slot(s)` };
+    }
+    if (run.status === 'completed') {
+      // GitHub shows the bare workflow name until it expands run-name, so check identity at the end.
+      if (run.display_title !== title || run.event !== 'workflow_dispatch') throw new Error(`Unexpected GitHub run ${id}: ${run.event} ${run.display_title}`);
+      return { run };
+    }
+    await sleep(60_000);
+  }
+  cancel(id);
+  throw new Error(`Timed out waiting for Apple run ${id}`);
+}

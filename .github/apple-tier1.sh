@@ -24,7 +24,7 @@ case "$platform" in
   *) exit 2 ;;
 esac
 common=(-project apple/SocialHub.xcodeproj -scheme "$scheme" -derivedDataPath "apple/build/tier1-$platform"
-  -clonedSourcePackagesDirPath apple/build/tier1-spm CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
+  -clonedSourcePackagesDirPath apple/build/tier1-spm CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES)
 
 if [[ "$phase" == build ]]; then
   action=build

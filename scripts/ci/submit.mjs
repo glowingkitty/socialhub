@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync, readFile
 import { join } from 'node:path';
 import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
-  state, status, tier1, waiter, watch,
+  state, status, tier1, waiter,
 } from './github.mjs';
+import { labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
@@ -107,12 +108,37 @@ try {
     if (original.match(xcode)?.[1] !== checkedOut.match(xcode)?.[1]) throw new Error('The native artifact uses a different Xcode');
     Object.assign(nativeInputs, { native_run: nativeRun, native_commit: receipt.revision });
   }
-  const id = await dispatch('apple.yml', ref, {
-    mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: token, candidate_slot: slot, ...nativeInputs,
-  }, title);
-  log(`Tier 1 Apple run ${id} for ${revision}`);
+  // A job GitHub never ran is no test result: resubmit at once, alternating the free arm64 and
+  // Intel pools (apple-capacity.mjs). Only a run that actually tested counts.
+  // The Intel fallback needs the workflow version that has the runner_label input.
+  const workflowSource = ref === 'dev' ? 'origin/dev' : revision;
+  const intel = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('runner_label:');
+  const pools = intel ? runnerLabels : runnerLabels.slice(0, 1);
+  const attempt = async () => {
+    for (let n = 0; n < 6; n++) {
+      const label = pools[n % pools.length];
+      const attemptToken = n ? `${token}-r${n}` : token;
+      const attemptTitle = `Apple CI tier1 ${attemptToken}`;
+      const id = await dispatch('apple.yml', ref, {
+        mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,
+        ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...nativeInputs,
+      }, attemptTitle);
+      log(`Tier 1 Apple run ${id} for ${revision} on ${label}`);
+      record.apple = `https://github.com/${process.env.SOCIALHUB_GITHUB_REPO ?? 'glowingkitty/socialhub'}/actions/runs/${id}`;
+      record.apple_attempts = [...(record.apple_attempts ?? []), { id, label, at: Date.now() }];
+      save();
+      const outcome = await watchCapacity(id, attemptTitle, 90);
+      if (outcome.run) return { id, run: outcome.run };
+      record.apple_attempts.at(-1).dropped = outcome.retry;
+      save();
+      log(`Tier 1 Apple run ${id}: ${outcome.retry}; resubmitting`);
+      if (readFileSync(current, 'utf8') !== token) throw new Error('A newer candidate superseded this submission');
+    }
+    record.capacity = true;
+    throw new Error('GitHub did not run the Apple jobs after 6 attempts (capacity); no test result');
+  };
   const apple = (async () => {
-    const run = await watch(id, title, 90);
+    const { id, run } = await attempt();
     if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
     if (run.conclusion !== 'success') return run;
     const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
@@ -133,12 +159,13 @@ try {
   const [appleResult, webResult, backendResult] = results.map((r) => r.status === 'fulfilled' ? r.value : null);
   const green = appleResult?.conclusion === 'success' && webResult === 0 && backendResult === 0;
   Object.assign(record, {
-    state: green ? 'success' : 'failure', apple: appleResult?.html_url, web: webResult, backend: backendResult,
+    // A run GitHub never started is no verdict on the change: an infrastructure error, not red.
+    state: green ? 'success' : (record.capacity && webResult === 0 && backendResult === 0 ? 'error' : 'failure'), apple: appleResult?.html_url, web: webResult, backend: backendResult,
     seconds: Math.round((Date.now() - started) / 1000),
   });
   if (!checkOnly) status(revision, tier1, record.state, `Apple ${appleResult?.conclusion ?? 'error'}, web ${webResult}, real ${backendResult}; ${record.seconds}s`, record.apple);
   save();
-  log(`Tier 1 ${record.state} ${revision} ${record.seconds}s (Apple ${record.apple ?? id})`);
+  log(`Tier 1 ${record.state} ${revision} ${record.seconds}s (Apple ${record.apple ?? 'not started'})`);
   if (!green) process.exitCode = 1;
   else if (!checkOnly) {
     // The branch rules apply the same status on GitHub. The update can only fast-forward;

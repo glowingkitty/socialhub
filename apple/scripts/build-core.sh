@@ -12,14 +12,21 @@ hosted=0
 case "${1:-}" in
   "") ;;
   --hosted-ci)
-    if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_OS:-}" != macOS || "$(uname -m)" != arm64 ]]; then
-      echo "Hosted preparation requires a GitHub Apple silicon runner." >&2
+    if [[ "${GITHUB_ACTIONS:-}" != true || "${RUNNER_OS:-}" != macOS ]]; then
+      echo "Hosted preparation requires a GitHub macOS runner." >&2
       exit 2
     fi
     hosted=1 ;;
   *) echo "Usage: $0 [--hosted-ci]" >&2; exit 2 ;;
 esac
-if (( hosted )); then
+# Hosted CI builds only the runner's own simulator and Mac slices: Apple silicon normally, Intel
+# (macos-26-intel) when the arm64 pool has no capacity (owner decision, 22 Dec 2026).
+if (( hosted )) && [[ "$(uname -m)" == x86_64 ]]; then
+  host_arch=x86_64
+  # Rust ships no std for x86_64-apple-watchos-sim; the Watch job stays on Apple silicon.
+  targets=(x86_64-apple-ios x86_64-apple-darwin aarch64-apple-watchos-sim)
+elif (( hosted )); then
+  host_arch=aarch64
   targets=(aarch64-apple-ios-sim aarch64-apple-darwin aarch64-apple-watchos-sim)
 else
   targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-watchos aarch64-apple-watchos-sim)
@@ -67,7 +74,7 @@ for target in "${targets[@]}"; do
   else
     cargo build --locked --release -p socialhub-apple-core --lib --target "$target"
   fi
-  if (( hosted )) && [[ "$target" == aarch64-apple-darwin && "${APPLE_CI_MODE:-}" == apple-ui ]]; then
+  if (( hosted )) && [[ "$target" == "${host_arch:-aarch64}-apple-darwin" && "${APPLE_CI_MODE:-}" == apple-ui ]]; then
     cargo build --locked --release -p socialhub-client-core --example long_chat_journal --target "$target"
     (umask 077; "$CARGO_TARGET_DIR/$target/release/examples/long_chat_journal" > "${RUNNER_TEMP:?}/long-chat-journal.json")
   fi
@@ -77,16 +84,18 @@ for target in "${targets[@]}"; do
 done
 libraries=("$build/simulator/$name" "$build/macos/$name" "$build/watch-simulator/$name")
 if (( hosted )); then
-  mv "$slices/aarch64-apple-ios-sim.a" "$build/simulator/$name"
-  mv "$slices/aarch64-apple-darwin.a" "$build/macos/$name"
+  ios_sim="$host_arch-apple-ios-sim"; [[ "$host_arch" == x86_64 ]] && ios_sim=x86_64-apple-ios
+  mv "$slices/$ios_sim.a" "$build/simulator/$name"
+  mv "$slices/$host_arch-apple-darwin.a" "$build/macos/$name"
+  mv "$slices/aarch64-apple-watchos-sim.a" "$build/watch-simulator/$name"
 else
   cp "$slices/aarch64-apple-ios.a" "$build/device/$name"
   lipo -create "$slices/aarch64-apple-ios-sim.a" "$slices/x86_64-apple-ios.a" -output "$build/simulator/$name"
   lipo -create "$slices/aarch64-apple-darwin.a" "$slices/x86_64-apple-darwin.a" -output "$build/macos/$name"
   lipo -create "$slices/aarch64-apple-watchos.a" "$slices/$watch_32_target.a" -output "$build/watch/$name"
   libraries=("$build/device/$name" "$build/simulator/$name" "$build/macos/$name" "$build/watch/$name" "$build/watch-simulator/$name")
+  mv "$slices/aarch64-apple-watchos-sim.a" "$build/watch-simulator/$name"
 fi
-mv "$slices/aarch64-apple-watchos-sim.a" "$build/watch-simulator/$name"
 rm -rf "$slices"
 # Both header modules in one XCFramework: include/SocialHubCore/ and include/SocialHubSignalImport/.
 headers_src="$root/apple/CoreHeaders"
