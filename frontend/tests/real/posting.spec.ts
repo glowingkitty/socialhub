@@ -48,8 +48,9 @@ async function stripes(page: Page) {
 }
 
 async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', photo?: Buffer, outcome: 'shown' | 'blocked' = 'shown') {
-  await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
+  // The Create post sheet stays open after "Discard post" (an empty draft to start over).
+  if (!(await composer.isVisible())) await page.getByRole('button', { name: 'Create post', exact: true }).click();
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   if (photo) {
     const chooser = page.waitForEvent('filechooser');
@@ -198,6 +199,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(composer.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await composer.getByRole('button', { name: 'Discard post' }).click();
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');
+    await page.getByRole('dialog', { name: 'Create post' }).getByRole('button', { name: 'Close new item' }).click();
+    await expect(composer).toHaveCount(0);
     captions.endStep('A flagged image is marked “Remove this image”; Post waits, and the same image attached again is caught on this device.');
 
     // The threat counted at once (a credible threat of violence); details only in Settings.
