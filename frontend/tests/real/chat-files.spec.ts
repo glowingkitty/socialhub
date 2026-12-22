@@ -88,7 +88,13 @@ test('a PDF shared through the installed web target arrives in two independent e
     const sheet = page.getByRole('dialog', { name: 'Share to SocialHub' });
     await expect(sheet.getByRole('region', { name: '1 item' }).getByText(/2 pages/)).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'New event' })).toHaveCount(0);
-    for (const { username } of recipients) await sheet.getByRole('button', { name: `${username}, Chat` }).click();
+    // A chat still waiting for the other device joins the open list once it is ready (it changes
+    // in place; the sheet used to keep the list from when it opened).
+    for (const { username } of recipients) {
+      const target = sheet.getByRole('button', { name: `${username}, Chat` });
+      await expect(target).toBeVisible({ timeout: 60_000 });
+      await target.click();
+    }
     await expect(sheet.getByText('Sent separately to each – no group is created.')).toBeVisible();
     proof.endStep('The web share target shows one PDF with a rendered preview and two selected recipients.');
     await sheet.getByRole('button', { name: 'Send to 2' }).click();
