@@ -4,7 +4,8 @@
 // free account slots. Such a job ran no test, so it is never a test result: it is detected within
 // minutes and the run is dispatched again, alternating between the free arm64 and Intel pools.
 // Watch always runs on arm64 (Rust ships no std for the x86_64 watch simulator).
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { gh, log } from './github.mjs';
 
 const api = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', timeout: 60_000 }));
@@ -84,4 +85,28 @@ export async function watchCapacity(id, title, minutes, cancel = (runId) => gh(`
   }
   cancel(id);
   throw new Error(`Timed out waiting for Apple run ${id}`);
+}
+
+// One queue for both projects (owner decision, 22 Dec 2026): Tier 1 asks the shared Apple queue
+// for admission (fair per-project slots, urgent fixes first, never above the account limit)
+// instead of dispatching on its own. Exit 75 means "wait"; the request keeps its place while it
+// asks again within three minutes.
+export const sharedQueue = process.env.SOCIALHUB_APPLE_QUEUE ?? '/home/superdev/projects/openmates-dev-mcp/apple_ci_queue.py';
+export async function admit(payload, { onWait = () => {}, maxMinutes = 360 } = {}) {
+  if (!existsSync(sharedQueue)) return null; // no shared queue on this host: dispatch directly
+  const deadline = Date.now() + maxMinutes * 60_000;
+  for (let n = 0; Date.now() < deadline; n++) {
+    const result = spawnSync('python3', [sharedQueue, 'dispatch-exact', 'socialhub'], {
+      input: JSON.stringify(payload), encoding: 'utf8', timeout: 120_000,
+    });
+    if (result.status === 0) {
+      const id = JSON.parse(result.stdout.trim().split('\n').at(-1)).workflow_run_id;
+      if (id) return id;
+      throw new Error('The shared Apple queue admitted the run but GitHub returned no run id');
+    }
+    if (result.status !== 75) throw new Error(`The shared Apple queue refused the run: ${(result.stderr || result.stdout).trim()}`);
+    if (n % 10 === 0) onWait(n);
+    await sleep(60_000);
+  }
+  throw new Error(`No shared Apple queue slot within ${maxMinutes} min`);
 }

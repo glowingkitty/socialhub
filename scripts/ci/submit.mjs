@@ -6,7 +6,7 @@ import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
   state, status, tier1, waiter,
 } from './github.mjs';
-import { labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
+import { admit, labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
@@ -111,6 +111,7 @@ try {
   // A job GitHub never ran is no test result: resubmit at once, alternating the free arm64 and
   // Intel pools (apple-capacity.mjs). Only a run that actually tested counts.
   // The Intel fallback needs the workflow version that has the runner_label input.
+  const urgent = /^Fixes-Red: /m.test(git('log', '-1', '--format=%B', revision)) || process.env.SOCIALHUB_CI_URGENT === '1';
   const workflowSource = ref === 'dev' ? 'origin/dev' : revision;
   const intel = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('runner_label:');
   const pools = intel ? runnerLabels : runnerLabels.slice(0, 1);
@@ -119,10 +120,15 @@ try {
       const label = pools[n % pools.length];
       const attemptToken = n ? `${token}-r${n}` : token;
       const attemptTitle = `Apple CI tier1 ${attemptToken}`;
-      const id = await dispatch('apple.yml', ref, {
+      const inputs = {
         mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,
         ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...nativeInputs,
-      }, attemptTitle);
+      };
+      const queued = Date.now();
+      const id = await admit({ ref, inputs, priority: urgent ? 'urgent' : 'normal' }, {
+        onWait: (n) => log(`Tier 1 waits for a shared macOS slot (${n} min${urgent ? ', urgent' : ''})`),
+      }) ?? await dispatch('apple.yml', ref, inputs, attemptTitle);
+      record.queue_seconds = (record.queue_seconds ?? 0) + Math.round((Date.now() - queued) / 1000);
       log(`Tier 1 Apple run ${id} for ${revision} on ${label}`);
       record.apple = `https://github.com/${process.env.SOCIALHUB_GITHUB_REPO ?? 'glowingkitty/socialhub'}/actions/runs/${id}`;
       record.apple_attempts = [...(record.apple_attempts ?? []), { id, label, at: Date.now() }];
