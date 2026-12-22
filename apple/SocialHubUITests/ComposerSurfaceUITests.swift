@@ -81,8 +81,12 @@ final class ComposerSurfaceUITests: XCTestCase {
                 XCTAssertEqual(action.label, label)
                 XCTAssertFalse(app.buttons["Add attachment"].exists, "no intermediate chooser")
                 if label == "Photo" { snapshot(app, "\(device)-light-\(section)-composer-attachment-actions") }
-                XCTAssertTrue(action.waitForHittable(), "\(identifier) can be tapped once the + is open")
+                XCTAssertTrue(action.waitForExistence(timeout: 5), "\(identifier) is shown once the + is open")
+                #if os(macOS)
                 activate(action)
+                #else
+                action.tapWhereShown(in: app)
+                #endif
                 XCTAssertTrue(systemPickerShown(app), "\(section) \(label) opens the system picker: \(app.debugDescription)")
                 XCTAssertFalse(app.otherElements["composer-menu-sheet"].exists)
             }
@@ -259,6 +263,19 @@ extension XCUIElement {
     }
 }
 
+extension XCUIElement {
+    /// Taps the element where it is drawn, like a finger. In a chat, the + actions are on screen
+    /// but XCTest's accessibility hit test never calls them hittable (iOS Tier 1, 22 Dec 2026),
+    /// so a plain `tap()` refuses. The caller then checks what the tap did (the picker opened).
+    func tapWhereShown(in app: XCUIApplication) {
+        if waitForHittable(timeout: 2) { return tap() }
+        XCTContext.runActivity(named: "\(identifier) not hittable; tapping its on-screen position") { activity in
+            activity.add(XCTAttachment(string: app.debugDescription))
+        }
+        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+}
+
 extension XCUIApplication {
     /// Photo and File are separate direct actions behind the + (no chooser, owner 22 Dec 2026):
     /// "Photo Library" taps the composer's Photo action, anything else its File action (`buttonID`).
@@ -278,12 +295,11 @@ extension XCUIApplication {
         #if os(macOS)
         control.click()
         #else
-        // Actions further right in the strip may need a swipe; the first ones are on screen.
-        if !control.waitForHittable(timeout: 3) {
+        // Actions past the screen edge need a swipe; the first ones are on screen.
+        if control.frame.maxX > frame.maxX {
             scrollViews["composer-action-options"].firstMatch.swipeLeft()
-            XCTAssertTrue(control.waitForHittable())
         }
-        control.tap()
+        control.tapWhereShown(in: self)
         #endif
     }
 }

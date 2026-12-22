@@ -20,7 +20,9 @@ extension XCUIApplication {
         let candidates = recent.isEmpty ? all : recent
         guard let photo = candidates.last(where: { $0.isHittable }) ?? candidates.first
         else { return XCTFail("no photo to pick", file: file, line: line) }
-        photo.tap()
+        // The picker runs in its own process; a tap on the element can be refused as not
+        // hittable while the grid settles, so tap where the photo is drawn.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // Several can be chosen: the picker then needs its confirm button. Never the composer's
         // own + (also labelled "Add"), which sits under the picker sheet.
         let confirm = buttons.matching(NSPredicate(
