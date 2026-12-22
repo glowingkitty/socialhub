@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { openPostAttachmentChooser } from '../post-composer';
+import { openPostAttachmentChooser, scrollPostComposerAway } from '../post-composer';
 import { account, cliDevice, logIn, signUp } from './backend';
 import { proofCaptions } from './proof';
 
@@ -75,6 +75,9 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     const chooser = page.waitForEvent('filechooser');
     await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'canal.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, '#2f8f5b') });
+    // The + is hidden while the expanded composer is on screen; scrolled away, it moves the draft into the sheet.
+    await expect(page.getByRole('button', { name: 'Create post', exact: true })).toBeHidden();
+    await scrollPostComposerAway(page, composer);
     await page.getByRole('button', { name: 'Create post', exact: true }).click();
     await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
