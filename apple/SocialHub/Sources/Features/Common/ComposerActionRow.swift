@@ -59,6 +59,7 @@ struct ComposerActionRow: View {
     let actions: [ComposerAction]
     var disabled = false
     let normal: AnyView
+    @State private var closedHeight: CGFloat = ComposerActionRow.rowHeight
 
     /// One minimum height for the closed tools and the open actions, so the + never resizes the
     /// composer (owner, 22 Dec 2026): 44 pt circles, the 48 pt Post capsule. The chat's text field
@@ -68,15 +69,21 @@ struct ComposerActionRow: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             toggle
-            // The open actions sit above the (hidden) normal tools instead of swapping with them:
-            // during the swap's cross-fade the outgoing field still took the touches, so a tap on
-            // Photo, File or Share a place right after the + did nothing (iOS Tier 1, 22 Dec 2026).
-            // Keeping the normal tools laid out also keeps the row's height while the + is open.
+            // While the + is open the normal tools leave the view tree and an empty box of their
+            // last height keeps the row still. Hidden but mounted, the chat's text field (a UIKit
+            // view) still won the touches and the accessibility hit test under the actions, so Photo,
+            // File and Share a place could not be tapped in a chat (iOS Tier 1, 22 Dec 2026).
             ZStack(alignment: .bottomLeading) {
-                normal
-                    .opacity(open ? 0 : 1)
-                    .allowsHitTesting(!open)
-                    .accessibilityHidden(open)
+                if open {
+                    Color.clear
+                        .frame(height: closedHeight)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else {
+                    normal
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { closedHeight = $0 }
+                        .transition(.opacity)
+                }
                 if open {
                     options
                         .transition(.opacity)
