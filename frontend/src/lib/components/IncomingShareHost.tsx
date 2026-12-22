@@ -60,7 +60,10 @@ export default function IncomingShareHost() {
     }, () => notify(t("shareIn.readFailed")));
   }, [id, accountReady]);
 
-  const targets = useMemo(() => shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar }), [share, demo.conversations]);
+  // Computed on every render (cheap): a chat changes in place when its other device finishes
+  // setting up (`enrolling` clears), so a memo on the list would keep it out of an open sheet.
+  // Apple reads `AppModel.shareTargets` live the same way.
+  const targets = shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar });
   const delivery = useMemo(() => share && createShareDelivery(share), [share]);
   if (!share || !delivery) return null;
   const close = () => setShare(undefined);
