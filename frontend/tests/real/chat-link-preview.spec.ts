@@ -16,7 +16,7 @@ test("the locally fetched link preview reaches the recipient inside encrypted ch
     await page.getByRole("button", { name: "Share your profile" }).first().click();
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const qr = await page.locator("html").getAttribute("data-last-copied");
-    expect(qr).toMatch(/\/connect#c=v1\./);
+    expect(qr).toMatch(/\/connect#c=v[12]\./); // v2: made on the device (docs/specs/offline-qr.md)
     await guest.goto(qr!);
     await acceptProfileSheet(guest, sender);
     await guest.getByRole("dialog", { name: "Where did you meet?" }).getByRole("button", { name: "Skip", exact: true }).click();
