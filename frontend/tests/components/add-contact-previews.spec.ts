@@ -50,8 +50,11 @@ test('saved contact view: photo fallback, contact icons and meeting place', asyn
   await expect(page.getByRole('link', { name: 'Open Telegram @robin_demo' })).toHaveAttribute('href', 'https://t.me/robin_demo');
   await expect(page.getByRole('link', { name: 'Open Signal Username link' })).toHaveAttribute('href', /^https:\/\/signal\.me\/#eu\//);
   await expect(page.getByRole('link', { name: 'Call +49 151 2345678' })).toHaveAttribute('href', 'tel:+491512345678');
-  await expect(page.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
-  await expect(page.getByText(/Grünberger Straße 14 · Berlin, Germany/)).toBeVisible();
+  // We met here: the matching SocialHub space as its Spaces card, the name once, no map or text link.
+  const met = page.locator('.met-here');
+  await expect(met.getByTestId('met-target')).toContainText('xHain Hack & Makespace');
+  await expect(met.getByText('xHain Hack & Makespace')).toHaveCount(1);
+  await expect(met.locator('.map-preview, a')).toHaveCount(0);
   await healthy(page);
   await shot(page, 'saved-contact', info.project.name);
   await page.getByRole('button', { name: 'Edit contact' }).click();
