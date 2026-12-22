@@ -2,8 +2,8 @@
   "purpose": "Product areas: who owns failures and quarantine entries, and which chats should not edit the same files at once. A test or source path belongs to the first area whose words match its file or class name. owner is the chat that fixes and shrinks the area's quarantine; leases (scripts/area.sh) are kept on the dev host, not here.",
   "default_owner": "617f825f-8b50-47df-8db4-867fe682bdfa",
   "areas": [
-    { "name": "calls", "words": ["call", "transcri", "voice", "ring", "relay", "readaloud"], "owner": null },
-    { "name": "chats", "words": ["chat", "message", "group", "sticker", "mention", "disappearing", "reminder", "longchat", "summar"], "owner": null },
+    { "name": "calls", "words": ["call", "transcri", "voice", "ring", "relay", "readaloud"], "owner": "376b741a-7173-47cb-8869-1406eb765276" },
+    { "name": "chats", "words": ["chat", "message", "group", "sticker", "mention", "disappearing", "reminder", "longchat", "summar"], "owner": "376b741a-7173-47cb-8869-1406eb765276" },
     { "name": "composer", "words": ["composer", "postcomposer", "draft", "crosspost", "upgradesheet", "aimedia", "ai-preview", "ai-label"], "owner": null },
     { "name": "posts", "words": ["post", "feed", "media", "share", "sharing", "comment", "moderation", "poll", "place", "map"], "owner": null },
     { "name": "profile", "words": ["profile", "about", "background", "interest", "circle", "private-name", "ownabout", "photo"], "owner": null },
