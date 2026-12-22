@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dispatch, git, isSha, log, processResult, repo, state, watch } from './github.mjs';
+import { admit } from './apple-capacity.mjs';
 
 const revision = process.argv[2];
 if (!isSha(revision ?? '')) throw new Error('usage: core-gate.mjs SHA');
@@ -28,7 +29,9 @@ const apple = (async () => {
   const only = core.apple.map((entry) => `iphone:${entry.id}`).join(',');
   const date = `core-${new Date(started).toISOString().replaceAll(':', '')}`;
   const title = `Apple daily ${date} ${revision}`;
-  const id = await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date, only }, title);
+  // A TestFlight gate is urgent work, but it still takes its slots from the shared Apple queue.
+  const id = await admit({ ref: 'dev', inputs: { source_commit: revision, date, only } }, { action: 'dispatch-nightly', maxMinutes: 90 })
+    ?? await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date, only }, title);
   result.apple = `https://github.com/${repo}/actions/runs/${id}`;
   await watch(id, title, 120);
   const out = join(dir, `apple-${revision.slice(0, 12)}`);

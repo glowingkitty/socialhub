@@ -42,9 +42,9 @@
   it before any other work; its commit carries `Fixes-Red: <test>` (Tier 1 refuses other
   submissions meanwhile). If it stays red for 4 h and blocks other chats, the controller tells
   Marco and reverts it on `dev`; your worktree keeps the work, so fix and resend.
-- **Full run**: every 6 h or `scripts/ci-full-run.sh`, about an hour. Apple UI classes rotate
-  (a sixth per run, core flows always); all web, Rust and CLI suites run every time. A green
-  run fast-forwards `main` (staging, production).
+- **Full run**: overnight, one slice an hour from 22:00 to 03:00 UTC (or `scripts/ci-full-run.sh`).
+  Each slice runs a sixth of the Apple UI classes plus all core flows, and every web, Rust and CLI
+  suite; a night covers everything. A green run fast-forwards `main` (staging, production).
 - **TestFlight** is built from `dev` at 08:00, 13:00 and 18:00 UTC when its core flows pass.
   Tier 1 registers Apple changes automatically. Web dev deploys follow `dev`.
 - Done means Tier 1 green, the change on `dev`, and the TestFlight build containing it where

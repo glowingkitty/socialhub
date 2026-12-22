@@ -1,9 +1,10 @@
 [Unit]
-Description=Verify the SocialHub development branch every six hours
+Description=Verify the SocialHub development branch overnight, one Apple test slice an hour
 
 [Timer]
-OnCalendar=*-*-* 00,06,12,18:00:00 UTC
-Persistent=true
+# 22:00-03:00 UTC: six slices cover every Apple UI class once a night (owner decision, 22 Dec 2026).
+OnCalendar=*-*-* 22,23,00,01,02,03:00:00 UTC
+Persistent=false
 
 [Install]
 WantedBy=timers.target

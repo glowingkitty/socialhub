@@ -92,11 +92,11 @@ export async function watchCapacity(id, title, minutes, cancel = (runId) => gh(`
 // instead of dispatching on its own. Exit 75 means "wait"; the request keeps its place while it
 // asks again within three minutes.
 export const sharedQueue = process.env.SOCIALHUB_APPLE_QUEUE ?? '/home/superdev/projects/openmates-dev-mcp/apple_ci_queue.py';
-export async function admit(payload, { onWait = () => {}, maxMinutes = 360 } = {}) {
+export async function admit(payload, { onWait = () => {}, maxMinutes = 360, action = 'dispatch-exact' } = {}) {
   if (!existsSync(sharedQueue)) return null; // no shared queue on this host: dispatch directly
   const deadline = Date.now() + maxMinutes * 60_000;
   for (let n = 0; Date.now() < deadline; n++) {
-    const result = spawnSync('python3', [sharedQueue, 'dispatch-exact', 'socialhub'], {
+    const result = spawnSync('python3', [sharedQueue, action, 'socialhub'], {
       input: JSON.stringify(payload), encoding: 'utf8', timeout: 120_000,
     });
     if (result.status === 0) {

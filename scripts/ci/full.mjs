@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { evaluateE2B } from './web-gate.mjs';
 import { evaluateApple } from './apple-gate.mjs';
 import { matcher } from './quarantine.mjs';
+import { admit } from './apple-capacity.mjs';
 import { ownerOfTest, revertCheck } from './revert.mjs';
 import {
   ancestor, checkStatus, dispatch, fetchBranches, gh, git, lockedGit, log, mainCheckout, processResult,
@@ -34,7 +35,9 @@ function save(file, value) {
 }
 
 export const rotations = 6;
-const rotationOf = (time) => `${(Math.floor(time / (6 * 3600_000)) % rotations) + 1}/${rotations}`;
+// Apple UI tests run overnight in slices (owner decision, 22 Dec 2026): one slice an hour from
+// 22:00 to 03:00 UTC, so a night covers every class and the day's macOS slots stay with Tier 1.
+const rotationOf = (time) => `${((new Date(time).getUTCHours() + 2) % 24) % rotations + 1}/${rotations}`;
 const e2bJobs = ['frontend', 'playwright-1', 'playwright-2', 'playwright-3', 'playwright-4', 'motion', 'web-core', 'rust-test', 'rust-lint', 'cli', 'shell-lint'];
 const appleWorkflowMinutes = 150;
 
@@ -53,7 +56,10 @@ async function appleRun(revision, id, dir, report, inputs = {}) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const date = `${id}-${attempt}`;
     const title = `Apple daily ${date} ${revision}`;
-    const runId = await dispatch('apple-daily.yml', 'dev', { source_commit: revision, date, ...inputs }, title);
+    // Admission through the shared Apple queue, like Tier 1 (one policy for both projects).
+    const payload = { ref: 'dev', inputs: { source_commit: revision, date, ...inputs } };
+    const runId = await admit(payload, { action: 'dispatch-nightly', maxMinutes: 60, onWait: (n) => log(`Apple full run waits for macOS slots (${n} min)`) })
+      ?? await dispatch('apple-daily.yml', 'dev', payload.inputs, title);
     const evidence = { run_id: runId, url: `https://github.com/${repo}/actions/runs/${runId}`, ...inputs };
     report(evidence);
     const run = await watch(runId, title, Math.max(1, Math.ceil((deadline - Date.now()) / 60_000)));

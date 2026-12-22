@@ -8,7 +8,7 @@ Plan and before/after numbers: [fast, green shipping](../plans/fast-green-shippi
 | Tier 1 | `scripts/ci-submit.sh` from a detached worktree on `origin/dev` | Apple compile (iOS, macOS, Watch), affected Swift kit and UI tests, web lint, unit and affected specs, affected real-backend specs. Quarantined tests are skipped here |
 | dev | green Tier 1 fast-forwards `dev` | – |
 | TestFlight | 08:00, 13:00, 18:00 UTC from the newest `dev` | core flows on that exact revision (`scripts/ci/core-gate.mjs`) |
-| Full run | every 6 h or `scripts/ci-full-run.sh` | any failure, flaky test or missing shard outside the quarantine |
+| Full run | overnight, one slice an hour 22:00-03:00 UTC, or `scripts/ci-full-run.sh` | any failure, flaky test or missing shard outside the quarantine |
 | main | green full run fast-forwards `main` | staging and production deploy from `main` |
 
 ## Quarantine and core flows
@@ -23,10 +23,10 @@ Plan and before/after numbers: [fast, green shipping](../plans/fast-green-shippi
 
 ## Full run
 
-`infra/dev-host/ci-full-run.sh` (systemd `socialhub-ci-full`, 00/06/12/18 UTC, or a request file
-written by `scripts/ci-full-run.sh`) tests the newest dev revision:
+`infra/dev-host/ci-full-run.sh` (systemd `socialhub-ci-full`, hourly 22:00-03:00 UTC, or a request
+file written by `scripts/ci-full-run.sh`) tests the newest dev revision:
 
-- Apple (`.github/workflows/apple-daily.yml`, `--rotation I/6`): one sixth of the UI classes per run,
+- Apple (`.github/workflows/apple-daily.yml`, `--rotation I/6`, slice I from the UTC hour): one sixth of the UI classes per run,
   balanced by test count, plus all core flows on iPhone; iPad runs only classes that check iPad
   layout; screenshot-only tests are skipped; per-test limit 120 s. The Rust core is cached by its
   inputs. The matrix uses at most 3 of GitHub's 5 free macOS slots, so Tier 1 keeps 2.
