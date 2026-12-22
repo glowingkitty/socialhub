@@ -7,7 +7,7 @@ Plan and before/after numbers: [fast, green shipping](../plans/fast-green-shippi
 | Hooks | every commit | a removed identifier or English string a test still uses; a UI/logic change without a test change or `Test-Impact:` trailer; quarantine growth; a new branch |
 | Tier 1 | `scripts/ci-submit.sh` from a detached worktree on `origin/dev` | Apple compile (iOS, macOS, Watch), affected Swift kit and UI tests, web lint, unit and affected specs, affected real-backend specs. Quarantined tests are skipped here |
 | dev | green Tier 1 fast-forwards `dev` | – |
-| TestFlight | 08:00, 13:00, 18:00 UTC from the newest `dev` | core flows on that exact revision (`scripts/ci/core-gate.mjs`) |
+| TestFlight | 08:00, 13:00, 18:00 UTC from the newest `dev` | core flows on that exact revision (`scripts/ci/core-gate.mjs`); if they fail, the newest earlier change since the last build that passes ships instead, so a failing feature steps aside |
 | Full run | overnight, one slice an hour 22:00-03:00 UTC, or `scripts/ci-full-run.sh` | any failure, flaky test or missing shard outside the quarantine |
 | main | green full run fast-forwards `main` | staging and production deploy from `main` |
 

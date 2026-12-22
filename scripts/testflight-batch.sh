@@ -184,6 +184,11 @@ flush_deferred() { # deliver wakes held back by the usage guard, once usage allo
   done < <(jq -r '[.chat, .key, .msg, .keep] | @tsv' "$f")
 }
 
+gate() { # core flows on one exact revision (cached per revision by core-gate.mjs)
+  (cd "$root" && node scripts/ci/core-gate.mjs "$1") > "$dir/core-gate-${1:0:12}.log" 2>&1 \
+    || { say "core flows failed on ${1:0:12} (log $dir/core-gate-${1:0:12}.log)"; return 1; }
+}
+
 cmd_run() {
   local force=0
   [[ "${1:-}" == --now ]] && force=1
@@ -214,13 +219,30 @@ cmd_run() {
     return 0
   fi
   # Core flows (login, chat message, photo post, calls, adding a contact) must pass on this exact
-  # revision; they are never quarantined. A failed gate waits for a newer dev revision.
-  if ! (cd "$root" && node scripts/ci/core-gate.mjs "$main") > "$dir/core-gate-${main:0:12}.log" 2>&1; then
-    say "core flows failed on ${main:0:12}; no release from it (log $dir/core-gate-${main:0:12}.log)"
-    return 1
+  # revision; they are never quarantined. A failing feature steps aside (owner decision, 22 Dec
+  # 2026): if the newest dev fails, the newest earlier change on dev that still adds something
+  # since the last build and passes is released instead (at most two fallbacks per slot).
+  local build_dir="$runner" newest="$main" tries=0 candidate
+  if ! gate "$main"; then
+    main=""
+    while read -r candidate; do
+      [[ -n "$candidate" && "$candidate" != "$newest" ]] || continue
+      git -C "$root" merge-base --is-ancestor "$candidate" "$newest" 2>/dev/null || continue
+      if [[ -n "$LAST_SHA" ]]; then
+        [[ "$candidate" != "$LAST_SHA" ]] && git -C "$root" merge-base --is-ancestor "$LAST_SHA" "$candidate" 2>/dev/null || continue
+      fi
+      (( tries++ < 2 )) || break
+      if gate "$candidate"; then main="$candidate"; break; fi
+    done < <(jq -rs 'map(select(.integrated == true)) | sort_by(-.started) | .[].revision' "$main_root"/.local/ci/candidates/*.json 2>/dev/null)
+    [[ -n "$main" ]] || { say "core flows failed on ${newest:0:12} and no earlier change since build $LAST_BUILD passes; no release this slot"; return 1; }
+    say "core flows failed on ${newest:0:12}; releasing ${main:0:12} without the later changes (they wait for the next slot)"
+    # Never move the worktree this script runs from: build the earlier revision in its own one.
+    build_dir="$dir/fallback"
+    [[ -e "$build_dir/.git" ]] || { git -C "$main_root" worktree prune; git -C "$main_root" worktree add -q --detach "$build_dir" "$main"; }
+    git -C "$build_dir" checkout -q --detach --force "$main"
   fi
   # The runner worktree is always exactly the released revision (the release builds its HEAD).
-  if [[ "$root" != "$runner" ]]; then
+  if [[ "$build_dir" == "$runner" && "$root" != "$runner" ]]; then
     [[ -e "$runner/.git" ]] || { git -C "$main_root" worktree prune; git -C "$main_root" worktree add -q --detach "$runner" "$main"; }
     git -C "$runner" checkout -q --detach --force "$main"
   fi
@@ -229,7 +251,7 @@ cmd_run() {
   ln -sfn "$log" "$dir/current.log"
   say "release from $release_ref ${main:0:12} for $pending request(s); log $log"
   set +e
-  ( cd "$runner" && SOCIALHUB_TESTFLIGHT_BATCH=1 scripts/apple-remote-release.sh ) > "$log" 2>&1
+  ( cd "$build_dir" && SOCIALHUB_TESTFLIGHT_BATCH=1 scripts/apple-remote-release.sh ) > "$log" 2>&1
   local rc=$?
   set -e
   local build version
