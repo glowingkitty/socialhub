@@ -16,7 +16,7 @@ test("the selected place reaches the other device without plaintext or map reque
     await page.getByRole("button", { name: "Share your profile" }).first().click();
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const invitation = await page.locator("html").getAttribute("data-last-copied");
-    expect(invitation).toMatch(/\/connect#c=v1\./);
+    expect(invitation).toMatch(/\/connect#c=v[12]\./); // v2: made on the device (docs/specs/offline-qr.md)
     await guest.goto(invitation!);
     await acceptProfileSheet(guest, sender);
     await guest.getByRole("dialog", { name: "Where did you meet?" }).getByRole("button", { name: "Skip", exact: true }).click();

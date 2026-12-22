@@ -55,11 +55,12 @@ test('a group member’s name opens their profile: guest card and one-to-one cha
     await expect(page.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
     const view = page.getByRole('dialog', { name: 'Invite people' });
-    const who = view.getByRole('radiogroup', { name: 'Who can join' });
-    await expect(view.getByTestId('group-invite-url')).toHaveText(/\/g\//, { timeout: 30_000 });
-    await who.getByRole('radio', { name: 'Anyone with the link can join' }).click();
-    await expect(who.getByRole('radio', { name: 'Anyone with the link can join' })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
-    const link = new URL((await view.getByTestId('group-invite-url').textContent())!);
+    // The link is the QR code's data-url; who can join is a menu (group-invite-links.spec.ts).
+    const who = view.getByRole('combobox', { name: 'Who can join' });
+    await expect(view.getByTestId('group-invite-url')).toHaveAttribute('data-url', /\/g\//, { timeout: 30_000 });
+    await who.selectOption({ label: 'Anyone with the link can join' });
+    await expect(who).toHaveValue('0', { timeout: 30_000 });
+    const link = new URL((await view.getByTestId('group-invite-url').getAttribute('data-url'))!);
     await view.getByRole('button', { name: 'Close invite people' }).click();
 
     await join(guestPage, link, anna);

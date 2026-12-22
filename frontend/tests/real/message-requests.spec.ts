@@ -9,7 +9,9 @@ import { openSettings } from '../settings';
 // an end-to-end encrypted first message; the recipient declines silently, undoes it in Settings
 // and accepts it into a normal chat that starts with that message.
 
-const PUBLIC_FIELDS = ['background_crop', 'background_version', 'city', 'distance_km', 'id', 'message_requests', 'name', 'photo_version', 'signing_public_key', 'username'];
+// interests and filter_profile: the public interests and the public People filter selection
+// (945e31eb6, reciprocal People filters; the private selection stays encrypted).
+const PUBLIC_FIELDS = ['background_crop', 'background_version', 'city', 'distance_km', 'filter_profile', 'id', 'interests', 'message_requests', 'name', 'photo_version', 'signing_public_key', 'username'];
 
 function wiretap(page: Page, wire: string[]) {
   page.on('request', (request) => {
