@@ -12,7 +12,8 @@
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx, ChatsPage.css,
 // frontend/src/lib/chat-filter.ts, frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css,
 // frontend/src/lib/components/CommunityChatRow.tsx, CommunityChatRow.css,
-// frontend/src/lib/components/MediaTransferBanner.tsx (transfer banner)
+// frontend/src/lib/components/MediaTransferBanner.tsx (transfer banner),
+// frontend/src/lib/chat-split.ts (700–899pt: list capped at 640pt; the split itself is in Shell/AppShell.swift)
 // (filter panel: Common/FilterPanel.swift ↔ components/FilterPanel.tsx, FilterPanel.css)
 import SwiftUI
 import SocialHubKit
@@ -21,6 +22,7 @@ struct ChatsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.shellMetrics) private var metrics
+    @Environment(\.screenLayout) private var screen
     @Environment(\.reducedMotion) private var reduced
 
     @State private var chooserOpen = false
@@ -49,6 +51,12 @@ struct ChatsScreen: View {
 
     /// Wide list without a context pane: larger headings, two columns.
     private var large: Bool { metrics.wide }
+    /// 700–899pt without an open chat (iPad portrait): one readable, centred column (web
+    /// ChatsPage.css 40rem; LandscapeLayout.chatSplitListMaxWidth). Beside a chat the column is 320pt.
+    private var listMaxWidth: CGFloat {
+        !metrics.wide && !metrics.split && LandscapeLayout.isChatSplit(width: Double(screen.width))
+            ? CGFloat(LandscapeLayout.chatSplitListMaxWidth) : .infinity
+    }
 
     var body: some View {
         let all = conversations
@@ -84,6 +92,7 @@ struct ChatsScreen: View {
                     // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
                     if model.chatListLoading { ChatListSkeleton(large: large) } else if all.isEmpty { emptyState }
                 }
+                .frame(maxWidth: listMaxWidth)
                 // A tap on empty list space closes an open row (web: a tap anywhere else).
                 .background(Color.clear.contentShape(Rectangle()).onTapGesture { closeOpenRow() })
             }
@@ -171,7 +180,7 @@ struct ChatsScreen: View {
             .font(.lexend(large ? 22 : 17.6, .bold, relativeTo: .title3))
             .lineSpacing(large ? 1.5 : 2)
             .foregroundStyle(theme.ink)
-            .frame(width: large ? 367 : max(200, (metrics.contentWidth - 30) * 0.85), alignment: .leading)
+            .frame(width: large ? 367 : max(200, (min(metrics.contentWidth, listMaxWidth + 30) - 30) * 0.85), alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, large ? 88 : 32)
             .padding(.bottom, large ? 28 : 21)

@@ -7,7 +7,8 @@ import SwiftUI
 import SocialHubKit
 
 extension AppModel {
-    func event(_ id: String) -> EventItem? { catalogEvents.first { $0.id == id } }
+    /// The live list, then the events this device kept after they ended ("Past").
+    func event(_ id: String) -> EventItem? { catalogEvents.first { $0.id == id } ?? keptEvents.first { $0.id == id } }
     func space(_ id: String) -> SpaceItem? { catalogSpaces.first { $0.id == id } }
 
     var catalogSpaces: [SpaceItem] { guest.isLive ? liveSpaces : state.spaces }
@@ -123,7 +124,8 @@ extension AppModel {
     func profileEvents(of person: Person, own: Bool) -> [EventItem] {
         let events = guest.isLive && !DemoFiller.isDemoFiller(person)
             ? catalogEvents.filter { $0.live == true } : catalogEvents
-        return ProfileInfo.events(of: person, in: events, own: own)
+        // Upcoming and past: the events this device kept after they ended count too.
+        return ProfileInfo.events(of: person, in: Joined.unique(events + keptEvents), own: own)
     }
 
     func point(of event: EventItem) -> GeoPoint { Gatherings.eventPoint(event, fixtures: fixtures) }

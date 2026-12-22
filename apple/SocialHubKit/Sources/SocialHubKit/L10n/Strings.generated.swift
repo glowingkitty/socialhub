@@ -3979,6 +3979,12 @@ extension L10n {
         public static var emptyNoMatch: String { L10n.string("events.emptyNoMatch", "No events match your search.") }
         /// There are no events yet.
         public static var emptyNone: String { L10n.string("events.emptyNone", "There are no events yet.") }
+        /// No past events to show.
+        public static var emptyPast: String { L10n.string("events.emptyPast", "No past events to show.") }
+        /// Events you went to show up here once they’re over.
+        public static var emptyPastOwn: String { L10n.string("events.emptyPastOwn", "Events you went to show up here once they’re over.") }
+        /// No upcoming events yet. Join one and it shows up here.
+        public static var emptyUpcomingOwn: String { L10n.string("events.emptyUpcomingOwn", "No upcoming events yet. Join one and it shows up here.") }
         /// End date
         public static var endDate: String { L10n.string("events.endDate", "End date") }
         /// End time
@@ -4079,6 +4085,8 @@ extension L10n {
         public static func familiarGoingMore(count: Int, name: String) -> String { L10n.plural("events.familiarGoingMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other are going", other: "%2$@ and %1$lld others are going"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
         /// {name} is going
         public static func familiarGoingOne(name: String) -> String { L10n.format("events.familiarGoingOne", "%1$@ is going", [L10n.Arg.string(name)]) }
+        /// {name} went
+        public static func familiarWentOne(name: String) -> String { L10n.format("events.familiarWentOne", "%1$@ went", [L10n.Arg.string(name)]) }
         /// Date
         public static var fieldDate: String { L10n.string("events.fieldDate", "Date") }
         /// Description
@@ -4145,6 +4153,8 @@ extension L10n {
         public static func metInterestedMore(count: Int, name: String) -> String { L10n.plural("events.metInterestedMore", count: count, english: L10n.Forms(one: "%2$@ and %1$lld other you met are interested", other: "%2$@ and %1$lld others you met are interested"), [L10n.Arg.int(count), L10n.Arg.string(name)], countIndex: 0) }
         /// {name} is interested
         public static func metInterestedOne(name: String) -> String { L10n.format("events.metInterestedOne", "%1$@ is interested", [L10n.Arg.string(name)]) }
+        /// My events
+        public static var myEvents: String { L10n.string("events.myEvents", "My events") }
         /// My upcoming events
         public static var myUpcoming: String { L10n.string("events.myUpcoming", "My upcoming events") }
         /// Events nearby
@@ -4441,10 +4451,18 @@ extension L10n {
         public static var statusGoing: String { L10n.string("events.statusGoing", "Going") }
         /// Interested
         public static var statusInterested: String { L10n.string("events.statusInterested", "Interested") }
+        /// Went
+        public static var statusWent: String { L10n.string("events.statusWent", "Went") }
         /// Ticket required
         public static var ticketRequired: String { L10n.string("events.ticketRequired", "Ticket required") }
         /// Ticket required
         public static var ticketRequiredCheck: String { L10n.string("events.ticketRequiredCheck", "Ticket required") }
+        /// Past
+        public static var timePast: String { L10n.string("events.timePast", "Past") }
+        /// Upcoming or past events
+        public static var timeScope: String { L10n.string("events.timeScope", "Upcoming or past events") }
+        /// Upcoming
+        public static var timeUpcoming: String { L10n.string("events.timeUpcoming", "Upcoming") }
         /// Times are in {zone}.
         public static func timesAreIn(zone: String) -> String { L10n.format("events.timesAreIn", "Times are in %1$@.", [L10n.Arg.string(zone)]) }
         /// It may be private, cancelled or deleted, or it isn’t shared with you.
@@ -4489,6 +4507,8 @@ extension L10n {
         public static var whoCanSee: String { L10n.string("events.whoCanSee", "Who can see it") }
         /// Who’s coming
         public static var whoComing: String { L10n.string("events.whoComing", "Who’s coming") }
+        /// You went
+        public static var youWent: String { L10n.string("events.youWent", "You went") }
         /// Your answer
         public static var yourAnswer: String { L10n.string("events.yourAnswer", "Your answer") }
         /// You’re going

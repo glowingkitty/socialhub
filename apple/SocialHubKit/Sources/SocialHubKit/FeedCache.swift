@@ -9,6 +9,9 @@
 // only), like the chat list (ChatListCache.swift). Each save replaces the whole record, so older
 // items leave the device as soon as a newer feed arrives. Cleared on sign-out, account deletion and
 // account change.
+//
+// Also the events you answered or host, kept after they end (`history`, "Past"; at most
+// Joined.historyLimit, newest first): the server only lists events until they end.
 import Foundation
 
 /// The offline banner's wording (`shell.offline*` keys, same as the web).
@@ -56,10 +59,12 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
     public var media: [String: Data]
     public var people: [ChatListSnapshot.CachedPerson]
     public var avatarKeys: [String: String]?
+    /// Events you answered or host, kept after they end for "Past" (web event-history.ts).
+    public var history: [EventItem]?
 
     public init(account: String, savedAt: Date, posts: [Post], events: [EventItem], spaces: [SpaceItem],
                 mediaItems: [String: [LivePostMedia]], media: [String: Data], people: [ChatListSnapshot.CachedPerson],
-                avatarKeys: [String: String]? = nil) {
+                avatarKeys: [String: String]? = nil, history: [EventItem]? = nil) {
         v = Self.version
         self.account = account
         self.savedAt = savedAt
@@ -70,6 +75,7 @@ public struct FeedSnapshot: Codable, Equatable, Sendable {
         self.media = media
         self.people = people
         self.avatarKeys = avatarKeys
+        self.history = history
     }
 
     public static func mediaKey(_ id: String, _ index: Int, _ part: PostMediaPart) -> String { "\(id)/\(index)/\(part.rawValue)" }

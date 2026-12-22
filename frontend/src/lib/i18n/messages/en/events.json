@@ -360,5 +360,15 @@
   "calendarModeKeepNote": "Entries are updated or removed when you leave, switch between Interested and Going, or the event changes.",
   "calendarModeKeep": "Add and keep them up to date",
   "calendarModeAddNote": "New events are added. Leaving, switching or changes to the event won't update or remove existing entries.",
-  "calendarModeAdd": "Only add events"
+  "calendarModeAdd": "Only add events",
+  "timeScope": "Upcoming or past events",
+  "timeUpcoming": "Upcoming",
+  "timePast": "Past",
+  "statusWent": "Went",
+  "myEvents": "My events",
+  "emptyUpcomingOwn": "No upcoming events yet. Join one and it shows up here.",
+  "emptyPastOwn": "Events you went to show up here once they’re over.",
+  "emptyPast": "No past events to show.",
+  "familiarWentOne": "{name} went",
+  "youWent": "You went"
 }
