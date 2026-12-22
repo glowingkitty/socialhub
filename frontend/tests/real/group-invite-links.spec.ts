@@ -149,6 +149,9 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(carolPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await carolPage.locator(".composer-action-toggle").click();
     await expect(carolPage.getByRole('button', { name: 'Add attachment', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    // Close the actions again: they replace the message field while open.
+    await carolPage.locator(".composer-action-toggle").click();
+    await expect(carolPage.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
     captions.endStep('With "Anyone with the link can join", Carol, signed in, joins with one tap.');
 
     // Everyone reads new messages, end to end.
