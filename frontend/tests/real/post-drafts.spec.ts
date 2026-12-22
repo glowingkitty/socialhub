@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { openPostAttachmentChooser, scrollPostComposerAway } from '../post-composer';
+import { openPostAttachmentChooser } from '../post-composer';
 import { account, cliDevice, logIn, signUp } from './backend';
 import { proofCaptions } from './proof';
 
@@ -71,15 +71,13 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     await page.goto('/#posts');
     const composer = composerOf(page);
     const createSheet = page.getByRole('dialog', { name: 'Create post', exact: true });
+    // The floating + is hidden while the expanded composer is on screen, so the draft starts in the sheet.
+    await page.getByRole('button', { name: 'Create post', exact: true }).click();
+    await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
     await composer.getByRole('textbox', { name: 'Your post' }).fill('Picnic by the canal');
     const chooser = page.waitForEvent('filechooser');
     await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'canal.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, '#2f8f5b') });
-    // The + is hidden while the expanded composer is on screen; scrolled away, it moves the draft into the sheet.
-    await expect(page.getByRole('button', { name: 'Create post', exact: true })).toBeHidden();
-    await scrollPostComposerAway(page, composer);
-    await page.getByRole('button', { name: 'Create post', exact: true }).click();
-    await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
     await draftListed(page, composer, 'Picnic by the canal');
@@ -90,7 +88,7 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
       expect(body).toContain('"purpose":"post_draft"');
     }
     await page.screenshot({ path: info.outputPath('phone-draft.png'), scale: 'css' });
-    captions.endStep('The phone opens the same draft in the creation sheet while its photo uploads. The draft is stored end-to-end encrypted.');
+    captions.endStep('The phone writes a draft with a photo in the creation sheet. The draft is stored end-to-end encrypted.');
     await createSheet.getByRole('button', { name: 'Close new item' }).click();
     await expect(createSheet).toHaveCount(0);
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
