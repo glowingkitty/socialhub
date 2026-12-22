@@ -97,6 +97,16 @@ playwright_specs() { # $1: PW_MOTION value, rest: playwright args
 
 run_suite() {
   local name="$1"; shift
+  # Tier 1 passes --skip-quarantined: tests listed in tests/quarantine.json are skipped there
+  # (they are known failures that the full run still executes and reports).
+  local argument rest=() pattern
+  for argument in "$@"; do [[ "$argument" == --skip-quarantined ]] || rest+=("$argument"); done
+  if (( ${#rest[@]} != $# )); then
+    set -- "${rest[@]}"
+    local kind=web; [[ "$name" == web-core ]] && kind=real
+    pattern="$(node scripts/ci/quarantine.mjs grep "$kind" 2>/dev/null || true)"
+    if [[ -n "$pattern" ]]; then set -- "$@" "--grep-invert=$pattern"; fi
+  fi
   case "$name" in
     tier1-web)
       if [[ -f scripts/ci/affected.test.mjs ]]; then

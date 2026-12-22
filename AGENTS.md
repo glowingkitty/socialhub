@@ -11,25 +11,41 @@
 - Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
 - Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
 - Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>" --attach <screenshot/video>…` (see "Proof on Discord") or `ask --question "…" --recommendation "…"` (never for progress). It uses the same Discord channel and webhook configuration as OpenMates without copying it, and it is this project's done-signal: a confirmed push also writes the chat-lifecycle marker exactly like OpenMates' `agent_question.py`, so the supervisor counts the chat as done (✅) or waiting on Marco (❓). Use this script, not OpenMates' `agent_question.py`. Register long-running E2B work before ending a turn. A lifecycle wake belongs to the existing chat and is never a task for a new chat. Never print, log or commit webhook URLs.
-- **Test status at chat start**: read `~/projects/socialhub/.local/test-status.md` (written by the nightly E2B run) when a chat starts. It is information only: it lists the tests currently broken in a full `dev` run, with their first error line and since when. It is not a task; don't fix those tests unless your task asks for it. If your own work touches a broken area, say so in your done push (and don't count those failures as yours).
+- **Test status at chat start**: read `~/projects/socialhub/.local/test-status.md` (written by the full run). It lists the tests failing on `dev`. Quarantined ones belong to their area owner; a failure attributed to your chat is yours to fix first (see "Shipping and tests").
 - Never commit, upload, or log a real Signal export or its contents. Import tests and proof use synthetic exports only.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
-## Alpha branch and release workflow (Marco's rule, 11 Dec 2026)
+## Shipping and tests (Marco's rules, 11 and 22 Dec 2026)
 
-- On the shared dev host, set `git config --local projectBranchPolicy.repoHooksPath .githooks`.
-  On other hosts, set `git config --local core.hooksPath .githooks` to enable the same media check.
-
-- Work in a local worktree based on `origin/dev`. Commit, then submit that exact revision with
-  `scripts/ci-submit.sh`. Tier 1 runs every Apple target build and affected tests on GitHub Actions,
-  and web lint, unit and affected browser specs on E2B. Only a green candidate fast-forwards `dev`.
-  Rebase and resubmit if `dev` moved. Remove a merged worktree branch and preserve unmerged work.
-- Chats never push directly to `main`. One full Apple, web and Rust run verifies a fixed `dev`
-  revision every six hours or on demand via `scripts/ci-full-run.sh`. Only the promotion job can
-  fast-forward `main` to that revision after the full run passes.
-- Staging, production and TestFlight builds use promoted `main` revisions. Register product changes
-  with `scripts/testflight-batch.sh request` after promotion. Done means Tier 1 green, contained in
-  promoted `main`, and the required TestFlight build verified. See [CI pipeline](docs/runbooks/ci-pipeline.md).
+- **Only `main` and `dev` exist.** Never create another branch, local or remote; the
+  `reference-transaction` hook refuses it. Work in a detached worktree:
+  `git worktree add --detach ../socialhub-<topic> origin/dev`. On the dev host set
+  `git config --local projectBranchPolicy.repoHooksPath .githooks` (elsewhere `core.hooksPath`).
+- **Submit small and often**: commit, then `scripts/ci-submit.sh` from the worktree (Tier 1: Apple
+  compile for iOS, macOS and Watch plus affected tests on GitHub's free macOS runners, web lint,
+  unit and affected specs on E2B). A green candidate fast-forwards `dev`; rebase and resubmit if
+  `dev` moved. Keep one open candidate per chat. Remove the worktree once its work is on `dev`.
+- **A test is part of the change.** The hooks refuse a commit that removes an accessibility
+  identifier, `data-testid` or English string that a test still uses, and a UI or logic change
+  without a test change unless the message says why (`Test-Impact: none - <reason>`). Update the
+  tests of the screen you change in the same commit. Delete an outdated UI test when another test
+  (kit, unit or web) covers the same behaviour.
+- **Quarantine** (`tests/quarantine.json`): known failures from before 22 Dec, each with an area
+  owner (`docs/areas.json`) and a deadline. They still run and are reported but do not block. The
+  list only shrinks: remove an entry in the commit that fixes or deletes the test; never add one.
+  **Core flows** (`tests/core-flows.json`: login, chat message, photo post, calls, adding a
+  contact) are never quarantined. Any other failure blocks.
+- **You own your red.** The full run names the change that broke a test and wakes its chat. Fix
+  it before any other work; its commit carries `Fixes-Red: <test>` (Tier 1 refuses other
+  submissions meanwhile). If it stays red for 4 h and blocks other chats, the controller tells
+  Marco and reverts it on `dev`; your worktree keeps the work, so fix and resend.
+- **Full run**: every 6 h or `scripts/ci-full-run.sh`, about an hour. Apple UI classes rotate
+  (a sixth per run, core flows always); all web, Rust and CLI suites run every time. A green
+  run fast-forwards `main` (staging, production).
+- **TestFlight** is built from `dev` at 08:00, 13:00 and 18:00 UTC when its core flows pass.
+  Tier 1 registers Apple changes automatically. Web dev deploys follow `dev`.
+- Done means Tier 1 green, the change on `dev`, and the TestFlight build containing it where
+  applicable. See [CI pipeline](docs/runbooks/ci-pipeline.md).
 - Handle routine build and queue operations directly, including unblocking, requeueing, clearing confirmed stale locks and retrying. Ask Marco only about decisions involving costs, production, security or privacy trade-offs, architecture, legal matters, data deletion or publishing.
 
 ## On-device AI model downloads (Marco’s rule, 12 Dec 2026)
@@ -91,7 +107,7 @@ until all of this is true:
    state matching a web state in `frontend/scripts/apple-reference.mjs`). Live features use the
    shared Rust core through UniFFI against the same API as the live web build; no fixture stand-ins
    for something the web does live.
-3. **Built and tested**: record the exact Tier 1 result and the promoted Tier 2 result. Use the build Mac for the TestFlight release and any expressly
+3. **Built and tested**: record the exact Tier 1 result and the TestFlight build from `dev`. Use the build Mac for the TestFlight release and any expressly
    requested check on a connected device.
 4. **Explicit parity pass**: compare the web and Apple states side by side (the web reference
    screenshots and the Apple code and views) and list every remaining difference in the done

@@ -12,7 +12,7 @@
 #      SOCIALHUB_BUILD_KEYCHAIN, SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE (file on the Mac),
 #      SOCIALHUB_MAC_XCODE_LOCK; optional DEVELOPER_DIR, SOCIALHUB_API_URL, DESERT_ANT_API_KEY (Voz).
 #    Values are never printed; they reach the Mac only through the remote command's stdin/environment.
-# 2. refuses unless local HEAD is pushed to origin/main; checks that the Mac is reachable.
+# 2. refuses unless local HEAD is on origin/dev or origin/main; checks that the Mac is reachable.
 # SOCIALHUB_APPLE_RESUME_BUILD can point to an existing, unuploaded build whose application source
 # is unchanged. The Mac revalidates the saved archives before exporting.
 #
@@ -85,10 +85,11 @@ ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 -o Ser
 on_mac() { ssh "${ssh_opts[@]}" "$SSH_TARGET" /bin/bash -s; }   # script on stdin
 
 # --- 2. local commit + reachability -------------------------------------------------------------
-git fetch --quiet origin main
+git fetch --quiet origin main dev
 sha="$(git rev-parse HEAD)"
-git merge-base --is-ancestor "$sha" origin/main \
-  || die "local HEAD ${sha:0:12} is not on origin/main: push it first (the Mac builds only pushed commits)"
+# TestFlight builds come from dev (three batches a day) or main; both only hold checked work.
+git merge-base --is-ancestor "$sha" origin/dev || git merge-base --is-ancestor "$sha" origin/main \
+  || die "local HEAD ${sha:0:12} is not on origin/dev or origin/main (the Mac builds only integrated commits)"
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] \
   || say "note: local uncommitted changes are not part of the release (building ${sha:0:12})"
 ssh "${ssh_opts[@]}" "$SSH_TARGET" true 2>/dev/null \
@@ -125,7 +126,8 @@ set -euo pipefail
 generated=(':(exclude)apple/SocialHub/Info.plist' ':(exclude)apple/SocialHub/Info-macOS.plist')
 git fetch --quiet origin
 git cat-file -e "$sha^{commit}" 2>/dev/null || { echo "[mac] commit $sha not found after git fetch"; exit 1; }
-git merge-base --is-ancestor "$sha" origin/main || { echo "[mac] $sha is not on origin/main"; exit 1; }
+git merge-base --is-ancestor "$sha" origin/dev || git merge-base --is-ancestor "$sha" origin/main \
+  || { echo "[mac] $sha is not on origin/dev or origin/main"; exit 1; }
 dirty="$(git status --porcelain -- . "${generated[@]}")"
 ahead=0
 if git symbolic-ref -q HEAD >/dev/null; then ahead="$(git rev-list --count origin/main..HEAD)"; fi

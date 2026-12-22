@@ -35,6 +35,10 @@ fi
 destination="$(python3 -I .github/apple-daily.py destination "$device")"
 selection=()
 for class in "${tests[@]}"; do selection+=("-only-testing:$target/$class"); done
+# Known failures in tests/quarantine.json are skipped here; the full run still runs and reports them.
+while IFS= read -r known; do
+  [[ -z "$known" ]] || selection+=("-skip-testing:$target/$known")
+done < <(node scripts/ci/quarantine.mjs skip apple 2>/dev/null || true)
 bundle="$RUNNER_TEMP/tier1-$platform.xcresult"
 if [[ "$platform" == mac ]]; then
   (

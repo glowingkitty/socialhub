@@ -1,0 +1,21 @@
+#!/bin/sh
+# Only main and dev exist (owner rule, 22 Dec 2026). Chats work in detached worktrees:
+#   git worktree add --detach ../socialhub-<topic> origin/dev
+# Creating any other local branch is refused. Existing branches are only cleaned up, never added.
+[ "${1:-}" = prepared ] || exit 0
+zero=0000000000000000000000000000000000000000
+status=0
+while read -r old new ref; do
+  case "$ref" in
+    refs/heads/main|refs/heads/dev) ;;
+    refs/heads/*)
+      # Packing refs (git gc) rewrites existing ones with an empty old value; only a ref that does
+      # not exist yet is a new branch.
+      if [ "$old" = "$zero" ] && [ "$new" != "$zero" ] && ! git rev-parse --verify --quiet "$ref" >/dev/null; then
+        echo "Branch policy: only main and dev exist; ${ref#refs/heads/} was not created." >&2
+        echo "Use a detached worktree: git worktree add --detach <dir> origin/dev" >&2
+        status=1
+      fi ;;
+  esac
+done
+exit "$status"

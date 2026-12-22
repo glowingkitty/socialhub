@@ -1,0 +1,16 @@
+{
+  "purpose": "Product areas: who owns failures and quarantine entries, and which chats should not edit the same files at once. A test or source path belongs to the first area whose words match its file or class name. owner is the chat that fixes and shrinks the area's quarantine; leases (scripts/area.sh) are kept on the dev host, not here.",
+  "default_owner": "617f825f-8b50-47df-8db4-867fe682bdfa",
+  "areas": [
+    { "name": "calls", "words": ["call", "transcri", "voice", "ring", "relay", "readaloud"], "owner": null },
+    { "name": "chats", "words": ["chat", "message", "group", "sticker", "mention", "disappearing", "reminder", "longchat", "summar"], "owner": null },
+    { "name": "composer", "words": ["composer", "postcomposer", "draft", "crosspost", "upgradesheet", "aimedia", "ai-preview", "ai-label"], "owner": null },
+    { "name": "posts", "words": ["post", "feed", "media", "share", "sharing", "comment", "moderation", "poll", "place", "map"], "owner": null },
+    { "name": "profile", "words": ["profile", "about", "background", "interest", "circle", "private-name", "ownabout", "photo"], "owner": null },
+    { "name": "people", "words": ["people", "contact", "invite", "connect", "met", "scan", "qr", "discovery", "person", "guest"], "owner": null },
+    { "name": "events", "words": ["event", "project", "community", "space", "gathering", "calendar"], "owner": null },
+    { "name": "account", "words": ["login", "signup", "passkey", "password", "security", "settings", "notification", "billing", "plan", "devices", "privacy", "onboarding", "account"], "owner": null },
+    { "name": "shell", "words": ["shell", "navigation", "tab", "sheet", "button", "floating", "search", "filter", "view-options", "viewoptions", "appearance", "theme", "motion", "hash"], "owner": null },
+    { "name": "server", "words": ["socialhub-server", "socialhub-cli", "crates/"], "owner": null }
+  ]
+}

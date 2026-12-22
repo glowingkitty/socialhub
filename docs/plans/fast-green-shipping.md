@@ -1,6 +1,6 @@
 # Fast, green shipping with many agent chats
 
-Status: **proposal, waiting for Marco's approval.** Nothing below is implemented yet.
+Status: **approved by Marco on 22 Dec 2026, being implemented.** His decisions are at the end.
 Written 22 Dec 2026 from the real CI data: Apple run
 [50926736784](https://github.com/glowingkitty/socialhub/actions/runs/50926736784) on dev
 `6947a0e58`, the nightly E2B run on the same SHA, `.local/ci/candidates/` (90 Tier 1
@@ -54,7 +54,7 @@ Apple total is unknown. Kit tests pass: 1,306 of 1,306.
 
 | Idea | Verdict | Refinement |
 |---|---|---|
-| Per-chat branch + fast pre-merge check | **Keep** (exists as Tier 1) | Reserve runner capacity so it never waits behind the full run. Warm native cache keyed on the Rust core hash. **Target p90 ≤ 15 min.** Checks: compile iOS, macOS and Watch, kit tests, affected UI tests, core-flow smoke when shared code changes, web lint, unit and affected specs. |
+| Per-chat worktree + fast pre-merge check | **Keep** (exists as Tier 1) | Reserve runner capacity so it never waits behind the full run. Warm native cache keyed on the Rust core hash. **Target p90 ≤ 15 min.** Checks: compile iOS, macOS and Watch, kit tests, affected UI tests, core-flow smoke when shared code changes, web lint, unit and affected specs. |
 | Merge queue, one at a time | **Keep, improve** (the controller already serializes) | The queue **rebases the candidate itself**. If the rebase is clean, it reruns compile + affected tests (warm, ~10 min) instead of sending the work back to the chat. When > 3 candidates wait, it tests them together and bisects on red. No GitHub PRs needed: only `main`/`dev` are pushable. |
 | A test is part of the change | **Keep, enforce in hooks** | Deterministic pre-commit checks (below). A screen change without test changes needs an explicit `Test-Impact: none – <reason>` trailer. |
 | Culprit owns the red | **Keep** | Tier 1: the submitter is the culprit by definition. Full run: the existing bisect names the commit and wakes its chat. **New: 4 h to fix, otherwise the controller reverts that commit through the queue** (decision D4). |
@@ -105,9 +105,8 @@ To finish in 1 h on 5 slots, a run may use at most **5 runner-hours**. Today it 
 | Runner option | Capacity | Cost | Verdict |
 |---|---|---|---|
 | **GitHub standard macOS** (repo is public, so minutes are free) | 5 jobs at a time, on every plan | €0 | **Use now** with the levers above |
-| GitHub larger macOS runners | more and faster | billed even on public repos, about $0.16/min list price (check the current rate). A 5 runner-h run 4×/day ≈ $5,000+/month | No |
-| **Self-hosted Mac mini** (dedicated, always on) | M4 Pro 48 GB runs 4–6 simulators ≈ 8–10 GitHub slots; base M4 runs ~3 | one-off ≈ €1,700 (M4 Pro) or ≈ €700 (base), plus power. Check current prices. | **Buy only if**, two weeks after the cuts, Tier 1 p90 stays > 15 min. Public repo: no `pull_request` triggers, dispatch only from the dev host, ephemeral runner user. |
-| Build Mac (Marco's) | – | – | **Keep TestFlight-only.** 3 releases a day already take 1.5–3 h of it. Tier 1 alone needs ~10 Mac-hours a day (≈ 40 runs × 3 jobs × 5 min). It also sleeps and is personal. |
+| GitHub larger macOS runners | more and faster | billed even on public repos | No |
+| Build Mac (Marco's) | – | – | **TestFlight only** (owner decision). Everything else runs on GitHub's free runners. |
 
 Capacity check: warm Tier 1 = 3 Mac jobs × ~11 min. With 2 reserved slots that is ~6 Tier 1 runs
 an hour, plus spare full-run slots in between. 12 chats submitting about every 2 h ≈ 6 an hour,
@@ -146,18 +145,17 @@ contract, mapped-test list + trailer, quarantine can only shrink, lease warning,
 | 6 | Identifier contract check, `Test-Impact` trailer, screen tags, coverage map from the full run | 2 days | rot stops at the source |
 | 7 | TestFlight 3×/day from dev, web dev deploy on every dev advance | ½ day | minutes-to-hours shipping |
 | 8 | Area leases, AGENTS.md section, session-start hook, red-first rule, culprit auto-revert | 1 day | fewer collisions |
-| 9 | Review after 2 weeks: Tier 1 p90, full-run duration, quarantine size → Mac mini yes or no | – | – |
 
 Total ≈ 10–13 chat-days. Steps 1–3 come first because they make every later fix cheap to
 verify. Codex is out of usage, so this runs on Claude within SocialHub's weekly share.
 
-### Decisions for Marco
+### Marco's decisions (22 Dec 2026)
 
-| # | Decision | Recommendation |
+| # | Decision | Answer |
 |---|---|---|
-| D1 | Ship build 14 from the release batch without the full Apple run (one time) | **Yes**, after its iPhone Tier 1 and a core-flow check |
-| D2 | Replace the expiring baseline with the quarantine ratchet and promote dev → main under it | **Yes** |
+| D1 | Ship build 14 from the release batch without the full Apple run (one time) | **Yes** |
+| D2 | Shrink-only quarantine with an owner per entry; core flows never quarantined; any new failure blocks | **Yes** |
 | D3 | TestFlight 3×/day from Tier-1-green dev (core flows must pass), App Store and production still from main | **Yes** |
-| D4 | Controller reverts a culprit commit on dev after 4 h of unfixed red | **Yes** (dev only) |
-| D5 | Outdated UI tests may be deleted when kit or web tests cover the same behaviour | **Yes** |
-| D6 | Mac mini purchase (≈ €700–1,700) | **Wait** 2 weeks for the numbers |
+| D4 | Auto-revert | **Yes, safer**: only after 4 h red on dev that blocks other chats, with one Discord line to Marco first; the chat keeps its work and resends |
+| D5 | Delete outdated UI tests when other tests cover the same behaviour | **Yes** |
+| D6 | Extra Mac hardware | **No.** GitHub's free runners only; no per-chat branches, only main and dev |

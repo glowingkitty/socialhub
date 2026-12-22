@@ -21,6 +21,10 @@ on:
         description: 'Rerun only these (comma list): kit, iphone:ChatsUITests, macos:LongChatUITests/testX. Empty = everything'
         type: string
         default: ''
+      rotation:
+        description: 'I/N: run one N-th of the UI classes plus the core flows (the six-hourly full run). Empty = all classes'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -48,11 +52,12 @@ jobs:
         env:
           PER_SHARD: ${{ inputs.tests_per_shard }}
           ONLY: ${{ inputs.only }}
+          ROTATION: ${{ inputs.rotation }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
-          plan="$(python3 -I .github/apple-daily.py plan --tests-per-shard "$PER_SHARD" --only "$ONLY")"
+          plan="$(python3 -I .github/apple-daily.py plan --tests-per-shard "$PER_SHARD" --only "$ONLY" --rotation "$ROTATION")"
           matrix="$(jq -c '{"include": .["include"]}' <<< "$plan")"
           ui="$(jq -r '.ui' <<< "$plan")"
           printf 'matrix=%s\nui=%s\n' "$matrix" "$ui" >> "$GITHUB_OUTPUT"
@@ -75,7 +80,8 @@ jobs:
           path: ${{ runner.temp }}/out
           retention-days: 14
 
-  # The Rust core and the summary runtime are built once (about 35 minutes) and shared.
+  # The Rust core and the summary runtime are built once per run and shared. The core and the
+  # long-chat journal are cached by their Rust inputs, so an unchanged core takes minutes, not ~35.
   prepare:
     needs: plan
     if: needs.plan.outputs.ui == 'true'
@@ -86,12 +92,24 @@ jobs:
         with:
           ref: ${{ inputs.source_commit }}
           persist-credentials: false
+      - name: Restore Apple Rust core
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            apple/build/core/SocialHubCore.xcframework
+            apple/build/core/long-chat-journal.json
+          key: full-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
       - name: Build the core and the summary runtime
         env:
           APPLE_CI_MODE: apple-ui   # also writes the long-chat journal that LongChatUITests read
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
-          ./apple/scripts/build-core.sh --hosted-ci
+          if [[ -f apple/build/core/SocialHubCore.xcframework/Info.plist && -s apple/build/core/long-chat-journal.json ]]; then
+            cp apple/build/core/long-chat-journal.json "$RUNNER_TEMP/"
+          else
+            ./apple/scripts/build-core.sh --hosted-ci
+            cp "$RUNNER_TEMP/long-chat-journal.json" apple/build/core/ 2>/dev/null || true
+          fi
           ./apple/scripts/prepare-summary-runtime.sh --with-simulator
           mkdir -p "$RUNNER_TEMP/share"
 
@@ -140,7 +158,8 @@ jobs:
     timeout-minutes: 110
     strategy:
       fail-fast: false
-      max-parallel: 5
+      # Two of GitHub's five macOS slots stay free for Tier 1 checks of the chats.
+      max-parallel: 3
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     name: ${{ matrix.key }}
     steps:
@@ -158,13 +177,13 @@ jobs:
           cp "$RUNNER_TEMP/share/long-chat-journal.json" "$RUNNER_TEMP/" 2>/dev/null || true
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate --spec apple/project.yml
-      - name: Build, run the shard, retry its failures once
+      - name: Build and run the shard
         env:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
           git show "$WORKFLOW_SHA:.github/apple-daily.py" > .github/apple-daily.py
-          python3 -I .github/apple-daily.py run --device "${{ matrix.device }}" --shard "${{ matrix.shard }}" --only "${{ matrix.only }}" --out "$RUNNER_TEMP/out"
+          python3 -I .github/apple-daily.py run --device "${{ matrix.device }}" --shard "${{ matrix.shard }}" --only "${{ matrix.only }}" --rotation "${{ matrix.rotation }}" --out "$RUNNER_TEMP/out"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

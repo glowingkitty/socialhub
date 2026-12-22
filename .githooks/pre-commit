@@ -1,3 +1,6 @@
 #!/bin/sh
 set -eu
-exec node "$(git rev-parse --show-toplevel)/scripts/check-git-media.mjs"
+root="$(git rev-parse --show-toplevel)"
+node "$root/scripts/check-git-media.mjs"
+# A test is part of the change: removed identifiers and strings must leave no test behind.
+exec node "$root/scripts/ci/commit-check.mjs" pre-commit

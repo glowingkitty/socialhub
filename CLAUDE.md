@@ -12,9 +12,9 @@
   (`sessions.py`, CI coordinator, hooks) and Tasks do not apply here unless the
   user asks. Never copy OpenMates private notes or credentials into this repo, and never put
   anything about SocialHub into the OpenMates repo (AGENTS.md "OpenMates boundary").
-- Git: follow Marco's alpha workflow in `AGENTS.md`. Work in a per-chat worktree and
-  submit to `dev` through Tier 1, then wait for green Tier 2 promotion to `main` before staging and
-  request the shared TestFlight batch. Commit with a clear message and push without rewriting
+- Git: follow "Shipping and tests" in `AGENTS.md`. Only `main` and `dev` exist: work in a detached
+  worktree on `origin/dev` and submit to `dev` through Tier 1, which also queues the TestFlight
+  batch from `dev`. Fix your own red first. Commit with a clear message and push without rewriting
   history or force-pushing. Do not commit `.env`, `.local/`, `.tools/` or build output.
 - Follow `AGENTS.md` for nightly status, E2B checks, web and Apple parity, staging, the usage
   guard and batched TestFlight. In Claude, start E2B and job waiters with Bash

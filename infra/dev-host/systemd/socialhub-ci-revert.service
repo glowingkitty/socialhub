@@ -1,0 +1,7 @@
+[Unit]
+Description=SocialHub culprit auto-revert check (red 4 h on dev and blocking other chats)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=2h
+ExecStart=%h/.local/libexec/socialhub-ci-full-run.sh --revert-check

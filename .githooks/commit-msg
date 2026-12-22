@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+# A UI or logic change without a test change names why (Test-Impact: trailer).
+exec node "$(git rev-parse --show-toplevel)/scripts/ci/commit-check.mjs" commit-msg "$1"

@@ -1,0 +1,9 @@
+[Unit]
+Description=Check every 30 minutes whether a red culprit change must be reverted on dev
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

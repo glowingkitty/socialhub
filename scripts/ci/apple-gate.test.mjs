@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appleBaselineMain, evaluateApple, makeAppleBaseline } from './apple-gate.mjs';
+import { evaluateApple } from './apple-gate.mjs';
+import { matcher } from './quarantine.mjs';
 
-const known = { area: 'apple-iphone', id: 'EditorUITests/testDraft', message: 'Draft.swift:9: XCTAssertTrue failed' };
-const crash = { ...known, message: 'XCTAssertTrue failed: app crashed' };
-const unit = { ...known, area: 'apple-kit' };
+const core = { web: [], apple: [{ id: 'ShellUITests/testColdLaunch' }] };
+const quarantine = { tests: [{ suite: 'apple', id: 'EditorUITests/testDraft', class: 'triage', area: 'composer', deadline: '2026-12-29' }] };
+const known = { area: 'apple-iphone', id: 'EditorUITests/testDraft', message: 'XCTAssertTrue failed' };
 
-test('records only the exact historical main and eligible UI failures', () => {
-  const summary = { source_sha: appleBaselineMain, failed_tests: [known, crash, unit] };
-  assert.throws(() => makeAppleBaseline({ ...summary, source_sha: 'dev' }, 12), /exact historical main/);
-  const baseline = makeAppleBaseline(summary, 12);
-  assert.equal(baseline.run_id, 12);
-  assert.equal(baseline.tests.length, 1);
+test('a quarantined UI test is reported on every device but does not block', () => {
+  const ipad = { ...known, area: 'apple-ipad', message: 'a different message' };
+  const { accepted, blocked } = evaluateApple({ failed_tests: [known, ipad] }, matcher(quarantine, core));
+  assert.equal(accepted.length, 2);
+  assert.deepEqual(blocked, []);
 });
 
-test('only matches an exact device, test, and diagnostic', () => {
-  const baseline = makeAppleBaseline({ source_sha: appleBaselineMain, failed_tests: [known] }, 12);
-  const differentDevice = { ...known, area: 'apple-ipad' };
-  const newFailure = { ...known, message: 'Draft.swift:9: XCTAssertFalse failed' };
-  const { accepted, blocked } = evaluateApple({ failed_tests: [known, differentDevice, newFailure, crash, unit] }, baseline);
-  assert.equal(accepted.length, 1);
-  assert.deepEqual(blocked, [differentDevice, newFailure, crash, unit]);
-  assert.deepEqual(evaluateApple({ failed_tests: [known] }).blocked, [known]);
+test('new failures, kit tests, core flows and new flaky tests block', () => {
+  const fresh = { ...known, id: 'EditorUITests/testOther' };
+  const kit = { ...known, area: 'apple-kit' };
+  const coreFlow = { area: 'apple-iphone', id: 'ShellUITests/testColdLaunch', message: 'x' };
+  const listedCore = { tests: [...quarantine.tests, { ...quarantine.tests[0], id: coreFlow.id }] };
+  const flaky = { area: 'apple-iphone', id: 'NewUITests/testX', message: 'passed on retry' };
+  const { blocked } = evaluateApple({ failed_tests: [fresh, kit, coreFlow], flaky_tests: [flaky] }, matcher(listedCore, core));
+  assert.equal(blocked.length, 4);
 });

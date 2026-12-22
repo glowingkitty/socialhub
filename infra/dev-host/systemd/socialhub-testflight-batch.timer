@@ -1,5 +1,5 @@
 [Unit]
-Description=Check the batched TestFlight queue every 10 minutes (one release per hour at most)
+Description=Check the batched TestFlight queue every 10 minutes (releases at 08, 13 and 18 UTC from dev)
 
 [Timer]
 OnBootSec=5min

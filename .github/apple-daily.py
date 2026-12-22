@@ -1,9 +1,13 @@
 """Daily Apple test run: plan shards, run one shard on a macOS runner, merge the results.
 
-    apple-daily.py plan    [--tests-per-shard N]          print the shard matrix (JSON)
+    apple-daily.py plan    [--tests-per-shard N] [--rotation I/N]   print the shard matrix (JSON)
     apple-daily.py kit     --out DIR                      SocialHubKit unit tests (swift test)
     apple-daily.py run     --device D --shard I/N --out DIR   one UI shard (build, run, retry failures once)
     apple-daily.py summary --results DIR --out FILE       merge every shard result into one JSON file
+
+A rotation run (--rotation I/N, the six-hourly full run) tests one N-th of the UI classes, chosen by a
+stable hash, plus every core flow (tests/core-flows.json) on iPhone. iPad runs only the classes that
+check iPad layout. Screenshot-only tests are skipped there. Each class therefore runs once per N runs.
 
 Used only by .github/workflows/apple-daily.yml. Every command writes plain JSON; a failed test is
 never dropped: a test that fails and then passes on the single retry is reported as `flaky`.
@@ -18,6 +22,7 @@ import re
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,10 +76,56 @@ def classes_of(device: str) -> dict[str, list[str]]:
     return found
 
 
-def shard_classes(device: str, index: int, count: int) -> list[str]:
-    """Greedy balance: heaviest classes first, each to the currently lightest shard (deterministic)."""
+IPAD_RE = re.compile(r"ipad|isPad|userInterfaceIdiom", re.I)
+SCREENSHOT_RE = re.compile(r"Screenshot")
+
+
+def core_flows() -> list[str]:
+    path = ROOT / "tests" / "core-flows.json"
+    return [entry["id"] for entry in json.loads(path.read_text())["apple"]] if path.is_file() else []
+
+
+def ipad_classes() -> set[str]:
+    """UI test classes whose source checks iPad layout (the only ones the rotation runs on iPad)."""
+    found = set()
+    for path in sorted((APPLE / "SocialHubUITests").glob("*.swift")):
+        text = path.read_text(encoding="utf-8")
+        if IPAD_RE.search(text):
+            found.update(name for _, name in ((m.start(), m.group(1)) for m in CLASS_RE.finditer(text)))
+    return found
+
+
+def rotation_items(device: str, rotation: str) -> dict[str, int]:
+    """Items (Class or Class/test) of one rotation run with their weights."""
+    index, count = (int(x) for x in rotation.split("/"))
     classes = classes_of(device)
+    if device == "ipad":
+        allowed = ipad_classes()
+        classes = {n: t for n, t in classes.items() if n in allowed}
     weight = {name: len(tests) * HEAVY.get(name, 1) for name, tests in classes.items()}
+    # Balanced, deterministic groups: heaviest class first into the lightest group; ties by name hash
+    # so that adding one class moves few others.
+    groups, load = [[] for _ in range(count)], [0] * count
+    for name in sorted(weight, key=lambda n: (-weight[n], zlib.crc32(n.encode()))):
+        g = min(range(count), key=lambda k: (load[k], k))
+        groups[g].append(name)
+        load[g] += weight[name]
+    items = {name: weight[name] for name in groups[index - 1]}
+    if device == "iphone":
+        for test in core_flows():
+            if test.split("/")[0] not in items:
+                items[test] = 1
+    return items
+
+
+def shard_classes(device: str, index: int, count: int, rotation: str = "") -> list[str]:
+    """Greedy balance: heaviest classes first, each to the currently lightest shard (deterministic)."""
+    if rotation:
+        weight = rotation_items(device, rotation)
+        classes = weight
+    else:
+        classes = classes_of(device)
+        weight = {name: len(tests) * HEAVY.get(name, 1) for name, tests in classes.items()}
     bins: list[list[str]] = [[] for _ in range(count)]
     load = [0] * count
     for name in sorted(classes, key=lambda n: (-weight[n], n)):
@@ -84,7 +135,7 @@ def shard_classes(device: str, index: int, count: int) -> list[str]:
     return sorted(bins[index])
 
 
-def plan(per_shard: int, only: str = "") -> dict:
+def plan(per_shard: int, only: str = "", rotation: str = "") -> dict:
     """The shard matrix. `only` ("kit,iphone:ChatsUITests,macos:LongChatUITests/testX") limits it to a rerun."""
     if only:
         wanted: dict[str, list[str]] = {}
@@ -100,12 +151,18 @@ def plan(per_shard: int, only: str = "") -> dict:
         return {"include": include, "ui": "true" if include else "false"}
     include = []
     for device in DEVICES:
-        total = sum(len(t) * HEAVY.get(n, 1) for n, t in classes_of(device).items())
+        if rotation:
+            total = sum(rotation_items(device, rotation).values())
+            if not total:
+                continue
+        else:
+            total = sum(len(t) * HEAVY.get(n, 1) for n, t in classes_of(device).items())
         count = max(1, math.ceil(total / per_shard))
         include += [{"device": device, "shard": f"{i + 1}/{count}", "key": f"{device}-{i + 1}-of-{count}",
-                     "runner": "macos-26", "only": ""} for i in range(count)]
-    include += [{"device": name, "shard": "1/1", "key": f"{name}-1-of-1", "runner": "macos-26", "only": ""}
-                for name in EXTRA_PHONES]
+                     "runner": "macos-26", "only": "", "rotation": rotation} for i in range(count)]
+    if not rotation or rotation.startswith("1/"):
+        include += [{"device": name, "shard": "1/1", "key": f"{name}-1-of-1", "runner": "macos-26", "only": "",
+                     "rotation": rotation} for name in EXTRA_PHONES]
     return {"include": include, "ui": "true"}
 
 
@@ -187,11 +244,11 @@ def xcodebuild(common: list[str], derived: str, action: str, selection: list[str
     argv = [*common, "-derivedDataPath", derived, action, *selection, *settings]
     if bundle:
         argv += ["-resultBundlePath", str(bundle), "-parallel-testing-enabled", "NO",
-                 "-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "300"]
+                 "-test-timeouts-enabled", "YES", "-maximum-test-execution-time-allowance", "120"]
     return sh(argv).returncode
 
 
-def run_shard(device: str, shard: str, out: Path, only: str = "") -> int:
+def run_shard(device: str, shard: str, out: Path, only: str = "", rotation: str = "") -> int:
     index, count = (int(x) for x in shard.split("/"))
     index -= 1
     temp = Path(os.environ.get("RUNNER_TEMP", "/tmp"))
@@ -203,7 +260,7 @@ def run_shard(device: str, shard: str, out: Path, only: str = "") -> int:
         selection_ids = wanted
     else:
         cfg = DEVICES[device]
-        selection_ids = [i for i in only.split(",") if i] if only else shard_classes(device, index, count)
+        selection_ids = [i for i in only.split(",") if i] if only else shard_classes(device, index, count, rotation)
     dest = destination(cfg["destination"])
     if not dest:
         result.update(build="failed", error=f"required simulator unavailable ({cfg['destination']})")
@@ -222,6 +279,9 @@ def run_shard(device: str, shard: str, out: Path, only: str = "") -> int:
         os.environ["SOCIALHUB_CHAT_BENCH_JOURNAL"] = str(journal)
     # Chunks of about CHUNK_TESTS tests, each with its own result bundle.
     sizes = {n: len(t) for n, t in classes_of(device).items()} if device not in EXTRA_PHONES else {}
+    # Screenshot-only tests document the UI; the rotation run skips them (core flows never are).
+    skips = [] if not rotation else [f"-skip-testing:{target}/{n}/{t}" for n, tests in classes_of(device).items()
+                                     for t in tests if SCREENSHOT_RE.search(t) and f"{n}/{t}" not in core_flows()]
     chunks, current, size = [], [], 0
     for item in selection_ids:
         current.append(item)
@@ -238,7 +298,9 @@ def run_shard(device: str, shard: str, out: Path, only: str = "") -> int:
             result["not_run"] += [c for rest in chunks[n:] for c in rest]
             break
         bundle = out / f"chunk-{n}.xcresult"
-        xcodebuild(common, derived, "test-without-building", [f"-only-testing:{target}/{c}" for c in chunk], bundle, settings)
+        xcodebuild(common, derived, "test-without-building",
+                   [f"-only-testing:{target}/{c}" for c in chunk] + [k for k in skips if k.split("/")[1] in {c.split("/")[0] for c in chunk}],
+                   bundle, settings)
         cases = parse_xcresult(bundle)
         if not cases:  # the bundle is missing or unreadable: the chunk crashed before reporting
             result["not_run"] += chunk
@@ -371,10 +433,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan"); p.add_argument("--tests-per-shard", type=int, default=45); p.add_argument("--only", default="")
+    p.add_argument("--rotation", default="", help="I/N: one N-th of the UI classes plus the core flows")
     k = sub.add_parser("kit"); k.add_argument("--out", type=Path, required=True)
     k.add_argument("--package", choices=("SocialHubKit", "CoreSmoke"), default="SocialHubKit")
     r = sub.add_parser("run"); r.add_argument("--device", required=True); r.add_argument("--shard", required=True)
     r.add_argument("--out", type=Path, required=True); r.add_argument("--only", default="")
+    r.add_argument("--rotation", default="")
     s = sub.add_parser("summary"); s.add_argument("--results", type=Path, required=True); s.add_argument("--out", type=Path, required=True)
     v = sub.add_parser("verify-summary"); v.add_argument("--results", type=Path, required=True); v.add_argument("--out", type=Path, required=True)
     d = sub.add_parser("destination"); d.add_argument("device", choices=DEVICES)
@@ -394,12 +458,14 @@ def main() -> int:
     if args.cmd == "verify-summary":
         return verify_summary(args.results, args.out)
     if args.cmd == "plan":
-        print(json.dumps(plan(args.tests_per_shard, args.only), separators=(",", ":")))
+        if args.rotation and not re.fullmatch(r"[1-9]\d*/[1-9]\d*", args.rotation):
+            raise SystemExit("--rotation must be I/N")
+        print(json.dumps(plan(args.tests_per_shard, args.only, args.rotation), separators=(",", ":")))
         return 0
     if args.cmd == "kit":
         return run_kit(args.out, args.package)
     if args.cmd == "run":
-        return run_shard(args.device, args.shard, args.out, args.only)
+        return run_shard(args.device, args.shard, args.out, args.only, args.rotation)
     summary = summarize(args.results)
     args.out.write_text(json.dumps(summary, indent=1))
     for area, c in summary["areas"].items():

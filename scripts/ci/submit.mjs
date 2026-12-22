@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
@@ -43,6 +43,16 @@ if (!ancestor(base, revision) || (dev && !ancestor(dev, revision))) {
   throw new Error('Rebase onto origin/dev before submitting');
 }
 if (revision === (dev ?? base)) throw new Error('The candidate is already at its integration base');
+
+// The quarantine only shrinks and never lists a core flow (checked before any runner is used).
+execFileSync('node', ['scripts/ci/quarantine.mjs', 'check', base], { stdio: 'inherit' });
+// Fix your own red first: a chat whose change broke dev submits only its fix until that is green.
+const culprits = existsSync(join(state, 'culprits.json')) ? JSON.parse(readFileSync(join(state, 'culprits.json'), 'utf8')) : {};
+const ownRed = Object.values(culprits).filter((entry) => chat && entry.chat === chat && !entry.resolved && !entry.reverted);
+if (ownRed.length && !checkOnly && !/^Fixes-Red: /m.test(git('log', '--format=%B', `${base}..${revision}`))) {
+  throw new Error(`Your change ${ownRed[0].commit?.slice(0, 12)} still breaks ${ownRed.length} test(s) on dev (${ownRed.slice(0, 3).map((entry) => entry.id).join('; ')}). `
+    + 'Submit the fix first, with a "Fixes-Red: <test or commit>" trailer in its commit message.');
+}
 
 writeFileSync(current, token, { mode: 0o600 });
 const changes = git('diff', '--name-only', base, revision).split('\n');
@@ -112,10 +122,10 @@ try {
     }
     return run;
   })();
-  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...selected('web')]);
+  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...selected('web'), '--skip-quarantined']);
   const real = selected('real');
   const backend = real.length
-    ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0'])
+    ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
     : Promise.resolve(0);
   const results = await Promise.allSettled([apple, web, backend]);
   if (readFileSync(current, 'utf8') !== token) throw new Error('A newer candidate superseded this submission');
@@ -146,6 +156,8 @@ try {
     save();
     if (chat) {
       lifecycle('register-candidate', 'socialhub', revision, ...(testflight ? ['--testflight'] : []));
+      // TestFlight is built from dev three times a day (owner decision, 22 Dec 2026).
+      if (testflight) execFileSync('scripts/testflight-batch.sh', ['request', '--chat', chat, '--commit', revision], { stdio: 'inherit' });
       lifecycle('wait-release', 'socialhub', revision, 'promotion');
     }
   }
@@ -160,7 +172,7 @@ try {
 } finally {
   if (waitKey && !checkOnly && record.state !== 'superseded') {
     try {
-      waiter('fire', chat, waitKey, ['--message', `SocialHub Tier 1 ${record.state} for ${revision}. ${record.integrated ? 'Integrated on dev and waiting for promotion.' : 'The candidate needs attention before integration.'} ${record.apple ?? ''}`]);
+      waiter('fire', chat, waitKey, ['--message', `SocialHub Tier 1 ${record.state} for ${revision} in ${record.seconds ?? '?'} s. ${record.integrated ? `Integrated on dev.${record.testflight ? ' Queued for the next TestFlight batch from dev (08, 13 and 18 UTC).' : ''}` : 'The candidate needs attention before integration.'} ${record.apple ?? ''}`]);
     } catch (error) {
       log(`Could not deliver Tier 1 result for ${revision}: ${error.message}`);
     }

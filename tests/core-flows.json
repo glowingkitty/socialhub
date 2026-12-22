@@ -1,0 +1,23 @@
+{
+  "purpose": "Release-blocking core flows (owner decision, 22 Dec 2026). These tests can never be quarantined: a failure always blocks promotion and the TestFlight batch. Web ids are a spec file plus a title prefix; Apple ids are UI test Class/test.",
+  "web": [
+    { "flow": "login", "id": "frontend/tests/real/login.spec.ts" },
+    { "flow": "chat message", "id": "frontend/tests/real/chat-sending.spec.ts" },
+    { "flow": "photo post", "id": "frontend/tests/real/posting.spec.ts › three people: met, close-friends and public posts, a photo" },
+    { "flow": "calls", "id": "frontend/tests/real/calls.spec.ts › remote connections: ring on two devices" },
+    { "flow": "calls", "id": "frontend/tests/real/calls.spec.ts › met in person: direct voice and video keep flowing" },
+    { "flow": "adding a contact", "id": "frontend/tests/real/account-contacts.spec.ts" }
+  ],
+  "apple": [
+    { "flow": "app launch", "id": "ShellUITests/testColdLaunchReachesTheAppShell" },
+    { "flow": "login", "id": "LoginFormUITests/testPasswordThenSecondStep" },
+    { "flow": "login", "id": "PasskeyEntryUITests/testOpeningLoginDirectlyShowsPasskeyBeforeEmail" },
+    { "flow": "chat message", "id": "ChatsUITests/testOpenSendEmojiStickerAndBack" },
+    { "flow": "photo in chat", "id": "ChatMediaUITests/testSendThreeOpenViewerSwipeAndShare" },
+    { "flow": "photo post", "id": "ComposerSurfaceUITests/testChatAndPostOpenTheSystemAttachmentMenu" },
+    { "flow": "photo post", "id": "PostComposerUITests/testCreatePostSheetSharesTheInlineDraftAndAttachment" },
+    { "flow": "calls", "id": "CallsUITests/testCallFromTheHeaderMuteMinimiseHangUpAndHistoryLine" },
+    { "flow": "calls", "id": "CallsUITests/testIncomingSheetDeclineAndAccept" },
+    { "flow": "adding a contact", "id": "AddContactUITests/testInstagramLinkIsRecognisedAndTheContactIsSaved" }
+  ]
+}

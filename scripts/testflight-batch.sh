@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Batched TestFlight releases (owner rule, 6 Dec 2026). Chats never start a TestFlight release
-# themselves; they register that their pushed work needs one, and a scheduler builds latest main.
+# Batched TestFlight releases (owner rules, 6 Dec 2026; from dev three times a day since 22 Dec 2026).
+# Chats never start a TestFlight release themselves; Tier 1 registers integrated Apple work, and a
+# scheduler builds the newest dev revision at 08:00, 13:00 and 18:00 UTC once its core flows pass.
 #
 #   scripts/testflight-batch.sh request [--commit SHA] [--chat UUID] [--note TEXT]
-#       Register "my work needs TestFlight". SHA (default HEAD) must be on origin/main. The chat
+#       Register "my work needs TestFlight". SHA (default HEAD) must be on origin/dev. The chat
 #       (default $CLAUDE_CODE_SESSION_ID) gets a waiter and is woken with the build number once a
 #       build that contains SHA is uploaded and processed (or with the error if its change broke
 #       the build). End the turn after requesting; do not poll.
@@ -11,14 +12,15 @@
 #   scripts/testflight-batch.sh run [--now]     the scheduler (systemd timer every 10 min)
 #   scripts/testflight-batch.sh install         install/refresh the dev-host timer
 #
-# Scheduler rules: at most ONE release per hour (60 min since the last release started; --now
-# skips only that wait), always from the latest origin/main, only when at least one request is
-# pending AND main differs from the last uploaded build; otherwise it does nothing. After an
+# Scheduler rules: one release per slot (08, 13, 18 UTC; --now releases at once), always from the
+# newest origin/dev, only when at least one request is pending, dev differs from the last uploaded
+# build, and the core flows passed on that exact revision (scripts/ci/core-gate.mjs); otherwise
+# it does nothing. After an
 # upload every chat whose commit is contained is woken with the build. A failed build is reported
 # once per main commit to the chat whose change most likely broke it (files named in the error,
-# else the newest Apple/core change), and the next hourly run retries.
+# else the newest Apple/core change), and the next slot retries.
 # The release runs scripts/apple-remote-release.sh with SOCIALHUB_TESTFLIGHT_BATCH=1 from the
-# runner worktree .local/testflight/runner (always origin/main); during it the Mac carries a
+# runner worktree .local/testflight/runner (always the released dev revision); during it the Mac carries a
 # release marker so simulator checks (--tests-only) wait instead of taking the Xcode lock.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,6 +31,19 @@ state="$dir/state.env"
 runner="$dir/runner"
 waiters="${SOCIALHUB_WAITERS:-$HOME/projects/OpenMates/scripts/claude_chat_waiters.py}"
 min_gap=$(( ${SOCIALHUB_TESTFLIGHT_GAP_MINUTES:-60} * 60 ))
+slots="${SOCIALHUB_TESTFLIGHT_SLOTS:-8 13 18}"   # UTC hours of the three daily TestFlight batches
+release_ref="${SOCIALHUB_TESTFLIGHT_REF:-dev}"
+# The newest slot start (epoch seconds) at or before now.
+last_slot() {
+  local day hour best=0 t
+  for day in "$(date -u -d yesterday +%F)" "$(date -u +%F)"; do
+    for hour in $slots; do
+      t="$(date -u -d "$day $hour:00" +%s)"
+      (( t <= $(date +%s) && t > best )) && best=$t
+    done
+  done
+  printf '%s' "$best"
+}
 mkdir -p "$dir"
 [[ -f "$queue" ]] || echo '[]' > "$queue"
 say() { printf '[testflight-batch] %s\n' "$*"; }
@@ -80,12 +95,13 @@ cmd_request() {
   done
   [[ "$chat" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] \
     || die "need the chat's full id (--chat UUID or CLAUDE_CODE_SESSION_ID)"
-  git -C "$root" fetch -q origin main
+  git -C "$root" fetch -q origin main dev
   commit="$(git -C "$root" rev-parse "${commit:-HEAD}^{commit}")"
-  contains "$commit" origin/main || die "${commit:0:12} is not on origin/main: push it first"
+  contains "$commit" "origin/$release_ref" || contains "$commit" origin/main \
+    || die "${commit:0:12} is not on origin/$release_ref: integrate it through scripts/ci-submit.sh first"
   load
   if [[ -n "$LAST_SHA" ]] && contains "$commit" "$LAST_SHA"; then
-    say "already on TestFlight: build $LAST_BUILD (main ${LAST_SHA:0:12}) contains ${commit:0:12}"
+    say "already on TestFlight: build $LAST_BUILD ($release_ref ${LAST_SHA:0:12}) contains ${commit:0:12}"
     return 0
   fi
   local id key
@@ -101,16 +117,14 @@ cmd_request() {
     python3 "$waiters" add --chat "$chat" --kind handoff --key "$key" --timeout-minutes 900 \
       --on "SocialHub batched TestFlight build containing ${commit:0:12}" >/dev/null
   fi
-  local next=$(( LAST_START + min_gap ))
-  (( next > $(now) )) || next=$(now)
-  say "queued ${commit:0:12} for ${chat:0:8}; next build from latest main at about $(iso "$next") (timer every 10 min)."
+  say "queued ${commit:0:12} for ${chat:0:8}; the next batch from $release_ref runs at the next of $slots UTC once its core flows pass."
   say "End your turn: the chat is woken with the build number (key $key). Don't start apple-remote-release.sh."
 }
 
 cmd_status() {
   load
-  say "last upload: ${LAST_BUILD:-none} from main ${LAST_SHA:0:12}; last start $( ((LAST_START)) && iso "$LAST_START" || echo never)"
-  [[ -n "$FAIL_SHA" ]] && say "last failure: main ${FAIL_SHA:0:12}"
+  say "last upload: ${LAST_BUILD:-none} from $release_ref ${LAST_SHA:0:12}; last start $( ((LAST_START)) && iso "$LAST_START" || echo never)"
+  [[ -n "$FAIL_SHA" ]] && say "last failure: $release_ref ${FAIL_SHA:0:12}"
   jq -r '.[] | select(.status == "pending") | "pending  \(.chat[0:8])  \(.commit[0:12])  \(.at)  \(.note)"' "$queue"
   jq -r '[.[] | select(.status == "included")] | .[-5:][] | "included \(.chat[0:8])  \(.commit[0:12])  build \(.build)"' "$queue"
   systemctl --user is-active --quiet socialhub-testflight-batch.service 2>/dev/null && say "a release is running now (log: $dir/current.log)" || true
@@ -177,27 +191,35 @@ cmd_run() {
   local main pending
   if [[ "${SOCIALHUB_TESTFLIGHT_LOCKED:-}" == 1 ]]; then
     # Started by infra/dev-host/testflight-batch-start.sh: it holds run.lock and has just moved
-    # this runner worktree to origin/main (never move the worktree this script runs from).
+    # this runner worktree to origin/dev (never move the worktree this script runs from).
     main="$(git -C "$root" rev-parse HEAD)"
   else
     exec 9>"$dir/run.lock"
     flock -n 9 || { say "a batched release is already running"; return 0; }
-    git -C "$root" fetch -q origin main
-    main="$(git -C "$root" rev-parse origin/main)"
+    git -C "$root" fetch -q origin "$release_ref"
+    main="$(git -C "$root" rev-parse "origin/$release_ref")"
   fi
   pending="$(jq '[.[] | select(.status == "pending")] | length' "$queue")"
   load
   (( pending > 0 )) || { say "nothing requested"; return 0; }
   if [[ "$main" == "$LAST_SHA" ]]; then
-    say "main ${main:0:12} is already build $LAST_BUILD; pending requests wait for their commit to land"
+    say "$release_ref ${main:0:12} is already build $LAST_BUILD; pending requests wait for their commit to land"
     notify_included "$LAST_SHA" "$LAST_BUILD" "already uploaded"
     return 0
   fi
-  if (( ! force && $(now) - LAST_START < min_gap )); then
-    say "last release started $(( ($(now) - LAST_START) / 60 )) min ago; next at $(iso $(( LAST_START + min_gap )))"
+  local slot
+  slot="$(last_slot)"
+  if (( ! force && LAST_START >= slot )); then
+    say "this slot's release already started at $(iso "$LAST_START"); next slot from: $slots UTC"
     return 0
   fi
-  # The runner worktree is always exactly origin/main (the release builds its HEAD).
+  # Core flows (login, chat message, photo post, calls, adding a contact) must pass on this exact
+  # revision; they are never quarantined. A failed gate waits for a newer dev revision.
+  if ! (cd "$root" && node scripts/ci/core-gate.mjs "$main") > "$dir/core-gate-${main:0:12}.log" 2>&1; then
+    say "core flows failed on ${main:0:12}; no release from it (log $dir/core-gate-${main:0:12}.log)"
+    return 1
+  fi
+  # The runner worktree is always exactly the released revision (the release builds its HEAD).
   if [[ "$root" != "$runner" ]]; then
     [[ -e "$runner/.git" ]] || { git -C "$main_root" worktree prune; git -C "$main_root" worktree add -q --detach "$runner" "$main"; }
     git -C "$runner" checkout -q --detach --force "$main"
@@ -205,7 +227,7 @@ cmd_run() {
   LAST_START="$(now)"; save
   local log="$dir/build-${main:0:12}-$(date -u +%Y%m%d%H%M).log"
   ln -sfn "$log" "$dir/current.log"
-  say "release from main ${main:0:12} for $pending request(s); log $log"
+  say "release from $release_ref ${main:0:12} for $pending request(s); log $log"
   set +e
   ( cd "$runner" && SOCIALHUB_TESTFLIGHT_BATCH=1 scripts/apple-remote-release.sh ) > "$log" 2>&1
   local rc=$?
@@ -217,7 +239,7 @@ cmd_run() {
     LAST_SHA="$main" LAST_BUILD="$build" FAIL_SHA="" FAIL_REPORTED=""; save
     local how="uploaded and processed"
     (( rc == 3 )) && how="uploaded (App Store Connect still processing)"
-    say "build $build ($version) $how from main ${main:0:12}"
+    say "build $build ($version) $how from $release_ref ${main:0:12}"
     notify_included "$main" "$build" "$how" "$version"
   else
     FAIL_SHA="$main"; save
@@ -235,13 +257,13 @@ cmd_run() {
     signing_error "$log" && fail_key="signing-$(signing_lines "$log" | sed -E 's/[0-9]{6,}//g' | sort -u | md5sum | cut -c1-12)"
     # An Xcode update on the Mac waits for its licence or first-launch setup (sudo, so only Marco):
     # nobody's change broke it. Automatic updates stay on (Marco, 15 Dec 2026); he gets one short
-    # note with the two commands per update, and the next hourly run retries.
+    # note with the two commands per update, and the next slot retries.
     if xcode_setup_error "$log"; then
       fail_key="xcode-setup-$(grep -oE 'Xcode [0-9]+(\.[0-9]+)*' "$log" | head -1 | tr ' ' '-')"
       if [[ "$FAIL_REPORTED" != "$fail_key" ]]; then
         local chat
         chat="$(jq -r '[.[] | select(.status == "pending")][0].chat // empty' "$queue")"
-        [[ -n "$chat" ]] && wake "$chat" "tf-batch-${chat:0:8}" "The batched TestFlight release from main ${main:0:12} is blocked: Xcode on the build Mac was updated and waits for its setup (not a code change). Send Marco ONE short ask push (scripts/discord-notify.sh ask) with the two commands to run in Terminal on the Mac: sudo xcodebuild -license accept, then sudo xcodebuild -runFirstLaunch. Then wait; the next hourly run retries. Log: $log" keep
+        [[ -n "$chat" ]] && wake "$chat" "tf-batch-${chat:0:8}" "The batched TestFlight release from $release_ref ${main:0:12} is blocked: Xcode on the build Mac was updated and waits for its setup (not a code change). Send Marco ONE short ask push (scripts/discord-notify.sh ask) with the two commands to run in Terminal on the Mac: sudo xcodebuild -license accept, then sudo xcodebuild -runFirstLaunch. Then wait; the next slot retries. Log: $log" keep
         FAIL_REPORTED="$fail_key"; save
       fi
       return 1
@@ -254,9 +276,9 @@ cmd_run() {
       if signing_error "$log"; then
         reason="$(signing_lines "$log" | sort -u | head -6 | tr '\n' ' ' | cut -c1-700)"
         [[ -n "$owner" ]] || owner="$(jq -r '[.[] | select(.status == "pending")][0].chat // empty' "$queue")"
-        [[ -n "$owner" ]] && wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from main ${main:0:12} failed at SIGNING (your target/capability change is the likely cause). This needs Marco in the Apple developer portal: send ONE ask push with the exact steps (App IDs, capabilities, profiles or the API key's cloud-signing access), then wait; the next hourly run retries. Log: $log. Errors: $reason" keep
+        [[ -n "$owner" ]] && wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from $release_ref ${main:0:12} failed at SIGNING (your target/capability change is the likely cause). This needs Marco in the Apple developer portal: send ONE ask push with the exact steps (App IDs, capabilities, profiles or the API key's cloud-signing access), then wait; the next slot retries. Log: $log. Errors: $reason" keep
       elif [[ -n "$owner" ]]; then
-        wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from main ${main:0:12} FAILED and your change is the likely cause. Fix it on main (the next hourly run retries; you stay queued). Log: $log. Error: $reason" keep
+        wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from $release_ref ${main:0:12} FAILED and your change is the likely cause. Fix it through Tier 1 on dev (the next slot retries; you stay queued). Log: $log. Error: $reason" keep
       else
         say "could not tell which change broke it; the next run retries. Error: $reason"
       fi
@@ -272,7 +294,7 @@ notify_included() { # sha build how [version]
     [[ -n "$id" ]] || continue
     contains "$commit" "$sha" || continue
     ids+=("$id")
-    wake "$chat" "$key" "TestFlight build $build${version:+ (SocialHub $version)} is $how from main ${sha:0:12}; it contains your commit ${commit:0:12}. Send your one Discord done push now."
+    wake "$chat" "$key" "TestFlight build $build${version:+ (SocialHub $version)} is $how from $release_ref ${sha:0:12}; it contains your commit ${commit:0:12}. Send your one Discord done push now."
   done < <(jq -r '.[] | select(.status == "pending") | "\(.id)\t\(.chat)\t\(.commit)\t\(.key)"' "$queue")
   (( ${#ids[@]} )) || return 0
   edit --argjson ids "$(printf '%s\n' "${ids[@]}" | jq -R . | jq -s .)" --arg build "$build" --arg sha "$sha" \

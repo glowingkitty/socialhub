@@ -1,94 +1,58 @@
-# SocialHub CI and promotion
+# SocialHub CI and shipping
 
-| Stage | Trigger | Required evidence |
+Plan and before/after numbers: [fast, green shipping](../plans/fast-green-shipping.md).
+
+| Stage | Trigger | Blocks on |
 |---|---|---|
-| Tier 1 | Each chat submission | Apple compile on iOS, macOS and Watch, including embedded extensions, affected Swift unit and UI tests, plus E2B web lint, unit and affected browser tests |
-| Tier 2 | Every six hours (00:00, 06:00, 12:00 and 18:00 UTC), [or on demand](#request-a-full-run) | One fixed dev revision passes every Apple unit and UI shard and the full E2B web, Rust and CLI suites |
-| Promotion | A green Tier 2 batch | The tested dev SHA fast-forwards `main`. Staging, production and TestFlight take releases from `main`. |
+| Hooks | every commit | a removed identifier or English string a test still uses; a UI/logic change without a test change or `Test-Impact:` trailer; quarantine growth; a new branch |
+| Tier 1 | `scripts/ci-submit.sh` from a detached worktree on `origin/dev` | Apple compile (iOS, macOS, Watch), affected Swift kit and UI tests, web lint, unit and affected specs, affected real-backend specs. Quarantined tests are skipped here |
+| dev | green Tier 1 fast-forwards `dev` | – |
+| TestFlight | 08:00, 13:00, 18:00 UTC from the newest `dev` | core flows on that exact revision (`scripts/ci/core-gate.mjs`) |
+| Full run | every 6 h or `scripts/ci-full-run.sh` | any failure, flaky test or missing shard outside the quarantine |
+| main | green full run fast-forwards `main` | staging and production deploy from `main` |
 
-## Submit a worktree
+## Quarantine and core flows
 
-Start a local worktree on `origin/dev`, commit your work and run `scripts/ci-submit.sh` from the worktree.
-Use the command as a background job with a registered waiter when needed. The command uploads a
-temporary per-candidate tag so GitHub can fetch the exact SHA without first moving either branch.
-GitHub Actions runs on the dev workflow definition. The host supplies the exact source SHA and the
-dev SHA used to select affected tests. The tag is removed when the check ends.
+- `tests/quarantine.json` lists failures known on 22 Dec 2026, each with class, area and deadline.
+  The owner of an area is in `docs/areas.json`. Quarantined tests still run in the full run and are
+  reported; only their failure does not block. `node scripts/ci/quarantine.mjs report` sums it up.
+- The list only shrinks (`quarantine.mjs check BASE` in the hooks and Tier 1). Remove the entry in
+  the commit that fixes or deletes the test.
+- `tests/core-flows.json` (login, chat message, photo post, calls, adding a contact, app launch) can
+  never be quarantined. They gate every TestFlight build and every promotion.
 
-The Apple lane compiles the iOS, macOS and Watch schemes in three jobs. Schemes with selected UI
-cases build for testing once and reuse the products through `test-without-building`. The macOS job
-also runs affected Swift kit and bridge tests. Cache
-keys include the Xcode version and architecture. The core and summary runtime keys cover their inputs.
-SwiftPM and DerivedData restore only within the matching scheme and project/package configuration.
-Candidate runs from the same chat supersede one another on GitHub Actions.
-For a retry with a verified native artifact, `--native-run=RUN_ID` lets the three platform jobs
-start without a separate preparation job. Each job verifies the native input files before reuse.
+## Full run
 
-Tier 1 selects directly edited tests and matches changed source paths to test names. When all edits
-to a UI test file are inside individual XCTest cases, it selects those cases. It includes a
-smoke case for shared Apple code or when a source change has no name match. The full batch
-covers all specs and test classes. The web lane runs edited and matching real-backend specs in
-a separate E2B sandbox. Tier 1 has a ten-minute target with warm caches. The command records elapsed
-wall time, including queueing, as `CI Tier 1 success|failure <sha> <seconds>s`. Cold builds and
-selected real-backend Playwright specs can take longer. Logs and receipts live under
-`.local/ci/candidates/` in the main checkout.
+`infra/dev-host/ci-full-run.sh` (systemd `socialhub-ci-full`, 00/06/12/18 UTC, or a request file
+written by `scripts/ci-full-run.sh`) tests the newest dev revision:
 
-After both checks pass, the controller writes `socialhub/tier-1` on that SHA and serializes the
-fast-forward. If another chat moved dev, rebase or merge locally and re-submit the resulting SHA.
-A successful check on an older SHA grants no credit to a rebased commit. Tier 1 compares each candidate with the current
-dev base. Tier 2 covers the complete dev revision, including changes already present at cutover,
-before main can advance. Use
-`scripts/ci-submit.sh --check-only` for diagnosis without integration. Never use `dev` as a
-scratch ref. GitHub allows only `main` and `dev` branch updates.
+- Apple (`.github/workflows/apple-daily.yml`, `--rotation I/6`): one sixth of the UI classes per run,
+  balanced by test count, plus all core flows on iPhone; iPad runs only classes that check iPad
+  layout; screenshot-only tests are skipped; per-test limit 120 s. The Rust core is cached by its
+  inputs. The matrix uses at most 3 of GitHub's 5 free macOS slots, so Tier 1 keeps 2.
+- E2B: every web, motion, real-backend, Rust, CLI and lint suite.
 
-## Request a full run
+New failures are attributed by rerunning only the failing tests at the candidates integrated since
+the previous full run (binary search), not by full-suite bisects. The culprit's chat is woken; a
+failure no change explains goes to its area owner. State: `.local/ci/latest.json`,
+`.local/ci/runs/`, `.local/ci/culprits.json`.
 
-Run `scripts/ci-full-run.sh` on the dev host. It requests the same full run used by the six-hour
-timer. Requests while a run is active are coalesced into one follow-up. The service dispatches the
-GitHub `apple-daily.yml` workflow on dev and starts the E2B suites for the same SHA. Dispatching the
-Apple workflow alone is useful for diagnosis but does not produce promotion evidence.
-An on-demand request takes priority between bisect probes. The watcher starts a fresh service
-invocation for the queued request, which reads the controller and source from the current dev.
+## Auto-revert
 
-Follow `journalctl --user -u socialhub-ci-full.service -f` or read `.local/ci/latest.json`.
-Each batch stores its GitHub run URL, exact SHA, E2B log directory, timing and result under
-`.local/ci/runs/`. Missing shards, cancellation, flaky tests and failed checks block promotion. New dev
-commits can land while a batch runs. Only the tested SHA can advance main, even if dev is newer.
-The Swift bridge smoke tests and UI shards share prepared Apple dependencies and produce
-independent results. A smoke-test failure still blocks promotion while the UI shards finish.
+`socialhub-ci-revert.timer` (every 30 min) and the end of each full run call
+`scripts/ci/revert.mjs`. A change is reverted on dev only when its failures are still red at the
+newest full run, have been red for 4 hours, and block other chats (another chat's integrated work
+waits for promotion, or a core flow is red). Marco gets one Discord line first. The revert goes
+through Tier 1; the culprit chat keeps its worktree and is woken to fix and resend.
 
-During baseline cleanup, `scripts/ci/web-baseline.json` tracks browser failures reproduced on
-the recorded main and dev revisions with identical test IDs and diagnostics. The full suite still
-runs each case and keeps its failure in the report. The temporary Tier 2 allowance expires at
-the timestamp in that file. New or different failures, flakes, incomplete jobs, and all Rust and
-CLI failures block promotion. Remove entries as their fixes land. Tier 1 remains strict.
+## Measuring
 
-For the Apple UI baseline, run `scripts/ci-full-run.sh --apple-baseline`. The controller
-requests the full Apple workflow on historical main `4879de0e9a2c` and records its
-exact revision, run and eligible failures in `.local/ci/apple-baseline.json`. Only the same
-device, test ID and diagnostic can be accepted on dev. Apple unit tests, crashes, unclassified
-errors and incomplete reports remain blocking. A batch gives Apple four hours including one
-retry for hosted runner allocation failures. If the retry still lacks capacity, promotion
-stays pending and the next scheduled or on-demand run can try again.
-
-When a batch fails, the controller compares failures with the last green main and bisects the
-dev batch as needed. Each probe checks the same full suite and publishes no promotion status.
-When a first failing commit is established and it belongs to a submitted candidate, the controller
-wakes its chat through the registered connector waiter. Missing test coverage or infrastructure
-failures in a probe leave the affected suite unattributed. Results from other suites can still
-identify their failing commits. The daily report can pick up unresolved failures. Submit the
-fix through Tier 1 and request another full run. TestFlight keeps building from the last promoted main.
+`node scripts/ci/metrics.mjs [--since ISO] [--until ISO]` prints Tier 1 time and pass rate, full-run
+time and the time from integration on dev to the TestFlight build, from the receipts under
+`.local/ci` and `.local/testflight`.
 
 ## Host setup
 
-Run `infra/dev-host/install.sh` from the verified checkout. It installs the six-hour systemd timer,
-the on-demand watcher and the daily report reader. The service has one shared lock. Apply the
-branch rules with `node scripts/ci/rules.mjs --apply` after the cutover rehearsal, and verify them in
-GitHub before enabling the timer. The existing allowed-branch ruleset remains in place. The dev
-ruleset requires `socialhub/tier-1`. The main ruleset additionally requires `socialhub/promotion`.
-The connector's host push guard restricts direct main pushes. Keep status-writing credentials on
-the dev host. GitHub Actions receives read-only contents access for tests.
-
-The [daily report](daily-tests.md) reads Tier 2 evidence; it does not dispatch a duplicate full run.
-After promotion, register releases from main using `scripts/testflight-batch.sh request`.
-The connector treats the promotion, required TestFlight upload and staging verification as part of
-completion for changes that need them.
+Run `infra/dev-host/install.sh` from a checkout of dev. It installs the full-run, revert and
+TestFlight timers. Branch rules: `node scripts/ci/rules.mjs --apply`; the dev ruleset requires
+`socialhub/tier-1`, main also `socialhub/promotion`.
