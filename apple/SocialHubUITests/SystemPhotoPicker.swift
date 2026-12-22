@@ -14,8 +14,12 @@ extension XCUIApplication {
                       "the system photo picker shows no photo:\n\(debugDescription)", file: file, line: line)
         let all = photos.allElementsBoundByIndex
         let recent = all.filter { year.firstMatch(in: $0.label, range: NSRange($0.label.startIndex..., in: $0.label)) == nil }
-        guard let photo = recent.last ?? all.last else { return XCTFail("no photo to pick", file: file, line: line) }
-        if !photo.isHittable { swipeUp() }
+        // The simulator's sample library is all dated (2009–2018), so `recent` is usually empty; the
+        // last of `all` can sit below the fold and stay not hittable (iOS Tier 1, 22 Dec 2026).
+        // Any visible photo proves the pick, so take the newest one that can be tapped.
+        let candidates = recent.isEmpty ? all : recent
+        guard let photo = candidates.last(where: { $0.isHittable }) ?? candidates.first
+        else { return XCTFail("no photo to pick", file: file, line: line) }
         photo.tap()
         // Several can be chosen: the picker then needs its confirm button. Never the composer's
         // own + (also labelled "Add"), which sits under the picker sheet.
