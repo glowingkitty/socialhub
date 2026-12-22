@@ -144,6 +144,9 @@ struct PostComposer: View {
     @State private var textOverflows = false
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
+    /// Any part of the composer is on screen: the Posts floating buttons hide only while an expanded
+    /// composer is visible, so the + can still move a scrolled-away draft into the sheet (web `data-on-screen`).
+    @State private var composerVisible = true
     @FocusState private var textFocused: Bool
 
     private typealias Picker = PostComposerModel.Picker
@@ -295,7 +298,7 @@ struct PostComposer: View {
         .background(RoundedRectangle(cornerRadius: 23).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
-        .preference(key: PostsComposerExpanded.self, value: inlineOnPosts && expanded)
+        .preference(key: PostsComposerExpanded.self, value: inlineOnPosts && expanded && composerVisible)
         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
         .animation(reduced ? nil : Motion.resize, value: expanded)
         .animation(reduced ? nil : Motion.resize, value: composer.media.count)
@@ -389,6 +392,7 @@ struct PostComposer: View {
         // tall picker opening on a phone briefly reports the composer as scrolled away while it is
         // still on screen; that report is ignored.
         .onScrollVisibilityChange(threshold: 0.01) { visible in
+            composerVisible = visible || Self.onScreen(frame)
             if !visible, !Self.onScreen(frame) { leaveInput("scrolled away") } // i18n-ignore: debug trace
         }
         .onChange(of: textFocused) { _, focused in
