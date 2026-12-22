@@ -93,6 +93,27 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await viewer.getByRole('button', { name: 'Previous media' }).click();
   await viewer.getByRole('button', { name: 'Next media' }).click();
   await expect(video).toHaveJSProperty('muted', true);
+
+  // Close and Save use the app's control colours (never plain white), like the post viewer.
+  const colours = (locator: ReturnType<typeof viewer.locator>) => locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundColor, color: style.color };
+  });
+  const white = 'rgb(255, 255, 255)';
+  for (const control of [viewer.locator('.viewer-close'), viewer.locator('.cmv-actions .button').first()]) {
+    const { background, color } = await colours(control);
+    expect(background).not.toBe(white);
+    expect(background).not.toMatch(/^rgba\(255, 255, 255, 0\.9/);
+    expect(color).not.toBe('rgb(22, 22, 22)');
+  }
+  expect(await colours(viewer.locator('.viewer-close'))).toEqual(await colours(viewer.locator('.viewer-playback .sound')));
+
+  // A video zooms like a photo: double-click zooms in, double-click again is back at fit.
+  const stage = viewer.locator('.stage');
+  await video.dblclick();
+  await expect.poll(() => stage.evaluate((element) => Number((element as HTMLElement).dataset.zoom ?? 1))).toBeGreaterThan(1);
+  await video.dblclick();
+  await expect.poll(() => stage.evaluate((element) => Number((element as HTMLElement).dataset.zoom ?? 1))).toBe(1);
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
 
