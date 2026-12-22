@@ -10,11 +10,12 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-host="" turn=1
+host="" turn=1 root_from=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --host) host="$2"; shift 2 ;;
     --no-turn) turn=0; shift ;;
+    --root-from) root_from="$2"; shift 2 ;;   # root SSH only from this address (the operator host)
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -117,6 +118,7 @@ install -m 644 "$kit/lib/backup-common.sh" /usr/local/lib/socialhub/backup-commo
 install -m 755 "$kit/pg-manifest.sh" /usr/local/lib/socialhub/pg-manifest.sh
 install -m 755 "$kit/backup.sh" /usr/local/sbin/socialhub-backup
 install -m 755 "$kit/restore-test.sh" /usr/local/sbin/socialhub-restore-test
+install -m 755 "$kit/app-secret" /usr/local/sbin/app-secret
 install -m 755 /dev/stdin /usr/local/bin/socialhub-compose <<'CONF'
 #!/bin/sh
 # docker compose for the SocialHub stack with its secrets and image tag.
@@ -130,4 +132,26 @@ systemctl enable --now socialhub-backup.timer socialhub-restore-test.timer >/dev
 if [[ $turn == 1 ]]; then printf 'COMPOSE_PROFILES=calls\n' > /etc/socialhub/profile.env; else : > /etc/socialhub/profile.env; fi
 [[ -f /etc/socialhub/image.env ]] || : > /etc/socialhub/image.env
 systemctl enable --now fail2ban >/dev/null 2>&1 || true
+
+step "admin user (phone, key only) and app-secret"
+# The admin key is read from admin-authorized-key (one public key per line, in the kit).
+if [[ -s "$kit/admin-authorized-key" ]]; then
+  id shadmin >/dev/null 2>&1 || adduser --disabled-password --gecos "" shadmin >/dev/null
+  install -d -m 700 -o shadmin -g shadmin /home/shadmin/.ssh
+  install -m 600 -o shadmin -g shadmin "$kit/admin-authorized-key" /home/shadmin/.ssh/authorized_keys
+  passwd -l shadmin >/dev/null
+  printf 'shadmin ALL=(root) NOPASSWD: /usr/local/sbin/app-secret\n' > /etc/sudoers.d/socialhub-admin
+  chmod 440 /etc/sudoers.d/socialhub-admin; visudo -cf /etc/sudoers.d/socialhub-admin >/dev/null
+  ln -sf /usr/local/sbin/app-secret /usr/local/bin/app-secret
+  printf 'AllowUsers shadmin %s\n' "${root_from:+root@$root_from}" > /etc/ssh/sshd_config.d/20-socialhub-users.conf
+  install -m 644 /dev/stdin /etc/fail2ban/jail.d/socialhub.local <<'CONF'
+[sshd]
+enabled = true
+maxretry = 4
+bantime = 1h
+findtime = 10m
+CONF
+  sshd -t && { systemctl reload ssh 2>/dev/null || systemctl reload sshd; }
+  systemctl restart fail2ban >/dev/null 2>&1 || true
+fi
 echo; echo "setup done on $(hostname) for $host"
