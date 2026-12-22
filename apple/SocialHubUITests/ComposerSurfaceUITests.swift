@@ -81,6 +81,7 @@ final class ComposerSurfaceUITests: XCTestCase {
                 XCTAssertEqual(action.label, label)
                 XCTAssertFalse(app.buttons["Add attachment"].exists, "no intermediate chooser")
                 if label == "Photo" { snapshot(app, "\(device)-light-\(section)-composer-attachment-actions") }
+                XCTAssertTrue(action.waitForHittable(), "\(identifier) can be tapped once the + is open")
                 activate(action)
                 XCTAssertTrue(systemPickerShown(app), "\(section) \(label) opens the system picker: \(app.debugDescription)")
                 XCTAssertFalse(app.otherElements["composer-menu-sheet"].exists)
@@ -148,7 +149,9 @@ final class ComposerSurfaceUITests: XCTestCase {
         activate(field)
         field.typeText("Keep this draft")
         activate(app.buttons["chat-add"])
-        activate(app.buttons["chat-share-place"])
+        let sharePlace = app.buttons["chat-share-place"]
+        XCTAssertTrue(sharePlace.waitForHittable())
+        activate(sharePlace)
         let sheet = app.descendants(matching: .any)["chat-location-sheet"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
@@ -248,6 +251,14 @@ final class ComposerSurfaceUITests: XCTestCase {
     }
 }
 
+extension XCUIElement {
+    /// Exists and can take a tap (the open + row fades in; a tap during the fade can miss).
+    func waitForHittable(timeout: TimeInterval = 5) -> Bool {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: self)
+        return XCTWaiter.wait(for: [ready], timeout: timeout) == .completed
+    }
+}
+
 extension XCUIApplication {
     /// Photo and File are separate direct actions behind the + (no chooser, owner 22 Dec 2026):
     /// "Photo Library" taps the composer's Photo action, anything else its File action (`buttonID`).
@@ -267,7 +278,11 @@ extension XCUIApplication {
         #if os(macOS)
         control.click()
         #else
-        if !control.isHittable { scrollViews["composer-action-options"].firstMatch.swipeLeft() }
+        // Actions further right in the strip may need a swipe; the first ones are on screen.
+        if !control.waitForHittable(timeout: 3) {
+            scrollViews["composer-action-options"].firstMatch.swipeLeft()
+            XCTAssertTrue(control.waitForHittable())
+        }
         control.tap()
         #endif
     }

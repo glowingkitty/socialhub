@@ -68,11 +68,19 @@ struct ComposerActionRow: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             toggle
-            Group {
+            // The open actions sit above the (hidden) normal tools instead of swapping with them:
+            // during the swap's cross-fade the outgoing field still took the touches, so a tap on
+            // Photo, File or Share a place right after the + did nothing (iOS Tier 1, 22 Dec 2026).
+            // Keeping the normal tools laid out also keeps the row's height while the + is open.
+            ZStack(alignment: .bottomLeading) {
+                normal
+                    .opacity(open ? 0 : 1)
+                    .allowsHitTesting(!open)
+                    .accessibilityHidden(open)
                 if open {
                     options
-                } else {
-                    normal
+                        .transition(.opacity)
+                        .zIndex(1)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .bottomLeading)

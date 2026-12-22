@@ -175,13 +175,10 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
         app.buttons["post-more"].firstMatch.tap()
         let photo = app.buttons["post-add-photo"].firstMatch
         waitFor(photo)
+        XCTAssertTrue(photo.waitForHittable())
         photo.tap()
         // PHPicker runs out of process; the simulator's library has the stock sample photos.
-        let image = app.scrollViews.otherElements.images.firstMatch
-        XCTAssertTrue(image.waitForExistence(timeout: 15), "the system photo picker opens: \(app.debugDescription)")
-        image.tap()
-        let add = app.buttons["Add"].firstMatch
-        if add.waitForExistence(timeout: 3) { add.tap() }
+        app.pickNewestLibraryPhoto()
         waitFor(element(app, "post-media-preview"))
         submit(app, caption)
         waitFor(latestRow(app, containing: caption))
