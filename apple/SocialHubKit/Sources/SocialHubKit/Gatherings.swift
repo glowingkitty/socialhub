@@ -108,12 +108,14 @@ public enum Gatherings {
     static func firstName(_ name: String) -> String { name.split(separator: " ").first.map(String.init) ?? name }
 
     /// Card line: "Christopher is going" / "Lena was here", or the empty-state line.
-    public static func cardLabel(kind: GatheringKind, names: [String], going: Bool) -> String {
+    /// `over`: a past event says who went ("Lena went", "You went").
+    public static func cardLabel(kind: GatheringKind, names: [String], going: Bool, over: Bool = false) -> String {
         if let first = names.first {
+            if kind == .event && over { return L10n.Events.familiarWentOne(name: firstName(first)) }
             return kind == .event ? L10n.Events.familiarGoingOne(name: firstName(first)) : L10n.Spaces.visitorsOne(name: firstName(first))
         }
         switch kind {
-        case .event: return going ? L10n.Events.youreGoing : L10n.Events.beFirst
+        case .event: return going ? (over ? L10n.Events.youWent : L10n.Events.youreGoing) : L10n.Events.beFirst
         case .space: return L10n.Spaces.nextPlace
         }
     }

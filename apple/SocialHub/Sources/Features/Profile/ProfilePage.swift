@@ -204,7 +204,7 @@ struct ProfilePage: View {
                                 }
                                 ProfileTabContent(person: person, own: own, tab: section, wide: wide,
                                                   views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
-                                                  eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
+                                                  eventColumns: CollectionLayout.cardColumns(for: contentWidth),
                                                   mapHeight: max(280, min(480, size.height * 0.56)),
                                                   openMapPosts: { showMapPosts($0) },
                                                   setEventsMap: { preferences.eventsMap.wrappedValue = $0 },

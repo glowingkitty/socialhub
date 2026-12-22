@@ -23,7 +23,9 @@ const appDepth = () => ((history.state as { appDepth?: number } | null)?.appDept
 let swipedOut = false;
 export const swipingBack = () => swipedOut;
 
-const phoneLayout = () => matchMedia("(max-width: 899px)").matches;
+// Not in the chat split (iPad portrait, `#lib/chat-split`): the chat sits in a pane beside the list
+// like the wide layout, which has no edge swipe either.
+const phoneLayout = () => matchMedia("(max-width: 899px)").matches && !document.querySelector(".app-shell.chat-split");
 const pane = () => document.getElementById("context-pane");
 /** A dialog, sheet or viewer over the page owns the touch. */
 const covered = () => !!document.querySelector('[aria-modal="true"], .media-viewer, [data-motion-clone]:not([data-edge-swipe])');

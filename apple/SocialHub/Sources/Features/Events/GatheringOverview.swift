@@ -76,7 +76,8 @@ struct GatheringOverview: View {
     private var results: GatheringResults {
         GatheringResults(kind: kind, places: places, groups: groups,
                          emptyText: emptyText, selectedId: openId, center: model.hereCenter,
-                         large: large, horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, banner: banner, onSelect: openDetail, onExpand: expand,
+                         large: large, availableWidth: metrics.contentWidth,
+                         horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter, banner: banner, onSelect: openDetail, onExpand: expand,
                          locationFilter: locationFilter.wrappedValue,
                          onClearLocation: { locationFilter.wrappedValue = nil },
                          onOpenCluster: { filter in
@@ -152,6 +153,8 @@ struct GatheringResults {
     let center: GeoPoint?
     let large: Bool
     var cardColumns: Int? = nil
+    /// The width the list may use (before its side insets): card columns follow it.
+    var availableWidth: CGFloat? = nil
     var horizontalInset = CollectionLayout.gutter
     var banner: AnyView? = nil
     let onSelect: (String) -> Void
@@ -194,7 +197,9 @@ struct GatheringResults {
                     .frame(maxWidth: .infinity)
             }
             GatheringGroupList(groups: groups, emptyText: emptyText, large: large,
-                               columns: cardColumns ?? (large ? 2 : 1), onSelect: onSelect)
+                               columns: cardColumns ?? availableWidth.map {
+                                   CollectionLayout.cardColumns(for: CollectionLayout.width(in: $0, inset: embedded ? 0 : horizontalInset))
+                               } ?? (large ? 2 : 1), onSelect: onSelect)
                 .padding(.top, large ? 39 : 16)
                 .frame(maxWidth: CollectionLayout.maxWidth)
                 .padding(.horizontal, embedded ? 0 : horizontalInset)
