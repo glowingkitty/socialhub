@@ -279,8 +279,8 @@ final class GuestSocialUITests: SocialHubUITestCase {
         app.buttons["chat-add"].tap()
         let attach = app.buttons["attach-file"]
         waitFor(attach)
-        XCTAssertTrue(attach.waitForHittable())
-        attach.tap()
+        // XCTest never calls the chat's + actions hittable; tap where it is drawn (as for Photo).
+        attach.tapWhereShown(in: app)
         waitFor(app.staticTexts["signup-reason"])
         XCTAssertEqual(app.staticTexts["signup-reason"].label, "Sign up to send voice messages and files")
         app.terminate()
