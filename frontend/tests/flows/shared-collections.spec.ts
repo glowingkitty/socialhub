@@ -87,7 +87,9 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
       await expect(filter).toBeVisible();
       const list = content.locator('.section-group:not([data-group="mine"]) .collection-card-list').first();
       await expect(list).toHaveCSS('gap', posts.gap);
-      const columns = width >= 900 ? 2 : 1;
+      // Two cards side by side once the list itself is 700px wide (iPad portrait too), never by
+      // the window or orientation (AGENTS.md "Layouts follow the available width").
+      const columns = expectedWidth >= 700 ? 2 : 1;
       const cardWidth = (expectedWidth - (columns - 1) * 12) / columns;
       await expect(list).toHaveCSS('grid-template-columns', Array(columns).fill(`${cardWidth}px`).join(' '));
       const cards = await list.locator('.gathering').evaluateAll(items => items.map(item => {

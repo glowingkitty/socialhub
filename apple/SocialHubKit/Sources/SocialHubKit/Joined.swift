@@ -31,6 +31,55 @@ public enum Joined {
         }.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : soonest(a, b, startOf) }
     }
 
+    /// It ended before `now` (no end: three hours after the start; no start: never).
+    public static func isOver(_ event: EventItem, now: Date = Date(),
+                              startOf: (EventItem) -> Date? = { Joined.start($0) }) -> Bool {
+        guard let end = end(event, start: startOf(event)) else { return false }
+        return end <= now
+    }
+
+    private static func newest(_ a: EventItem, _ b: EventItem, _ startOf: (EventItem) -> Date?) -> Bool {
+        let left = startOf(a) ?? .distantPast, right = startOf(b) ?? .distantPast
+        return left != right ? left > right : a.title.localizedCompare(b.title) == .orderedAscending
+    }
+
+    /// The first entry of each id (the live list before the device's history).
+    public static func unique(_ events: [EventItem]) -> [EventItem] {
+        var seen = Set<String>()
+        return events.filter { seen.insert($0.id).inserted }
+    }
+
+    /// Your past events: the ones you went to, were interested in or host (`mine`), newest first.
+    public static func past(_ events: [EventItem], now: Date = Date(),
+                            startOf: (EventItem) -> Date? = { Joined.start($0) },
+                            mine: (EventItem) -> Bool = { $0.own == true }) -> [EventItem] {
+        unique(events)
+            .filter { ($0.going || $0.interested || mine($0)) && isOver($0, now: now, startOf: startOf) }
+            .sorted { newest($0, $1, startOf) }
+    }
+
+    /// A profile's events: upcoming (in the given order) and past (newest first).
+    public static func split(_ events: [EventItem], now: Date = Date(),
+                             startOf: (EventItem) -> Date? = { Joined.start($0) }) -> (upcoming: [EventItem], past: [EventItem]) {
+        let list = unique(events)
+        return (list.filter { !isOver($0, now: now, startOf: startOf) },
+                list.filter { isOver($0, now: now, startOf: startOf) }.sorted { newest($0, $1, startOf) })
+    }
+
+    /// At most this many events stay on the device for "Past" (FeedSnapshot `history`).
+    public static let historyLimit = 200
+
+    /// The device's event history after a fresh list: a fresh copy replaces the kept one, an
+    /// event you no longer answered or host leaves, the rest stays (the server drops events once
+    /// they end). Newest first, at most `historyLimit`. Web: joined.ts `keepHistory`.
+    public static func keepHistory(_ kept: [EventItem], fresh: [EventItem], keep: (EventItem) -> Bool) -> [EventItem] {
+        var byId = Dictionary(kept.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for event in fresh {
+            if keep(event) { byId[event.id] = event } else { byId[event.id] = nil }
+        }
+        return Array(byId.values.sorted { newest($0, $1, { Joined.start($0) }) }.prefix(historyLimit))
+    }
+
     public static func joinedFirst(_ events: [EventItem], startOf: (EventItem) -> Date? = { Joined.start($0) }) -> [EventItem] {
         events.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : soonest(a, b, startOf) }
     }

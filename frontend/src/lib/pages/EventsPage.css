@@ -525,3 +525,17 @@
 
 .event-join { display: grid; justify-items: center; gap: .4rem; width: 100%; margin-block-start: 1rem; }
 .show-all-upcoming { justify-self: center; grid-column: 1 / -1; }
+
+/* Upcoming / Past above a profile's events and in My events (Apple EventTimeSwitch). */
+.time-switch.sc-eventspage { margin-bottom: 1rem; }
+
+/* My events ("Show all" under My upcoming events): back, heading, the switch and the cards. */
+.my-events.sc-eventspage {
+  padding-top: calc(1rem - var(--app-header-offset, -80px));
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.my-events.sc-eventspage > .back { justify-self: start; margin: 0; }
+.my-events.sc-eventspage > .section-header { margin: 0.5rem 0 0; }
+.my-events.sc-eventspage > .time-switch { margin-bottom: 0.25rem; }

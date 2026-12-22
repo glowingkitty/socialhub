@@ -2083,6 +2083,9 @@ export interface MessageParams {
   "events.emptyGoing": undefined;
   "events.emptyNoMatch": undefined;
   "events.emptyNone": undefined;
+  "events.emptyPast": undefined;
+  "events.emptyPastOwn": undefined;
+  "events.emptyUpcomingOwn": undefined;
   "events.endDate": undefined;
   "events.endTime": undefined;
   "events.errorAccountRequired": undefined;
@@ -2133,6 +2136,7 @@ export interface MessageParams {
   "events.externalPageLink": undefined;
   "events.familiarGoingMore": { "count": number; "name": string | number };
   "events.familiarGoingOne": { "name": string | number };
+  "events.familiarWentOne": { "name": string | number };
   "events.fieldDate": undefined;
   "events.fieldDescription": undefined;
   "events.fieldLocation": undefined;
@@ -2166,6 +2170,7 @@ export interface MessageParams {
   "events.meetInPerson": undefined;
   "events.metInterestedMore": { "count": number; "name": string | number };
   "events.metInterestedOne": { "name": string | number };
+  "events.myEvents": undefined;
   "events.myUpcoming": undefined;
   "events.nearby": undefined;
   "events.noConnectionsGoing": undefined;
@@ -2314,8 +2319,12 @@ export interface MessageParams {
   "events.startTime": undefined;
   "events.statusGoing": undefined;
   "events.statusInterested": undefined;
+  "events.statusWent": undefined;
   "events.ticketRequired": undefined;
   "events.ticketRequiredCheck": undefined;
+  "events.timePast": undefined;
+  "events.timeScope": undefined;
+  "events.timeUpcoming": undefined;
   "events.timesAreIn": { "zone": string | number };
   "events.unavailableBody": undefined;
   "events.unavailableTitle": undefined;
@@ -2338,6 +2347,7 @@ export interface MessageParams {
   "events.whereMeeting": undefined;
   "events.whoCanSee": undefined;
   "events.whoComing": undefined;
+  "events.youWent": undefined;
   "events.yourAnswer": undefined;
   "events.youreGoing": undefined;
   "featurePrivacy.chatsLimit": undefined;

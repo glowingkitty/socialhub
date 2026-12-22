@@ -37,15 +37,25 @@
   .collection-grid { --collection-columns: 3; }
 }
 
+/* Event and space cards (AGENTS.md "Layouts follow the available width"): the list's own width
+   decides, never the window or the orientation. One column below 700px (phones, a 430px list
+   column beside a pane), two side by side from 700px (iPad portrait and landscape, Mac and
+   desktop windows), and a third only once two cards would each be wider than 640px.
+   Apple: CollectionLayout.cardColumns(for:). */
+.collection-card-container { container-type: inline-size; }
+
 .collection-card-list {
+  --card-columns: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(var(--card-columns), minmax(0, 1fr));
   gap: var(--collection-gap);
 }
 
-@media (min-width: 900px) {
-  .collection-card-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .app-shell.context-open .shell-stage .collection-card-list { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 700px) {
+  .collection-card-list { --card-columns: 2; }
+}
+@container (min-width: 1293px) {
+  .collection-card-list { --card-columns: 3; }
 }
 
 :root :is(.post-grid-tile, .profile-card[data-component], .gathering[data-component]):not(:disabled):hover:not(:active) {

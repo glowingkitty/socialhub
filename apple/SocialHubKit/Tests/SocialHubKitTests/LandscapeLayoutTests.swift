@@ -22,6 +22,20 @@ final class LandscapeLayoutTests: XCTestCase {
         XCTAssertEqual(LandscapeLayout.screenWidth(safeWidth: 800, leading: -1, trailing: 0), 800)
     }
 
+    func testChatSplitCoversIPadPortraitUpToTheWideLayout() {
+        XCTAssertTrue(LandscapeLayout.isChatSplit(width: 820), "iPad Air portrait")
+        XCTAssertTrue(LandscapeLayout.isChatSplit(width: 768), "iPad mini portrait")
+        XCTAssertTrue(LandscapeLayout.isChatSplit(width: 700))
+        XCTAssertTrue(LandscapeLayout.isChatSplit(width: 899))
+        XCTAssertFalse(LandscapeLayout.isChatSplit(width: 699))
+        XCTAssertFalse(LandscapeLayout.isChatSplit(width: 900), "the wide layout takes over")
+        XCTAssertFalse(LandscapeLayout.isChatSplit(width: 1180), "iPad landscape")
+        XCTAssertFalse(LandscapeLayout.isChatSplit(width: 402), "phone")
+        XCTAssertEqual(LandscapeLayout.chatSplitBreakpoint, 700)
+        XCTAssertEqual(LandscapeLayout.chatSplitListColumn, 320)
+        XCTAssertLessThan(LandscapeLayout.chatSplitListColumn, LandscapeLayout.chatSplitBreakpoint / 2)
+    }
+
     func testShortLandscapeIsAPhoneOnItsSide() {
         XCTAssertTrue(LandscapeLayout.isShortLandscape(width: 844, height: 390))
         XCTAssertTrue(LandscapeLayout.isShortLandscape(width: 932, height: 430))

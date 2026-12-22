@@ -15,6 +15,15 @@ import Foundation
 public enum LandscapeLayout {
     /// Web `@media (min-width: 900px)`.
     public static let wideBreakpoint: Double = 900
+    /// Chats side by side below the wide layout (owner request from iPad testing, 22 Dec 2026; web
+    /// `frontend/src/lib/chat-split.ts` CHAT_SPLIT_MIN_WIDTH): from this screen width up to
+    /// `wideBreakpoint` (iPad portrait, half-screen windows) an open chat in Chats sits in the
+    /// rounded pane beside a `chatSplitListColumn` list. The width decides, never the orientation.
+    public static let chatSplitBreakpoint: Double = 700
+    /// The list column beside an open chat in the chat split (web `--chat-split-list-width`).
+    public static let chatSplitListColumn: Double = 320
+    /// The Chats list without an open chat in that range: one centred column (web 40rem).
+    public static let chatSplitListMaxWidth: Double = 640
     /// Web `@media (orientation: landscape) and (max-height: 500px)`.
     public static let shortHeight: Double = 500
 
@@ -29,6 +38,12 @@ public enum LandscapeLayout {
     }
 
     /// A phone on its side: landscape and at most 500pt tall (whole screen, insets included).
+    /// True when a screen `width` pt wide (insets included) shows an open chat beside the list in
+    /// the chat split (not the wide layout, which keeps its 430pt column).
+    public static func isChatSplit(width: Double) -> Bool {
+        width >= chatSplitBreakpoint && width < wideBreakpoint
+    }
+
     public static func isShortLandscape(width: Double, height: Double) -> Bool {
         width > height && height <= shortHeight
     }

@@ -21,6 +21,8 @@ import { goingPeople } from "#lib/event-people";
 import type { Post } from "#lib/types";
 import { t } from "#lib/i18n";
 import { spacePhotoUrl } from "./SpacePhotos";
+import { isOver } from "#lib/joined";
+import { eventClock, eventStart } from "#lib/event-history";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -57,6 +59,8 @@ export default function GatheringCard(props: Props) {
     observer.observe(actions);
     return () => observer.disconnect();
   });
+  // Over: a past event you went to says "Went"; it has no Join button any more.
+  const over = isEvent(item) && isOver(item, eventClock(), eventStart);
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const photo = !catalogPhotosOff ? item.photos?.[0] : undefined;
   const photoSrc = photo && spacePhotoUrl(photo);
@@ -103,10 +107,10 @@ export default function GatheringCard(props: Props) {
                 className={["status"].filter(Boolean).join(" ")}
                 data-component="GatheringCard"
               >
-                {t("events.statusGoing")}
+                {over ? t("events.statusWent") : t("events.statusGoing")}
               </span>
             </>
-          ) : isEvent(item) && item.interested ? (
+          ) : isEvent(item) && item.interested && !over ? (
             <span className="status" data-component="GatheringCard">{t("events.statusInterested")}</span>
           ) : (
             <>
@@ -179,7 +183,7 @@ export default function GatheringCard(props: Props) {
                 <span
                   className={["friend-label"].filter(Boolean).join(" ")}
                   data-component="GatheringCard"
-                >{kind === "event" ? t("events.familiarGoingOne", { name: familiar[0].name.split(" ")[0] }) : t("spaces.visitorsOne", { name: familiar[0].name.split(" ")[0] })}</span>
+                >{kind === "event" ? t(over ? "events.familiarWentOne" : "events.familiarGoingOne", { name: familiar[0].name.split(" ")[0] }) : t("spaces.visitorsOne", { name: familiar[0].name.split(" ")[0] })}</span>
               </>
             ) : (
               <>
@@ -190,7 +194,7 @@ export default function GatheringCard(props: Props) {
                 >
                   {kind === "event"
                     ? isEvent(item) && item.going
-                      ? t("events.youreGoing")
+                      ? over ? t("events.youWent") : t("events.youreGoing")
                       : t("events.beFirst")
                     : t("spaces.nextPlace")}
                 </span>
@@ -199,7 +203,7 @@ export default function GatheringCard(props: Props) {
           </span>
         </span>
       </button>
-      {isEvent(item) && !props.dummy && !compact ? <JoinButton key={item.id} event={item} compact /> : null}
+      {isEvent(item) && !props.dummy && !compact && !over ? <JoinButton key={item.id} event={item} compact /> : null}
     </div>
   );
 }

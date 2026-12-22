@@ -26,4 +26,7 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Adding a photo or file to a post or chat works again: + now shows Photo and File, each opening the picker directly.
 - fixed: Opening + in the post composer no longer makes the card jump.
 - fixed: VoiceOver finds the post text field once, and the post composer field can be tapped again.
+- new: Events: see past events on every profile and in My events with an Upcoming / Past switch; events you went to say Went.
+- fixed: iPad and Mac: Events and Spaces show two cards side by side in portrait too, and chats open beside the list on iPad in portrait.
+- fixed: Map pictures on event and space cards now fill the whole picture.
 <!-- pending:end -->

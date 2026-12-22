@@ -490,6 +490,51 @@
     --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
   }
 }
+/* Chats side by side from 700px up to the wide layout (owner request from iPad testing,
+   22 Dec 2026; `#lib/chat-split` CHAT_SPLIT_MIN_WIDTH, Apple LandscapeLayout.isChatSplit): an open
+   chat sits in the same rounded pane as at ≥ 900px beside a 320px list column. AppShell sets
+   `.chat-split` only in that range, with the Chats section showing and a chat open; it then leaves
+   out `detail-pane-open` / `chat-pane-open`, so none of the phone overlay rules apply. The top bar
+   and the tab bar keep their phone styling inside the list column; the plus sits above the bar. */
+:root {
+  --chat-split-list-width: 320px;
+}
+.chat-split.sc-appshell .app-header:where(.sc-appshell),
+.chat-split.sc-appshell .shell-stage:where(.sc-appshell) {
+  width: var(--chat-split-list-width);
+}
+.chat-split.sc-appshell .shell-stage:where(.sc-appshell) .chat-items {
+  grid-template-columns: 1fr !important;
+}
+:root .chat-split.sc-appshell ~ .context-pane.chat-pane.sc-appshell {
+  inset-block: var(--pane-gap) var(--pane-gap);
+  inset-inline: auto calc(var(--pane-gap) + var(--safe-right, 0px));
+  width: calc(100% - var(--chat-split-list-width) - var(--pane-gap) - var(--safe-left, 0px) - var(--safe-right, 0px));
+  height: calc(100dvh - 2 * var(--pane-gap));
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 35px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.chat-split.sc-appshell ~ .context-pane.chat-pane.sc-appshell > .chats-layout {
+  flex: 1;
+  min-height: 0;
+}
+html:root .app-shell.chat-split > .nav-position.sc-appshell {
+  left: calc(var(--safe-left, 0px) + var(--chat-split-list-width) / 2);
+  width: calc(var(--chat-split-list-width) - 16px);
+}
+html:root .app-shell.chat-split > .add-fab.sc-appshell {
+  inset-inline-start: calc(var(--safe-left, 0px) + var(--chat-split-list-width) - 12px - 67px);
+  inset-inline-end: auto;
+}
+.chat-split.sc-appshell .new {
+  inset-inline-start: calc(var(--chat-split-list-width) - 12px - 67px);
+  inset-inline-end: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   .app-header.sc-appshell,
   .shell-stage.sc-appshell,

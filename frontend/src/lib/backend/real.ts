@@ -53,6 +53,7 @@ import type { PageQuery } from "./chat-page-store";
 import { chatReadAt, onReconnect } from "../offline";
 import { lastPreviewMessage } from "../message-summary";
 import { forgetDiscovery } from "../people-discovery";
+import { rememberEvents, setEventHistory, eventHistory } from "../event-history";
 import { cachedMediaLoader, cancelFeedSave, clearFeed, FEED_AVATAR_LIMIT, loadFeed, makeFeedSnapshot, restoreFeedMedia, scheduleFeedSave, type FeedSnapshot } from "./feed-cache";
 import { chatListStatus } from "../chat-list-status";
 import { subscribeStore } from "../store";
@@ -908,7 +909,8 @@ function saveFeedSoon() {
       const key = peer?.url === avatar ? peer?.key : undefined;
       avatars[id] = { bytes, ai: !!person?.avatarAi, key };
     }
-    return session.phase === "signed_in" && session.status?.account?.id === account ? { ...snapshot, avatars } : null;
+    return session.phase === "signed_in" && session.status?.account?.id === account
+      ? { ...snapshot, avatars, history: eventHistory.events } : null;
   });
 }
 /** The core opened this account: the feed of the last visit, while the network answers (or offline). */
@@ -936,6 +938,7 @@ async function restoreFeedCache(account: string) {
       person.avatarAi = picture.ai;
     }
   }
+  if (snapshot.history?.length && !eventHistory.events.length) setEventHistory(snapshot.history as EventItem[]);
   if (!eventRows.length) {
     eventRows = snapshot.events;
     demo.events = snapshot.events.map(toEvent).filter((e): e is EventItem => !!e);
@@ -2803,6 +2806,8 @@ const realBackend: Backend = {
       } else applyJoined([], []);
       if (session.phase === "signed_in" && !tags) {
         eventRows = items;
+        // Answered and own events stay on this device after they end ("Past", sealed with the feed).
+        rememberEvents(demo.events, demo.me.id);
         saveFeedSoon();
       }
     },
@@ -3726,6 +3731,7 @@ function resetStores() {
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
   demo.events = [];
+  setEventHistory([]);
   demo.spaces = [];
   demo.contacts = [];
   demo.posts = [];

@@ -35,6 +35,7 @@ import {
 import "./AppShell.css";
 import "./bars-offset.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
+import { CHAT_SPLIT_QUERY, WIDE_MIN_WIDTH } from "#lib/chat-split";
 import { scrollEdges } from "#lib/scrollEdges";
 import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
 import { sectionForUrl, sectionHref, testFlightInvite } from "#lib/navigation";
@@ -205,6 +206,8 @@ export default function AppShell({
     adding: false,
     composingEvent: false,
     desktop: true,
+    /** 700–899px wide: an open chat in Chats sits beside the list (`#lib/chat-split`). */
+    chatSplitWidth: false,
     chromeHidden: false,
     sectionControlsCollapsed: false,
     blockingSurface: false,
@@ -370,11 +373,19 @@ export default function AppShell({
 
 
   useMount(() => {
-    const media = window.matchMedia("(min-width:900px)");
-    const update = () => (state.desktop = media.matches);
+    const media = window.matchMedia(`(min-width:${WIDE_MIN_WIDTH}px)`);
+    const split = window.matchMedia(CHAT_SPLIT_QUERY);
+    const update = () => {
+      state.desktop = media.matches;
+      state.chatSplitWidth = split.matches;
+    };
     update();
     media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    split.addEventListener("change", update);
+    return () => {
+      media.removeEventListener("change", update);
+      split.removeEventListener("change", update);
+    };
   });
 
   useEffect(() => {
@@ -482,8 +493,11 @@ export default function AppShell({
   const hasGrid = hasItems && section === "posts";
   const gridOn = floating.postsGrid;
   const ownProfile = panel?.kind === "profile" && panel.id === "me";
+  // 700–899px wide (iPad portrait): an open chat in Chats sits in the rounded pane beside a 320px
+  // list column, like the wide layout (`#lib/chat-split`, AppShell.css `.chat-split`).
+  const chatSplit = !state.desktop && state.chatSplitWidth && panel?.kind === "chat" && section === "chats";
   // Phones: an open pane covers the page (not the top bar, unless it is the share dialog).
-  const covered = !!panel && !state.desktop;
+  const covered = !!panel && !state.desktop && !chatSplit;
   // Phones, a detail screen (not a chat, which has its own header row, and not Share): only the
   // back button sits top left, labelled with where it goes; the ••• menu stays on wide screens.
   const phoneDetail = covered && !!panel && panel.kind !== "chat" && panel.kind !== "share";
@@ -673,8 +687,9 @@ export default function AppShell({
           guestAccount ? "guest-shell" : "",
           !!panel ? "context-open" : "",
           // Viewing a detail keeps the global top bar usable above it on phones.
-          panel && panel.kind !== "share" ? "detail-pane-open" : "",
-          panel?.kind === "chat" ? "chat-pane-open" : "",
+          panel && panel.kind !== "share" && !chatSplit ? "detail-pane-open" : "",
+          panel?.kind === "chat" && !chatSplit ? "chat-pane-open" : "",
+          chatSplit ? "chat-split" : "",
           section === "add_contact" ? "detail-open" : "",
           contactTaskOpen ? "signal-task" : "",
           section === "events" || section === "spaces" ? "map-section" : "",
