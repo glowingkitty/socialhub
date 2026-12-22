@@ -14,7 +14,7 @@ install -D -m 644 "$here/systemd/socialhub-nightly-tests.service" "$units/social
 install -D -m 644 "$here/systemd/socialhub-nightly-tests.timer" "$units/socialhub-nightly-tests.timer"
 install -D -m 755 "$here/daily-run.sh" "$HOME/.local/libexec/socialhub-daily-run.sh"
 install -D -m 755 "$here/ci-full-run.sh" "$HOME/.local/libexec/socialhub-ci-full-run.sh"
-for unit in socialhub-daily-tests socialhub-daily-collect socialhub-ci-full socialhub-ci-revert; do
+for unit in socialhub-daily-tests socialhub-daily-collect socialhub-ci-full socialhub-ci-revert socialhub-release-watch; do
   install -D -m 644 "$here/systemd/$unit.service" "$units/$unit.service"
   install -D -m 644 "$here/systemd/$unit.timer" "$units/$unit.timer"
 done
@@ -26,7 +26,7 @@ install -D -m 644 "$here/systemd/10-oom-continue.conf" "$units/scope.d/10-oom-co
 systemctl --user daemon-reload
 # Tier 2 supplies the nightly report and runs the Linux suites; retire the duplicate suite timer.
 systemctl --user disable --now socialhub-nightly-tests.timer 2>/dev/null || true
-systemctl --user enable --now socialhub-oom-prefer.timer socialhub-daily-tests.timer socialhub-daily-collect.timer socialhub-ci-full.timer socialhub-ci-full.path socialhub-ci-revert.timer socialhub-testflight-batch.timer
+systemctl --user enable --now socialhub-oom-prefer.timer socialhub-daily-tests.timer socialhub-daily-collect.timer socialhub-ci-full.timer socialhub-ci-full.path socialhub-ci-revert.timer socialhub-testflight-batch.timer socialhub-release-watch.timer
 # The nightly run includes the former daily onboarding check (web-core onboarding-daily.spec.ts).
 if systemctl --user list-unit-files socialhub-onboarding-daily.timer --no-legend | grep -q .; then
   systemctl --user disable --now socialhub-onboarding-daily.timer

@@ -1,0 +1,9 @@
+[Unit]
+Description=SocialHub release watch every morning before the stand-up
+
+[Timer]
+OnCalendar=*-*-* 07:30 Europe/Berlin
+Persistent=true
+
+[Install]
+WantedBy=timers.target

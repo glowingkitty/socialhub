@@ -51,6 +51,14 @@ through Tier 1; the culprit chat keeps its worktree and is woken to fix and rese
 time and the time from integration on dev to the TestFlight build, from the receipts under
 `.local/ci` and `.local/testflight`.
 
+## Release watch
+
+Every morning at 07:30 Berlin, `socialhub-release-watch.timer` runs `scripts/ci/release-watch.mjs`.
+It flags chats whose newest Tier 1 receipt is older than 12 hours and not on main. Integrated work
+waiting for promotion is reported. A failed, errored, stuck or not-integrated candidate gets a
+nudge that wakes its chat once per day, and worktrees ahead of dev without a submission are listed.
+The result is in `.local/ci/release-watch.json` for the stand-up. Use `--dry-run` to check without nudging.
+
 ## Host setup
 
 Run `infra/dev-host/install.sh` from a checkout of dev. It installs the full-run, revert and

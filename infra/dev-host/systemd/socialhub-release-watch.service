@@ -1,0 +1,12 @@
+[Unit]
+Description=Flag and nudge SocialHub work waiting over 12 h for integration or promotion
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# The CI controller checkout follows dev (scripts/ci/full.mjs); the watch uses the same helpers.
+WorkingDirectory=%h/projects/socialhub/.local/ci/src
+ExecStart=/usr/bin/env node scripts/ci/release-watch.mjs
+TimeoutStartSec=10min
+Nice=5
