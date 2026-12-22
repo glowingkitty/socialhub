@@ -27,7 +27,9 @@ Tier 1 selects directly edited tests and matches changed source paths to test na
 to a UI test file are inside individual XCTest cases, it selects those cases. It includes a
 smoke case for shared Apple code or when a source change has no name match. The full batch
 covers all specs and test classes. The web lane runs edited and matching real-backend specs in
-a separate E2B sandbox. Tier 1 has a ten-minute target with warm caches. The command records elapsed
+a separate E2B sandbox. A change to shared web code (`frontend/src/lib/backend/`, the router, types,
+top-level config) selects every browser spec; that web lane then gets one hour instead of 30 minutes.
+Tier 1 has a ten-minute target with warm caches. The command records elapsed
 wall time, including queueing, as `CI Tier 1 success|failure <sha> <seconds>s`. Cold builds and
 selected real-backend Playwright specs can take longer. Logs and receipts live under
 `.local/ci/candidates/` in the main checkout.

@@ -112,7 +112,12 @@ try {
     }
     return run;
   })();
-  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...selected('web')]);
+  // A shared or backend change selects every browser spec (scripts/ci/affected.mjs); that suite
+  // needs about 40 minutes in one sandbox, so it gets the real-backend lane's hour. A targeted
+  // selection keeps the 30-minute bound.
+  const webSpecs = selected('web');
+  const wholeSuite = webSpecs.length >= 200;
+  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', wholeSuite ? '3600' : '1800', 'tier1-web', ...webSpecs]);
   const real = selected('real');
   const backend = real.length
     ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0'])
