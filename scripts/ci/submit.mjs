@@ -115,14 +115,45 @@ try {
   const workflowSource = ref === 'dev' ? 'origin/dev' : revision;
   const intel = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('runner_label:');
   const pools = intel ? runnerLabels : runnerLabels.slice(0, 1);
+  const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', 'apple/CoreHeaders',
+    'apple/SignalImportHeaders', 'apple/scripts/build-core.sh', 'apple/scripts/prepare-summary-runtime.sh'];
+  const xcodeOf = (commit) => (git('show', `${commit}:.github/workflows/apple.yml`).match(/DEVELOPER_DIR: (.+)/) ?? [])[1];
+  const reusableNative = (label) => {
+    const records = readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
+      .map((name) => { try { return JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')); } catch { return null; } })
+      .filter((item) => item && item.revision !== revision && Date.now() - item.started < 20 * 3600_000)
+      // On dev first: GitHub keeps those commits, while a candidate's tag is deleted after its run.
+      .map((item) => { let onDev = false; try { onDev = ancestor(item.revision, 'origin/dev'); } catch { /* unknown object */ } return { ...item, onDev }; })
+      .sort((a, b) => (b.onDev - a.onDev) || b.started - a.started);
+    for (const item of records) {
+      const runs = (item.apple_attempts ?? (item.apple ? [{ id: Number(item.apple.split('/').at(-1)), label: runnerLabels[0] }] : []))
+        .filter((entry) => entry.label === label && !entry.dropped).reverse();
+      for (const entry of runs) {
+        try {
+          execFileSync('git', ['diff', '--quiet', item.revision, revision, '--', ...nativePaths]);
+          if (xcodeOf(item.revision) !== xcodeOf(revision)) continue;
+          const jobs = gh(`actions/runs/${entry.id}/jobs?per_page=100`).jobs ?? [];
+          if (jobs.some((job) => job.name === 'tier1-prepare' && job.conclusion === 'success')) {
+            return { native_run: String(entry.id), native_commit: item.revision };
+          }
+        } catch { /* missing object, changed inputs or an expired run */ }
+      }
+    }
+    return {};
+  };
   const attempt = async () => {
     for (let n = 0; n < 6; n++) {
       const label = pools[n % pools.length];
       const attemptToken = n ? `${token}-r${n}` : token;
       const attemptTitle = `Apple CI tier1 ${attemptToken}`;
+      // Reuse the Rust core and summary runtime of an earlier run when their inputs are unchanged:
+      // GitHub caches are scoped to each run's one-off tag, so without this every candidate built
+      // the same core again (about 30 of its Mac minutes).
+      const native = nativeRun ? nativeInputs : reusableNative(label);
+      if (!nativeRun && native.native_run) log(`Tier 1 reuses the native dependencies of run ${native.native_run} (${native.native_commit.slice(0, 12)})`);
       const inputs = {
         mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,
-        ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...nativeInputs,
+        ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...native,
       };
       const queued = Date.now();
       const id = await admit({ ref, inputs, priority: urgent ? 'urgent' : 'normal' }, {
