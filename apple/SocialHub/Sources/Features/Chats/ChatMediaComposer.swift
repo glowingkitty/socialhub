@@ -147,6 +147,9 @@ struct ChatMediaComposer: View {
             }
             picked = []
         }
+        // A container: without it SwiftUI handed this identifier to every child, so the caption
+        // field (and every other control) answered to "chat-media-composer" (iOS Tier 1, 22 Dec 2026).
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-media-composer")
     }
 
