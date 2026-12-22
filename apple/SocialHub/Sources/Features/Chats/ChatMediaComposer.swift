@@ -111,11 +111,14 @@ struct ChatMediaComposer: View {
                     controls
                     strip
                     HStack {
+                        // Label and identifier on the text field itself, before padding and
+                        // clipping: applied outside them, VoiceOver and UI tests found no caption
+                        // field (iOS Tier 1, 22 Dec 2026; same as the post text field).
                         TextField(L10n.Chats.captionPlaceholder, text: $caption, axis: .vertical)
-                            .font(.lexend(16)).padding(8).background(Color.white.opacity(0.1))
-                            .clipShape(RoundedRectangle(cornerRadius: 9))
                             .accessibilityLabel(L10n.Chats.a11yCaption)
                             .accessibilityIdentifier("chat-media-caption")
+                            .font(.lexend(16)).padding(8).background(Color.white.opacity(0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 9))
                         button(busy ? L10n.Chats.preparing : L10n.Common.send) {
                             Task { @MainActor in await submit() }
                         }.disabled(busy || !loading.isEmpty || items.contains { $0.error != nil })
