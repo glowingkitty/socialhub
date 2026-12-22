@@ -123,7 +123,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(sharing).toContainText('No eligible recent chats are available.');
     await expect(sharing.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
     await b.screenshot({ path: info.outputPath('met-friend-sharing.png'), scale: 'css' });
-    await article(b, metText).getByRole('button', { name: 'Share', exact: true }).click();
+    // Share opens a bottom sheet over the blurred feed; it closes with its own button.
+    await b.getByRole('dialog', { name: 'Share post' }).getByRole('button', { name: 'Close sharing' }).click();
+    await expect(b.getByRole('dialog', { name: 'Share post' })).toHaveCount(0);
     await c.goto('/#posts');
     await expect(article(c, metText)).toBeVisible();
     await expect(article(c, closeText)).toBeVisible();
