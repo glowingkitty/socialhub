@@ -51,6 +51,9 @@ mark() { if (( dry )); then return; fi; printf '%s %s\n' "$(date -u +%FT%TZ)" "$
 marked() { [[ -f "$state" ]] && awk -v marker="$1" '$2 == marker { found = 1 } END { exit !found }' "$state"; }
 confirm() { (( yes )) && return 0; read -r -p "$1 [type yes] " a; [[ "$a" == yes ]]; }
 ssh_opts=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15); [[ -n "$key" ]] && ssh_opts+=(-i "$key")
+# One multiplexed connection: the VM rate-limits new SSH connections (ufw limit 22/tcp), and the
+# health loop alone opens dozens. A tripped limit stopped the 22 Dec cutover at 5/7.
+ssh_opts+=(-o ControlMaster=auto -o "ControlPath=$state_dir/ssh-%C" -o ControlPersist=10m)
 vm() { ssh "${ssh_opts[@]}" "root@$vm_host" "$@"; }
 old_container() {
   local id
@@ -152,6 +155,8 @@ cutover)
   act vm_compose "up -d"
   if (( ! dry )); then for _ in $(seq 1 24); do health_vm && break; sleep 5; done; health_vm || die "new stack unhealthy; rollback"; fi
   act vm_compose "run --rm --no-deps server storage-check"
+  say "6/7 start Caddy and the backup timers (bootstrap leaves them off until the cutover), then DNS"
+  act vm "systemctl enable --now caddy socialhub-backup.timer socialhub-restore-test.timer"
   say "6/7 DNS: point $host at $vm_host"
   if [[ -n "$dns_hook" ]]; then act $dns_hook vm "$vm_host"; else
     say "ACTION: set the A record of $host to $vm_host (and remove or replace any AAAA record). Waiting up to ${dns_timeout}s ..."

@@ -12,6 +12,17 @@ credential in Vault. Images were built from main `4879de0e9`. The no-downtime re
 restore. VM API health and the server's storage check passed. The existing public API still
 serves production. Caddy and the application backup timers on the VM stay disabled until cutover.
 
+Cutover on 22 December 2026 (18:37 to 18:44 UTC, about 8 minutes of downtime): the final sync
+matched 244 objects and all 163 table counts. `socialhub-api.glowingkitty.com` now has A
+`78.18.33.91`, AAAA `2a01:4f8:c016:214a::1`, CAA for Let's Encrypt and TTL 300. Caddy obtained
+its certificate. Health answers 200 over IPv4 and IPv6, and the two-account sync passed through
+the public name from E2B. The first encrypted backup and its freshness check passed. The script
+stopped at 5/7 because many SSH connections tripped the VM's `ufw limit 22/tcp`; the remaining
+steps ran by hand. `migrate.sh` now multiplexes SSH and starts Caddy and the backup timers
+itself. Snapshot `socialhub-1-pre-cutover` (image 472556120) and the stopped old stack on the
+dev host remain until 5 January 2027 for rollback. Production deploys from main are not armed
+yet (`$HOME/.config/socialhub-production/cutover-host` is absent).
+
 ## Approvals
 
 For any request that creates costs, send one short Discord message labelled **SocialHub**. Include
