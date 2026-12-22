@@ -34,9 +34,10 @@
   gap: 0.5rem;
   flex-shrink: 0;
 }
+/* Save and Share use the viewer's control colours, like the close button and the sound toggle. */
 .chat-media-viewer .cmv-actions .button {
-  background: color-mix(in srgb, #fff 92%, transparent);
-  color: #161616;
+  background: var(--surface);
+  color: var(--control-ink, var(--accent));
 }
 .chat-media-viewer .cmv-expired[data-component] {
   max-width: 20rem;
