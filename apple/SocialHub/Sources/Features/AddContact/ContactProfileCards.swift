@@ -226,6 +226,8 @@ struct MeetingPlaceDetails: View {
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 4)
+        // A container, so the section's own identifier does not replace the date's, card's or place's.
+        .accessibilityElement(children: .contain)
     }
 
     private func card(for target: MetTarget) -> GatheringCardModel? {

@@ -29,7 +29,8 @@ final class MeetingCardUITests: SocialHubUITestCase {
         let search = app.textFields["place-search"]
         waitFor(search)
         search.tap()
-        typeText(into: search, query + "\n")
+        // Return keeps the typed text as the place, so a SocialHub row is tapped without it.
+        typeText(into: search, choose == nil ? query + "\n" : query)
         if let choose {
             let row = choose(app)
             waitFor(row)
