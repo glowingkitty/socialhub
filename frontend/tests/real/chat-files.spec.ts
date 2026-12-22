@@ -457,11 +457,13 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
     await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
 
-    // Ben's Chats show where he met Ana in the list and search. The headers show only the names.
+    // Ben's chat search finds Ana by where they met; the row shows only the name and the last
+    // message (a4fd94a26, 16 Dec 2026). The headers show only the names.
     await b.goto('/#chats');
     await opened(b);
     const benRow = b.getByRole('button', { name: new RegExp(`^Open conversation with ${ana}`) }).first();
-    await expect(benRow.locator('.met')).toHaveText('· Zebra Loft Testplace', { timeout: 60_000 });
+    await expect(benRow).toBeVisible({ timeout: 60_000 });
+    await expect(benRow).not.toContainText('Zebra Loft');
     await benRow.click();
     await expect(b.locator('.chat-header').last().locator('.partner strong')).toHaveText(ana);
     await b.goto('/#chats');
