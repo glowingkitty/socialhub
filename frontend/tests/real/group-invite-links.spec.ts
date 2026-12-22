@@ -122,7 +122,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // Guests: text only; File explains why and offers a free account (since e21260ae).
     await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Sign up to send voice messages and files');
     await guestPage.locator(".composer-action-toggle").click();
-    await guestPage.getByRole('button', { name: 'File', exact: true }).click();
+    await guestPage.getByRole('button', { name: 'Add attachment', exact: true }).click();
     const accountSheet = guestPage.getByRole('dialog', { name: 'SocialHub account' });
     await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
     await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
@@ -148,7 +148,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(carolSheet).toHaveCount(0, { timeout: 90_000 });
     await expect(carolPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await carolPage.locator(".composer-action-toggle").click();
-    await expect(carolPage.getByRole('button', { name: 'File', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(carolPage.getByRole('button', { name: 'Add attachment', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
     captions.endStep('With "Anyone with the link can join", Carol, signed in, joins with one tap.');
 
     // Everyone reads new messages, end to end.
