@@ -2904,6 +2904,8 @@ extension L10n {
         public static var paidYes: String { L10n.string("composer.paidYes", "Yes, add the label") }
         /// Pause audio clip
         public static var pauseAudio: String { L10n.string("composer.pauseAudio", "Pause audio clip") }
+        /// Photo
+        public static var photo: String { L10n.string("composer.photo", "Photo") }
         /// 16:9
         public static var photoAspect169: String { L10n.string("composer.photoAspect169", "16:9") }
         /// 4:5

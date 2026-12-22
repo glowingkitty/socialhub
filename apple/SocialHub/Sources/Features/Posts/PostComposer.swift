@@ -278,8 +278,8 @@ struct PostComposer: View {
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
-        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: expanded)
-        .animation(reduced ? nil : .easeInOut(duration: 0.2), value: composer.media.count)
+        .animation(reduced ? nil : Motion.resize, value: expanded)
+        .animation(reduced ? nil : Motion.resize, value: composer.media.count)
         #if os(iOS)
         // OS-owned flow: the system camera with photo and video (allowed difference: its UI).
         .fullScreenCover(isPresented: $systemCamera) {
@@ -827,11 +827,11 @@ struct PostComposer: View {
 
     private var moreItems: [ComposerAction] {
         [
-            ComposerAction(id: "post-add-media", icon: "paperclip", label: L10n.Composer.addAttachment,
-                           disabled: composer.working, menu: [
-                ComposerMenuAction(icon: "photo.on.rectangle", label: L10n.Composer.photoLibrary, perform: pickPhotos),
-                ComposerMenuAction(icon: "doc", label: L10n.Composer.chooseFile, perform: pickFile),
-            ], perform: pickFile),
+            // Native: Photo and File act directly, no intermediate chooser (owner, 22 Dec 2026).
+            ComposerAction(id: "post-add-photo", icon: "photo.on.rectangle", label: L10n.Composer.photo,
+                           disabled: composer.working, perform: pickPhotos),
+            ComposerAction(id: "post-add-media", icon: "paperclip", label: L10n.Composer.file,
+                           disabled: composer.working, perform: pickFile),
             ComposerAction(id: "post-add-poll", icon: "chart.bar", label: composer.poll == nil ? L10n.Posts.pollAdd : L10n.Posts.pollPoll,
                            disabled: composer.working) {
                 toggle(.poll)

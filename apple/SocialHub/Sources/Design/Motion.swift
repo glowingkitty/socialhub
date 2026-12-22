@@ -17,6 +17,9 @@ enum Motion {
     static let press = animation(DesignTokens.easePress, milliseconds: DesignTokens.durationPress)
     static let chatOpening = animation(DesignTokens.easeOut, milliseconds: DesignTokens.durationSmall)
     static let easeOut = animation(DesignTokens.easeOut, milliseconds: DesignTokens.durationPage)
+    /// A card that legitimately changes size (the composer expanding, an attachment row appearing)
+    /// springs instead of jumping (owner, 22 Dec 2026).
+    static let resize = Animation.spring(response: 0.35, dampingFraction: 0.86)
 
     private static func animation(_ curve: DesignTokens.Curve, milliseconds: Double) -> Animation {
         .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: milliseconds / 1000)

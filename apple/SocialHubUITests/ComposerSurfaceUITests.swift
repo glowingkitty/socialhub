@@ -43,33 +43,70 @@ final class ComposerSurfaceUITests: XCTestCase {
     }
 
     #if os(iOS)
-    func testChatAndPostOpenTheSystemAttachmentMenu() {
+    /// The system picker in front of the app: PHPicker or the document browser (both out of process,
+    /// reached through their Cancel button and their own controls).
+    private func systemPickerShown(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let cancel = app.buttons["Cancel"].firstMatch
+        let photos = app.navigationBars["Photos"].firstMatch
+        let browse = app.buttons["Browse"].firstMatch
+        let recents = app.buttons["Recents"].firstMatch
+        let shown = NSPredicate { _, _ in cancel.exists || photos.exists || browse.exists || recents.exists }
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: timeout) == .completed
+    }
+
+    /// + shows Photo and File as separate direct actions (no "Add attachment" chooser, owner
+    /// 22 Dec 2026); each opens the system picker at once, in the chat and the post composer.
+    func testChatAndPostPhotoAndFileOpenTheSystemPickersDirectly() {
         continueAfterFailure = false
-        for (section, toggle, attach) in [
-            ("chats", "chat-add", "attach-file"),
-            ("posts", "post-more", "post-add-media"),
+        for (section, toggle, photo, file) in [
+            ("chats", "chat-add", "chat-add-photo", "attach-file"),
+            ("posts", "post-more", "post-add-photo", "post-add-media"),
         ] {
-            let app = XCUIApplication()
-            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
-                                   "-SHSection", section, "-SHAppearance", "light"]
-            app.launch()
-            defer { app.terminate() }
-            if section == "chats" {
-                let conversation = app.buttons["chat-christopher"]
-                XCTAssertTrue(conversation.waitForExistence(timeout: 10))
-                activate(conversation)
+            for (identifier, label) in [(photo, "Photo"), (file, "File")] {
+                let app = XCUIApplication()
+                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                                       "-SHSection", section, "-SHAppearance", "light"]
+                app.launch()
+                defer { app.terminate() }
+                if section == "chats" {
+                    let conversation = app.buttons["chat-christopher"]
+                    XCTAssertTrue(conversation.waitForExistence(timeout: 10))
+                    activate(conversation)
+                }
+                let more = app.buttons[toggle].firstMatch
+                XCTAssertTrue(more.waitForExistence(timeout: 10))
+                activate(more)
+                let action = app.buttons[identifier].firstMatch
+                XCTAssertTrue(action.waitForExistence(timeout: 5))
+                XCTAssertEqual(action.label, label)
+                XCTAssertFalse(app.buttons["Add attachment"].exists, "no intermediate chooser")
+                if label == "Photo" { snapshot(app, "\(device)-light-\(section)-composer-attachment-actions") }
+                activate(action)
+                XCTAssertTrue(systemPickerShown(app), "\(section) \(label) opens the system picker: \(app.debugDescription)")
+                XCTAssertFalse(app.otherElements["composer-menu-sheet"].exists)
             }
-            let more = app.buttons[toggle].firstMatch
-            XCTAssertTrue(more.waitForExistence(timeout: 10))
-            activate(more)
-            let attachment = app.buttons[attach].firstMatch
-            XCTAssertTrue(attachment.waitForExistence(timeout: 5))
-            XCTAssertEqual(attachment.label, "Add attachment")
-            activate(attachment)
-            XCTAssertTrue(app.buttons["Photo Library"].firstMatch.waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["Choose File"].firstMatch.exists)
-            snapshot(app, "\(device)-light-\(section)-composer-attachment-menu")
         }
+    }
+
+    /// Opening the + changes neither the composer's size nor the + position (owner, 22 Dec 2026).
+    func testPostPlusKeepsTheComposerStill() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                               "-SHSection", "posts", "-SHAppearance", "light"]
+        app.launch()
+        defer { app.terminate() }
+        let composer = app.descendants(matching: .any)["post-composer"].firstMatch
+        let more = app.buttons["post-more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        let before = (composer.frame, more.frame)
+        activate(more)
+        XCTAssertTrue(app.buttons["post-add-photo"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(composer.frame.height, before.0.height, accuracy: 0.5, "the composer keeps its height")
+        XCTAssertEqual(more.frame.minY, before.1.minY, accuracy: 0.5, "the + stays where it was")
+        activate(more)
+        XCTAssertTrue(app.buttons["post-camera"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(composer.frame.height, before.0.height, accuracy: 0.5)
     }
     #endif
 
@@ -212,8 +249,11 @@ final class ComposerSurfaceUITests: XCTestCase {
 }
 
 extension XCUIApplication {
+    /// Photo and File are separate direct actions behind the + (no chooser, owner 22 Dec 2026):
+    /// "Photo Library" taps the composer's Photo action, anything else its File action (`buttonID`).
     func selectComposerAttachment(_ choice: String, in toggleID: String, button buttonID: String) {
-        let control = descendants(matching: .any)[buttonID].firstMatch
+        let identifier = choice == "Photo Library" ? (toggleID == "chat-add" ? "chat-add-photo" : "post-add-photo") : buttonID
+        let control = descendants(matching: .any)[identifier].firstMatch
         if !control.exists {
             let toggle = buttons[toggleID].firstMatch
             XCTAssertTrue(toggle.waitForExistence(timeout: 10))
@@ -226,14 +266,9 @@ extension XCUIApplication {
         XCTAssertTrue(control.waitForExistence(timeout: 10))
         #if os(macOS)
         control.click()
-        let item = descendants(matching: .menuItem).matching(NSPredicate(format: "label == %@", choice)).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        item.click()
         #else
+        if !control.isHittable { scrollViews["composer-action-options"].firstMatch.swipeLeft() }
         control.tap()
-        let item = buttons[choice].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        item.tap()
         #endif
     }
 }

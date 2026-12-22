@@ -175,8 +175,8 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertFalse(camera.exists)
         XCTAssertFalse(microphone.exists)
         XCTAssertFalse(element(app, "post-more-options").exists)
-        XCTAssertEqual(app.buttons["post-add-media"].label, "Add attachment")
-        XCTAssertFalse(app.buttons["post-add-file"].exists)
+        XCTAssertEqual(app.buttons["post-add-photo"].label, "Photo")
+        XCTAssertEqual(app.buttons["post-add-media"].label, "File")
         snapshot(app, "\(device)-light-posts-composer-more")
         let strip = app.scrollViews["composer-action-options"]
         if !scheduled.isHittable { strip.swipeLeft() }

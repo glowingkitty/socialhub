@@ -8,15 +8,7 @@ struct ComposerAction: Identifiable {
     let label: String
     var disabled = false
     var unavailable = false
-    var menu: [ComposerMenuAction] = []
     let perform: @MainActor () -> Void
-}
-
-struct ComposerMenuAction: Identifiable {
-    let icon: String
-    let label: String
-    let perform: @MainActor () -> Void
-    var id: String { icon }
 }
 
 
@@ -61,16 +53,17 @@ struct ComposerFieldSurface: ViewModifier {
 }
 
 struct ComposerActionRow: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @State private var menu: ComposerAction?
-    @State private var chosen: ComposerMenuAction?
     @Environment(\.reducedMotion) private var reduced
     @Binding var open: Bool
     let identifier: String
     let actions: [ComposerAction]
     var disabled = false
     let normal: AnyView
+
+    /// One minimum height for the closed tools and the open actions, so the + never resizes the
+    /// composer (owner, 22 Dec 2026): 44 pt circles, the 48 pt Post capsule. The chat's text field
+    /// may still grow the closed row.
+    static let rowHeight: CGFloat = 48
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
@@ -82,7 +75,7 @@ struct ComposerActionRow: View {
                     normal
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .bottomLeading)
         }
         .animation(Motion.small(reduced: reduced), value: open)
         .onKeyPress(.escape) {
@@ -112,84 +105,39 @@ struct ComposerActionRow: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .frame(height: 52)
+        .frame(height: Self.rowHeight)
         .accessibilityIdentifier("composer-action-options")
     }
 
     private var actionButtons: some View {
         HStack(spacing: 6) {
+            // Every action acts directly: no intermediate chooser (owner design rule). Photo and File
+            // are separate actions that open the system picker straight away.
             ForEach(actions) { item in
-                if item.menu.isEmpty {
-                    Button {
-                        open = false
-                        item.perform()
-                    } label: {
-                        ComposerCircle {
-                            Group {
-                                if item.icon == "rocket" { ProjectRocketGlyph() }
-                                else { Image(systemName: item.icon) }
-                            }
-                            .opacity(item.unavailable ? 0.45 : 1)
+                Button {
+                    open = false
+                    item.perform()
+                } label: {
+                    ComposerCircle {
+                        Group {
+                            if item.icon == "rocket" { ProjectRocketGlyph() }
+                            else { Image(systemName: item.icon) }
                         }
+                        .opacity(item.unavailable ? 0.45 : 1)
                     }
-                    .buttonStyle(.pressable)
-                    .disabled(item.disabled)
-                    .accessibilityLabel(item.label)
-                    .accessibilityValue(item.unavailable ? L10n.Sharing.unavailableShort : "")
-                    .accessibilityIdentifier(item.id)
-                    .help(item.label)
-                } else {
-                    attachmentMenu(item)
                 }
+                .buttonStyle(.pressable)
+                .disabled(item.disabled)
+                .accessibilityLabel(item.label)
+                .accessibilityValue(item.unavailable ? L10n.Sharing.unavailableShort : "")
+                .accessibilityIdentifier(item.id)
+                .help(item.label)
             }
         }
         .padding(.horizontal, 2)
-        .padding(.vertical, 4)
+        .padding(.top, Self.rowHeight - 44)  // circles sit on the same baseline as the closed row's
     }
     /// The attachment circle opens its choices in the shared bottom sheet.
-    private func attachmentMenu(_ item: ComposerAction) -> some View {
-        Button { menu = item } label: {
-            ComposerCircle { Image(systemName: item.icon) }
-        }
-        .buttonStyle(.pressable)
-        .disabled(item.disabled)
-        .accessibilityLabel(item.label)
-        .accessibilityIdentifier(item.id)
-        .help(item.label)
-        .postViewerPresentation(isPresented: Binding(get: { menu?.id == item.id }, set: { if !$0 { menu = nil } }),
-                                onDismiss: {
-                                    // Pickers present only once the sheet is gone.
-                                    let action = chosen
-                                    chosen = nil
-                                    action?.perform()
-                                }) {
-            BottomSheet(title: item.label, identifier: "composer-menu-sheet", close: { menu = nil }) {
-                VStack(spacing: 8) {
-                    ForEach(item.menu) { action in
-                        Button {
-                            chosen = action
-                            open = false
-                            menu = nil
-                        } label: {
-                            Label(action.label, systemImage: action.icon)
-                                .font(.lexend(15.2))
-                                .foregroundStyle(theme.ink)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .padding(.horizontal, 12)
-                                .background(RoundedRectangle(cornerRadius: 12).fill(theme.surfaceSoft))
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(action.label)
-                        .accessibilityIdentifier(action.id)
-                    }
-                }
-            }
-            .presentationBackground(.clear)
-            .environment(model)
-            .environment(\.theme, theme)
-        }
-    }
-
 }
 
 struct ComposerProjectRow<Trailing: View>: View {

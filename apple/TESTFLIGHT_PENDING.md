@@ -16,4 +16,13 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Spotlight contacts show where you met and open their chat directly.
 - fixed: The QR code now appears instantly every time you open Share, even on a slow connection.
 - new: Voice messages you record on your Apple Watch wait safely on the watch and are sent when it is online, with a transcript from your iPhone.
+- fixed: Posts now put recorded speech in the editable post text, with one tap to remove the audio and clear space around the composer.
+- new: Event Live Activity: starts more reliably when you open the app; Report a problem shows why it isn't showing.
+- new: Live Activity for events you joined starts by itself 2 hours before, in the SocialHub look, with an arrow to flip between events.
+- new: Events you're interested in get one reminder a few hours before, with a Join button.
+- new: Up to 3 accounts on one device: add, switch and sign out in your profile under Accounts. Long-press your picture to switch, or double-tap it to go back to the last account.
+- new: Notifications say which account they are for, and tapping one opens that account.
+- new: Offline, Posts, People, Events and Spaces say when the shown data was last updated.
+- fixed: Adding a photo or file to a post or chat works again: + now shows Photo and File, each opening the picker directly.
+- fixed: Opening + in the post composer no longer makes the card jump.
 <!-- pending:end -->

@@ -425,14 +425,15 @@ struct MessageComposer: View {
     }
 
     private var chatActions: [ComposerAction] {
-        var pickerChoices = [ComposerMenuAction(icon: "doc", label: L10n.Composer.chooseFile, perform: pickFile)]
+        // Native: Photo and File act directly, no intermediate chooser (owner, 22 Dec 2026).
+        let locked = attachLockedReason != nil && onLockedAttachment == nil
+        var items = [ComposerAction]()
         if onSendMedia != nil {
-            pickerChoices.insert(ComposerMenuAction(icon: "photo.on.rectangle", label: L10n.Composer.photoLibrary,
-                                                     perform: pickPhotos), at: 0)
+            items.append(ComposerAction(id: "chat-add-photo", icon: "photo.on.rectangle", label: L10n.Composer.photo,
+                                        unavailable: locked, perform: pickPhotos))
         }
-        var items = [ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.addAttachment,
-                                    unavailable: attachLockedReason != nil && onLockedAttachment == nil,
-                                    menu: attachLockedReason == nil ? pickerChoices : [], perform: pickFile)]
+        items.append(ComposerAction(id: "attach-file", icon: "paperclip", label: L10n.Composer.file,
+                                    unavailable: locked, perform: pickFile))
         if onSharePlace != nil {
             items.append(ComposerAction(id: "chat-share-place", icon: "mappin.circle.fill", label: L10n.Chats.sharePlace) {
                 secondaryPanel = .location

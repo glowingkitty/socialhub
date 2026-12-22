@@ -290,7 +290,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         account.buttons["chat-add"].tap()
         let accountAttach = account.buttons["attach-file"]
         waitFor(accountAttach)
-        XCTAssertEqual(accountAttach.label, "Add attachment")
+        XCTAssertEqual(accountAttach.label, "File")
         XCTAssertNotEqual(accountAttach.value as? String, "Not available")
     }
 

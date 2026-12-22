@@ -1440,6 +1440,7 @@ export interface MessageParams {
   "composer.paidQuestion": undefined;
   "composer.paidYes": undefined;
   "composer.pauseAudio": undefined;
+  "composer.photo": undefined;
   "composer.photoAspect169": undefined;
   "composer.photoAspect45": undefined;
   "composer.photoAspectFree": undefined;

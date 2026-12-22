@@ -165,6 +165,34 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
         }
     }
 
+    #if os(iOS)
+    /// + → Photo opens the real system photo picker; the chosen library photo attaches and the
+    /// post publishes with it (TestFlight build 13: the picker never opened, owner 22 Dec 2026).
+    func testSystemPhotoPickerAttachesAndPublishesAPhoto() {
+        continueAfterFailure = false
+        let caption = "Straight from the photo library."
+        let app = launch(section: "posts", extra: ["-SHPostPersistence", UUID().uuidString])
+        app.buttons["post-more"].firstMatch.tap()
+        let photo = app.buttons["post-add-photo"].firstMatch
+        waitFor(photo)
+        photo.tap()
+        // PHPicker runs out of process; the simulator's library has the stock sample photos.
+        let image = app.scrollViews.otherElements.images.firstMatch
+        XCTAssertTrue(image.waitForExistence(timeout: 15), "the system photo picker opens: \(app.debugDescription)")
+        image.tap()
+        let add = app.buttons["Add"].firstMatch
+        if add.waitForExistence(timeout: 3) { add.tap() }
+        waitFor(element(app, "post-media-preview"))
+        submit(app, caption)
+        waitFor(latestRow(app, containing: caption))
+        app.buttons["my-profile"].tap()
+        let profile = element(app, "own-profile")
+        waitFor(profile)
+        app.buttons["toggle-grid"].firstMatch.tap()
+        waitFor(profile.buttons["Open photo post: " + caption])
+    }
+    #endif
+
     func testLocalVideoPosterDurationAndPlayback() {
         let caption = "A video saved on this device."
         let app = launch(section: "posts", extra: ["-SHTestPostVideo"])
