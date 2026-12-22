@@ -292,6 +292,35 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
   position the picker lists SocialHub entries only after you type; with a position it lists the ones
   within 2 km first.
 
+## Past events and width-based layouts (22 Dec 2026)
+
+Owner requests from iPad testing (TestFlight build 13). Web first, then here; the Apple part was
+not compiled on the dev host (Tier 1 on GitHub Actions builds and runs it).
+
+- Past events, local-first: kit `Joined.isOver/past/split/unique/keepHistory` (web `joined.ts`),
+  `FeedSnapshot.history` (sealed with the feed, at most 200), `AppModel.eventHistory`
+  (`Features/Events/AppModel+EventHistory.swift`; demo: fixtures `pastEvents`). A profile's Events
+  tab and My events ("Show all (N)" under My upcoming events, `MyEventsView`) have the shared
+  `EventTimeSwitch` (`Design/SegmentedSwitch.swift`); past is newest first, a past event you went
+  to says "Went" and has no Join button.
+- Columns follow the available width: kit `CollectionLayoutRule.cardColumns(for:)` (one below
+  700pt, two from 700pt, a third only past 640pt per card) for Events, Spaces, My events, profile
+  events and profile projects. Map pictures on cards and the event page fill and clip
+  (`CatalogMapImage` scaledToFill).
+- Tests: kit `JoinedTests` (past, split, history, columns); `EventsPastUITests` (profile Past,
+  My events, back, iPad portrait two columns, iPhone one column) with named screenshots matching
+  the web reference states `my-events-past`, `profile-events-past`, `events-ipad-portrait-columns`.
+- Chats on iPad portrait: from 700pt (kit `LandscapeLayout.chatSplitBreakpoint`, list column 320pt,
+  `isChatSplit(width:)`) up to the 900pt wide layout, an open chat sits in the rounded pane beside
+  the list (web `chat-split.ts`, `.chat-split`); with no chat open the list is one centred 640pt
+  column. Tests: `ChatSplitUITests.testIPadPortraitOpensTheChatBesideTheList`, kit
+  `LandscapeLayoutTests.testChatSplitCoversIPadPortraitUpToTheWideLayout`, web `chat-split.spec.ts`.
+- Parity: no differences besides the platform-owned ones. Message bubbles are capped at 560pt on
+  both; their share of a wide pane was already 78% on the web and 86% here before this change.
+  Known width difference (older than this
+  change): the profile content is at most 700pt here and 960px on the web, so in the iPad-landscape
+  detail pane the web profile shows one event column where this app shows two.
+
 ## Written but unrun
 
 - Space page tabs and the one share sheet (20 Dec 2026): kit `ShortLinksTests` (code rules 3 to 15

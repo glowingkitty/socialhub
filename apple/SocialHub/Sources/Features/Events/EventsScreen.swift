@@ -3,11 +3,14 @@
 // ("Events nearby · Berlin"), by week (Upcoming) or A–Z. The map/list button expands the map to
 // full screen; the + button opens the event composer; the filter button searches, sorts and
 // keeps all events, the ones you're going to or the ones you're interested in. Signed-in
-// accounts see the live core's events (refreshed when the screen appears).
+// accounts see the live core's events (refreshed when the screen appears). "Show all" under My
+// upcoming events opens My events with the Upcoming / Past switch (past ones from this device's
+// history, AppModel+EventHistory.swift).
 //
 // Web counterparts: frontend/src/lib/pages/EventsPage.tsx, EventsPage.css,
 // frontend/src/lib/components/SectionOverview.tsx, CommunityMap.tsx, GatheringCard.tsx,
-// FilterPanel.tsx, InterestFilter.tsx, ItemNotices.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx
+// FilterPanel.tsx, InterestFilter.tsx, ItemNotices.tsx, frontend/src/lib/list-groups.ts, frontend/src/lib/components/AppShell.tsx,
+// frontend/src/lib/components/CardList.tsx, SectionHeader.tsx, SegmentedSwitch.tsx, frontend/src/lib/event-history.ts
 import SwiftUI
 import SocialHubKit
 
@@ -18,7 +21,9 @@ struct EventsScreen: View {
     /// Going only and the selected interests live in the model (the filter button counts them).
     private var goingOnly: Bool { model.onlyMine.contains(.events) }
     @State private var interestedOnly = false
-    @State private var allUpcoming = false
+    /// My events (from "Show all") and which half it shows.
+    @State private var mine = false
+    @State private var time: EventTimeScope = .upcoming
     private var sort: ListSort { model.listSort(for: .events) }
 
     /// Everything the list is computed from.
@@ -32,7 +37,6 @@ struct EventsScreen: View {
         let here: String
         let mine: Set<String>
         let locationFilter: MapLocationFilter?
-        let allUpcoming: Bool
         /// Starred sessions (shown under "My upcoming events") and the server's search results.
         let sessions: [EventItem]
         let found: [EventItem]
@@ -58,7 +62,7 @@ struct EventsScreen: View {
         let inputs = Inputs(events: topLevel, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                             interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
                             here: model.here, mine: model.myInterestKeys, locationFilter: locationFilter,
-                            allUpcoming: allUpcoming, sessions: starred, found: searching ? model.searchedSessions : [])
+                            sessions: starred, found: searching ? model.searchedSessions : [])
         return cache.value(for: inputs) {
             let events = Gatherings.filterEvents(inputs.events, search: inputs.search, goingOnly: goingOnly,
                                                  interests: inputs.interests, hostName: { model.person($0)?.name })
@@ -70,7 +74,7 @@ struct EventsScreen: View {
             let unfiltered = inputs.locationFilter == nil && inputs.search.isEmpty && !inputs.goingOnly
                 && !inputs.interestedOnly && inputs.interests.isEmpty
             let upcoming = unfiltered ? Joined.upcoming((events + inputs.sessions).filter { !model.isFiller(event: $0) }) : []
-            let shown = inputs.allUpcoming ? upcoming : Array(upcoming.prefix(Joined.upcomingShown))
+            let shown = Array(upcoming.prefix(Joined.upcomingShown))
             let mine = Set(shown.map(\.id))
             let nearby = events.filter { !mine.contains($0.id) }
             var groups = inputs.locationFilter?.eventGroups(events) ?? DemoFiller.trailing(nearby, isFiller: { model.isFiller(event: $0) }) { list, _ in
@@ -93,13 +97,27 @@ struct EventsScreen: View {
     }
 
     var body: some View {
+        if mine {
+            MyEventsView(time: $time) {
+                animate(reduced, Motion.section(reduced:)) { mine = false }
+            }
+            .onAppear { model.refreshEvents() }
+        } else {
+            overview
+        }
+    }
+
+    private var overview: some View {
         let list = derived
-        GatheringOverview(section: .events, kind: .event, places: list.places,
+        return GatheringOverview(section: .events, kind: .event, places: list.places,
                           groups: makeGatheringGroups(list.groups, card: { model.gatheringCard($0) }).map { group in
-                              guard group.id == "mine", list.upcoming > Joined.upcomingShown else { return group }
+                              guard group.id == "mine" else { return group }
                               var group = group
-                              group.more = (allUpcoming ? L10n.Events.showFewer : L10n.Events.showAll(count: list.upcoming),
-                                            { allUpcoming.toggle() })
+                              // "Show all (N)" opens My events (upcoming and past).
+                              group.more = (L10n.Events.showAll(count: list.upcoming), {
+                                  time = .upcoming
+                                  animate(reduced, Motion.section(reduced:)) { mine = true }
+                              })
                               return group
                           },
                           emptyText: GatheringEmpty.text(.event, search: model.searches[.events] ?? "",
@@ -133,6 +151,44 @@ struct EventsScreen: View {
         guard model.pendingAdd == .events else { return }
         model.pendingAdd = nil
         animate(reduced, Motion.small(reduced:)) { model.itemSheet = .event(nil) }
+    }
+}
+
+/// My events ("Show all" under My upcoming events): back, heading, Upcoming / Past and the
+/// cards, as many side by side as the width allows (web EventsPage `mineView`).
+struct MyEventsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.shellMetrics) private var metrics
+    @Environment(\.reducedMotion) private var reduced
+    @Binding var time: EventTimeScope
+    let close: () -> Void
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Breadcrumb(title: L10n.Common.events, identifier: "my-events-back", action: close)
+            SectionHeader(glyph: ActionGlyph.events, title: L10n.Events.myEvents)
+                .padding(.top, 8)
+            EventTimeSwitch(value: $time)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    var body: some View {
+        let events = model.myEvents(past: time == .past)
+        let groups = events.isEmpty ? [] : [ListGroup(key: "my-events-\(time.rawValue)", items: events)]
+        let results = GatheringResults(kind: .event, places: [], groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
+                                       emptyText: time == .past ? L10n.Events.emptyPastOwn : L10n.Events.emptyUpcomingOwn,
+                                       center: nil, large: metrics.wide, availableWidth: metrics.contentWidth,
+                                       horizontalInset: metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter,
+                                       banner: AnyView(header),
+                                       onSelect: { id in animate(reduced, Motion.page(reduced:)) { model.openEvent(id) } },
+                                       onExpand: {})
+        ScrollView {
+            results.list(topInset: metrics.topInset, showMap: false)
+                .padding(.bottom, metrics.bottomInset)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("my-events")
     }
 }
 

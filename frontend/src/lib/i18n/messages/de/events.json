@@ -360,5 +360,15 @@
   "calendarModeKeepNote": "Einträge werden aktualisiert oder entfernt, wenn du austrittst, zwischen Interessiert und Dabei wechselst oder sich das Event ändert.",
   "calendarModeKeep": "Hinzufügen und aktuell halten",
   "calendarModeAddNote": "Neue Events werden eingetragen. Austreten, Wechseln oder Änderungen am Event aktualisieren oder entfernen bestehende Einträge nicht.",
-  "calendarModeAdd": "Nur Events hinzufügen"
+  "calendarModeAdd": "Nur Events hinzufügen",
+  "timeScope": "Bevorstehende oder vergangene Events",
+  "timeUpcoming": "Bevorstehend",
+  "timePast": "Vergangen",
+  "statusWent": "War dabei",
+  "myEvents": "Meine Events",
+  "emptyUpcomingOwn": "Noch keine bevorstehenden Events. Tritt einem bei, dann erscheint es hier.",
+  "emptyPastOwn": "Events, bei denen du dabei warst, erscheinen hier, sobald sie vorbei sind.",
+  "emptyPast": "Keine vergangenen Events.",
+  "familiarWentOne": "{name} war dabei",
+  "youWent": "Du warst dabei"
 }

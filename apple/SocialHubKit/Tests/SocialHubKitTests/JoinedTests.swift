@@ -25,6 +25,53 @@ final class JoinedTests: XCTestCase {
         XCTAssertEqual(Joined.joinedFirst(events).map(\.id), ["over", "soon", "later", "not"])
     }
 
+    func testPastIsWhatYouWentToWereInterestedInOrHostNewestFirst() {
+        var interested = event("interested", "2026-12-05T18:00:00+01:00", going: false)
+        interested.interested = true
+        var hosted = event("hosted", "2026-12-08T18:00:00+01:00", going: false)
+        hosted.own = true
+        let events = [event("older", "2026-12-01T18:00:00+01:00"), event("newer", "2026-12-12T18:00:00+01:00"),
+                      event("future", "2026-12-20T18:00:00+01:00"), event("not-mine", "2026-12-11T18:00:00+01:00", going: false),
+                      interested, hosted, event("newer", "2026-12-12T18:00:00+01:00")]
+        XCTAssertEqual(Joined.past(events, now: now).map(\.id), ["newer", "hosted", "interested", "older"])
+        var on = event("on", "2026-12-16T05:00:00+01:00")
+        on.endsAt = "2026-12-16T09:00:00+01:00"
+        XCTAssertFalse(Joined.isOver(on, now: now))
+        XCTAssertTrue(Joined.isOver(event("done", "2026-12-16T02:00:00+01:00"), now: now))
+    }
+
+    func testAProfileSplitsAtNowUpcomingAsGivenPastNewestFirst() {
+        let split = Joined.split([event("b", "2026-12-20T18:00:00+01:00"), event("old", "2026-11-01T18:00:00+01:00"),
+                                  event("a", "2026-12-18T18:00:00+01:00"), event("recent", "2026-12-14T18:00:00+01:00")], now: now)
+        XCTAssertEqual(split.upcoming.map(\.id), ["b", "a"])
+        XCTAssertEqual(split.past.map(\.id), ["recent", "old"])
+    }
+
+    func testHistoryKeepsAnsweredEventsDropsLeftOnesAndStaysBounded() {
+        let keep: (EventItem) -> Bool = { $0.going || $0.interested }
+        let kept = Joined.keepHistory([], fresh: [event("went", "2026-12-01T18:00:00+01:00"), event("left", "2026-12-02T18:00:00+01:00"),
+                                                  event("skip", "2026-12-03T18:00:00+01:00", going: false)], keep: keep)
+        XCTAssertEqual(kept.map(\.id), ["left", "went"])
+        let next = Joined.keepHistory(kept, fresh: [event("left", "2026-12-02T18:00:00+01:00", going: false),
+                                                    event("new", "2026-12-20T18:00:00+01:00")], keep: keep)
+        XCTAssertEqual(next.map(\.id), ["new", "went"])
+        let many = (0..<(Joined.historyLimit + 5)).map { index in
+            event("e\(index)", ItemDates.rfc3339(now.addingTimeInterval(Double(-index) * 3600)))
+        }
+        let bounded = Joined.keepHistory([], fresh: many, keep: keep)
+        XCTAssertEqual(bounded.count, Joined.historyLimit)
+        XCTAssertEqual(bounded.first?.id, "e0")
+    }
+
+    func testCardColumnsFollowTheAvailableWidth() {
+        XCTAssertEqual(CollectionLayoutRule.cardColumns(for: 362), 1)
+        XCTAssertEqual(CollectionLayoutRule.cardColumns(for: 699), 1)
+        XCTAssertEqual(CollectionLayoutRule.cardColumns(for: 700), 2)
+        XCTAssertEqual(CollectionLayoutRule.cardColumns(for: 792), 2)
+        XCTAssertEqual(CollectionLayoutRule.cardColumns(for: 1280), 2)
+        XCTAssertEqual(CollectionLayoutRule.cardColumns(for: 1300), 3)
+    }
+
     func testSavedSpacesArePinnedThenNearestFirst() {
         func space(_ id: String, saved: Bool, _ latitude: Double) -> SpaceItem {
             SpaceItem(city: "Berlin", id: id, title: id, distance: "", rating: "", image: "", description: "", category: "",

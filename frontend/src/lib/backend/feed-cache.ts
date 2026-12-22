@@ -9,6 +9,8 @@
  * - How: one AES-GCM sealed record in IndexedDB `socialhub-feed-v1` under a non-extractable key
  *   (the chat list's `sealedRecord`). Each save replaces the record, so older items leave the
  *   device as soon as a newer feed arrives.
+ * - Also the events you answered or host, kept after they end ("Past", event-history.ts; at most
+ *   200, newest first): the server only lists events until they end.
  * - Cleared on sign-out, account deletion and "Remove this device's data" (wipeDevice deletes every
  *   `socialhub*` database) and when the core opens another account or none.
  */
@@ -29,6 +31,8 @@ export type FeedSnapshot<P = unknown, E = unknown, S = unknown> = {
   /** Card media: `${id}/${index}/${part}` → bytes. */
   media: Record<string, Uint8Array>;
   avatars?: Record<string, { bytes: Uint8Array; ai: boolean; key?: string }>;
+  /** Events you answered or host, kept after they end for "Past" (event-history.ts). */
+  history?: unknown[];
 };
 
 const store = sealedRecord<FeedSnapshot>(FEED_DB, "socialhub-feed", 1);

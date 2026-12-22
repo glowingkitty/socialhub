@@ -96,7 +96,7 @@ real data into the demo too).
 | Device journal: session token, account id, email, keys, MLS state, chat history, contacts (notes, messengers, where you met, home address), username, connections, close friends, peer names, outbox, upload state; chat pages | IndexedDB `socialhub-device-v1` / `journal`, `pages` (`backend/core.worker.ts`, `chat-page-store.ts`) | **sealed** by the core under the master key (pages: device key); `api_url`, `device_id`, public `bundle` in clear | browser profile only | sign-out, account deletion (`wipeDevice`) |
 | Wrapped master key; device key; device epoch | `socialhub-device-v1` / `keys` | AES-GCM under the non-extractable device key; key non-extractable; epoch is a counter | — | sign-out, deletion |
 | Chat list cache (titles, members, last message, names, small pictures) | `socialhub-chat-list-v1` | sealed | — | sign-out, deletion, another account |
-| Offline feed (10 posts with card media, 20 events, 50 spaces, avatars) | `socialhub-feed-v1` | sealed | — | sign-out, deletion |
+| Offline feed (10 posts with card media, 20 events, 50 spaces, avatars) and the past-events history (up to 200 events you answered or host, kept after they end for "Past") | `socialhub-feed-v1` | sealed | — | sign-out, deletion |
 | Own profile photo | `socialhub-own-photo-v1` | sealed | — | sign-out, deletion |
 | Kept chat photos (thumb, feed, full); on-device summaries | `socialhub-media-v1` / `parts`, `voice-maps` | sealed bytes **and metadata** (type, sent time, file name); readable: part id (chat/message ids), chat id, size | — | Settings → Storage, sign-out, deletion |
 | Voice message drafts (audio, chat id and name) | `socialhub-voice-drafts-v2` (`lib/voice-session.ts`) | **sealed** (was clear `socialhub-voice-drafts` until 19 Dec 2026, migrated) | — | sending/deleting, sign-out, deletion |
@@ -130,7 +130,7 @@ the protection. Every app folder is excluded from device and iCloud backups.
 |---|---|---|---|---|
 | Master key; notification, share and widget keys; sealed-store keys | Keychain `dev.socialhub.core`, `dev.socialhub.<purpose>[.<container>]` | `AfterFirstUnlockThisDeviceOnly`, not synchronized | never | sign-out, deletion |
 | Device journal (same as web) | `Application Support/SocialHub/core-journal.json` | sealed by the core | excluded | sign-out |
-| Chat list, offline feed, own profile photo, message summaries | `SocialHub/{chat-list,feed,own-profile-photo}.sealed`, `summaries-v2/` | sealed | excluded | sign-out, deletion |
+| Chat list, offline feed (with the past-events history behind "Past"), own profile photo, message summaries | `SocialHub/{chat-list,feed,own-profile-photo}.sealed`, `summaries-v2/` | sealed | excluded | sign-out, deletion |
 | Decrypted chat photos, videos, voice and files, and their index | `SocialHub/chat-media/` | **sealed** (was clear `SocialHub/ChatMedia/`, migrated and overwritten) | excluded | Storage settings, sign-out, deletion |
 | Voice message drafts (audio, chat id and name) | `SocialHub/voice-drafts/`; the recording in progress in `tmp/SocialHubVoiceWork/` | **sealed** on pause, stop and when the app goes to the background (was clear `VoiceDrafts/`, in backups; migrated); in progress: protected temp file | excluded | sending, deleting, sign-out |
 | Post drafts and their media; prepared chat media | `SocialHub/PostDraft/`, `ChatMediaDrafts/` | **sealed** (was clear) | excluded | posting, discarding, sign-out |

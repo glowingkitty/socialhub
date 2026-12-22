@@ -53,6 +53,7 @@ import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
 import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
+import CardList from "#lib/components/CardList";
 import ProjectComposer from "#lib/components/ProjectComposer";
 import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
@@ -73,6 +74,8 @@ import { relationOf } from "#lib/circle-order";
 import { fixtureSharedEntries, type MessengerEntry } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
+import { knownEvents } from "#lib/event-history";
+import { uniqueEvents } from "#lib/joined";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import PrivateMessengers from "#lib/components/PrivateMessengers";
@@ -378,7 +381,8 @@ export default function ProfilePage({
   );
 
   const realEvents = REAL_BACKEND && !guestSample;
-  const personEvents = demo.events.filter((event) => {
+  // Upcoming and past (the device's history keeps events after they end, event-history.ts).
+  const personEvents = uniqueEvents(knownEvents(demo.events)).filter((event) => {
     if ((realEvents && (event.dummy || !event.body)) || (publicProfile && event.audience !== "public")) return false;
     return event.hostId === person.id || (own
       ? event.going && event.rsvp?.approval !== "pending" && event.rsvp?.approval !== "declined"
@@ -671,7 +675,7 @@ export default function ProfilePage({
                   <>
                     {section === "Events" ? (
                       <>
-                        <EventsPage profile={{ personId: person.id, items: personEvents,
+                        <EventsPage profile={{ personId: person.id, items: personEvents, own: ownEditable,
                           empty: ownEditable ? t("profile.eventsEmptyOwn") : t("profile.eventsEmpty") }} />
                         {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateEvent")} onClick={() => setComposingEvent(true)}><AddGlyph /></button> : null}
                         {active && composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
@@ -684,6 +688,7 @@ export default function ProfilePage({
                             .filter(Boolean)
                             .join(" ")}
                         >
+                          {profileProjects.length ? <CardList className="sc-profilepage profile-projects">
                           {profileProjects.map((project, __index) => (
                             <Fragment key={__index}>
                               <ProjectCard
@@ -698,6 +703,7 @@ export default function ProfilePage({
                               ></ProjectCard>
                             </Fragment>
                           ))}
+                          </CardList> : null}
                           {own && !guestSample && !publicProfile ? (
                             <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label={t("profile.a11yCreateProject")} onClick={() => setComposingProject(true)}><AddGlyph /></button>
                           ) : null}

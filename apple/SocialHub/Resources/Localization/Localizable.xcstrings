@@ -34980,6 +34980,57 @@
         }
       }
     },
+    "events.emptyPast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No past events to show."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine vergangenen Events."
+          }
+        }
+      }
+    },
+    "events.emptyPastOwn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events you went to show up here once they’re over."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, bei denen du dabei warst, erscheinen hier, sobald sie vorbei sind."
+          }
+        }
+      }
+    },
+    "events.emptyUpcomingOwn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No upcoming events yet. Join one and it shows up here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine bevorstehenden Events. Tritt einem bei, dann erscheint es hier."
+          }
+        }
+      }
+    },
     "events.endDate": {
       "extractionState": "manual",
       "localizations": {
@@ -35877,6 +35928,23 @@
       },
       "comment": "{name} is a first name"
     },
+    "events.familiarWentOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ went"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ war dabei"
+          }
+        }
+      }
+    },
     "events.fieldDate": {
       "extractionState": "manual",
       "localizations": {
@@ -36480,6 +36548,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ ist interessiert"
+          }
+        }
+      }
+    },
+    "events.myEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Events"
           }
         }
       }
@@ -39043,6 +39128,23 @@
         }
       }
     },
+    "events.statusWent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Went"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "War dabei"
+          }
+        }
+      }
+    },
     "events.ticketRequired": {
       "extractionState": "manual",
       "localizations": {
@@ -39073,6 +39175,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ticket erforderlich"
+          }
+        }
+      }
+    },
+    "events.timePast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergangen"
+          }
+        }
+      }
+    },
+    "events.timeScope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming or past events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bevorstehende oder vergangene Events"
+          }
+        }
+      }
+    },
+    "events.timeUpcoming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bevorstehend"
           }
         }
       }
@@ -39448,6 +39601,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wer kommt"
+          }
+        }
+      }
+    },
+    "events.youWent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You went"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du warst dabei"
           }
         }
       }

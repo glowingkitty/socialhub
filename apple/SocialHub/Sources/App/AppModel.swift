@@ -400,6 +400,9 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var feedCacheSaveTask: Task<Void, Never>?
     @ObservationIgnored var feedCacheSaved: FeedSnapshot?
     @ObservationIgnored var feedCacheRestored = false
+    /// Accounts: the events you answered or host, kept on this device after they end ("Past";
+    /// sealed with the feed, Features/Events/AppModel+EventHistory.swift).
+    var eventHistory: [EventItem] = []
     /// Widgets (Features/Widgets/AppModel+Widgets.swift): the last sealed record and its pictures.
     @ObservationIgnored var widgetRefreshTask: Task<Void, Never>?
     @ObservationIgnored var widgetSaved: WidgetSnapshot?

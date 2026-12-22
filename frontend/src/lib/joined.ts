@@ -23,6 +23,56 @@ export function upcomingJoined(events: EventItem[], now: number, start: StartOf 
     .sort((a, b) => rank(a) - rank(b) || start(a) - start(b) || a.title.localeCompare(b.title));
 }
 
+/** It ended before `now` (no end: three hours after the start; no start: never). */
+export function isOver(event: EventItem, now: number, start: StartOf = startsAt): boolean {
+  return endOf(event, start) <= now;
+}
+
+/** Newest first; the same start falls back to the title. */
+const newestFirst = (start: StartOf) => (a: EventItem, b: EventItem) => start(b) - start(a) || a.title.localeCompare(b.title);
+
+/** The first entry of each id (the live list before the device's history). */
+export function uniqueEvents(events: EventItem[]): EventItem[] {
+  const seen = new Set<string>();
+  return events.filter((event) => !seen.has(event.id) && !!seen.add(event.id));
+}
+
+/** Your past events: the ones you went to, were interested in or host (`mine`), newest first. */
+export function pastJoined(events: EventItem[], now: number, start: StartOf = startsAt,
+  mine: (event: EventItem) => boolean = (event) => !!event.own): EventItem[] {
+  return uniqueEvents(events)
+    .filter((event) => !event.dummy && (event.going || event.interested || mine(event)) && isOver(event, now, start))
+    .sort(newestFirst(start));
+}
+
+/** A profile's events: upcoming (in the given order) and past (newest first). */
+export function splitByTime(events: EventItem[], now: number, start: StartOf = startsAt): { upcoming: EventItem[]; past: EventItem[] } {
+  const list = uniqueEvents(events);
+  return {
+    upcoming: list.filter((event) => !isOver(event, now, start)),
+    past: list.filter((event) => isOver(event, now, start)).sort(newestFirst(start)),
+  };
+}
+
+/** At most this many events stay on the device for "Past" (event-history.ts). */
+export const HISTORY_LIMIT = 200;
+
+/**
+ * The device's event history after a fresh list: a fresh copy replaces the kept one, an event
+ * you no longer answered or host leaves, the rest stays (the server drops events once they end).
+ * Newest first, at most HISTORY_LIMIT.
+ */
+export function keepHistory<T extends { id: string }>(kept: T[], fresh: T[], keep: (item: T) => boolean,
+  start: (item: T) => number): T[] {
+  const byId = new Map(kept.map((item) => [item.id, item]));
+  for (const item of fresh) {
+    if (keep(item)) byId.set(item.id, item);
+    else byId.delete(item.id);
+  }
+  const at = (item: T) => (Number.isFinite(start(item)) ? start(item) : -Infinity);
+  return [...byId.values()].sort((a, b) => at(b) - at(a)).slice(0, HISTORY_LIMIT);
+}
+
 /** "Events nearby": going ones first, then interested, the rest by date. Place grouping keeps this order. */
 export function joinedFirst(events: EventItem[], start: StartOf = startsAt): EventItem[] {
   return [...events].sort((a, b) => rank(a) - rank(b) || start(a) - start(b) || a.title.localeCompare(b.title));

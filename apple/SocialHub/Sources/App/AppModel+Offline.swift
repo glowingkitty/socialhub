@@ -86,6 +86,7 @@ extension AppModel {
             return
         }
         feedCacheSaved = snapshot
+        if eventHistory.isEmpty, let history = snapshot.history { eventHistory = history }
         let applied = live.restoreFeed(snapshot)
         if liveSpaces.isEmpty { liveSpaces = snapshot.spaces }
         guard applied else { return }
@@ -145,6 +146,9 @@ extension AppModel {
                 }
                 return try? Data(contentsOf: store.url(attachments[position], local))
             }
+            // Answered and own events stay on this device after they end ("Past").
+            self.rememberEvents(self.catalogEvents)
+            snapshot.history = self.eventHistory
             snapshot.savedAt = self.feedCacheSaved?.savedAt ?? snapshot.savedAt
             guard snapshot != self.feedCacheSaved else { return }
             snapshot.savedAt = Date()
@@ -164,6 +168,7 @@ extension AppModel {
         feedCacheSaveTask = nil
         feedCacheSaved = nil
         feedCacheRestored = false
+        eventHistory = []
         Self.feedVault.clear()
     }
 }
