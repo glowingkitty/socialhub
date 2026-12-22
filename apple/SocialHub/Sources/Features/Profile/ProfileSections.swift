@@ -64,6 +64,9 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
             .frame(minHeight: heldHeight, alignment: .top)
             .clipped()
             .contentShape(Rectangle())
+            // A container element: without it the identifier replaces every child's own
+            // (space events, explainers, "Request removal" all became profile-section-content).
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("profile-section-content")
 #if os(iOS)
             .gesture(pan(.content))

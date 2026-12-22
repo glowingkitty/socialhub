@@ -103,10 +103,23 @@ final class EventsUITests: SocialHubUITestCase {
             // Start below the overview map so the drag scrolls the lazy list.
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.76))
             let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.38))
-            start.press(forDuration: 0.05, thenDragTo: end)
+            // Hold at the end so the list does not coast: a tap during deceleration only stops it.
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         XCTAssertTrue(card.isHittable, "Could not reveal event-\(id)", file: file, line: line)
+        waitUntilStill(card)
         return card
+    }
+
+    /// Waits until the element's frame stops moving (scroll momentum or a list animation).
+    private func waitUntilStill(_ element: XCUIElement) {
+        var last = element.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = element.frame
+            if abs(now.minY - last.minY) < 0.5 && abs(now.minX - last.minX) < 0.5 { return }
+            last = now
+        }
     }
 
     func testMapToggleExpandsAndCollapses() {
@@ -129,6 +142,8 @@ final class EventsUITests: SocialHubUITestCase {
         waitFor(map)
         let cluster = map.buttons.matching(identifier: "map-cluster").matching(NSPredicate(format: "label == %@", "2 events")).firstMatch
         waitFor(cluster)
+        // The map fits its camera after appearing: tap the cluster once it stops moving.
+        waitUntilStill(cluster)
         cluster.tap()
         let chip = app.buttons["map-location-filter"]
         let morning = app.buttons["event-morning"]
@@ -257,7 +272,11 @@ final class EventsUITests: SocialHubUITestCase {
             app.buttons["item-composer-close"].tap()
 
             revealControlsIfNeeded(app)
-            app.buttons["toggle-map"].tap()
+            // The floating controls slide back in: tap the map button once it has settled.
+            let toggle = app.buttons["toggle-map"]
+            waitUntilStill(toggle)
+            XCTAssertTrue(toggle.isHittable)
+            toggle.tap()
             waitFor(app.descendants(matching: .any).matching(identifier: "community-map-full").firstMatch)
             Thread.sleep(forTimeInterval: 1.5)
             snapshot(app, "\(device)-\(appearance)-events-map")

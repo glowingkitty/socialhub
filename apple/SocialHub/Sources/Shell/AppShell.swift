@@ -217,6 +217,10 @@ struct AppShell: View {
                         .offset(x: !wide && popDrag > 0 && routes.count == 1 ? behind : 0)
                         .overlay { if !wide && popDrag > 0 && routes.count == 1 { Color.black.opacity(shade).ignoresSafeArea().allowsHitTesting(false) } }
                         .accessibilityHidden(!wide && model.topRoute != nil)
+                        // A covered list takes no touches: its UIKit scroll view could otherwise
+                        // receive taps and drags meant for the detail page or composer on top
+                        // (Save opened another space; the Add space form would not scroll).
+                        .allowsHitTesting((wide || model.topRoute == nil) && model.itemSheet == nil)
                         .zIndex(model.sectionModalOpen && (wide || model.topRoute == nil) ? 4 : 0)
                     if let route = model.topRoute, !wide {
                         // The last page, and while swiping back the one behind it too (keyed by its
