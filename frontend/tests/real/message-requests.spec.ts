@@ -110,7 +110,7 @@ test('People lists public profiles by city distance; message requests: guest blo
   const faProfile = se.page.getByRole('region', { name: 'Profile details' });
   await expect(faProfile.getByRole('heading', { name: faName }).first()).toBeVisible();
   await expect(faProfile.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0);
-  await expect(faProfile.getByRole('button', { name: /We’ve met/ })).toHaveCount(0);
+  // "We’ve met" stays: it sends a met request the other side confirms (d16ce14fa, 15 Dec 2026).
   await se.page.keyboard.press('Escape');
 
   // Ro: Message opens a normal chat with Ro in Chats (no separate dialog); the first message
