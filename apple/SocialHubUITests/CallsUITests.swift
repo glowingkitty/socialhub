@@ -45,8 +45,10 @@ final class CallsUITests: SocialHubUITestCase {
             XCTAssertTrue(status.label.hasPrefix("0:0"))
             snapshot(app, "call-active-\(appearance)")
 
-            app.buttons["call-mute"].tap()
-            XCTAssertEqual(app.buttons["call-mute"].label, "Unmute")
+            // Mute is a toggle (`.isToggle`), which XCUITest no longer lists among buttons.
+            let mute = app.descendants(matching: .any).matching(identifier: "call-mute").firstMatch
+            mute.tap()
+            XCTAssertEqual(mute.label, "Unmute")
             app.buttons["call-minimize"].tap()
             // In the call's chat: the header's compact control (no floating window).
             let control = app.descendants(matching: .any)["call-header-control"]

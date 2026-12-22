@@ -675,6 +675,13 @@ struct PostComposer: View {
             // An empty or fitting field never scrolls or bounces; only text past six lines does.
             .scrollDisabled(!(open && textOverflows))
             .focused($textFocused)
+            // On the text field itself, before the padding, the hidden measuring text and the
+            // surface: applied outside them, SwiftUI also gave the label and identifier to a second,
+            // frameless element that VoiceOver and UI tests could land on (22 Dec 2026).
+            .accessibilityLabel(L10n.Composer.labelYourPost)
+            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? ""
+                               : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
+            .accessibilityIdentifier("post-text-input")
             // The field can leave the viewport while the toolbar or attachments are still visible.
             .onScrollVisibilityChange(threshold: 0.01) { visible in
                 if !visible, textFocused, picker == nil { textFocused = false }
@@ -685,11 +692,9 @@ struct PostComposer: View {
             .frame(minHeight: expanded ? 88 : 50, maxHeight: 168, alignment: .topLeading)
             .background(alignment: .topLeading) { textMeasure }
             .modifier(ComposerFieldSurface(radius: 12, focused: textFocused, flagged: flagged, invalid: composer.overText))
-            .accessibilityLabel(L10n.Composer.labelYourPost)
-            .accessibilityValue(flagged ? L10n.Composer.a11yFlagged : "")
-            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.limitedText) ?? ""
-                               : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
-            .accessibilityIdentifier("post-text-input")
+            // The drawn field (50pt collapsed, 88pt open, at most 168pt) around the text field.
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("post-text-field")
             .onChange(of: composer.text) { _, _ in composer.held = false }
     }
 

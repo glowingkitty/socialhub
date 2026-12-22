@@ -257,18 +257,19 @@ final class PostComposerUITests: SocialHubUITestCase {
             let app = launch(appearance: appearance, section: "posts")
             let input = element(app, "post-text-input")
             waitFor(input)
-            let collapsedHeight = input.frame.height
+            let surface = element(app, "post-text-field")
+            let collapsedHeight = surface.frame.height
             input.tap()
             typeText(into: input, "A draft that stays")
-            XCTAssertGreaterThan(input.frame.height, collapsedHeight)
+            XCTAssertGreaterThan(surface.frame.height, collapsedHeight)
             snapshot(app, "\(device)-\(appearance)-post-composer-focused")
             let composer = element(app, "post-composer")
             let outside = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: app.frame.midX, dy: min(app.frame.maxY * 0.75, composer.frame.maxY + 45)))
             outside.tap()
             let collapsed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-                abs(input.frame.height - collapsedHeight) <= 2
-            }, object: input)
+                abs(surface.frame.height - collapsedHeight) <= 2
+            }, object: surface)
             XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 4), .completed)
             XCTAssertEqual(input.value as? String, "A draft that stays")
             snapshot(app, "\(device)-\(appearance)-post-composer-collapsed")
@@ -587,18 +588,22 @@ final class PostComposerUITests: SocialHubUITestCase {
         let app = preview("basics")
         let field = element(app, "post-text-input")
         waitFor(field)
-        let collapsed = field.frame.height
+        // The drawn field around the text: the text field itself is only as tall as its lines.
+        let surface = element(app, "post-text-field")
+        waitFor(surface)
+        let collapsed = surface.frame.height
         XCTAssertLessThanOrEqual(collapsed, 60, "collapsed: one line")
         field.swipeUp()
-        XCTAssertEqual(field.frame.height, collapsed, accuracy: 1, "an empty field doesn't scroll or change")
+        XCTAssertEqual(surface.frame.height, collapsed, accuracy: 1, "an empty field doesn't scroll or change")
         field.tap()
-        let open = field.frame.height
-        XCTAssertGreaterThanOrEqual(open, 87)
+        let opened = expectation(for: NSPredicate(format: "frame.size.height >= 87"), evaluatedWith: surface)
+        wait(for: [opened], timeout: 3)
+        let open = surface.frame.height
         field.typeText("one\ntwo\nthree\nfour\nfive")
-        let grown = expectation(for: NSPredicate(format: "frame.size.height > %f", open), evaluatedWith: field)
+        let grown = expectation(for: NSPredicate(format: "frame.size.height > %f", open), evaluatedWith: surface)
         wait(for: [grown], timeout: 3)
         field.typeText((0..<30).map { "\nline \($0)" }.joined())
-        XCTAssertLessThanOrEqual(field.frame.height, 169)
+        XCTAssertLessThanOrEqual(surface.frame.height, 169)
     }
 
     /// From 2,000 characters a counter; above 2,200 an alert and Post waits.
@@ -691,6 +696,9 @@ final class PostComposerUITests: SocialHubUITestCase {
         let app = launch(section: "posts", extra: ["-SHTestPostDocument"])
         let input = element(app, "post-text-input")
         waitFor(input)
+        // One "Your post" for VoiceOver: a second, frameless copy could not be tapped (22 Dec 2026).
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "post-text-input").count, 1)
+        XCTAssertTrue(input.isHittable)
         typeText(into: input, "Workshop plans")
         app.buttons["post-more"].tap()
         app.selectComposerAttachment("Choose File", in: "post-more", button: "post-add-media")
