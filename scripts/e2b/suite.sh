@@ -105,7 +105,10 @@ run_suite() {
     set -- "${rest[@]}"
     local kind=web; [[ "$name" == web-core ]] && kind=real
     pattern="$(node scripts/ci/quarantine.mjs grep "$kind" 2>/dev/null || true)"
-    if [[ -n "$pattern" ]]; then set -- "$@" "--grep-invert=$pattern"; fi
+    # Only next to selected spec files: a lone option would make Playwright run every spec.
+    local has_spec=0
+    for argument in "$@"; do [[ "$argument" == -* ]] || has_spec=1; done
+    if [[ -n "$pattern" && $has_spec -eq 1 ]]; then set -- "$@" "--grep-invert=$pattern"; fi
   fi
   case "$name" in
     tier1-web)
@@ -116,7 +119,9 @@ run_suite() {
       browsers chromium
       step "web lint and type checks"; pn check
       step "web unit specs"; pn exec playwright test tests/unit --project=phone --reporter=list --retries=0
-      if (( $# )); then
+      local selected=0 argument
+      for argument in "$@"; do [[ "$argument" == -* ]] || selected=1; done
+      if (( selected )); then
         playwright_specs skip --pass-with-no-tests --retries=0 "$@"
         PW_WORKERS=1 playwright_specs only --pass-with-no-tests --retries=0 "$@"
       fi ;;
