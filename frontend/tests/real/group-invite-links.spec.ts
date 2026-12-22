@@ -120,11 +120,11 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // No history from before joining.
     await expect(messages(guestPage).getByText('Before the link: seedlings on Saturday.')).toHaveCount(0);
     // Guests: text only; File explains why and offers a free account (since e21260ae).
-    await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
+    await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Sign up to send voice messages and files');
     await guestPage.locator(".composer-action-toggle").click();
     await guestPage.getByRole('button', { name: 'File', exact: true }).click();
     const accountSheet = guestPage.getByRole('dialog', { name: 'SocialHub account' });
-    await expect(accountSheet.getByText('Create a free account to send photos and files')).toBeVisible();
+    await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
     await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(accountSheet).toHaveCount(0);
     await send(guestPage, 'Hi all, I can water on Sundays.');
