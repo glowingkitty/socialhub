@@ -445,16 +445,16 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     const mic = a.getByRole('button', { name: 'Record a voice message' });
     // Locked with the reason; a tap offers a free account instead of recording (since e21260ae).
     await expect(mic).toHaveAttribute('aria-describedby', 'composer-attach-hint');
-    await expect(a.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
+    await expect(a.locator('#composer-attach-hint')).toHaveText('Sign up to send voice messages and files');
     const accountSheet = a.getByRole('dialog', { name: 'SocialHub account' });
     await mic.click();
-    await expect(accountSheet.getByText('Create a free account to send photos and files')).toBeVisible();
+    await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
     await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(accountSheet).toHaveCount(0);
     await a.locator(".composer-action-toggle").click();
     await a.getByRole('button', { name: 'Add attachment', exact: true }).click();
-    await expect(accountSheet.getByText('Create a free account to send photos and files')).toBeVisible();
+    await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
     await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Ben's Chats show where he met Ana in the list and search. The headers show only the names.
