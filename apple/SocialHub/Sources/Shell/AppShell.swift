@@ -7,6 +7,10 @@
 // - Wide (≥ 900pt screen width, insets included: iPad landscape, Mac, Pro Max iPhone landscape): without a detail the list is centred (max 954pt);
 //   with one, the list narrows to a 430pt column and the detail opens in a rounded 35pt
 //   context pane beside it (x 430, 20pt from the top, 14pt from the right and bottom).
+// - Chat split (700–899pt screen width: iPad portrait, half-screen windows; LandscapeLayout
+//   .isChatSplit, owner request 22 Dec 2026): in Chats, an open chat sits in the same rounded pane
+//   beside a 320pt list column; the top bar, tab bar and add button keep their phone layout in
+//   that column. Without an open chat the list is one centred column (ChatsScreen).
 //
 // Guests see the same profile and share screens; the consent sheet, requests sheet, legal pages
 // and in-app banners are shell overlays (Features/Guest, InAppBanner.swift), like the post
@@ -18,7 +22,8 @@
 // LocalProfileSheet.tsx, NotificationBanner.tsx, InviteSheet.tsx, ProfileLinkSheet.tsx, frontend/src/lib/legal/LegalDocument.tsx,
 // ActionsMenu.tsx, ReportDialog.tsx, frontend/src/lib/backend/AccountGate.tsx (SignupPhotos),
 // frontend/src/lib/pages/ProfilePage.tsx (own profile edited in place, no Edit profile sheet),
-// frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
+// frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts,
+// frontend/src/lib/chat-split.ts (chat split)
 import SwiftUI
 import SocialHubKit
 import os
@@ -121,6 +126,8 @@ struct AppShell: View {
 
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
+    /// The list column beside an open chat in the chat split (700–899pt; web `--chat-split-list-width`).
+    static let chatSplitListColumn = CGFloat(LandscapeLayout.chatSplitListColumn)
     /// The detail pane's gap to the window's top, right and bottom edges (web `--pane-gap`).
     static let paneGap: CGFloat = 14
 
@@ -144,7 +151,14 @@ struct AppShell: View {
             let screen = ScreenLayout(proxy)
             let wide = screen.wide
             let addContactOpen = model.section == .addContact
-            let paneOpen = wide && model.topRoute != nil && !addContactOpen
+            // 700–899pt (iPad portrait): an open chat in Chats sits beside a 320pt list (web `.chat-split`).
+            let chatSplit: Bool = {
+                guard !wide, model.section == .chats, LandscapeLayout.isChatSplit(width: Double(screen.width)),
+                      case .chat = model.topRoute else { return false }
+                return true
+            }()
+            let listColumn = chatSplit ? Self.chatSplitListColumn : Self.listColumn
+            let paneOpen = (wide || chatSplit) && model.topRoute != nil && !addContactOpen
             // The share page is full-screen on phones (no top bar or bottom bar), like the web.
             let shareFull = !wide && model.topRoute == .shareProfile
             let ownPane = model.topRoute?.isOwnProfile == true
@@ -158,7 +172,7 @@ struct AppShell: View {
                 }
             }()
             let chatOwnsTop: Bool = {
-                if !wide, case .chat = model.topRoute { return true }
+                if !wide, !chatSplit, case .chat = model.topRoute { return true }
                 return false
             }()
             // The People tab stays behind the Add contact sheet.
@@ -196,8 +210,8 @@ struct AppShell: View {
                         .accessibilityHidden(true)
                 } else if paneOpen {
                     HStack(alignment: .top, spacing: 0) {
-                        sectionHost(width: Self.listColumn, wide: true, paneOpen: true)
-                            .frame(width: Self.listColumn)
+                        sectionHost(width: listColumn, wide: true, paneOpen: true)
+                            .frame(width: listColumn)
                         ContextPane()
                             // The recording pill floats over the top edge: the pane moves down (web margin-top).
                             .padding(.top, Self.paneGap + (model.voice.pillVisible ? 30 : 0)).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
@@ -280,7 +294,7 @@ struct AppShell: View {
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }
-                    .frame(width: paneOpen ? Self.listColumn : nil)
+                    .frame(width: paneOpen ? listColumn : nil)
                     .zIndex(2)
                 }
 
@@ -289,9 +303,9 @@ struct AppShell: View {
                 // Every detail screen keeps the tab bar (owner request, 29 Nov 2026; web
                 // `.detail-pane-open .nav-position`).
                 if !shareFull {
-                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
+                    bottomChrome(paneOpen: paneOpen, wide: wide, chatSplit: chatSplit, navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen || hideNavForKeyboard)
-                        .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
+                        .frame(width: paneOpen ? listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         // Dialogs and sheets hide the tab bar and floating buttons.
                         .opacity(model.sectionModalOpen ? 0 : 1)
@@ -541,9 +555,14 @@ struct AppShell: View {
             .zIndex(model.sectionModalOpen ? 4 : 0)
     }
 
-    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
+    private func bottomChrome(paneOpen: Bool, wide: Bool, chatSplit: Bool = false, navBottom: CGFloat, safeBottom: CGFloat,
+                              hidden: Bool) -> some View {
         let section = model.section == .addContact ? .people : model.section
-        let phoneDetail = !wide && model.topRoute != nil
+        // The chat split keeps the phone tab bar and add button inside its 320pt list column
+        // (web `.chat-split > .nav-position`, `.add-fab`): the bar spans the column, the button sits above it.
+        let phoneDetail = !wide && !chatSplit && model.topRoute != nil
+        let navWidth = chatSplit ? min(BottomNav.maxWidth, Self.chatSplitListColumn - 16)
+            : paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth
         let showFabs = !phoneDetail && model.section != .profile
         let peopleProfileOpen = switch model.topRoute {
         case .person, .contact: section == .people
@@ -554,10 +573,10 @@ struct AppShell: View {
         let mini = VoiceMiniPlayer.visible()
         return ZStack(alignment: .bottom) {
             VStack(spacing: VoiceMiniPlayer.gap) {
-                VoiceMiniPlayer(widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth)
-                BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
+                VoiceMiniPlayer(widthLimit: navWidth)
+                BottomNav(active: section, widthLimit: navWidth, select: go)
             }
-                .offset(x: paneOpen ? -7 : 0)
+                .offset(x: paneOpen && !chatSplit ? -7 : 0)
                 .disabled(hidden)
                 .padding(.horizontal, 8)
                 .background(alignment: .bottom) {

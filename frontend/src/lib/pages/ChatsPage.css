@@ -336,6 +336,14 @@ dialog.sc-chatspage::backdrop {
   margin-inline-start: auto;
   color: var(--accent);
 }
+/* 700–899px (iPad portrait; `#lib/chat-split` CHAT_SPLIT_MIN_WIDTH): the single-column list stays
+   readable, centred at 40rem like the other sections' capped columns (Apple ChatsScreen
+   listMaxWidth). Beside an open chat the 320px list column is narrower anyway. */
+@media (min-width: 700px) and (max-width: 899px) {
+  .chats-layout.sc-chatspage:not(.panel-only) {
+    width: min(calc(100% - 1.75rem), 40rem);
+  }
+}
 @media (min-width: 900px) {
   .chats-layout.sc-chatspage {
     display: grid;

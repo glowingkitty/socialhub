@@ -9,6 +9,8 @@ public struct DemoFixtures: Codable, Sendable {
     public var me: Person
     public var posts: [Post]
     public var events: [EventItem]
+    /// Events that are over: the demo's history behind "Past" (web fixtures.ts `pastEvents`).
+    public var pastEvents: [EventItem]? = nil
     public var spaces: [SpaceItem]
     public var conversations: [Conversation]
     public var sharePresets: [SharePreset]
@@ -41,6 +43,7 @@ public struct DemoFixtures: Codable, Sendable {
         copy.people = []
         copy.posts = []
         copy.events = []
+        copy.pastEvents = []
         copy.spaces = []
         copy.conversations = []
         copy.projects = []

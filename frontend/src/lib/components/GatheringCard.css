@@ -22,7 +22,10 @@
   object-fit: cover;
 }
 .gathering-map-image[data-component="GatheringCard"] {
-  object-fit: contain;
+  /* The square map tile fills the picture at every card width (no empty bands); the venue is
+     the tile's centre, which cover keeps. */
+  object-fit: cover;
+  object-position: center;
   background: var(--map-background);
 }
 .gathering-map-credit {

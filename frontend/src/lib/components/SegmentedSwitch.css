@@ -1,0 +1,38 @@
+/* Upcoming / Past and similar two-way switches (Apple SegmentedSwitch.swift): a pill track with
+   the chosen option raised. Small and left-aligned above the list it switches. */
+.segmented-switch[data-component="SegmentedSwitch"] {
+  display: inline-grid;
+  gap: 4px;
+  width: min(100%, 320px);
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.segmented-switch button[data-component="SegmentedSwitch"] {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color var(--collection-hover-duration, 180ms) ease-out,
+    color var(--collection-hover-duration, 180ms) ease-out, scale 140ms ease-out;
+}
+.segmented-switch button[data-component="SegmentedSwitch"]:hover:not([aria-checked="true"]) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.segmented-switch button[data-component="SegmentedSwitch"]:active { scale: 0.97; }
+.segmented-switch button[aria-checked="true"][data-component="SegmentedSwitch"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--button-shadow);
+}
+@media (prefers-reduced-motion: reduce) {
+  .segmented-switch button[data-component="SegmentedSwitch"] { transition: none; }
+}

@@ -68,6 +68,14 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
   the top (`ViewControlsDock`, `ViewControls`). Secondary actions (report, more) go in a "…" at the TOP
   RIGHT of a full-screen view, styled like the close button; like, comment, share stay in the side stack.
   Tests: `floating-controls-placement.spec.ts`, `ViewControlsPlacementUITests`.
+- Layouts follow the available width (owner, 22 Dec 2026), web and native: a breakpoint depends on
+  the width the view actually gets, never on orientation or device type. No single over-wide card
+  column on tablet or desktop: event and space cards sit two side by side from 700 pt of list width
+  (iPad portrait and landscape, Mac and desktop windows), a third only once two would each be wider
+  than 640 pt; phones keep one column (`CollectionLayoutRule`, `CollectionLayout.css`). Chats show the
+  list and the open conversation side by side from 700 pt, with capped bubble widths. Check every
+  main tab at phone, iPad portrait, iPad landscape and desktop widths
+  (`shared-collections.spec.ts`, `EventsPastUITests`).
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 

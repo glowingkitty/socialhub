@@ -1,6 +1,7 @@
 // Collection widths, tile grids and pointer feedback.
 // Web counterpart: frontend/src/lib/components/CollectionLayout.css.
 import SwiftUI
+import SocialHubKit
 
 enum CollectionLayout {
     static let maxWidth: CGFloat = 1280
@@ -16,6 +17,12 @@ enum CollectionLayout {
 
     static func columns(for width: CGFloat) -> Int {
         width >= 768 ? 3 : 2
+    }
+
+    /// Card columns for a list `width` wide: one on phones, two from 700pt, more only when two
+    /// cards would each be wider than 640pt (kit CollectionLayoutRule; web CollectionLayout.css).
+    static func cardColumns(for width: CGFloat) -> Int {
+        CollectionLayoutRule.cardColumns(for: Double(width))
     }
 
     static func tracks(_ count: Int) -> [GridItem] {

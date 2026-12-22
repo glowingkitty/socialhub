@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { joinedFirst, planReminders, savedFirst, upcomingJoined } from "../../src/lib/joined";
+import { HISTORY_LIMIT, isOver, joinedFirst, keepHistory, pastJoined, planReminders, savedFirst, splitByTime, upcomingJoined } from "../../src/lib/joined";
 import { distanceKm } from "../../src/lib/list-groups";
 import type { EventItem, SpaceItem } from "../../src/lib/types";
 
@@ -56,4 +56,37 @@ test("the calendar file is tentative and free for interested, busy for going, an
   expect(going).not.toContain("TENTATIVE");
   expect(going.match(/UID:/g)).toHaveLength(1);
   expect(going).toContain("SEQUENCE:2");
+});
+
+test("past: events you went to, were interested in or host, newest first, once each", () => {
+  const events = [event("older", "2026-12-01T18:00:00"), event("newer", "2026-12-12T18:00:00"),
+    event("future", "2026-12-20T18:00:00"), event("not-mine", "2026-12-11T18:00:00", false),
+    event("interested", "2026-12-05T18:00:00", false, { interested: true }), event("hosted", "2026-12-08T18:00:00", false, { own: true }),
+    event("filler", "2026-12-09T18:00:00", true, { dummy: true }), event("newer", "2026-12-12T18:00:00")];
+  expect(pastJoined(events, now).map((e) => e.id)).toEqual(["newer", "hosted", "interested", "older"]);
+  // Still on: it ends later today.
+  expect(isOver(event("on", "2026-12-16T05:00:00", true, { endsAt: "2026-12-16T09:00:00" }), now)).toBe(false);
+  expect(isOver(event("done", "2026-12-16T02:00:00"), now)).toBe(true);
+});
+
+test("a profile's events split at now: upcoming as given, past newest first", () => {
+  const { upcoming, past } = splitByTime([event("b", "2026-12-20T18:00:00"), event("old", "2026-11-01T18:00:00"),
+    event("a", "2026-12-18T18:00:00"), event("recent", "2026-12-14T18:00:00")], now);
+  expect(upcoming.map((e) => e.id)).toEqual(["b", "a"]);
+  expect(past.map((e) => e.id)).toEqual(["recent", "old"]);
+});
+
+test("the history keeps answered events after they end, drops left ones and stays bounded", () => {
+  const start = (e: EventItem) => new Date(e.startsAt!).getTime();
+  const keep = (e: EventItem) => e.going || !!e.interested;
+  const kept = keepHistory([], [event("went", "2026-12-01T18:00:00"), event("left", "2026-12-02T18:00:00"),
+    event("skip", "2026-12-03T18:00:00", false)], keep, start);
+  expect(kept.map((e) => e.id)).toEqual(["left", "went"]);
+  // The server no longer lists "went" (it ended); "left" comes back without an answer.
+  const next = keepHistory(kept, [event("left", "2026-12-02T18:00:00", false), event("new", "2026-12-20T18:00:00")], keep, start);
+  expect(next.map((e) => e.id)).toEqual(["new", "went"]);
+  const many = Array.from({ length: HISTORY_LIMIT + 5 }, (_, i) => event(`e${i}`, new Date(now - i * 3600_000).toISOString()));
+  const bounded = keepHistory([], many, keep, start);
+  expect(bounded).toHaveLength(HISTORY_LIMIT);
+  expect(bounded[0].id).toBe("e0");
 });
