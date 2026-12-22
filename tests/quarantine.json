@@ -2141,51 +2141,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/calls.spec.ts › a voice call becomes video both ways mid-call; the answering side hangs up and both screens close [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/calls.spec.ts › met in person: decline, missed, and \"Always relay\" hides the address [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/calls.spec.ts › video: encrypted camera and screen frames, camera off and on, a shared screen, history lines [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/sharing.spec.ts › a guest opens prior revisions from an encrypted share link [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/sharing.spec.ts › the author changes a post’s audience and shares it by link; stopping ends the link [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/components/chat-pdf-viewer.spec.ts › fills the PDF card with the first page and shows the encrypted summary below [laptop]",
    "area": "chats",
    "class": "triage",
@@ -2276,15 +2231,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/chat-files.spec.ts › a PDF shared through the installed web target arrives in two independent encrypted chats [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeHidden() failed"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/chat-files.spec.ts › a paused voice message resumes and plays for the recipient [chromium]",
    "area": "chats",
    "class": "triage",
@@ -2294,66 +2240,12 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/chat-files.spec.ts › guests cannot send voice messages or files; where you met shows in Chats and never travels [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/chat-link-preview.spec.ts › the locally fetched link preview reaches the recipient inside encrypted chat data [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toMatch(expected)"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/chat-place.spec.ts › the selected place reaches the other device without plaintext or map requests [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toMatch(expected)"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/group-chats.spec.ts › three browsers: create a group, chat, rename, admin rules, remove with a key update, leave [chromium]",
    "area": "chats",
    "class": "triage",
    "deadline": "2026-12-27",
    "since": "6947a0e58",
    "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/group-invite-links.spec.ts › invite link: a guest and an account join end to end; text only for guests; turning it off [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/group-profiles.spec.ts › a group member’s name opens their profile: guest card and one-to-one chat, public profile, report [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/message-requests.spec.ts › People lists public profiles by city distance; message requests: guest blocked, send, decline silently, undo, accept into an encrypted chat [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toEqual(expected) // deep equality"
   },
   {
    "suite": "web",
