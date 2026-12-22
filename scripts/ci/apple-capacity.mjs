@@ -35,7 +35,11 @@ export function classify(jobs, { now = Date.now(), freeSlots = 0, annotations = 
   }
   const waiting = macos.filter((job) => job.status === 'queued' && job.created_at
     && now - Date.parse(job.created_at) > stall * 60_000);
-  return waiting.length && freeSlots > 0 ? 'stalled' : 'ok';
+  // Never throw away work: once a test job of this run has a runner, a slow sibling only waits
+  // (GitHub's own drop of it is still caught above when it ends).
+  const working = macos.some((job) => job.runner_name && !/prepare/.test(job.name ?? '')
+    && (job.status === 'in_progress' || job.conclusion === 'success' || job.conclusion === 'failure'));
+  return waiting.length && freeSlots > 0 && !working ? 'stalled' : 'ok';
 }
 
 /** macOS jobs in progress across the account's public repositories that share the 5-slot limit. */

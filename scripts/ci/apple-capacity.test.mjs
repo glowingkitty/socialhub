@@ -27,3 +27,11 @@ test('a long wait counts as stalled only when the account has a free macOS slot'
   assert.equal(classify([job({})], { now, freeSlots: 5 }), 'ok', 'a short wait is fine');
   assert.equal(classify([job({ labels: ['ubuntu-24.04'], created_at: '2026-12-22T18:00:00Z' })], { now, freeSlots: 5 }), 'ok', 'only macOS jobs count');
 });
+
+test('a stalled sibling never cancels a test job that already runs', () => {
+  const running = job({ name: 'tier1 (ios)', status: 'in_progress', runner_name: 'GitHub Actions 3' });
+  const waiting = job({ name: 'tier1 (mac)', created_at: '2026-12-22T18:40:00Z' });
+  assert.equal(classify([running, waiting], { now, freeSlots: 2 }), 'ok');
+  const prepared = job({ name: 'tier1-prepare', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 4' });
+  assert.equal(classify([prepared, waiting], { now, freeSlots: 2 }), 'stalled', 'a finished prepare is reused by the retry');
+});
