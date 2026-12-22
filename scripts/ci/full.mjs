@@ -198,11 +198,18 @@ async function probe(revision, failures, label) {
   return failing;
 }
 
-function previousBatch(revision) {
+function batchesBefore(revision) {
   return readdirSync(runs).filter((name) => /^\d{4}-/.test(name)).sort().reverse()
     .map((name) => maybeRead(join(runs, name, 'result.json')))
-    .find((run) => run?.purpose === 'batch' && run.finalization === 'final' && run.sha !== revision
+    .filter((run) => run?.purpose === 'batch' && run.finalization === 'final' && run.sha !== revision
       && run.status !== 'waiting-for-runners' && ancestor(run.sha, revision));
+}
+const hasEvidence = (run, area) => (run.areas?.[area]?.collected ?? 0) > 0;
+/** The latest earlier full run that ran this test: same rotation for rotating Apple UI classes. */
+function earlierRunFor(failure, earlier, coreIds) {
+  const rotating = /^apple-(?:iphone|ipad|macos|watch)$/.test(failure.area) && !coreIds.has(failure.id);
+  return earlier.find((run) => hasEvidence(run, failure.area)
+    && (!rotating || !run.rotation || run.rotation === earlier.current));
 }
 
 async function diagnose(result) {
@@ -223,9 +230,11 @@ async function diagnose(result) {
     save(culpritsFile, culprits);
     return;
   }
-  const before = previousBatch(result.sha);
-  const low = before?.sha ?? result.previous_sha;
-  const steps = candidates().filter((record) => ancestor(record.revision, result.sha) && !ancestor(record.revision, low))
+  const earlier = batchesBefore(result.sha);
+  earlier.current = result.rotation;
+  let coreIds = new Set();
+  try { coreIds = new Set(JSON.parse(git('show', `${result.sha}:tests/core-flows.json`)).apple.map((entry) => entry.id)); } catch { /* older revision */ }
+  const stepsSince = (low) => candidates().filter((record) => ancestor(record.revision, result.sha) && !ancestor(record.revision, low))
     .sort((a, b) => (ancestor(a.revision, b.revision) ? -1 : 1));
   const attribute = (failure, record, how) => {
     culprits[key(failure)] = {
@@ -234,18 +243,28 @@ async function diagnose(result) {
       since: new Date().toISOString(), found_at: result.sha, last_red: result.sha, how,
     };
   };
-  // Tests that failed already at the previous full run (or have no comparable earlier result) go
-  // to their area owner; the rest are attributed to the first candidate where they fail.
-  const earlier = new Set((before ? [...before.failed_tests, ...before.flaky_tests] : []).map(key));
-  const bisect = [];
+  // A test that failed already at its previous full run, or never ran in one (first rotation,
+  // iPad, Mac and Watch before 22 Dec), goes to its area owner. The rest are attributed to the
+  // first integrated candidate since that run where they fail.
+  const ranges = new Map();
   for (const failure of fresh) {
-    if (!before || earlier.has(key(failure))) attribute(failure, null, before ? 'failed before this range' : 'no earlier full run');
-    else if (steps.length === 1) attribute(failure, steps[0], 'only candidate in range');
+    const before = earlierRunFor(failure, earlier, coreIds);
+    const failedBefore = before && [...before.failed_tests, ...before.flaky_tests].some((test) => key(test) === key(failure));
+    if (!before || failedBefore) {
+      attribute(failure, null, before ? 'failed before this range' : 'first full-run result for this test');
+      continue;
+    }
+    const steps = stepsSince(before.sha);
+    if (steps.length === 1) attribute(failure, steps[0], 'only candidate in range');
     else if (!steps.length) attribute(failure, null, 'no integrated candidate in range');
-    else bisect.push(failure);
+    else {
+      if (!ranges.has(before.sha)) ranges.set(before.sha, { steps, failures: [] });
+      ranges.get(before.sha).failures.push(failure);
+    }
   }
   // Binary search over the candidate tips with targeted reruns of only the failing tests.
-  const pending = new Map(bisect.map((failure) => [key(failure), { failure, low: -1, high: steps.length - 1 }]));
+  for (const { steps, failures } of ranges.values()) {
+  const pending = new Map(failures.map((failure) => [key(failure), { failure, low: -1, high: steps.length - 1 }]));
   while ([...pending.values()].some((item) => item.high - item.low > 1) && !existsSync(request)) {
     const item = [...pending.values()].find((entry) => entry.high - entry.low > 1);
     const mid = Math.floor((item.high + item.low) / 2);
@@ -264,6 +283,7 @@ async function diagnose(result) {
     }
   }
   for (const entry of pending.values()) attribute(entry.failure, entry.high - entry.low <= 1 ? steps[entry.high] : null, 'targeted bisect');
+  }
   save(culpritsFile, culprits);
 
   const byOwner = new Map();
