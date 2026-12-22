@@ -362,6 +362,15 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       document.removeEventListener("pointercancel", up, true);
     };
   }, []);
+  // Whether any part of the composer is on screen: the Posts floating buttons hide only while an
+  // expanded composer is visible, so the + can still move a scrolled-away draft into the sheet.
+  useEffect(() => {
+    const root = form.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => root.toggleAttribute("data-on-screen", entry.isIntersecting));
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
   // The text field can scroll away while the composer toolbar or attachments are still visible.
   useEffect(() => {
     const root = form.current;
