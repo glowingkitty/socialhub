@@ -118,16 +118,18 @@ try {
   const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', 'apple/CoreHeaders',
     'apple/SignalImportHeaders', 'apple/scripts/build-core.sh', 'apple/scripts/prepare-summary-runtime.sh'];
   const xcodeOf = (commit) => (git('show', `${commit}:.github/workflows/apple.yml`).match(/DEVELOPER_DIR: (.+)/) ?? [])[1];
-  const reusableNative = (label) => {
+  const reusableNative = () => {
     const records = readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
       .map((name) => { try { return JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')); } catch { return null; } })
-      .filter((item) => item && item.revision !== revision && Date.now() - item.started < 20 * 3600_000)
+      .filter((item) => item && Date.now() - item.started < 20 * 3600_000)
       // On dev first: GitHub keeps those commits, while a candidate's tag is deleted after its run.
       .map((item) => { let onDev = false; try { onDev = ancestor(item.revision, 'origin/dev'); } catch { /* unknown object */ } return { ...item, onDev }; })
       .sort((a, b) => (b.onDev - a.onDev) || b.started - a.started);
     for (const item of records) {
-      const runs = (item.apple_attempts ?? (item.apple ? [{ id: Number(item.apple.split('/').at(-1)), label: runnerLabels[0] }] : []))
-        .filter((entry) => entry.label === label && !entry.dropped).reverse();
+      // Any architecture: prepare builds universal slices (build-core.sh is part of nativePaths,
+      // so only artifacts from the same build script match). A dropped attempt counts when its
+      // prepare finished before GitHub dropped a test job.
+      const runs = (item.apple_attempts ?? (item.apple ? [{ id: Number(item.apple.split('/').at(-1)) }] : [])).slice().reverse();
       for (const entry of runs) {
         try {
           execFileSync('git', ['diff', '--quiet', item.revision, revision, '--', ...nativePaths]);
@@ -149,7 +151,7 @@ try {
       // Reuse the Rust core and summary runtime of an earlier run when their inputs are unchanged:
       // GitHub caches are scoped to each run's one-off tag, so without this every candidate built
       // the same core again (about 30 of its Mac minutes).
-      const native = nativeRun ? nativeInputs : reusableNative(label);
+      const native = nativeRun ? nativeInputs : reusableNative();
       if (!nativeRun && native.native_run) log(`Tier 1 reuses the native dependencies of run ${native.native_run} (${native.native_commit.slice(0, 12)})`);
       const inputs = {
         mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,

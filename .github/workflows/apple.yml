@@ -94,8 +94,9 @@ jobs:
 
   tier1-prepare:
     if: github.event.repository.private == false && inputs.mode == 'tier1' && inputs.native_run == ''
-    runs-on: ${{ inputs.runner_label || 'macos-26' }}
-    timeout-minutes: 50
+    # Always Apple silicon: it builds universal slices for both pools, and Rust is about 3x slower on Intel.
+    runs-on: macos-26
+    timeout-minutes: 80
     permissions:
       contents: read
       actions: read
