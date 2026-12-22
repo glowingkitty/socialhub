@@ -49,10 +49,13 @@ test("the locally fetched link preview reaches the recipient inside encrypted ch
     const received = page.getByRole("log", { name: "Messages" }).getByRole("link", { name: `${title} preview.example.com` });
     await expect(received).toHaveAttribute("href", link);
     // Both apps are current, so the chat runs on the hybrid suite for every member and both
-    // sides say so (core `post_quantum`; the classical state is covered by tests/post_quantum.rs).
-    const pq = "This chat is post-quantum end-to-end encrypted.";
-    await expect(page.getByText(pq)).toBeVisible({ timeout: 30_000 });
-    await expect(guest.getByText(pq)).toBeVisible({ timeout: 30_000 });
+    // sides say so (core `post_quantum`; the classical state is covered by tests/post_quantum.rs)
+    // in the chat start header (096ae6268).
+    for (const side of [page, guest]) {
+      const lock = side.locator('.chat-start-lock [data-encryption="post-quantum"]');
+      await expect(lock).toBeVisible({ timeout: 30_000 });
+      await expect(lock).toHaveText('Post-quantum end-to-end encrypted');
+    }
     expect(outgoingPreviewRequests).toBe(1);
     expect(incomingPreviewRequests).toBe(0);
   } finally {
