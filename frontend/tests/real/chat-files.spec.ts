@@ -468,7 +468,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await expect(b.locator('.chat-header').last().locator('.partner strong')).toHaveText(ana);
     await b.goto('/#chats');
     await opened(b);
-    await b.keyboard.press('Control+f');
+    await b.getByRole('button', { name: 'Search and filter', exact: true }).press('Control+f');
     await b.getByRole('textbox', { name: 'Search chats', exact: true }).fill('Zebra Loft');
     await expect(b.locator('.chat-item').filter({ hasText: ana })).toBeVisible();
     await expect(a.locator('.chat-header').last().locator('.partner strong')).toHaveText(ben);
