@@ -56,3 +56,31 @@ time and the time from integration on dev to the TestFlight build, from the rece
 Run `infra/dev-host/install.sh` from a checkout of dev. It installs the full-run, revert and
 TestFlight timers. Branch rules: `node scripts/ci/rules.mjs --apply`; the dev ruleset requires
 `socialhub/tier-1`, main also `socialhub/promotion`.
+
+## One Apple test system for SocialHub and OpenMates (owner decision, 22 Dec 2026)
+
+Both repositories share GitHub's 5 concurrent macOS jobs. One queue admits all Apple runs of both:
+the shared Apple queue in the dev-host connector (`openmates-dev-mcp/apple_ci_queue.py`, run by the
+`openmates-apple-ci` timer about every 50 s).
+
+- **Admission**: SocialHub Tier 1 asks `apple_ci_queue.py dispatch-exact socialhub` for its slots
+  (weight 3: iOS, Mac, Watch). Fair shares (SocialHub 3, OpenMates 2), never above 5 macOS jobs;
+  within a project a `Fixes-Red:` commit goes first, then the oldest request.
+- **Dropped jobs**: a job GitHub cancels without a runner ("not acquired by Runner") ran no test.
+  Tier 1 notices it, or a job that waits over 8 min while slots are free, within minutes and
+  dispatches again, alternating `macos-26` and `macos-26-intel` (same image family, default Xcode
+  26.6, free standard runners; Watch stays on arm64 because Rust ships no std for the x86_64 watch
+  simulator). The queue does the same for runs it dispatches itself. A drop is never a red result.
+- **Status for devhost**: `~/.local/state/devmcp-apple-ci/status.json`, rewritten every tick,
+  read-only for everyone else (`schema_version` 1: per project `slots`, `running`, `queued`,
+  `oldest_wait_s`, `dropped_last_hour`, `last_results`).
+
+| Owner | Files |
+|---|---|
+| CI recovery chat (617f825f), owner of the Apple test system | `openmates-dev-mcp/apple_ci_queue.py`, `apple_ci_integration.py`, `apple-projects.json`, `test_apple_ci_queue.py`, the `openmates-apple-ci` timer; SocialHub `scripts/ci/*`, `.github/*`, `apple/scripts/build-core.sh`, the SocialHub CI timers |
+| Dev-host orchestration chat (101ea37a) | the devhost Rust binary, hooks, message gate, open-work list, the rest of `openmates-dev-mcp` (including the parked hook dispatcher, session 74a8); it reads `status.json` only |
+| Former queue chat (9d6ba20e) | read-only observation, the OpenMates `CLAUDE.md`/`AGENTS.md` fast-path blocks, TASK-118 and its 03:15 UTC check |
+
+Rollback: every queue change keeps the previous file as
+`~/.local/state/devmcp-apple-ci/apple_ci_queue.before-<change>-<time>.py`; copy it back (the timer
+loads the code fresh each tick). SocialHub changes roll back by reverting their commit.
