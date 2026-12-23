@@ -72,7 +72,10 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
       });
       setMode("list");
     } catch (failure) {
-      setError(/429/.test(String(failure)) ? t("schedule.rateLimited")
+      setError(/scheduled_day_full/.test(String(failure)) ? t("schedule.dayFullError")
+        : /scheduled_too_fast/.test(String(failure)) ? t("schedule.tooFast")
+        : /scheduled_waiting_full/.test(String(failure)) ? t("schedule.waitingFull")
+        : /429/.test(String(failure)) ? t("schedule.rateLimited")
         : /scheduled_post_has_buffer_jobs/.test(String(failure)) ? t("schedule.bufferManage")
         : /scheduled_post_not_approved/.test(String(failure)) ? t("schedule.postNotApproved")
         : t("schedule.saveError"));

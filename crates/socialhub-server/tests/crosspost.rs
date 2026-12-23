@@ -673,3 +673,36 @@ fn a_scheduled_photo_post_keeps_its_photo_here_and_on_buffer_through_a_time_chan
         .unwrap()
         .is_empty());
 }
+
+/// "Post now" on a scheduled post: the Buffer job for the old time is deleted and the post goes
+/// to the same account now; the post is published at once (mocked Buffer API).
+#[test]
+fn post_now_publishes_a_scheduled_post_and_sends_buffer_now() {
+    let mock = BufferApi::start();
+    let s = system(&mock);
+    let mut alice = s.user("alice", true);
+    alice.buffer_connect(KEY).unwrap();
+    let at = (chrono::Utc::now() + chrono::Duration::hours(3)).to_rfc3339();
+    let result = alice
+        .post_payload_with_schedule(json!({"text":"Later, or now"}), "public", None, None, Some(&at))
+        .unwrap();
+    let post = id(&result);
+    alice.crosspost(&post, &["c_masto".to_owned()], "schedule").unwrap();
+    assert_eq!(mock.posts()[0]["mode"], "customScheduled");
+
+    let published = alice.publish_scheduled_now(&post).unwrap();
+    assert_eq!(published["status"], "published");
+    let deleted = mock
+        .seen("/")
+        .into_iter()
+        .filter(|request| String::from_utf8_lossy(&request.body).contains("deletePost"))
+        .count();
+    assert_eq!(deleted, 1);
+    let posts = mock.posts();
+    assert_eq!(posts.len(), 2);
+    assert_ne!(posts[1]["mode"], "customScheduled", "sent now: {}", posts[1]);
+    assert_eq!(alice.get(&format!("/posts/{post}")).unwrap()["status"], "published");
+    assert!(alice.scheduled_posts().unwrap()["items"].as_array().unwrap().is_empty());
+    // Only once: a second "Post now" finds nothing scheduled.
+    assert!(alice.publish_scheduled_now(&post).is_err());
+}

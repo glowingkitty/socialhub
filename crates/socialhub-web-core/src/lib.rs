@@ -3076,6 +3076,7 @@ impl<T: Transport + Clone> Session<T> {
             "scheduled_posts" => self.authed(|c| c.scheduled_posts())?,
             "post_reschedule" => self.authed(|c| c.update_scheduled_post(arg(args, "id")?, arg(args, "scheduled_at")?, args["text"].as_str()))?,
             "post_schedule_cancel" => self.authed(|c| c.cancel_scheduled_post(arg(args, "id")?))?,
+            "post_publish_now" => self.authed(|c| c.publish_scheduled_now(arg(args, "id")?))?,
             "post_delete" => {
                 let id = arg(args, "id")?;
                 let r = self.authed(|c| c.delete_post(id))?;

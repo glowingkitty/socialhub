@@ -63,6 +63,11 @@ export interface CrosspostProblem {
   text: string;
   constraint?: "text" | "needs_media";
   attachment?: number;
+  /** Text too long: the platform's limit, how many characters are over, and the UTF-16 offset
+   * in the text where the part that doesn't fit starts (core `overflow_start`). */
+  limit?: number;
+  over_by?: number;
+  over_from?: number | null;
 }
 
 export interface CrosspostAttachment {

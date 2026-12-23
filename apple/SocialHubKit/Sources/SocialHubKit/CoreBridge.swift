@@ -99,6 +99,10 @@ public enum CoreErrors {
         ("daily_connection_limit", L10n.Errors.dailyConnectionLimit),
         ("qr_rate_limited", L10n.Errors.qrRateLimited),
         ("registration_rate_limited", L10n.Errors.registrationRateLimited),
+        // Scheduled posts (owner, 23 Dec 2026): what is full and what helps.
+        ("scheduled_day_full", L10n.Schedule.dayFullError),
+        ("scheduled_too_fast", L10n.Schedule.tooFast),
+        ("scheduled_waiting_full", L10n.Schedule.waitingFull),
         ("rate_limited", L10n.Errors.rateLimited),
         ("message_too_large", L10n.Errors.messageTooLarge),
         // Native only: the 4 MiB check before upload (web real.ts throws this sentence).

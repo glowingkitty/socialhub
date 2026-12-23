@@ -88,7 +88,7 @@ function eventTimes(event: EventItem): { start: number; end: number } | null {
 
 /** 0 on now, 1 soon (within 12 h), 2 later, 3 ended, 4 no readable time. */
 export function eventPhase(event: EventItem, now: number): number {
-  if (event.live) return 0;
+  // `event.live` only says the item came from the live core, not that it is on now.
   const times = eventTimes(event);
   if (!times) return 4;
   if (times.start <= now && now < times.end) return 0;
@@ -96,7 +96,7 @@ export function eventPhase(event: EventItem, now: number): number {
   return times.start - now <= SOON_MS ? 1 : 2;
 }
 
-const eventMine = (event: EventItem) => !!(event.rsvp?.mine || event.going || event.interested || event.own);
+const eventMine = (event: EventItem) => event.rsvp?.mine === "going" || event.rsvp?.mine === "interested" || !!(event.going || event.interested || event.own);
 const spaceMine = (space: SpaceItem, meId?: string) => !!(space.saved || space.own || (meId && space.visitors.includes(meId)));
 const isPublic = (event: EventItem) => !event.audience || event.audience === "public";
 

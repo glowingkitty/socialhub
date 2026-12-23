@@ -37,5 +37,18 @@
   "removeTime": "Remove the time",
   "changeTime": "Change the time: {when}",
   "scheduleFor": "Schedule for {when}",
-  "openSchedule": "Schedule"
+  "openSchedule": "Schedule",
+  "collisionSame": "Another of your posts goes out at this exact time",
+  "collisionNear": "{minutes, plural, one {# minute from another of your posts} other {# minutes from another of your posts}}",
+  "collisionMore": "{count, plural, one {and # more} other {and # more}}",
+  "collisionUse": "Use {time} instead",
+  "collisionOpen": "Open the other post: {text}",
+  "collisionChannels": "that one goes to other accounts",
+  "dayFull": "This day is full: {limit} posts a day. Pick another day.",
+  "dayFullError": "That day is already full with posts. Pick another day; your post is kept.",
+  "tooFast": "That was quick. Wait a minute, then schedule the next one; your post is kept.",
+  "waitingFull": "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.",
+  "collisionPublic": "that one is public",
+  "collisionMet": "that one goes to people you’ve met",
+  "collisionClose": "that one goes to close friends"
 }

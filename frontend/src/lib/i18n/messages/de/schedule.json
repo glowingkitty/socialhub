@@ -37,5 +37,18 @@
   "removeTime": "Zeit entfernen",
   "changeTime": "Zeit ändern: {when}",
   "scheduleFor": "Für {when} planen",
-  "openSchedule": "Planen"
+  "openSchedule": "Planen",
+  "collisionSame": "Zur selben Zeit geht schon ein anderer Beitrag von dir raus",
+  "collisionNear": "{minutes, plural, one {# Minute neben einem anderen Beitrag von dir} other {# Minuten neben einem anderen Beitrag von dir}}",
+  "collisionMore": "{count, plural, one {und # weiterer} other {und # weitere}}",
+  "collisionUse": "Stattdessen {time} nehmen",
+  "collisionOpen": "Den anderen Beitrag öffnen: {text}",
+  "collisionChannels": "der geht an andere Konten",
+  "dayFull": "Dieser Tag ist voll: {limit} Beiträge am Tag. Wähl einen anderen Tag.",
+  "dayFullError": "Dieser Tag ist schon voll mit Beiträgen. Wähl einen anderen Tag, dein Beitrag bleibt erhalten.",
+  "tooFast": "Das ging schnell. Warte eine Minute und plane dann den nächsten, dein Beitrag bleibt erhalten.",
+  "waitingFull": "Du hast 100 geplante Beiträge. Sobald einer rausgeht oder du einen löschst, kannst du weitere planen.",
+  "collisionPublic": "der ist öffentlich",
+  "collisionMet": "der geht an Leute, die du getroffen hast",
+  "collisionClose": "der geht an enge Freunde"
 }
