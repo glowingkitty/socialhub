@@ -29,6 +29,12 @@ pub fn router() -> Router<AppState> {
         .route("/connections/code/scan", post(scan))
         .route("/connections/code/preview", post(preview))
         .route("/connections/code/redeem", post(redeem))
+        .route("/connections/qr-copies", axum::routing::put(put_copies))
+        .route("/connections/code/watch", post(watch))
+        .route(
+            "/connections/code/wait/{watch_id}",
+            axum::routing::get(wait),
+        )
 }
 
 fn now() -> i64 {
@@ -441,14 +447,25 @@ async fn preview(
     )
     .await?;
     let code = Checked::resolve(&s, &input.token, "").await?;
-    let mut conn = s.pool.acquire().await?;
-    let stored = code.load(&mut conn, false).await?;
-    let limit = if stored.one_use { 1 } else { ACCOUNT_USES };
+    let mut conn = s.pool.begin().await?;
+    // PA-28 (Marco's decision B): with one-time codes the first preview uses the code up, in
+    // this transaction; only its ticket can redeem. A second scan, even at the same moment,
+    // gets `connection_code_used` and nothing about the owner.
+    let once = s.settings.privacy_qr_once;
+    let stored = code.load(&mut conn, once).await?;
+    let limit = if stored.one_use || once {
+        1
+    } else {
+        ACCOUNT_USES
+    };
     if stored.uses >= limit {
         return Err(ApiError::new(409, "connection_code_used"));
     }
+    if once {
+        code.save_uses(&mut conn, ACCOUNT_USES).await?;
+    }
     let peer = account(&mut conn, &code.issuer, false).await?;
-    drop(conn);
+    conn.commit().await?;
     // PA-4 (privacy stage a): a code shows the public card only; the private profile opens
     // after both sides confirmed, with the key from the issuer's peer card.
     let profile = if s.settings.privacy_qr_strict {
@@ -551,7 +568,12 @@ async fn redeem(
     if crate::social::connected(&mut tx, &actor.id, &issuer).await? {
         return Ok(Json(json!({"state":"accepted"})));
     }
-    let uses = code.next_use(&actor)?;
+    // PA-28: a one-time code was used up by the preview that issued this ticket.
+    let uses = if s.settings.privacy_qr_once {
+        ACCOUNT_USES
+    } else {
+        code.next_use(&actor)?
+    };
     if !crate::invite_links::valid_intro(&input.intro) {
         return Err(ApiError::invalid("invalid_intro"));
     }
@@ -581,7 +603,215 @@ async fn redeem(
     if s.settings.privacy_qr_strict {
         connections_wake(&s, &issuer);
     }
-    Ok(Json(json!({"id":id,"state":"accepted"})))
+    scanned(&s, &issuer).await;
+    let mut out = json!({"id":id,"state":"accepted"});
+    if s.settings.privacy_qr_once {
+        // PA-29: the code's sealed copy goes only to the redemption that used it, and is gone
+        // from the server with it. PA-30: the owner is told at once (a push naming no one).
+        if let Some((key_id, nonce)) = v2 {
+            if let Some(copy) = take_copy(&s, key_id, nonce).await {
+                out["once_copy"] = json!(copy);
+                // Speed (Marco, 23 Dec): the sealed profile in the same answer, so About me
+                // opens on the scanner's phone without another round trip. Only for the
+                // redemption that holds the copy; the record opens only with the profile key.
+                if let Ok((version, packet)) = crate::private_profile::stored(&s, &issuer).await {
+                    out["private_profile"] =
+                        crate::private_profile::reader_view(&issuer, version, &packet);
+                }
+            }
+        }
+        crate::invite_links::notify(&s, &issuer, crate::invite_links::Notice::QR_CONNECTED);
+    }
+    Ok(Json(out))
+}
+
+/// Speed (Marco, 23 Dec: "push instead of polling"): while the owner's QR is on screen, the app
+/// long-polls `GET /connections/code/wait/{watch_id}`, which answers the moment a code of theirs
+/// is redeemed. Dragonfly only: a per-account counter (an hour) and the watch id (ten minutes).
+fn scans_key(account: &str) -> String {
+    format!("qr-scans:{account}")
+}
+const WATCH_SECONDS: u64 = 10 * 60;
+const WAIT_SECONDS: u64 = 25;
+
+async fn scanned(s: &AppState, issuer: &str) {
+    let Ok(mut c) = s.cache.get_multiplexed_async_connection().await else {
+        return;
+    };
+    let _: redis::RedisResult<()> = redis::pipe()
+        .incr(scans_key(issuer), 1)
+        .expire(scans_key(issuer), 3600)
+        .publish(scans_key(issuer), "1")
+        .query_async(&mut c)
+        .await;
+}
+
+async fn scan_count(c: &mut redis::aio::MultiplexedConnection, account: &str) -> u64 {
+    redis::cmd("GET")
+        .arg(scans_key(account))
+        .query_async::<Option<u64>>(c)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+}
+
+/// Start watching for scans: a random id (the only thing the long-poll needs, so the web page
+/// can wait outside its core worker) and the current count.
+async fn watch(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    let mut bytes = [0u8; 18];
+    rand::RngCore::fill_bytes(&mut rand::rngs::OsRng, &mut bytes);
+    let watch_id = URL_SAFE_NO_PAD.encode(bytes);
+    let mut c = s
+        .cache
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    redis::cmd("SET")
+        .arg(format!("qr-watch:{watch_id}"))
+        .arg(&a.id)
+        .arg("EX")
+        .arg(WATCH_SECONDS)
+        .query_async::<()>(&mut c)
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    let count = scan_count(&mut c, &a.id).await;
+    Ok(Json(
+        json!({"watch_id":watch_id,"count":count,"wait_seconds":WAIT_SECONDS}),
+    ))
+}
+
+#[derive(Deserialize)]
+struct WaitQuery {
+    #[serde(default)]
+    after: u64,
+}
+/// Answers `{count}` as soon as the count passes `after`, or after `WAIT_SECONDS` unchanged.
+/// Names nobody: only "a code of yours was used".
+async fn wait(
+    State(s): State<AppState>,
+    axum::extract::Path(watch_id): axum::extract::Path<String>,
+    axum::extract::Query(q): axum::extract::Query<WaitQuery>,
+) -> Result<Json<Value>> {
+    if watch_id.len() > 32 {
+        return Err(ApiError::new(404, "not_found"));
+    }
+    let mut c = s
+        .cache
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    let account: Option<String> = redis::cmd("GET")
+        .arg(format!("qr-watch:{watch_id}"))
+        .query_async(&mut c)
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    let account = account.ok_or_else(|| ApiError::new(404, "not_found"))?;
+    let mut pubsub = s
+        .cache
+        .get_async_pubsub()
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    pubsub
+        .subscribe(scans_key(&account))
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    // Checked after subscribing, so a scan between the two is never missed.
+    let mut count = scan_count(&mut c, &account).await;
+    if count <= q.after {
+        let mut messages = pubsub.on_message();
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(WAIT_SECONDS),
+            futures_util::StreamExt::next(&mut messages),
+        )
+        .await;
+        drop(messages);
+        count = scan_count(&mut c, &account).await;
+    }
+    Ok(Json(json!({"count":count})))
+}
+
+/// Where a code's one-time copy lives: Dragonfly only (memory, never in Postgres or backups).
+fn copy_key(key_id: &str, nonce: &str) -> String {
+    format!("qr-once:{key_id}:{nonce}")
+}
+/// How long a copy may live: the code's validity plus grace, then it is gone (PA-29).
+const COPY_SECONDS: u64 = 10 * 60;
+
+async fn take_copy(s: &AppState, key_id: &str, nonce: &str) -> Option<String> {
+    let mut c = s.cache.get_multiplexed_async_connection().await.ok()?;
+    redis::cmd("GETDEL")
+        .arg(copy_key(key_id, nonce))
+        .query_async::<Option<String>>(&mut c)
+        .await
+        .ok()
+        .flatten()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Copies {
+    key_id: String,
+    copies: Vec<Copy>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Copy {
+    nonce: String,
+    copy: String,
+}
+/// The owner's device leaves one sealed profile-key copy per upcoming code (PA-29): sealed
+/// with the code's one-time key, which never reaches the server. Only for this account's own
+/// QR key; at most 16 per request, each small; stored in Dragonfly with a TTL.
+async fn put_copies(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<Copies>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if !s.settings.privacy_qr_once {
+        return Err(ApiError::new(404, "unavailable"));
+    }
+    if input.copies.is_empty() || input.copies.len() > 16 {
+        return Err(ApiError::invalid("invalid_copies"));
+    }
+    let owns: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM qr_signing_keys WHERE key_id=$1 AND account_id=$2)",
+    )
+    .bind(&input.key_id)
+    .bind(&a.id)
+    .fetch_one(&s.pool)
+    .await?;
+    if !owns {
+        return Err(ApiError::new(403, "qr_key_not_yours"));
+    }
+    let mut c = s
+        .cache
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|_| ApiError::unavailable())?;
+    for copy in &input.copies {
+        let ok_nonce = copy.nonce.len() <= 64
+            && copy
+                .nonce
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c));
+        if !ok_nonce || copy.copy.len() > 512 {
+            return Err(ApiError::invalid("invalid_copies"));
+        }
+        // NX: a copy, once left, is never replaced (a code's key is never reused).
+        redis::cmd("SET")
+            .arg(copy_key(&input.key_id, &copy.nonce))
+            .arg(&copy.copy)
+            .arg("EX")
+            .arg(COPY_SECONDS)
+            .arg("NX")
+            .query_async::<()>(&mut c)
+            .await
+            .map_err(|_| ApiError::unavailable())?;
+    }
+    Ok(Json(json!({"stored": input.copies.len()})))
 }
 
 /// A content-free background push: "your connections changed" (no person, no id), so the

@@ -68,11 +68,94 @@ fn codes_ahead(m: &Value, local: i64, count: usize) -> Result<Vec<Value>> {
         .map(|i| {
             let start = (first + i) * slot_ms - offset;
             let mut code = code_at(m, start.max(local))?;
+            // PA-29 (Marco's decision B): a fresh random one-time key per code, from the OS, never
+            // derived from anything; it goes into the QR text only (`&o=`).
+            code["once"] = json!(crate::private_profile::qr_key(
+                &crate::private_profile::random_key()?
+            ));
             code["starts_at_ms"] = json!(start);
             code["ends_at_ms"] = json!(start + slot_ms);
             Ok(code)
         })
         .collect()
+}
+
+/// The context a one-time copy is sealed in: bound to the code's nonce, so a copy opens only
+/// for its own code.
+pub(crate) fn once_context(nonce: &str) -> Value {
+    json!({"purpose":"qr-once","v":1,"nonce":nonce})
+}
+
+impl<T: Transport> Client<T> {
+    /// Leave one sealed profile-key copy per shown code (`qr_copies_publish`, PA-29): sealed with
+    /// the code's one-time key, which never leaves this device except in the QR. Nothing in
+    /// lockdown mode (PA-31: strict variant), before the private profile exists, or for a guest
+    /// without a profile. Background work: the codes show at once without it, and without a copy
+    /// a scan uses the strict path (PA-32).
+    pub fn qr_copies_publish(&mut self, codes: &Value) -> Result<Value> {
+        ensure!(!self.token.is_null(), "offline");
+        if !self.is_anonymous() && {
+            let l = &self.preferences()?["lockdown"];
+            *l == true || l["on"] == true
+        } {
+            return Ok(json!({"stored":0,"reason":"lockdown"}));
+        }
+        let Some(key) = crate::private_profile::key_bytes(&self.own_private()["key"])
+            .filter(|_| self.own_private()["published"] == true)
+        else {
+            return Ok(json!({"stored":0,"reason":"no_profile"}));
+        };
+        let key_id = text(&self.state[STATE]["key_id"])?.to_owned();
+        let mut copies = vec![];
+        for code in codes.as_array().context("invalid_codes")?.iter().take(16) {
+            let (Some(token), Some(once)) = (code["token"].as_str(), code["once"].as_str()) else {
+                continue;
+            };
+            let nonce = qr::parse(token)?.nonce_text();
+            let once = crate::private_profile::parse_key(once)?;
+            let sealed = socialhub_crypto::seal_bytes(&once, &key, &once_context(&nonce))?;
+            copies.push(json!({"nonce":nonce,"copy":serde_json::to_string(&sealed)?}));
+        }
+        if copies.is_empty() {
+            return Ok(json!({"stored":0}));
+        }
+        self.call(
+            "PUT",
+            "/connections/qr-copies",
+            Some(json!({"key_id":key_id,"copies":copies})),
+            std::collections::BTreeMap::new(),
+        )
+    }
+
+    /// Start watching for scans of this account's codes (`connection_code_watch`): the
+    /// long-poll URL answers `{count}` the moment one is redeemed (speed, Marco 23 Dec).
+    pub fn connection_code_watch(&mut self) -> Result<Value> {
+        let mut out = self.post_json("/connections/code/watch", json!({}))?;
+        let id = text(&out["watch_id"])?.to_owned();
+        out["url"] = json!(format!(
+            "{}/connections/code/wait/{id}",
+            self.api_url.trim_end_matches('/')
+        ));
+        Ok(out)
+    }
+
+    /// The scanner's side (PA-29): open the copy the redemption returned with the code's
+    /// one-time key and keep the owner's profile key, so About me opens at once.
+    pub(crate) fn take_once_copy(
+        &mut self,
+        token: &str,
+        once: &str,
+        peer_id: &str,
+        copy: &str,
+    ) -> Result<socialhub_crypto::stream::Zeroizing<Vec<u8>>> {
+        let nonce = qr::parse(token)?.nonce_text();
+        let once = crate::private_profile::parse_key(once)?;
+        let sealed: Value = serde_json::from_str(copy)?;
+        let key = socialhub_crypto::open_bytes(&once, &sealed, &once_context(&nonce))?;
+        ensure!(key.len() == 32, "invalid_profile_key");
+        self.remember_peer_profile_key(peer_id, &key);
+        Ok(key)
+    }
 }
 
 /// Does a scanned v2 token commit to `person` (the identity the server returned)? Like

@@ -31,6 +31,16 @@ impl<T: Transport> Client<T> {
         self.share_audiences()
     }
 
+    /// "Remove and block" after a QR scan (PA-30, Marco's decision B): end the connection, which
+    /// rotates the profile key so the scanner opens no later version, then block them. What they
+    /// already saw can't be taken back.
+    pub fn remove_and_block(&mut self, peer_id: &str) -> Result<Value> {
+        let removed = self.disconnect(peer_id);
+        let blocked = self.block_account(peer_id)?;
+        removed?;
+        Ok(json!({"removed":true,"blocked":blocked}))
+    }
+
     /// Own audience epochs by id → kind ("met"/"close"), to label one's own private posts.
     pub fn own_audience_kinds(&mut self) -> Result<BTreeMap<String, String>> {
         let own = self.get("/audiences/own")?;

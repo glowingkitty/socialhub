@@ -41,6 +41,9 @@ Out of scope for now: a compromised phone, a malicious app update, global traffi
 
 **Promise:** none of 1–4 can read private content or recover who is connected to whom, who
 messages whom, or who goes to which private event. 5 learns nothing after first use or expiry.
+Accepted residual for 5 (Marco's decision B, 23 Dec): a shoulder surfer who redeems a code
+*first*, within its validity (about 25 s plus grace), becomes the contact and sees the private
+profile once; the owner is told at once and can remove and block (see "QR codes: one-time key").
 
 ## Before and after, per data type
 
@@ -115,20 +118,20 @@ Format: `PA-n` · status (`done` only with a passing test) · stage · requireme
 
 | Id | Status | Stage | Requirement | Test |
 | --- | --- | --- | --- | --- |
-| PA-1 | not done | b | No server table, column or log line links two accounts for contacts (new, existing or ended). | `crates/socialhub-server/tests/privacy_dump.rs::no_contact_pairs` |
+| PA-1 | not done | b | No server table, column or log line links two accounts for contacts (new, existing or ended). | `crates/socialhub-server/tests/privacy_contacts.rs::no_contact_pairs` |
 | PA-2 | not done | a | Ending a connection deletes its rows at once; nothing about an ended contact remains on the server. | `crates/socialhub-server/tests/privacy_dump.rs::pushes_name_nobody_with_sealed_ids` |
 | PA-3 | not done | b | Private profiles are encrypted with a profile key only contacts hold; the server cannot tell who holds it; removing a contact rotates it. | `crates/socialhub-client-core/tests/private_profile_key.rs` |
-| PA-4 | not done | a | The QR code holds a short-lived signed token and public key material, never the long-lived profile key; the private profile unlocks only after both sides confirmed (the key travels in the end-to-end encrypted peer card); a photographed code is worthless after first use or its window. | `crates/socialhub-server/tests/privacy_qr.rs::code_opens_no_private_profile` |
-| PA-5 | not done | c | 1:1 messages use sealed sender: the server never authenticates or stores the sender; it checks a recipient delivery token. | `crates/socialhub-server/tests/privacy_dump.rs::no_message_senders` |
+| PA-4 | not done | a | The QR code never carries the long-lived profile key. Each code carries its own fresh random one-time key (Marco's decision B, 23 Dec: see "QR codes: one-time key"); without a copy for that code (owner offline, lockdown) the profile opens only after both confirmed, with the key from the owner's peer card. | `crates/socialhub-server/tests/privacy_qr.rs::code_opens_no_private_profile` |
+| PA-5 | not done | c | 1:1 messages use sealed sender: the server never authenticates or stores the sender; it checks a recipient delivery token. | `crates/socialhub-server/tests/privacy_sealed.rs::no_message_senders` |
 | PA-6 | not done | a | A message and its delivery acks are deleted once all the recipient's devices have it; undelivered messages expire after 30 days. | `crates/socialhub-server/tests/privacy_retention.rs::delivered_messages_deleted` |
 | PA-7 | not done | c | Message envelopes are padded to fixed size buckets. | `crates/socialhub-crypto/tests/padding.rs` |
-| PA-8 | not done | c | Groups have no readable member list on the server. | `crates/socialhub-server/tests/privacy_dump.rs::no_group_members` |
-| PA-9 | not done | c | Calls and message requests leak no caller/callee or requester pair. | `crates/socialhub-server/tests/privacy_dump.rs::no_call_pairs` |
+| PA-8 | not done | c | Groups have no readable member list on the server. | `crates/socialhub-server/tests/privacy_sealed.rs::no_group_members` |
+| PA-9 | not done | c | Calls and message requests leak no caller/callee or requester pair. | `crates/socialhub-server/tests/privacy_sealed.rs::no_call_pairs` |
 | PA-10 | not done | a | Push payloads to APNs and web push carry no account, chat, sender, message or call identifier in clear. | `crates/socialhub-server/tests/privacy_dump.rs::pushes_name_nobody_with_sealed_ids` |
-| PA-11 | not done | d | Private-event RSVPs and check-ins are encrypted with one key per event; public events expose counts only. | `crates/socialhub-server/tests/privacy_dump.rs::no_private_attendance` |
-| PA-12 | not done | d | Reminders and event Live Activities use opaque device-registered wake-ups. | `crates/socialhub-server/tests/privacy_dump.rs::opaque_wakes` |
-| PA-13 | not done | d | Private posts are encrypted once, delivered to inboxes, assembled on device; one key per media item. | `crates/socialhub-server/tests/privacy_dump.rs::no_private_post_audience` |
-| PA-14 | not done | e | The key backup is wrapped only by high-entropy secrets (random recovery key, passkey PRF, other device); no password-derived wrap is stored. | `crates/socialhub-client-core/tests/recovery_key.rs` |
+| PA-11 | not done | d | Private-event RSVPs and check-ins are encrypted with one key per event; public events expose counts only. | `crates/socialhub-server/tests/privacy_dump_d.rs::no_private_attendance` |
+| PA-12 | not done | d | Reminders and event Live Activities use opaque device-registered wake-ups. | `crates/socialhub-server/tests/privacy_dump_d.rs::opaque_wakes` |
+| PA-13 | not done | d | Private posts are encrypted once, delivered to inboxes, assembled on device; one key per media item. | `crates/socialhub-server/tests/privacy_dump_d.rs::no_private_post_audience` |
+| PA-14 | not done | e | The key backup is wrapped only by high-entropy secrets (random recovery key, passkey PRF, other device); no password-derived wrap is stored. | `crates/socialhub-server/tests/recovery_key.rs` |
 | PA-15 | not done | e | Contacts added remotely show a safety number; QR contacts are marked verified. | `crates/socialhub-crypto/tests/safety_number.rs` |
 | PA-16 | not done | — | Face photos never go to an outside service; CSAM checks use hashes only. | `scripts/privacy/guard.test.mjs::blocks a new third-party host and analytics SDKs (PA-16)` |
 | PA-17 | not done | c | Blocking, bans, spam limits and quotas work without a readable graph (token rate limits, rotation on block, unlinkable quota tokens). | `crates/socialhub-server/tests/privacy_abuse.rs` |
@@ -136,12 +139,44 @@ Format: `PA-n` · status (`done` only with a passing test) · stage · requireme
 | PA-19 | not done | 0 | Every server table and column, push field, log line with a person identifier and third-party host is in the reviewed allowlist; the commit hook and the required CI check block anything else. | `scripts/privacy/guard.test.mjs` |
 | PA-20 | not done | 0 | Allowlist, guard, hook and workflow changes need Marco's recorded, signed approval; temporary exceptions can only shrink. | `scripts/privacy/guard.test.mjs::the approved state passes` |
 | PA-21 | not done | 0 | A dump of database, logs and push payloads after a realistic scenario recovers no relationship, sender, private RSVP or check-in beyond the listed temporary exceptions. Runs before every production release. | `crates/socialhub-server/tests/privacy_dump.rs::nothing_private_can_be_recovered_from_database_or_pushes` |
-| PA-22 | not done | 0 | Production's schema (names only) is compared with the allowlist daily; a difference alerts Marco. | `scripts/privacy/prod-schema.test.mjs` |
+| PA-22 | not done | 0 | Production's schema is checked through releases only (Marco, 23 Dec: no access to production for it): CI builds an empty database from every migration and compares each table and column with the allowlist (an unlisted one blocks the merge); the deploy compares the migrated production schema with the release's fingerprint and refuses on a difference. | `scripts/privacy/schema.test.mjs::CI builds the schema from the migrations and the deploy refuses a different one` |
 | PA-23 | not done | 0 | The data inventory and privacy policy match the allowlist and the code. | `scripts/privacy/guard.test.mjs::docs_match` |
 | PA-24 | not done | d | Lockdown mode (Marco, 23 Dec; [lockdown.md](lockdown.md), built by the chat "Lockdown mode and face photo flow") is invisible to the server: no field, request shape, timing or count differs for an account that uses it. | `crates/socialhub-server/tests/privacy_dump.rs::lockdown_is_invisible` |
 | PA-25 | not done | d | Anyone can hide their event attendance and directory listing as ordinary settings; hidden attendance is left out of public counts and lists the same way for every reason. | `crates/socialhub-server/tests/privacy_events.rs::hidden_attendance` |
 | PA-26 | not done | b | "Where we met" is asked only if both people have it on; the setting travels end-to-end encrypted in the contact exchange, never to the server. | `crates/socialhub-client-core/tests/met_place.rs::either_off_asks_neither` |
 | PA-27 | not done | d | Community member lists show a member who hides them only to people they have met (decided on the device from the encrypted contact list); others see a count; admins see only the public username and picture. | `crates/socialhub-server/tests/privacy_communities.rs::hidden_members` |
+| PA-28 | not done | a | A QR code works exactly once: the first successful redemption uses it up atomically; a second scan (concurrent, from a photo, a replay, or after expiry) gets nothing: no profile, no name, no hint whose code it was. | `crates/socialhub-server/tests/privacy_qr.rs::one_time_code_works_once` |
+| PA-29 | not done | a | Each code's one-time key is fresh random (never reused, never derived from the profile key), stays in the QR text only (never sent to the server, never logged); the server's sealed copy for a code lives only in memory, is handed out only in the redemption that uses the code and is deleted then or at expiry, so an old photo stays worthless even with a copy of the server's data. | `crates/socialhub-server/tests/privacy_qr.rs::once_keys_are_fresh_and_stay_in_the_qr` |
+| PA-30 | not done | a | The owner is told at once that someone connected through their code (push without content; name and picture in the app) with one tap to remove and block; removing rotates the profile key, and the text says honestly that what was already seen can't be taken back. | `crates/socialhub-server/tests/privacy_dump.rs::owner_is_told_and_can_remove` |
+| PA-31 | not done | a | Lockdown mode keeps the strict variant (no one-time copy is published). | `crates/socialhub-server/tests/privacy_qr.rs::lockdown_publishes_no_once_copy` |
+| PA-32 | not done | a | Offline: without a published copy (the owner's device was offline when the code was made) the scan falls back to the strict path; one-time use is always checked by the server at redemption, which needs the scanner online. | `crates/socialhub-server/tests/privacy_qr.rs::offline_code_falls_back_to_strict` |
+| PA-33 | not done | a | Speed after a scan (Marco, 23 Dec): a "connecting" state with haptic within 0.3 s; the full result (scanner: About me and picture; owner: who connected, name and picture) under 1.5 s median and under 3 s for the slowest 5 % on a mobile connection (sampled round trips, median 120 ms). One combined redeem answer, a long-poll instead of polling, guest preparation while the camera opens, everything else in the background; no PA requirement dropped for it. | `crates/socialhub-server/tests/connect_timing.rs::scan_shows_the_full_result_fast_on_both_phones` |
+
+## QR codes: one-time key (Marco's decision B, 23 Dec 2026)
+
+Recorded decision (receipt 73fc23f165bbe094, by voice): About me opens at once after a scan, with
+a one-time key in each code, because the code changes every few seconds, works only once, and the
+owner is told immediately who connected. His conditions: truly one-time, and user privacy
+protected (PA-28..PA-32).
+
+- **Per code**, the owner's device makes a fresh random 32-byte key `o` (OS randomness, not
+  derived from anything) and puts it in the QR text only: `…#c=v2.<slot>.<…>&o=<o>`. While the
+  QR is shown and the device is online, it uploads for each upcoming code one *copy*:
+  `seal(o, profile_key, {"purpose":"qr-once","nonce":<code nonce>})`, addressed by the code's
+  key id and nonce (`PUT /connections/qr-copies`). The server keeps copies only in Dragonfly
+  (memory, TTL = the code's validity plus grace), never in Postgres or backups.
+- **Redemption** (`/connections/redeem`) uses the code up in the same transaction as today
+  (`qr_redemptions`, `FOR UPDATE`; with this switch every code is single-use, accounts too).
+  Only the winning redemption takes the copy (`GETDEL`) and returns it; the scanner opens it
+  with `o` and reads the profile at once. Any other attempt fails as for an unknown code.
+- **The owner** gets a contentless push and, in the app, the new contact's name and picture with
+  Remove and block (rotates the profile key). The QR on screen moves to the next code at once.
+- **Lockdown** publishes no copies: strict variant. **Offline** owner: no copy exists, strict
+  variant (the profile opens after the owner's card).
+- **Remaining risk (accepted by Marco):** whoever redeems a code first within its validity
+  (about 25 s plus grace), for example from a photo taken at a distance, becomes the contact and
+  sees the private profile once. The owner is told at once and can remove and block; what was
+  seen can't be taken back. The server still learns nothing new about who scanned whom.
 
 ## Shared formats for stages b, c, d (frozen 23 Dec 2026)
 
@@ -173,7 +208,7 @@ HKDF-SHA256, XChaCha20-Poly1305 `seal` from `socialhub-crypto`, VOPRF (RFC 9497)
 - **Contact list (b).** Contacts live on devices and in one master-sealed blob
   `PUT/GET /v2/blobs/contacts` (versioned, padded); the server stores owner, version, size.
   A contact = `{v, peer_id, identity_key, mailbox_ids, delivery_token, profile_key,
-  profile_locator, met: {at, place?}, met_prompt: bool, verified: "qr"|"safety_number"|null}`.
+  profile_locator, mailbox_keys?: {mailbox_id: X-Wing public key, base64url} (stage b), met: {at, place?}, met_prompt?: bool (missing = on), verified: "qr"|"safety_number"|null}`.
   QR connect: the scanner seals a `contact_request` to the issuer's mailbox using the one-time
   token in the QR; the issuer's device answers `contact_accept` with its card. No server row.
 - **Profile blob and verifier (b).** A private profile is stored at
@@ -208,7 +243,7 @@ HKDF-SHA256, XChaCha20-Poly1305 `seal` from `socialhub-crypto`, VOPRF (RFC 9497)
 ## Stages (each shippable alone, behind a switch, staging first)
 
 - **0 Guard rails** (first, before the rebuild): allowlist with today's violations as shrink-only
-  exceptions, commit hook, required CI check, approval signatures, dump test, daily schema check.
+  exceptions, commit hook, required CI check, approval signatures, dump test, schema check from the migrations (CI) and at deploy.
 - **a** Generic push content; QR one-time token; delete ended connections; delete delivered messages
   and their acks.
 - **b** Contacts and private profiles on devices; drop `connections`/`connection_requests`.

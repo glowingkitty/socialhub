@@ -227,6 +227,19 @@ impl<T: Transport> Client<T> {
         token: &str,
         peer: &Value,
     ) -> Result<Value> {
+        self.redeem_connection_code_once(ticket, token, peer, None)
+    }
+
+    /// [`Self::redeem_connection_code`] with the code's one-time key (`&o=` in the QR text,
+    /// Marco's decision B): the redemption that uses the code returns its sealed copy, which
+    /// opens the owner's profile key here at once.
+    pub fn redeem_connection_code_once(
+        &mut self,
+        ticket: &str,
+        token: &str,
+        peer: &Value,
+        once: Option<&str>,
+    ) -> Result<Value> {
         ensure!(
             crate::qr_codes::code_names(token, peer)?,
             "verification_failed"
@@ -241,6 +254,26 @@ impl<T: Transport> Client<T> {
                 "ticket":ticket,"request":request,"intro":intro,
             }),
         )?;
+        let mut result = result;
+        let mut opened = Value::Null;
+        if let (Some(once), Some(copy), Some(peer_id)) =
+            (once, result["once_copy"].as_str(), peer["id"].as_str())
+        {
+            // A copy that doesn't open (tampered, wrong code) leaves the strict path (PA-32).
+            if let Ok(key) = self.take_once_copy(token, once, peer_id, copy) {
+                // The sealed profile came in the same answer: About me opens without another
+                // round trip (Marco, 23 Dec: speed after a scan).
+                if result["private_profile"].is_object() {
+                    opened = self
+                        .open_fetched_profile(peer_id, &key, &result["private_profile"])
+                        .unwrap_or(Value::Null);
+                }
+            }
+        }
+        if let Some(o) = result.as_object_mut() {
+            o.remove("once_copy");
+            o.insert("private_profile".into(), opened);
+        }
         self.persist()?;
         Ok(result)
     }

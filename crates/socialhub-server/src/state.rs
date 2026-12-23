@@ -103,6 +103,10 @@ pub struct Settings {
     /// Privacy stage a (PA-2): an ended connection (disconnect, block) is deleted in both
     /// directions with the requests and peer cards between the two (SOCIALHUB_PRIVACY_DELETE_ENDED).
     pub privacy_delete_ended: bool,
+    /// Privacy stage a, Marco's decision B (PA-28..PA-32): every QR code is single-use and may
+    /// carry a one-time key; its sealed profile-key copy lives in Dragonfly until the redemption
+    /// that uses the code (SOCIALHUB_PRIVACY_QR_ONCE).
+    pub privacy_qr_once: bool,
     /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.
     pub apns_url: Option<String>,
     /// Paid plans: catalog and Checkout options (`SOCIALHUB_BILLING` JSON).
@@ -183,6 +187,7 @@ impl Default for Settings {
             privacy_push_sealed: false,
             privacy_qr_strict: false,
             privacy_delete_ended: false,
+            privacy_qr_once: false,
             billing: crate::billing::BillingSettings::default(),
             stripe_secret_key: None,
             stripe_publishable_key: None,
@@ -211,7 +216,8 @@ impl Settings {
                     | "chat_relay_early_delete"
                     | "privacy_push_sealed"
                     | "privacy_qr_strict"
-                    | "privacy_delete_ended" => Value::Bool(matches!(
+                    | "privacy_delete_ended"
+                    | "privacy_qr_once" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"
                     )),

@@ -115,6 +115,7 @@ fn system(stub: &Stub, sealed_pushes: bool) -> System {
         // Stage a (docs/specs/privacy-architecture.md): every stage-a switch together.
         s.privacy_push_sealed = sealed_pushes;
         s.privacy_qr_strict = sealed_pushes;
+        s.privacy_qr_once = sealed_pushes;
         s.privacy_delete_ended = sealed_pushes;
         s.moderation.provider = "mock".into();
         s.moderation.admin_email = Some("privacy-dump-admin@example.test".into());
@@ -492,4 +493,68 @@ fn dump(sealed_pushes: bool) -> (BTreeMap<String, BTreeSet<String>>, Vec<String>
         .map(|((a, b), t)| (vec![name(a), name(b)], t.clone()))
         .collect();
     (push_leaks, problems, named)
+}
+
+/// PA-30 (Marco's decision B): the owner is told at once that someone connected with their code,
+/// by a push that names no one, and one call removes and blocks them and rotates the profile key,
+/// so the scanner opens nothing newer.
+#[test]
+fn owner_is_told_and_can_remove() {
+    let stub = Stub::start();
+    let s = system(&stub, true);
+    let mut ari = s.user("ari_told", false);
+    let ari_id = id(&ari.account);
+    ari.set_private_profile(&json!({"name":"Ari Told","note":"first version"}))
+        .unwrap();
+    register_phone(&mut ari, &"d4".repeat(32));
+    ari.qr_key_ensure().unwrap();
+    let codes = ari.qr_code_local(2).unwrap();
+    ari.qr_copies_publish(&codes["upcoming"]).unwrap();
+    let code = &codes["upcoming"][0];
+    let token = code["token"].as_str().unwrap();
+    let mut bo = s.user("bo_scanner_told", false);
+    let bo_id = id(&bo.account);
+    stub.settle();
+    stub.hits.lock().unwrap().clear();
+    let preview = bo.preview_connection_code(token, None).unwrap();
+    let redeemed = bo
+        .redeem_connection_code_once(
+            preview["ticket"].as_str().unwrap(),
+            token,
+            &preview["peer"],
+            code["once"].as_str(),
+        )
+        .unwrap();
+    assert_eq!(
+        redeemed["private_profile"]["shared"]["note"],
+        "first version"
+    );
+
+    let hits = stub.settle();
+    let told: Vec<&Hit> = hits
+        .iter()
+        .filter(|(path, _, _)| path.contains(&"d4".repeat(32)))
+        .collect();
+    assert!(!told.is_empty(), "the owner got no push: {hits:?}");
+    for (_, headers, body) in &told {
+        let text = format!("{headers:?} {}", String::from_utf8_lossy(body));
+        for secret in [bo_id.as_str(), "bo_scanner_told", "Bo "] {
+            assert!(!text.contains(secret), "the push names the scanner: {text}");
+        }
+    }
+
+    let before = ari.private_profile_qr_key().unwrap();
+    ari.remove_and_block(&bo_id).unwrap();
+    let after = ari.private_profile_qr_key().unwrap();
+    assert_ne!(before, after, "removing must rotate the profile key");
+    ari.set_private_profile(&json!({"name":"Ari Told","note":"second version"}))
+        .unwrap();
+    // The scanner opens nothing newer: no connection, no key, no profile.
+    let rows = bo.connections_synced().unwrap();
+    assert!(!json!(rows).to_string().contains(&ari_id), "{rows:?}");
+    assert!(bo.private_profile_refresh(&ari_id).is_err());
+    let stored = s.json(&format!(
+        "SELECT to_jsonb(count(*)) FROM connections WHERE (owner_id='{ari_id}' AND peer_id='{bo_id}') OR (owner_id='{bo_id}' AND peer_id='{ari_id}')"
+    ));
+    assert_eq!(stored, json!(0), "the ended connection is gone (PA-6)");
 }
