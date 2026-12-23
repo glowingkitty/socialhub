@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { appCrates, appleRelevant, pathDependencies } from './apple-relevant.mjs';
+
+const tomls = {
+  'socialhub-apple-core': '[package]\nname = "socialhub-apple-core"\n[dependencies]\nsocialhub-client-core = { path = "../socialhub-client-core" }\n[dev-dependencies]\nsocialhub-server = { path = "../socialhub-server" }\n',
+  'socialhub-client-core': '[dependencies]\nsocialhub-crypto = { path = "../socialhub-crypto" }\nserde = "1"\n',
+  'socialhub-crypto': '[dependencies]\nring = "0.17"\n',
+  'socialhub-server': '[dependencies]\nsocialhub-crypto = { path = "../socialhub-crypto" }\nstripe = "1"\n',
+};
+const crateToml = (name) => tomls[name] ?? null;
+const lock = (stripe, ring) => `version = 3\n\n[[package]]\nname = "ring"\nversion = "${ring}"\n\n[[package]]\nname = "socialhub-crypto"\nversion = "0.1.0"\ndependencies = [\n "ring",\n]\n\n[[package]]\nname = "socialhub-server"\nversion = "0.1.0"\ndependencies = [\n "socialhub-crypto",\n "stripe",\n]\n\n[[package]]\nname = "stripe"\nversion = "${stripe}"\n`;
+const decide = (changed, lockPair) => appleRelevant({ changed, crateToml, lock: lockPair }).needed;
+
+test('the app crates are found through path dependencies, not dev-dependencies', () => {
+  assert.deepEqual([...appCrates(crateToml)].sort(), ['socialhub-apple-core', 'socialhub-client-core', 'socialhub-crypto']);
+  assert.deepEqual(pathDependencies(tomls['socialhub-apple-core']), ['socialhub-client-core']);
+});
+
+test('server, infra, docs, licence, web and CI-script changes need no Apple run', () => {
+  assert.equal(decide(['crates/socialhub-server/src/billing.rs', 'infra/hetzner/setup.sh', 'docs/runbooks/x.md',
+    'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'frontend/src/App.tsx', 'scripts/ci/submit.mjs', 'AGENTS.md', 'compose.yaml']), false);
+});
+
+test('app code, shared Rust the apps build, and anything unclassified keep the Apple run', () => {
+  for (const file of ['apple/SocialHub/Sources/App/SocialHubApp.swift', 'crates/socialhub-crypto/src/lib.rs',
+    'Cargo.toml', 'rust-toolchain.toml', 'tests/core-flows.json', 'catalog/new.json', '.github/workflows/apple.yml', 'scripts/apple-remote-release.sh']) {
+    assert.equal(decide([file]), true, file);
+  }
+});
+
+test('a Cargo.lock change counts only when it touches a package the apps use', () => {
+  assert.equal(decide(['Cargo.lock'], { before: lock('1.0.0', '0.17.1'), after: lock('1.1.0', '0.17.1') }), false);
+  assert.equal(decide(['Cargo.lock'], { before: lock('1.0.0', '0.17.1'), after: lock('1.0.0', '0.17.2') }), true);
+});

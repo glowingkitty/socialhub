@@ -7,6 +7,7 @@ import {
   state, status, tier1, waiter,
 } from './github.mjs';
 import { admit, labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
+import { appleRelevant } from './apple-relevant.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
@@ -180,7 +181,14 @@ try {
     record.capacity = true;
     throw new Error('GitHub did not run the Apple jobs after 6 attempts (capacity); no test result');
   };
-  const apple = (async () => {
+  // A change that reaches no app build (server, infra, docs, web, CI scripts) gets no Apple run
+  // (owner, 23 Dec 2026; scripts/ci/apple-relevant.mjs). Web, real-backend and E2B checks still run.
+  const crateToml = (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } };
+  const lockAt = (commit) => { try { return git('show', `${commit}:Cargo.lock`); } catch { return ''; } };
+  const relevance = appleRelevant({ changed: changes, crateToml, lock: { before: lockAt(base), after: lockAt(revision) } });
+  const appleChanged = relevance.needed;
+  log(appleChanged ? `Tier 1 Apple runs: ${relevance.reason}` : `Tier 1 Apple: no Apple run (${relevance.reason})`);
+  const apple = !appleChanged ? Promise.resolve({ conclusion: 'success', html_url: null }) : (async () => {
     const { id, run } = await attempt();
     if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
     if (run.conclusion !== 'success') return run;
