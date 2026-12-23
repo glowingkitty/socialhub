@@ -3647,6 +3647,23 @@ CI). Each chat that adds or changes Apple tests lists them here with its commit;
 
 - Since the last Apple CI run (`6112af2`, 23 Nov 2026, before Apple CI was switched off): none listed yet.
 
+## Projects: one-screen form, places, Projects sections (23 Dec 2026)
+
+Same on web and Apple:
+- The project form is one screen for creating and editing: large name and description with the shared "@" list; the icon row has photos and videos, date ("Starts", a time only if added), place, link, interests and who sees it. Each icon adds a card with an X.
+- A project's place is a space or an event (a hackathon), picked by hand or taken from the first "@event", else the first "@space", in the description. Removing it sticks.
+- Space and event pages have a "Projects" section: public projects from the server plus readable met and close-friends projects filtered on the device (PA-34).
+- Code: SocialHubKit `ProjectPlace`/`ProjectsAt`, web `project-place.ts`.
+
+Differences: none, apart from the allowed system date picker (Apple compact DatePicker, web date and time inputs).
+
+Pending:
+- The place search is a stand-in (`ProjectPlaceSearch`) until the shared place picker (`PlaceChooserSheet` / `PlaceChooser`) lands; then both forms switch to it.
+- The chat and post composers still have their own "@" code; they should adopt the shared `MentionSuggestions` (Apple) / `useMentions` (web).
+- The event and space forms should adopt the card-and-icon pieces.
+- Open owner question: should a project made at an event also show on that event's space page?
+- Kit and UI tests below have not run yet; they go through the GitHub macOS queue.
+
 ## Live core
 
 One tab at a time (web `core.worker.ts`: the device lock, "Use here" and the passive "SocialHub
