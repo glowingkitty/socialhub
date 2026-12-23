@@ -111,13 +111,47 @@ public struct NotificationPayload: Equatable, Sendable {
         routing = fields["r"].text
     }
 
-    /// Takes the chat, media and group flag from the opened `"r"` routing; anything that isn't
-    /// a version 1 routing object leaves the payload as it is.
+    /// Takes the ids from the opened `"r"` routing. Version 1 (VoIP): `k` chat, `m` media, `g`
+    /// group and, with sealed push ids, `c` call. Version 2 (every alert, privacy stage a,
+    /// docs/specs/privacy-architecture.md PA-10): the same keys as the old clear payload
+    /// (`chat`, `message_id`, `person`, `post`, `comment`, `call`, `media`, `group`, `count`,
+    /// `thread`, which `NotificationTexts.thread` derives again), so Apple sees no id at all. Anything else leaves the payload as it is.
     public mutating func applyRouting(_ opened: Data?) {
-        guard let opened, let json = try? JSONDecoder().decode(JSONValue.self, from: opened), json["v"].int == 1 else { return }
-        if let chat = json["k"].text { self.chat = chat }
-        if let media = json["m"].text { self.media = media }
-        if let g = json["g"].int { group = g == 1 }
+        guard let opened, let json = try? JSONDecoder().decode(JSONValue.self, from: opened) else { return }
+        switch json["v"].int {
+        case 1:
+            if let chat = json["k"].text { self.chat = chat }
+            if let media = json["m"].text { self.media = media }
+            if let g = json["g"].int { group = g == 1 }
+            if let call = json["c"].text { self.call = call }
+        case 2:
+            if let chat = json["chat"].text { self.chat = chat }
+            if let message = json["message_id"].text { messageId = message }
+            if let person = json["person"].text { self.person = person }
+            if let post = json["post"].text { self.post = post }
+            if let comment = json["comment"].text { self.comment = comment }
+            if let call = json["call"].text { self.call = call }
+            if let media = json["media"].text { self.media = media }
+            if let flag = json["group"].bool { group = flag }
+            if let count = json["count"].int { self.count = max(1, count) }
+        default: return
+        }
+    }
+
+    /// The routed ids as `userInfo` keys, written into the delivered notification by the service
+    /// extension so taps and actions find them (they never leave the device).
+    public var routedUserInfo: [String: Any] {
+        var info: [String: Any] = ["kind": kind]
+        if let chat { info["chat"] = chat }
+        if let messageId { info["message_id"] = messageId }
+        if let person { info["person"] = person }
+        if let post { info["post"] = post }
+        if let comment { info["comment"] = comment }
+        if let call { info["call"] = call }
+        if let media { info["media"] = media }
+        if group { info["group"] = true }
+        if count > 1 { info["count"] = count }
+        return info
     }
 
     /// From `UNNotificationContent.userInfo` / `PKPushPayload.dictionaryPayload`.
