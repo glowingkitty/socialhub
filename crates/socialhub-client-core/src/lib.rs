@@ -2084,6 +2084,11 @@ impl<T: Transport> Client<T> {
         }
         self.state["cursor"][&id] = json!(seq);
         self.persist()?;
+        // The claims above take one free key package per person, from any of their devices
+        // (perhaps one that is rarely online). Every other device of both people joins now, so
+        // none waits for a device already in the chat to come online and add it. Best effort:
+        // maintenance adds whatever is still missing later.
+        let _ = self.maintain_group(&id);
         Ok(id)
     }
     pub fn change_chat_members(
