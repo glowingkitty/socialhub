@@ -666,6 +666,8 @@ async fn refresh(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>>
             tx.commit().await?;
         }
     }
+    // The account again: its plan may just have changed.
+    let a = crate::security::current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     Ok(Json(status(&mut c, &s, &a).await?))
 }
