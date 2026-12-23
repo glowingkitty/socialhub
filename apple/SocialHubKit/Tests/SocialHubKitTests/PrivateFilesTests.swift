@@ -197,6 +197,30 @@ final class PrivateFilesTests: XCTestCase {
         XCTAssertEqual(reopened.loadState().posts.count, fixtures.posts.count)
     }
 
+    /// Without a Keychain (an unsigned simulator build on CI) sealing throws, so a save fails and
+    /// nothing is kept: the app published a post and rolled it back (23 Dec 2026). UI tests then
+    /// run unsealed (SocialHubApp.init), and saving and reopening works.
+    func testASaveWithoutAWorkingSealerFailsAndUnsealedUITestFilesRoundTrip() throws {
+        struct NoKeychain: PrivateFileSealer {
+            var seals: Bool { true }
+            func seal(_ plain: Data, purpose: String, name: String, container: String?) throws -> Data {
+                throw CoreError("keychain_write_failed")
+            }
+            func open(_ sealed: Data, purpose: String, name: String, container: String?) -> Data? { nil }
+            func forget(purpose: String, container: String?) {}
+        }
+        let fixtures = try SocialHubKitTests.fixtures()
+        var state = DemoState(fixtures: fixtures)
+        state.posts.removeLast()
+        PrivateFiles.sealer = NoKeychain()
+        XCTAssertThrowsError(try LocalFixtureRepository(fixtures: fixtures, directory: root).save(state))
+        XCTAssertEqual(LocalFixtureRepository(fixtures: fixtures, directory: root).loadState().posts.count, fixtures.posts.count)
+
+        PrivateFiles.sealer = UnsealedFiles()
+        try LocalFixtureRepository(fixtures: fixtures, directory: root).save(state)
+        XCTAssertEqual(LocalFixtureRepository(fixtures: fixtures, directory: root).loadState().posts.count, fixtures.posts.count - 1)
+    }
+
     func testPlaintextDemoStateOfAnOlderBuildIsMigrated() throws {
         let fixtures = try SocialHubKitTests.fixtures()
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
