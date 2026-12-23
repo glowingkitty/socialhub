@@ -37,6 +37,7 @@ struct Reschedule {
 async fn reschedule(
     State(s): State<AppState>,
     Path(id): Path<String>,
+    ip: crate::limits::ClientIp,
     h: HeaderMap,
     ApiJson(d): ApiJson<Reschedule>,
 ) -> Result<Json<Value>> {
@@ -46,15 +47,35 @@ async fn reschedule(
     if d.scheduled_at <= now || d.scheduled_at > now + Duration::days(30) {
         return Err(ApiError::invalid("invalid_schedule_date"));
     }
+    crate::limits::check_actor(
+        &s,
+        &a,
+        &ip,
+        "scheduled-post",
+        &s.settings.limits.tier(&a).scheduled_posts,
+        &crate::limits::Window::default(),
+        "scheduled_too_fast",
+    )
+    .await?;
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
     let updated = sqlx::query(
         "UPDATE posts SET scheduled_at=$3 WHERE id=$1 AND author_id=$2 AND status='scheduled'
             AND NOT EXISTS (SELECT 1 FROM crossposts WHERE post_id=$1 AND (status IN ('sending','queued','sent') OR remote_id IS NOT NULL))",
     )
     .bind(&id).bind(&a.id).bind(d.scheduled_at)
-    .execute(&s.pool).await?.rows_affected();
+    .execute(&mut *tx).await?.rows_affected();
     if updated == 0 {
         return Err(ApiError::new(409, "scheduled_post_changed"));
     }
+    // It now counts for the new day: the old day gets its count back, the new day must have room.
+    let usage = crate::quota::refund_scheduled(&mut tx, &id).await?;
+    if !usage.is_empty() {
+        let charged =
+            crate::quota::charge_at(&mut tx, &s, &a, &usage, Some(d.scheduled_at)).await?;
+        crate::quota::keep_scheduled_charges(&mut tx, &id, &a.id, &charged).await?;
+    }
+    tx.commit().await?;
     Ok(Json(
         json!({"id":id,"scheduled_at":d.scheduled_at,"status":"scheduled"}),
     ))
@@ -112,6 +133,11 @@ pub(crate) async fn release_due(s: &AppState) -> Result<usize> {
         .execute(&mut *tx)
         .await?;
         sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        // Out at its time: it stays counted for this day; nothing is left to give back.
+        sqlx::query("DELETE FROM scheduled_post_charges WHERE post_id=$1")
             .bind(&id)
             .execute(&mut *tx)
             .await?;

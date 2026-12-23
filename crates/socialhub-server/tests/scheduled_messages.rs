@@ -298,34 +298,3 @@ fn group_admin_rate_change_applies_at_release() {
     assert_eq!(s.maintain()["scheduled_messages"], 1);
     assert_eq!(texts(&mut bob, &chat), ["Later"]);
 }
-
-#[test]
-fn canceling_posts_does_not_restore_daily_scheduling_allowance() {
-    let s = System::configured(|settings| settings.moderation.provider = "mock".into());
-    let mut alice = s.user("alice", false);
-    let at = (Utc::now() + Duration::hours(1)).to_rfc3339();
-    for _ in 0..3 {
-        let post = alice
-            .post_payload_with_schedule(
-                json!({"text":"A post to cancel"}),
-                "public",
-                None,
-                None,
-                Some(&at),
-            )
-            .unwrap();
-        alice
-            .cancel_scheduled_post(post["id"].as_str().unwrap())
-            .unwrap();
-    }
-    fail(
-        alice.post_payload_with_schedule(
-            json!({"text":"Over the scheduling allowance"}),
-            "public",
-            None,
-            None,
-            Some(&at),
-        ),
-        "scheduled_post_limit",
-    );
-}

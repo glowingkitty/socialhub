@@ -188,6 +188,13 @@ than moderation.
   plans too; the 31st becomes the last day of shorter months, as Stripe bills).
 - The abuse limits in `limits.rs` stay as hard upper bounds for every tier: posts 10/min,
   120/h, 500/day; reports 5/min, 30/h, 100/day. Profile image checks: 10 per day on every tier.
+- Scheduled posts (owner, 23 Dec 2026) count for the day and month they go out, not the day
+  they are made: scheduling 50 posts in a row is fine as long as no single day is over its
+  daily allowance (429 `scheduled_day_full` names the day). Moving one counts it for the new
+  day and gives the old day back; deleting gives it back. At most 100 wait at once
+  (`scheduled_waiting_full`); the only short-window guard is 20 a minute and 120 an hour
+  (`scheduled_too_fast`, limits.rs `scheduled_posts`). The earlier "3 scheduled a day, 10
+  waiting" rule is gone.
 - Replies count as posts of their audience. Text-only private posts are effectively unlimited:
   the cap only stops scripted floods.
 

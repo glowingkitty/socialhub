@@ -96,6 +96,14 @@ pub struct Tier {
     /// Group names checked by the guideline model (`POST /chats/group-name/check`).
     #[serde(default = "default_group_checks")]
     pub group_checks: Window,
+    /// Scheduled posts created or moved (`POST /posts` with `schedule_at`,
+    /// `PUT /scheduled-posts/{id}`): only a short-window guard against scripts (owner, 23 Dec
+    /// 2026). What a day allows is the plan's daily quota of the day each post goes out.
+    #[serde(default = "default_scheduled_posts")]
+    pub scheduled_posts: Window,
+}
+fn default_scheduled_posts() -> Window {
+    Window::new(Some(20), Some(120), None)
 }
 fn default_groups() -> Window {
     Window::new(Some(3), Some(10), Some(20))
@@ -105,6 +113,9 @@ fn default_group_checks() -> Window {
 }
 fn default_group_members() -> usize {
     20
+}
+fn default_scheduled_waiting() -> i64 {
+    100
 }
 fn default_community_members() -> usize {
     500
@@ -197,6 +208,9 @@ pub struct Limits {
     /// 500 by default. Several devices and channels count once; requests reserve no place.
     #[serde(default = "default_community_members")]
     pub community_members: usize,
+    /// Most scheduled posts one account has waiting at once: 100 (owner, 23 Dec 2026).
+    #[serde(default = "default_scheduled_waiting")]
+    pub scheduled_waiting: i64,
     /// Monthly and daily posting quotas per plan (docs/specs/subscriptions.md). They apply on
     /// top of the short-window `posts` limits above. Partial overrides keep the other numbers.
     pub quotas: Quotas,
@@ -501,6 +515,7 @@ impl Default for Limits {
                 rsvps: Window::new(Some(10), Some(60), Some(200)),
                 groups: Window::new(None, None, Some(0)),
                 group_checks: Window::new(None, None, Some(0)),
+                scheduled_posts: Window::new(None, None, Some(0)),
             },
             account: Tier {
                 messages: Window::new(Some(60), Some(1500), Some(5000)),
@@ -519,6 +534,7 @@ impl Default for Limits {
                 rsvps: default_rsvps(),
                 groups: default_groups(),
                 group_checks: default_group_checks(),
+                scheduled_posts: default_scheduled_posts(),
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),
@@ -534,6 +550,7 @@ impl Default for Limits {
             guest_daily_connections: 20,
             guest_daily_call_minutes: 30,
             group_members: default_group_members(),
+            scheduled_waiting: default_scheduled_waiting(),
             community_members: default_community_members(),
             quotas: Quotas::default(),
             promo: Promo::default(),

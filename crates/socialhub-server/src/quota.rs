@@ -91,6 +91,28 @@ pub async fn charge(
     a: &Account,
     items: &[(Metric, u64)],
 ) -> Result<()> {
+    charge_at(c, s, a, items, None).await.map(|_| ())
+}
+
+/// One count taken from one period: what a scheduled post gives back when it moves or goes.
+pub struct Charged {
+    pub metric: Metric,
+    pub period: &'static str,
+    pub start: NaiveDate,
+    pub amount: u64,
+}
+
+/// [`charge`] for the day and month that contain `at` (a scheduled post's posting time; owner,
+/// 23 Dec 2026), or now. Returns what was counted. A full future day fails with 429
+/// `scheduled_day_full` and `{day, limit, left, period}`, since waiting doesn't help there:
+/// another day does.
+pub async fn charge_at(
+    c: &mut PgConnection,
+    s: &AppState,
+    a: &Account,
+    items: &[(Metric, u64)],
+    at: Option<DateTime<Utc>>,
+) -> Result<Vec<Charged>> {
     if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
@@ -98,7 +120,9 @@ pub async fn charge(
     let (plan, _) = effective_plan(c, s, a).await?;
     let quota = q.plan(plan);
     let now = s.now();
-    let p = periods(now, crate::billing::month_anchor(c, &a.id).await?);
+    let when = at.unwrap_or(now);
+    let p = periods(when, crate::billing::month_anchor(c, &a.id).await?);
+    let mut charged = Vec::new();
     for &(metric, amount) in items {
         if amount == 0 {
             continue;
@@ -127,16 +151,91 @@ pub async fn charge(
                     return Err(plan_required(metric.name()));
                 }
                 let before = (used as u64).saturating_sub(amount);
+                let left = limit.saturating_sub(before);
+                if at.is_some() {
+                    return Err(ApiError::new(429, "scheduled_day_full").with(json!({
+                        "plan": plan.name(), "quota": metric.name(), "period": period,
+                        "day": p.day.to_string(), "month_start": p.month.to_string(),
+                        "limit": limit, "left": left, "resets_at": end.to_rfc3339(),
+                    })));
+                }
                 return Err(ApiError::new(429, metric.code())
                     .retry_after((end - now).num_seconds().max(1) as u64)
                     .with(json!({
                         "plan": plan.name(), "period": period, "limit": limit,
-                        "left": limit.saturating_sub(before), "resets_at": end.to_rfc3339(),
+                        "left": left, "resets_at": end.to_rfc3339(),
                     })));
+            }
+            charged.push(Charged {
+                metric,
+                period: &period[..1],
+                start,
+                amount,
+            });
+        }
+    }
+    Ok(charged)
+}
+
+/// Remember what a scheduled post took, replacing what it had.
+pub async fn keep_scheduled_charges(
+    c: &mut PgConnection,
+    post: &str,
+    account: &str,
+    charged: &[Charged],
+) -> Result<()> {
+    sqlx::query("DELETE FROM scheduled_post_charges WHERE post_id=$1")
+        .bind(post)
+        .execute(&mut *c)
+        .await?;
+    for item in charged {
+        sqlx::query(
+            "INSERT INTO scheduled_post_charges(post_id,account_id,metric,period,period_start,amount)
+             VALUES($1,$2,$3,$4,$5,$6)",
+        )
+        .bind(post)
+        .bind(account)
+        .bind(item.metric.name())
+        .bind(item.period)
+        .bind(item.start)
+        .bind(item.amount as i64)
+        .execute(&mut *c)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Give back what a scheduled post took from its day and month (moved, deleted, or posted now
+/// instead), and return what that was. Posts scheduled before this was kept give back nothing:
+/// they were counted when they were made.
+pub async fn refund_scheduled(c: &mut PgConnection, post: &str) -> Result<Vec<(Metric, u64)>> {
+    let rows: Vec<(String, String, String, NaiveDate, i64)> = sqlx::query_as(
+        "DELETE FROM scheduled_post_charges WHERE post_id=$1
+         RETURNING account_id,metric,period,period_start,amount",
+    )
+    .bind(post)
+    .fetch_all(&mut *c)
+    .await?;
+    let mut items: Vec<(Metric, u64)> = Vec::new();
+    for (account, metric, period, start, amount) in rows {
+        sqlx::query(
+            "UPDATE quota_usage SET used=GREATEST(used-$5,0)
+              WHERE account_id=$1 AND metric=$2 AND period=$3 AND period_start=$4",
+        )
+        .bind(&account)
+        .bind(&metric)
+        .bind(&period)
+        .bind(start)
+        .bind(amount)
+        .execute(&mut *c)
+        .await?;
+        if period == "d" {
+            if let Some(m) = Metric::ALL.into_iter().find(|m| m.name() == metric) {
+                items.push((m, amount.max(0) as u64));
             }
         }
     }
-    Ok(())
+    Ok(items)
 }
 
 /// 402 `plan_required`: publishing needs Plus or higher (docs/specs/subscriptions.md, owner

@@ -1779,26 +1779,19 @@ async fn post_create(
         if kind != "post" || at <= now || at > now + chrono::Duration::days(30) {
             return Err(ApiError::invalid("invalid_schedule_date"));
         }
-        let (recent, pending): (i64, i64) = sqlx::query_as(
-            "SELECT (SELECT count(*) FROM scheduled_post_creations WHERE author_id=$1 AND created_at>$2),
-                    (SELECT count(*) FROM posts WHERE author_id=$1 AND scheduled_at IS NOT NULL
-                       AND status IN ('scheduled','pending_moderation','awaiting_paid_answer'))",
+        // No per-day count of scheduling itself any more (owner, 23 Dec 2026): each post counts
+        // for the day it goes out (the quota below), plus a cap on how many wait at once.
+        let pending: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM posts WHERE author_id=$1 AND scheduled_at IS NOT NULL
+               AND status IN ('scheduled','pending_moderation','awaiting_paid_answer')",
         )
         .bind(&a.id)
-        .bind(now - chrono::Duration::days(1))
         .fetch_one(&mut *tx)
         .await?;
-        if recent >= 3 || pending >= 10 {
-            return Err(ApiError::new(429, "scheduled_post_limit"));
+        let most = s.settings.limits.scheduled_waiting;
+        if pending >= most {
+            return Err(ApiError::new(429, "scheduled_waiting_full").with(json!({"limit": most})));
         }
-        sqlx::query(
-            "INSERT INTO scheduled_post_creations (id,author_id,created_at) VALUES ($1,$2,$3)",
-        )
-        .bind(id)
-        .bind(&a.id)
-        .bind(now)
-        .execute(&mut *tx)
-        .await?;
     }
     let status = if h["visibility"] == "private" && d.schedule_at.is_some() {
         let snapshot = d
@@ -1897,11 +1890,17 @@ async fn post_create(
     if public {
         crate::quota::take_prepaid(&mut tx, &a.id, &d.payload, &mut usage).await?;
     }
-    crate::quota::charge(&mut tx, &s, &a, &usage).await?;
+    // A scheduled post counts for the day and month it goes out, not the day it is made.
+    let charged = crate::quota::charge_at(&mut tx, &s, &a, &usage, d.schedule_at).await?;
     let tier = s.settings.limits.tier(&a);
     let (scope, window, code) = match kind {
         "event" => ("event", &tier.events, "event_rate_limited"),
         "project" => ("project", &tier.projects, "project_rate_limited"),
+        _ if d.schedule_at.is_some() => (
+            "scheduled-post",
+            &tier.scheduled_posts,
+            "scheduled_too_fast",
+        ),
         _ => ("post", &tier.posts, "post_rate_limited"),
     };
     crate::limits::check_actor(
@@ -1928,6 +1927,9 @@ async fn post_create(
             .bind(d.paid_partnership)
             .execute(&mut *tx)
             .await?;
+    }
+    if d.schedule_at.is_some() {
+        crate::quota::keep_scheduled_charges(&mut tx, id, &a.id, &charged).await?;
     }
     if d.schedule_at.is_none() {
         sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
@@ -2301,6 +2303,8 @@ async fn tombstoned(c: &mut PgConnection, id: &str) -> Result<bool> {
 }
 /// Delete a post or comment inside the caller's transaction.
 async fn remove_post(tx: &mut PgConnection, id: &str, status: &str) -> Result<()> {
+    // A scheduled post gives back what it took from the day it would have gone out.
+    crate::quota::refund_scheduled(&mut *tx, id).await?;
     // Shared posts' chat cards say "Post deleted" (docs/specs/chat-shared-items.md).
     sqlx::query(
         "INSERT INTO post_tombstones(id) SELECT id FROM posts
