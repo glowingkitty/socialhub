@@ -8,6 +8,7 @@ import {
 } from './github.mjs';
 import { admit, labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
+import { budget } from './apple-select.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
@@ -74,6 +75,43 @@ function selected(platform) {
   return execFileSync('node', ['scripts/ci/affected.mjs', base, revision, platform], { encoding: 'utf8' }).split('\n').filter(Boolean);
 }
 save();
+// Apple: only the platforms this change touches, and on each only its area's tests plus a few core
+// smoke tests (scripts/ci/apple-select.mjs, tests/apple-selection.json; owner, 23 Dec 2026).
+// A test already red on dev (an open entry with an owner, or red in dev's release gate) is left to
+// its owner unless this change touches it.
+const knownRed = (() => {
+  const lanes = { 'apple-iphone': 'ios', 'apple-ios': 'ios', 'apple-mac': 'mac', 'apple-watch': 'watch' };
+  const lines = new Map();
+  for (const entry of Object.values(culprits)) {
+    const lane = lanes[entry.area];
+    if (lane && !entry.resolved && !entry.reverted) lines.set(`${lane}:${entry.id}`, entry.owner ?? entry.chat ?? 'unassigned');
+  }
+  const gate = join(state, 'core-gate', `${base}.json`);
+  if (existsSync(gate)) {
+    for (const failure of JSON.parse(readFileSync(gate, 'utf8')).failed ?? []) {
+      const match = failure.match(/^(apple-\w+): (\w+\/\w+)/);
+      if (match && lanes[match[1]] && !lines.has(`${lanes[match[1]]}:${match[2]}`)) lines.set(`${lanes[match[1]]}:${match[2]}`, 'release gate');
+    }
+  }
+  return [...lines].map(([id, owner]) => `${id}=${owner}`).join('\n');
+})();
+const appleEnv = { ...process.env, SOCIALHUB_KNOWN_RED: knownRed };
+const applePlan = JSON.parse(execFileSync('node', ['scripts/ci/affected.mjs', base, revision, 'platforms'], { encoding: 'utf8' }));
+const kitTests = execFileSync('node', ['scripts/ci/affected.mjs', base, revision, 'kit'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+const applePlatforms = Object.keys(applePlan);
+if (kitTests.length && !applePlatforms.includes('mac')) applePlatforms.push('kit');
+record.apple_selection = {};
+for (const platform of Object.keys(applePlan)) {
+  const report = JSON.parse(execFileSync('node', ['scripts/ci/affected.mjs', base, revision, platform, '--report'], { encoding: 'utf8', env: appleEnv }));
+  record.apple_selection[platform] = { tests: report.tests, deferred: report.deferred.length, red: report.red };
+  log(`Tier 1 ${platform}: ${applePlan[platform].test ? `${report.tests.length} test(s)` : 'compile only'}`
+    + `${report.tests.length ? `: ${report.tests.join(', ')}` : ''}`
+    + `${report.deferred.length ? `; ${report.deferred.length} more left to the nightly run` : ''}`
+    + `${report.red.length ? `; red on dev, left to its owner: ${report.red.map((entry) => entry.test).join(', ')}` : ''}`);
+}
+if (kitTests.length) log(`Tier 1 kit: ${kitTests.join(', ')}`);
+if (!applePlatforms.length) log('Tier 1 Apple: nothing Apple changed, no Apple run');
+save();
 const title = `Apple CI tier1 ${token}`;
 const temporaryTag = `${tag}-${token.slice(-12)}`;
 try {
@@ -120,6 +158,8 @@ try {
   const intel = process.env.SOCIALHUB_APPLE_INTEL === '1'
     && git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('runner_label:');
   const pools = intel ? runnerLabels : runnerLabels.slice(0, 1);
+  // Older workflow versions on dev run all three platforms and take no red-on-dev list.
+  const selectiveWorkflow = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('known_red:');
   const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', 'apple/CoreHeaders',
     'apple/SignalImportHeaders', 'apple/scripts/build-core.sh', 'apple/scripts/prepare-summary-runtime.sh'];
   const xcodeOf = (commit) => (git('show', `${commit}:.github/workflows/apple.yml`).match(/DEVELOPER_DIR: (.+)/) ?? [])[1];
@@ -160,6 +200,7 @@ try {
       if (!nativeRun && native.native_run) log(`Tier 1 reuses the native dependencies of run ${native.native_run} (${native.native_commit.slice(0, 12)})`);
       const inputs = {
         mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,
+        ...(selectiveWorkflow ? { tier1_platforms: JSON.stringify(applePlatforms), known_red: knownRed } : {}),
         ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...native,
       };
       const queued = Date.now();
@@ -188,14 +229,22 @@ try {
   const relevance = appleRelevant({ changed: changes, crateToml, lock: { before: lockAt(base), after: lockAt(revision) } });
   const appleChanged = relevance.needed;
   log(appleChanged ? `Tier 1 Apple runs: ${relevance.reason}` : `Tier 1 Apple: no Apple run (${relevance.reason})`);
+  // Safe default: a change that may reach an app build but selects no platform compiles all three.
+  if (appleChanged && !applePlatforms.length) applePlatforms.push('ios', 'mac', 'watch');
   const apple = !appleChanged ? Promise.resolve({ conclusion: 'success', html_url: null }) : (async () => {
     const { id, run } = await attempt();
     if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
-    if (run.conclusion !== 'success') return run;
     const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
-    if (!['ios', 'mac', 'watch'].every((platform) => jobs.some((job) =>
+    const spent = budget(jobs, { queueSeconds: record.queue_seconds ?? 0, runCreated: run.created_at,
+      budgetMinutes: JSON.parse(readFileSync('tests/apple-selection.json', 'utf8')).budget_minutes ?? 15 });
+    record.apple_budget = spent;
+    save();
+    log(`Tier 1 ${spent.line}`);
+    if (run.conclusion !== 'success') return run;
+    const required = selectiveWorkflow ? applePlatforms : ['ios', 'mac', 'watch'];
+    if (!required.every((platform) => jobs.some((job) =>
       job.name === `tier1 (${platform})` && job.conclusion === 'success'))) {
-      throw new Error('The run did not pass all three Tier 1 Apple platform jobs');
+      throw new Error(`The run did not pass the Tier 1 Apple jobs ${required.join(', ')}`);
     }
     return run;
   })();
