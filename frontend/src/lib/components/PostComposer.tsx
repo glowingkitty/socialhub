@@ -59,6 +59,7 @@ import CrosspostPicker, { attachmentNotes } from "./CrosspostPicker";
 import { bufferState, sendCrossposts, isDirect, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
 import { useStore } from "#lib/store";
 import { t } from "#lib/i18n";
+import { scheduledFor } from "#lib/post-schedule-copy";
 import { formatNumber } from "#lib/i18n/format";
 import { categoryLabel, longDate, type PlainKey } from "#lib/moderation-copy";
 import "./PostComposer.css";
@@ -282,7 +283,7 @@ function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; o
 }
 
 /** The single bar shown while posting: processing → upload → check → done. */
-function postingBar(posting: PostingStage, preparing: PreparingTile[], media: PreparedPostMedia[]) {
+function postingBar(posting: PostingStage, preparing: PreparingTile[], media: PreparedPostMedia[], scheduling = false) {
   const noun = media.some(({ kind }) => kind === "video") ? "video" : media.length > 1 ? "photos" : "photo";
   switch (posting.stage) {
     case "preparing": {
@@ -298,8 +299,9 @@ function postingBar(posting: PostingStage, preparing: PreparingTile[], media: Pr
         : t(noun === "video" ? "composer.barUploadingVideo" : noun === "photos" ? "composer.barUploadingPhotos" : "composer.barUploadingPhoto", { percent });
       return { value: 10 + Math.round(share * 75), label };
     }
-    case "checking": return { value: 90, label: t("composer.barPublishing") };
-    case "sending": return { value: 90, label: t("composer.barSharing") };
+    // A scheduled post says so instead of publishing or sharing (owner, build 14).
+    case "checking": return { value: 90, label: t(scheduling ? "composer.barScheduling" : "composer.barPublishing") };
+    case "sending": return { value: 90, label: t(scheduling ? "composer.barScheduling" : "composer.barSharing") };
     case "done": return { value: 100, label: t("composer.barPosted") };
   }
 }
@@ -435,6 +437,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     defaultAudience: localAudience(audienceStorageKey),
     usesDefaultAudience: !preview,
     publishing: !!preview?.posting,
+    scheduling: false,
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
     audio: preview?.audio,
@@ -892,7 +895,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
   const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId] ?? uploads?.ai?.(mediaId);
-  const bar = state.posting ? postingBar(state.posting, state.preparing, state.media) : null;
+  const bar = state.posting ? postingBar(state.posting, state.preparing, state.media, state.scheduling) : null;
   // What this draft would use, and the first quota it would go over (checked before sending).
   const cost = state.quota ? draftCost(state.audience, postMediaCost, state.quota) : {};
   const overQuota = exceeded(state.quota, cost);
@@ -1030,7 +1033,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
               !await postBackend.scheduleBuffer?.(question.id, buffer).catch(() => false)))) {
             notify(t("schedule.bufferFailed"));
           }
-          finished(t("schedule.postScheduled"), hadMedia, true);
+          finished(question.scheduleAt ? scheduledFor(question.scheduleAt) : t("schedule.postScheduled"), hadMedia, true);
           return;
         }
         if (result.status && result.status !== "published") state.held = true;
@@ -1342,6 +1345,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       return;
     }
     state.publishing = true;
+    state.scheduling = !!scheduleAt;
     state.error = "";
     state.blocked = null;
     state.held = false;
@@ -1413,7 +1417,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
             notify(t("schedule.bufferFailed"));
           }
           await loadSchedules();
-          shared = t("schedule.postScheduled");
+          shared = scheduledFor(scheduleAt);
         } else {
         if (outcome.status && outcome.status !== "published") {
           state.held = true;
@@ -1451,6 +1455,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     } finally {
       if (mounted.current) {
         state.publishing = false;
+        state.scheduling = false;
         state.posting = null;
       }
     }
