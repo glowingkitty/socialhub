@@ -5489,6 +5489,7 @@ export interface MessageParams {
   "settings.psMutedSpaces": undefined;
   "settings.psNearbyDetail": undefined;
   "settings.psNone": undefined;
+  "settings.psNotificationsBlocked": undefined;
   "settings.psPasskeys": undefined;
   "settings.psPublicAudio": undefined;
   "settings.psPublicAudioAsk": undefined;
@@ -5505,6 +5506,7 @@ export interface MessageParams {
   "settings.psSeen": undefined;
   "settings.psTestDetail": undefined;
   "settings.psThisDevice": undefined;
+  "settings.psWhereTheyArrive": undefined;
   "settings.reauthNote": undefined;
   "settings.reauthTitle": undefined;
   "settings.reminderSaveFailed": undefined;
