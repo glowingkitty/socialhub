@@ -1,0 +1,40 @@
+{
+  "owner_chat": "live Stripe billing",
+  "proposals": [
+    {
+      "layer": "database",
+      "item": "billing_refs(account_id, billing_ref, created_at)",
+      "reason": "billing_ref: random per-account reference sent to Stripe instead of the account id (own table: it exists before Stripe has a customer, so it cannot be a billing_customers column)"
+    },
+    {
+      "layer": "database",
+      "item": "billing_refs.apple_token (UUID, unique)",
+      "reason": "random per-account token sent to Apple instead of the account id"
+    },
+    {
+      "layer": "api",
+      "item": "GET /me/billing apple.account_token",
+      "reason": "the signed-in account's own Apple token, so the app can pass it to StoreKit"
+    },
+    {
+      "layer": "database",
+      "item": "billing_subscriptions.last_payment value 'refunded'",
+      "reason": "a full refund of the current period ends the plan; the row records why it ended (no amount)"
+    },
+    {
+      "layer": "database",
+      "item": "billing_sync(name, ran_at)",
+      "reason": "when the worker last reconciled with Stripe's event list; no personal data"
+    },
+    {
+      "layer": "host",
+      "item": "api.stripe.com GET /v1/events, /v1/invoice_payments, /v1/invoices/{id}",
+      "reason": "reconciling missed webhooks and finding the subscription of a refunded payment; the requests carry only Stripe ids"
+    },
+    {
+      "layer": "logs",
+      "item": "billing: Stripe <test|live> mode, <on|off> (<reason code>)",
+      "reason": "one startup line about configuration; no account, no key (every billing log line passes billing::stripe::redact)"
+    }
+  ]
+}

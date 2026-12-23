@@ -21,7 +21,7 @@ root="$(cd "$here/../.." && pwd)"
 # shellcheck source=lib/vault.sh
 . "$here/lib/vault.sh"
 
-env_name="" host="" user=root key="" steps="preflight,setup,secrets,images,up" images=from-host revision="" tag="" turn=1 dry=0
+env_name="" host="" user=root key="" root_from="" steps="preflight,setup,secrets,images,up" images=from-host revision="" tag="" turn=1 dry=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --env) env_name="$2"; shift 2 ;;
@@ -33,6 +33,7 @@ while [[ $# -gt 0 ]]; do
     --revision) revision="$2"; shift 2 ;;
     --tag) tag="$2"; shift 2 ;;
     --no-turn) turn=0; shift ;;
+    --root-from) root_from="$2"; shift 2 ;;
     --dry-run) dry=1; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
@@ -87,7 +88,13 @@ if want setup; then
   if (( dry )); then echo "[dry-run] tar infra/hetzner | ssh ... tar -x"; else
     tar -C "$here" --exclude=tests -cf - . | vm 'tar -C /opt/socialhub-kit -xf -'
   fi
-  run vm "bash /opt/socialhub-kit/setup.sh --host '$api_host' $([[ $turn == 0 ]] && echo --no-turn)"
+  # Root SSH stays allowed from this host: the address the VM sees for this very connection.
+  if [[ -z $root_from ]]; then
+    if (( dry )); then root_from=192.0.2.1; else root_from="$(vm 'set -- $SSH_CLIENT; echo "$1"')"; fi
+  fi
+  [[ $root_from =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] ||
+    { echo "cannot tell this host's IPv4 as the VM sees it; pass --root-from IPv4" >&2; exit 1; }
+  run vm "bash /opt/socialhub-kit/setup.sh --host '$api_host' --root-from '$root_from' $([[ $turn == 0 ]] && echo --no-turn)"
 fi
 
 if want secrets; then

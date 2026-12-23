@@ -88,6 +88,7 @@ If you choose Report a problem, you can review the description you wrote, a scre
 - **Security events**, so we can send you alerts and not too many of them: what happened (a new device signed in, your password, passkeys or recovery key changed, your recovery key was used), the kind of device and the time. They are kept for 90 days. We email you each alert and send it to your devices as a notification; these alerts can't be turned off.
 - **How much you posted and uploaded this month and today** (counts only), so your plan's limits can be applied. Older counts are deleted after two months.
 - **If you received the launch offer** (a free month of Plus for the first sign-ups): only your account, when it started and when it ends. It is deleted with your account.
+- **If you buy a plan**: which plan, monthly or yearly, its status (active, payment failed, refunded or cancelled) and the current billing period. On the web we also keep Stripe's customer and subscription numbers and a random payment reference we made for your account; in the app, Apple's transaction number and the random number the app gave Apple. We never receive your card or bank details, or the name, address and email you give at checkout. It is deleted with your account; if a subscription is still running then, we cancel it at Stripe and keep only its number until that is done.
 - **The open beta's limit on accounts** is checked by counting the accounts that exist; we keep nothing extra about you for it.
 
 ### What you publish
@@ -228,6 +229,8 @@ We don't sell your data and don't share it with advertisers. These companies hel
 - **Vercel** (USA) delivers the web app to your browser and sees your IP address while doing so.
 - **Our server host** stores the server data. [Provider and location to be decided; planned: in the EU.]
 - **Brevo** (France) sends our emails.
+- **Stripe** sells the paid plans on the web as the merchant of record: it is the seller of your subscription and handles the payment, VAT, invoices, refunds and fraud checks. Stripe collects your email, payment details and country on its own checkout page and is responsible for them under its own privacy policy. From us it receives only a random payment reference (never your account id, username, contacts, posts or anything you do in SocialHub) and the plan you chose. [Draft — for lawyer review: Stripe's role as merchant of record and the transfer basis.]
+- **Apple** sells the paid plans in the app (In-App Purchase) under the App Store's terms. With the purchase the app gives Apple a random number we made for your account (never your account id), so the purchase can be linked to your account.
 - **TypeSafe AI** (USA) runs the moderation model (Jev) that checks public posts, events, projects, group names, tags and reports; never profile pictures or backgrounds. [Data processing agreement to be confirmed.]
 - **Sightengine** (France) checks the pictures of public posts, events and projects for nudity and AI-generated images; never any profile picture or background (public or private) or group photo. [Processing region and agreement to be confirmed.]
 - **Apple** runs the App Store and TestFlight, provides maps in the Apple app, and delivers notifications to Apple devices (Apple Push Notification service), which carry only random numbers and previews sealed to your device.

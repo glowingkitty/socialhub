@@ -313,14 +313,51 @@ Notes:
 3. Profile image checks: 4 a month on every plan (each costs ≈ €0.016). Enough?
 4. Should private media count against tiers at all, beyond storage? It costs only storage.
 
-## 7. Payments (Stripe on the web, Apple in the apps; sandbox only)
+## 7. Payments (Stripe on the web, Apple in the apps)
 
 Owner decisions (14 Dec 2026): Stripe is the **merchant of record** ("Managed payments" chosen in
 the dashboard of the Stripe account "SocialHub" under Marco's personal organization, separate
 from OpenMates). Stripe handles VAT, fraud and disputes; no Stripe Tax, no invoicing product. EUR
 is the base currency; Stripe's Adaptive Pricing (always on with Managed Payments) shows local
-currencies in Checkout. Staging only, with sandbox keys: the server refuses live keys
-(`sk_live_…`, `pk_live_…`, `rk_live_…`) and live-mode events.
+currencies in Checkout.
+
+### Test and live mode (23 Dec 2026)
+
+- **The mode is explicit**: `SOCIALHUB_STRIPE_MODE` is `test` (the default, staging, E2B, every
+  test) or `live`. Only production's compose file (`infra/hetzner/compose.yaml`) names `live`.
+- **Strictly apart**: a key of the other mode (`sk_/rk_/pk_live_…` outside live mode, any
+  `…_test_…` key in live mode), live mode on a development server or against another API base,
+  or a malformed key turns billing **off** (`Settings::billing_refusal`): every payment route
+  answers 503 `billing_unavailable`, the webhook answers 503 (Stripe retries later), the worker
+  calls Stripe never, and the app shows the plans as without keys. Webhook events must carry the
+  server's `livemode`; others answer 400 `livemode_mismatch`.
+- **The owner's switch**: `SOCIALHUB_STRIPE_LIVE_ENABLED` (default false). In live mode billing
+  stays off until it is true, so keys and catalog can be prepared first. On production it is set
+  with `app-secret billing on|off` (asks for `YES`, rolls back unless the server then reports
+  `available: true`).
+- **Credentials**: production keys exist only on the VM in `/etc/socialhub/local.env` (root,
+  mode 600), set by Marco with `app-secret set NAME` (hidden input, key check, health check,
+  rollback); never in Vault, git, CI or backups, and `provision.sh --steps secrets` never touches
+  them. The server holds them in a `Secret` type whose `Debug`/`Display` is redacted, and every
+  billing log line and `billing-setup` output passes `billing::stripe::redact` (tested). A
+  **restricted key** (`rk_live_…`) is required on production; the full secret key is refused.
+  Permissions (everything else None): Products Write, Prices Write, Customer portal Write,
+  Checkout Sessions Write, Subscriptions Write, Customers Write, Invoices Read, Events Read,
+  Webhook Endpoints Write ([runbook](../runbooks/stripe-live.md)). The publishable key is not
+  needed (Checkout and the portal are Stripe-hosted pages).
+- **Catalog on production**: `app-secret billing-setup` (dry run) / `--apply`
+  [`--check-checkout`] runs `billing-setup --live` in the server image on the VM with the VM's
+  key, prints ids and changes only, and stores a newly created webhook endpoint's signing secret
+  in `local.env` without showing it. Running it again changes nothing. `--check-checkout`
+  creates one Checkout Session with Managed Payments and expires it at once (nobody pays): it
+  shows whether Stripe accepts Checkout before Managed Payments is finished in the dashboard.
+  Until then a real Checkout refused by Stripe answers 503 `billing_unavailable`, not a
+  provider error.
+- **No account id at Stripe**: Checkout sends a random per-account reference (`billing_refs`,
+  16 random bytes, base64url) as `client_reference_id` and `metadata.billing_ref`. Events find
+  the account by it (or, for subscriptions made before references, by the old
+  `metadata.account_id`). A reference that names no account any more (erased) cancels the
+  subscription at Stripe.
 
 ### What the server stores
 
@@ -381,6 +418,7 @@ a failure answers 500 and Stripe retries.
 | `customer.subscription.created/updated/deleted/paused/resumed` | stores the full subscription state (plan from the price's metadata or lookup key; period from the items, API ≥ 2025-03-31, or the subscription before) and recomputes `accounts.plan` |
 | `invoice.paid` | `past_due`/`unpaid`/`incomplete` → `active`; never revives an ended subscription |
 | `invoice.payment_failed` | `active` → `past_due`, `payment_failed` shown ("Update your payment method") |
+| `charge.refunded` (in full) | the refunded PaymentIntent's invoice (`/v1/invoice_payments`, `/v1/invoices`): if it is the subscription's latest invoice, the subscription is `canceled` at once (`last_payment = refunded`, plan recomputed) and cancelled at Stripe so it does not renew, like an Apple refund. A partial refund or a refund of an older period changes nothing |
 
 - **Plan**: the highest plan of a subscription that is `active`, `trialing` or `past_due` (grace
   while Stripe retries the renewal); otherwise Free. `accounts.plan` is set from it.
@@ -388,6 +426,12 @@ a failure answers 500 and Stripe retries.
   out-of-order delivery cannot roll the state back. The account is found by the row, the
   subscription's `metadata.account_id`, or the customer, so a subscription event that arrives
   before Checkout's still lands.
+- **Reconciliation** (worker, every `sync_minutes`, default 15): Stripe's event list of the last
+  `sync_days` (default 3) for the events above is applied oldest first through the same code as
+  the webhook (handled ids are skipped, older states never win), then every entitled
+  subscription whose period ended over an hour ago is read back from Stripe. A missed, failed or
+  late webhook therefore never leaves someone paid but locked out, nor the reverse. Events of the
+  other mode are skipped.
 - **Erased accounts**: deleting an account queues its live subscriptions in
   `billing_cancellations`; the worker cancels them at Stripe (retries with backoff). A late
   event for an erased account queues the cancellation instead of applying. Stripe keeps its own
@@ -399,12 +443,20 @@ a failure answers 500 and Stripe retries.
   `dev.socialhub.app.plus.month`, `….plus.year`, `….pro.month`, `….pro.year`, `….max.month`,
   `….max.year` (`<bundle id>.<plan>.<interval>`). Prices: €2.99 / €4.99 / €9.99 a month and
   €29.99 / €49.99 / €99.99 a year, Apple's generated local prices elsewhere.
-- **Account link**: the app passes the account id (a UUID) as `appAccountToken` to
-  `Product.purchase`; Apple returns it in every transaction and notification.
+- **Account link**: the app passes a random per-account UUID (`billing_refs.apple_token`, from
+  `GET /me/billing` `apple.account_token`; never the account id) as `appAccountToken` to
+  `Product.purchase`; Apple returns it in every transaction and notification, and the server
+  finds the account by it (older test purchases: by the account id they carried).
 - **Verification**: every JWS (transaction, renewal info, notification) is checked against the
   Apple Root CA G3 (`certificates/apple_root_ca_g3.pem`): the `x5c` chain (leaf, intermediate,
   root, Apple's marker extensions), then the ES256 signature, then the bundle id and the
-  environment (`Sandbox` on staging; production accepts only `Production`). With the App Store
+  environment named in the signed transaction. Staging (`Sandbox`) takes only sandbox purchases.
+  Production takes only `Production` purchases (owner rule, 23 Dec 2026: "definitely no test
+  purchases"): a `Sandbox` one (TestFlight) is refused with `403 sandbox_purchase_refused`, and
+  its notifications change nothing. The one exception is `apple.sandbox_accounts`, a server-side
+  list of account ids (empty; adding anyone, Apple's review account included, needs the owner's
+  yes); their sandbox purchases are stored apart (`sandbox:<originalTransactionId>`) and read
+  from the App Store Server API's sandbox URL. Anything else (`Xcode`, `LocalTesting`) is refused. With the App Store
   Server API key configured, the server also reads the subscription's current status
   (`GET /inApps/v1/subscriptions/{originalTransactionId}`, a JWT signed with the `.p8` key) so a
   transaction the app sent is checked against Apple's own record.

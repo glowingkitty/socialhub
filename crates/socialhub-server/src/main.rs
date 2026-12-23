@@ -68,13 +68,21 @@ enum Command {
         #[arg(long)]
         only: Option<String>,
     },
-    /// Create or update the Stripe sandbox catalog (products, gross prices per plan and interval,
-    /// the Customer Portal) idempotently, and check the webhook endpoint
-    /// (docs/specs/subscriptions.md "Payments"). Needs SOCIALHUB_STRIPE_SECRET_KEY (sandbox).
+    /// Create or update the Stripe catalog (products, gross prices per plan and interval, the
+    /// Customer Portal) idempotently, and check the webhook endpoint (docs/specs/subscriptions.md
+    /// "Payments"). Needs SOCIALHUB_STRIPE_SECRET_KEY of the configured SOCIALHUB_STRIPE_MODE.
+    /// Prints ids and changes only, never a key or secret.
     BillingSetup {
         /// Only print what would change.
         #[arg(long)]
         dry_run: bool,
+        /// Required in live mode, refused in test mode: the mode is always named.
+        #[arg(long)]
+        live: bool,
+        /// Also check that Checkout with Managed Payments works: create one Checkout Session
+        /// (no charge, nobody pays) and expire it at once.
+        #[arg(long)]
+        check_checkout: bool,
         /// The webhook endpoint URL to check, e.g. https://<staging api>/billing/webhook.
         #[arg(long)]
         webhook_url: Option<String>,
@@ -382,26 +390,51 @@ async fn main() -> anyhow::Result<()> {
     // The Stripe catalog needs no database.
     if let Command::BillingSetup {
         dry_run,
+        live,
+        check_checkout,
         webhook_url,
         create_webhook,
         secret_file,
     } = &args.command
     {
-        let key = settings
-            .stripe_secret_key
-            .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("SOCIALHUB_STRIPE_SECRET_KEY (sandbox) is not set"))?;
+        use socialhub_server::billing::stripe::{redact, Mode};
+        let mode = settings.stripe_mode;
+        anyhow::ensure!(
+            *live == (mode == Mode::Live),
+            "SOCIALHUB_STRIPE_MODE is {}: pass --live exactly when it is live",
+            mode.name()
+        );
+        // The live switch only gates payments; setting up the catalog needs no switch.
+        if let Some(reason) = settings
+            .billing_refusal()
+            .filter(|r| *r != "live_switch_off")
+        {
+            anyhow::bail!("billing is refused with these settings: {reason}");
+        }
+        let key = settings.stripe_secret_key.as_deref().ok_or_else(|| {
+            anyhow::anyhow!(
+                "SOCIALHUB_STRIPE_SECRET_KEY is not set ({} mode)",
+                mode.name()
+            )
+        })?;
         let stripe = socialhub_server::billing::stripe::Stripe::new(&settings.stripe_api_base, key);
         let options = socialhub_server::billing::setup::Options {
             dry_run: *dry_run,
+            mode,
+            check_checkout: *check_checkout,
+            return_url: settings.web_url().to_owned(),
             webhook_url: webhook_url.clone(),
             create_webhook: *create_webhook,
             secret_file: secret_file.clone(),
         };
-        let done =
-            socialhub_server::billing::setup::run(&stripe, &settings.billing, &options).await?;
-        println!("{done}");
+        let done = socialhub_server::billing::setup::run(&stripe, &settings.billing, &options)
+            .await
+            .map_err(|e| anyhow::anyhow!(redact(&e.to_string())))?;
+        println!("{}", redact(&done.to_string()));
         return Ok(());
+    }
+    if matches!(args.command, Command::Serve { .. } | Command::Worker { .. }) {
+        socialhub_server::billing::announce(&settings);
     }
     if matches!(args.command, Command::InitDb) {
         anyhow::ensure!(
