@@ -27,8 +27,7 @@ struct FloatingButtons: View {
     @State private var rowWidth: CGFloat = 390
     /// Room for the People tip: from beside the filter button to short of the add button.
     private var tipWidth: CGFloat {
-        let side: CGFloat = wide ? 24 : 10
-        return max(150, min(240, rowWidth - side - SectionViewButtons.buttonSize - 6 - 8 - 12 - SectionViewButtons.buttonSize - 8))
+        CGFloat(PeopleDiscovery.tipWidth(rowWidth: Double(rowWidth), wide: wide, button: Double(SectionViewButtons.buttonSize)))
     }
 
     private var showsMapToggle: Bool { [.people, .posts, .events, .spaces].contains(section) }

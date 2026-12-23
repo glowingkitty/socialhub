@@ -18,6 +18,14 @@
 import Foundation
 
 public enum PeopleDiscovery {
+    /// Width of the filter tip: up to 240pt, less on a narrow phone so its right edge stays clear of the
+    /// round add button (48pt, 12pt from the edge, plus a gap). The tip starts beside the filter button
+    /// (48pt) and a 6pt gap, after the row's left padding.
+    public static func tipWidth(rowWidth: Double, wide: Bool, button: Double = 48) -> Double {
+        let side: Double = wide ? 24 : 10
+        return max(150, min(240, rowWidth - side - button - 6 - 8 - 12 - button - 8))
+    }
+
     public static let staleAfter = 3
     public static let step = 8
     public static let maxSteps = 4

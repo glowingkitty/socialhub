@@ -142,4 +142,18 @@ final class PeopleDiscoveryTests: XCTestCase {
         XCTAssertFalse(D.tipDue(visits: 8, tip: .shown, filtering: false))
         XCTAssertFalse(D.tipDue(visits: 8, tip: .dismissed, filtering: false))
     }
+
+    func testFilterTipStaysClearOfTheAddButtonOnSmallAndLargePhones() {
+        // iPhone SE / mini / standard / Pro Max widths.
+        for width in [320.0, 375.0, 390.0, 430.0] {
+            let tip = D.tipWidth(rowWidth: width, wide: false)
+            XCTAssertGreaterThanOrEqual(tip, 150)
+            XCTAssertLessThanOrEqual(tip, 240)
+            let tipRight = 10 + 48 + 6 + tip
+            let addLeft = width - 12 - 48
+            if width >= 320 { XCTAssertLessThanOrEqual(tipRight, addLeft - 8 + 0.001, "width \(width)") }
+        }
+        XCTAssertEqual(D.tipWidth(rowWidth: 430, wide: false), 240)
+        XCTAssertEqual(D.tipWidth(rowWidth: 320, wide: false), 180)
+    }
 }
