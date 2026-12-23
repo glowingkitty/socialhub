@@ -540,6 +540,10 @@ private struct ViewerPage: View {
             } else if let path = model.mediaPaths(post).indices.contains(index) ? model.mediaPaths(post)[index] : model.mediaPath(post) {
                 WatchPhoto(path: path, name: post.id, initials: false)
             }
+            if index == 0, post.video != nil, WatchMedia.videoURL(post.video) == nil {
+                // Media off (no bundled demo video): the poster with the play disc, no video requested.
+                WatchPlayDisc()
+            }
             if count > 1 {
                 HStack {
                     Spacer()
@@ -568,6 +572,40 @@ private struct ViewerPage: View {
         .accessibilityAction(named: L10n.Watch.actionShowText) { show(.text) }
         .accessibilityAction(named: L10n.Watch.actionLikeComment) { show(.actions) }
         .accessibilityIdentifier("watch-viewer-page-\(post.id)")
+    }
+}
+
+/// The media-off stand-in for a demo video (docs/specs/media-placeholders.md, iOS
+/// `DemoPicture(video:)`): a black disc at 35% with radius 0.14 × the shorter side and a white
+/// play triangle, centred.
+struct WatchPlayDisc: View {
+    var body: some View {
+        GeometryReader { proxy in
+            let diameter = min(proxy.size.width, proxy.size.height) * 0.28
+            ZStack {
+                Circle().fill(Color.black.opacity(0.35))
+                PlayTriangle().fill(Color.white)
+            }
+            .frame(width: diameter, height: diameter)
+            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.Posts.altPostVideo)
+        .accessibilityIdentifier("watch-viewer-video-placeholder")
+    }
+}
+
+private struct PlayTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = min(rect.width, rect.height) / 2
+        let x = rect.midX, y = rect.midY
+        var triangle = Path()
+        triangle.move(to: CGPoint(x: x - 0.35 * radius, y: y - 0.5 * radius))
+        triangle.addLine(to: CGPoint(x: x - 0.35 * radius, y: y + 0.5 * radius))
+        triangle.addLine(to: CGPoint(x: x + 0.55 * radius, y: y))
+        triangle.closeSubpath()
+        return triangle
     }
 }
 

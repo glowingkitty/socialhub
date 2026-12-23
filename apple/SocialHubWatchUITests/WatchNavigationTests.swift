@@ -82,8 +82,8 @@ final class WatchNavigationTests: XCTestCase {
 
     // Frame 08: the picture alone, a tap shows the text, press and hold the like and comment
     // buttons. Every state can be left: the back button, a tap on the text, a swipe right.
-    private func openViewer(_ post: String = "craft-night") -> XCUIApplication {
-        let app = launch(["-SHTab", "posts", "-SHViewer", post])
+    private func openViewer(_ post: String = "craft-night", _ extra: [String] = []) -> XCUIApplication {
+        let app = launch(["-SHTab", "posts", "-SHViewer", post] + extra)
         XCTAssertTrue(element(app, "watch-viewer").waitForExistence(timeout: 10))
         sleep(1)
         return app
@@ -173,10 +173,13 @@ final class WatchNavigationTests: XCTestCase {
         shot(app, "08-exit-from-like-comment")
         app.terminate()
 
-        // A video plays with sound in the viewer.
-        let video = openViewer("studio-motion")
-        XCTAssertTrue(element(video, "watch-viewer-video").waitForExistence(timeout: 10), "the video plays in the viewer")
-        sleep(2)
+        // A video post opens in the viewer. The repo bundles no demo video (non-original media
+        // was removed, docs/specs/media-placeholders.md), so with media off the poster shows the
+        // play disc and no player is made; with media the video plays with sound.
+        let video = openViewer("studio-motion", ["-SHMedia", "none"])
+        XCTAssertTrue(element(video, "watch-viewer-page-studio-motion").waitForExistence(timeout: 10), "the video post opens in the viewer")
+        XCTAssertTrue(element(video, "watch-viewer-video-placeholder").waitForExistence(timeout: 5), "the play disc stands in for the video")
+        XCTAssertFalse(element(video, "watch-viewer-video").exists, "no video is requested with media off")
         shot(video, "08-viewer-video")
     }
 
