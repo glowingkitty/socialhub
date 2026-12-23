@@ -231,12 +231,18 @@ final class ChatMediaUITests: SocialHubUITestCase {
     /// field and the tab bar in place (Marco, 29 Nov 2026: no scroll-hide in chats).
     func testOpenChatHasNoTopBarAndNothingHidesOnScroll() {
         let app = launch(section: "chats")
+        // The global top bar's bottom edge on the chat list, measured on this device: a fixed 80 pt
+        // assumed the older iPhone's safe area and failed on the 402 x 874 runner (84.7 pt, Tier 1
+        // 51290066050) although the header was at the top. Web checks the same: header at the top.
+        let menu = app.buttons["open-menu"]
+        waitFor(menu)
+        let topBarBottom = menu.frame.maxY
         app.buttons["chat-christopher"].tap()
         waitFor(app.buttons["breadcrumb"])
         guard app.windows.firstMatch.frame.width < 900 else { return } // iPad/Mac: side by side
         XCTAssertFalse(app.buttons["open-menu"].exists)
         let top = app.buttons["breadcrumb"].frame.minY
-        XCTAssertLessThan(top, 80)
+        XCTAssertLessThan(top, topBarBottom, "the chat header sits where the global top bar would be")
         let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
         for i in 1...12 {
             field.tap()
