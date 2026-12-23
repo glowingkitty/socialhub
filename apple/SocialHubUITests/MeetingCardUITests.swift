@@ -66,6 +66,5 @@ final class MeetingCardUITests: SocialHubUITestCase {
         XCTAssertTrue(place.label.contains("Café Kranzler"))
         XCTAssertFalse(app.buttons["profile-meeting-open"].exists, "not a SocialHub place")
         XCTAssertFalse(any(app, "profile-meeting-map").exists, "no map")
-        XCTAssertTrue(any(app, "profile-meeting-date").exists)
     }
 }

@@ -393,7 +393,6 @@ struct ProfileCardsView: View {
                     if let place {
                         MeetingPlaceDetails(place: place)
                             .metHereScrollTarget()
-                            .accessibilityIdentifier("profile-met-here")
                     }
                 }
             }
