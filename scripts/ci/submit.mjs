@@ -97,14 +97,21 @@ const knownRed = (() => {
   return [...lines].map(([id, owner]) => `${id}=${owner}`).join('\n');
 })();
 const appleEnv = { ...process.env, SOCIALHUB_KNOWN_RED: knownRed };
-const applePlan = JSON.parse(execFileSync('node', ['scripts/ci/affected.mjs', base, revision, 'platforms'], { encoding: 'utf8' }));
+// One selection for every Apple app (owner, 23 Dec 2026): the shared devhost apple-select reads
+// tests/apple-selection.json; the JS copy in affected.mjs remains only as the runner-side fallback.
+const devhost = process.env.DEVHOST_BIN || '/home/superdev/.local/bin/devhost';
+const select = (...args) => execFileSync(devhost, ['apple-select', process.cwd(), base, revision, ...args],
+  { encoding: 'utf8', env: { ...appleEnv, APPLE_SELECT_KNOWN_RED: knownRed } });
+const applePlan = JSON.parse(select('platforms') || '{}');
 const kitTests = execFileSync('node', ['scripts/ci/affected.mjs', base, revision, 'kit'], { encoding: 'utf8' }).split('\n').filter(Boolean);
 const applePlatforms = Object.keys(applePlan);
 if (kitTests.length && !applePlatforms.includes('mac')) applePlatforms.push('kit');
 record.apple_selection = {};
+const tier1Tests = { kit: kitTests };
 for (const platform of Object.keys(applePlan)) {
-  const report = JSON.parse(execFileSync('node', ['scripts/ci/affected.mjs', base, revision, platform, '--report'], { encoding: 'utf8', env: appleEnv }));
+  const report = JSON.parse(select(platform, '--report'));
   record.apple_selection[platform] = { tests: report.tests, deferred: report.deferred.length, red: report.red };
+  tier1Tests[platform] = report.tests;
   log(`Tier 1 ${platform}: ${applePlan[platform].test ? `${report.tests.length} test(s)` : 'compile only'}`
     + `${report.tests.length ? `: ${report.tests.join(', ')}` : ''}`
     + `${report.deferred.length ? `; ${report.deferred.length} more left to the nightly run` : ''}`
@@ -161,6 +168,7 @@ try {
   const pools = intel ? runnerLabels : runnerLabels.slice(0, 1);
   // Older workflow versions on dev run all three platforms and take no red-on-dev list.
   const selectiveWorkflow = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('known_red:');
+  const testsWorkflow = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('tier1_tests:');
   const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', 'apple/CoreHeaders',
     'apple/SignalImportHeaders', 'apple/scripts/build-core.sh', 'apple/scripts/prepare-summary-runtime.sh'];
   const xcodeOf = (commit) => (git('show', `${commit}:.github/workflows/apple.yml`).match(/DEVELOPER_DIR: (.+)/) ?? [])[1];
@@ -202,6 +210,7 @@ try {
       const inputs = {
         mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,
         ...(selectiveWorkflow ? { tier1_platforms: JSON.stringify(applePlatforms), known_red: knownRed } : {}),
+        ...(testsWorkflow ? { tier1_tests: JSON.stringify(tier1Tests) } : {}),
         ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...native,
       };
       const queued = Date.now();
