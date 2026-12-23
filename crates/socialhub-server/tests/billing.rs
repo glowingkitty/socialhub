@@ -187,10 +187,22 @@ fn without_keys_plans_show_but_payments_are_unavailable() {
         plans["plans"][3]["price"],
         json!({"month": 1000, "year": 10000})
     );
+    // Owner decisions 23 Dec 2026: Pro has 15 new posts a day, 750 public replies a month (25 a
+    // day) and 75 photo units a month (25 a day); a video is 5 units; no separate video limits.
+    assert_eq!(
+        plans["plans"][2]["limits"]["posts"],
+        json!({"month": null, "day": 15})
+    );
     assert_eq!(
         plans["plans"][2]["limits"]["public_posts"],
-        json!({"month": 1000, "day": 50})
+        json!({"month": 750, "day": 25})
     );
+    assert_eq!(
+        plans["plans"][2]["limits"]["public_media"],
+        json!({"month": 75, "day": 25})
+    );
+    assert!(plans["plans"][2]["limits"].get("videos").is_none());
+    assert_eq!(plans["units"], json!({"photo": 1, "video": 5}));
     fail(
         alice.post_json(
             "/billing/checkout",

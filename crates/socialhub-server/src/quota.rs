@@ -198,8 +198,8 @@ pub async fn check_storage(
 }
 
 /// The upload-time AI check (`POST /media/ai-check`) of a public draft's item costs as much as
-/// checking it at posting, so it takes the item from the public quota at once (a photo's units,
-/// or one video) and remembers the object in `quota_prepaid`. Checking the same object again is
+/// checking it at posting, so it takes the item's public media units at once (a photo
+/// `photo_units`, a video `video_units`) and remembers the object in `quota_prepaid`. Checking the same object again is
 /// free. Returns false when it was already counted.
 pub async fn prepay_check(
     c: &mut PgConnection,
@@ -213,11 +213,9 @@ pub async fn prepay_check(
     let video = manifest["mime"]
         .as_str()
         .is_some_and(|t| t.starts_with("video/"));
-    let (metric, amount) = if video {
-        (Metric::Videos, 1)
-    } else {
-        (Metric::PublicMedia, s.settings.limits.quotas.photo_units)
-    };
+    let q = &s.settings.limits.quotas;
+    let metric = Metric::PublicMedia;
+    let amount = if video { q.video_units } else { q.photo_units };
     let fresh = sqlx::query(
         "INSERT INTO quota_prepaid(object_id,account_id,metric,amount) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
     )

@@ -1361,9 +1361,9 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         self.post_payload_counted(payload, audience, parent, None)
     }
-    /// Like `post_payload`, with the post's video minutes (rounded up per video) for the plan
-    /// quotas. The server cannot see them in an encrypted body; without them a public video
-    /// counts one minute and a private one none.
+    /// Like `post_payload`, with the post's video minutes (rounded up per video). Current servers
+    /// count a post's media items, not minutes (docs/specs/subscriptions.md); the number is still
+    /// sent for older servers.
     pub fn post_payload_counted(
         &mut self,
         payload: Value,
@@ -1489,16 +1489,10 @@ impl<T: Transport> Client<T> {
         if !media.is_empty() {
             usage.insert("media_items".into(), json!(media.len()));
         }
+        // The server no longer counts video minutes (owner decisions, 23 Dec 2026: no separate
+        // video allowances); still sent when given, since older servers expect it.
         if let Some(minutes) = video_minutes {
             usage.insert("video_minutes".into(), json!(minutes));
-        }
-        // Videos have their own allowance; the server cannot see a private post's media types.
-        let videos = media
-            .iter()
-            .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
-            .count();
-        if videos > 0 {
-            usage.insert("videos".into(), json!(videos));
         }
         if !usage.is_empty() {
             request["usage"] = Value::Object(usage);

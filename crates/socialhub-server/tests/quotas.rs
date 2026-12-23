@@ -1,10 +1,13 @@
-//! Plan quotas and the launch promo (docs/specs/subscriptions.md): Free accounts reply and join
-//! but publishing needs Plus (402 `plan_required`), each paid tier hits its own monthly and daily
-//! caps with a friendly error code and reset time, public photos count in units, videos have
-//! their own allowance, uploads count bytes, storage has a cap, events follow the plan's
-//! planning horizon, the first N email-verified signups get Plus for a while and fall back to
-//! Free through the development clock, guests cannot post, and `SOCIALHUB_LIMITS` overrides
-//! change single numbers.
+//! Plan quotas and the launch promo (docs/specs/subscriptions.md, owner decisions 23 Dec 2026):
+//! Free accounts reply and join but publishing needs Plus (402 `plan_required`); new posts have
+//! a daily cap per plan (public and private together, one post whatever its photos), replies
+//! (`public_posts`, `private_posts`) have their own counters, public photos and videos share one
+//! allowance in units (a photo 1, a video 5), private videos count only as private media, making
+//! a private post public is checked and takes its public units then, uploads count bytes, storage
+//! has a cap, events follow the plan's planning horizon, the first N email-verified signups get
+//! Plus for a while and fall back to Free through the development clock, guests cannot post,
+//! `SOCIALHUB_LIMITS` overrides change single numbers, and the migration to the new counters keeps
+//! the running periods.
 mod common;
 use common::*;
 use serde_json::{json, Value};
@@ -13,6 +16,15 @@ use socialhub_server::limits::{Limits, Window};
 
 /// A server whose limits come from a `SOCIALHUB_LIMITS` JSON, as `Settings::from_env` reads it.
 fn system(limits: &str) -> System {
+    configured(limits, false)
+}
+
+/// Like `system`, with the deterministic moderation mock checking public content.
+fn moderated(limits: &str) -> System {
+    configured(limits, true)
+}
+
+fn configured(limits: &str, mock: bool) -> System {
     let limits: Limits = serde_json::from_str(limits).unwrap();
     let system = System::configured(move |s| {
         // Only the given limits replace the harness's: keep its namespace and its per-address
@@ -25,9 +37,14 @@ fn system(limits: &str) -> System {
         s.limits.signups_per_ip = harness.signups_per_ip;
         s.limits.guest_pow = harness.guest_pow;
         s.limits.lookups = harness.lookups;
-        // Only the plan quotas are under test; the short-window post limit stays out of the way.
+        // Only the plan quotas are under test; the short-window post and comment limits stay
+        // out of the way.
         s.limits.account.posts = Window::default();
+        s.limits.account.comments = Window::default();
         s.anonymous_pow_bits = 0;
+        if mock {
+            s.moderation.provider = "mock".into();
+        }
     });
     system.seed_space();
     system
@@ -78,102 +95,205 @@ fn shift_days(s: &System, days: i64) {
         .store(days * 86_400, std::sync::atomic::Ordering::Relaxed);
 }
 
+fn used(q: &Value, metric: &str, period: &str) -> u64 {
+    q["quotas"][metric][period]["used"].as_u64().unwrap()
+}
+
 #[test]
-fn each_tier_hits_its_own_post_limits_with_a_reset_time() {
-    let s = system(
-        r#"{"quotas":{"plus":{"public_posts":{"day":2},"private_posts":{"month":3}},
-            "pro":{"public_posts":{"day":3}}},"promo":{"slots":0}}"#,
-    );
+fn each_paid_tier_has_its_own_daily_new_post_cap_with_a_reset_time() {
+    let s = system(r#"{"promo":{"slots":0}}"#);
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bob", false);
+    let mut max = s.user("max", false);
     on_plan(&s, &bob, "pro");
+    on_plan(&s, &max, "max");
     connect(&mut alice, &mut bob);
 
     let q = quota(&mut alice);
     assert_eq!(q["plan"], "plus");
     assert_eq!(q["publishes"], true);
     assert_eq!(q["enforced"], true);
-    assert_eq!(q["quotas"]["public_posts"]["day"]["limit"], 2);
-    assert_eq!(q["quotas"]["public_posts"]["month"]["limit"], 300);
-    assert_eq!(q["quotas"]["public_media"]["month"]["limit"], 30);
-    assert_eq!(q["units"], json!({"photo":1,"video":0}));
-    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 3);
+    assert_eq!(q["quotas"]["posts"]["day"]["limit"], 10);
+    assert!(
+        q["quotas"]["posts"]["month"].is_null(),
+        "no monthly post limit"
+    );
+    assert_eq!(q["quotas"]["public_posts"]["month"]["limit"], 400);
+    assert_eq!(q["quotas"]["public_posts"]["day"]["limit"], 15);
+    assert_eq!(q["quotas"]["private_posts"]["month"]["limit"], 1000);
+    assert_eq!(q["quotas"]["public_media"]["month"]["limit"], 45);
+    assert_eq!(q["quotas"]["public_media"]["day"]["limit"], 15);
+    assert_eq!(q["quotas"]["private_media"]["month"]["limit"], 600);
+    assert_eq!(q["units"], json!({"photo":1,"video":5}));
+    for gone in ["videos", "video_minutes"] {
+        assert!(q["quotas"].get(gone).is_none(), "{gone}");
+    }
     assert_eq!(q["quotas"]["profile_checks"]["month"]["limit"], 4);
     assert_eq!(q["storage"]["limit"], 10u64 << 30);
     assert_eq!(q["event_days"], 92);
+    assert_eq!(quota(&mut bob)["quotas"]["posts"]["day"]["limit"], 15);
+    assert_eq!(quota(&mut max)["quotas"]["posts"]["day"]["limit"], 20);
 
-    // Plus: two public posts a day here; the third is refused, counted nowhere.
-    alice.post("one", "public", None).unwrap();
-    alice.post("two", "public", None).unwrap();
-    fail(
-        alice.post("three", "public", None),
-        "429: quota_public_posts",
-    );
-    let q = quota(&mut alice);
-    assert_eq!(q["quotas"]["public_posts"]["day"]["left"], 0);
-    assert_eq!(q["quotas"]["public_posts"]["month"]["used"], 2);
+    // Plus: ten new posts a day, public and private together; the eleventh is refused and
+    // counted nowhere.
+    for i in 0..10 {
+        let audience = if i % 2 == 0 { "public" } else { "met" };
+        alice.post(&format!("post {i}"), audience, None).unwrap();
+    }
+    fail(alice.post("eleven", "met", None), "429: quota_posts");
+    fail(alice.post("eleven", "public", None), "429: quota_posts");
     assert_eq!(
-        s.count("SELECT count(*) FROM posts WHERE payload->>'text'='three'"),
+        s.count("SELECT count(*) FROM posts WHERE payload->>'text'='eleven'"),
         0
     );
+    let q = quota(&mut alice);
+    assert_eq!(used(&q, "posts", "day"), 10);
+    assert_eq!(q["quotas"]["posts"]["day"]["left"], 0);
+    // Posts are not replies.
+    assert_eq!(used(&q, "public_posts", "month"), 0);
+    assert_eq!(used(&q, "private_posts", "month"), 0);
 
-    // The daily cap resets at the next UTC midnight.
-    let reset = q["quotas"]["public_posts"]["day"]["resets_at"]
+    // The day ends at the next UTC midnight.
+    let reset = q["quotas"]["posts"]["day"]["resets_at"]
         .as_str()
         .unwrap()
         .to_owned();
     assert!(reset.contains("T00:00:00"), "{reset}");
 
-    // Private posts have their own monthly cap.
-    for i in 0..3 {
-        alice.post(&format!("met {i}"), "met", None).unwrap();
-    }
-    fail(alice.post("met 3", "met", None), "429: quota_private_posts");
-
-    // Pro: three public posts a day here.
-    assert_eq!(quota(&mut bob)["plan"], "pro");
-    for i in 0..3 {
+    // Pro: fifteen.
+    for i in 0..15 {
         bob.post(&format!("bob {i}"), "public", None).unwrap();
     }
-    fail(bob.post("bob 3", "public", None), "quota_public_posts");
+    fail(bob.post("bob 15", "public", None), "quota_posts");
 
-    // The next UTC day the daily cap is back; the monthly count goes on.
+    // The next UTC day the cap is back.
     shift_days(&s, 1);
-    let q = quota(&mut alice);
-    assert_eq!(q["quotas"]["public_posts"]["day"]["used"], 0);
+    assert_eq!(used(&quota(&mut alice), "posts", "day"), 0);
     alice.post("tomorrow", "public", None).unwrap();
 }
 
 #[test]
-fn media_units_video_minutes_and_upload_bytes_are_counted() {
+fn a_post_counts_once_and_replies_have_their_own_counters() {
     let s = system(
-        r#"{"quotas":{"plus":{"public_media":{"day":6},"private_media":{"day":3},"videos":{"day":5,"month":5},
-            "video_minutes":{"month":3},"upload_bytes":{"month":200000}}},"promo":{"slots":0}}"#,
+        r#"{"promo":{"slots":0},"quotas":{"plus":{"posts":{"day":2},"public_posts":{"day":2}}}}"#,
     );
     let mut carol = s.user("carol", true);
     let mut dave = s.user("dave", true);
     connect(&mut carol, &mut dave);
 
-    // A photo is one unit; a video takes none (it counts in `videos`).
-    let p = photo(&mut carol, 10);
-    carol
-        .post_with_media("photo", "public", None, &[p])
-        .unwrap();
-    let v = video(&mut carol);
-    carol
-        .post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(2))
+    // Four photos in one post: one post, four units.
+    let photos: Vec<Value> = (0..4).map(|i| photo(&mut carol, 10 + i)).collect();
+    let public = carol
+        .post_with_media("four photos", "public", None, &photos)
         .unwrap();
     let q = quota(&mut carol);
-    assert_eq!(q["quotas"]["public_media"]["day"]["used"], 1);
-    assert_eq!(q["quotas"]["videos"]["day"]["used"], 1);
-    assert_eq!(q["quotas"]["video_minutes"]["month"]["used"], 2);
-    let six: Vec<Value> = (0..6).map(|i| photo(&mut carol, 30 + i)).collect();
+    assert_eq!(used(&q, "posts", "day"), 1);
+    assert_eq!(used(&q, "public_media", "day"), 4);
+    let met = carol.post("for friends", "met", None).unwrap();
+    fail(carol.post("a third", "public", None), "quota_posts");
+
+    // Replies are no posts: they work after the day's posts are used up, and count apart.
+    let (public, met) = (id(&public), id(&met));
+    carol.post("reply one", "public", Some(&public)).unwrap();
+    carol.post("reply two", "public", Some(&public)).unwrap();
     fail(
-        carol.post_with_media("six more", "public", None, &six),
+        carol.post("reply three", "public", Some(&public)),
+        "quota_public_posts",
+    );
+    carol.post("a private reply", "met", Some(&met)).unwrap();
+    dave.post("a friend's reply", "met", Some(&met)).unwrap();
+    let q = quota(&mut carol);
+    assert_eq!(used(&q, "posts", "day"), 2);
+    assert_eq!(used(&q, "public_posts", "day"), 2);
+    assert_eq!(used(&q, "public_posts", "month"), 2);
+    assert_eq!(used(&q, "private_posts", "month"), 1);
+    let q = quota(&mut dave);
+    assert_eq!(used(&q, "private_posts", "month"), 1);
+    assert_eq!(used(&q, "posts", "day"), 0);
+}
+
+#[test]
+fn public_photos_and_videos_share_units_and_private_videos_count_as_media() {
+    // Plus: 45 units a month, 15 a day.
+    let s = system(r#"{"promo":{"slots":0}}"#);
+    let mut erin = s.user("erin", true);
+    let mut fay = s.user("fay", true);
+    connect(&mut erin, &mut fay);
+
+    // A photo is one unit, a video five.
+    let p = photo(&mut erin, 10);
+    erin.post_with_media("photo", "public", None, &[p]).unwrap();
+    let v = video(&mut erin);
+    erin.post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(2))
+        .unwrap();
+    let q = quota(&mut erin);
+    assert_eq!(used(&q, "public_media", "day"), 6);
+    assert_eq!(used(&q, "public_media", "month"), 6);
+    // Two more videos are fifteen units: over the day's fifteen (16 in all).
+    let two = [video(&mut erin), video(&mut erin)];
+    fail(
+        erin.post_payload_counted(
+            json!({"text":"two clips","media":two}),
+            "public",
+            None,
+            Some(2),
+        ),
         "quota_public_media",
     );
+    // A photo and a video still fit the day (12 of 15).
+    let mixed = [photo(&mut erin, 20), video(&mut erin)];
+    erin.post_payload_counted(
+        json!({"text":"mixed","media":mixed}),
+        "public",
+        None,
+        Some(1),
+    )
+    .unwrap();
+    assert_eq!(used(&quota(&mut erin), "public_media", "day"), 12);
     // A text-only public post still works.
-    carol.post("words only", "public", None).unwrap();
+    erin.post("words only", "public", None).unwrap();
+
+    // A private video is one private item, nothing public, and however long it says it is.
+    let v = video(&mut fay);
+    fay.post_payload_counted(
+        json!({"text":"for friends","media":[v]}),
+        "met",
+        None,
+        Some(3),
+    )
+    .unwrap();
+    let q = quota(&mut fay);
+    assert_eq!(used(&q, "private_media", "day"), 1);
+    assert_eq!(used(&q, "public_media", "month"), 0);
+    assert_eq!(used(&q, "posts", "day"), 1);
+
+    // The month's units (no clock shift: a month end would reset them): eight here, so a
+    // video and three photos fit and one more photo does not.
+    let s =
+        system(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_media":{"month":8,"day":50}}}}"#);
+    let mut gus = s.user("gus", true);
+    let v = video(&mut gus);
+    gus.post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(1))
+        .unwrap();
+    let three: Vec<Value> = (0..3).map(|i| photo(&mut gus, 50 + i)).collect();
+    gus.post_with_media("three", "public", None, &three)
+        .unwrap();
+    let p = photo(&mut gus, 60);
+    fail(
+        gus.post_with_media("one more", "public", None, &[p]),
+        "quota_public_media",
+    );
+    assert_eq!(used(&quota(&mut gus), "public_media", "month"), 8);
+}
+
+#[test]
+fn private_media_and_upload_bytes_are_counted() {
+    let s = system(
+        r#"{"quotas":{"plus":{"private_media":{"day":3},"upload_bytes":{"month":200000}}},"promo":{"slots":0}}"#,
+    );
+    let mut carol = s.user("carol", true);
+    let mut dave = s.user("dave", true);
+    connect(&mut carol, &mut dave);
 
     // Private media are items: four photos are over a cap of three a day.
     let items: Vec<Value> = (0..4).map(|i| photo(&mut carol, 40 + i)).collect();
@@ -187,13 +307,6 @@ fn media_units_video_minutes_and_upload_bytes_are_counted() {
     assert_eq!(
         quota(&mut carol)["quotas"]["private_media"]["day"]["used"],
         2
-    );
-
-    // Video minutes count public and private videos (a declared 2 with 1 left; the item fits).
-    let v = video(&mut carol);
-    fail(
-        carol.post_payload_counted(json!({"text":"long","media":[v]}), "met", None, Some(2)),
-        "quota_video_minutes",
     );
 
     // Upload bytes: every encrypted object counts when it is created.
@@ -224,11 +337,131 @@ fn media_units_video_minutes_and_upload_bytes_are_counted() {
     assert_eq!(body["period"], "month");
     assert_eq!(body["limit"], 200_000);
     assert_eq!(body["left"], 80_000);
-    assert!(body["resets_at"].as_str().unwrap().contains("-01T00:00:00"));
+    assert!(body["resets_at"].as_str().unwrap().contains("T00:00:00"));
     assert_eq!(
         quota(&mut dave)["quotas"]["upload_bytes"]["month"]["used"],
         120_000
     );
+}
+
+#[test]
+fn making_a_private_post_public_is_checked_and_takes_its_units_then() {
+    let s = moderated(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_media":{"day":4}}}}"#);
+    let mut gina = s.user("gina", true);
+    let mut hal = s.user("hal", true);
+    connect(&mut gina, &mut hal);
+
+    // Private with two photos: no public units yet.
+    let photos: Vec<Value> = (0..2).map(|i| photo(&mut gina, 70 + i)).collect();
+    let post = id(&gina
+        .post_with_media("Workshop evening", "met", None, &photos)
+        .unwrap());
+    let q = quota(&mut gina);
+    assert_eq!(used(&q, "public_media", "day"), 0);
+    assert_eq!(used(&q, "private_media", "day"), 2);
+    assert_eq!(used(&q, "posts", "day"), 1);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{post}' AND visibility='private'"
+        )),
+        1
+    );
+
+    // Made public: checked, and its photos take public units now; it is no new post.
+    let r = gina.change_post_audience(&post, "public").unwrap();
+    assert_eq!(r["status"], "published");
+    assert_eq!(r["visibility"], "public");
+    let q = quota(&mut gina);
+    assert_eq!(used(&q, "public_media", "day"), 2);
+    assert_eq!(used(&q, "posts", "day"), 1);
+    assert_eq!(used(&q, "public_posts", "month"), 0);
+
+    // Over the public units: refused, and the post stays private.
+    let photos: Vec<Value> = (0..3).map(|i| photo(&mut gina, 80 + i)).collect();
+    let other = id(&gina
+        .post_with_media("Three more", "met", None, &photos)
+        .unwrap());
+    fail(
+        gina.change_post_audience(&other, "public"),
+        "quota_public_media",
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{other}' AND visibility='private'"
+        )),
+        1
+    );
+    assert_eq!(used(&quota(&mut gina), "public_media", "day"), 2);
+
+    // A post the check blocks does not become public either.
+    let bad = id(&gina.post("I know where you live.", "met", None).unwrap());
+    let r = gina.change_post_audience(&bad, "public").unwrap();
+    assert_eq!(r["status"], "blocked");
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id='{bad}' AND visibility='private'"
+        )),
+        1
+    );
+}
+
+#[test]
+fn the_migration_moves_root_posts_out_of_the_reply_counters_of_the_running_periods() {
+    let s = system(r#"{"promo":{"slots":0}}"#);
+    let mut kai = s.user("kai", true);
+    let mut lou = s.user("lou", true);
+    connect(&mut kai, &mut lou);
+    let kai_id = id(&kai.account);
+    let lou_id = id(&lou.account);
+    kai.post("one", "public", None).unwrap();
+    kai.post("two", "public", None).unwrap();
+    kai.post("three", "met", None).unwrap();
+    let theirs = id(&lou.post("ask me", "public", None).unwrap());
+    kai.post("a reply", "public", Some(&theirs)).unwrap();
+
+    // The counters as the old rules left them: root posts and replies together in
+    // public_posts / private_posts, no `posts`, and the dropped video counters.
+    s.sql(&format!(
+        "UPDATE quota_usage SET used=3 WHERE account_id='{kai_id}' AND metric='public_posts';
+         INSERT INTO quota_usage(account_id,metric,period,period_start,used)
+           SELECT account_id,'private_posts',period,period_start,1 FROM quota_usage
+           WHERE account_id='{kai_id}' AND metric='public_posts';
+         INSERT INTO quota_usage(account_id,metric,period,period_start,used)
+           VALUES('{kai_id}','public_posts','m','2020-01-01',50),
+                 ('{kai_id}','videos','m',(now() AT TIME ZONE 'UTC')::date,2);
+         DELETE FROM quota_usage WHERE metric='posts';"
+    ));
+    s.sql(include_str!("../migrations/0136_quota_posts.sql"));
+
+    let row = |who: &str, metric: &str, period: &str| {
+        s.count(&format!(
+            "SELECT COALESCE(sum(used),0)::bigint FROM quota_usage WHERE account_id='{who}' AND metric='{metric}'
+               AND period='{period}' AND period_start > '2020-01-01'"
+        ))
+    };
+    // Kai: two public root posts out of public_posts (the reply stays), the met one out of
+    // private_posts; today's three root posts in `posts`.
+    assert_eq!(row(&kai_id, "public_posts", "m"), 1);
+    assert_eq!(row(&kai_id, "public_posts", "d"), 1);
+    assert_eq!(row(&kai_id, "private_posts", "m"), 0);
+    assert_eq!(row(&kai_id, "private_posts", "d"), 0);
+    assert_eq!(row(&kai_id, "posts", "d"), 3);
+    assert_eq!(row(&lou_id, "posts", "d"), 1);
+    // Finished months stay; the video counters are gone.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT used FROM quota_usage WHERE account_id='{kai_id}' AND period_start='2020-01-01'"
+        )),
+        50
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM quota_usage WHERE metric IN ('videos','video_minutes')"),
+        0
+    );
+    let q = quota(&mut kai);
+    assert_eq!(used(&q, "posts", "day"), 3);
+    assert_eq!(used(&q, "public_posts", "month"), 1);
+    assert_eq!(q["quotas"]["posts"]["day"]["left"], 7);
 }
 
 #[test]
@@ -332,16 +565,23 @@ fn guests_cannot_post_upload_or_have_a_quota() {
 #[test]
 fn limits_json_overrides_single_numbers_and_the_test_stack_still_parses() {
     let l: Limits = serde_json::from_str(
-        r#"{"quotas":{"enabled":false,"plus":{"video_minutes":{"month":45}}},"promo":{"slots":250,"days":14}}"#,
+        r#"{"quotas":{"enabled":false,"plus":{"posts":{"day":12}}},"promo":{"slots":250,"days":14}}"#,
     )
     .unwrap();
     let d = Limits::default();
     assert!(!l.quotas.enabled);
-    assert_eq!(l.quotas.plus.video_minutes.month, Some(45));
+    assert_eq!(l.quotas.plus.posts.day, Some(12));
+    assert_eq!(l.quotas.plus.posts.month, None);
     assert_eq!(l.quotas.plus.public_posts, d.quotas.plus.public_posts);
     assert_eq!(l.quotas.free, d.quotas.free);
     assert_eq!((l.promo.slots, l.promo.days), (250, 14));
     assert_eq!(l.account, d.account);
+    // A configuration from before the change (separate video allowances) still loads.
+    let old: Limits = serde_json::from_str(
+        r#"{"quotas":{"plus":{"video_minutes":{"month":45},"videos":{"day":1}}}}"#,
+    )
+    .unwrap();
+    assert_eq!(old.quotas.plus, d.quotas.plus);
 
     // The seeded E2B web stack relaxes the post limits and the plan quotas.
     let script = std::fs::read_to_string(
@@ -358,45 +598,6 @@ fn limits_json_overrides_single_numbers_and_the_test_stack_still_parses() {
     assert_eq!(stack.account.posts, Window::default());
     assert!(!stack.quotas.enabled);
     assert_eq!(stack.quotas.free, d.quotas.free);
-}
-
-#[test]
-fn videos_have_their_own_allowance_and_a_full_day_of_photos_does_not_block_them() {
-    // Plus: 3 videos a month, 1 a day (docs/specs/subscriptions.md); photos 5 units a day here.
-    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_media":{"day":5}}}}"#);
-    let mut erin = s.user("erin", true);
-    let photos: Vec<Value> = (0..5).map(|i| photo(&mut erin, 60 + i)).collect();
-    erin.post_with_media("five photos", "public", None, &photos)
-        .unwrap();
-    assert_eq!(quota(&mut erin)["quotas"]["public_media"]["day"]["left"], 0);
-    // The "5 of 5" report: a video still fits, in its own allowance.
-    let v = video(&mut erin);
-    erin.post_payload_counted(json!({"text":"clip","media":[v]}), "public", None, Some(1))
-        .unwrap();
-    // One video a day on Plus; a private one counts too (the core declares it).
-    let v = video(&mut erin);
-    fail(
-        erin.post_payload_counted(json!({"text":"clip 2","media":[v]}), "met", None, Some(1)),
-        "quota_videos",
-    );
-    let q = quota(&mut erin);
-    assert_eq!(q["quotas"]["videos"]["day"]["used"], 1);
-    assert_eq!(q["quotas"]["videos"]["month"]["limit"], 3);
-
-    // The month's allowance (no clock shift: a month end would reset it).
-    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"videos":{"month":2,"day":5}}}}"#);
-    let mut fay = s.user("fay", true);
-    for (text, audience) in [("one", "met"), ("two", "public")] {
-        let v = video(&mut fay);
-        fay.post_payload_counted(json!({"text":text,"media":[v]}), audience, None, Some(1))
-            .unwrap();
-    }
-    let v = video(&mut fay);
-    fail(
-        fay.post_payload_counted(json!({"text":"three","media":[v]}), "met", None, Some(1)),
-        "quota_videos",
-    );
-    assert_eq!(quota(&mut fay)["quotas"]["videos"]["month"]["used"], 2);
 }
 
 #[test]
@@ -445,18 +646,26 @@ fn free_accounts_reply_and_join_but_publishing_needs_plus() {
         hana.post_json("/media/ai-check", json!({"manifest": p})),
         "402: plan_required",
     );
+    // Free keeps its reply limits: 100 public replies a month (10 a day), 300 private ones;
+    // no new posts and no media.
+    let q = quota(&mut hana);
+    assert_eq!(q["quotas"]["public_posts"]["month"]["limit"], 100);
+    assert_eq!(q["quotas"]["public_posts"]["day"]["limit"], 10);
+    assert_eq!(q["quotas"]["private_posts"]["month"]["limit"], 300);
+    assert_eq!(q["quotas"]["public_media"]["month"]["limit"], 0);
+    assert!(q["quotas"]["posts"]["day"].is_null());
+    assert_eq!(q["quotas"]["public_posts"]["month"]["used"], 1);
     // Subscribing (or the promo) unlocks it; the earlier refusals counted nothing.
     on_plan(&s, &hana, "plus");
     hana.post("hello again", "public", None).unwrap();
-    assert_eq!(
-        quota(&mut hana)["quotas"]["public_posts"]["month"]["used"],
-        2
-    );
+    let q = quota(&mut hana);
+    assert_eq!(q["quotas"]["public_posts"]["month"]["used"], 1);
+    assert_eq!(q["quotas"]["posts"]["day"]["used"], 1);
 }
 
 #[test]
 fn events_follow_the_plans_planning_horizon_and_do_not_count_as_posts() {
-    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"public_posts":{"day":1}}}}"#);
+    let s = system(r#"{"promo":{"slots":0},"quotas":{"plus":{"posts":{"day":1}}}}"#);
     let mut jan = s.user("jan", true);
     let event = |days: i64| {
         let start = chrono::Utc::now() + chrono::Duration::days(days);
@@ -475,6 +684,7 @@ fn events_follow_the_plans_planning_horizon_and_do_not_count_as_posts() {
     jan.item_write("event", event(11), "public", &[], None)
         .unwrap();
     jan.post("still one post", "public", None).unwrap();
+    fail(jan.post("a second post", "public", None), "quota_posts");
     // Pro and Max plan a year ahead.
     on_plan(&s, &jan, "pro");
     jan.item_write("event", event(300), "public", &[], None)
