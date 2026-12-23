@@ -43,7 +43,7 @@ async function fill(form: Locator, email = 'someone@example.org') {
   await form.getByRole('textbox', { name: /Explain why/ }).fill('It is a private photo of me, shared without my consent.');
   await form.getByRole('textbox', { name: /Your email/ }).fill(email);
   await expect(send).toBeDisabled();
-  await form.getByRole('checkbox', { name: /in good faith/ }).check();
+  await form.getByRole('switch', { name: /in good faith/ }).check();
   await expect(send).toBeEnabled();
   return send;
 }
@@ -95,7 +95,7 @@ test('a space links to its event card and both menus lead to the targeted reques
   await expect(form.getByRole('textbox', { name: /Contact email/ })).toHaveValue('');
   await form.getByRole('radio', { name: 'Wrong information' }).check();
   await form.getByRole('textbox', { name: /Explain why/ }).fill('Please check the opening hours.');
-  await form.getByRole('checkbox', { name: /in good faith/ }).check();
+  await form.getByRole('switch', { name: /in good faith/ }).check();
   await form.getByRole('button', { name: 'Send request' }).click();
   await expect(form.getByRole('heading', { name: 'We received your request' })).toBeVisible();
   await expect(form.getByText('A person will review your request.', { exact: true })).toBeVisible();

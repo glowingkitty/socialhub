@@ -9,9 +9,9 @@ async function toggleMenu(page:Page){
 async function menuGlyphs(page:Page){
  const accent=await page.locator('html').evaluate(element=>getComputedStyle(element).getPropertyValue('--accent').trim());
  const colour=`rgb(${[1,3,5].map(offset=>parseInt(accent.slice(offset,offset+2),16)).join(', ')})`;
- // The trailing glyphs (⌕ ↗) sit in Settings → About.
+ // The row icons of Settings → About → Demo and tools follow the palette.
  await openSettings(page,'About');
- const glyphs=page.locator('.settings-page .menu-item > span');await expect(glyphs).toHaveCount(MEDIA_OFF ? 3 : 4);
+ const glyphs=page.locator('[data-testid="about-tools"] .settings-row-icon');await expect(glyphs).toHaveCount(MEDIA_OFF ? 4 : 5);
  await expect(page.getByRole('link', {name:/Watch UI walkthroughs/})).toHaveCount(MEDIA_OFF ? 0 : 1);
  for(const glyph of await glyphs.all())await expect(glyph).toHaveCSS('color',colour);
  return colour;
@@ -65,7 +65,7 @@ test('settings appearance persists across palette, hash navigation, panes, reloa
  await page.reload();await effective(page,'light');await choice(page,'light');expect(new URL(page.url()).hash).toBe('#events');
  expect(new URL(page.url()).searchParams.get('palette')).toBe('orchid');
  expect(await page.evaluate(()=>localStorage.getItem('socialhub-appearance'))).toBe('light');
- await menu(page);const glyphColour=await menuGlyphs(page);await page.locator('.menu-item').filter({hasText:'Search this section'}).click();const closeSearch=page.getByRole('button',{name:'Close search',exact:true});await expect(closeSearch).toHaveCSS('color',glyphColour);await closeSearch.click();
+ await menu(page);const glyphColour=await menuGlyphs(page);await page.getByTestId('search-this-section').click();const closeSearch=page.getByRole('button',{name:'Close search',exact:true});await expect(closeSearch).toHaveCSS('color',glyphColour);await closeSearch.click();
  await healthy(page);expect(errors).toEqual([]);
 });
 

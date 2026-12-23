@@ -112,7 +112,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
             else if item.hasPrefix("rejected-") { .privacy }
             else if item.hasPrefix("security-") || item.hasPrefix("app-lock") { .security }
             else if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-") || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { .appearance }
-            else if item.hasPrefix("population-") { .about }
+            else if item.hasPrefix("population") { .about }
             else if item.hasPrefix("auto-download-") || item.hasPrefix("storage-") { .storage }
             else if item.hasPrefix("history-") { .backups }
             else { nil }

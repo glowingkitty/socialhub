@@ -13,7 +13,7 @@ test.use({ viewport: { width: 390, height: 844 } });
  */
 const PENDING = new Set<string>([
   'CommunityCreateSheet', 'CommunityReviewSettings', 'CrosspostPicker',
-  'GroupJoinPanel', 'LocalProfileForm', 'PostPoll', 'ProfileLinkPanel', 'RemovalRequestForm', 'ReportDialog',
+  'GroupJoinPanel', 'LocalProfileForm', 'PostPoll', 'ProfileLinkPanel', 'ReportDialog',
 ]);
 
 const components = readdirSync(new URL('../../src/lib/components/', import.meta.url))

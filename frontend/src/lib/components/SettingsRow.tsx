@@ -9,7 +9,7 @@
  * - `SettingsChoiceRows`: real radio buttons (keyboard and screen reader semantics), drawn as
  *   full-width rows with a check mark on the selected one. No browser radio is ever visible.
  */
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import BottomSheet from "./BottomSheet";
 import SettingsGlyph, { type SettingsGlyphName } from "./SettingsGlyph";
 import { t } from "#lib/i18n";
@@ -35,6 +35,23 @@ function Body({ icon, label, detail, tone, detailId, labelId }: Common & { detai
       {detail ? <span className="settings-row-detail" id={detailId}>{detail}</span> : null}
     </span>
   </>;
+}
+
+/** A row that only shows something (your username), with no action. */
+export function SettingsInfoRow({ testId, ...body }: Common & { testId?: string }) {
+  return <div className="settings-row" data-info data-testid={testId} data-component="SettingsRow">
+    <Body {...body} />
+  </div>;
+}
+
+/** A row that is a link (a page in the app, a legal document, a tool that opens in a new page). */
+export function SettingsLinkRow({ href, onClick, external, testId, ...body }: Common & { href: string; onClick?: (event: ReactMouseEvent<HTMLAnchorElement>) => void; /** Opens outside the app: a box-arrow instead of the arrow. */ external?: boolean; testId?: string }) {
+  const labelId = useId(), detailId = useId();
+  return <a className="settings-row" href={href} onClick={onClick} data-testid={testId} data-component="SettingsRow"
+    aria-labelledby={labelId} aria-describedby={body.detail ? detailId : undefined}>
+    <Body {...body} labelId={labelId} detailId={body.detail ? detailId : undefined} />
+    <span className="settings-row-trailing settings-row-arrow">{external ? <SettingsGlyph name="external" size={18} /> : arrow}</span>
+  </a>;
 }
 
 /** A row that opens something (trailing arrow) or does something at once. */
@@ -68,7 +85,7 @@ export function SettingsSwitchRow({ checked, onChange, disabled, testId, name, .
   </label>;
 }
 
-export interface ChoiceOption<T extends string> extends Common { value: T }
+export interface ChoiceOption<T extends string> extends Common { value: T; /** A full spoken name when the label is a short form. */ name?: string }
 
 /** One choice out of several: real radios, drawn as rows with a check mark. */
 export function SettingsChoiceRows<T extends string>({ label, value, options, onChange, disabled, onPick }: { label: string; value: T; options: ChoiceOption<T>[]; onChange: (value: T) => void; disabled?: boolean; /** Any choice made, also the current one (a choices sheet closes). */ onPick?: (value: T) => void }) {
@@ -81,9 +98,13 @@ export function SettingsChoiceRows<T extends string>({ label, value, options, on
         <Body {...option} labelId={`${detailId}-label`} detailId={option.detail ? detailId : undefined} />
         <span className="settings-row-trailing settings-row-check">
           <input type="radio" className="settings-row-input" name={name} value={option.value} checked={selected} disabled={disabled}
-            aria-labelledby={`${detailId}-label`} aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)}
+            aria-labelledby={option.name ? undefined : `${detailId}-label`} aria-label={option.name} aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)}
             onClick={() => onPick?.(option.value)}
-            onKeyUp={(event) => { if (event.key === "Enter") onPick?.(option.value); }} />
+            onKeyUp={(event) => {
+              if (event.key !== "Enter") return;
+              if (!selected) onChange(option.value);
+              onPick?.(option.value);
+            }} />
           {selected ? check : null}
         </span>
       </label>;

@@ -419,5 +419,19 @@
   "psKeySaved": "Gespeichert",
   "psCodesLeft": "{count, plural, one {# übrig} other {# übrig}}",
   "psPasskeysRow": "Passkeys",
-  "psHistoryKeep": "Verlauf im Browser behalten"
+  "psHistoryKeep": "Verlauf im Browser behalten",
+  "psSummaries": "Zusammenfassungen",
+  "psProfile": "Profil",
+  "psUsernameDetail": "Dein Nutzername: öffentlich, fest",
+  "psYourData": "Deine Daten",
+  "psExportDetail": "Eine Kopie zum Herunterladen",
+  "psContacts": "Kontakte",
+  "psDocuments": "Dokumente",
+  "psDemoTools": "Demo und Werkzeuge",
+  "psDemoData": "Demodaten",
+  "psResetDetail": "Nur auf diesem Gerät",
+  "psAccountSection": "Konto",
+  "psDiagnosticsNotice": "Nachrichten und Dateien werden nie erfasst. Du prüfst alles vor dem Senden.",
+  "psScreenshotDetail": "Nur einen, den du teilen willst",
+  "psDeviceLogs": "Geräteprotokolle"
 }

@@ -1253,7 +1253,7 @@ STATES.push(
   { id: "privacy-menu", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings],
     measure: [".settings-groups", ".settings-row", ".settings-row .settings-icon"] },
   { id: "settings-legal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("legal")],
-    measure: [".settings-back", ".settings-title", ".menu-legal a"] },
+    measure: [".settings-back", ".settings-title", "[data-testid=legal-documents] .settings-row"] },
   // Settings → Billing (14 Dec 2026; the group id stays `plan` for Stripe's return URLs): the
   // demo's Plus on the launch promo, Free, the promo's last week, usage and the App Store case
   // (native PlansUITests); compare the current-plan card, usage and the tier limits.

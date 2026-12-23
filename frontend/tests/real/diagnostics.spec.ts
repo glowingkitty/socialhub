@@ -45,7 +45,8 @@ test("review, receive and delete a real problem report", { tag: "@phone" }, asyn
   proofs.endStep("The server confirms receipt and returns a reference.");
   await openSettings(page, "Privacy");
   await menu.getByRole("button", { name: "Diagnostics" }).click();
-  await menu.getByLabel("Keep logs on this device").selectOption("0");
+  await menu.getByTestId("diagnostics-retention").click();
+  await page.getByRole("dialog", { name: "Keep logs on this device" }).getByRole("radio", { name: "Off", exact: true }).click();
   await menu.getByRole("button", { name: "Delete logs" }).click();
   await expect(menu.getByText("Logs deleted.")).toBeVisible();
   await expect(menu.getByText("No recent logs.")).toBeVisible();

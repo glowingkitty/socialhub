@@ -31,16 +31,17 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         let app = launch(extra: ["-SHTestSummaryDownload"])
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "ai")
-        let toggle = app.switches["local-summaries"]
+        // A shared settings switch row: a button with the toggle trait and On/Off as its value.
+        let toggle = app.buttons["local-summaries"]
         waitFor(toggle)
-        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertEqual(toggle.value as? String, "Off")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Gemma 4 E2B")).firstMatch.exists)
         snapshot(app, "\(device)-light-settings-summary-model")
-        toggle.switches.firstMatch.tap()
+        toggle.tap()
         let cancel = app.buttons["summary-model-cancel-gemma-4-e2b"]
         waitFor(cancel)
         cancel.tap()
-        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertEqual(toggle.value as? String, "Off")
     }
 
     func testStrangerPhotoProtectionIsOnByDefault() {
@@ -63,7 +64,7 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         for item in ["menu-edit-profile", "menu-verify", "reply-reminders", "appearance-theme", "appearance-palette",
                      "appearance-cards", "menu-export-data", "menu-add-contact", "Contact data recovery",
                      "menu-legal-imprint", "menu-legal-terms", "menu-legal-privacy", "menu-legal-guidelines",
-                     "population-0", "Search this section", "Reset demo data"] {
+                     "population", "Search this section", "Reset demo data"] {
             openSettingsGroup(app, SettingsGroupID.holding(item))
             waitFor(app.buttons[item].firstMatch)
         }

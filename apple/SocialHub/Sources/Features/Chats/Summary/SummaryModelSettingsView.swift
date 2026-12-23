@@ -1,4 +1,4 @@
-// Web counterpart: frontend/src/lib/components/SummaryModelSettings.tsx.
+// Settings → AI. Web counterpart: frontend/src/lib/components/SummaryModelSettings.tsx.
 import SocialHubKit
 import SwiftUI
 
@@ -9,26 +9,20 @@ struct SummaryModelSettingsView: View {
 
     var body: some View {
         if store.engine != .none {
+            // Settings → AI (web SummaryModelSettings.tsx): two switch rows; the on-device model's
+            // download state follows below the card (Apple-only engines).
+            SettingsSection(icon: .chip, title: L10n.Settings.psSummaries, identifier: "ai-summaries") {
+                SettingsSwitchRow(.doc, L10n.Settings.showSummaries, isOn: shown, identifier: "show-summaries") { shown = $0 }
+                SettingsSwitchRow(.chip, L10n.Settings.localSummaries, isOn: store.isOn, identifier: "local-summaries") { store.turn($0) }
+            }
             VStack(alignment: .leading, spacing: 8) {
-                Toggle(isOn: $shown) {
-                    Text(L10n.Settings.showSummaries)
-                        .font(.lexend(16, .bold))
-                }
-                .tint(theme.accent)
-                .accessibilityIdentifier("show-summaries")
-                Toggle(isOn: Binding(get: { store.isOn }, set: { store.turn($0) })) {
-                    Text(L10n.Settings.localSummaries)
-                        .font(.lexend(16, .bold))
-                        .accessibilityAddTraits(.isHeader)
-                }
-                .tint(theme.accent)
-                .accessibilityIdentifier("local-summaries")
                 if store.engine == .apple {
                     note(AppleAdvancedModel.available ? L10n.Settings.localSummariesApple : L10n.Settings.localSummariesNotReady)
                 } else if let candidate = store.gemma {
                     model(candidate)
                 }
             }
+            .padding(.horizontal, 4)
             .foregroundStyle(theme.ink)
         }
     }
