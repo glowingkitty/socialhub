@@ -210,15 +210,15 @@ final class PrivateFilesTests: XCTestCase {
             func forget(purpose: String, container: String?) {}
         }
         let fixtures = try SocialHubKitTests.fixtures()
-        var state = DemoState(fixtures: fixtures)
-        state.posts.removeLast()
+        var settings = DemoSettings()
+        settings.palette = "ocean"
         PrivateFiles.sealer = NoKeychain()
-        XCTAssertThrowsError(try LocalFixtureRepository(fixtures: fixtures, directory: root).save(state))
-        XCTAssertEqual(LocalFixtureRepository(fixtures: fixtures, directory: root).loadState().posts.count, fixtures.posts.count)
+        XCTAssertThrowsError(try LocalFixtureRepository(fixtures: fixtures, directory: root).save(settings))
+        XCTAssertNotEqual(LocalFixtureRepository(fixtures: fixtures, directory: root).loadSettings().palette, "ocean")
 
         PrivateFiles.sealer = UnsealedFiles()
-        try LocalFixtureRepository(fixtures: fixtures, directory: root).save(state)
-        XCTAssertEqual(LocalFixtureRepository(fixtures: fixtures, directory: root).loadState().posts.count, fixtures.posts.count - 1)
+        try LocalFixtureRepository(fixtures: fixtures, directory: root).save(settings)
+        XCTAssertEqual(LocalFixtureRepository(fixtures: fixtures, directory: root).loadSettings().palette, "ocean")
     }
 
     func testPlaintextDemoStateOfAnOlderBuildIsMigrated() throws {

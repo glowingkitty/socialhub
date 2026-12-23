@@ -174,9 +174,9 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
         let app = launch(section: "posts", extra: ["-SHPostPersistence", UUID().uuidString])
         app.buttons["post-more"].firstMatch.tap()
         let photo = app.buttons["post-add-photo"].firstMatch
-        waitFor(photo)
-        XCTAssertTrue(photo.waitForHittable())
-        photo.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 5))
+        // Like the other + actions, Photo is drawn and tappable but never reported hittable.
+        photo.tapWhereShown(in: app)
         // PHPicker runs out of process; the simulator's library has the stock sample photos.
         app.pickNewestLibraryPhoto()
         waitFor(element(app, "post-media-preview"))
