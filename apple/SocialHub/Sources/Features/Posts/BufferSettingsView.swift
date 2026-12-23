@@ -26,6 +26,20 @@ struct BufferSettingsView: View {
     private static let bufferKeyURL = URL(string: "https://publish.buffer.com/settings/api")!
 
     var body: some View {
+        if Self.connectionPreview == nil && model.bufferSession == nil && !Self.formPreview {
+            // Not available here: the section heading and one notice; the explanation behind
+            // Learn more (web BufferSettings.tsx `unavailable`).
+            SettingsSection(icon: .link, title: Crosspost.settingsTitle,
+                            more: [SettingsMore(label: Crosspost.settingsTitle, text: Crosspost.unavailableIntro)]) {
+                SettingsNotice(text: model.guest.live == nil ? Crosspost.notInDemo : Crosspost.needsAccount)
+                    .accessibilityIdentifier("buffer-unavailable")
+            }
+        } else {
+            available
+        }
+    }
+
+    private var available: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(Crosspost.settingsTitle)
                 .font(.lexend(15.2, .bold))
