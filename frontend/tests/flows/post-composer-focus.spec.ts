@@ -103,3 +103,37 @@ test('scrolling just the text field above the viewport releases focus before the
   await expect(composer).toBeInViewport();
   await expect(field).toHaveValue('Keep this draft');
 });
+
+// Owner bug, build 14: after choosing in a picker the field showed only its first line until it
+// was tapped again. With text it shows all of it, focused or not, never scrolls inside, and a
+// picker opened while writing gives the focus back when it closes.
+test('a long draft stays whole through the pickers and the focus returns to it', async ({ page }) => {
+  const { composer, field } = await openComposer(page);
+  const lines = Array.from({ length: 8 }, (_, i) => `The motorized ballpit, line ${i + 1}`).join('\n');
+  await field.fill(lines);
+  const whole = async () => field.evaluate((element) => element.scrollHeight <= element.clientHeight + 1);
+  await expect.poll(whole).toBe(true);
+  const height = (await field.boundingBox())!.height;
+  expect(height).toBeGreaterThan(8 * 20);
+  const kept = async () => {
+    await expect.poll(async () => (await field.boundingBox())!.height).toBeGreaterThanOrEqual(height - 1);
+    expect(await whole()).toBe(true);
+    await expect(field).toHaveValue(lines);
+  };
+  // Audience: choose, the picker closes, the focus is back.
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await kept();
+  await composer.getByRole('button', { name: 'Close friends', exact: true }).click();
+  await kept();
+  await expect(field).toBeFocused();
+  // Place: open and close.
+  await composer.getByRole('button', { name: 'Add location' }).click();
+  await kept();
+  await composer.getByRole('button', { name: 'Done' }).click();
+  await kept();
+  await expect(field).toBeFocused();
+  // Focus elsewhere entirely: still whole.
+  await page.locator('#main-content article.post-card').first().locator('p').first().click();
+  await expect(field).not.toBeFocused();
+  await kept();
+});
