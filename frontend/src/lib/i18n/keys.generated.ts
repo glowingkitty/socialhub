@@ -5511,6 +5511,7 @@ export interface MessageParams {
   "settings.setPasscodeFirst": undefined;
   "settings.showSummaries": undefined;
   "settings.signedInDevices": undefined;
+  "settings.sourceCode": undefined;
   "settings.spotlightCallAction": undefined;
   "settings.spotlightCallShort": undefined;
   "settings.spotlightContactParameter": undefined;
