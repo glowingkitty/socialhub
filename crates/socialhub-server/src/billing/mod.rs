@@ -312,6 +312,7 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
         "source": entitled.map(|r| r.source.as_str()),
         // The random UUID the app passes to Apple as `appAccountToken`, never the account id.
         "apple": {"products": s.settings.billing.apple.products(),
+                  "purchases": s.settings.billing.apple.purchases,
                   "account_token": if a.anonymous() { Value::Null } else { json!(refs(c, &a.id).await?.1) }},
         "subscription": sub.map(|r| json!({
             "source": r.source,

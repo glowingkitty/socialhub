@@ -857,6 +857,7 @@ fn apple_system() -> (System, Shared, apple_pki::Pki) {
         s.stripe_secret_key = Some("sk_test_standin".into());
         s.stripe_webhook_secret = Some(WHSEC.into());
         s.billing.apple.root_pem = Some(root);
+        s.billing.apple.purchases.ios = true;
         // Publishing follows the plan here (the harness turns quota enforcement off).
         s.limits.quotas.enabled = true;
         s.limits.promo.slots = 0;
@@ -1536,28 +1537,48 @@ fn production_refuses_sandbox_purchases_unless_listed() {
         s.stripe_secret_key = Some("sk_test_standin".into());
         s.stripe_webhook_secret = Some(WHSEC.into());
         s.billing.apple.root_pem = Some(root);
+        s.billing.apple.purchases.ios = true;
         s.billing.apple.environment = "Production".into();
         s.limits.quotas.enabled = true;
         s.limits.promo.slots = 0;
         s.anonymous_pow_bits = 0;
     });
-    assert!(socialhub_server::billing::apple::AppleSettings::default().sandbox_accounts.is_empty());
+    assert!(socialhub_server::billing::apple::AppleSettings::default()
+        .sandbox_accounts
+        .is_empty());
     let mut alice = s.user("alice", false);
     let mut bob = s.user("bob", false);
-    let token = |u: &mut Sdk| billing(u)["apple"]["account_token"].as_str().unwrap().to_owned();
+    let token = |u: &mut Sdk| {
+        billing(u)["apple"]["account_token"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
     let (ta, tb) = (token(&mut alice), token(&mut bob));
     let t0 = now_ms();
     let buy = |u: &mut Sdk, tx: &Value| {
-        u.post_json("/billing/apple/transactions", json!({"signed_transaction": pki.sign(tx)}))
+        u.post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": pki.sign(tx)}),
+        )
     };
 
     // A TestFlight (sandbox) purchase: refused, nothing stored, still Free.
     let sandbox = apple_tx(&ta, "pro.year", t0 + 365 * DAY_MS, t0);
     fail(buy(&mut alice, &sandbox), "403: sandbox_purchase_refused");
-    let (status, _) = notify(&s, &pki, "SUBSCRIBED", &sandbox, json!({"autoRenewStatus": 1, "signedDate": t0}));
+    let (status, _) = notify(
+        &s,
+        &pki,
+        "SUBSCRIBED",
+        &sandbox,
+        json!({"autoRenewStatus": 1, "signedDate": t0}),
+    );
     assert_eq!(status, 200, "Apple must not retry");
     assert_eq!(billing(&mut alice)["plan"], "free");
-    assert_eq!(s.count("SELECT count(*) FROM billing_subscriptions WHERE source='apple'"), 0);
+    assert_eq!(
+        s.count("SELECT count(*) FROM billing_subscriptions WHERE source='apple'"),
+        0
+    );
 
     // A real purchase works, with the same transaction id kept apart from the sandbox's.
     let mut real = apple_tx(&tb, "plus.month", t0 + 30 * DAY_MS, t0);
@@ -1572,4 +1593,39 @@ fn production_refuses_sandbox_purchases_unless_listed() {
     let mut xcode = real.clone();
     xcode["environment"] = json!("Xcode");
     fail(buy(&mut bob, &xcode), "422: invalid_apple_transaction");
+}
+
+/// The apps' purchases are off by default (owner decision, 23 Dec 2026): the status says so
+/// per platform, and the server refuses an app purchase, so turning sales on needs only the
+/// server setting.
+#[test]
+fn app_purchases_are_off_by_default_and_refused() {
+    let pki = apple_pki::new();
+    let root = pki.root_pem.clone();
+    let (base, _shared) = stand_in();
+    let s = System::configured(move |s| {
+        s.stripe_api_base = base;
+        s.stripe_secret_key = Some("sk_test_standin".into());
+        s.stripe_webhook_secret = Some(WHSEC.into());
+        s.billing.apple.root_pem = Some(root);
+        s.limits.promo.slots = 0;
+        s.anonymous_pow_bits = 0;
+    });
+    let mut alice = s.user("alice", false);
+    let b = billing(&mut alice);
+    assert_eq!(
+        b["apple"]["purchases"],
+        json!({"ios": false, "macos": false})
+    );
+    let token = b["apple"]["account_token"].as_str().unwrap().to_owned();
+    let t0 = now_ms();
+    let tx = apple_tx(&token, "plus.month", t0 + 30 * DAY_MS, t0);
+    fail(
+        alice.post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": pki.sign(&tx)}),
+        ),
+        "403: app_purchases_off",
+    );
+    assert_eq!(billing(&mut alice)["plan"], "free");
 }
