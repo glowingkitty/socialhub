@@ -434,7 +434,7 @@ fn the_migration_moves_root_posts_out_of_the_reply_counters_of_the_running_perio
                  ('{kai_id}','videos','m',(now() AT TIME ZONE 'UTC')::date,2);
          DELETE FROM quota_usage WHERE metric='posts';"
     ));
-    s.sql(include_str!("../migrations/0136_quota_posts.sql"));
+    s.sql(include_str!("../migrations/0137_quota_posts.sql"));
 
     let row = |who: &str, metric: &str, period: &str| {
         s.count(&format!(
@@ -465,6 +465,58 @@ fn the_migration_moves_root_posts_out_of_the_reply_counters_of_the_running_perio
     assert_eq!(used(&q, "posts", "day"), 3);
     assert_eq!(used(&q, "public_posts", "month"), 1);
     assert_eq!(q["quotas"]["posts"]["day"]["left"], 7);
+}
+
+#[test]
+fn the_migration_moves_a_waiting_scheduled_post_to_the_posts_count_of_its_day() {
+    let s = system(r#"{"promo":{"slots":0}}"#);
+    let mut mia = s.user("mia", true);
+    let mia_id = id(&mia.account);
+    let later = id(&mia.post("later", "public", None).unwrap());
+    // As 0136 left it: waiting for a day three days ahead, booked as public_posts there.
+    s.sql(&format!(
+        "UPDATE posts SET status='scheduled', scheduled_at=now() + interval '3 days' WHERE id='{later}';
+         DELETE FROM quota_usage WHERE account_id='{mia_id}';
+         DELETE FROM scheduled_post_charges WHERE post_id='{later}';
+         INSERT INTO quota_usage(account_id,metric,period,period_start,used) VALUES
+           ('{mia_id}','public_posts','d',(now() AT TIME ZONE 'UTC')::date + 3,1),
+           ('{mia_id}','public_posts','m','2099-01-01',1),
+           ('{mia_id}','videos','d',(now() AT TIME ZONE 'UTC')::date + 3,1);
+         INSERT INTO scheduled_post_charges(post_id,account_id,metric,period,period_start,amount) VALUES
+           ('{later}','{mia_id}','public_posts','d',(now() AT TIME ZONE 'UTC')::date + 3,1),
+           ('{later}','{mia_id}','public_posts','m','2099-01-01',1),
+           ('{later}','{mia_id}','videos','d',(now() AT TIME ZONE 'UTC')::date + 3,1);"
+    ));
+    s.sql(include_str!("../migrations/0137_quota_posts.sql"));
+
+    let usage = |metric: &str, period: &str, start: &str| {
+        s.count(&format!(
+            "SELECT COALESCE(sum(used),0)::bigint FROM quota_usage WHERE account_id='{mia_id}'
+               AND metric='{metric}' AND period='{period}' AND period_start={start}"
+        ))
+    };
+    let ahead = "(now() AT TIME ZONE 'UTC')::date + 3";
+    let today = "(now() AT TIME ZONE 'UTC')::date";
+    // Its day and month keep the post, now as `posts`; the reply counters give it back.
+    assert_eq!(usage("posts", "d", ahead), 1);
+    assert_eq!(usage("public_posts", "d", ahead), 0);
+    assert_eq!(usage("posts", "m", "'2099-01-01'"), 1);
+    assert_eq!(usage("public_posts", "m", "'2099-01-01'"), 0);
+    // Not counted today as well.
+    assert_eq!(usage("posts", "d", today), 0);
+    // Moving or deleting it gives back `posts`; its video charge is gone.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM scheduled_post_charges WHERE post_id='{later}' AND metric='posts'"
+        )),
+        2
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM scheduled_post_charges WHERE post_id='{later}' AND metric<>'posts'"
+        )),
+        0
+    );
 }
 
 #[test]

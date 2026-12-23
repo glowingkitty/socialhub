@@ -36,7 +36,7 @@ fn schedule(c: &mut Sdk, text: &str, at: &str) -> anyhow::Result<Value> {
 fn used(s: &System, c: &Sdk, period: &str, start: NaiveDate) -> i64 {
     s.count(&format!(
         "SELECT COALESCE(SUM(used),0)::bigint FROM quota_usage WHERE account_id='{}'
-           AND metric='public_posts' AND period='{period}' AND period_start='{start}'",
+           AND metric='posts' AND period='{period}' AND period_start='{start}'",
         id(&c.account)
     ))
 }
@@ -45,7 +45,7 @@ fn used(s: &System, c: &Sdk, period: &str, start: NaiveDate) -> i64 {
 fn fifty_posts_over_several_days_schedule_in_a_row_and_each_day_keeps_its_allowance() {
     // Plus with 10 public posts a day (the owner's example); the short window out of the way.
     let s = system(
-        r#"{"quotas":{"plus":{"public_posts":{"day":10}}},"promo":{"slots":0}}"#,
+        r#"{"quotas":{"plus":{"posts":{"day":10}}},"promo":{"slots":0}}"#,
         |l| l.account.scheduled_posts = Window::new(None, Some(120), None),
     );
     let mut alice = s.user("alice", true);
@@ -160,7 +160,7 @@ fn scheduling_too_fast_and_too_many_waiting_say_so() {
 #[test]
 fn two_devices_at_once_cannot_both_take_the_last_place_of_a_day() {
     let s = system(
-        r#"{"quotas":{"plus":{"public_posts":{"day":2}}},"promo":{"slots":0}}"#,
+        r#"{"quotas":{"plus":{"posts":{"day":2}}},"promo":{"slots":0}}"#,
         |_| {},
     );
     let mut phone = s.user("ada", true);
