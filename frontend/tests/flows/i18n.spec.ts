@@ -24,8 +24,9 @@ test('applies and persists a manual language choice', async ({ page }) => {
   // Language: a row with the current choice that opens the languages in a sheet.
   await settings.getByTestId('language-setting').click();
   await page.getByRole('dialog', { name: 'Language' }).getByRole('radio', { name: 'Deutsch' }).click();
-  await expect(settings.getByTestId('language-setting')).toHaveAccessibleName('Sprache');
-  await expect(settings.getByTestId('language-setting')).toContainText('Deutsch');
+  // The menu is German now (its dialog name too).
+  await expect(page.getByTestId('language-setting')).toHaveAccessibleName('Sprache');
+  await expect(page.getByTestId('language-setting')).toContainText('Deutsch');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
