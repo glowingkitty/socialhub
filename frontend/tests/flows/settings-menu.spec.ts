@@ -6,14 +6,15 @@ import { test, expect } from '@playwright/test';
 import { openSettings, type SettingsGroup } from '../settings';
 import { MEDIA_OFF } from '../media';
 
-const GROUPS = ['Report a problem', 'Account and profile', 'Billing', 'Privacy', 'Security', 'Notifications', 'Connected accounts', 'Appearance',
-  'AI', 'Storage', 'Backups', 'Export and import', 'Legal', 'Request removal', 'About', 'Delete account'];
+// Grouped into cards (owner, 23 Dec 2026): you, privacy and safety, app, your data, help and legal, delete.
+const GROUPS = ['Account and profile', 'Billing', 'Privacy', 'Security', 'Notifications', 'Appearance', 'AI', 'Connected accounts',
+  'Storage', 'Backups', 'Export and import', 'Report a problem', 'Request removal', 'Legal', 'About', 'Delete account'];
 
 /** Every item of the former flat menu, by the group it lives in now (fixtures build). */
 const ITEMS: [SettingsGroup, string, string][] = [
   ['Account and profile', 'button', 'Edit profile'],
   ['Billing', 'heading', 'Compare plans'],
-  ['Notifications', 'combobox', 'Reply reminders'],
+  ['Notifications', 'button', 'Reply reminders'],
   ['Connected accounts', 'heading', 'Cross-posting'],
   ['Appearance', 'combobox', 'Appearance'],
   ['Appearance', 'combobox', 'Color palette'],
@@ -42,9 +43,12 @@ test('groups with icons, one back button, and every former item reachable', asyn
   await page.goto('/#people');
   const menu = await openSettings(page);
   await expect(menu.getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible();
-  const rows = menu.locator('.settings-row .settings-label');
+  const rows = menu.locator('[data-settings-group] .settings-row-label');
   await expect(rows).toHaveText(GROUPS);
-  await expect(menu.locator('.settings-row .settings-icon')).toHaveCount(GROUPS.length);
+  await expect(menu.locator('[data-settings-group] .settings-icon')).toHaveCount(GROUPS.length);
+  // Labels share one left edge in every card.
+  const lefts = await rows.evaluateAll((labels) => labels.map((label) => Math.round(label.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
   for (const [group, role, name] of ITEMS) {
     const page_ = await openSettings(page, group);
     const item = page_.getByRole(role as 'button', { name: new RegExp(`^${name}`) }).first();
@@ -61,7 +65,7 @@ test('groups with icons, one back button, and every former item reachable', asyn
   await expect(menu.getByRole('button', { name: /^Back/ })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(menu.getByRole('group', { name: 'Legal' })).toHaveCount(0);
-  await expect(menu.locator('[data-settings-group="legal"]')).toBeFocused();
+  await expect(menu.locator('[data-settings-group="legal"] button')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
 });
@@ -88,4 +92,15 @@ test('the menu scrolls on a small screen so the lower rows stay reachable', asyn
   await expect(reset).toBeInViewport({ ratio: 1 });
   const box = (await menu.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(480);
+});
+
+test('Escape in a sheet opened from a settings page closes only the sheet', async ({ page }) => {
+  await page.goto('/#people');
+  const menu = await openSettings(page, 'Privacy');
+  await menu.getByTestId('settings-more').first().click();
+  const sheet = page.getByRole('dialog', { name: 'Who can reach you' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(menu.getByRole('group', { name: 'Privacy', exact: true })).toBeVisible();
 });
