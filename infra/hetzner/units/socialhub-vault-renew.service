@@ -1,0 +1,7 @@
+[Unit]
+Description=SocialHub production Vault: renew the service token (periodic 168 h)
+After=socialhub-vault-unseal.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/socialhub-vault renew

@@ -1,0 +1,7 @@
+[Unit]
+Description=SocialHub production Vault: snapshot to the backup bucket
+After=socialhub-vault-unseal.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/socialhub-vault backup

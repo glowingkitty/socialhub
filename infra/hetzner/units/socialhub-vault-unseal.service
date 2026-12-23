@@ -1,0 +1,14 @@
+[Unit]
+Description=SocialHub production Vault: unseal after a restart (key file on this server)
+# The app does not wait for this: it starts from the rendered env files (socialhub-vault render).
+After=docker.service network-online.target
+Wants=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The vault container starts with Docker (restart: unless-stopped); wait for it, then unseal.
+ExecStart=/bin/sh -c 'for i in $(seq 1 30); do /usr/local/sbin/socialhub-vault unseal && exit 0; sleep 10; done; exit 1'
+
+[Install]
+WantedBy=multi-user.target

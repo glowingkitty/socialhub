@@ -1,0 +1,257 @@
+#!/usr/bin/env bash
+# socialhub-vault: the production Vault on socialhub-1 (owner decision, 23 Dec 2026). Runs as root on
+# the VM; installed by setup.sh as /usr/local/sbin/socialhub-vault. Design copied from OpenMates'
+# production Vault (backend/core/vault): one unseal key kept for automatic unsealing after a restart,
+# the root token revoked right after setup (a temporary one is generated from the unseal key when
+# admin work needs it), and a scoped periodic service token renewed daily.
+#
+#   socialhub-vault status                       initialized / sealed / service token time left
+#   socialhub-vault init                         first run: init, unseal, kv, policy, service token
+#   socialhub-vault unseal                       unseal with the key file (boot unit; idempotent)
+#   socialhub-vault renew                        renew the service token (daily timer); fails < 72 h
+#   socialhub-vault get PATH                     KV data as JSON on stdout (root pipes only)
+#   socialhub-vault put PATH < json              replace the KV data with the JSON object on stdin
+#   socialhub-vault set-field PATH NAME < value  set one field (value on stdin)
+#   socialhub-vault drop-field PATH NAME         remove one field
+#   socialhub-vault version PATH                 current KV version (for a rollback)
+#   socialhub-vault rollback PATH VERSION        write VERSION's data as the new current version
+#   socialhub-vault render                       stack.env + local.env from Vault (atomic; prints
+#                                                changed|unchanged; the running app is untouched)
+#   socialhub-vault backup                       raft snapshot to the backup bucket (daily timer)
+#   socialhub-vault restore FILE                 rebuild a lost Vault on a fresh VM from a snapshot;
+#                                                asks for the recovery (unseal) key on the terminal
+#   socialhub-vault issue-token                  new service token via a temporary root (revoked)
+#   socialhub-vault recovery-key                 show the unseal key on this terminal only
+#
+# Paths are socialhub/production (the settings provision used to render from the dev Vault),
+# socialhub/app (values set with app-secret, by env name) and socialhub/backup-identity.
+# Secrets only ever travel on stdin; none is printed, logged or put in argv.
+#
+# The app never reads Vault at run time: `render` writes the env files compose starts from, so a
+# sealed or broken Vault cannot take down a running app, and the app starts after a reboot before
+# Vault is even unsealed.
+set -euo pipefail
+ROOT_TOKEN="" # set only inside with_root/init, never exported
+dir=${SOCIALHUB_VAULT_DIR:-/etc/socialhub/vault}
+key_file="$dir/unseal.key" token_file="$dir/service.token"
+etc=${SOCIALHUB_ETC:-/etc/socialhub}
+container=${SOCIALHUB_VAULT_CONTAINER:-socialhub-vault-1}
+render_env=${SOCIALHUB_RENDER_ENV:-/usr/local/lib/socialhub/render-env.sh}
+min_hours=${SOCIALHUB_VAULT_MIN_HOURS:-72}
+umask 077
+die() { echo "socialhub-vault: $*" >&2; exit 1; }
+[[ $EUID -eq 0 || -n ${SOCIALHUB_VAULT_LOCAL:-} ]] || die "run as root"
+
+# vx ARGS...: run the vault CLI; the first stdin line is the token (may be empty), the rest is
+# passed on. SOCIALHUB_VAULT_LOCAL=1 (tests) runs a local vault binary against $VAULT_ADDR.
+vx() {
+  local script='IFS= read -r t || true; if [ -n "$t" ]; then VAULT_TOKEN=$t; export VAULT_TOKEN; fi; unset t; exec vault "$@"'
+  if [[ -n ${SOCIALHUB_VAULT_LOCAL:-} ]]; then sh -c "$script" sh "$@"
+  else docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$container" sh -c "$script" sh "$@"; fi
+}
+# vsh SCRIPT ARGS...: a shell inside the Vault container (or locally), same stdin convention.
+vsh() {
+  local script='IFS= read -r t || true; if [ -n "$t" ]; then VAULT_TOKEN=$t; export VAULT_TOKEN; fi; unset t; '"$1"; shift
+  if [[ -n ${SOCIALHUB_VAULT_LOCAL:-} ]]; then sh -c "$script" sh "$@"
+  else docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$container" sh -c "$script" sh "$@"; fi
+}
+anon() { printf '\n' | vx "$@"; }
+svc() { [[ -s $token_file ]] || die "no service token ($token_file): run socialhub-vault init or issue-token"; { cat "$token_file"; printf '\n'; cat; } | vx "$@"; }
+health() { anon status -format=json 2>/dev/null || true; }
+is_init() { [[ $(health | jq -r '.initialized // false') == true ]]; }
+is_sealed() { [[ $(health | jq -r 'if .sealed == false then "false" else "true" end') == true ]]; }
+wait_up() { local i; for i in $(seq 1 60); do [[ -n $(health) ]] && return 0; sleep 2; done; die "Vault does not answer (is the vault container running?)"; }
+check_path() { [[ $1 =~ ^socialhub/(production|app|backup-identity)$ ]] || die "path must be socialhub/production, socialhub/app or socialhub/backup-identity"; }
+
+policy() { cat <<'HCL'
+# socialhub-vm: the service token on socialhub-1 (render, app-secret, backup). No delete, no
+# policy or token administration, no other paths.
+path "kv/data/socialhub/production" { capabilities = ["create", "read", "update"] }
+path "kv/data/socialhub/app" { capabilities = ["create", "read", "update"] }
+path "kv/data/socialhub/backup-identity" { capabilities = ["create", "read", "update"] }
+path "kv/metadata/socialhub/*" { capabilities = ["read"] }
+path "sys/storage/raft/snapshot" { capabilities = ["read"] }
+path "auth/token/renew-self" { capabilities = ["update"] }
+path "auth/token/lookup-self" { capabilities = ["read"] }
+HCL
+}
+
+# with_root FN: a temporary root token from the unseal key (generate-root), on stdin of FN's vault
+# calls only, revoked afterwards and checked to be invalid.
+with_root() {
+  local attempt nonce otp encoded root
+  attempt=$(anon operator generate-root -init -format=json) || die "generate-root init failed"
+  nonce=$(jq -er .nonce <<<"$attempt"); otp=$(jq -er .otp <<<"$attempt")
+  encoded=$({ printf '\n'; tr -d '\n' < "$key_file"; } | vx write -format=json sys/generate-root/update nonce="$nonce" key=- | jq -c .data | jq -er 'select(.complete) | .encoded_token') \
+    || { anon operator generate-root -cancel >/dev/null 2>&1 || true; die "generate-root with the unseal key failed"; }
+  root=$(printf '\n%s' "$encoded" | vx operator generate-root -decode=- -otp="$otp") || die "decode failed"
+  unset attempt otp encoded
+  local rc=0
+  ROOT_TOKEN=$root; "$@" || rc=$?; ROOT_TOKEN=""
+  printf '%s\n' "$root" | vx token revoke -self >/dev/null 2>&1 || echo "socialhub-vault: Vault did not confirm the root revocation" >&2
+  if printf '%s\n' "$root" | vx token lookup >/dev/null 2>&1; then echo "socialhub-vault: ROOT STILL VALID" >&2; rc=1; fi
+  unset root
+  return $rc
+}
+root_vx() { { printf '%s\n' "$ROOT_TOKEN"; cat; } | vx "$@"; }
+make_service_token() { # needs ROOT_TOKEN
+  policy | root_vx policy write socialhub-vm - >/dev/null
+  local new
+  new=$(root_vx token create -orphan -no-default-policy -policy=socialhub-vm -period=168h \
+    -display-name=socialhub-vm -format=json </dev/null | jq -er '.auth.client_token | select(length > 0)')
+  printf '%s' "$new" > "$token_file.new" && mv "$token_file.new" "$token_file"; unset new
+}
+setup_engines() { # needs ROOT_TOKEN
+  root_vx secrets list -format=json </dev/null | jq -e 'has("kv/")' >/dev/null \
+    || root_vx secrets enable -path=kv -version=2 kv </dev/null >/dev/null
+}
+
+cmd_status() {
+  local h; h=$(health); [[ -n $h ]] || { echo "vault: not answering"; return 1; }
+  echo "vault: initialized=$(jq -r .initialized <<<"$h") sealed=$(jq -r .sealed <<<"$h") version=$(jq -r .version <<<"$h")"
+  if [[ -s $token_file ]] && ! is_sealed; then
+    local ttl; ttl=$(svc token lookup -format=json </dev/null | jq -r .data.ttl) || { echo "service token: INVALID"; return 1; }
+    echo "service token: valid for $((ttl / 3600)) h (periodic)"
+  fi
+}
+cmd_init() {
+  install -d -m 700 "$dir"; wait_up
+  if is_init; then echo "already initialized"; cmd_unseal; return; fi
+  local out
+  out=$(anon operator init -key-shares=1 -key-threshold=1 -format=json) || die "init failed"
+  jq -ej '.unseal_keys_b64[0]' <<<"$out" > "$key_file.new" && chmod 400 "$key_file.new" && mv "$key_file.new" "$key_file"
+  local root; root=$(jq -er .root_token <<<"$out"); unset out
+  cmd_unseal
+  ROOT_TOKEN=$root; setup_engines; make_service_token; ROOT_TOKEN=""
+  printf '%s\n' "$root" | vx token revoke -self >/dev/null
+  if printf '%s\n' "$root" | vx token lookup >/dev/null 2>&1; then die "ROOT STILL VALID"; fi
+  unset root
+  echo "initialized: unseal key in $key_file, service token in $token_file; initial root token revoked"
+  echo "NEXT: the owner copies the recovery key off this server once: sudo app-secret recovery-key"
+}
+cmd_unseal() {
+  wait_up
+  is_init || die "not initialized"
+  is_sealed || { echo "unsealed"; return; }
+  [[ -s $key_file ]] || die "sealed and no unseal key on this server: run 'socialhub-vault unseal-from-terminal'"
+  { printf '\n'; tr -d '\n' < "$key_file"; } | vx write sys/unseal key=- >/dev/null
+  is_sealed && die "still sealed"
+  echo "unsealed"
+}
+cmd_renew() {
+  local ttl
+  ttl=$(svc token renew -format=json </dev/null | jq -r '.auth.lease_duration // 0') || die "service token renewal FAILED"
+  echo "service token: valid for $((ttl / 3600)) h (periodic)"
+  (( ttl >= min_hours * 3600 )) || die "service token renewed to less than $min_hours h"
+}
+cmd_get() { check_path "$1"; svc kv get -mount=kv -format=json "$1" </dev/null | jq -ec '.data.data'; }
+cmd_put() { # JSON object on stdin
+  check_path "$1"; local data; data=$(jq -ec 'select(type == "object")') || die "stdin must be a JSON object"
+  printf '%s' "$data" | svc kv put -mount=kv "$1" - >/dev/null; unset data
+}
+cmd_set_field() {
+  check_path "$1"; [[ $2 =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || die "bad field name"
+  local old value; old=$(cmd_get "$1" 2>/dev/null || echo '{}'); value=$(cat)
+  jq -c --arg k "$2" --arg v "$value" '. + {($k): $v}' <<<"$old" | cmd_put "$1"; unset old value
+}
+cmd_drop_field() {
+  check_path "$1"; local old; old=$(cmd_get "$1" 2>/dev/null || echo '{}')
+  jq -c --arg k "$2" 'del(.[$k])' <<<"$old" | cmd_put "$1"; unset old
+}
+cmd_version() { check_path "$1"; svc kv metadata get -mount=kv -format=json "$1" </dev/null 2>/dev/null | jq -r '.data.current_version // 0' || echo 0; }
+cmd_rollback() {
+  check_path "$1"; [[ $2 =~ ^[0-9]+$ ]] || die "version must be a number"
+  if [[ $2 == 0 ]]; then printf '{}' | cmd_put "$1"; return; fi
+  svc kv get -mount=kv -version="$2" -format=json "$1" </dev/null | jq -ec '.data.data' | cmd_put "$1"
+}
+# render: production settings -> stack.env (render-env.sh), app values -> local.env (KEY='v').
+cmd_render() {
+  local prod app ip changed=0
+  prod=$(cmd_get socialhub/production) || die "cannot read socialhub/production"
+  app=$(cmd_get socialhub/app 2>/dev/null || echo '{}')
+  ip=$(cat "$etc/public-ip" 2>/dev/null || sed -n "s/^SOCIALHUB_TURN_EXTERNAL_IP='\(.*\)'$/\1/p" "$etc/stack.env" 2>/dev/null || true)
+  "$render_env" ${ip:+--public-ip "$ip"} <<<"$prod" > "$etc/stack.env.new" || { rm -f "$etc/stack.env.new"; die "socialhub/production is incomplete"; }
+  jq -er '([39] | implode) as $q | to_entries[] | select(.key | test("^[A-Z][A-Z0-9_]*$"))
+          | select(.value | type == "string" and (explode | any(. < 32 or . == 39) | not))
+          | .key + "=" + $q + .value + $q' <<<"$app" > "$etc/local.env.new" || : > "$etc/local.env.new"
+  unset prod app
+  local f
+  for f in stack.env local.env; do
+    chmod 600 "$etc/$f.new"
+    if cmp -s "$etc/$f.new" "$etc/$f" 2>/dev/null; then rm -f "$etc/$f.new"
+    else [[ -f $etc/$f ]] && cp -p "$etc/$f" "$etc/$f.prev"; mv "$etc/$f.new" "$etc/$f"; changed=1; fi
+  done
+  (( changed )) && echo changed || echo unchanged
+}
+backup_env() {
+  local lib=${SOCIALHUB_BACKUP_COMMON:-/usr/local/lib/socialhub/backup-common.sh}
+  # shellcheck source=lib/backup-common.sh
+  . "$lib"; set -a; . "${BACKUP_ENV_FILE:-$etc/stack.env}"; set +a; backup_remote
+}
+cmd_backup() {
+  local tmp stamp name size; tmp=$(mktemp -d); trap 'rm -rf -- "$tmp"' RETURN
+  stamp=$(date -u +%Y%m%dT%H%M%SZ); name="vault-$stamp.snap"
+  { cat "$token_file"; printf '\n'; } | vsh 'f=$(mktemp); vault operator raft snapshot save "$f" >/dev/null && cat "$f"; rc=$?; rm -f "$f"; exit $rc' > "$tmp/$name" \
+    || die "snapshot FAILED"
+  size=$(stat -c %s "$tmp/$name"); (( size > 1024 )) || die "snapshot is only $size bytes"
+  sha256sum "$tmp/$name" | cut -d' ' -f1 > "$tmp/$name.sha256"
+  if [[ -n ${SOCIALHUB_VAULT_BACKUP_DIR:-} ]]; then
+    install -d -m 700 "$SOCIALHUB_VAULT_BACKUP_DIR"; cp "$tmp/$name" "$tmp/$name.sha256" "$SOCIALHUB_VAULT_BACKUP_DIR/"
+  else
+    backup_env
+    rclone copyto "$tmp/$name" "bk:$BACKUP_BUCKET/vault/$name"
+    rclone copyto "$tmp/$name.sha256" "bk:$BACKUP_BUCKET/vault/$name.sha256"
+    rclone delete --min-age "${BACKUP_RETENTION_DAYS:-30}d" "bk:$BACKUP_BUCKET/vault/" --include 'vault-*.snap*' || true
+  fi
+  echo "vault backup: ok $name $size bytes sha256=$(cat "$tmp/$name.sha256")"
+}
+# restore FILE: on a fresh, empty Vault (lost server). The snapshot is encrypted by Vault itself;
+# only the original unseal key (the owner's recovery key) opens it. Asks for it on the terminal.
+cmd_restore() {
+  local snap=$1 tty=${SOCIALHUB_VAULT_TTY:-/dev/tty}; [[ -s $snap ]] || die "snapshot file missing"
+  install -d -m 700 "$dir"; wait_up
+  is_init && die "this Vault is already initialized; restore only into a fresh one"
+  local out temp_key temp_root key
+  out=$(anon operator init -key-shares=1 -key-threshold=1 -format=json) || die "init failed"
+  temp_key=$(jq -er '.unseal_keys_b64[0]' <<<"$out"); temp_root=$(jq -er .root_token <<<"$out"); unset out
+  printf '\n%s' "$temp_key" | vx write sys/unseal key=- >/dev/null; unset temp_key
+  for _ in $(seq 1 30); do printf '%s\n' "$temp_root" | vx operator raft list-peers >/dev/null 2>&1 && break; sleep 2; done
+  { printf '%s\n' "$temp_root"; cat "$snap"; } | vsh 'f=$(mktemp); cat > "$f"; vault operator raft snapshot restore -force "$f"; rc=$?; rm -f "$f"; exit $rc' >/dev/null \
+    || die "snapshot restore FAILED"
+  unset temp_root
+  if [[ -n ${SOCIALHUB_VAULT_RECOVERY_KEY_FILE:-} ]]; then key=$(cat "$SOCIALHUB_VAULT_RECOVERY_KEY_FILE")
+  else read -rsp "Recovery key (hidden): " key <"$tty"; echo >>"$tty"; fi
+  for _ in $(seq 1 30); do is_sealed && break; sleep 1; done
+  printf '\n%s' "$key" | vx write sys/unseal key=- >/dev/null || { unset key; die "the recovery key does not open this snapshot"; }
+  is_sealed && { unset key; die "still sealed: wrong recovery key"; }
+  printf '%s' "$key" > "$key_file.new"; unset key; chmod 400 "$key_file.new"; mv "$key_file.new" "$key_file"
+  with_root make_service_token
+  echo "restored: unsealed with the recovery key, new service token issued; run socialhub-vault render"
+}
+cmd_issue_token() { is_sealed && die "sealed"; install -d -m 700 "$dir"; with_root make_service_token; echo "service token reissued"; }
+cmd_recovery_key() {
+  local tty=${SOCIALHUB_VAULT_TTY:-/dev/tty}
+  [[ -s $key_file ]] || die "no recovery key on this server"
+  [[ -t 1 || -n ${SOCIALHUB_VAULT_LOCAL:-} ]] || die "refusing: only to a terminal"
+  printf 'SocialHub production Vault recovery key (store it in your password manager, never in chat):\n%s\n' "$(cat "$key_file")" >"$tty"
+}
+
+cmd=${1:-}; shift || true
+case "$cmd" in
+  status) cmd_status ;;
+  init) cmd_init ;;
+  unseal) cmd_unseal ;;
+  renew) cmd_renew ;;
+  get) cmd_get "${1:?path}" ;;
+  put) cmd_put "${1:?path}" ;;
+  set-field) cmd_set_field "${1:?path}" "${2:?name}" ;;
+  drop-field) cmd_drop_field "${1:?path}" "${2:?name}" ;;
+  version) cmd_version "${1:?path}" ;;
+  rollback) cmd_rollback "${1:?path}" "${2:?version}" ;;
+  render) cmd_render ;;
+  backup) cmd_backup ;;
+  restore) cmd_restore "${1:?snapshot file}" ;;
+  issue-token) cmd_issue_token ;;
+  recovery-key) cmd_recovery_key ;;
+  *) sed -n '2,24p' "$0" >&2; exit 2 ;;
+esac

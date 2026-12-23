@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the SocialHub production Vault daily
+
+[Timer]
+OnCalendar=*-*-* 02:50:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

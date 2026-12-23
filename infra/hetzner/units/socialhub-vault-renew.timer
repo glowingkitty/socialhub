@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew the SocialHub production Vault service token daily
+
+[Timer]
+OnBootSec=10min
+OnCalendar=daily
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
