@@ -82,6 +82,8 @@ require_promoted_tip
 [[ "$(cutover_host)" == "$host" ]] || die 'cutover approval changed'
 [[ -f "$state/$revision.verified" ]] && { verify_live; exit; }
 api_ready || die 'public API is not healthy on the approved host'
+# Privacy (AGENTS.md "Privacy"): required check and dump test on this exact revision.
+"$root/scripts/privacy/release-gate.sh" "$revision" || die 'privacy release gate failed'
 arch="$("${ssh_vm[@]}" docker version -f '{{.Server.Arch}}')"
 [[ "$arch" =~ ^(amd64|arm64)$ ]] || die 'unsupported production architecture'
 export SOCIALHUB_BUILD_REV="$revision" SOCIALHUB_TARGET_PLATFORM="linux/$arch"
@@ -101,6 +103,8 @@ require_promoted_tip
 [[ "$(cutover_host)" == "$host" ]] || die 'cutover approval changed during upload'
 "${ssh_vm[@]}" bash -s -- "$revision" < "$root/infra/hetzner/deploy-backend.sh"
 verify_live
+# The migrated schema must match the allowlist (names only); a difference alerts Marco.
+node "$root/scripts/privacy/prod-schema.mjs" --host "$host" --alert || die 'production schema differs from the privacy allowlist'
 umask 077
 printf '%s\n' "$(date -u +%FT%TZ)" > "$state/$revision.verified.tmp"
 mv "$state/$revision.verified.tmp" "$state/$revision.verified"

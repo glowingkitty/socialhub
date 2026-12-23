@@ -1,0 +1,194 @@
+# Privacy architecture: the server must not know who knows whom
+
+Status: decided by Marco (23 Dec 2026), being built in stages. Owner chat: "Privacy architecture".
+This file is the single source of the privacy requirements. Each requirement below has a number
+(`PA-n`), a status and the test that proves it. **A requirement without a passing test is not
+done**, whatever the code looks like, and no chat may report it as done
+(`node scripts/privacy/spec-check.mjs` enforces the format; the CI guard runs it).
+
+Related: [data inventory](../legal/data-inventory.md), [privacy policy](../legal/privacy-policy.md),
+[allowlist](../../privacy/allowlist.json), [guard](../../scripts/privacy/README.md).
+
+## Goal
+
+Match, and where possible exceed, Signal's privacy standard while keeping the app fast. People
+should not have to give up privacy to stay in touch with people they met in person or to meet new
+people.
+
+## Two layers
+
+| Layer | What | Server may |
+| --- | --- | --- |
+| Public, by choice | Public profiles (visible by default, hideable in privacy settings), public posts, public events, spaces, people nearby | index, rank, filter, moderate; keep accountability |
+| Private | Contacts, chats, private profiles, private posts, where and when people met, private events, who goes where | store ciphertext and the least routing data; never read content and never learn relationships |
+
+The directory stays opt-out (visible by default), because meeting people nearby is the point.
+
+## Threat model
+
+Adversaries, each assumed to get everything stored and logged on the server side:
+
+1. **Database or backup thief** (copy of Postgres, S3, a backup, the old dev-server stack).
+2. **Curious or compelled operator** (reads the database, logs and live requests; can be served a
+   legal order). Can not modify client code that has already shipped (code transparency is out of
+   scope; see "What remains").
+3. **Push services** (Apple APNs, browser push services): see every push payload and its timing.
+4. **Processors** (moderation, email, CSAM hash matching, payments): see what is sent to them.
+5. **Shoulder surfer** with a photo of a QR code.
+6. **Network observer** between phone and server (TLS protects content; timing and sizes leak).
+
+Out of scope for now: a compromised phone, a malicious app update, global traffic analysis.
+
+**Promise:** none of 1–4 can read private content or recover who is connected to whom, who
+messages whom, or who goes to which private event. 5 learns nothing after first use or expiry.
+
+## Before and after, per data type
+
+| Data | Before (main 4879de0e9) | After (target) | Stage |
+| --- | --- | --- | --- |
+| Contacts | `connections`, `connection_requests` (both ids, via, times), kept after ending | encrypted contact record on the user's own devices (`encrypted_records`, padded); no server row links two accounts | b |
+| Ended contacts | kept until account deletion | deleted at once (interim, before stage b removes the tables) | a |
+| Met in person | derived on server (`calls.rs` `met_in_person`) | known only to the two devices; relay-vs-direct decided on device | b |
+| Private profile | key in QR; server returns packet on scan | profile key only inside an end-to-end channel after both confirm; blob addressed by a verifier; rotated when a contact is removed | a (QR), b |
+| QR code | long-lived profile key | one-time token + ephemeral public key + identity fingerprint; worthless after first use or 5 min | a |
+| 1:1 messages | `chat_messages.sender_id`, chat, time, size, 30 days even if delivered | sealed sender (sender inside the envelope); server checks a recipient delivery token; deleted when all recipient devices acked; undelivered gone after 30 days; padded to size buckets | a (delete), c |
+| Groups | `conversation_members` plaintext | sender-side fan-out to each member's mailbox with per-member delivery tokens; no member list on the server | c |
+| Message requests | both parties stored | sealed; spam limits by unlinkable per-day tokens (VOPRF) | c |
+| Calls | `calls` row with caller, chat, answered by, 30 days | signalling inside sealed messages; no call row; relay credentials by unlinkable token | c |
+| Delivery acks | `chat_deliveries` per message and device | deleted with the message; acks never outlive the message | a |
+| Message push | sender account id, chat id, message id, `thread-id` = chat id in clear | generic "New message" wake-up with no ids; extension fetches and decrypts, groups by chat locally | a |
+| Call push (VoIP) | call id + chat id (sealed) | fixed-size sealed blob only, no ids in clear | a |
+| Web push | encrypted to the browser (RFC 8291), ids inside | same, ids removed from the payload, generic fallback | a |
+| Private event RSVPs, check-ins | `event_rsvps`, `event_checkins` per account | encrypted per event with one event key; addressed by an event mailbox id; counts computed on device | d |
+| Public event RSVPs | per account | public count only; duplicate-proof nullifier, no account id | d |
+| Reminders, Live Activities | per-event state on server | opaque device-registered timed wake-ups (`reminder_wakes` reused) | d |
+| Private posts | per-audience grants on server | encrypted once with the author's sender key, delivered to inboxes like a message; feed built on device; one key per media item | d |
+| Likes on private posts | `post_likes` per account | sealed reaction to the author | d |
+| Key backup | vault key wrapped by Argon2id(password) on server | wrapped only by a random 256-bit recovery key (plus passkey PRF and other devices, both high entropy); password wrap deleted after an upgrade step | e |
+| Contact verification | QR only | safety number for remote contacts; QR contacts verified automatically | e |
+| Server logs | ~120 `eprintln!`, some with account ids | no log line with two person identifiers; any person identifier needs an allowlist entry | 0 |
+| Every new field | no check | allowlist check in commit hook and required CI | 0 |
+
+## What the server still learns (honest list)
+
+Even Signal's server knows some of these. After all stages SocialHub's server still learns:
+
+- That an account exists, its email (for sign-in and recovery), creation time, plan, devices and
+  their push tokens.
+- The whole public layer (by choice): public profile, posts, public events, spaces, location for
+  people nearby while visible.
+- IP addresses while connected (no access log is kept; rate limits use a keyed hash of the IP for at
+  most 24 h; Caddy error logs are checked to hold no client address).
+- For each delivery: the **recipient** mailbox, time and padded size, not the sender. A sender's
+  IP and timing can still be correlated by an operator who logs live traffic.
+- For a group send: that one connection posted to N mailboxes at the same moment (like Signal's
+  multi-recipient sealed sender).
+- How many delivery tokens a mailbox has, padded with decoys to a bucket (roughly the size of the
+  contact list, not who).
+- Coarse activity (a device fetched mail at about this hour).
+- Quota usage per account for paid features, unless unlinkable tokens are used for that feature.
+- What a user explicitly sends to moderation in a report (the report dialog says so).
+- Payments: Stripe / Apple know the paying account.
+
+## Design decisions and why
+
+1. **Per-contact delivery tokens instead of one access key per account (Signal).** A block rotates
+   one token; rate limits and abuse controls attach to a token, not an account. Cost: the server
+   sees the number of tokens, so they are padded to buckets of 16 with decoys.
+2. **Unauthenticated, separate HTTP client for sealed sends and profile-blob fetches.** If these
+   requests carried the session cookie, the server would learn "account A fetched B's profile". The
+   apps use a cookie-less client for them.
+3. **Fixed-size sealed blob for VoIP pushes, generic wake-up for message pushes.** CallKit must show
+   the caller at once, so a fetch would delay calls; a fixed-size ciphertext tells Apple nothing.
+   Message pushes follow Marco's design: generic alert, the extension fetches and decrypts.
+4. **No server table for contacts at all**, rather than encrypting the existing rows with a server
+   key: a server key protects against a database thief but not the operator.
+5. **Recovery key instead of an enclave service.** Simple, offline-proof; passkey PRF and device
+   approval keep it usable.
+6. **Reviewed building blocks only:** OpenMLS (RFC 9420) for groups, HPKE (RFC 9180, X-Wing hybrid
+   already in use) for sealing, VOPRF (RFC 9497, already in use for contact discovery) for
+   unlinkable tokens, Ed25519, Signal's published safety-number construction. No new cryptography.
+
+## Requirements
+
+Format: `PA-n` · status (`done` only with a passing test) · stage · requirement · `Test:` path.
+
+| Id | Status | Stage | Requirement | Test |
+| --- | --- | --- | --- | --- |
+| PA-1 | not done | b | No server table, column or log line links two accounts for contacts (new, existing or ended). | `crates/socialhub-server/tests/privacy_dump.rs::no_contact_pairs` |
+| PA-2 | not done | a | Ending a connection deletes its rows at once; nothing about an ended contact remains on the server. | `crates/socialhub-server/tests/privacy_dump.rs::pushes_name_nobody_with_sealed_ids` |
+| PA-3 | not done | b | Private profiles are encrypted with a profile key only contacts hold; the server cannot tell who holds it; removing a contact rotates it. | `crates/socialhub-client-core/tests/private_profile_key.rs` |
+| PA-4 | not done | a | The QR code holds a short-lived signed token and public key material, never the long-lived profile key; the private profile unlocks only after both sides confirmed (the key travels in the end-to-end encrypted peer card); a photographed code is worthless after first use or its window. | `crates/socialhub-server/tests/privacy_qr.rs::code_opens_no_private_profile` |
+| PA-5 | not done | c | 1:1 messages use sealed sender: the server never authenticates or stores the sender; it checks a recipient delivery token. | `crates/socialhub-server/tests/privacy_dump.rs::no_message_senders` |
+| PA-6 | not done | a | A message and its delivery acks are deleted once all the recipient's devices have it; undelivered messages expire after 30 days. | `crates/socialhub-server/tests/privacy_retention.rs::delivered_messages_deleted` |
+| PA-7 | not done | c | Message envelopes are padded to fixed size buckets. | `crates/socialhub-crypto/tests/padding.rs` |
+| PA-8 | not done | c | Groups have no readable member list on the server. | `crates/socialhub-server/tests/privacy_dump.rs::no_group_members` |
+| PA-9 | not done | c | Calls and message requests leak no caller/callee or requester pair. | `crates/socialhub-server/tests/privacy_dump.rs::no_call_pairs` |
+| PA-10 | not done | a | Push payloads to APNs and web push carry no account, chat, sender, message or call identifier in clear. | `crates/socialhub-server/tests/privacy_dump.rs::pushes_name_nobody_with_sealed_ids` |
+| PA-11 | not done | d | Private-event RSVPs and check-ins are encrypted with one key per event; public events expose counts only. | `crates/socialhub-server/tests/privacy_dump.rs::no_private_attendance` |
+| PA-12 | not done | d | Reminders and event Live Activities use opaque device-registered wake-ups. | `crates/socialhub-server/tests/privacy_dump.rs::opaque_wakes` |
+| PA-13 | not done | d | Private posts are encrypted once, delivered to inboxes, assembled on device; one key per media item. | `crates/socialhub-server/tests/privacy_dump.rs::no_private_post_audience` |
+| PA-14 | not done | e | The key backup is wrapped only by high-entropy secrets (random recovery key, passkey PRF, other device); no password-derived wrap is stored. | `crates/socialhub-client-core/tests/recovery_key.rs` |
+| PA-15 | not done | e | Contacts added remotely show a safety number; QR contacts are marked verified. | `crates/socialhub-crypto/tests/safety_number.rs` |
+| PA-16 | not done | — | Face photos never go to an outside service; CSAM checks use hashes only. | `scripts/privacy/guard.test.mjs::blocks a new third-party host and analytics SDKs (PA-16)` |
+| PA-17 | not done | c | Blocking, bans, spam limits and quotas work without a readable graph (token rate limits, rotation on block, unlinkable quota tokens). | `crates/socialhub-server/tests/privacy_abuse.rs` |
+| PA-18 | not done | 0 | No server log line carries two person identifiers; any person identifier in a log line is allowlisted with a reason. | `scripts/privacy/guard.test.mjs::blocks a log line with two account ids (Marco's proof 3)` |
+| PA-19 | not done | 0 | Every server table and column, push field, log line with a person identifier and third-party host is in the reviewed allowlist; the commit hook and the required CI check block anything else. | `scripts/privacy/guard.test.mjs` |
+| PA-20 | not done | 0 | Allowlist, guard, hook and workflow changes need Marco's recorded, signed approval; temporary exceptions can only shrink. | `scripts/privacy/guard.test.mjs::the approved state passes` |
+| PA-21 | not done | 0 | A dump of database, logs and push payloads after a realistic scenario recovers no relationship, sender, private RSVP or check-in beyond the listed temporary exceptions. Runs before every production release. | `crates/socialhub-server/tests/privacy_dump.rs::nothing_private_can_be_recovered_from_database_or_pushes` |
+| PA-22 | not done | 0 | Production's schema (names only) is compared with the allowlist daily; a difference alerts Marco. | `scripts/privacy/prod-schema.test.mjs` |
+| PA-23 | not done | 0 | The data inventory and privacy policy match the allowlist and the code. | `scripts/privacy/guard.test.mjs::docs_match` |
+| PA-24 | not done | d | Lockdown mode (Marco, 23 Dec; [lockdown.md](lockdown.md), built by the chat "Lockdown mode and face photo flow") is invisible to the server: no field, request shape, timing or count differs for an account that uses it. | `crates/socialhub-server/tests/privacy_dump.rs::lockdown_is_invisible` |
+| PA-25 | not done | d | Anyone can hide their event attendance and directory listing as ordinary settings; hidden attendance is left out of public counts and lists the same way for every reason. | `crates/socialhub-server/tests/privacy_events.rs::hidden_attendance` |
+| PA-26 | not done | b | "Where we met" is asked only if both people have it on; the setting travels end-to-end encrypted in the contact exchange, never to the server. | `crates/socialhub-client-core/tests/met_place.rs::either_off_asks_neither` |
+| PA-27 | not done | d | Community member lists show a member who hides them only to people they have met (decided on the device from the encrypted contact list); others see a count; admins see only the public username and picture. | `crates/socialhub-server/tests/privacy_communities.rs::hidden_members` |
+
+## Stages (each shippable alone, behind a switch, staging first)
+
+- **0 Guard rails** (first, before the rebuild): allowlist with today's violations as shrink-only
+  exceptions, commit hook, required CI check, approval signatures, dump test, daily schema check.
+- **a** Generic push content; QR one-time token; delete ended connections; delete delivered messages
+  and their acks.
+- **b** Contacts and private profiles on devices; drop `connections`/`connection_requests`.
+- **c** Sealed sender for messages, groups, calls, message requests; padding; token abuse controls.
+- **d** Private events, check-ins, reminders, private posts and likes.
+- **e** Recovery key upgrade; safety numbers.
+
+Switches (server settings, default off, staging first, then production with Marco's yes):
+
+| Stage | Setting (env) | Effect |
+| --- | --- | --- |
+| a | `privacy_push_sealed` (`SOCIALHUB_PRIVACY_PUSH_SEALED`) | APNs alerts and VoIP pushes carry only `kind`, the generic text and ciphertext; every id is sealed to the device's notification key as `"r"`. A device without a notification key gets no VoIP push and an id-less alert. Needs the build that opens `"r"` v2 (forced update). |
+| a | `privacy_qr_strict` (`SOCIALHUB_PRIVACY_QR_STRICT`) | A scan returns the public card only; `GET /profile/private?code=` is refused; the private profile opens for active connections only (not pending or declined requests). |
+| a | `privacy_delete_ended` (`SOCIALHUB_PRIVACY_DELETE_ENDED`) | Disconnect and block delete both connection rows, the requests and peer cards between the two; the owners' devices rebuild their list (`reset`). |
+| a | `chat_relay_early_delete` (`SOCIALHUB_CHAT_RELAY_EARLY_DELETE`, exists) | A message is deleted once every recipient device acked and has a native copy or backup. |
+
+Clients made by this stage never put the profile key in a QR (`k`), and rotate it on disconnect.
+Old clients keep working until the forced update (few testers, Marco allows it).
+
+## Performance
+
+Same script before and after, on E2B against a real backend (web app and CLI), never on the dev
+host. Data sets and screens as in Marco's brief (50/500/2,000 contacts; 100/1,000/10,000 private
+posts; events of 20/500/5,000; chats of 10,000 messages; max-size groups; 100,000 public items).
+Targets: warm screens < 100 ms p95, private feed first content < 500 ms warm, nothing > 10 % or
+100 ms slower than before, message delivery p95 < 1 s. A missed target is fixed with incremental
+sync, local indexes, paging, batching or background decryption, never by weakening privacy.
+Results: `docs/reports/privacy-performance.md`.
+
+## Why the code drifted from the decided architecture
+
+- The plaintext `connections` and `connection_requests` tables were in the very first commit
+  (16f5d6dc4, 14 Nov), while the specs still called the question open: "No decision has been made
+  about whether the server may observe the social graph" (`security-privacy.md`) and "do not
+  assume that a server-readable social graph … is acceptable until the privacy boundary is agreed"
+  (`architecture.md`).
+- On 28 Nov (d326e048e, a commit titled "Owner decisions") the data inventory recorded
+  "Connections → kept readable (chosen)", because moving the graph to devices "is a protocol
+  redesign, not a storage change", with "Revisit with the planned redesign of audience grants".
+  The record does not show that Marco chose that line himself.
+- Nothing tied the code to a target: no numbered requirement, no test, no schema check. Each later
+  feature (calls `met_in_person`, audiences, peer cards, mutual hints, events, push payloads)
+  reasonably built on the readable graph, so the gap grew without any check failing.
+- The guard rails in stage 0 close exactly that gap: numbered requirements with tests, an allowlist
+  every table, log line and push field must pass, and approvals only Marco can sign.
