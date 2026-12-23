@@ -871,7 +871,7 @@ impl<T: Transport> Client<T> {
             method: "GET".into(),
             path: "/public/projects".into(),
             query: BTreeMap::from([
-                ("space".into(), space.into()),
+                (kind.into(), space.into()),
                 ("limit".into(), "50".into()),
             ]),
             ..Default::default()
