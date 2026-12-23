@@ -10,7 +10,8 @@ for (const totp of [false, true]) {
     if (totp) await enrollAuthenticator(owner);
 
     const security = await openSettings(owner, "Security");
-    await security.getByRole("button", { name: "Generate backup codes" }).click();
+    await security.getByTestId("security-backup-codes").click();
+    await owner.getByRole("dialog", { name: "Backup codes" }).getByRole("button", { name: "Generate backup codes" }).click();
     const saved = owner.getByRole("dialog", { name: "Save your backup codes" });
     await expect(saved.locator("code")).toHaveCount(5);
     const backupCode = (await saved.locator("code").first().textContent())!;

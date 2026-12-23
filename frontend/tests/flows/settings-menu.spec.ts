@@ -22,7 +22,7 @@ const ITEMS: [SettingsGroup, string, string][] = [
   ['Appearance', 'button', 'Language'],
   ['AI', 'switch', 'Local AI summaries'],
   ['Storage', 'heading', 'Auto-download'],
-  ['Storage', 'switch', 'Videos on mobile data'],
+  ['Storage', 'button', 'Videos'],
   ['Storage', 'heading', 'Storage in this browser'],
   ['Export and import', 'button', 'Export my data'],
   ['Export and import', 'link', 'Add a contact'],

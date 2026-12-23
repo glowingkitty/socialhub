@@ -54,7 +54,7 @@ export default async function (page, { checkpoint, caption }) {
   await expect(sheet.getByRole("radio", { name: "Google Maps" })).toBeChecked();
   caption("Settings, Appearance: Default maps app, Google Maps or Apple Maps.");
   await checkpoint("setting-google");
-  await sheet.getByRole("radio", { name: "Apple Maps" }).check();
+  await sheet.getByRole("radio", { name: "Apple Maps" }).click();
   await expect(setting).toContainText("Apple Maps");
   await page.waitForTimeout(600); // the pressed style settles before the shot
   caption("Choosing Apple Maps.");

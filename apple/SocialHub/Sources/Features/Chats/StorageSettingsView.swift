@@ -28,15 +28,13 @@ struct StorageSettingsView: View {
     }
 
     var body: some View {
+        // Owner, 23 Dec 2026 (docs/specs/settings-design.md): one row per setting with its
+        // state; lists in sheets, notes under "Learn more" (web StorageSettings.tsx).
         VStack(alignment: .leading, spacing: 18) {
             autoDownload
             storage
-            DownloadedModelsView()
         }
         .task(id: model.mediaSync.storeRevision) { await reload() }
-        .coverPresentation(item: $confirming) { item in
-            confirm(item.chat, title: item.title)
-        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("storage-settings")
     }
@@ -49,71 +47,91 @@ struct StorageSettingsView: View {
     // MARK: Auto-download
 
     private var autoDownload: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(MediaSyncLogic.Copy.autoDownload).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
-                Spacer()
-                Text(MediaSyncLogic.Copy.wifi).frame(width: 78)
-                Text(MediaSyncLogic.Copy.cellular).frame(width: 78)
-            }
-            .font(.lexend(11.2, .semibold)).foregroundStyle(theme.muted)
-            .accessibilityHidden(true)
+        SettingsSection(icon: .download, title: MediaSyncLogic.Copy.autoDownload, more: [
+            SettingsMore(label: L10n.Settings.psAutoBigFiles, text: MediaSyncLogic.Copy.bigFileNote, identifier: "storage-big-file-note"),
+            SettingsMore(label: L10n.Settings.psAutoStrangers, text: MediaSyncLogic.Copy.unknownNote, identifier: "storage-unknown-note"),
+            SettingsMore(label: L10n.Settings.psAutoKept, text: MediaSyncLogic.Copy.choicesNote, identifier: "storage-choices-note"),
+        ], identifier: "auto-download") {
             ForEach(MediaSyncLogic.MediaType.allCases) { type in
-                HStack(spacing: 0) {
-                    Text(type.label).font(.lexend(14.4)).foregroundStyle(theme.ink)
-                    Spacer(minLength: 8)
-                    box(type, .wifi)
-                    box(type, .cellular)
+                SettingsSheetRow(icon: glyph(type), label: type.label, value: summary(type),
+                                 identifier: "auto-download-\(type.rawValue)") { _ in
+                    SettingsCard {
+                        toggle(type, .wifi)
+                        toggle(type, .cellular)
+                    }
                 }
-                .frame(minHeight: 40)
-                .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
             }
-            Text(MediaSyncLogic.Copy.bigFileNote)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
-                .accessibilityIdentifier("storage-big-file-note")
-            Text(MediaSyncLogic.Copy.unknownNote)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("storage-unknown-note")
-            Text(MediaSyncLogic.Copy.choicesNote)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("storage-choices-note")
         }
     }
 
-    private func box(_ type: MediaSyncLogic.MediaType, _ network: MediaSyncLogic.Network) -> some View {
+    private func glyph(_ type: MediaSyncLogic.MediaType) -> SettingsGlyph {
+        switch type {
+        case .voice: .mic
+        case .photo: .photo
+        case .video: .video
+        case .file: .file
+        }
+    }
+
+    /// The row's value: Always, Wi-Fi only, Mobile data only or Never (web `autoDownloadSummary`).
+    private func summary(_ type: MediaSyncLogic.MediaType) -> String {
+        let settings = model.mediaSync.settings
+        switch (settings.isOn(type, .wifi), settings.isOn(type, .cellular)) {
+        case (true, true): return L10n.Settings.psAutoAlways
+        case (true, false): return L10n.Settings.psAutoWifi
+        case (false, true): return L10n.Settings.psAutoCellular
+        case (false, false): return L10n.Settings.psAutoNever
+        }
+    }
+
+    private func toggle(_ type: MediaSyncLogic.MediaType, _ network: MediaSyncLogic.Network) -> some View {
         let on = model.mediaSync.settings.isOn(type, network)
         let name = network == .wifi ? MediaSyncLogic.Copy.wifi : MediaSyncLogic.Copy.cellular
-        return Button { model.mediaSync.settings.set(type, network, !on) } label: {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(on ? theme.accent : theme.page)
-                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
-                .overlay { if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) } }
-                .frame(width: 20, height: 20)
-                .frame(width: 78, height: 40)
-                .contentShape(Rectangle())
+        return SettingsSwitchRow(network == .wifi ? .wifi : .cellular, name, isOn: on,
+                                 identifier: "auto-download-\(type.rawValue)-\(network.rawValue)",
+                                 name: L10n.Settings.autoDownloadOnNetwork(type: type.label, network: name)) { value in
+            model.mediaSync.settings.set(type, network, value)
         }
-        .buttonStyle(.pressableFlat)
-        .accessibilityLabel(L10n.Settings.autoDownloadOnNetwork(type: type.label, network: name))
-        .accessibilityValue(on ? L10n.Common.on : L10n.Common.off)
-        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
-        .accessibilityIdentifier("auto-download-\(type.rawValue)-\(network.rawValue)")
     }
 
     // MARK: Storage
 
-    @ViewBuilder private var storage: some View {
+    private var storage: some View {
+        let count = usage.chats.reduce(0) { $0 + $1.files }
+        return SettingsSection(icon: .storage, title: MediaSyncLogic.Copy.storage, more: [
+            SettingsMore(label: MediaSyncLogic.Copy.storage, text: MediaSyncLogic.Copy.storageNote),
+            SettingsMore(label: L10n.Settings.psStorageDeleting, text: MediaSyncLogic.Copy.deleteNote, identifier: "storage-delete-note"),
+            SettingsMore(label: MediaCacheCap.Copy.title, text: MediaCacheCap.Copy.note, identifier: "media-cap-note"),
+        ], identifier: "storage-device") {
+            SettingsSheetRow(icon: .chat, label: MediaSyncLogic.Copy.byChat,
+                             value: usage.isEmpty ? L10n.Settings.psNone : MediaSyncLogic.format(usage.total),
+                             identifier: "storage-by-chat-row") { _ in
+                byChat(count: count)
+            }
+            SettingsSheetRow(icon: .photo, label: MediaSyncLogic.Copy.largest, value: String(min(10, usage.largest.count)),
+                             identifier: "storage-largest-row") { _ in
+                VStack(spacing: 0) {
+                    if usage.isEmpty {
+                        Text(MediaSyncLogic.Copy.empty).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    ForEach(usage.largest.prefix(10)) { item in fileRow(item) }
+                }
+            }
+            mediaCap
+            SettingsSheetRow(icon: .chip, label: L10n.Settings.downloadedModels, identifier: "downloaded-models-row") { _ in
+                DownloadedModelsView()
+            }
+        }
+    }
+
+    /// The media per chat, largest first, with "Delete media in this chat" and its confirmation.
+    private func byChat(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(MediaSyncLogic.Copy.storage).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(MediaSyncLogic.Copy.storageNote)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
             if usage.isEmpty {
                 Text(MediaSyncLogic.Copy.empty).font(.lexend(14.4)).foregroundStyle(theme.ink)
                     .accessibilityIdentifier("storage-empty")
             } else {
-                let count = usage.chats.reduce(0) { $0 + $1.files }
                 let total = L10n.Settings.storageUsedBy(count: count, size: MediaSyncLogic.format(usage.total))
                     .replacingOccurrences(of: "<b>", with: "**").replacingOccurrences(of: "</b>", with: "**")
                 Text((try? AttributedString(markdown: total)) ?? AttributedString(MediaSyncLogic.Copy.total(usage.total, files: count)))
@@ -122,53 +140,33 @@ struct StorageSettingsView: View {
                     .accessibilityLabel(MediaSyncLogic.Copy.total(usage.total, files: count))
                     .accessibilityIdentifier("storage-total")
                 usageBar
-                Text(MediaSyncLogic.Copy.byChat).font(.lexend(12, .semibold)).foregroundStyle(theme.muted).padding(.top, 4)
-                    .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
                     ForEach(usage.chats) { chat in chatRow(chat) }
                 }
-                Text(MediaSyncLogic.Copy.largest).font(.lexend(12, .semibold)).foregroundStyle(theme.muted).padding(.top, 6)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) {
-                    ForEach(usage.largest.prefix(10)) { item in fileRow(item) }
-                }
             }
-            mediaCap
-            Text(MediaSyncLogic.Copy.deleteNote)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("storage-delete-note")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .coverPresentation(item: $confirming) { item in
+            confirm(item.chat, title: item.title)
         }
     }
 
-    /// How much media this device keeps (native only; MediaCacheCap): chips for the sizes, the
-    /// oldest media leaves first, messages always stay.
+    /// How much media this device keeps (native only; MediaCacheCap): a row with the size that
+    /// opens the sizes; the oldest media leaves first, messages always stay.
     private var mediaCap: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(MediaCacheCap.Copy.title).font(.lexend(12, .semibold)).foregroundStyle(theme.muted).padding(.top, 6)
-                .accessibilityAddTraits(.isHeader)
-            ButtonFlow(spacing: 8) {
-                ForEach(MediaCacheCap.choices, id: \.self) { gb in
-                    let on = model.mediaCapGB == gb
-                    Button { model.setMediaCap(gb) } label: {
-                        Text(MediaCacheCap.Copy.choice(gb)).font(.lexend(13.6, on ? .bold : .medium))
-                            .foregroundStyle(on ? theme.inverse : theme.ink)
-                            .padding(.horizontal, 14).frame(minHeight: 36)
-                            .background(Capsule().fill(on ? theme.accent : theme.surfaceSoft))
-                            .frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressableFlat)
-                    .accessibilityLabel("\(MediaCacheCap.Copy.title) \(MediaCacheCap.Copy.choice(gb))")
-                    .accessibilityAddTraits(on ? [.isSelected] : [])
-                    .accessibilityIdentifier("media-cap-\(gb)")
+        SettingsSheetRow(icon: .storage, label: MediaCacheCap.Copy.title, value: MediaCacheCap.Copy.choice(model.mediaCapGB),
+                         identifier: "media-cap-row") { close in
+            VStack(alignment: .leading, spacing: 10) {
+                SettingsChoiceRows(label: MediaCacheCap.Copy.title,
+                                   options: MediaCacheCap.choices.map { SettingsChoice($0, .storage, MediaCacheCap.Copy.choice($0)) },
+                                   selection: model.mediaCapGB, identify: { "media-cap-\($0)" }) { gb in
+                    model.setMediaCap(gb)
+                    close()
                 }
-            }
-            Text(MediaCacheCap.Copy.note)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("media-cap-note")
-            if let limited = capLimit {
-                Text(MediaCacheCap.Copy.limited(limited))
-                    .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("media-cap-limited")
+                if let limited = capLimit {
+                    SettingsNotice(text: MediaCacheCap.Copy.limited(limited))
+                        .accessibilityIdentifier("media-cap-limited")
+                }
             }
         }
     }

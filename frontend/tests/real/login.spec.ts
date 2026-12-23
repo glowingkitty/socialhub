@@ -45,13 +45,17 @@ test('password only after the warning, and back on in one tap', async ({ browser
   const one = await (await browser.newContext()).newPage();
   await signUp(one, a);
   const menu = await openSettings(one, 'Security');
-  await expect(menu.getByText('New devices: email code')).toBeVisible();
-  await menu.getByRole('radio', { name: /^Password only/ }).click();
+  // Login on a new device: a row with the current step that opens the three choices.
+  const factor = menu.getByTestId('second-factor');
+  const choices = one.getByRole('radiogroup', { name: 'Login on a new device' });
+  await expect(factor).toContainText('Email code');
+  await factor.click();
+  await choices.getByText('Password only', { exact: true }).click();
   const dialog = one.getByRole('dialog', { name: 'Turn off the second step?' });
   await expect(dialog.getByText('Anyone with your password can log in to your account and read your messages. Not recommended.')).toBeVisible();
   await dialog.getByLabel('Your password').fill(a.password);
   await dialog.getByRole('button', { name: 'Turn off' }).click();
-  await expect(menu.getByText('New devices: password only')).toBeVisible();
+  await expect(factor).toContainText('Password only');
   await expect(menu.getByText('Anyone with your password can log in. Turn on a second step.')).toBeVisible();
 
   // A fresh browser: email and password, no code.
@@ -59,10 +63,9 @@ test('password only after the warning, and back on in one tap', async ({ browser
   await logIn(two, a);
   await expect(two.getByLabel('Code from the email')).toHaveCount(0);
 
-  const emailCode = menu.getByRole('radio', { name: /^Email code/ });
-  await emailCode.click();
-  await expect(emailCode).toBeChecked();
-  await expect(menu.getByText('New devices: email code')).toBeVisible();
+  await factor.click();
+  await choices.getByText('Email code', { exact: true }).click();
+  await expect(factor).toContainText('Email code');
   const sheet = await openAccount(two);
   await expect(sheet).toBeVisible();
 });

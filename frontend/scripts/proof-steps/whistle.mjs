@@ -61,7 +61,8 @@ export default async (page, proof) => {
   await checkpoint("post-spoken-word");
   await postAudio();
   await page.goto(new URL("/dev/preview/StorageSettings?chrome=0", page.url()).href);
-  const models = page.getByRole("region", { name: "On-device models" });
+  await page.getByTestId("downloaded-models-row").click();
+  const models = page.getByRole("dialog", { name: "On-device models" });
   const remove = models.getByRole("button", { name: "Delete Whistle transcription" });
   await models.getByText("16.92 MB").waitFor();
   await models.scrollIntoViewIfNeeded();

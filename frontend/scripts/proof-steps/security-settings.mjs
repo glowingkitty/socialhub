@@ -14,7 +14,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 1600);
   await checkpoint?.("security");
 
-  await menu.getByRole("button", { name: "Sign out iPhone" }).click();
+  await menu.getByTestId("security-devices-row").click();
+  const devices = page.getByRole("dialog", { name: "Signed-in devices" });
+  await devices.getByRole("button", { name: "Sign out iPhone" }).click();
   const confirm = page.getByRole("dialog", { name: "Sign out iPhone?" });
   await confirm.waitFor();
   caption("Signing out a device asks first and says what it does");
@@ -22,6 +24,8 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint?.("sign-out-confirm");
   await confirm.getByRole("button", { name: "Sign out" }).click();
   await pause(page, 1000);
+  await page.keyboard.press("Escape");
+  await pause(page, 400);
 
   await menu.getByRole("button", { name: "Change password" }).click();
   const password = page.getByRole("dialog", { name: "Change password" });
@@ -38,7 +42,8 @@ export default async function steps(page, { caption, checkpoint }) {
   await reauth.getByRole("button", { name: "Confirm" }).click();
   await pause(page, 1200);
 
-  await menu.getByRole("button", { name: "Create a recovery key" }).click();
+  await menu.getByTestId("security-recovery").click();
+  await page.getByRole("dialog", { name: "Recovery key", exact: true }).getByRole("button", { name: "Create a recovery key" }).click();
   const key = page.getByRole("dialog", { name: "Your new recovery key" });
   await key.waitFor();
   caption("The new recovery key is shown once");
@@ -46,10 +51,12 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint?.("recovery-key");
   await key.getByRole("button", { name: "Done" }).click();
   await pause(page, 500);
+  await page.keyboard.press("Escape");
+  await pause(page, 400);
 
   await menu.getByRole("switch", { name: "Lock SocialHub" }).scrollIntoViewIfNeeded();
   await menu.getByRole("switch", { name: "Lock SocialHub" }).check();
-  const form = menu.getByRole("form", { name: "Choose a PIN" });
+  const form = page.getByRole("form", { name: "Choose a PIN" });
   await form.getByLabel("PIN", { exact: true }).fill("246810");
   await form.getByLabel("Repeat PIN").fill("246810");
   caption("App lock is off by default; on the web it uses a PIN and says what it can't do");

@@ -43,12 +43,13 @@ struct ChatHistorySettingsView: View {
     @State private var message = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            heading(HistoryCopy.title)
+        // Owner, 23 Dec 2026 (docs/specs/settings-design.md): sections of rows with their state,
+        // explanations under "Learn more" (web ChatHistorySettings.tsx).
+        VStack(alignment: .leading, spacing: 18) {
             if let history = model.history {
                 content(history)
             } else {
-                note(HistoryCopy.guestNote)
+                SettingsNotice(text: HistoryCopy.guestNote)
             }
         }
         .accessibilityElement(children: .contain)
@@ -62,20 +63,10 @@ struct ChatHistorySettingsView: View {
     }
 
     @ViewBuilder private func content(_ history: any HistoryService) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            note(HistoryCopy.note)
-            Text(HistoryCopy.deviceKept)
-                .font(.lexend(12.8)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surfaceSoft))
-                .accessibilityIdentifier("history-device-kept")
-        }
         fileSection(history)
         cloudSection(history)
         restoreSection
         devicesSection(history)
-        note(HistoryCopy.lossNote).padding(.top, 4)
         Text(busy ? HistoryCopy.working : message)
             .font(.lexend(12.8, .semibold)).foregroundStyle(theme.accent)
             .fixedSize(horizontal: false, vertical: true)
@@ -83,48 +74,44 @@ struct ChatHistorySettingsView: View {
             .task(id: ObjectIdentifier(history)) { await watch(history) }
     }
 
-    /// Backup file (recommended).
+    /// Chat history: this device keeps it; a backup file (recommended).
     private func fileSection(_ history: any HistoryService) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                subheading(HistoryCopy.fileTitle)
-                Text(HistoryCopy.recommended).font(.lexend(10.9, .semibold)).foregroundStyle(theme.accent)
-                    .padding(.horizontal, 8).padding(.vertical, 1)
-                    .overlay(Capsule().strokeBorder(theme.accent, lineWidth: 1))
-            }
-            .padding(.top, 6)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            note(HistoryCopy.fileNote)
-            line(HistoryCopy.fileLine(status)).accessibilityIdentifier("history-file-line")
-            ProfileButton(title: HistoryCopy.fileMake, kind: .primary, identifier: "history-file-make") {
+        SettingsSection(icon: .backup, title: HistoryCopy.title, more: [
+            SettingsMore(label: HistoryCopy.title, text: HistoryCopy.note),
+            SettingsMore(label: L10n.Settings.psHistoryLoss, text: HistoryCopy.lossNote),
+        ], identifier: "history-browser") {
+            SettingsRowStatus(text: HistoryCopy.deviceKept, identifier: "history-device-kept").padding(.top, 10)
+            SettingsRow(.file, HistoryCopy.fileMake, value: HistoryCopy.recommended, arrow: false, identifier: "history-file-make") {
                 run { try await withKey(history, then: .file) }
             }
             .disabled(busy || status == nil)
+            SettingsRowStatus(text: HistoryCopy.fileLine(status), identifier: "history-file-line").padding(.top, 10)
         }
     }
 
     /// Cloud backup (opt-in).
     private func cloudSection(_ history: any HistoryService) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            subheading(HistoryCopy.cloudTitle).padding(.top, 6)
-            SettingsCheckbox(title: HistoryCopy.cloudSwitch, on: status?.cloudOn == true, disabled: busy || status == nil,
-                             identifier: "history-cloud-switch") { on in
+        SettingsSection(icon: .cloud, title: HistoryCopy.cloudTitle, more: [
+            SettingsMore(label: HistoryCopy.cloudTitle, text: HistoryCopy.cloudNote),
+            SettingsMore(label: HistoryCopy.mediaSwitch, text: HistoryCopy.mediaNote),
+            SettingsMore(label: HistoryCopy.fileTitle, text: HistoryCopy.fileNote),
+        ], identifier: "history-cloud") {
+            SettingsSwitchRow(.cloud, L10n.Settings.psCloudBackup, isOn: status?.cloudOn == true, disabled: busy || status == nil,
+                              identifier: "history-cloud-switch", name: HistoryCopy.cloudSwitch) { on in
                 if on { run { try await withKey(history, then: .cloud) } } else { dialog = .cloudOff }
             }
-            note(HistoryCopy.cloudNote)
             // Photos and files: opt-in, newest first up to 1 GB in all (docs/specs/chat-history.md).
-            SettingsCheckbox(title: HistoryCopy.mediaSwitch, on: status?.withMedia == true, disabled: busy || status?.cloudOn != true,
-                             identifier: "history-media-switch") { on in
+            SettingsSwitchRow(.photo, HistoryCopy.mediaSwitch, isOn: status?.withMedia == true, disabled: busy || status?.cloudOn != true,
+                              identifier: "history-media-switch") { on in
                 run { try await backUpCloud(history, withMedia: on) }
             }
-            note(HistoryCopy.mediaNote)
             if let status, let cloud = status.cloud {
-                line(HistoryCopy.cloudLine(cloud, limit: status.activeLimit)).accessibilityIdentifier("history-cloud-line")
+                SettingsRowStatus(text: HistoryCopy.cloudLine(cloud, limit: status.activeLimit), identifier: "history-cloud-line").padding(.top, 10)
                 if status.withMedia, cloud.mediaCount > 0 {
-                    line(HistoryCopy.mediaLine(count: cloud.mediaCount, bytes: cloud.mediaBytes)).accessibilityIdentifier("history-media-line")
+                    SettingsRowStatus(text: HistoryCopy.mediaLine(count: cloud.mediaCount, bytes: cloud.mediaBytes), identifier: "history-media-line")
+                        .padding(.top, 10)
                 }
-                ProfileButton(title: HistoryCopy.cloudNow, kind: .outline, identifier: "history-cloud-now") {
+                SettingsRow(.send, HistoryCopy.cloudNow, arrow: false, identifier: "history-cloud-now") {
                     run { try await backUpCloud(history) }
                 }
                 .disabled(busy)
@@ -133,30 +120,30 @@ struct ChatHistorySettingsView: View {
     }
 
     private var restoreSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            subheading(HistoryCopy.restoreTitle).padding(.top, 6)
-            ButtonFlow(spacing: 8) {
-                ProfileButton(title: HistoryCopy.restoreFile, kind: .outline, identifier: "history-restore-file") { dialog = .restore(.file) }
-                if status?.cloud != nil {
-                    ProfileButton(title: HistoryCopy.restoreCloud, kind: .outline, identifier: "history-restore-cloud") { dialog = .restore(.cloud) }
-                }
-                ProfileButton(title: HistoryCopy.bringHere, kind: .outline, identifier: "history-bring-here") { dialog = .setup }
+        SettingsSection(icon: .download, title: HistoryCopy.restoreTitle, identifier: "history-restore") {
+            SettingsRow(.file, HistoryCopy.restoreFile, identifier: "history-restore-file") { dialog = .restore(.file) }
+                .disabled(busy)
+            if status?.cloud != nil {
+                SettingsRow(.cloud, HistoryCopy.restoreCloud, identifier: "history-restore-cloud") { dialog = .restore(.cloud) }
+                    .disabled(busy)
             }
-            .disabled(busy)
+            SettingsRow(.device, L10n.Settings.psBringHere, identifier: "history-bring-here") { dialog = .setup }
+                .disabled(busy)
         }
     }
 
-    /// New devices asking for this device's history.
+    /// New devices asking for this device's history (shown right on the page).
     private func devicesSection(_ history: any HistoryService) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            subheading(HistoryCopy.devicesTitle).padding(.top, 6)
-            note(HistoryCopy.devicesNote)
+        SettingsSection(icon: .device, title: HistoryCopy.devicesTitle, more: [
+            SettingsMore(label: HistoryCopy.devicesTitle, text: HistoryCopy.devicesNote),
+        ], identifier: "history-devices") {
             if requests.isEmpty {
-                line(HistoryCopy.devicesNone).accessibilityIdentifier("history-devices-none")
+                SettingsRowStatus(text: HistoryCopy.devicesNone, identifier: "history-devices-none").padding(.top, 10)
             } else {
                 VStack(spacing: 0) {
                     ForEach(requests) { request in requestRow(request, history) }
                 }
+                .padding(.horizontal, 14)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(HistoryCopy.devicesList)
                 .accessibilityIdentifier("history-requests")
@@ -187,24 +174,6 @@ struct ChatHistorySettingsView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history-request-\(request.id)")
-    }
-
-    // MARK: Text
-
-    private func heading(_ text: String) -> some View {
-        Text(text).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-    }
-
-    private func subheading(_ text: String) -> some View {
-        Text(text).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func line(_ text: String) -> some View {
-        Text(text).font(.lexend(13.6)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Actions

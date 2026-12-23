@@ -13,7 +13,7 @@ export default async function languageSettings(page, { caption, checkpoint }) {
   caption("Appearance settings offer English, German and the system language.");
   await checkpoint("system");
 
-  await sheet.getByRole("radio", { name: "Deutsch" }).check();
+  await sheet.getByRole("radio", { name: "Deutsch" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   await expect(menu.getByTestId("language-setting")).toContainText("Deutsch");

@@ -75,7 +75,10 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await signedIn(page, a);
   await expectContact(page, 'Fia Holm');
 
-  const security = await openSettings(page, 'Security');
+  const menu = await openSettings(page, 'Security');
+  // Passkeys: a row with the count; renaming and removing happen in its sheet.
+  await menu.getByTestId('security-passkeys').click();
+  const security = page.getByRole('dialog', { name: 'Passkeys', exact: true });
   await security.getByRole('button', { name: 'Rename passkey' }).click();
   const rename = page.getByRole('dialog', { name: 'Rename passkey' });
   await rename.getByLabel('Passkey name').fill('Travel key');

@@ -10778,6 +10778,20 @@ extension L10n {
         public static var psAccount: String { L10n.string("settings.psAccount", "Account and app") }
         /// People I’ve met
         public static var psAudienceMetShort: String { L10n.string("settings.psAudienceMetShort", "People I’ve met") }
+        /// Always
+        public static var psAutoAlways: String { L10n.string("settings.psAutoAlways", "Always") }
+        /// Big files
+        public static var psAutoBigFiles: String { L10n.string("settings.psAutoBigFiles", "Big files") }
+        /// Mobile data only
+        public static var psAutoCellular: String { L10n.string("settings.psAutoCellular", "Mobile data only") }
+        /// Where it’s kept
+        public static var psAutoKept: String { L10n.string("settings.psAutoKept", "Where it’s kept") }
+        /// Never
+        public static var psAutoNever: String { L10n.string("settings.psAutoNever", "Never") }
+        /// People you haven’t accepted
+        public static var psAutoStrangers: String { L10n.string("settings.psAutoStrangers", "People you haven’t accepted") }
+        /// Wi-Fi only
+        public static var psAutoWifi: String { L10n.string("settings.psAutoWifi", "Wi-Fi only") }
         /// In the morning
         public static var psBirthdayDetail: String { L10n.string("settings.psBirthdayDetail", "In the morning") }
         /// Block nudes from strangers
@@ -10786,6 +10800,8 @@ extension L10n {
         public static var psBlockNudesDetail: String { L10n.string("settings.psBlockNudesDetail", "Checked on this device") }
         /// Blocked and declined
         public static var psBlocked: String { L10n.string("settings.psBlocked", "Blocked and declined") }
+        /// Bring history here
+        public static var psBringHere: String { L10n.string("settings.psBringHere", "Bring history here") }
         /// Add joined events to calendar
         public static var psCalendar: String { L10n.string("settings.psCalendar", "Add joined events to calendar") }
         /// Asks each time
@@ -10804,6 +10820,10 @@ extension L10n {
         public static var psCheckinsDetail: String { L10n.string("settings.psCheckinsDetail", "At events and saved spaces") }
         /// Off
         public static var psCheckinsOff: String { L10n.string("settings.psCheckinsOff", "Off") }
+        /// Encrypted cloud backup
+        public static var psCloudBackup: String { L10n.string("settings.psCloudBackup", "Encrypted cloud backup") }
+        /// {count, plural, one {# left} other {# left}}
+        public static func psCodesLeft(count: Int) -> String { L10n.plural("settings.psCodesLeft", count: count, english: L10n.Forms(one: "%1$lld left", other: "%1$lld left"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Copy profile link
         public static var psCopyLink: String { L10n.string("settings.psCopyLink", "Copy profile link") }
         /// Anyone with it can message you
@@ -10822,6 +10842,14 @@ extension L10n {
         public static var psHideFromPeople: String { L10n.string("settings.psHideFromPeople", "Hide me from People") }
         /// Your link still works
         public static var psHideFromPeopleDetail: String { L10n.string("settings.psHideFromPeopleDetail", "Your link still works") }
+        /// In the apps
+        public static var psHistoryApps: String { L10n.string("settings.psHistoryApps", "In the apps") }
+        /// Keep history in this browser
+        public static var psHistoryKeep: String { L10n.string("settings.psHistoryKeep", "Keep history in this browser") }
+        /// If you lose your devices
+        public static var psHistoryLoss: String { L10n.string("settings.psHistoryLoss", "If you lose your devices") }
+        /// Saved
+        public static var psKeySaved: String { L10n.string("settings.psKeySaved", "Saved") }
         /// Automatic
         public static var psLanguageAuto: String { L10n.string("settings.psLanguageAuto", "Automatic") }
         /// Language and maps
@@ -10836,6 +10864,8 @@ extension L10n {
         public static var psMessageRequests: String { L10n.string("settings.psMessageRequests", "Message requests") }
         /// From people you haven’t met
         public static var psMessageRequestsDetail: String { L10n.string("settings.psMessageRequestsDetail", "From people you haven’t met") }
+        /// No on-device model is downloaded.
+        public static var psModelsNone: String { L10n.string("settings.psModelsNone", "No on-device model is downloaded.") }
         /// Don’t suggest at
         public static var psMutedSpaces: String { L10n.string("settings.psMutedSpaces", "Don’t suggest at") }
         /// Location stays on this device
@@ -10848,6 +10878,8 @@ extension L10n {
         public static var psNotificationsBlockedApp: String { L10n.string("settings.psNotificationsBlockedApp", "Notifications are off for SocialHub. Turn them on in the system Settings.") }
         /// Passkeys and devices
         public static var psPasskeys: String { L10n.string("settings.psPasskeys", "Passkeys and devices") }
+        /// Passkeys
+        public static var psPasskeysRow: String { L10n.string("settings.psPasskeysRow", "Passkeys") }
         /// Audio in public posts
         public static var psPublicAudio: String { L10n.string("settings.psPublicAudio", "Audio in public posts") }
         /// Ask each time
@@ -10874,6 +10906,8 @@ extension L10n {
         public static var psResetLinkDetail: String { L10n.string("settings.psResetLinkDetail", "Old links stop working") }
         /// What others see
         public static var psSeen: String { L10n.string("settings.psSeen", "What others see") }
+        /// Deleting
+        public static var psStorageDeleting: String { L10n.string("settings.psStorageDeleting", "Deleting") }
         /// Checks each of your devices
         public static var psTestDetail: String { L10n.string("settings.psTestDetail", "Checks each of your devices") }
         /// Light or dark

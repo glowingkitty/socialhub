@@ -51,7 +51,7 @@ async function openSettings(page: Page, _group?: 'Notifications') {
 /** Reply reminders: a row with the current delay that opens the choices in a sheet. */
 async function chooseReminder(page: Page, settings: Locator, label: string) {
   await settings.getByTestId('reply-reminders').click();
-  await page.getByRole('dialog', { name: 'Reply reminders' }).getByRole('radio', { name: label, exact: true }).check();
+  await page.getByRole('dialog', { name: 'Reply reminders' }).getByRole('radio', { name: label, exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Reply reminders' })).toHaveCount(0);
 }
 /** The reminders note lives under the Reminders section's "Learn more". */

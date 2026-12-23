@@ -17,6 +17,8 @@ import { core } from "#lib/backend/real";
 import { latestNotificationPrompt, notificationAsk } from "#lib/notification-ask-flow";
 import { ReauthDialog as ReauthLazy } from "./SecuritySettings";
 import { t } from "#lib/i18n";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsValueRow } from "./SettingsRow";
 import "./NotificationAskCard.css";
 import "./AccountProtection.css";
 
@@ -72,6 +74,13 @@ export const errorText = (error: unknown) => {
 };
 
 /** The status at the top of Settings → Security. */
+/** The one-line protection state for Settings → Security (a notice; a warning when at risk). */
+export function protectionHeadline(protection: Protection) {
+  const off = protection.secondFactor === "off";
+  const safe = protection.recoveryKey || protection.passkeys > 0;
+  return { text: !off && safe ? PROTECTION_COPY.protected : off ? PROTECTION_COPY.atRisk : PROTECTION_COPY.partly, risk: off };
+}
+
 export function ProtectionSummary({ protection }: { protection: Protection | null }) {
   if (!protection) return null;
   const off = protection.secondFactor === "off";
@@ -124,18 +133,14 @@ export function SecondFactorChoice({ security, protection, run, onChanged }: {
       await onChanged();
     });
   }
+  const icons: Record<SecondFactor, "mail" | "device" | "block"> = { email: "mail", authenticator: "device", off: "block" };
+  // A row with the current step that opens the three choices (owner, 23 Dec 2026); the
+  // authenticator setup and the "turn off" warning keep their own confirmation.
   return (
-    <section aria-labelledby="security-factor-title">
-      <h3 id="security-factor-title">{PROTECTION_COPY.factorTitle}</h3>
-      <p className="note">{PROTECTION_COPY.factorNote}</p>
-      <div className="factor-options" role="radiogroup" aria-labelledby="security-factor-title">
-        {options.map(([method, label, note]) => (
-          <label key={method} className="factor-option" data-factor={method}>
-            <input type="radio" name="second-factor" checked={current === method} disabled={!protection} onChange={() => choose(method)} />
-            <span><strong>{label}</strong><small>{note}</small></span>
-          </label>
-        ))}
-      </div>
+    <>
+      <SettingsValueRow icon={<SettingsGlyph name="device" />} label={PROTECTION_COPY.factorTitle} testId="second-factor"
+        value={current ?? "email"} disabled={!protection} display={protection ? undefined : "…"} onChange={choose}
+        options={options.map(([method, label, note]) => ({ value: method, label, detail: note, icon: <SettingsGlyph name={icons[method]} /> }))} />
       {setup ? <AuthenticatorSetupDialog security={security} onClose={() => setSetup(false)} onDone={async () => {
         setSetup(false);
         await run(async () => {
@@ -152,7 +157,7 @@ export function SecondFactorChoice({ security, protection, run, onChanged }: {
           await onChanged();
         });
       }} /> : null}
-    </section>
+    </>
   );
 }
 

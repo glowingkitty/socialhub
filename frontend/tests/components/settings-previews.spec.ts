@@ -12,8 +12,8 @@ test.use({ viewport: { width: 390, height: 844 } });
  * listed, so the list only shrinks.
  */
 const PENDING = new Set<string>([
-  'AutoDownloadSettings', 'ChatHistorySettings', 'CommunityCreateSheet', 'CommunityReviewSettings', 'CrosspostPicker',
-  'GroupJoinPanel', 'LocalProfileForm', 'PostPoll', 'ProfileLinkPanel', 'RemovalRequestForm', 'ReportDialog', 'SecuritySettings',
+  'CommunityCreateSheet', 'CommunityReviewSettings', 'CrosspostPicker',
+  'GroupJoinPanel', 'LocalProfileForm', 'PostPoll', 'ProfileLinkPanel', 'RemovalRequestForm', 'ReportDialog',
 ]);
 
 const components = readdirSync(new URL('../../src/lib/components/', import.meta.url))
