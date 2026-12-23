@@ -27,8 +27,18 @@ export async function openSettings(page: Page, group?: SettingsGroup) {
     await back.click();
   }
   if (group) {
-    await menu.getByRole('button', { name: group, exact: true }).click();
-    await expect(menu.getByRole('group', { name: group, exact: true })).toBeVisible();
+    // Start-up navigation (e.g. back from Stripe Checkout, the app reloads and settles its
+    // section) can close a menu that was just open: reopen it and try again.
+    await expect(async () => {
+      if (!(await menu.isVisible())) {
+        await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
+        await expect(menu).toBeVisible({ timeout: 2_000 });
+      }
+      if (!(await menu.getByRole('group', { name: group, exact: true }).isVisible())) {
+        await menu.getByRole('button', { name: group, exact: true }).click({ timeout: 2_000 });
+      }
+      await expect(menu.getByRole('group', { name: group, exact: true })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
   }
   return menu;
 }
