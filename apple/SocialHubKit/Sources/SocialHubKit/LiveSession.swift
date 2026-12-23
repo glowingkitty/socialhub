@@ -987,6 +987,15 @@ public final class LiveSession {
     // MARK: Names and connections
 
     /// End-to-end usernames (peer cards); a changed name renames people and chat titles.
+    /// The `connections_sync` wake (someone redeemed this account's QR, or a new contact's first
+    /// card arrived; privacy PA-4): send this device's card to new connections and fetch the
+    /// cards waiting here first (a request or two each), then the ordinary poll.
+    public func syncAfterScan() async {
+        _ = try? await call("peer_cards_publish_new")
+        _ = try? await call("peer_cards_receive")
+        await poll()
+    }
+
     func syncNames() async throws {
         let result = try await call("peer_cards_sync")
         // A contact entry linked to a connection took the newer "where we met" from them.

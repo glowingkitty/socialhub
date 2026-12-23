@@ -574,6 +574,14 @@ impl<T: Transport + Clone> Session<T> {
             // "mutuals":{peer_id: [account_id]}, "home_addresses":{peer_id: place}}`; private
             // names come from connections only, home addresses from the connections that let
             // this account see theirs (display form).
+            // Privacy PA-4, owner side of a QR scan: only this device's card to new connections.
+            "peer_cards_publish_new" => json!({"sent": self.authed(|c| c.publish_cards_to_new_connections())?}),
+            // Privacy PA-4, scanner side: only fetch the cards waiting here (one request).
+            "peer_cards_receive" => {
+                let mut synced = self.authed(|c| c.receive_peer_cards())?;
+                synced["private_names"] = self.client.peer_private_names();
+                synced
+            }
             "peer_cards_sync" => {
                 let mut synced = self.authed(|c| c.sync_peer_cards())?;
                 // Register or rotate the QR key when due (no request otherwise).
