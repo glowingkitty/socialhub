@@ -140,7 +140,10 @@ struct PostComposer: View {
     @State private var schedule: SchedulePresentation?
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
-    /// The text is taller than the field's maximum: only then does the field scroll.
+    /// When the text field last lost focus: a picker opened right after it (its button took the
+    /// focus) gives the focus back when it closes (owner, build 14).
+    @State private var typingEndedAt: Date?
+    @State private var refocusAfterPicker = false
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
     /// Any part of the composer is on screen: the Posts floating buttons hide only while an expanded
@@ -719,6 +722,19 @@ struct PostComposer: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-text-field")
             .onChange(of: composer.text) { _, _ in composer.held = false }
+            .onChange(of: textFocused) { _, focused in typingEndedAt = focused ? nil : Date() }
+            .onChange(of: picker) { old, new in
+                if old == nil, new != nil {
+                    refocusAfterPicker = typingEndedAt.map { Date().timeIntervalSince($0) < 1 } ?? false
+                } else if new == nil, refocusAfterPicker {
+                    refocusAfterPicker = false
+                    // After the sheet's dismissal, so the keyboard returns to the field.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        if picker == nil, !composer.suspended, !composer.publishing { textFocused = true }
+                    }
+                }
+            }
     }
 
     private var toolRow: some View {
