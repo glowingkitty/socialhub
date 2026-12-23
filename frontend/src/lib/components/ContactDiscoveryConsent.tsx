@@ -1,6 +1,8 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { t } from "#lib/i18n";
 import "./ContactDiscovery.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsStatus, SettingsSwitchRow } from "./SettingsRow";
 
 export interface ContactDiscoveryConsentProps {
   initialEnabled: boolean;
@@ -9,7 +11,6 @@ export interface ContactDiscoveryConsentProps {
 }
 
 export default function ContactDiscoveryConsent({ initialEnabled, onChange, disabled }: ContactDiscoveryConsentProps) {
-  const hint = useId();
   const [enabled, setEnabled] = useState(initialEnabled);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
@@ -29,14 +30,10 @@ export default function ContactDiscoveryConsent({ initialEnabled, onChange, disa
   }
 
   return (
-    <div className="contact-discovery-consent">
-      <label className="contact-discovery-toggle">
-        <input type="checkbox" checked={enabled} disabled={disabled || saving}
-          aria-describedby={hint} onChange={(event) => void change(event.currentTarget.checked)} />
-        <span>{t("privacy.contactDiscoveryToggle")}</span>
-      </label>
-      <p className="contact-discovery-note" id={hint}>{t("privacy.contactDiscoveryNote")}</p>
-      {status ? <p className="contact-discovery-note" role="alert">{status}</p> : null}
-    </div>
+    <>
+      <SettingsSwitchRow icon={<SettingsGlyph name="findMe" />} label={t("settings.psFindMe")}
+        checked={enabled} disabled={disabled || saving} testId="contact-discovery" onChange={(next) => void change(next)} />
+      <SettingsStatus>{status}</SettingsStatus>
+    </>
   );
 }

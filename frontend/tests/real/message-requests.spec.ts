@@ -36,7 +36,7 @@ async function publicProfile(page: Page, name: string, city: string) {
 }
 
 async function privacy(page: Page) {
-  const menu = await openSettings(page, 'Privacy and security');
+  const menu = await openSettings(page, 'Privacy');
   return menu.getByRole('group', { name: 'Message requests and People' });
 }
 

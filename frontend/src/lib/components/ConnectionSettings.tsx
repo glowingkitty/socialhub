@@ -15,9 +15,12 @@ import { demo, personById } from "#lib/demo";
 import { blocks, unblockPerson } from "#lib/blocks";
 import type { EmailSettings } from "#lib/backend/types";
 import "./ConnectionSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSection, SettingsSheetRow, SettingsStatus, SettingsSwitchRow } from "./SettingsRow";
 import { t } from "#lib/i18n";
 
-export function EmailNotificationSettings() {
+/** `section`: in its own "Email" section (Settings → Notifications). */
+export function EmailNotificationSettings({ section = false }: { section?: boolean } = {}) {
   const invites = backend().invites;
   const [settings, setSettings] = useState<EmailSettings | null>(null);
   const [status, setStatus] = useState("");
@@ -37,22 +40,18 @@ export function EmailNotificationSettings() {
       setStatus(friendlyError(error, t("requests.emailSaveFailed")));
     }
   }
-  return (
-    <div className="connection-settings email-settings" role="group" aria-labelledby="email-settings-title" data-component="ConnectionSettings">
-      <h3 id="email-settings-title" data-component="ConnectionSettings">{t("requests.emailTitle")}</h3>
-      <label className="toggle-row" data-component="ConnectionSettings">
-        <input type="checkbox" checked={settings?.connectionRequests ?? true} disabled={!settings}
-          onChange={(event) => void toggle(event.currentTarget.checked)} data-component="ConnectionSettings" />
-        <span data-component="ConnectionSettings">{t("requests.emailNewRequests")}</span>
-      </label>
-      <p className="note" data-component="ConnectionSettings">
-        {settings?.nativeApp
-          ? t("requests.emailNativeApp")
-          : t("requests.emailNote")}
-      </p>
-      <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
-    </div>
+  const rows = (
+    <>
+      <SettingsSwitchRow icon={<SettingsGlyph name="mail" />} label={t("requests.emailNewRequests")}
+        detail={settings?.nativeApp ? t("settings.psEmailNativeApp") : t("settings.psEmailDetail")}
+        checked={settings?.connectionRequests ?? true} disabled={!settings} testId="email-connection-requests"
+        onChange={(on) => void toggle(on)} />
+      <SettingsStatus>{status}</SettingsStatus>
+    </>
   );
+  return section
+    ? <SettingsSection icon="mail" title={t("settings.psEmail")} testId="notifications-email" more={[{ label: t("requests.emailNewRequests"), text: settings?.nativeApp ? t("requests.emailNativeApp") : t("requests.emailNote") }]}>{rows}</SettingsSection>
+    : rows;
 }
 
 export function RejectedRequests() {
@@ -81,26 +80,28 @@ export function RejectedRequests() {
   }
   void demo.dismissedMeetingRequests.length;
   return (
-    <div className="connection-settings rejected-requests" role="group" aria-labelledby="rejected-title" data-component="ConnectionSettings">
-      <h3 id="rejected-title" data-component="ConnectionSettings">{t("requests.rejectedTitle")}</h3>
-      <p className="note" data-component="ConnectionSettings">{t("requests.rejectedNote")}</p>
-      {list === null ? (
-        <p className="note" role="status" data-component="ConnectionSettings">{t("common.loading")}</p>
-      ) : list.length ? (
-        <ul data-component="ConnectionSettings">
-          {list.map((request) => (
-            <li key={request.id} data-component="ConnectionSettings">
-              <img src={request.avatar} alt="" data-component="ConnectionSettings" />
-              <span className="name" data-component="ConnectionSettings">{request.name}</span>
-              <button type="button" className="button outline" onClick={() => void undo(request)} aria-label={t("requests.a11yUndoReject", { name: request.name })} data-component="ConnectionSettings">{t("requests.undo")}</button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="note" data-component="ConnectionSettings">{t("requests.rejectedEmpty")}</p>
-      )}
-      <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
-    </div>
+    <SettingsSheetRow icon={<SettingsGlyph name="declined" />} label={t("settings.psDeclinedConnections")} heading={t("requests.rejectedTitle")} testId="rejected-requests-row"
+      value={list === null ? "" : list.length ? String(list.length) : t("settings.psNone")}>
+      {() => <div className="connection-settings rejected-requests" role="group" aria-labelledby="rejected-title" data-component="ConnectionSettings">
+        <p className="note" id="rejected-title" data-component="ConnectionSettings">{t("requests.rejectedNote")}</p>
+        {list === null ? (
+          <p className="note" role="status" data-component="ConnectionSettings">{t("common.loading")}</p>
+        ) : list.length ? (
+          <ul data-component="ConnectionSettings">
+            {list.map((request) => (
+              <li key={request.id} data-component="ConnectionSettings">
+                <img src={request.avatar} alt="" data-component="ConnectionSettings" />
+                <span className="name" data-component="ConnectionSettings">{request.name}</span>
+                <button type="button" className="button outline" onClick={() => void undo(request)} aria-label={t("requests.a11yUndoReject", { name: request.name })} data-component="ConnectionSettings">{t("requests.undo")}</button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="note" data-component="ConnectionSettings">{t("requests.rejectedEmpty")}</p>
+        )}
+        <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
+      </div>}
+    </SettingsSheetRow>
   );
 }
 
@@ -122,27 +123,29 @@ export function BlockedPeople() {
     }
   }
   return (
-    <div className="connection-settings blocked-people" role="group" aria-labelledby="blocked-title" data-component="ConnectionSettings">
-      <h3 id="blocked-title" data-component="ConnectionSettings">{t("requests.blockedTitle")}</h3>
-      <p className="note" data-component="ConnectionSettings">{t("requests.blockedNote")}</p>
-      {blocks.ids.length ? (
-        <ul data-component="ConnectionSettings">
-          {blocks.ids.map((id) => {
-            const person = personById(id);
-            const name = person?.name || t("requests.someoneUnknown");
-            return (
-              <li key={id} data-component="ConnectionSettings">
-                <img src={person?.avatar} alt="" data-component="ConnectionSettings" />
-                <span className="name" data-component="ConnectionSettings">{name}</span>
-                <button type="button" className="button outline" onClick={() => void unblock(id, name)} aria-label={t("requests.a11yUnblock", { name })} data-component="ConnectionSettings">{t("requests.unblock")}</button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="note" data-component="ConnectionSettings">{t("requests.blockedEmpty")}</p>
-      )}
-      <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
-    </div>
+    <SettingsSheetRow icon={<SettingsGlyph name="block" />} label={t("requests.blockedTitle")} testId="blocked-people-row"
+      value={blocks.ids.length ? String(blocks.ids.length) : t("settings.psNone")}>
+      {() => <div className="connection-settings blocked-people" role="group" aria-labelledby="blocked-title" data-component="ConnectionSettings">
+        <p className="note" id="blocked-title" data-component="ConnectionSettings">{t("requests.blockedNote")}</p>
+        {blocks.ids.length ? (
+          <ul data-component="ConnectionSettings">
+            {blocks.ids.map((id) => {
+              const person = personById(id);
+              const name = person?.name || t("requests.someoneUnknown");
+              return (
+                <li key={id} data-component="ConnectionSettings">
+                  <img src={person?.avatar} alt="" data-component="ConnectionSettings" />
+                  <span className="name" data-component="ConnectionSettings">{name}</span>
+                  <button type="button" className="button outline" onClick={() => void unblock(id, name)} aria-label={t("requests.a11yUnblock", { name })} data-component="ConnectionSettings">{t("requests.unblock")}</button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="note" data-component="ConnectionSettings">{t("requests.blockedEmpty")}</p>
+        )}
+        <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
+      </div>}
+    </SettingsSheetRow>
   );
 }

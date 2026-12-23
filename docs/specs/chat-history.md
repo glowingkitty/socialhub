@@ -74,7 +74,7 @@ web Settings → Backups `ChatHistorySettings.tsx`, `HistorySetup.tsx`, `History
 
 After signing in on a device (log in, device link or recovery; not sign-up) the chat list shows
 **"Bring your chat history to this device"** (closeable, never over the list). **Settings →
-Backups** (its own group, after Storage & data, on web and Apple) → "Bring history to this device"
+Backups** (its own group, after Storage, on web and Apple) → "Bring history to this device"
 opens the same choices:
 
 - **From another device.** The new device creates an ephemeral X-Wing key pair (kept in its
@@ -108,7 +108,7 @@ opens the same choices:
   view-limited messages. Photo and file items stay as keyless descriptions (kind, size, name) so
   a restored file reattaches; without it the item shows as not on this device.
 - **Where.** Settings → Backups holds the backup file, cloud backup, restore and the devices
-  asking for history; Storage & data keeps auto-download and the media kept on the device.
+  asking for history; Storage keeps auto-download and the media kept on the device.
 - **Cloud backup (opt-in).** The same file, uploaded as 1 MiB chunks with SHA-256 digests
   (`/me/chat-blobs`), published as the account's current backup (`PUT /me/chat-backup`) only after
   every chunk arrived; the previous backup is retired afterwards, unfinished uploads after 24 hours,

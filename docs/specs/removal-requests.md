@@ -39,8 +39,8 @@ Server (`crates/socialhub-server/src/reports.rs`, `PRIORITY`):
 A form open to anyone, with or without an account:
 
 - Web: the public page `/removal-request` (served by the static web app; no account gate), and
-  Settings → **Request removal of content** (its own row below Legal).
-- Apple: Settings → **Request removal of content**, a native form with the same fields and words
+  Settings → **Request removal** (its own row below Legal).
+- Apple: Settings → **Request removal**, a native form with the same fields and words
   (`RemovalRequestForm.swift`), sending through the shared core like the web.
 
 Fields: what it is about (a link, or where it was seen), the reason (the five priority reasons or
@@ -103,7 +103,7 @@ Apple's SensitiveContentAnalysis framework (`SCSensitivityAnalyzer`):
 - Nothing leaves the device: no image, no hash, no result.
 - Needs the `com.apple.developer.sensitivecontentanalysis.client` entitlement (`analysis`) on iOS
   and macOS (`apple/project.yml`).
-- Settings → Privacy and security shows the note: "To blur nude images you receive, turn on
+- Settings → Privacy shows the note: "To blur nude images you receive, turn on
   Sensitive Content Warning in iPhone Settings > Privacy & Security."
 
 Web: nothing for now (an allowed platform difference: there is no on-device system classifier in

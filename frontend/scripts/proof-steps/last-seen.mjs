@@ -34,7 +34,7 @@ export default async function (page, { caption, checkpoint }) {
   }
   await opener.click();
   const menu = page.getByRole("dialog", { name: "Settings" });
-  await menu.getByRole("button", { name: "Privacy and security", exact: true }).click();
+  await menu.getByRole("button", { name: "Privacy", exact: true }).click();
   const toggle = menu.getByTestId("last-seen-setting");
   await toggle.scrollIntoViewIfNeeded();
   await expect(toggle).toBeChecked();

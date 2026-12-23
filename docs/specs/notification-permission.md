@@ -38,7 +38,7 @@ of the other moment kinds, never twice for one kind):
 
 "Turn on in Settings": Apple opens the system's notification settings for SocialHub (iOS
 `UIApplication.openNotificationSettingsURLString`; macOS System Settings → Notifications →
-SocialHub). Web opens the app's Settings → Notifications and reminders, which explains how to
+SocialHub). Web opens the app's Settings → Notifications, which explains how to
 allow notifications in the browser's site settings (a browser has no deep link). Allowed
 difference: system settings vs. browser site settings.
 

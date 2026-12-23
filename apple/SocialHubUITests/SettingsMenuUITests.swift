@@ -15,8 +15,8 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any)["demo-menu"])
         let labels = groups.map { app.buttons["settings-group-\($0)"].label }
-        XCTAssertEqual(labels, ["Report a problem", "Account and profile", "Billing", "Privacy and security", "Security", "Notifications and reminders", "Connected accounts", "Appearance",
-                                "AI", "Storage & data", "Backups", "Data: export and import", "Legal", "Request removal of content", "About"])
+        XCTAssertEqual(labels, ["Report a problem", "Account and profile", "Billing", "Privacy", "Security", "Notifications", "Connected accounts", "Appearance",
+                                "AI", "Storage", "Backups", "Export and import", "Legal", "Request removal", "About"])
         XCTAssertEqual(app.buttons["menu-delete-account"].label, "Delete account")
         for group in groups {
             openSettingsGroup(app, group)

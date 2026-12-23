@@ -1198,7 +1198,7 @@ STATES.push(
   { id: "settings-storage", path: "/", query: { "media-demo": "native" }, hash: "people",
     devices: composerDevices, fresh: true, explicit: true,
     steps: [{ click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' },
-      { click: 'role=button[name="Storage & data"]', waitFor: 'role=list[name="Storage by chat"]' }],
+      { click: 'role=button[name="Storage"]', waitFor: 'role=list[name="Storage by chat"]' }],
     measure: ['[role="dialog"][aria-label="Settings"]', 'role=list[name="Storage by chat"]', 'role=list[name="Largest files"]'] },
 );
 

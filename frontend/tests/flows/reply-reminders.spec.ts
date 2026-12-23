@@ -45,7 +45,7 @@ async function ticked(page: Page) {
 }
 
 async function openSettings(page: Page) {
-  await openSettingsGroup(page, 'Notifications and reminders');
+  await openSettingsGroup(page, 'Notifications');
   return page.getByRole('group', { name: 'Reply reminders' });
 }
 

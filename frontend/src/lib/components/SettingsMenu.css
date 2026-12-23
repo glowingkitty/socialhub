@@ -37,3 +37,10 @@
 @media (max-width: 260px) {
   .settings-row[data-component="SettingsMenu"] { min-height: 40px; font-size: 11px; gap: 8px; }
 }
+
+/* Grouped menu (owner, 23 Dec 2026): titled cards of shared SettingsRows. */
+.settings-menu-section[data-component="SettingsMenu"] { display: grid; gap: 6px; }
+.settings-menu-caption[data-component="SettingsMenu"] { margin: 8px 4px 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); }
+ul.settings-groups[data-component="SettingsMenu"] { list-style: none; margin: 0; padding: 0; }
+.settings-menu-section .settings-row-icon .settings-icon { color: inherit; }
+.menu.sc-appshell.settings-menu { background: var(--page, var(--surface)); }

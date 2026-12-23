@@ -151,7 +151,7 @@ test('a photo is stored without its EXIF, GPS, camera, XMP or comment; Download 
   expect(saved.bytes.equals(original)).toBe(false);
 
   // The data export carries the same file.
-  await openSettings(page, 'Data: export and import');
+  await openSettings(page, 'Export and import');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const exporting = page.getByRole('dialog', { name: 'Export my data' });
   const zipping = page.waitForEvent('download');

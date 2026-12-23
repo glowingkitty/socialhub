@@ -1,4 +1,4 @@
-// Settings → Notifications and reminders → "Send test notification"
+// Settings → Notifications → "Send test notification"
 // (docs/specs/push-notifications.md). In the demo the browser shows the test itself and the row
 // says so; blocked notifications are explained. Accounts list every device's result from the
 // server (server test push_notifications.rs, unit spec push-test.spec.ts).
@@ -21,7 +21,7 @@ test('the demo shows a test notification in this browser and says so', async ({ 
     (window as unknown as { Notification: unknown }).Notification = Recording;
   });
   await page.goto('/#people');
-  const menu = await openSettings(page, 'Notifications and reminders');
+  const menu = await openSettings(page, 'Notifications');
   const send = menu.getByRole('button', { name: 'Send test notification' });
   await expect(menu.getByText('Checks that notifications reach each of your devices.')).toBeVisible();
   await send.click();
@@ -38,7 +38,7 @@ test('blocked notifications are explained instead of failing silently', async ({
     window.Notification.requestPermission = async () => 'denied';
   });
   await page.goto('/#people');
-  const menu = await openSettings(page, 'Notifications and reminders');
+  const menu = await openSettings(page, 'Notifications');
   await menu.getByRole('button', { name: 'Send test notification' }).click();
   await expect(menu.locator('#push-test-result')).toContainText('Notifications are blocked for SocialHub in this browser');
 });

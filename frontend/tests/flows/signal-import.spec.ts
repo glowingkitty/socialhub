@@ -60,7 +60,7 @@ test("imports Signal contacts offline into the normal contacts store", async ({ 
 
 test("settings leads to Add contact and closing import discards results", async ({ page }) => {
   await page.goto("/#people");
-  await openSettings(page, "Data: export and import");
+  await openSettings(page, "Export and import");
   await expect(page.getByRole("link", { name: "Import contacts" })).toHaveCount(0);
   await page.getByRole("link", { name: "Add a contact" }).click();
   await page.getByRole("link", { name: "Import instead" }).click();

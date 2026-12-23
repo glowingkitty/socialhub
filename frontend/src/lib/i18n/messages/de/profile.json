@@ -51,7 +51,7 @@
   "newHere": "Neu hier? <button>SocialHub holen</button>",
   "guestCardBody": "{name} ist ohne Konto dabei. Gäste können Text und Sticker senden, aber keine Fotos oder Dateien, und haben kein öffentliches Profil.",
   "blockTitle": "{name} blockieren?",
-  "blockBody": "{name} wird getrennt und aus deinen Leuten entfernt. {name} kann dir keine Nachrichten schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage senden. {name} erfährt davon nichts. Du kannst die Blockierung unter Einstellungen → Privatsphäre und Sicherheit → Blockierte Personen aufheben.",
+  "blockBody": "{name} wird getrennt und aus deinen Leuten entfernt. {name} kann dir keine Nachrichten schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage senden. {name} erfährt davon nichts. Du kannst die Blockierung unter Einstellungen → Privatsphäre → Blockierte Personen aufheben.",
   "blocked": "{name} ist blockiert und erfährt davon nichts.",
   "blockFailed": "Blockieren fehlgeschlagen. Versuch es noch mal.",
   "reportThanks": "Danke für die Meldung. Ein Mensch sieht sie sich an.",

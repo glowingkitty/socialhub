@@ -135,7 +135,7 @@ test('reply reminder delay is an account setting: changed on one device, shown o
     const settings = async (page: Page) => {
       // A fresh load reads the account's setting from the server.
       await fresh(page, a);
-      await openSettings(page, 'Notifications and reminders');
+      await openSettings(page, 'Notifications');
       return page.getByRole('group', { name: 'Reply reminders' });
     };
     await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('2880');

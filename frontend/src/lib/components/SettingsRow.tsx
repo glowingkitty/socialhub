@@ -9,7 +9,10 @@
  * - `SettingsChoiceRows`: real radio buttons (keyboard and screen reader semantics), drawn as
  *   full-width rows with a check mark on the selected one. No browser radio is ever visible.
  */
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import BottomSheet from "./BottomSheet";
+import SettingsGlyph, { type SettingsGlyphName } from "./SettingsGlyph";
+import { t } from "#lib/i18n";
 import "./SettingsRow.css";
 
 interface Common {
@@ -35,10 +38,13 @@ function Body({ icon, label, detail, tone, detailId }: Common & { detailId?: str
 }
 
 /** A row that opens something (trailing arrow) or does something at once. */
-export function SettingsRow({ trailing = "arrow", onClick, disabled, testId, ...body }: Common & { trailing?: "arrow" | "none"; onClick: () => void; disabled?: boolean; testId?: string }) {
-  return <button type="button" className="settings-row" onClick={onClick} disabled={disabled} data-testid={testId} data-component="SettingsRow">
+export function SettingsRow({ trailing = "arrow", onClick, disabled, testId, expanded, value, ...body }: Common & { trailing?: "arrow" | "none"; onClick: () => void; disabled?: boolean; testId?: string; /** A row that shows its detail on tap. */ expanded?: boolean; /** The current value, short ("Dark", "2 days", "3"), shown before the arrow. */ value?: string }) {
+  return <button type="button" className="settings-row" onClick={onClick} disabled={disabled} aria-expanded={expanded} data-testid={testId} data-component="SettingsRow">
     <Body {...body} />
-    {trailing === "arrow" ? <span className="settings-row-trailing settings-row-arrow">{arrow}</span> : null}
+    {value !== undefined || trailing === "arrow" ? <span className="settings-row-trailing settings-row-arrow">
+      {value !== undefined ? <span className="settings-row-value">{value}</span> : null}
+      {trailing === "arrow" ? arrow : null}
+    </span> : null}
   </button>;
 }
 
@@ -87,4 +93,75 @@ export default function SettingsRowAny(props: AnyRowProps) {
   if (props.kind === "choice") return <SettingsChoiceRows {...props} />;
   if (props.kind === "switch") return <SettingsSwitchRow {...props} />;
   return <SettingsRow {...props} />;
+}
+
+/** An explanation behind "More about these settings": the row's label and the full text. */
+export interface SettingsMore { label: string; text: ReactNode }
+
+/**
+ * A settings section: a large icon heading and its rows in one card. Longer explanations go in
+ * `more` and open in a sheet from the last row, so the page itself stays one line per setting.
+ * `status` is the section's save/error line (polite live region).
+ */
+export function SettingsSection({ icon, title, children, more, status, testId }: {
+  icon: SettingsGlyphName; title: string; children: ReactNode; more?: SettingsMore[]; status?: string; testId?: string;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return <section className="settings-section" aria-labelledby={id} data-testid={testId} data-component="SettingsSection">
+    <h3 className="settings-section-title" id={id}>
+      <span className="settings-section-glyph" aria-hidden="true"><SettingsGlyph name={icon} /></span>
+      {title}
+    </h3>
+    <div className="settings-rows" data-grouped="">
+      {children}
+      {more?.length ? <SettingsRow icon={<SettingsGlyph name="info" />} label={t("settings.moreAbout")} onClick={() => setOpen(true)} testId="settings-more" /> : null}
+    </div>
+    <p className="settings-status" role="status">{status}</p>
+    {open && more ? <BottomSheet heading={title} onClose={() => setOpen(false)} className="settings-more-sheet" data-component="SettingsSection">
+      <dl className="settings-more">
+        {more.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.text}</dd></div>)}
+      </dl>
+    </BottomSheet> : null}
+  </section>;
+}
+
+/**
+ * A row that shows the current choice and opens a sheet of choice rows (no browser <select>).
+ * The sheet closes on choosing.
+ */
+export function SettingsValueRow<T extends string>({ icon, label, detail, value, options, onChange, disabled, testId }: {
+  icon: ReactNode; label: string; detail?: string; value: T; options: ChoiceOption<T>[]; onChange: (value: T) => void; disabled?: boolean; testId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find((option) => option.value === value);
+  return <>
+    <SettingsRow icon={icon} label={label} detail={detail} value={current?.label ?? ""} onClick={() => setOpen(true)} disabled={disabled} testId={testId} expanded={open} />
+    {open ? <BottomSheet heading={label} onClose={() => setOpen(false)} className="settings-choice-sheet" data-component="SettingsValueRow">
+      <SettingsChoiceRows label={label} value={value} options={options} onChange={(next) => { onChange(next); setOpen(false); }} />
+    </BottomSheet> : null}
+  </>;
+}
+
+/** A short notice that must stay visible (something blocked, a cost, what others can see). */
+export function SettingsNotice({ children, tone }: { children: ReactNode; tone?: "warning" }) {
+  return <p className="settings-notice" data-tone={tone} data-component="SettingsNotice">{children}</p>;
+}
+
+/** A row that opens a bottom sheet with more (a list, a short form, an explanation). */
+export function SettingsSheetRow({ icon, label, detail, value, tone, heading, children, testId, disabled }: {
+  icon: ReactNode; label: string; detail?: string; value?: string; tone?: "danger"; heading?: string; children: (close: () => void) => ReactNode; testId?: string; disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <SettingsRow icon={icon} label={label} detail={detail} value={value} tone={tone} onClick={() => setOpen(true)} testId={testId} disabled={disabled} expanded={open} />
+    {open ? <BottomSheet heading={heading ?? label} onClose={() => setOpen(false)} className="settings-sheet" data-component="SettingsSheetRow">
+      <div className="settings-sheet-body">{children(() => setOpen(false))}</div>
+    </BottomSheet> : null}
+  </>;
+}
+
+/** A section's save or error line inside its card (polite live region; takes no room when empty). */
+export function SettingsStatus({ children }: { children?: ReactNode }) {
+  return <p className="settings-status" role="status">{children}</p>;
 }

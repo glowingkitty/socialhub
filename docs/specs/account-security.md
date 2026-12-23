@@ -127,7 +127,7 @@ Alerts can't be turned off.
 
 ## UI: Settings → Security (web and Apple, same copy)
 
-Group "Security" (after "Privacy and security"). Sections, in order:
+Group "Security" (after "Privacy"). Sections, in order:
 
 1. **Devices** — "Devices signed in to your account. Sign out any you don’t recognise." Each row:
    label, "This device" for the current one, "Signed in 6 Dec · Active today"; "Sign out" for the

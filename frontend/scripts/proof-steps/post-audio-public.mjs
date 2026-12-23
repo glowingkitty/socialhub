@@ -32,7 +32,7 @@ export default async (page, { width, caption, checkpoint }) => {
   const opener = page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first();
   await opener.click();
   const menu = page.getByRole("dialog", { name: "Settings" });
-  await menu.getByRole("button", { name: "Privacy and security", exact: true }).click();
+  await menu.getByRole("button", { name: "Privacy", exact: true }).click();
   const setting = menu.getByRole("group", { name: "Audio in posts for Everyone" });
   await setting.scrollIntoViewIfNeeded();
   caption("Settings → Privacy shows the choice; Ask me again resets it.");

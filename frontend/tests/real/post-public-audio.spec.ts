@@ -74,7 +74,7 @@ test("public post audio: asked once, remembered, reset in Settings, and checked 
   expect(sql(`SELECT count(*) FROM post_media WHERE post_id='${second}'`)).toBe("0");
 
   // Settings → Privacy → Ask me again.
-  const menu = await openSettings(page, "Privacy and security");
+  const menu = await openSettings(page, "Privacy");
   const setting = menu.getByRole("group", { name: "Audio in posts for Everyone" });
   await expect(setting).toContainText("You chose to post only the transcript to Everyone.");
   await setting.getByRole("button", { name: "Ask me again" }).click();

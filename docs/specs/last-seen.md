@@ -21,7 +21,7 @@ time, never in groups, communities or message requests, never on your own profil
 - Only people **met in person**: a connection made by scanning a QR or NFC code, or a confirmed
   "We've met in person" from a profile-link chat (`calls::met_in_person`, the same rule as direct
   calls). Never remote connections, strangers, groups or communities.
-- **Mutual**: Settings → Privacy and security → Last active → "Show when I was last active". On
+- **Mutual**: Settings → Privacy → Last active → "Show when I was last active". On
   by default. Off: your contacts see nothing at once (`00000` goes out immediately) and you see
   nobody's. The switch is in the account's end-to-end encrypted `preferences` record
   (`last_seen`), synced across its devices. Guests have nobody met in person and never show it.

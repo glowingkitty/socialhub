@@ -55,7 +55,7 @@ invites.
 
 ## Send test notification
 
-Settings → Notifications and reminders → **Send test notification** (web and Apple, signed-in
+Settings → Notifications → **Send test notification** (web and Apple, signed-in
 accounts). `POST /push/test {"apns_token"?, "endpoint"?}` (core op `push_test`) sends one push to
 every Apple device and browser of the account and answers each device's result:
 

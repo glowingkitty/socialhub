@@ -1643,8 +1643,8 @@ extension L10n {
         public static var backChat: String { L10n.string("chats.backChat", "Chat") }
         /// Block
         public static var block: String { L10n.string("chats.block", "Block") }
-        /// {name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.
-        public static func blockBody(name: String) -> String { L10n.format("chats.blockBody", "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.", [L10n.Arg.string(name)]) }
+        /// {name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people.
+        public static func blockBody(name: String) -> String { L10n.format("chats.blockBody", "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people.", [L10n.Arg.string(name)]) }
         /// Couldn’t block them. Try again.
         public static var blockError: String { L10n.string("chats.blockError", "Couldn’t block them. Try again.") }
         /// Block {name}
@@ -9311,8 +9311,8 @@ extension L10n {
         public static var birthdayYear: String { L10n.string("profile.birthdayYear", "Birthday year") }
         /// Block
         public static var block: String { L10n.string("profile.block", "Block") }
-        /// {name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.
-        public static func blockBody(name: String) -> String { L10n.format("profile.blockBody", "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.", [L10n.Arg.string(name)]) }
+        /// {name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people.
+        public static func blockBody(name: String) -> String { L10n.format("profile.blockBody", "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people.", [L10n.Arg.string(name)]) }
         /// Couldn’t block them. Try again.
         public static var blockFailed: String { L10n.string("profile.blockFailed", "Couldn’t block them. Try again.") }
         /// Block {name}?
@@ -10152,8 +10152,8 @@ extension L10n {
         public static var removalSend: String { L10n.string("requests.removalSend", "Send request") }
         /// Sending…
         public static var removalSending: String { L10n.string("requests.removalSending", "Sending…") }
-        /// Request removal of content
-        public static var removalSettingsLabel: String { L10n.string("requests.removalSettingsLabel", "Request removal of content") }
+        /// Request removal
+        public static var removalSettingsLabel: String { L10n.string("requests.removalSettingsLabel", "Request removal") }
         /// Explain why
         public static var removalWhy: String { L10n.string("requests.removalWhy", "Explain why") }
         /// What it shows and why it is illegal or harms you. Don’t attach the image.
@@ -10504,24 +10504,24 @@ extension L10n {
         public static var groupAppearance: String { L10n.string("settings.groupAppearance", "Appearance") }
         /// Connected accounts
         public static var groupConnected: String { L10n.string("settings.groupConnected", "Connected accounts") }
-        /// Data: export and import
-        public static var groupData: String { L10n.string("settings.groupData", "Data: export and import") }
+        /// Export and import
+        public static var groupData: String { L10n.string("settings.groupData", "Export and import") }
         /// Delete account
         public static var groupDelete: String { L10n.string("settings.groupDelete", "Delete account") }
         /// Legal
         public static var groupLegal: String { L10n.string("settings.groupLegal", "Legal") }
-        /// Notifications and reminders
-        public static var groupNotifications: String { L10n.string("settings.groupNotifications", "Notifications and reminders") }
+        /// Notifications
+        public static var groupNotifications: String { L10n.string("settings.groupNotifications", "Notifications") }
         /// Plan
         public static var groupPlan: String { L10n.string("settings.groupPlan", "Plan") }
-        /// Privacy and security
-        public static var groupPrivacy: String { L10n.string("settings.groupPrivacy", "Privacy and security") }
-        /// Request removal of content
-        public static var groupRemoval: String { L10n.string("settings.groupRemoval", "Request removal of content") }
+        /// Privacy
+        public static var groupPrivacy: String { L10n.string("settings.groupPrivacy", "Privacy") }
+        /// Request removal
+        public static var groupRemoval: String { L10n.string("settings.groupRemoval", "Request removal") }
         /// Security
         public static var groupSecurity: String { L10n.string("settings.groupSecurity", "Security") }
-        /// Storage & data
-        public static var groupStorage: String { L10n.string("settings.groupStorage", "Storage & data") }
+        /// Storage
+        public static var groupStorage: String { L10n.string("settings.groupStorage", "Storage") }
         /// How to confirm
         public static var howToConfirm: String { L10n.string("settings.howToConfirm", "How to confirm") }
         /// Import contacts
@@ -10602,6 +10602,8 @@ extension L10n {
         public static var modelYuNet: String { L10n.string("settings.modelYuNet", "YuNet face detection") }
         /// Moderation status
         public static var moderationStatus: String { L10n.string("settings.moderationStatus", "Moderation status") }
+        /// More about these settings
+        public static var moreAbout: String { L10n.string("settings.moreAbout", "More about these settings") }
         /// Mobile data
         public static var networkCellular: String { L10n.string("settings.networkCellular", "Mobile data") }
         /// Wi-Fi
@@ -10768,6 +10770,92 @@ extension L10n {
         public static func populationCount(count: Int) -> String { L10n.plural("settings.populationCount", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Profile verified
         public static var profileVerified: String { L10n.string("settings.profileVerified", "Profile verified") }
+        /// Account and app
+        public static var psAccount: String { L10n.string("settings.psAccount", "Account and app") }
+        /// In the morning
+        public static var psBirthdayDetail: String { L10n.string("settings.psBirthdayDetail", "In the morning") }
+        /// Checked on this device
+        public static var psBlockNudesDetail: String { L10n.string("settings.psBlockNudesDetail", "Checked on this device") }
+        /// Blocked and declined
+        public static var psBlocked: String { L10n.string("settings.psBlocked", "Blocked and declined") }
+        /// Add joined events to calendar
+        public static var psCalendar: String { L10n.string("settings.psCalendar", "Add joined events to calendar") }
+        /// Asks each time
+        public static var psCalendarDetail: String { L10n.string("settings.psCalendarDetail", "Asks each time") }
+        /// Calls and photos
+        public static var psCallsPhotos: String { L10n.string("settings.psCallsPhotos", "Calls and photos") }
+        /// Up to two a week
+        public static var psCatchUpDetail: String { L10n.string("settings.psCatchUpDetail", "Up to two a week") }
+        /// Check-ins
+        public static var psCheckins: String { L10n.string("settings.psCheckins", "Check-ins") }
+        /// At events and saved spaces
+        public static var psCheckinsDetail: String { L10n.string("settings.psCheckinsDetail", "At events and saved spaces") }
+        /// Off
+        public static var psCheckinsOff: String { L10n.string("settings.psCheckinsOff", "Off") }
+        /// Copy profile link
+        public static var psCopyLink: String { L10n.string("settings.psCopyLink", "Copy profile link") }
+        /// Anyone with it can message you
+        public static var psCopyLinkDetail: String { L10n.string("settings.psCopyLinkDetail", "Anyone with it can message you") }
+        /// Declined connection requests
+        public static var psDeclinedConnections: String { L10n.string("settings.psDeclinedConnections", "Declined connection requests") }
+        /// Email
+        public static var psEmail: String { L10n.string("settings.psEmail", "Email") }
+        /// Only while no app is installed
+        public static var psEmailDetail: String { L10n.string("settings.psEmailDetail", "Only while no app is installed") }
+        /// Not sent: your app notifies you
+        public static var psEmailNativeApp: String { L10n.string("settings.psEmailNativeApp", "Not sent: your app notifies you") }
+        /// Find me by username or number
+        public static var psFindMe: String { L10n.string("settings.psFindMe", "Find me by username or number") }
+        /// Hide me from People
+        public static var psHideFromPeople: String { L10n.string("settings.psHideFromPeople", "Hide me from People") }
+        /// Your link still works
+        public static var psHideFromPeopleDetail: String { L10n.string("settings.psHideFromPeopleDetail", "Your link still works") }
+        /// Last active
+        public static var psLastActive: String { L10n.string("settings.psLastActive", "Last active") }
+        /// Only people you’ve met
+        public static var psLastActiveDetail: String { L10n.string("settings.psLastActiveDetail", "Only people you’ve met") }
+        /// Message requests
+        public static var psMessageRequests: String { L10n.string("settings.psMessageRequests", "Message requests") }
+        /// From people you haven’t met
+        public static var psMessageRequestsDetail: String { L10n.string("settings.psMessageRequestsDetail", "From people you haven’t met") }
+        /// Don’t suggest at
+        public static var psMutedSpaces: String { L10n.string("settings.psMutedSpaces", "Don’t suggest at") }
+        /// Location stays on this device
+        public static var psNearbyDetail: String { L10n.string("settings.psNearbyDetail", "Location stays on this device") }
+        /// None
+        public static var psNone: String { L10n.string("settings.psNone", "None") }
+        /// Passkeys and devices
+        public static var psPasskeys: String { L10n.string("settings.psPasskeys", "Passkeys and devices") }
+        /// Audio in public posts
+        public static var psPublicAudio: String { L10n.string("settings.psPublicAudio", "Audio in public posts") }
+        /// Ask each time
+        public static var psPublicAudioAsk: String { L10n.string("settings.psPublicAudioAsk", "Ask each time") }
+        /// Audio
+        public static var psPublicAudioAudio: String { L10n.string("settings.psPublicAudioAudio", "Audio") }
+        /// Transcript
+        public static var psPublicAudioTranscript: String { L10n.string("settings.psPublicAudioTranscript", "Transcript") }
+        /// Who can reach you
+        public static var psReach: String { L10n.string("settings.psReach", "Who can reach you") }
+        /// Read receipts
+        public static var psReadReceipts: String { L10n.string("settings.psReadReceipts", "Read receipts") }
+        /// Only if you both have them on
+        public static var psReadReceiptsDetail: String { L10n.string("settings.psReadReceiptsDetail", "Only if you both have them on") }
+        /// Always relay calls
+        public static var psRelay: String { L10n.string("settings.psRelay", "Always relay calls") }
+        /// Hides your IP address
+        public static var psRelayDetail: String { L10n.string("settings.psRelayDetail", "Hides your IP address") }
+        /// Reminders
+        public static var psReminders: String { L10n.string("settings.psReminders", "Reminders") }
+        /// Reset profile link
+        public static var psResetLink: String { L10n.string("settings.psResetLink", "Reset profile link") }
+        /// Old links stop working
+        public static var psResetLinkDetail: String { L10n.string("settings.psResetLinkDetail", "Old links stop working") }
+        /// What others see
+        public static var psSeen: String { L10n.string("settings.psSeen", "What others see") }
+        /// Checks each of your devices
+        public static var psTestDetail: String { L10n.string("settings.psTestDetail", "Checks each of your devices") }
+        /// This device
+        public static var psThisDevice: String { L10n.string("settings.psThisDevice", "This device") }
         /// For your security, confirm it’s you before you change this.
         public static var reauthNote: String { L10n.string("settings.reauthNote", "For your security, confirm it’s you before you change this.") }
         /// Confirm it’s you
@@ -10792,6 +10880,14 @@ extension L10n {
         public static var samplePopulation: String { L10n.string("settings.samplePopulation", "Sample population") }
         /// Could not save these demo changes.
         public static var saveFailed: String { L10n.string("settings.saveFailed", "Could not save these demo changes.") }
+        /// App
+        public static var sectionApp: String { L10n.string("settings.sectionApp", "App") }
+        /// Your data
+        public static var sectionData: String { L10n.string("settings.sectionData", "Your data") }
+        /// Help and legal
+        public static var sectionHelp: String { L10n.string("settings.sectionHelp", "Help and legal") }
+        /// Privacy and safety
+        public static var sectionPrivacy: String { L10n.string("settings.sectionPrivacy", "Privacy and safety") }
         /// We email you and send a notification when a new device signs in, when your password, passkeys or recovery key change, and when your recovery key is used. These alerts can’t be turned off.
         public static var securityAlertsNote: String { L10n.string("settings.securityAlertsNote", "We email you and send a notification when a new device signs in, when your password, passkeys or recovery key change, and when your recovery key is used. These alerts can’t be turned off.") }
         /// Security alerts

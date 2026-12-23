@@ -7,28 +7,18 @@ import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
 import { calls, saveRelaySetting } from "#lib/calls/state";
 import "./ReminderSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSwitchRow } from "./SettingsRow";
 
 export default function CallRelaySetting({ onChange }: { onChange?: (value: boolean) => void }) {
   useStore();
   return (
-    <div className="reminder-settings call-relay-setting" role="group" aria-label={t("calls.relayGroup")} data-component="CallRelaySetting">
-      <label className="call-relay-toggle" data-component="CallRelaySetting">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={calls.alwaysRelay}
-          onChange={(event) => {
-            const value = event.currentTarget.checked;
-            // At once on screen; accounts also sync it (end-to-end encrypted) to their other devices.
-            saveRelaySetting(value);
-            onChange?.(value);
-          }}
-        />
-        <span>{t("calls.relayToggle")}</span>
-      </label>
-      <p className="note" data-component="CallRelaySetting">
-        {t("calls.relayNote")}
-      </p>
-    </div>
+    <SettingsSwitchRow icon={<SettingsGlyph name="shield" />} label={t("settings.psRelay")} detail={t("settings.psRelayDetail")}
+      checked={calls.alwaysRelay} testId="call-relay"
+      onChange={(value) => {
+        // At once on screen; accounts also sync it (end-to-end encrypted) to their other devices.
+        saveRelaySetting(value);
+        onChange?.(value);
+      }} />
   );
 }
