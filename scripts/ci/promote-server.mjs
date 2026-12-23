@@ -35,7 +35,8 @@ const started = Date.now();
 status(revision, promotion, 'pending', 'Server-only release: rust-test and web-core running');
 const suites = ['rust-test', 'web-core'];
 const codes = await Promise.all(suites.map((suite) =>
-  processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', suite, '--retries=0', '--skip-quarantined'])));
+  processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', suite,
+    ...(suite === 'web-core' ? ['--retries=0'] : []), '--skip-quarantined'])));  // cargo takes no --retries
 const record = {
   sha: revision, previous_sha: main, kind: 'server-only', started: new Date(started).toISOString(),
   suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])), seconds: Math.round((Date.now() - started) / 1000),
