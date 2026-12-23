@@ -1,6 +1,7 @@
 [package]
 name = "socialhub-media-meta"
 version = "0.1.0"
+license = "AGPL-3.0-only"
 edition = "2021"
 publish = false
 description = "Removes metadata from photos, videos and chat files (PDF, Office, audio) and writes or reads the one AI marker (IPTC Digital Source Type in XMP). Used by the client core (web, Apple) and the server."
