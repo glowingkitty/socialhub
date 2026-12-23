@@ -174,10 +174,7 @@ pub async fn run(stripe: &Stripe, b: &BillingSettings, o: &Options) -> anyhow::R
         ("features[customer_update][enabled]", "false"),
         ("features[subscription_cancel][enabled]", "true"),
         ("features[subscription_cancel][mode]", "at_period_end"),
-        (
-            "features[subscription_cancel][cancellation_reason][enabled]",
-            "false"
-        ),
+        // No cancellation-reason survey: left out, since Stripe then asks for its options.
         ("features[subscription_update][enabled]", "true"),
         (
             "features[subscription_update][default_allowed_updates][]",

@@ -23,10 +23,16 @@ pub struct StripeError {
     pub status: u16,
     /// Stripe's `error.code` or `error.type`, never the message (it may echo input).
     pub code: String,
+    /// Stripe's `error.param`: the name of the form field at fault (a name, not a value).
+    pub param: Option<String>,
 }
 impl std::fmt::Display for StripeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "stripe {}: {}", self.status, self.code)
+        write!(f, "stripe {}: {}", self.status, self.code)?;
+        match &self.param {
+            Some(p) => write!(f, " ({p})"),
+            None => Ok(()),
+        }
     }
 }
 impl std::error::Error for StripeError {}
@@ -59,11 +65,13 @@ impl Stripe {
             .map_err(|_| StripeError {
                 status: 0,
                 code: "unreachable".into(),
+                param: None,
             })?;
         let status = response.status().as_u16();
         let body: Value = response.json().await.map_err(|_| StripeError {
             status,
             code: "invalid_response".into(),
+            param: None,
         })?;
         if (200..300).contains(&status) {
             Ok(body)
@@ -76,6 +84,15 @@ impl Stripe {
                     .or_else(|| e["type"].as_str())
                     .unwrap_or("error")
                     .to_owned(),
+                // Field names are `[a-z_\[\]0-9]`; anything else is dropped, never echoed.
+                param: e["param"]
+                    .as_str()
+                    .filter(|p| {
+                        p.len() <= 120
+                            && p.bytes()
+                                .all(|b| b.is_ascii_alphanumeric() || b"_[].".contains(&b))
+                    })
+                    .map(str::to_owned),
             })
         }
     }
@@ -326,7 +343,12 @@ mod tests {
         let error = StripeError {
             status: 401,
             code: "api_key_expired".into(),
+            param: Some("items[0][price]".into()),
         };
         assert!(!error.to_string().contains("rk_"));
+        assert_eq!(
+            error.to_string(),
+            "stripe 401: api_key_expired (items[0][price])"
+        );
     }
 }
