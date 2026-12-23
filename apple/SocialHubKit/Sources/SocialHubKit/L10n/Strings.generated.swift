@@ -10868,6 +10868,8 @@ extension L10n {
         public static var showSummaries: String { L10n.string("settings.showSummaries", "Show AI summaries") }
         /// Signed-in devices
         public static var signedInDevices: String { L10n.string("settings.signedInDevices", "Signed-in devices") }
+        /// Source code (AGPL-3.0)
+        public static var sourceCode: String { L10n.string("settings.sourceCode", "Source code (AGPL-3.0)") }
         /// Call contact
         public static var spotlightCallAction: String { L10n.string("settings.spotlightCallAction", "Call contact") }
         /// Call

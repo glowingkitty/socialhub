@@ -51,6 +51,7 @@
   "contactRecovery": "Kontaktdaten wiederherstellen",
   "removalNote": "Dieses Formular kann auch jede Person ohne Konto unter <link>{address}</link> nutzen.",
   "aboutText": "SocialHub: Freunde persönlich treffen und in Kontakt bleiben. Keine Werbung, keine Bots, Privatsphäre zuerst.",
+  "sourceCode": "Quellcode (AGPL-3.0)",
   "samplePopulation": "Beispiel-Bevölkerung",
   "populationCount": "{count, plural, one {# Person} other {# Leute}}",
   "artboardExplorer": "Artboard-Explorer",

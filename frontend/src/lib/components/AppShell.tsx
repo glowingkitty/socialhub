@@ -1,4 +1,5 @@
 import SummaryModelSettings from "./SummaryModelSettings";
+import { sourceCodeUrl } from "#lib/source-code";
 import { startEventReminders } from "#lib/event-reminders";
 import { reducedMotion } from "#lib/motion";
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
@@ -1048,6 +1049,15 @@ export default function AppShell({
                   id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
                     <p className="sc-appshell">{t("settings.aboutText")}</p>
+                    <a
+                      href={sourceCodeUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="sc-appshell menu-item"
+                      data-testid="source-code-link"
+                    >
+                      {t("settings.sourceCode")} <span className="sc-appshell">{"↗"}</span>
+                    </a>
               {!REAL_BACKEND && <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {t("settings.samplePopulation")}
                 <select

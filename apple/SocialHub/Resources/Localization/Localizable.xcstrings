@@ -95609,6 +95609,23 @@
         }
       }
     },
+    "settings.sourceCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source code (AGPL-3.0)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quellcode (AGPL-3.0)"
+          }
+        }
+      }
+    },
     "settings.spotlightCallAction": {
       "extractionState": "manual",
       "localizations": {

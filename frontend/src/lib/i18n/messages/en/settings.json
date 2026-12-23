@@ -51,6 +51,7 @@
   "contactRecovery": "Contact data recovery",
   "removalNote": "Anyone can also use this form without an account at <link>{address}</link>.",
   "aboutText": "SocialHub: meet friends in person and stay connected. No ads, no bots, privacy first.",
+  "sourceCode": "Source code (AGPL-3.0)",
   "samplePopulation": "Sample population",
   "populationCount": "{count, plural, one {# person} other {# people}}",
   "artboardExplorer": "Artboard explorer",
