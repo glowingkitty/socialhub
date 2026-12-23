@@ -52,6 +52,14 @@ struct SocialHubApp: App {
     init() {
         // Private files are sealed from the first write (Core/PrivateFileSealer.swift).
         KeychainFileSealer.install()
+        // UI tests on CI run an unsigned simulator build (CODE_SIGNING_ALLOWED=NO), which has no
+        // Keychain (errSecMissingEntitlement): every sealed save failed, so a published post was
+        // rolled back with "Couldn't save this post on this device" (23 Dec 2026). Only in UI-test
+        // runs, and only when no Keychain item can be made, their temporary synthetic fixture
+        // files stay unsealed. Signed builds (TestFlight, App Store, Xcode) always seal.
+        if ProcessInfo.processInfo.arguments.contains("-SHUITest"), !KeychainFileSealer.keychainAvailable {
+            PrivateFiles.sealer = UnsealedFiles()
+        }
         // Decrypted temporary copies an earlier launch left behind.
         PrivateTemporaryFiles.sweep()
         AudioSessionGate.configureAtLaunch()

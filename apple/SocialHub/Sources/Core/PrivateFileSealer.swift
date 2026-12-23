@@ -9,6 +9,13 @@ import SocialHubKit
 struct KeychainFileSealer: PrivateFileSealer {
     var seals: Bool { true }
 
+    /// Whether this build can create a Keychain item (false in an unsigned simulator build).
+    static var keychainAvailable: Bool {
+        let probe = KeychainKey(service: SecureStore.service("keychain-probe", container: nil))
+        defer { probe.delete() }
+        return probe.get(create: true) != nil
+    }
+
     private func context(_ purpose: String, _ name: String) -> Data { Data("socialhub-\(purpose):\(name)".utf8) }
 
     func seal(_ plain: Data, purpose: String, name: String, container: String?) throws -> Data {
