@@ -259,6 +259,7 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
       </div> : null}
       <p className="plans-note" data-component="PlansSettings">{t("billing.upgradeLead")}</p>
       <p className="plans-note" data-component="PlansSettings">{t("settings.plansVatNote")}</p>
+      <p className="plans-note" data-plans-currency-note>{t("settings.plansCurrencyNote")}</p>
     </section>
   );
 }

@@ -271,6 +271,7 @@
   "plansManage": "Manage subscription",
   "plansManageNote": "Payment method, invoices and cancelling are on Stripe’s page.",
   "plansVatNote": "Prices include VAT. Stripe sells the subscription for us as the merchant of record, handles VAT and payment, and may show your local currency at checkout.",
+  "plansCurrencyNote": "Outside the euro area? Choose EUR at checkout to avoid Stripe’s conversion fee.",
   "plansPostingFree": "Posting is free on every plan. Plans only change how much you can post and upload.",
   "plansUnavailable": "Paid plans aren’t open yet. Here’s what each plan will allow.",
   "plansOfferTitle": "Your launch gift has ended",

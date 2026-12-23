@@ -271,6 +271,7 @@
   "plansManage": "Abo verwalten",
   "plansManageNote": "Zahlungsmethode, Rechnungen und Kündigung findest du auf der Seite von Stripe.",
   "plansVatNote": "Preise inklusive MwSt. Stripe verkauft das Abo für uns als Händler (Merchant of Record), kümmert sich um MwSt. und Zahlung und zeigt beim Bezahlen eventuell deine Landeswährung.",
+  "plansCurrencyNote": "Außerhalb des Euroraums? Wähle beim Bezahlen EUR, dann fällt die Umrechnungsgebühr von Stripe weg.",
   "plansPostingFree": "Posten ist in jedem Tarif kostenlos. Die Tarife ändern nur, wie viel du posten und hochladen kannst.",
   "plansUnavailable": "Bezahltarife gibt es noch nicht. Hier siehst du, was jeder Tarif erlauben wird.",
   "plansOfferTitle": "Dein Startgeschenk ist abgelaufen",

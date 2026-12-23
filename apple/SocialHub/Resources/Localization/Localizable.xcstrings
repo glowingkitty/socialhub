@@ -94090,6 +94090,23 @@
         }
       }
     },
+    "settings.plansCurrencyNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outside the euro area? Choose EUR at checkout to avoid Stripe’s conversion fee."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außerhalb des Euroraums? Wähle beim Bezahlen EUR, dann fällt die Umrechnungsgebühr von Stripe weg."
+          }
+        }
+      }
+    },
     "settings.plansCurrent": {
       "extractionState": "manual",
       "localizations": {

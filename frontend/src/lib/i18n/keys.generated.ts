@@ -5422,6 +5422,7 @@ export interface MessageParams {
   "settings.plansCheckoutPending": undefined;
   "settings.plansChoose": { "plan": string | number };
   "settings.plansCompare": undefined;
+  "settings.plansCurrencyNote": undefined;
   "settings.plansCurrent": { "plan": string | number };
   "settings.plansEnds": { "date": string | number };
   "settings.plansError": undefined;

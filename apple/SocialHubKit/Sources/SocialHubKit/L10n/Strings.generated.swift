@@ -10690,6 +10690,8 @@ extension L10n {
         public static func plansChoose(plan: String) -> String { L10n.format("settings.plansChoose", "Choose %1$@", [L10n.Arg.string(plan)]) }
         /// Compare plans
         public static var plansCompare: String { L10n.string("settings.plansCompare", "Compare plans") }
+        /// Outside the euro area? Choose EUR at checkout to avoid Stripe’s conversion fee.
+        public static var plansCurrencyNote: String { L10n.string("settings.plansCurrencyNote", "Outside the euro area? Choose EUR at checkout to avoid Stripe’s conversion fee.") }
         /// You’re on {plan}
         public static func plansCurrent(plan: String) -> String { L10n.format("settings.plansCurrent", "You’re on %1$@", [L10n.Arg.string(plan)]) }
         /// Ends on {date}. You keep it until then.
