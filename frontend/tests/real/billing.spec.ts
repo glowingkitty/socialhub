@@ -93,7 +93,8 @@ async function inEuros(page: Page, amount: RegExp) {
     return null;
   };
   await expect.poll(async () => Boolean(await inAnyFrame((f) => f.getByText(/Subscribe to SocialHub/))), { timeout: 30_000 }).toBe(true);
-  const eur = await inAnyFrame((f) => f.getByRole('button', { name: /EUR/ }).or(f.getByRole('radio', { name: /EUR/ })).or(f.getByText(/^\s*EUR\s*$/)));
+  // Stripe's toggle: a visually hidden radio (#currency-eur) with its label as the button.
+  const eur = await inAnyFrame((f) => f.locator('label[for="currency-eur"]').or(f.getByRole('button', { name: /EUR/ })));
   if (eur) await eur.click();
   await expect.poll(async () => Boolean(await inAnyFrame((f) => f.getByText(amount))), { timeout: 15_000 }).toBe(true);
   await expect.poll(async () => Boolean(await inAnyFrame((f) => f.getByText(/conversion fee/i))), { timeout: 15_000 }).toBe(false);
