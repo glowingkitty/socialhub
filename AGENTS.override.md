@@ -140,7 +140,7 @@ you rely on is named in the done push):
   where the OS has its own (the confirmation flow itself must exist on both), keyboard shortcuts,
   file inputs and drag and drop, URL/deep-link routing details, PWA install.
 
-### Apple releases and connected devices on the build Mac
+### Apple releases on the build Mac
 Every chat on the dev server uses this; nobody needs to sit at the Mac (it only has to be awake).
 Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Connection**: SSH over Tailscale to Marco's Mac. Target, Mac checkout, team id, App Store
@@ -155,9 +155,9 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   on the Mac before starting and wait instead of starting a second one.
 - **Disk-space pre-flight**: automatic on the Mac; never ask Marco to free disk space
   ([runbook](docs/runbooks/testflight.md#disk-space-pre-flight)).
-- Use the build Mac for TestFlight and App Store releases and expressly requested checks on a
-  connected iPhone, iPad or Watch. Submit simulator and macOS app checks through the GitHub Apple
-  queue described below.
+- **Where things run** is the shared rule (owner, 23 Dec 2026): the build Mac does TestFlight and
+  App Store deployment only, never simulator checks or tests, also not as a fallback; GitHub runs
+  only Apple builds and simulator tests through the shared queue; everything else runs on E2B.
 - **Batched TestFlight** (owner rule, 6 Dec 2026): chats never start a TestFlight release (or an
   archive build) themselves. After pushing, a chat whose work needs TestFlight runs
   ```sh
@@ -371,8 +371,8 @@ a Claude sub-agent, use the Codex equivalents:
   `run_in_background: true` so completion wakes this chat. Helpers return their commit SHA
   or run their own E2B checks.
 - Submit Apple builds and affected tests with `scripts/ci-submit.sh`. For full verification, use the shared six-hour GitHub and E2B run
-  in AGENTS.md. Run web and Rust checks in E2B. Reserve the build Mac for TestFlight, App Store
-  releases and expressly requested checks on connected devices. Keep dev-host checks lightweight.
+  in AGENTS.md. Run everything else in E2B. The build Mac does TestFlight and App Store
+  releases only (shared rule "Where things run"). Keep dev-host checks lightweight.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).
