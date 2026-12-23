@@ -10772,8 +10772,12 @@ extension L10n {
         public static var profileVerified: String { L10n.string("settings.profileVerified", "Profile verified") }
         /// Account and app
         public static var psAccount: String { L10n.string("settings.psAccount", "Account and app") }
+        /// People I’ve met
+        public static var psAudienceMetShort: String { L10n.string("settings.psAudienceMetShort", "People I’ve met") }
         /// In the morning
         public static var psBirthdayDetail: String { L10n.string("settings.psBirthdayDetail", "In the morning") }
+        /// Block nudes from strangers
+        public static var psBlockNudes: String { L10n.string("settings.psBlockNudes", "Block nudes from strangers") }
         /// Checked on this device
         public static var psBlockNudesDetail: String { L10n.string("settings.psBlockNudesDetail", "Checked on this device") }
         /// Blocked and declined

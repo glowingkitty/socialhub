@@ -885,7 +885,7 @@ export default function AppShell({
                       <PublicAudioSetting />
                     </SettingsSection>
                     <SettingsSection icon="shield" title={t("settings.psCallsPhotos")} testId="privacy-calls" more={[
-                      { label: t("chats.blockStrangerNudity"), text: t("chats.strangerPhotoNote") },
+                      { label: t("settings.psBlockNudes"), text: t("chats.strangerPhotoNote") },
                       { label: t("settings.psRelay"), text: t("calls.relayNote") },
                     ]}>
                       <ChatPhotoProtectionSetting />

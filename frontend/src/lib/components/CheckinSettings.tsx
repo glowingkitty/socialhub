@@ -32,7 +32,7 @@ export default function CheckinSettings() {
   const audience = AUDIENCES.find((option) => option.value === settings.audience);
   return (
     <SettingsSheetRow icon={<SettingsGlyph name="here" />} label={t("settings.psCheckins")} testId="checkins-row"
-      value={settings.enabled ? t(audience?.label ?? "checkins.audienceMet") : t("settings.psCheckinsOff")}>
+      value={!settings.enabled ? t("settings.psCheckinsOff") : settings.audience === "met" ? t("settings.psAudienceMetShort") : t(audience?.label ?? "checkins.audienceMet")}>
       {() => <div className="checkin-settings" role="group" aria-label={t("settings.checkinsTitle")} data-component="CheckinSettings">
         <div className="settings-rows" data-grouped="">
           <SettingsSwitchRow icon={<SettingsGlyph name="here" />} label={t("settings.checkinsEnabled")} detail={t("settings.psCheckinsDetail")}
