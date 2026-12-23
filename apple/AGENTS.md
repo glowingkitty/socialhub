@@ -36,6 +36,12 @@ Use `BottomSheet` for direct creation flows and `OverlayBackdrop` for other app-
 Give action rows an explicit glyph, including every option in long-press and other options menus.
 Use the design-system icon set. Add a chooser only when the owner requests one.
 
+Settings and option lists (owner, 23 Dec 2026): `SettingsSection`, `SettingsRow`,
+`SettingsSwitchRow`, `SettingsChoiceRows`, `SettingsValueRow`, `SettingsSheetRow` and
+`SettingsNotice` from `Sources/Design/SettingsRow.swift`, icons from `SettingsGlyph` (SocialHubKit,
+the web's path strings). No checkbox-style rows, no paragraph under every switch, details on tap.
+Rule and limits: `docs/specs/settings-design.md`. Look at your own screenshots before sending them.
+
 Before porting or changing a screen, inspect the rendered web state, not only the CSS:
 `node frontend/scripts/apple-reference.mjs --base https://socialhub-ui-demo.vercel.app/`
 writes screenshots and computed geometry/styles (add states to `STATES` as needed).
