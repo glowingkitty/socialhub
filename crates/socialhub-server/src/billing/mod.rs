@@ -5,7 +5,8 @@
 //!
 //! Routes: `GET /billing/plans` (public), `GET /me/billing`, `POST /billing/checkout`
 //! (subscribe, or change plan through the portal's confirm page), `GET
-//! /billing/checkout/{session}` (return from Checkout), `POST /billing/portal` and
+//! /billing/checkout/{session}` (return from Checkout), `POST /billing/portal`, `POST
+//! /billing/refresh` (return from the portal: read the subscription back) and
 //! `POST /billing/webhook`.
 pub mod apple;
 pub mod machine;
@@ -116,6 +117,7 @@ pub fn router() -> Router<AppState> {
         .route("/billing/checkout", post(checkout))
         .route("/billing/checkout/{session}", get(checkout_return))
         .route("/billing/portal", post(portal))
+        .route("/billing/refresh", post(refresh))
         .route("/billing/webhook", post(webhook))
         .route("/billing/apple/transactions", post(apple::transaction))
         .route("/billing/apple/notifications", post(apple::notification))
@@ -622,6 +624,50 @@ async fn checkout_return(
     let mut out = status(&mut c, &s, &a).await?;
     out["checkout"] = json!(state);
     Ok(Json(out))
+}
+
+/// `POST /billing/refresh`: back from the portal (a plan change, a cancellation), read the
+/// account's Stripe subscriptions back instead of waiting for the webhook, so the page shows the
+/// change at once. Only the account's own subscriptions (stored rows of its own customer).
+async fn refresh(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let stripe = client(&s)
+        .filter(|_| available(&s))
+        .ok_or_else(unavailable)?;
+    let mut c = s.pool.acquire().await?;
+    let customer = customer_of(&mut c, &a.id).await?;
+    let ids: Vec<String> = rows(&mut c, &a.id)
+        .await?
+        .into_iter()
+        .filter(|r| r.source == "stripe" && r.status != "canceled")
+        .map(|r| r.subscription_id)
+        .take(3)
+        .collect();
+    drop(c);
+    for id in ids {
+        let found = match stripe
+            .get(&format!("/v1/subscriptions/{id}"), &vec![])
+            .await
+        {
+            Ok(v) => v,
+            Err(e) if e.status == 404 => continue,
+            Err(e) => return Err(stripe_failed(e)),
+        };
+        let owner = found["customer"]
+            .as_str()
+            .or_else(|| found["customer"]["id"].as_str());
+        if owner.is_none() || owner != customer.as_deref() {
+            continue;
+        }
+        if let Some(sub) = machine::subscription(&found) {
+            // Read-back: keeps the stored event time, so every later webhook still applies.
+            let mut tx = s.pool.begin().await?;
+            store(&mut tx, &s, sub, None).await?;
+            tx.commit().await?;
+        }
+    }
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(status(&mut c, &s, &a).await?))
 }
 
 /// Manage the subscription in Stripe's Customer Portal: payment method, invoices, plan change

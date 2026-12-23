@@ -2857,6 +2857,8 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.post_json("/billing/checkout", body.clone()))?
             }
             "billing_portal" => self.authed(|c| c.post_json("/billing/portal", json!({})))?,
+            // Back from the portal: the server reads the subscription back from Stripe.
+            "billing_refresh" => self.authed(|c| c.post_json("/billing/refresh", json!({})))?,
             // Back from Checkout (`session_id` in the return URL).
             "billing_return" => {
                 let session = arg(args, "session")?.to_owned();

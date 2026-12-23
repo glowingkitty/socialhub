@@ -80,6 +80,18 @@ async function payWithCard(page: Page, card: string, name: string) {
   await form.getByRole('button', { name: /^(Subscribe|Pay|Start trial)/ }).or(form.locator('.SubmitButton')).first().click();
 }
 
+/** Euros only (owner decision, 23 Dec 2026): Checkout from outside the euro area (the E2B
+ * sandbox is in the US) may offer the local currency with a conversion fee; the euro price is
+ * there too, without a fee. Picks it and checks the amount. */
+async function inEuros(page: Page, amount: RegExp) {
+  const eur = page.getByRole('button', { name: /EUR/ }).or(page.getByRole('radio', { name: /EUR/ })).first();
+  await page.getByText(/Subscribe to SocialHub/).first().waitFor({ timeout: 30_000 });
+  if (await eur.isVisible().catch(() => false)) await eur.click();
+  await expect(page.getByText(amount).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/conversion fee/i)).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('checkout-in-euros.png') });
+}
+
 /** Back on SocialHub after Checkout: the billing page with its notice. */
 async function backInApp(page: Page) {
   await page.waitForURL((url) => url.href.startsWith(new URL('/', page.url()).origin) && !/stripe\.com/.test(url.host), { timeout: 90_000 });
@@ -102,6 +114,7 @@ test('Plus monthly with a working card', async ({ page }) => {
   const a = account('stripe-plus');
   await signUp(page, a);
   await choose(page, 'plus', 'month');
+  await inEuros(page, /€3(\.00)?/);
   await payWithCard(page, CARD_OK, a.username);
   const menu = await backInApp(page);
   await expect(menu.getByRole('heading', { name: 'Plus', exact: true })).toBeVisible({ timeout: 60_000 });
@@ -144,7 +157,7 @@ test('Plus yearly', async ({ page }) => {
   const a = account('stripe-yearly');
   await signUp(page, a);
   await choose(page, 'plus', 'year');
-  await expect(page.getByText(/€30(\.00)?/).first()).toBeVisible();
+  await inEuros(page, /€30(\.00)?/);
   await payWithCard(page, CARD_OK, a.username);
   const menu = await backInApp(page);
   await expect(menu.getByText(/^Renews yearly on /)).toBeVisible({ timeout: 60_000 });
@@ -198,10 +211,12 @@ test('a failed renewal shows the payment problem', async ({ page }) => {
   await expect(menu.getByText(/^Renews monthly on /)).toBeVisible({ timeout: 60_000 });
 
   // From now on every charge fails (Stripe's 4000 0000 0000 0341), then a month passes.
+  // Managed Payments refuses changing the subscription's own card, so that card is detached and
+  // the renewal falls back to the customer's default: the failing one.
   const method = await stripe<{ id: string }>('POST', `payment_methods/${CARD_RENEWAL_FAILS}/attach`, { customer: customer.id });
   await stripe('POST', `customers/${customer.id}`, { 'invoice_settings[default_payment_method]': method.id });
-  const subs = await stripe<{ data: { id: string }[] }>('GET', `subscriptions?customer=${customer.id}`);
-  await stripe('POST', `subscriptions/${subs.data[0].id}`, { default_payment_method: method.id });
+  const subs = await stripe<{ data: { id: string; default_payment_method: string | null }[] }>('GET', `subscriptions?customer=${customer.id}`);
+  if (subs.data[0].default_payment_method) await stripe('POST', `payment_methods/${subs.data[0].default_payment_method}/detach`);
   await stripe('POST', `test_helpers/test_clocks/${clock.id}/advance`, { frozen_time: String(start + 33 * 86_400) });
   await expect.poll(async () => (await stripe<{ status: string }>('GET', `test_helpers/test_clocks/${clock.id}`)).status, { timeout: 120_000 }).toBe('ready');
   await expect.poll(async () => (await stripe<{ status: string }>('GET', `subscriptions/${subs.data[0].id}`)).status, { timeout: 120_000 }).toBe('past_due');
