@@ -143,7 +143,7 @@ test('Composer: managed channels require immediate delivery', async ({ page }) =
 test('Settings: guests and the demo are told Buffer needs an account', async ({ page }) => {
   await preview(page, 'BufferSettings', 'guest');
   await expect(page.locator('[data-component=BufferSettings]')).toHaveAttribute('data-state', 'unavailable');
-  await expect(page.getByRole('status')).toHaveText('Buffer needs a SocialHub account. Log in or create one first.');
+  await expect(page.getByRole('status').filter({ hasText: 'Buffer' })).toHaveText('Buffer needs a SocialHub account. Log in or create one first.');
   await expect(page.getByLabel('Buffer API key')).toHaveCount(0);
 });
 

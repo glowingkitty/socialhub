@@ -145,7 +145,8 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await expect(found).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Search posts' }).press('Escape');
   await openSettings(page, 'About');
-  await expect(page.getByText('Demo posts and media stay on this device.')).toBeVisible();
+  // Reset says where the demo data lives, on the row itself.
+  await expect(page.getByTestId('reset-demo')).toContainText('Only on this device');
   await page.getByRole('button', { name: 'Reset demo data' }).click();
   await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');
   await page.reload();

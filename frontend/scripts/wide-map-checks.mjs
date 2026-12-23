@@ -38,7 +38,9 @@ export async function checkMapSurface(canvas, width, theme) {
 export async function switchMapTheme(page, theme) {
   await page.getByRole("button", { name: "Open settings" }).click();
   await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Appearance", exact: true }).click();
-  await page.getByRole("combobox", { name: "Appearance" }).selectOption(theme);
+  // Light or dark: a row with the current mode that opens the modes in a sheet.
+  await page.getByTestId("appearance-theme").click();
+  await page.locator("dialog[open] label").filter({ has: page.locator(`input[value="${theme}"]`) }).click();
   // Escape steps back from the Appearance page, then closes Settings.
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
