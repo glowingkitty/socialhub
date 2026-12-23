@@ -67,8 +67,9 @@ Anything broken, cut off or misaligned is fixed first, or named in the message.
   converted settings page and the menu: no visible browser checkbox, radio or select; label, line
   and value limits; the line fits on one line; one left edge per card; no paragraph over 140
   characters on the page. Pages not converted yet are in its `PENDING` list, which only shrinks.
-- `frontend/tests/components/settings-previews.spec.ts`: every component preview at 390 px shows
-  no browser radio or checkbox.
+- `frontend/scripts/settings-check.mjs` also keeps a list of the component files that still draw
+  a browser checkbox or radio (from before the rule; most hide it behind a custom chip). No file
+  may join it, and a converted file must leave it.
 - `frontend/scripts/settings-check.mjs` (part of `pnpm --dir frontend check`): web and Apple
   settings icons are identical, and a file that uses the shared row draws no raw control.
 - `frontend/tests/components/settings-row.spec.ts`: the row itself (one left edge, control inside

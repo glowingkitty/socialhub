@@ -33,8 +33,28 @@ for (const file of readdirSync(path.join(root, dir))) {
   }
 }
 
+// Raw checkboxes and radio buttons outside the shared row (owner, 23 Dec 2026): only these
+// files, from before the rule, still draw their own (most hide the input behind a custom chip
+// or card). The list only shrinks: a new file uses SettingsSwitchRow / SettingsChoiceRows, and a
+// converted file is removed here (the check fails while a listed file no longer has one).
+const RAW_CONTROLS = new Set([
+  "AiMediaToggle.tsx", "CatchUpSettings.tsx", "ChatInfo.tsx", "ChatMessageActions.tsx", "CheckinSheet.tsx",
+  "CommunityCreateSheet.tsx", "CommunityDetailSheet.tsx", "CommunityReviewSettings.tsx", "CrosspostPicker.tsx",
+  "EventComposer.tsx", "FilterPanel.tsx", "GroupJoinPanel.tsx", "InterestFilter.tsx", "LocalProfileForm.tsx",
+  "OwnAbout.tsx", "OwnBirthday.tsx", "PeopleLocation.tsx", "PostAudienceDialog.tsx", "PostComposer.tsx",
+  "PostPoll.tsx", "PrivacyDialogs.tsx", "ProfileLinkPanel.tsx", "ProfileScreenshotImport.tsx",
+  "ProjectComposer.tsx", "ReportDialog.tsx", "ShareProfile.tsx", "SignalImport.tsx", "StickerPacksDialog.tsx",
+]);
+const raw = /type=(?:"(?:checkbox|radio)"|\{"(?:checkbox|radio)"\})/;
+for (const file of readdirSync(path.join(root, dir))) {
+  if (!file.endsWith(".tsx") || file === "SettingsRow.tsx") continue;
+  const has = raw.test(read(`${dir}/${file}`));
+  if (has && !RAW_CONTROLS.has(file)) problems.push(`${dir}/${file} draws a browser checkbox or radio: use SettingsSwitchRow or SettingsChoiceRows (docs/specs/settings-design.md)`);
+  if (!has && RAW_CONTROLS.has(file)) problems.push(`${dir}/${file} no longer draws a raw checkbox or radio: remove it from RAW_CONTROLS in scripts/settings-check.mjs`);
+}
+
 if (problems.length) {
   console.error(problems.map((p) => `settings check: ${p}`).join("\n"));
   process.exit(1);
 }
-console.log(`settings check: ${Object.keys(web).length} glyphs match on web and Apple; settings files use only the shared row`);
+console.log(`settings check: ${Object.keys(web).length} glyphs match on web and Apple; settings files use only the shared row; no new raw checkbox or radio`);

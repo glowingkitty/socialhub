@@ -136,16 +136,21 @@ test('reply reminder delay is an account setting: changed on one device, shown o
       // A fresh load reads the account's setting from the server.
       await fresh(page, a);
       await openSettings(page, 'Notifications');
-      return page.getByRole('group', { name: 'Reply reminders' });
+      return page.getByTestId('reply-reminders');
     };
-    await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('2880');
+    // Reply reminders: a row with the current delay that opens the choices in a sheet.
+    const choose = async (page: Page, label: string) => {
+      await (await settings(page)).click();
+      await page.getByRole('dialog', { name: 'Reply reminders' }).getByRole('radio', { name: label, exact: true }).click();
+    };
+    await expect(await settings(laptop)).toContainText('After 2 days');
     const write = laptop.waitForRequest((req) => req.url() === `${API_URL}/reply-reminders` && req.method() === 'PUT');
-    await (await settings(laptop)).getByLabel('Reply reminders').selectOption({ label: 'After 3 days' });
+    await choose(laptop, 'After 3 days');
     expect((await write).postDataJSON()).toEqual({ delay_minutes: 4320 });
-    await expect((await settings(phone)).getByLabel('Reply reminders')).toHaveValue('4320', SYNC);
-    await (await settings(phone)).getByLabel('Reply reminders').selectOption({ label: 'Off' });
+    await expect(await settings(phone)).toContainText('After 3 days', SYNC);
+    await choose(phone, 'Off');
     await fresh(laptop, a);
-    await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('off', SYNC);
+    await expect(await settings(laptop)).toContainText('Off', SYNC);
   } finally {
     await phoneContext.close();
   }

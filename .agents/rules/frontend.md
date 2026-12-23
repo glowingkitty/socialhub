@@ -59,8 +59,8 @@ one short line, trailing switch / value / check / arrow); choices are `SettingsC
 `SettingsValueRow` sheet, never a browser `<select>`, radio or checkbox; longer explanations behind
 "Learn more" or in a sheet; nothing that can't be undone, costs money or is visible to others is
 hidden more than one tap away. Profile-like screens reuse `ProfileHeader`. Checks:
-`tests/flows/settings-readability.spec.ts`, `tests/components/settings-previews.spec.ts`,
-`scripts/settings-check.mjs` (in `pnpm check`).
+`tests/flows/settings-readability.spec.ts` and
+`scripts/settings-check.mjs` (in `pnpm check`: icons, raw controls).
 
 Look at your own screenshots before you send or attach them: every changed page at phone width,
 light and dark (and German where the text changed). Fix what is broken, cut off or misaligned
