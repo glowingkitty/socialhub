@@ -81,7 +81,7 @@ test('a Space owner edits the place and starts its official community @phone', a
   await edit.getByLabel('Hours').fill('Sundays, 10 to 16');
   await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Sundays, 10 to 16')).toBeVisible();
-  await page.getByRole('button', { name: 'Communities', exact: true }).click();
+  await page.getByRole('tab', { name: 'Communities', exact: true }).click();
   await page.getByRole('button', { name: 'Start a community' }).click();
   const create = page.getByRole('dialog', { name: 'New community' });
   await expect(create.getByRole('checkbox', { name: studio, exact: true })).toBeChecked();

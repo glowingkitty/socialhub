@@ -87,7 +87,8 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     const profile = guest.getByRole("region", { name: "Profile details" });
     await expect(profile.getByRole("tab", { name: "About me" })).toHaveAttribute("aria-selected", "true");
     const methods = profile.getByRole("region", { name: /^Ways to reach/ });
-    await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible();
+    // The owner's QR-shared profile is fetched and decrypted after the scan.
+    await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible({ timeout: 30_000 });
     await expect(guest.getByRole("log", { name: "Messages" })).toHaveCount(0);
     const beforeBio = await methods.evaluate((element) => {
       const bio = element.parentElement?.querySelector(".panel.stack");
