@@ -266,5 +266,11 @@
   "publicAudioNotice": "Alle können dieses Audio anhören und herunterladen, und Stimmen können von KI nachgeahmt werden.",
   "postWithAudio": "Mit Audio posten",
   "postTranscriptOnly": "Nur Transkript posten",
-  "publicAudioTranscriptOnly": "Beiträge für alle teilen nur das Transkript. Du kannst das unter Einstellungen → Privatsphäre ändern."
+  "publicAudioTranscriptOnly": "Beiträge für alle teilen nur das Transkript. Du kannst das unter Einstellungen → Privatsphäre ändern.",
+  "barScheduling": "Beitrag wird geplant…",
+  "scheduling": "Wird geplant…",
+  "backgroundTaskScheduling": "Beitrag wird geplant",
+  "scheduledToday": "Geplant für heute um {time}",
+  "scheduledTomorrow": "Geplant für morgen um {time}",
+  "scheduledOn": "Geplant für {date} um {time}"
 }

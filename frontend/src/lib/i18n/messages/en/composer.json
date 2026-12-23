@@ -266,5 +266,11 @@
   "publicAudioNotice": "Anyone can hear and download this audio, and voices can be copied by AI.",
   "postWithAudio": "Post with audio",
   "postTranscriptOnly": "Post transcript only",
-  "publicAudioTranscriptOnly": "Posts for Everyone share the transcript only. You can change this in Settings → Privacy."
+  "publicAudioTranscriptOnly": "Posts for Everyone share the transcript only. You can change this in Settings → Privacy.",
+  "barScheduling": "Scheduling your post…",
+  "scheduling": "Scheduling…",
+  "backgroundTaskScheduling": "Scheduling your post",
+  "scheduledToday": "Scheduled for today at {time}",
+  "scheduledTomorrow": "Scheduled for tomorrow at {time}",
+  "scheduledOn": "Scheduled for {date} at {time}"
 }

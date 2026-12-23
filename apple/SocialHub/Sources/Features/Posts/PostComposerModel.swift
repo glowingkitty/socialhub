@@ -277,6 +277,8 @@ final class PostComposerModel {
     var closeTrace: [String] = []
     static let uiTest = ProcessInfo.processInfo.arguments.contains("-SHUITest")
     var publishing = false
+    /// Publishing with a time: the bar, Post and the background task say "Scheduling".
+    var scheduling = false
     var posting: PostingStage?
     var error = ""
     var blocked: PostModeration?
@@ -286,6 +288,7 @@ final class PostComposerModel {
     /// nothing was sent yet).
     var paidQuestion: String?
     private var paidScheduleTargets: [String]?
+    private var paidScheduleAt: Date?
     var answeringPaid = false
     var held = false
     var restored = false
@@ -426,7 +429,7 @@ final class PostComposerModel {
     var bar: PostingBar? {
         posting.map {
             ComposerCopy.postingBar($0, preparing: preparing.map { PreparingShare(video: $0.video, progress: $0.progress) },
-                                    media: media.map(\.isVideo))
+                                    media: media.map(\.isVideo), scheduling: scheduling)
         }
     }
 
@@ -770,6 +773,7 @@ final class PostComposerModel {
         hashes = [:]
         paidQuestion = nil
         paidScheduleTargets = nil
+        paidScheduleAt = nil
         restored = false
         error = ""
         draftId = nil
@@ -1163,6 +1167,7 @@ final class PostComposerModel {
             guard decision != nil else { return false }
         }
         publishing = true
+        scheduling = scheduleAt != nil
         error = ""
         blocked = nil
         held = false
@@ -1170,9 +1175,10 @@ final class PostComposerModel {
         picker = nil
         let background = app.postingBackground
         let live = self.live
-        if live { background.begin() }
+        if live { background.begin(scheduling: scheduleAt != nil) }
         defer {
             publishing = false
+            scheduling = false
             posting = nil
         }
         // Attachments still being prepared (and photo edits being applied) finish first.
@@ -1228,6 +1234,7 @@ final class PostComposerModel {
                     paidQuestion = outcome.id
                     if scheduleAt != nil {
                         paidScheduleTargets = targets
+                        paidScheduleAt = scheduleAt
                         app.schedulePanel = nil
                         if live { background.finish(shared: false, notify: false) }
                         return true
@@ -1253,7 +1260,7 @@ final class PostComposerModel {
                         return false
                     }
                     await submitScheduledBuffer(postId: outcome.id, targets: targets)
-                    app.notify(L10n.Schedule.postScheduled)
+                    app.notify(scheduleAt.map { ComposerCopy.scheduledFor($0) } ?? L10n.Schedule.postScheduled)
                 } else {
                     held = outcome.held
                     startCross(outcome.id, targets: targets)
@@ -1280,7 +1287,7 @@ final class PostComposerModel {
                 self.error = L10n.Composer.errorSaveLocal
                 return false
             }
-            app.notify(L10n.Schedule.postScheduled)
+            app.notify(scheduleAt.map { ComposerCopy.scheduledFor($0) } ?? L10n.Schedule.postScheduled)
         } else {
             // The demo's stand-in for the check's paid-promotion hint (public drafts only).
             if audience == "public" && DemoModeration.looksLikePaidPromotion(text) {
@@ -1471,7 +1478,8 @@ final class PostComposerModel {
                     guard status == "scheduled" else { self.error = L10n.Schedule.postNotApproved; return }
                     paidScheduleTargets = nil
                     await submitScheduledBuffer(postId: question, targets: targets)
-                    app.notify(L10n.Schedule.postScheduled)
+                    app.notify(paidScheduleAt.map { ComposerCopy.scheduledFor($0) } ?? L10n.Schedule.postScheduled)
+                    paidScheduleAt = nil
                     finished(live: false, media: media, scheduled: true, onPublished: onPublished)
                     return
                 }
