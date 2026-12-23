@@ -8,7 +8,7 @@
     "dev": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs --optional && node scripts/fetch-profile-photo-models.mjs && vite dev --host 127.0.0.1 --port 5187",
     "build": "../scripts/build-signal-import.sh && node scripts/fetch-face-models.mjs && node scripts/fetch-profile-photo-models.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5187",
-    "check": "tsc --noEmit && node scripts/i18n.mjs check && node ../scripts/check-private-storage.mjs && node --test ../scripts/check-private-storage.test.mjs",
+    "check": "tsc --noEmit && node scripts/i18n.mjs check && node scripts/settings-check.mjs && node ../scripts/check-private-storage.mjs && node --test ../scripts/check-private-storage.test.mjs",
     "test:components": "playwright test tests/components",
     "test:e2e": "playwright test tests/flows",
     "proof": "node scripts/proof.mjs",
