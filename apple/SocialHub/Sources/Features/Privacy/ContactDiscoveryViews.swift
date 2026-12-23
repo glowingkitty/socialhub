@@ -2,21 +2,16 @@
 import SwiftUI
 import SocialHubKit
 
+/// "Find me by username or number" (off by default). Settings shows it as one switch row; the
+/// explanation is behind the section's "Learn more" (web ContactDiscoveryConsent.tsx).
 struct ContactDiscoveryConsent: View {
-    @Environment(\.theme) private var theme
     let enabled: Bool
     var disabled = false
     let change: (Bool) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsCheckbox(title: L10n.Privacy.contactDiscoveryToggle, on: enabled, disabled: disabled,
-                             identifier: "contact-discovery-consent", change: change)
-            Text(L10n.Privacy.contactDiscoveryNote)
-                .font(.lexend(12.8))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        SettingsSwitchRow(.findMe, L10n.Settings.psFindMe, isOn: enabled, disabled: disabled,
+                          identifier: "contact-discovery-consent", change: change)
     }
 }
 
@@ -29,7 +24,7 @@ struct ContactDiscoverySettingsView: View {
     @State private var saveFailed = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 0) {
             if loadFailed {
                 message(L10n.Privacy.loadSettingFailed)
             } else {
@@ -59,8 +54,10 @@ struct ContactDiscoverySettingsView: View {
 
     private func message(_ text: String) -> some View {
         Text(text)
-            .font(.lexend(12.8))
+            .font(.lexend(13.6))
             .foregroundStyle(theme.muted)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 14).padding(.vertical, 6)
             .accessibilityIdentifier("contact-discovery-error")
     }
 }

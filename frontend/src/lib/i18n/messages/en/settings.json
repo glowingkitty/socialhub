@@ -401,5 +401,6 @@
   "psLanguageRegion": "Language and maps",
   "psCardBackground": "With background",
   "psCardPortrait": "Full portrait",
-  "psTheme": "Light or dark"
+  "psTheme": "Light or dark",
+  "psNotificationsBlockedApp": "Notifications are off for SocialHub. Turn them on in the system Settings."
 }

@@ -74,6 +74,25 @@ class SocialHubUITestCase: XCTestCase {
         }
     }
 
+    /// A settings row that opens the bottom sheet (a list, choices, or a section's "Learn more",
+    /// `<section>-more`; Design/SettingsRow.swift): scroll the menu to it and tap it.
+    func openSettingsSheet(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = app.buttons[identifier].firstMatch
+        waitFor(row, file: file, line: line)
+        let menu = app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch
+        for _ in 0..<10 where !row.isHittable { menu.swipeUp(velocity: .slow) }
+        row.tap()
+        waitFor(app.buttons["bottom-sheet-close"].firstMatch, file: file, line: line)
+    }
+
+    /// Close the open bottom sheet (back to the settings page).
+    func closeSettingsSheet(_ app: XCUIApplication) {
+        let close = app.buttons["bottom-sheet-close"].firstMatch
+        guard close.exists else { return }
+        close.tap()
+        _ = close.waitForNonExistence(timeout: 3)
+    }
+
     func revealControlsIfNeeded(_ app: XCUIApplication) {
         let options = app.buttons["show-controls"].firstMatch
         if options.exists && options.isHittable { options.tap() }
@@ -131,7 +150,12 @@ final class ShellUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch)
-        tapMenuItem(app, "Use Lagoon palette")
+        // Color palette: a row with the current palette that opens the palettes in a sheet.
+        tapMenuItem(app, "appearance-palette")
+        let lagoon = app.buttons["Lagoon"].firstMatch
+        waitFor(lagoon)
+        lagoon.tap()
+        XCTAssertTrue(lagoon.waitForNonExistence(timeout: 3))
         snapshot(app, "\(device)-light-menu-lagoon")
         app.buttons["Close settings"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch.waitForNonExistence(timeout: 1))

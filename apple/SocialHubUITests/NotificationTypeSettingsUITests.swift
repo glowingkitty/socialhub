@@ -16,10 +16,13 @@ final class NotificationTypeSettingsUITests: SocialHubUITestCase {
             XCTAssertEqual(row.label, label)
             XCTAssertEqual(row.value as? String, "On", key)
         }
+        snapshot(app, "\(device)-light-settings-notification-types")
+        // Where they arrive is one tap away, under the section's "Learn more".
+        openSettingsSheet(app, "notifications-types-more")
         let note = app.staticTexts["notify-note"]
         waitFor(note)
         XCTAssertEqual(note.label, "On this device. Muted chats never notify.")
-        snapshot(app, "\(device)-light-settings-notification-types")
+        closeSettingsSheet(app)
 
         let likes = app.buttons["notify-likes"]
         likes.tap()

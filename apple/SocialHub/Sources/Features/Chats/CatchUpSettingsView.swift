@@ -1,29 +1,19 @@
 // Catch-up reminders (docs/specs/catch-up-nudges.md): the switch in Settings → Notifications and
 // "Don't suggest this person again" on a profile. Both sync to the account's other devices.
 //
-// Web counterpart: frontend/src/lib/components/CatchUpSettings.tsx
+// Web counterparts: frontend/src/lib/components/CatchUpReminderSetting.tsx (the switch),
+// CatchUpSettings.tsx (CatchUpNever)
 import SwiftUI
 import SocialHubKit
 
+/// Notifications → Reminders → Catch-up reminders; the explanation is under "Learn more".
 struct CatchUpSettingsView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-
     var body: some View {
         let scheduler = CatchUpScheduler.shared
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsCheckbox(title: L10n.Notifications.catchUpTitle, on: scheduler.isOn, identifier: "catch-up-switch") { on in
-                scheduler.setOn(on)
-            }
-            Text(L10n.Notifications.catchUpNote)
-                .font(.lexend(10.4))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("catch-up-note")
+        SettingsSwitchRow(.catchUp, L10n.Notifications.catchUpTitle, detail: L10n.Settings.psCatchUpDetail, isOn: scheduler.isOn,
+                          identifier: "catch-up-switch") { on in
+            scheduler.setOn(on)
         }
-        .padding(.top, 18)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("catch-up-settings")
     }
 }
 

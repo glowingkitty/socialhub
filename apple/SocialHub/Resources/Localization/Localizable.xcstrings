@@ -95403,6 +95403,23 @@
         }
       }
     },
+    "settings.psNotificationsBlockedApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off for SocialHub. Turn them on in the system Settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind für SocialHub aus. Schalte sie in den Systemeinstellungen ein."
+          }
+        }
+      }
+    },
     "settings.psPasskeys": {
       "extractionState": "manual",
       "localizations": {

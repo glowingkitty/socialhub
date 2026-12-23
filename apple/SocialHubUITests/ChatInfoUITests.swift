@@ -107,6 +107,7 @@ final class ChatInfoUITests: SocialHubUITestCase {
 
             app.buttons["open-menu"].tap()
             openSettingsGroup(app, "privacy")
+            openSettingsSheet(app, "blocked-people-row")
             waitFor(any(app, "blocked-people"))
             let unblock = app.buttons["Unblock Lena"]
             waitFor(unblock)

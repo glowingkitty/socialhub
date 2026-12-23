@@ -210,39 +210,43 @@ struct CalendarChoiceSheet: View {
     }
 }
 
-/// Settings → Notifications → Calendar: Off / Only add / Add and keep up to date.
+/// Settings → Notifications → Reminders → Calendar: Off / Only add / Add and keep up to date, a
+/// row with the current mode that opens the choices in the bottom sheet (choices
+/// "calendar-sync-mode-0" …). The web has one switch (no calendar access in a browser); the
+/// explanation is under "Learn more" (calendarSettingNoteApp).
 struct CalendarSyncSettingView: View {
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
     @State private var mode = CalendarSync.mode ?? .off
     @State private var denied = false
 
-    private var options: [(CalendarSyncMode, String)] {
-        [(.off, L10n.Events.calendarModeOffLabel), (.add, L10n.Events.calendarModeAddLabel), (.keep, L10n.Events.calendarModeKeepLabel)]
+    private var options: [SettingsChoice<CalendarSyncMode>] {
+        [SettingsChoice(.off, .eyeOff, L10n.Events.calendarModeOffLabel),
+         SettingsChoice(.add, .calendar, L10n.Events.calendarModeAddLabel),
+         SettingsChoice(.keep, .calendar, L10n.Events.calendarModeKeepLabel)]
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ChoiceRow(title: L10n.Events.calendarModeTitle, options: options,
-                      selection: Binding(get: { mode }, set: pick), identifier: "calendar-sync-mode")
-            Text(L10n.Events.calendarSettingNoteApp)
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            SettingsValueRow(icon: .calendar, label: L10n.Events.calendarModeTitle, options: options, selection: mode,
+                             identifier: "calendar-sync-mode") { pick($0) }
             if denied {
-                Text(L10n.Events.calendarDeniedNote)
-                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("calendar-sync-denied")
-                ItemButton(title: L10n.Events.calendarOpenSettings, identifier: "calendar-sync-open-settings") {
-                    #if os(iOS)
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    #else
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") { openURL(url) } // i18n-ignore: system URL
-                    #endif
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.Events.calendarDeniedNote)
+                        .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("calendar-sync-denied")
+                    ItemButton(title: L10n.Events.calendarOpenSettings, identifier: "calendar-sync-open-settings") {
+                        #if os(iOS)
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        #else
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") { openURL(url) } // i18n-ignore: system URL
+                        #endif
+                    }
                 }
+                .padding(.horizontal, 14).padding(.bottom, 10)
             }
         }
-        .padding(.top, 14)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar-sync-settings")
     }
