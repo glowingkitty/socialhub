@@ -238,7 +238,9 @@ try {
       + 'split it into one candidate per fix or feature and submit each on its own.');
   }
   const shardsOf = (specs) => {
-    const count = Math.min(8, Math.max(1, Math.ceil(specs.length / 60)));  // E2B is plentiful: time over credits
+    // About 30 specs per sandbox, up to 12 (23 Dec: 400-540 tests per 8 GiB sandbox lost browsers under
+    // load in three runs in a row; the same tests passed alone). E2B is plentiful: time over credits.
+    const count = Math.min(12, Math.max(1, Math.ceil(specs.length / 30)));
     return Array.from({ length: count }, (_, n) => specs.filter((_, i) => i % count === n));
   };
   const chunks = shardsOf(webSpecs);
