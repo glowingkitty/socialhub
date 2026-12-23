@@ -1043,6 +1043,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     for table in [
         "billing_subscriptions",
         "billing_customers",
+        "billing_refs",
         "strikes",
         "appeals",
         "account_restrictions",

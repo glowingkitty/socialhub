@@ -42,6 +42,19 @@ start_web_stack() {
     --log-file=stdout > target/coturn.log 2>&1 &
   local turn_pid=$!
 
+  # Stripe TEST mode (billing.spec.ts), only when the runner passed a sandbox key by name
+  # (OPENMATES_HEAVY_REMOTE_ENV=STRIPE_TEST_SECRET_KEY; never in argv, git or logs). No webhook
+  # endpoint reaches this sandbox: the worker reconciles from Stripe's event list every pass, and
+  # the spec replays real events with this run's own signing secret.
+  if [[ -n ${STRIPE_TEST_SECRET_KEY:-} ]]; then
+    [[ $STRIPE_TEST_SECRET_KEY == sk_test_* || $STRIPE_TEST_SECRET_KEY == rk_test_* ]] \
+      || { echo "web-stack: STRIPE_TEST_SECRET_KEY must be a test-mode key; refusing" >&2; return 1; }
+    export SOCIALHUB_STRIPE_MODE=test SOCIALHUB_STRIPE_SECRET_KEY="$STRIPE_TEST_SECRET_KEY"
+    SOCIALHUB_STRIPE_WEBHOOK_SECRET="whsec_e2b$(openssl rand -hex 24)"
+    export SOCIALHUB_STRIPE_WEBHOOK_SECRET STRIPE_TEST_WEBHOOK_SECRET="$SOCIALHUB_STRIPE_WEBHOOK_SECRET"
+    export SOCIALHUB_BILLING='{"sync_minutes":0,"sync_days":1}' SOCIALHUB_STRIPE_E2E=1
+    target/debug/socialhub-server billing-setup > target/billing-setup.json
+  fi
   target/debug/socialhub-server migrate
   target/debug/socialhub-server serve --port 8017 > target/server.log 2>&1 &
   local server_pid=$!

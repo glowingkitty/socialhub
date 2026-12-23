@@ -16,6 +16,10 @@ import { account, signUp } from './backend';
 
 const ENABLED = process.env.SOCIALHUB_STRIPE_E2E === '1';
 const STRIPE_KEY = process.env.STRIPE_TEST_SECRET_KEY ?? '';
+/** This run's own signing secret (scripts/e2b/web-stack.sh); no Stripe endpoint uses it. */
+const WEBHOOK_SECRET = process.env.STRIPE_TEST_WEBHOOK_SECRET ?? '';
+// Test mode only: never a live key, so nothing here can charge anyone.
+if (STRIPE_KEY && !/^(sk|rk)_test_/.test(STRIPE_KEY)) throw new Error('billing.spec.ts runs only with a Stripe test-mode key');
 test.skip(!ENABLED, 'Stripe sandbox run: set SOCIALHUB_STRIPE_E2E=1');
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
@@ -183,4 +187,111 @@ test('a failed renewal shows the payment problem', async ({ page }) => {
   await expect(menu.getByText('Your last payment didn’t go through.', { exact: false })).toBeVisible({ timeout: 60_000 });
   // The test clock (and its customer) is sandbox data; remove it.
   await stripe('DELETE', `test_helpers/test_clocks/${clock.id}`).catch(() => {});
+});
+
+
+type Billing = {
+  subscription?: { status: string; entitled: boolean; plan: string; interval: string; current_period_end: string; cancel_at_period_end: boolean; payment_failed: boolean } | null;
+};
+/** `GET /me/billing` with the page's session. */
+async function meBilling(page: Page, authorization?: string): Promise<Billing> {
+  const response = await page.request.get(`${API_URL}/me/billing`, { headers: authorization ? { authorization } : {} });
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as Billing;
+}
+
+/** Sign up, give the account a Stripe customer (optionally on a test clock) and buy Plus monthly. */
+async function subscribed(page: Page, name: string, withClock = false) {
+  const a = account(name);
+  await signUp(page, a);
+  const start = Math.floor(Date.now() / 1000);
+  const clock = withClock ? await stripe<{ id: string }>('POST', 'test_helpers/test_clocks', { frozen_time: String(start), name: 'socialhub-e2e' }) : undefined;
+  const customer = await stripe<{ id: string }>('POST', 'customers', clock ? { test_clock: clock.id } : {});
+  const { authorization } = await openBilling(page);
+  const linked = await page.request.post(`${API_URL}/development/billing/customer`, {
+    headers: authorization ? { authorization } : {}, data: { customer: customer.id },
+  });
+  expect(linked.ok()).toBeTruthy();
+  await choose(page, 'plus', 'month');
+  await payWithCard(page, CARD_OK, a.username);
+  const menu = await backInApp(page);
+  await expect(menu.getByText(/^Renews monthly on /)).toBeVisible({ timeout: 60_000 });
+  const subs = await stripe<{ data: { id: string; latest_invoice: string }[] }>('GET', `subscriptions?customer=${customer.id}`);
+  return { a, start, clock, customer: customer.id, subscription: subs.data[0].id, authorization };
+}
+
+test('a renewal on a test clock moves the billing period', async ({ page }) => {
+  const s = await subscribed(page, 'stripe-renew', true);
+  const before = (await meBilling(page, s.authorization)).subscription!;
+  expect(before).toMatchObject({ status: 'active', interval: 'month', entitled: true });
+  await stripe('POST', `test_helpers/test_clocks/${s.clock!.id}/advance`, { frozen_time: String(s.start + 33 * 86_400) });
+  await expect.poll(async () => (await stripe<{ status: string }>('GET', `test_helpers/test_clocks/${s.clock!.id}`)).status, { timeout: 120_000 }).toBe('ready');
+  // The renewal reaches the server through the worker's reconciliation (no webhook here).
+  await expect.poll(async () => (await meBilling(page, s.authorization)).subscription?.current_period_end, { timeout: 90_000 })
+    .not.toBe(before.current_period_end);
+  const after = (await meBilling(page, s.authorization)).subscription!;
+  expect(after).toMatchObject({ status: 'active', entitled: true, payment_failed: false });
+  expect(Date.parse(after.current_period_end)).toBeGreaterThan(Date.parse(before.current_period_end));
+  await stripe('DELETE', `test_helpers/test_clocks/${s.clock!.id}`).catch(() => {});
+});
+
+test('cancelling: first at the period end, then at once', async ({ page }) => {
+  const s = await subscribed(page, 'stripe-cancel-sub');
+  await stripe('POST', `subscriptions/${s.subscription}`, { cancel_at_period_end: 'true' });
+  await expect.poll(async () => (await meBilling(page, s.authorization)).subscription?.cancel_at_period_end, { timeout: 90_000 }).toBe(true);
+  await page.reload();
+  const { menu } = await openBilling(page);
+  await expect(menu.getByText(/^Ends on .*You keep it until then\./)).toBeVisible({ timeout: 30_000 });
+  await stripe('DELETE', `subscriptions/${s.subscription}`);
+  await expect.poll(async () => (await meBilling(page, s.authorization)).subscription?.status, { timeout: 90_000 }).toBe('canceled');
+  expect((await meBilling(page, s.authorization)).subscription?.entitled).toBe(false);
+});
+
+test('a full refund ends the plan and stops renewals', async ({ page }) => {
+  const s = await subscribed(page, 'stripe-refund');
+  const payments = await stripe<{ data: { payment: { payment_intent: string } }[] }>(
+    'GET', `invoice_payments?invoice=${(await stripe<{ latest_invoice: string }>('GET', `subscriptions/${s.subscription}`)).latest_invoice}`);
+  await stripe('POST', 'refunds', { payment_intent: payments.data[0].payment.payment_intent });
+  await expect.poll(async () => (await meBilling(page, s.authorization)).subscription?.status, { timeout: 90_000 }).toBe('canceled');
+  expect((await meBilling(page, s.authorization)).subscription?.entitled).toBe(false);
+  // The worker cancels it at Stripe as well, so it never renews.
+  await expect.poll(async () => (await stripe<{ status: string }>('GET', `subscriptions/${s.subscription}`)).status, { timeout: 90_000 }).toBe('canceled');
+});
+
+/** A `Stripe-Signature` header as Stripe makes it. */
+async function signature(body: string, secret: string, t = Math.floor(Date.now() / 1000)) {
+  const { createHmac } = await import('node:crypto');
+  return `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
+}
+async function deliver(page: Page, body: string, header?: string) {
+  const response = await page.request.post(`${API_URL}/billing/webhook`, {
+    headers: { 'content-type': 'application/json', ...(header ? { 'stripe-signature': header } : {}) }, data: body,
+  });
+  return { status: response.status(), json: (await response.json().catch(() => ({}))) as { duplicate?: boolean } };
+}
+
+test('webhook replay: real events are applied once, in order, and only when signed', async ({ page }) => {
+  test.skip(!WEBHOOK_SECRET, 'needs STRIPE_TEST_WEBHOOK_SECRET (scripts/e2b/web-stack.sh)');
+  const s = await subscribed(page, 'stripe-replay');
+  await stripe('POST', `subscriptions/${s.subscription}`, { cancel_at_period_end: 'true' });
+  await expect.poll(async () => (await meBilling(page, s.authorization)).subscription?.cancel_at_period_end, { timeout: 90_000 }).toBe(true);
+  // Stripe's real events for this subscription, as Stripe would deliver them.
+  const events = await stripe<{ data: { id: string; type: string; data: { object: { id: string } } }[] }>('GET', 'events?limit=100');
+  const mine = events.data.filter((e) => e.data.object.id === s.subscription);
+  const created = mine.find((e) => e.type === 'customer.subscription.created');
+  expect(created, 'the created event').toBeTruthy();
+  const body = JSON.stringify(created);
+  expect((await deliver(page, body)).status, 'unsigned').toBe(400);
+  expect((await deliver(page, body, await signature(body, 'whsec_wrong'))).status, 'wrong secret').toBe(400);
+  expect((await deliver(page, body, await signature(body, WEBHOOK_SECRET, Math.floor(Date.now() / 1000) - 3600))).status, 'stale').toBe(400);
+  const first = await deliver(page, body, await signature(body, WEBHOOK_SECRET));
+  expect(first.status).toBe(200);
+  const again = await deliver(page, body, await signature(body, WEBHOOK_SECRET));
+  expect(again).toMatchObject({ status: 200, json: { duplicate: true } });
+  // The older "created" state (not cancelling) never wins over the newer one.
+  expect((await meBilling(page, s.authorization)).subscription?.cancel_at_period_end).toBe(true);
+  // A live-mode copy of the same event is refused on this test-mode server.
+  const live = JSON.stringify({ ...created, id: `${created!.id}_live`, livemode: true });
+  expect((await deliver(page, live, await signature(live, WEBHOOK_SECRET))).status).toBe(400);
+  await stripe('DELETE', `subscriptions/${s.subscription}`).catch(() => {});
 });
