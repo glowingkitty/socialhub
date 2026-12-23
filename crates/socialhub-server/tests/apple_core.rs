@@ -874,3 +874,71 @@ fn a_newly_signed_in_device_sends_once_an_enrolled_device_adds_it() {
         json!({"id":chat,"text":"from the tablet"}),
     );
 }
+
+/// A new chat starts with every device of both people (a phone and a laptop, say), not only the
+/// one whose key package the server happened to hand out first: each can send at once, without
+/// waiting for a device already in the chat to come online and add it.
+#[test]
+fn a_new_chat_includes_every_signed_in_device_of_both_people() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = account(&s, "ari_every");
+    let mut bo = account(&s, "bo_every");
+    let code = ok(&mut ari, "connection_code", json!({}));
+    ok(&mut bo, "connection_scan", json!({"token":code["token"]}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let second = |name: &str| {
+        let mut device = AppleCore::new(&s.base).unwrap();
+        let address = email(&s, name);
+        let sent = ok(&mut device, "email_code", json!({"email":address}));
+        let vid = sent["verification_id"].as_str().unwrap().to_owned();
+        ok(
+            &mut device,
+            "login",
+            json!({"email":address,"verification_id":vid,"code":mailbox_code(&vid),"password":PASSWORD}),
+        );
+        device
+    };
+    // Both people are signed in on a second device before the chat exists.
+    let mut ari_laptop = second("ari_every");
+    let mut bo_laptop = second("bo_every");
+    let rows = ok(&mut ari, "connections", json!({}));
+    let bo_id = rows[0]["peer"]["id"].as_str().unwrap().to_owned();
+    let chat = ok(&mut ari, "chat_create", json!({"peer_id":bo_id}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // No device runs maintenance from here on: each is in the chat from the start.
+    for (name, device) in [
+        ("bo", &mut bo),
+        ("bo_laptop", &mut bo_laptop),
+        ("ari_laptop", &mut ari_laptop),
+    ] {
+        ok(device, "chat_messages", json!({"id":chat}));
+        assert_eq!(
+            ok(device, "chat_live_state", json!({"id":chat}))["live_state"],
+            "ready",
+            "{name}"
+        );
+        ok(
+            device,
+            "chat_send",
+            json!({"id":chat,"text":format!("from {name}")}),
+        );
+    }
+    let history = ok(&mut ari, "chat_messages", json!({"id":chat})).to_string();
+    for name in ["bo", "bo_laptop", "ari_laptop"] {
+        assert!(
+            history.contains(&format!("from {name}")),
+            "{name}: {history}"
+        );
+    }
+}
