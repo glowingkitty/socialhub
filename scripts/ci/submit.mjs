@@ -180,7 +180,11 @@ try {
     record.capacity = true;
     throw new Error('GitHub did not run the Apple jobs after 6 attempts (capacity); no test result');
   };
-  const apple = (async () => {
+  // A change with nothing Apple in it (docs, web, CI scripts) gets no Apple run (owner, 23 Dec 2026:
+  // only relevant tests run; the nightly full run covers everything).
+  const appleChanged = changes.some((file) => /^(apple\/|crates\/|Cargo\.|rust-toolchain|\.cargo\/|\.github\/(apple|workflows\/apple))/.test(file));
+  if (!appleChanged) log('Tier 1 Apple: nothing Apple changed, no Apple run');
+  const apple = !appleChanged ? Promise.resolve({ conclusion: 'success', html_url: null }) : (async () => {
     const { id, run } = await attempt();
     if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
     if (run.conclusion !== 'success') return run;
