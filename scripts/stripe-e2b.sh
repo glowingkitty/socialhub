@@ -4,11 +4,12 @@
 # test-mode key is accepted. The key comes from the dev Vault (scripts/stripe-sandbox-key.sh) into
 # this process's environment and reaches the sandbox by name (OPENMATES_HEAVY_REMOTE_ENV), never
 # in argv, the uploaded archive or the output.
-#   scripts/stripe-e2b.sh [--revision REV] [playwright args]
+#   scripts/stripe-e2b.sh [--revision REV] [--proof-dir DIR] [playwright args]
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 read_token="${SOCIALHUB_VAULT_TOKEN_FILE:-$HOME/.config/socialhub-staging/vault-token}"
-revision=(); [[ ${1:-} == --revision ]] && { revision=(--revision "$2"); shift 2; }
+revision=()
+while [[ ${1:-} == --revision || ${1:-} == --proof-dir ]]; do revision+=("$1" "$2"); shift 2; done
 STRIPE_TEST_SECRET_KEY=$(docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "${SOCIALHUB_VAULT_CONTAINER:-vault}" sh -c \
   'VAULT_TOKEN=$(cat); export VAULT_TOKEN; exec vault kv get -mount=kv -field=stripe_secret_key socialhub/staging' \
   < "$read_token" 2>/dev/null || true)
