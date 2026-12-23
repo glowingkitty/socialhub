@@ -5463,7 +5463,9 @@ export interface MessageParams {
   "settings.populationCount": { "count": number };
   "settings.profileVerified": undefined;
   "settings.psAccount": undefined;
+  "settings.psAudienceMetShort": undefined;
   "settings.psBirthdayDetail": undefined;
+  "settings.psBlockNudes": undefined;
   "settings.psBlockNudesDetail": undefined;
   "settings.psBlocked": undefined;
   "settings.psCalendar": undefined;
