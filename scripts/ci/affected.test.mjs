@@ -26,6 +26,14 @@ test('Tier 1 selects changed tests, related tests and a smoke case for unmatched
   git('init', '-q');
   git('config', 'user.email', 'fixture@example.com');
   git('config', 'user.name', 'Fixture');
+  write('tests/apple-selection.json', JSON.stringify({
+    limit: 12, everything: ['^apple/project\\.yml$'],
+    platforms: {
+      ios: { compiles: ['^apple/SocialHub/'], tests_for: ['^apple/SocialHub/Sources/', '^apple/SocialHubUITests/'], sources: ['^apple/SocialHub/Sources/'], test_files: ['^apple/SocialHubUITests/'] },
+      watch: { compiles: ['^apple/SocialHubWatch'], tests_for: ['^apple/SocialHubWatch'], sources: ['^apple/SocialHubWatch/'], test_files: ['^apple/SocialHubWatchUITests/'] },
+    },
+    smoke: { ios: [], watch: [] },
+  }));
   write('frontend/tests/flows/hash-navigation.spec.ts', '// smoke');
   write('frontend/tests/flows/profile-images.spec.ts', '// related');
   write('frontend/tests/flows/direct-edit.spec.ts', '// directly edited');
@@ -41,8 +49,9 @@ test('Tier 1 selects changed tests, related tests and a smoke case for unmatched
   let head = commit();
   assert.equal(run('node', cli, base, head, 'web'), 'tests/flows/direct-edit.spec.ts\ntests/flows/profile-images.spec.ts');
   assert.equal(run('node', cli, base, head, 'kit'), 'ProfileImagesTests');
-  assert.equal(run('node', cli, base, head, 'ios'), 'ProfileImagesUITests');
+  assert.equal(run('node', cli, base, head, 'ios'), 'ProfileImagesUITests/testExisting');
   assert.equal(run('node', cli, base, head, 'watch'), '');
+  assert.deepEqual(JSON.parse(run('node', cli, base, head, 'platforms')), { ios: { build: true, test: true, everything: false } });
   assert.throws(() => run('node', cli, base, base, 'web'), /Checkout differs from candidate/);
   const before = head;
   write('frontend/src/lib/other-feature.ts', '// unmatched source edit');
