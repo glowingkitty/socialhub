@@ -616,9 +616,10 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-composer-basics")
     }
 
-    /// The empty field is one line and doesn't scroll; it opens when focused, grows with the text
-    /// and stops at its maximum height (168pt), where it scrolls.
-    func testTheFieldGrowsWithTheTextAndStopsAtItsMaximum() {
+    /// The empty field is one line and doesn't scroll; it opens when focused and grows with all of
+    /// its text. Owner, build 14: post text never scrolls inside the field and is never cut, and
+    /// it stays whole when the focus goes elsewhere (it showed one line after the Buffer picker).
+    func testTheFieldGrowsWithAllOfItsTextAndKeepsItWithoutFocus() {
         let app = preview("basics")
         let field = postInput(app)
         waitFor(field)
@@ -636,8 +637,15 @@ final class PostComposerUITests: SocialHubUITestCase {
         field.typeText("one\ntwo\nthree\nfour\nfive")
         let grown = expectation(for: NSPredicate(format: "frame.size.height > %f", open), evaluatedWith: surface)
         wait(for: [grown], timeout: 3)
-        field.typeText((0..<30).map { "\nline \($0)" }.joined())
-        XCTAssertLessThanOrEqual(surface.frame.height, 169)
+        field.typeText((0..<12).map { "\nline \($0)" }.joined())
+        let tall = expectation(for: NSPredicate(format: "frame.size.height > 300"), evaluatedWith: surface)
+        wait(for: [tall], timeout: 3)
+        let focused = surface.frame.height
+        // Focus elsewhere: close the keyboard the way a picker or sheet takes it.
+        app.buttons["post-audience"].firstMatch.tapWhereShown(in: app)
+        let kept = expectation(for: NSPredicate(format: "frame.size.height >= %f", focused - 1), evaluatedWith: surface)
+        wait(for: [kept], timeout: 3)
+        XCTAssertTrue((field.value as? String ?? "").hasSuffix("line 11"), "the whole text is still there")
     }
 
     /// From 2,000 characters a counter; above 2,200 an alert and Post waits.
