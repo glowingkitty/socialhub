@@ -3311,6 +3311,8 @@ extension L10n {
         public static var noticePlain: String { L10n.string("crosspost.noticePlain", "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your keys are stored end-to-end encrypted with your settings; SocialHub’s server passes the matching key to Buffer for each request and never stores it.") }
         /// Open
         public static var `open`: String { L10n.string("crosspost.open", "Open") }
+        /// {count, plural, one {{account}: # character too many} other {{account}: # characters too many}}
+        public static func overBy(count: Int, account: String) -> String { L10n.plural("crosspost.overBy", count: count, english: L10n.Forms(one: "%2$@: %1$lld character too many", other: "%2$@: %1$lld characters too many"), [L10n.Arg.int(count), L10n.Arg.string(account)], countIndex: 0) }
         /// Paste from clipboard
         public static var pasteFromClipboard: String { L10n.string("crosspost.pasteFromClipboard", "Paste from clipboard") }
         /// Paste the webhook URL
@@ -10291,6 +10293,24 @@ extension L10n {
         public static var cancelError: String { L10n.string("schedule.cancelError", "Couldn’t cancel the schedule.") }
         /// Change the time: {when}
         public static func changeTime(when: String) -> String { L10n.format("schedule.changeTime", "Change the time: %1$@", [L10n.Arg.string(when)]) }
+        /// that one goes to other accounts
+        public static var collisionChannels: String { L10n.string("schedule.collisionChannels", "that one goes to other accounts") }
+        /// that one goes to close friends
+        public static var collisionClose: String { L10n.string("schedule.collisionClose", "that one goes to close friends") }
+        /// that one goes to people you’ve met
+        public static var collisionMet: String { L10n.string("schedule.collisionMet", "that one goes to people you’ve met") }
+        /// {count, plural, one {and # more} other {and # more}}
+        public static func collisionMore(count: Int) -> String { L10n.plural("schedule.collisionMore", count: count, english: L10n.Forms(one: "and %1$lld more", other: "and %1$lld more"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {minutes, plural, one {# minute from another of your posts} other {# minutes from another of your posts}}
+        public static func collisionNear(minutes: Int) -> String { L10n.plural("schedule.collisionNear", count: minutes, english: L10n.Forms(one: "%1$lld minute from another of your posts", other: "%1$lld minutes from another of your posts"), [L10n.Arg.int(minutes)], countIndex: 0) }
+        /// Open the other post: {text}
+        public static func collisionOpen(text: String) -> String { L10n.format("schedule.collisionOpen", "Open the other post: %1$@", [L10n.Arg.string(text)]) }
+        /// that one is public
+        public static var collisionPublic: String { L10n.string("schedule.collisionPublic", "that one is public") }
+        /// Another of your posts goes out at this exact time
+        public static var collisionSame: String { L10n.string("schedule.collisionSame", "Another of your posts goes out at this exact time") }
+        /// Use {time} instead
+        public static func collisionUse(time: String) -> String { L10n.format("schedule.collisionUse", "Use %1$@ instead", [L10n.Arg.string(time)]) }
         /// Confirm cancellation
         public static var confirmCancel: String { L10n.string("schedule.confirmCancel", "Confirm cancellation") }
         /// Date
@@ -10299,6 +10319,10 @@ extension L10n {
         public static var dateRange: String { L10n.string("schedule.dateRange", "Choose a date and time within the next 30 days.") }
         /// Date and time
         public static var dateTime: String { L10n.string("schedule.dateTime", "Date and time") }
+        /// This day is full: {limit} posts a day. Pick another day.
+        public static func dayFull(limit: String) -> String { L10n.format("schedule.dayFull", "This day is full: %1$@ posts a day. Pick another day.", [L10n.Arg.string(limit)]) }
+        /// That day is already full with posts. Pick another day; your post is kept.
+        public static var dayFullError: String { L10n.string("schedule.dayFullError", "That day is already full with posts. Pick another day; your post is kept.") }
         /// Edit schedule
         public static var edit: String { L10n.string("schedule.edit", "Edit schedule") }
         /// No scheduled messages.
@@ -10349,10 +10373,14 @@ extension L10n {
         public static var sheetTitle: String { L10n.string("schedule.sheetTitle", "Schedule this post") }
         /// Time
         public static var time: String { L10n.string("schedule.time", "Time") }
+        /// That was quick. Wait a minute, then schedule the next one; your post is kept.
+        public static var tooFast: String { L10n.string("schedule.tooFast", "That was quick. Wait a minute, then schedule the next one; your post is kept.") }
         /// Upcoming
         public static var upcoming: String { L10n.string("schedule.upcoming", "Upcoming") }
         /// Waiting for the sender to sync
         public static var waiting: String { L10n.string("schedule.waiting", "Waiting for the sender to sync") }
+        /// You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.
+        public static var waitingFull: String { L10n.string("schedule.waitingFull", "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.") }
     }
 
     public enum Settings {

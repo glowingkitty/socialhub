@@ -4,3 +4,12 @@
 .post-schedule-fields input { min-height: 3rem; font-size: 1rem; }
 .post-schedule-buffer { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.4; }
 .message-schedule-upcoming { margin: .8rem 0 0; font-size: .8rem; font-weight: 650; color: var(--muted); }
+.post-schedule-collision { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--warning, #c98a00) 14%, transparent); }
+.post-schedule-collision[data-collision="same"] { border: 1.5px solid var(--warning, #c98a00); }
+.post-schedule-collision-post { display: flex; gap: 10px; align-items: center; text-align: start; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.post-schedule-collision-post img { border-radius: 8px; object-fit: cover; flex: none; }
+.post-schedule-collision-post > span { display: grid; gap: 2px; min-width: 0; }
+.post-schedule-collision-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-schedule-collision small, .post-schedule-day-full { color: var(--muted); font-size: .8rem; }
+.post-schedule-day-full { color: var(--error); font-weight: 600; margin: 0; }
+.post-schedule-collision .text-button { justify-self: start; }

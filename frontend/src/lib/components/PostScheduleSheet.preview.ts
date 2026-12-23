@@ -20,4 +20,14 @@ export const variants = {
   /** An empty draft: only the list. */
   listOnly: { ...base, canSchedule: false },
   noBuffer: { ...base, bufferNames: [] },
+  /** The chosen time is 30 minutes after another post; one more nearby; it goes to Met only. */
+  collision: { ...base, at: new Date(Date.parse(schedules.items[0].due_at) + 30 * 60_000).toISOString(),
+    nearby: [
+      { id: "a", at: schedules.items[0].due_at, text: "Day 1 at Congress: come say hi at the hardware table!", audience: "met" },
+      { id: "x", at: new Date(Date.parse(schedules.items[0].due_at) + 90 * 60_000).toISOString(), text: "Talk starts" },
+    ],
+    audience: "public", onOpenPost: (id: string) => action({ action: "openPost", id }) },
+  sameMinute: { ...base, at: schedules.items[0].due_at, nearby: [{ id: "a", at: schedules.items[0].due_at, text: "Day 1 at Congress: come say hi at the hardware table!" }] },
+  dayFull: { ...base, at: schedules.items[0].due_at, dayLimit: 1,
+    nearby: [{ id: "a", at: new Date(Date.parse(schedules.items[0].due_at) - 6 * 3600_000).toISOString(), text: "Morning" }] },
 };

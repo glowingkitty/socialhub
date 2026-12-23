@@ -129,5 +129,6 @@
   "alsoViaCompact": "Auch über Buffer an {names}",
   "thisPostOnly": "Tippe auf ein Konto, um es bei diesem Post auszulassen. Deine gespeicherte Auswahl bleibt.",
   "channelRow": "{name}, {service}",
-  "sentAs": "Wird gesendet als:"
+  "sentAs": "Wird gesendet als:",
+  "overBy": "{count, plural, one {{account}: # Zeichen zu viel} other {{account}: # Zeichen zu viel}}"
 }

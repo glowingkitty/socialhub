@@ -119,16 +119,44 @@ fn joins(c: char) -> bool {
 /// Instagram counts a line break as 2; Bluesky counts visible characters and a link as its
 /// host plus up to 16 characters; X counts emoji as 2.
 pub fn length(service: &str, text: &str) -> usize {
-    let chars: Vec<char> = text.chars().collect();
     let mut total = 0;
+    walk(service, text, |_, weight| {
+        total += weight;
+        true
+    });
+    total
+}
+
+/// Where the text stops fitting: the UTF-16 offset of the first counted piece (a character or a
+/// whole link) that takes the length past `max`, or None when it fits. The composer marks the
+/// text from there on (owner, 23 Dec 2026).
+pub fn overflow_start(service: &str, text: &str, max: usize) -> Option<usize> {
+    let mut total = 0;
+    let mut found = None;
+    walk(service, text, |offset, weight| {
+        total += weight;
+        if total > max {
+            found = Some(offset);
+            return false;
+        }
+        true
+    });
+    found
+}
+
+/// Walks `text` in the pieces the platform counts, calling `piece(utf16_offset, weight)` until
+/// it returns false.
+fn walk(service: &str, text: &str, mut piece: impl FnMut(usize, usize) -> bool) {
+    let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
+    let mut offset = 0;
     let mut after_joiner = false;
     while i < chars.len() {
         if let Some(scheme) = starts_url(&chars, i) {
             let end = url_end(&chars, i);
             if end > i + scheme {
                 let link: String = chars[i..end].iter().collect();
-                total += match service {
+                let weight = match service {
                     "mastodon" | "twitter" => 23,
                     "linkedin" => 24,
                     "bluesky" => {
@@ -138,13 +166,17 @@ pub fn length(service: &str, text: &str) -> usize {
                     }
                     _ => link.encode_utf16().count(),
                 };
+                if !piece(offset, weight) {
+                    return;
+                }
+                offset += link.encode_utf16().count();
                 i = end;
                 after_joiner = false;
                 continue;
             }
         }
         let c = chars[i];
-        total += match service {
+        let weight = match service {
             "bluesky" => {
                 // Visible characters: marks, variation selectors, skin tones and everything
                 // joined by a zero-width joiner belong to the character before.
@@ -155,9 +187,13 @@ pub fn length(service: &str, text: &str) -> usize {
             "instagram" if c == '\n' => 2,
             _ => c.len_utf16(),
         };
+        // A piece that adds nothing (a joined mark) never starts the over-limit part.
+        if weight > 0 && !piece(offset, weight) {
+            return;
+        }
+        offset += c.len_utf16();
         i += 1;
     }
-    total
 }
 
 /// Problems one channel would have with this post: `[{level: block|warn, text}]`.
@@ -206,13 +242,16 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
             group(max),
             group(used)
         );
-        if rules.soft_text {
-            out.push(
-                json!({"level":"warn","text":format!("{t} Only X Premium accounts can post it."),"constraint":"text","strict_text":t}),
-            );
+        let mut problem = if rules.soft_text {
+            json!({"level":"warn","text":format!("{t} Only X Premium accounts can post it."),"constraint":"text","strict_text":t})
         } else {
-            out.push(json!({"level":"block","text":t,"constraint":"text"}));
-        }
+            json!({"level":"block","text":t,"constraint":"text"})
+        };
+        // Where the composer marks the text that doesn't fit, and by how much it is over.
+        problem["limit"] = json!(max);
+        problem["over_by"] = json!(used - max);
+        problem["over_from"] = json!(overflow_start(service, text, max));
+        out.push(problem);
     }
     let videos = media.iter().filter(|k| **k == "video").count();
     let images = media.len() - videos;
@@ -1048,6 +1087,25 @@ mod tests {
         assert_eq!(length("bluesky", "https://a.io"), 4);
         // Instagram counts line breaks twice.
         assert_eq!(length("instagram", "a\nb"), 4);
+    }
+
+    #[test]
+    fn the_over_limit_part_starts_where_the_platform_stops_counting() {
+        assert_eq!(overflow_start("bluesky", "abc", 3), None);
+        assert_eq!(overflow_start("bluesky", "abcd", 3), Some(3));
+        // Bluesky: a family emoji is one character but 8 UTF-16 units; the mark starts after it.
+        assert_eq!(overflow_start("bluesky", "👨‍👩‍👧ab", 2), Some(9));
+        // A link counts as a whole: it is marked from its start when it doesn't fit.
+        let text = "see https://example.org/x";
+        assert_eq!(overflow_start("mastodon", text, 10), Some(4));
+        assert_eq!(overflow_start("mastodon", text, 27), None);
+        // Instagram: a line break counts 2.
+        assert_eq!(overflow_start("instagram", "a\nb", 2), Some(1));
+        let long = "x".repeat(388);
+        let p = problems(&json!({"id":"c1","service":"bluesky"}), &long, &[]);
+        assert_eq!(p[0]["over_by"], 88);
+        assert_eq!(p[0]["over_from"], 300);
+        assert_eq!(p[0]["limit"], 300);
     }
 
     #[test]

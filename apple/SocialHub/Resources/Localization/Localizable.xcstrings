@@ -29237,6 +29237,67 @@
         }
       }
     },
+    "crosspost.overBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@: %arg character too many"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@: %arg characters too many"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@: %arg Zeichen zu viel"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@: %arg Zeichen zu viel"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "crosspost.pasteFromClipboard": {
       "extractionState": "manual",
       "localizations": {
@@ -90616,6 +90677,207 @@
         }
       }
     },
+    "schedule.collisionChannels": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "that one goes to other accounts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der geht an andere Konten"
+          }
+        }
+      }
+    },
+    "schedule.collisionClose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "that one goes to close friends"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der geht an enge Freunde"
+          }
+        }
+      }
+    },
+    "schedule.collisionMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "that one goes to people you’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der geht an Leute, die du getroffen hast"
+          }
+        }
+      }
+    },
+    "schedule.collisionMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "and %1$lld more"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "and %1$lld more"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "und %1$lld weiterer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "und %1$lld weitere"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schedule.collisionNear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld minute from another of your posts"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld minutes from another of your posts"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Minute neben einem anderen Beitrag von dir"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Minuten neben einem anderen Beitrag von dir"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "schedule.collisionOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the other post: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den anderen Beitrag öffnen: %1$@"
+          }
+        }
+      }
+    },
+    "schedule.collisionPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "that one is public"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der ist öffentlich"
+          }
+        }
+      }
+    },
+    "schedule.collisionSame": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another of your posts goes out at this exact time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur selben Zeit geht schon ein anderer Beitrag von dir raus"
+          }
+        }
+      }
+    },
+    "schedule.collisionUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use %1$@ instead"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stattdessen %1$@ nehmen"
+          }
+        }
+      }
+    },
     "schedule.confirmCancel": {
       "extractionState": "manual",
       "localizations": {
@@ -90680,6 +90942,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datum und Uhrzeit"
+          }
+        }
+      }
+    },
+    "schedule.dayFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This day is full: %1$@ posts a day. Pick another day."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Tag ist voll: %1$@ Beiträge am Tag. Wähl einen anderen Tag."
+          }
+        }
+      }
+    },
+    "schedule.dayFullError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That day is already full with posts. Pick another day; your post is kept."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Tag ist schon voll mit Beiträgen. Wähl einen anderen Tag, dein Beitrag bleibt erhalten."
           }
         }
       }
@@ -91109,6 +91405,23 @@
         }
       }
     },
+    "schedule.tooFast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That was quick. Wait a minute, then schedule the next one; your post is kept."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ging schnell. Warte eine Minute und plane dann den nächsten, dein Beitrag bleibt erhalten."
+          }
+        }
+      }
+    },
     "schedule.upcoming": {
       "extractionState": "manual",
       "localizations": {
@@ -91139,6 +91452,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wartet auf die Synchronisierung"
+          }
+        }
+      }
+    },
+    "schedule.waitingFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast 100 geplante Beiträge. Sobald einer rausgeht oder du einen löschst, kannst du weitere planen."
           }
         }
       }
