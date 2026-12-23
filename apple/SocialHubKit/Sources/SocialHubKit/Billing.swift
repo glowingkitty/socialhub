@@ -68,6 +68,13 @@ public struct BillingStatus: Equatable, Sendable {
     public var source: String?
     /// The App Store product ids the server accepts (`dev.socialhub.app.<plan>.<interval>`).
     public var appleProducts: [String]
+    /// The random per-account UUID a purchase passes to Apple as `appAccountToken` (never the
+    /// account id); nil from an older server or for a guest, and then nothing is sold.
+    public var appleAccountToken: UUID?
+    /// The server lets this app (iOS/iPadOS or macOS) sell plans (`apple.purchases`). Off by
+    /// default and from an older server: no buy button, no price, no StoreKit purchase, only
+    /// `L10n.Billing.appSalesClosed` (owner decision, 23 Dec 2026).
+    public var appSalesOpen: Bool
     /// A Stripe customer exists (the web's portal); the apps never link to it.
     public var manage: Bool
     public var subscription: BillingSubscription?
@@ -76,10 +83,12 @@ public struct BillingStatus: Equatable, Sendable {
 
     public init(available: Bool = true, plan: String, publishes: Bool? = nil, ownPlan: String, promoUntil: Date?,
                 welcome: Bool = false, promoEnding: Bool = false, source: String? = nil, appleProducts: [String] = ApplePlans.defaultProducts,
-                manage: Bool = false, subscription: BillingSubscription?, quotaMonthEndsAt: Date, plans: [CatalogPlan]) {
+                appleAccountToken: UUID? = nil, appSalesOpen: Bool = false, manage: Bool = false, subscription: BillingSubscription?, quotaMonthEndsAt: Date, plans: [CatalogPlan]) {
         self.available = available; self.plan = plan; self.publishes = publishes ?? (plan != "free")
         self.ownPlan = ownPlan; self.promoUntil = promoUntil; self.welcome = welcome; self.promoEnding = promoEnding
-        self.source = source; self.appleProducts = appleProducts; self.manage = manage; self.subscription = subscription
+        self.source = source; self.appleProducts = appleProducts; self.appleAccountToken = appleAccountToken
+        self.appSalesOpen = appSalesOpen
+        self.manage = manage; self.subscription = subscription
         self.quotaMonthEndsAt = quotaMonthEndsAt; self.plans = plans
     }
 
@@ -95,6 +104,8 @@ public struct BillingStatus: Equatable, Sendable {
         source = json["source"].text
         let products = (json["apple"]["products"].array ?? []).compactMap(\.text)
         appleProducts = products.isEmpty ? ApplePlans.defaultProducts : products
+        appleAccountToken = json["apple"]["account_token"].string.flatMap(UUID.init(uuidString:))
+        appSalesOpen = json["apple"]["purchases"][Self.platform].bool ?? false
         manage = json["manage"].bool ?? false
         let sub = json["subscription"]
         if sub.object != nil, let subPlan = sub["plan"].string {
@@ -127,8 +138,22 @@ public struct BillingStatus: Equatable, Sendable {
         source == "stripe" || (source == nil && subscription?.entitled == true && subscription?.source == "stripe")
     }
 
-    /// The app may sell plans (StoreKit) to this account.
-    public var offersPurchase: Bool { !paidOnWeb }
+    /// This app's key in `apple.purchases`.
+    public static var platform: String {
+        #if os(macOS)
+        "macos" // i18n-ignore: server key
+        #else
+        "ios" // i18n-ignore: server key
+        #endif
+    }
+
+    /// The app may sell plans (StoreKit) to this account: the server opened sales for this
+    /// platform and the plan was not bought on the web.
+    public var offersPurchase: Bool { appSalesOpen && !paidOnWeb }
+
+    /// Sales are closed in this app: show `L10n.Billing.appSalesClosed` instead of prices and
+    /// buttons (not for someone paying on the web, who sees their plan as usual).
+    public var salesClosed: Bool { !appSalesOpen && !paidOnWeb }
 
     /// The App Store subscription to manage in Apple's sheet.
     public var paidInApp: Bool {

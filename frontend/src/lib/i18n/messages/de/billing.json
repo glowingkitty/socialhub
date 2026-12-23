@@ -61,5 +61,7 @@
   "giftSeePlans": "Abos ansehen",
   "giftEuroReference": "Richtpreise in EUR. Dein Preis im App Store kann abweichen.",
   "retry": "Erneut versuchen",
-  "usageLoading": "Nutzung wird geladen …"
+  "usageLoading": "Nutzung wird geladen …",
+  "appSalesClosed": "Abos gibt es in dieser App noch nicht. Sie kommen bald.",
+  "upgradeWithoutPlan": "Ohne Plan kannst du weiter chatten, deine Kontakte pflegen, bei Events mitmachen und kommentieren."
 }

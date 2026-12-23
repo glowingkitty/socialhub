@@ -805,6 +805,8 @@ extension L10n {
     }
 
     public enum Billing {
+        /// Subscriptions aren't available in this app yet. They're coming soon.
+        public static var appSalesClosed: String { L10n.string("billing.appSalesClosed", "Subscriptions aren't available in this app yet. They're coming soon.") }
         /// The App Store isn't available right now. Try again later.
         public static var appStoreUnavailable: String { L10n.string("billing.appStoreUnavailable", "The App Store isn't available right now. Try again later.") }
         /// {monthly}/month or {yearly}/year, only if you choose a plan.
@@ -915,6 +917,8 @@ extension L10n {
         public static var upgradeWhy: String { L10n.string("billing.upgradeWhy", "Every public photo and video is checked for safety, and everything you share is stored and served from our servers. No ads and no selling your data: your plan pays for it.") }
         /// Why it costs money
         public static var upgradeWhyTitle: String { L10n.string("billing.upgradeWhyTitle", "Why it costs money") }
+        /// Without a plan you can still chat, keep your contacts, join events and comment.
+        public static var upgradeWithoutPlan: String { L10n.string("billing.upgradeWithoutPlan", "Without a plan you can still chat, keep your contacts, join events and comment.") }
         /// Loading usage…
         public static var usageLoading: String { L10n.string("billing.usageLoading", "Loading usage…") }
         /// {used} of {limit}

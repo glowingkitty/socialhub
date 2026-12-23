@@ -62,7 +62,7 @@ struct UpgradeSheet: View {
     var body: some View {
         // Continue stays pinned under the scrolling plans (web: the sheet footer).
         BottomSheet(title: reason.title, closeIdentifier: "upgrade-close", titleIdentifier: "upgrade-title",
-                    footer: status?.paidOnWeb == true ? nil : AnyView(continueButton), close: close) {
+                    footer: status?.offersPurchase == true ? AnyView(continueButton) : nil, close: close) {
             VStack(alignment: .leading, spacing: 16) {
                 if case .horizon(let days) = reason {
                     paragraph(L10n.Billing.horizonBody(days: days)).accessibilityIdentifier("upgrade-horizon")
@@ -70,9 +70,14 @@ struct UpgradeSheet: View {
                     paragraph(L10n.Billing.upgradeLead).accessibilityIdentifier("upgrade-lead")
                     include("calendar", L10n.Billing.upgradeEveryPlan).accessibilityIdentifier("upgrade-every-plan")
                 }
-                if status?.paidOnWeb != true {
+                if status?.offersPurchase == true {
                     intervalChoice
                     planChoice
+                } else if status?.paidOnWeb != true {
+                    // Sales closed in the app: one neutral line and what works without a plan.
+                    paragraph(L10n.Billing.appSalesClosed).accessibilityIdentifier("upgrade-sales-closed")
+                    include("bubble.left.and.bubble.right", L10n.Billing.upgradeWithoutPlan)
+                        .accessibilityIdentifier("upgrade-without-plan")
                 }
                 if !reason.isHorizon {
                     VStack(alignment: .leading, spacing: 6) {
@@ -89,8 +94,10 @@ struct UpgradeSheet: View {
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("upgrade-why")
-                    include("bubble.left.and.bubble.right", L10n.Billing.upgradeFreeStays)
-                        .accessibilityIdentifier("upgrade-free-stays")
+                    if status?.offersPurchase == true {
+                        include("bubble.left.and.bubble.right", L10n.Billing.upgradeFreeStays)
+                            .accessibilityIdentifier("upgrade-free-stays")
+                    }
                 }
                 if status?.paidOnWeb == true {
                     // Bought on the web: text only, no link, no price, no purchase.
@@ -101,7 +108,7 @@ struct UpgradeSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("upgrade-sheet")
-        .task { if store.products.isEmpty { await store.loadProducts() } }
+        .task { if store.products.isEmpty, status?.offersPurchase == true { await store.loadProducts() } }
     }
 
     private func paragraph(_ text: String, muted: Bool = false) -> some View {
@@ -267,9 +274,14 @@ struct BillingWelcomeNote: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.Billing.giftFreeUntil(date: L10nFormat.date(until, template: "yMMMd")))
                         .font(.lexend(14, .semibold))
-                    Text(L10n.Billing.giftAfter(monthly: prices.monthly, yearly: prices.yearly))
-                        .font(.lexend(14)).accessibilityIdentifier("billing-welcome-price")
-                    if prices.reference {
+                    if store.status?.offersPurchase == true {
+                        Text(L10n.Billing.giftAfter(monthly: prices.monthly, yearly: prices.yearly))
+                            .font(.lexend(14)).accessibilityIdentifier("billing-welcome-price")
+                    } else {
+                        Text(L10n.Billing.appSalesClosed).font(.lexend(14))
+                            .accessibilityIdentifier("billing-welcome-sales-closed")
+                    }
+                    if prices.reference, store.status?.offersPurchase == true {
                         Text(L10n.Billing.giftEuroReference).font(.lexend(11)).foregroundStyle(theme.muted)
                     }
                 }
@@ -284,7 +296,7 @@ struct BillingWelcomeNote: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("billing-welcome")
-        .task { if store.products.isEmpty { await store.loadProducts() } }
+        .task { if store.products.isEmpty, store.status?.offersPurchase == true { await store.loadProducts() } }
     }
 
     private func giftRow(_ title: String, symbol: String) -> some View {

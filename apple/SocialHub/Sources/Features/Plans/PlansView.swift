@@ -137,6 +137,9 @@ struct PlansView: View {
             usage(status)
 
             Text(L10n.Settings.plansCompare).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            if status.salesClosed {
+                note(L10n.Billing.appSalesClosed).accessibilityIdentifier("plans-sales-closed")
+            }
             if status.offersPurchase {
                 intervalToggle
                 if store.productsFailed {

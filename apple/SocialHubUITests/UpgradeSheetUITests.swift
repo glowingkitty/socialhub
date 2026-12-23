@@ -18,7 +18,7 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
     }
 
     func testFreeAccountCreatingAnEventGetsTheUpgradeSheet() {
-        let app = launch(section: "events", extra: ["-SHPlanFree"])
+        let app = launch(section: "events", extra: ["-SHPlanFree", "-SHAppSalesOpen"])
         app.buttons["add-fab"].tap()
         waitFor(any(app, "upgrade-sheet"))
         XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Creating events needs a subscription")
@@ -54,6 +54,21 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
         XCTAssertEqual(field.value as? String, "Hello from Free")
     }
 
+    /// Sales closed (the default): one neutral line and what works without a plan; no plans,
+    /// prices or Continue.
+    func testSalesClosedShowOnlyTheNeutralLine() {
+        let app = launch(section: "events", extra: ["-SHPlanFree"])
+        app.buttons["add-fab"].tap()
+        waitFor(any(app, "upgrade-sheet"))
+        XCTAssertEqual(any(app, "upgrade-sales-closed").label,
+                       "Subscriptions aren't available in this app yet. They're coming soon.")
+        XCTAssertTrue(any(app, "upgrade-without-plan").exists)
+        XCTAssertFalse(app.buttons["upgrade-continue"].exists)
+        XCTAssertFalse(app.buttons["upgrade-plan-plus"].exists)
+        XCTAssertFalse(any(app, "upgrade-interval").exists)
+        snapshot(app, "\(device)-light-upgrade-sheet-sales-closed")
+    }
+
     func testTheDemoOnPlusCreatesWithoutTheSheet() {
         let app = launch(section: "events")
         app.buttons["add-fab"].tap()
@@ -62,19 +77,19 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
     }
 
     func testUpgradeSheetStates() {
-        var app = launch(extra: ["-SHUpgradeSheet", "post"])
+        var app = launch(extra: ["-SHUpgradeSheet", "post", "-SHAppSalesOpen"])
         waitFor(any(app, "upgrade-sheet"))
         snapshot(app, "\(device)-light-upgrade-sheet")
         app.terminate()
 
-        app = launch(extra: ["-SHUpgradeSheet", "post,yearly"])
+        app = launch(extra: ["-SHUpgradeSheet", "post,yearly", "-SHAppSalesOpen"])
         waitFor(any(app, "upgrade-sheet"))
         XCTAssertTrue(app.buttons["upgrade-interval-year"].isSelected)
         snapshot(app, "\(device)-light-upgrade-sheet-yearly")
         app.terminate()
 
         // Picking Pro selects it and Continue now buys Pro (the product id: BillingTests).
-        app = launch(extra: ["-SHUpgradeSheet", "post"])
+        app = launch(extra: ["-SHUpgradeSheet", "post", "-SHAppSalesOpen"])
         waitFor(any(app, "upgrade-sheet"))
         app.buttons["upgrade-plan-pro"].tap()
         XCTAssertTrue(app.buttons["upgrade-plan-pro"].isSelected)
@@ -83,7 +98,7 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-upgrade-sheet-pro")
         app.terminate()
 
-        app = launch(extra: ["-SHUpgradeSheet", "horizon"])
+        app = launch(extra: ["-SHUpgradeSheet", "horizon", "-SHAppSalesOpen"])
         waitFor(any(app, "upgrade-horizon"))
         XCTAssertEqual(app.staticTexts["upgrade-title"].label, "Plan further ahead with Pro")
         XCTAssertFalse(app.buttons["upgrade-plan-plus"].exists)
@@ -101,7 +116,7 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
     }
 
     func testTheWelcomeNoteShowsOnce() {
-        let args = ["-SHBillingWelcome", "-SHBillingStoreUnavailable"]
+        let args = ["-SHBillingWelcome", "-SHBillingStoreUnavailable", "-SHAppSalesOpen"]
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, extra: args)
             waitFor(any(app, "billing-welcome"))

@@ -398,6 +398,7 @@ export interface MessageParams {
   "addContact.waysToReachThem": undefined;
   "addContact.whereDidYouMeet": undefined;
   "addContact.yourPeople": undefined;
+  "billing.appSalesClosed": undefined;
   "billing.appStoreUnavailable": undefined;
   "billing.giftAfter": { "monthly": string | number; "yearly": string | number };
   "billing.giftCommunity": undefined;
@@ -453,6 +454,7 @@ export interface MessageParams {
   "billing.upgradeTitle": undefined;
   "billing.upgradeWhy": undefined;
   "billing.upgradeWhyTitle": undefined;
+  "billing.upgradeWithoutPlan": undefined;
   "billing.usageLoading": undefined;
   "billing.usageOf": { "used": string | number; "limit": string | number };
   "billing.usageTitle": undefined;

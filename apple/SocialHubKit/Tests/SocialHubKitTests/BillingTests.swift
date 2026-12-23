@@ -70,7 +70,8 @@ final class BillingTests: XCTestCase {
         let json = try JSONValue.parse("""
         {"available":true,"plan":"plus","publishes":true,"own_plan":"free","promo_until":"2027-01-03T10:00:00Z",
          "welcome":true,"promo_ending":true,"source":"apple",
-         "apple":{"products":["dev.socialhub.app.plus.month","dev.socialhub.app.plus.year"]},
+         "apple":{"products":["dev.socialhub.app.plus.month","dev.socialhub.app.plus.year"],"account_token":"6f9619ff-8b86-4011-b42d-00c04fc964ff",
+                  "purchases":{"ios":true,"macos":true}},
          "subscription":{"source":"apple","plan":"pro","interval":"month","status":"active","entitled":true,
            "current_period_end":"2027-01-14T10:30:00Z","cancel_at_period_end":false,"payment_failed":false},
          "quota_month_ends_at":"2027-01-14T10:30:00Z","manage":false,"offer":null,
@@ -87,6 +88,7 @@ final class BillingTests: XCTestCase {
         XCTAssertEqual(status.source, "apple")
         XCTAssertEqual(status.subscription?.source, "apple")
         XCTAssertEqual(status.appleProducts, ["dev.socialhub.app.plus.month", "dev.socialhub.app.plus.year"])
+        XCTAssertEqual(status.appleAccountToken, UUID(uuidString: "6F9619FF-8B86-4011-B42D-00C04FC964FF"))
         XCTAssertTrue(status.paidInApp)
         XCTAssertFalse(status.paidOnWeb)
         XCTAssertTrue(status.offersPurchase)
@@ -104,11 +106,42 @@ final class BillingTests: XCTestCase {
         XCTAssertTrue(old.publishes)
         XCTAssertNil(old.source)
         XCTAssertEqual(old.appleProducts, ApplePlans.defaultProducts)
+        XCTAssertNil(old.appleAccountToken, "an older server: no token, so nothing is sold")
+        XCTAssertFalse(old.appSalesOpen)
+        XCTAssertFalse(old.offersPurchase)
         XCTAssertFalse(old.welcome)
+    }
+
+    /// Owner decision, 23 Dec 2026: the apps sell nothing until the server opens sales for the
+    /// platform. Closed: no purchase, one neutral line; a plan bought on the web still counts.
+    func testSalesClosedOfferNothingAndKeepAWebPlan() throws {
+        let closed = try XCTUnwrap(BillingStatus(try JSONValue.parse(
+            #"{"plan":"free","publishes":false,"apple":{"purchases":{"ios":false,"macos":false}}}"#)))
+        XCTAssertFalse(closed.appSalesOpen)
+        XCTAssertFalse(closed.offersPurchase)
+        XCTAssertTrue(closed.salesClosed)
+        XCTAssertEqual(L10n.Billing.appSalesClosed, "Subscriptions aren't available in this app yet. They're coming soon.")
+        // Open for the other platform only: still closed here.
+        let other = BillingStatus.platform == "ios" ? "macos" : "ios"
+        let elsewhere = try XCTUnwrap(BillingStatus(try JSONValue.parse(
+            #"{"plan":"free","apple":{"purchases":{"\#(other)":true}}}"#)))
+        XCTAssertFalse(elsewhere.offersPurchase)
+        let open = try XCTUnwrap(BillingStatus(try JSONValue.parse(
+            #"{"plan":"free","apple":{"purchases":{"\#(BillingStatus.platform)":true}}}"#)))
+        XCTAssertTrue(open.offersPurchase)
+        // Bought on the web: the plan applies in the app, without the closed line.
+        let web = try XCTUnwrap(BillingStatus(try JSONValue.parse(
+            #"{"plan":"pro","publishes":true,"source":"stripe","apple":{"purchases":{"ios":false,"macos":false}}}"#)))
+        XCTAssertEqual(web.plan, "pro")
+        XCTAssertTrue(web.publishes)
+        XCTAssertTrue(web.paidOnWeb)
+        XCTAssertFalse(web.salesClosed)
+        XCTAssertFalse(web.offersPurchase)
     }
 
     func testPaidOnTheWebOffersNoPurchaseInTheApp() {
         var status = BillingStatus.fixture(demo: "free")
+        status.appSalesOpen = true
         XCTAssertFalse(status.publishes)
         XCTAssertTrue(status.offersPurchase)
         status.source = "stripe"

@@ -463,7 +463,14 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
   tiers with StoreKit `displayPrice` and limits (storage, events horizon, communities), who each
   paid tier is for and "Recommended" on Plus while the account pays for nothing, Choose/Switch,
   Manage subscription (`manageSubscriptionsSheet`; Mac: apps.apple.com/account/subscriptions) and
-  Restore purchases; paid on the web only the text "Manage on the web". The upgrade sheet
+  Restore purchases; paid on the web only the text "Manage on the web".   **Sales closed in the app (owner decision, 23 Dec 2026)**: the server's `apple.purchases`
+  (`{"ios":false,"macos":false}` by default) opens sales per platform; closed (the default, also
+  in the demo; UI tests open them with `-SHAppSalesOpen`), the plan page and the upgrade sheet
+  show no prices, no interval or plan choice, no Choose/Restore/Continue and make no StoreKit
+  call, only "Subscriptions aren't available in this app yet. They're coming soon." (the sheet
+  also says what works without a plan); a plan bought on the web applies as usual, and the
+  server refuses app purchases (403 `app_purchases_off`). Parity: the web sells through Stripe
+  as before; this difference is App Store sales policy, named in the done push. The upgrade sheet
   (`UpgradeSheet.swift`, bottom sheet) opens instead of Post, Create event (Events and profile),
   Create project (profile) and Create community (Chats chooser, space page) while `publishes` is
   false, and when a create call answers 402 `plan_required` / `plan_horizon`. Publishing needs any

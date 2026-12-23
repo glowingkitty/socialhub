@@ -3,7 +3,8 @@
 // products (StoreKit 2, one subscription group), purchases and restores, and the in-context
 // upgrade sheet and launch-promo welcome note it presents.
 //
-// A purchase passes the signed-in account id as `appAccountToken`; every verified transaction's
+// A purchase passes the account's random token from the server (never the account id) as
+// `appAccountToken`; every verified transaction's
 // JWS goes to the server (`billing_apple_transaction`), which checks it against Apple's root and
 // updates the one entitlement it keeps for Stripe and Apple. A transaction is finished only once
 // the server has it (or refused it for another account), so an interrupted one comes back through
@@ -95,6 +96,8 @@ final class PlanStore {
             : Self.arguments.contains("-SHPlanFree") ? "free"
             : Self.arguments.contains("-SHPlanPromoEnding") ? "promo-ending" : "promo"
         var status = BillingStatus.fixture(demo: demo)
+        // Sales stay closed in the demo too; UI tests of the purchase flow open them.
+        status.appSalesOpen = Self.testing && Self.arguments.contains("-SHAppSalesOpen")
         if Self.testing {
             status.welcome = Self.arguments.contains("-SHBillingWelcome")
             if status.welcome {
@@ -159,6 +162,8 @@ final class PlanStore {
     // MARK: Products
 
     func loadProducts() async {
+        // Sales closed in the app: no StoreKit call at all.
+        guard status?.offersPurchase == true else { return }
         if Self.testing, Self.arguments.contains("-SHBillingStoreUnavailable") {
             products = [:]
             productsFailed = true
@@ -194,8 +199,9 @@ final class PlanStore {
     @discardableResult
     func purchase(plan: String, interval: String) async -> Bool {
         guard busy == nil else { return false }
-        guard status?.offersPurchase != false else { return false }
-        guard let live, let account = live.status?.accountId, let token = UUID(uuidString: account) else {
+        guard status?.offersPurchase == true else { return false }
+        if live != nil, status?.appleAccountToken == nil { try? await refresh() }
+        guard live != nil, let token = status?.appleAccountToken else {
             model?.notify(L10n.Billing.appStoreUnavailable)
             return false
         }
@@ -226,6 +232,7 @@ final class PlanStore {
 
     /// Restore purchases: syncs with the App Store, then hands every current entitlement to the server.
     func restore() async {
+        guard status?.offersPurchase == true else { return }
         guard busy == nil else { return }
         guard live != nil else {
             model?.notify(L10n.Billing.appStoreUnavailable)

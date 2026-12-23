@@ -61,5 +61,7 @@
   "giftSeePlans": "See plans",
   "giftEuroReference": "Reference prices in EUR. Your App Store price may vary.",
   "retry": "Retry",
-  "usageLoading": "Loading usage…"
+  "usageLoading": "Loading usage…",
+  "appSalesClosed": "Subscriptions aren't available in this app yet. They're coming soon.",
+  "upgradeWithoutPlan": "Without a plan you can still chat, keep your contacts, join events and comment."
 }

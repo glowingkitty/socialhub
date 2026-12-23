@@ -7014,6 +7014,23 @@
         }
       }
     },
+    "billing.appSalesClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscriptions aren't available in this app yet. They're coming soon."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abos gibt es in dieser App noch nicht. Sie kommen bald."
+          }
+        }
+      }
+    },
     "billing.appStoreUnavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -8017,6 +8034,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warum es Geld kostet"
+          }
+        }
+      }
+    },
+    "billing.upgradeWithoutPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a plan you can still chat, keep your contacts, join events and comment."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Plan kannst du weiter chatten, deine Kontakte pflegen, bei Events mitmachen und kommentieren."
           }
         }
       }

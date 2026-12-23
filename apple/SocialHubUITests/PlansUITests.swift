@@ -22,7 +22,7 @@ final class PlansUITests: SocialHubUITestCase {
 
     func testTheBillingPageShowsUsageTiersAndPurchases() {
         for appearance in ["light", "dark"] {
-            let app = launch(appearance: appearance, extra: ["-SHBillingStoreUnavailable"])
+            let app = launch(appearance: appearance, extra: ["-SHBillingStoreUnavailable", "-SHAppSalesOpen"])
             openBilling(app)
             XCTAssertEqual(app.staticTexts["plans-current"].label, "Plus")
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Launch gift until'")).firstMatch.exists)
@@ -81,10 +81,27 @@ final class PlansUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["plans-restore"].exists)
         XCTAssertFalse(app.buttons["plans-manage"].exists)
         XCTAssertFalse(any(app, "plans-price-plus").exists)
+        XCTAssertFalse(any(app, "plans-sales-closed").exists)
+    }
+
+    /// Sales closed (the default): the plan and usage as usual, one neutral line, no prices
+    /// and no buttons.
+    func testSalesClosedShowThePlanAndTheNeutralLine() {
+        let app = launch()
+        openBilling(app)
+        XCTAssertEqual(app.staticTexts["plans-current"].label, "Plus")
+        waitFor(any(app, "plans-usage"))
+        XCTAssertEqual(any(app, "plans-sales-closed").label,
+                       "Subscriptions aren't available in this app yet. They're coming soon.")
+        XCTAssertFalse(any(app, "plans-interval").exists)
+        XCTAssertFalse(app.buttons["plans-choose-pro"].exists)
+        XCTAssertFalse(app.buttons["plans-restore"].exists)
+        XCTAssertFalse(any(app, "plans-price-plus").exists)
+        snapshot(app, "\(device)-light-settings-billing-sales-closed")
     }
 
     func testPaidInTheAppOffersManageSubscription() {
-        let app = launch(extra: ["-SHPlanSource", "apple"])
+        let app = launch(extra: ["-SHPlanSource", "apple", "-SHAppSalesOpen"])
         openBilling(app)
         waitFor(app.buttons["plans-manage"])
         XCTAssertEqual(app.buttons["plans-manage"].label, "Manage subscription")
