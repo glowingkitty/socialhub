@@ -462,14 +462,19 @@ final class WatchNavigationTests: XCTestCase {
         // The same guest after giving a name (local guest identity on the watch): the sticker sends.
         let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"])
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 10))
-        let before = app.images.count
+        // Sticker messages by identifier: the drawing, or with media off its placeholder tile
+        // (counting all images missed it: the message bubble merges its children).
+        let stickerMessages = app.descendants(matching: .any).matching(identifier: "watch-message-sticker")
+        let before = stickerMessages.count
         element(app, "watch-sticker").tap()
         let sticker = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-sticker-'")).firstMatch
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
+        let name = sticker.label
         sticker.tap()
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 5))
-        sleep(1)
-        XCTAssertGreaterThan(app.images.count, before, "the sticker shows in the chat")
+        let sent = stickerMessages.element(boundBy: before)
+        XCTAssertTrue(sent.waitForExistence(timeout: 5), "the sticker shows in the chat")
+        XCTAssertTrue(sent.label.contains(name), "the message is the picked sticker")
         shot(app, "12-chat-sticker-sent")
         // A short tap on the microphone starts hands-free recording.
         element(app, "watch-mic").tap()
