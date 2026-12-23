@@ -9,7 +9,10 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 15] = [
+const KEYS: [&str; 16] = [
+    // Lockdown mode (agreed with the lockdown chat: `{on, places}`); QR codes then use the
+    // strict variant (PA-31).
+    "lockdown",
     // Catch-up nudge choices (docs/specs/catch-up-nudges.md).
     CATCH_UP,
     // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
@@ -100,6 +103,13 @@ fn valid(key: &str, value: &Value) -> bool {
         }
         "post_composer_audience" => {
             value.is_null() || matches!(value.as_str(), Some("met" | "close" | "public"))
+        }
+        // `{on, places}` (format agreed with the lockdown chat).
+        "lockdown" => {
+            value.is_null()
+                || (value["on"].is_boolean()
+                    && value.get("places").is_none_or(Value::is_array)
+                    && value.to_string().len() <= 4096)
         }
         "blocked_people" => id_list(value, MAX_BLOCKED),
         JOINED_LISTINGS => id_list(value, MAX_JOINED),

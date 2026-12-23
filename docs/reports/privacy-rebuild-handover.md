@@ -19,8 +19,9 @@ Owner chat "Privacy architecture" (Marco's brief of 23 Dec, receipts 2c3b9a4d05e
 - Stage 0: `privacy/allowlist.json` (165 tables, 46 shrink-only exception tables), guard
   (`scripts/privacy/guard.mjs`, `lib.mjs`), commit hook (`.githooks/pre-commit`), Claude Bash hook
   (`.claude/hooks/privacy-guard.sh`, blocks `--no-verify`/`-n`/hooksPath), workflow
-  `.github/workflows/privacy.yml`, approvals (`approval.mjs`), spec check, daily production
-  schema check (`prod-schema.mjs`, systemd timer), release gate in `production-deploy.sh`.
+  `.github/workflows/privacy.yml`, approvals (`approval.mjs`), spec check, schema check from the
+  migrations in Tier 1 (`schema-check.sh`) and at deploy (fingerprint), release gate in
+  `production-deploy.sh`. The remote daily check was dropped (Marco, 23 Dec: no production access).
   Guard tests 19/19 green in E2B (before the stale-as-warning change).
 - Dump test `crates/socialhub-server/tests/privacy_dump.rs`: first run found the expected
   links plus `chat_epochs`, `device_packages` (now exceptions, stage c). Evidence is now per
@@ -107,3 +108,17 @@ Owner side: web syncs peer cards every 1 s while the QR is shown (`watchScans`);
 `connections_sync` background wake on redemption and on a first peer card (server, only with
 `privacy_qr_strict`). Scanner side: web polls every 1 s for 15 s after redeeming; Apple gets the
 same wake when the owner's first card arrives. Allowed parity difference: web has no silent push.
+
+## QR speed decision pending (asked Marco 23 Dec)
+
+With targeted card calls (`df546159c`) About me opens ~6.6 s after a scan (phone estimate in
+`connect_timing`) vs 5.1 s with the key in the QR. Asked Marco: A (keep strict, recommended)
+or B (one-time sealed key per code, instant, first user of a photographed code within 25 s
+gets the profile). Stage a does not go to staging before his answer.
+
+## Billing (Stripe chat, 23 Dec)
+
+Random per-account references instead of the account id: `billing_refs(account_id, billing_ref,
+apple_token, created_at)` (migration 0135 in that chat's branch; ours no longer uses 0135),
+commits e21f8164e, 79eec3e83, 6ea3ad673, 0eecc7f0c, 2cf1014d8 (E2B rust-test passed
+2cf1014d8d9f). Proposal `privacy/proposals/billing.json` goes into the combined approval.

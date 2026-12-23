@@ -383,7 +383,7 @@ fn open_full(
     Ok((shared, Value::Object(media), legacy_home))
 }
 
-fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
+pub(crate) fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
     decoded(v)
         .ok()
         .filter(|k| k.len() == 32)
@@ -832,6 +832,36 @@ impl<T: Transport> Client<T> {
         if let Some(k) = key.as_str().and_then(|k| parse_key(k).ok()) {
             self.remember_peer_profile_key(peer_id, &k);
         }
+    }
+
+    /// [`Self::open_fetched`] plus the home address, as `private_profile_refresh` returns it.
+    pub(crate) fn open_fetched_profile(
+        &mut self,
+        owner_id: &str,
+        key: &[u8],
+        record: &Value,
+    ) -> Result<Value> {
+        let mut out = self.open_fetched(owner_id, key, record)?;
+        // The private picture and background manifests too, so both open at once; the owner's
+        // peer card replaces them when it arrives.
+        let version = record["version"].as_u64().context("invalid_record")?;
+        if let Ok((_, media)) = open_with_media(key, owner_id, version, &record["envelope"]) {
+            for (field, state) in [("image", "peer_images"), ("background", "peer_backgrounds")] {
+                if media[field].is_object() {
+                    if !self.state[state].is_object() {
+                        self.state[state] = json!({});
+                    }
+                    self.state[state][owner_id] = media[field].clone();
+                }
+            }
+            self.persist()?;
+        }
+        let home = self.peer_home_address(owner_id);
+        if !home.is_null() {
+            out["shared"]["home_address"] = home.clone();
+            out["home_address"] = crate::contact_model::place_view(&home);
+        }
+        Ok(out)
     }
 
     fn open_fetched(&mut self, owner_id: &str, key: &[u8], response: &Value) -> Result<Value> {

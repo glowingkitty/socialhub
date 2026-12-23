@@ -657,18 +657,33 @@ impl<T: Transport + Clone> Session<T> {
             "connection_preview" => self.client.preview_connection_code(
                 arg(args, "token")?, args["key"].as_str(),
             )?,
+            // Marco's decision B (PA-28..PA-32): leave sealed one-time copies for the codes on screen.
+            "qr_copies_publish" => self.authed(|c| c.qr_copies_publish(&args["codes"]))?,
             "connection_redeem" => {
-                let result = self.authed(|c| c.redeem_connection_code(
-                    arg(args, "ticket")?, arg(args, "token")?, &args["peer"],
+                // `once`: the code's one-time key from the QR text (`&o=`), if it had one.
+                let result = self.authed(|c| c.redeem_connection_code_once(
+                    arg(args, "ticket")?, arg(args, "token")?, &args["peer"], args["once"].as_str(),
                 ))?;
                 // Only the new connection's card here (one round trip); the next card sync
                 // grants this account's audience keys and republishes to everyone else (the
                 // server accepted the scan; no `accept` runs on either device).
-                if let Some(peer) = args["peer"]["id"].as_str() {
-                    let _ = self.authed(|c| c.publish_new_connection_card(peer));
+                // `card: false`: the app sends it right after the profile opens
+                // (`connection_card_publish`), so nothing waits for it (speed, Marco 23 Dec).
+                if args["card"] != false {
+                    if let Some(peer) = args["peer"]["id"].as_str() {
+                        let _ = self.authed(|c| c.publish_new_connection_card(peer));
+                    }
                 }
                 result
             }
+            "connection_remove_block" => self.authed(|c| c.remove_and_block(arg(args, "id")?))?,
+            "connection_card_publish" => {
+                self.authed(|c| c.publish_new_connection_card(arg(args, "peer_id")?))?;
+                json!({"sent":true})
+            }
+            // While the QR is on screen: `{watch_id, count, url}` for the long-poll that answers
+            // when a code is used (fetched outside this core: it needs no session).
+            "connection_code_watch" => self.authed(|c| c.connection_code_watch())?,
             "connection_scan" => {
                 let (request, peer) =
                     self.authed(|c| c.scan_connection_code_with_peer(arg(args, "token")?))?;
@@ -1120,7 +1135,18 @@ impl<T: Transport + Clone> Session<T> {
                 // (Settings, to review or undo); otherwise the pending ones.
                 let scanned = args["scanned"] == true;
                 let wanted = if scanned || notices { "accepted" } else if args["rejected"] == true { "rejected" } else { "pending" };
-                for row in data["requests"].as_array().context("invalid_requests")? {
+                // `newest: true` (with `scanned`): only the latest scan, so the owner's notice after a
+                // scan costs one lookup however many came before (speed, Marco 23 Dec).
+                let newest = scanned && args["newest"] == true;
+                let rows: Vec<&Value> = if newest {
+                    data["requests"].as_array().context("invalid_requests")?.iter().rev().collect()
+                } else {
+                    data["requests"].as_array().context("invalid_requests")?.iter().collect()
+                };
+                for row in rows {
+                    if newest && !requests.is_empty() {
+                        break;
+                    }
                     if row["state"] != wanted {
                         continue;
                     }
