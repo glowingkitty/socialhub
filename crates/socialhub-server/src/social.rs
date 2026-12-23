@@ -1012,6 +1012,14 @@ async fn card_put(
     if !allowed {
         return Err(ApiError::new(403, "card_not_allowed"));
     }
+    // PA-4: the first card to someone (a new contact) carries the profile key; wake them.
+    let first: bool = !sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM peer_cards WHERE owner_id=$1 AND peer_id=$2)",
+    )
+    .bind(&a.id)
+    .bind(&peer)
+    .fetch_one(&mut *tx)
+    .await?;
     let changed = sqlx::query(
         "INSERT INTO peer_cards(owner_id,peer_id,version,packet) VALUES($1,$2,$3,$4)
          ON CONFLICT (owner_id,peer_id) DO UPDATE SET version=excluded.version,packet=excluded.packet,updated_at=now()
@@ -1035,6 +1043,9 @@ async fn card_put(
         }
     }
     tx.commit().await?;
+    if first && s.settings.privacy_qr_strict {
+        crate::connection_codes::connections_wake(&s, &peer);
+    }
     Ok(Json(json!({"peer_id":peer,"version":version})))
 }
 /// Cards addressed to the caller from people it may still exchange cards with.

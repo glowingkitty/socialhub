@@ -795,6 +795,9 @@ export interface Backend {
     } | null>;
     /** Reload the QR material in the background (a new profile key, a registered key). */
     refreshMaterial?(): void;
+    /** While the QR is shown: sync peer cards every second, so whoever scans gets this
+     * device's card (and with it the profile key) at once (privacy PA-4). Returns a stop. */
+    watchScans?(): () => void;
     local(): Promise<{
       token: string; refresh_in_ms: number; profile_key?: string | null;
       /** This and the next codes with the local times they are shown (ms since 1970). */

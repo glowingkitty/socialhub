@@ -67,6 +67,7 @@ import { inviteUrl } from "../invite-link";
 import { profileLinkUrl } from "../profile-link";
 import { sharedAuthor } from "../shared-post";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
+import { repeat } from "./repeat";
 import { displayName, pollSocial, social, startSocial, stopSocial, type MessageRequest, type PendingRequest } from "../social";
 
 export const session = observable({
@@ -2295,6 +2296,8 @@ export async function syncNow() {
 let lastReminderPull = 0;
 const REMINDER_PULL_MS = Number(import.meta.env.VITE_SOCIALHUB_REMINDER_PULL_MS) || 20_000;
 const SYNC_MS = Number(import.meta.env.VITE_SOCIALHUB_SYNC_MS) || 4000;
+const SCAN_WATCH_MS = Number(import.meta.env.VITE_SOCIALHUB_SCAN_WATCH_MS) || 1000;
+const SCAN_FOLLOW_MS = 15_000;
 function startSyncLoop() {
   stopSyncLoop();
   timer = setInterval(() => {
@@ -3161,6 +3164,13 @@ const realBackend: Backend = {
     refreshMaterial() {
       if (worker) void core("qr_material_push").catch(() => {});
     },
+    watchScans() {
+      // The QR no longer carries the profile key (privacy PA-4): the scanner opens the profile
+      // with the key in this device's peer card, published by `peer_cards_sync`.
+      return repeat(() => void core("peer_cards_sync").catch(() => {}), SCAN_WATCH_MS, {
+        when: () => document.visibilityState === "visible" && (session.phase === "signed_in" || !!session.status?.guest_online),
+      });
+    },
     async local() {
       await startRealBackend();
       try {
@@ -3202,6 +3212,9 @@ const realBackend: Backend = {
       rememberPerson(peer);
       await refreshConnections();
       void pollSocial();
+      // Privacy PA-4: the profile opens with the key in the owner's first card, which their
+      // device publishes right away: look for it every second for a short while.
+      repeat(() => void pollSocial(), SCAN_WATCH_MS, { times: Math.ceil(SCAN_FOLLOW_MS / SCAN_WATCH_MS) });
     },
     async sharePlace(peer, place) {
       await core("meeting_place_share", { peer_id: peer, place });
