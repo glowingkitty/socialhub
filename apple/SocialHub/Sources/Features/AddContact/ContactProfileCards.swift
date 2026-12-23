@@ -40,10 +40,10 @@ struct ContactProfileCards: View {
                         MeetingPlaceDetails(place: place)
                     } else {
                         AboutRow(label: L10n.People.weMetHere, value: L10n.People.notRecorded, empty: true, icon: ActionGlyph.pin)
+                            .accessibilityIdentifier("profile-met-here")
                     }
                 }
                 .metHereScrollTarget()
-                .accessibilityIdentifier("profile-met-here")
             }
             if !contact.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -203,7 +203,9 @@ struct MeetingPlaceDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The section's identifier sits on its heading only, so the date, card and place keep theirs.
             SectionHeader(glyph: ActionGlyph.pin, title: L10n.People.weMetHere)
+                .accessibilityIdentifier("profile-met-here")
             if let date = MeetingDate.detail(place.date) {
                 Text(date).font(.lexend(16)).foregroundStyle(theme.ink)
                     .accessibilityIdentifier("profile-meeting-date")
@@ -226,8 +228,6 @@ struct MeetingPlaceDetails: View {
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 4)
-        // A container, so the section's own identifier does not replace the date's, card's or place's.
-        .accessibilityElement(children: .contain)
     }
 
     private func card(for target: MetTarget) -> GatheringCardModel? {
