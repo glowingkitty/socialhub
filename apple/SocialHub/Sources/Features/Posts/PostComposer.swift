@@ -141,7 +141,6 @@ struct PostComposer: View {
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
     /// The text is taller than the field's maximum: only then does the field scroll.
-    @State private var textOverflows = false
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
     /// Any part of the composer is on screen: the Posts floating buttons hide only while an expanded
@@ -688,15 +687,17 @@ struct PostComposer: View {
     /// counter and Post enforce the 2,200 characters (web removed `maxLength`).
     private var textArea: some View {
         @Bindable var bindable = composer
-        let open = textFocused || composer.audio != nil
+        // Owner, build 14: a field with text shows all of it, focused or not, and grows with it;
+        // post text never scrolls inside the field and is never cut. Only an empty, unfocused
+        // field stays one line.
+        let open = textFocused || composer.audio != nil || !composer.text.isEmpty
         let flagged = composer.textFlagged
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .lineSpacing(4)
             .foregroundStyle(theme.ink)
-            .lineLimit(open ? 1...6 : 1...1)
-            // An empty or fitting field never scrolls or bounces; only text past six lines does.
-            .scrollDisabled(!(open && textOverflows))
+            .lineLimit(open ? nil : 1)
+            .scrollDisabled(true)
             .focused($textFocused)
             // On the text field itself, before the padding, the hidden measuring text and the
             // surface: applied outside them, SwiftUI also gave the label and identifier to a second,
@@ -712,26 +713,12 @@ struct PostComposer: View {
             .disabled(composer.suspended || composer.publishing)
             .opacity(composer.suspended ? 0.6 : 1)
             .padding(12)
-            .frame(minHeight: expanded ? 88 : 50, maxHeight: 168, alignment: .topLeading)
-            .background(alignment: .topLeading) { textMeasure }
+            .frame(minHeight: expanded ? 88 : 50, alignment: .topLeading)
             .modifier(ComposerFieldSurface(radius: 12, focused: textFocused, flagged: flagged, invalid: composer.overText))
-            // The drawn field (50pt collapsed, 88pt open, at most 168pt) around the text field.
+            // The drawn field (50pt collapsed, 88pt open, then as tall as its text) around the text field.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-text-field")
             .onChange(of: composer.text) { _, _ in composer.held = false }
-    }
-
-    /// The text laid out at the field's width (hidden): tells whether it is taller than six lines.
-    private var textMeasure: some View {
-        Text(composer.text.isEmpty ? " " : composer.text)
-            .font(.lexend(16))
-            .lineSpacing(4)
-            .padding(12)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .hidden()
-            .accessibilityHidden(true)
-            .onGeometryChange(for: Bool.self) { $0.size.height > 168.5 } action: { textOverflows = $0 }
     }
 
     private var toolRow: some View {
