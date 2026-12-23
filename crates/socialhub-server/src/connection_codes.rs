@@ -449,12 +449,18 @@ async fn preview(
     }
     let peer = account(&mut conn, &code.issuer, false).await?;
     drop(conn);
-    let profile = match crate::private_profile::stored(&s, &code.issuer).await {
-        Ok((version, packet)) => {
-            crate::private_profile::reader_view(&code.issuer, version, &packet)
+    // PA-4 (privacy stage a): a code shows the public card only; the private profile opens
+    // after both sides confirmed, with the key from the issuer's peer card.
+    let profile = if s.settings.privacy_qr_strict {
+        Value::Null
+    } else {
+        match crate::private_profile::stored(&s, &code.issuer).await {
+            Ok((version, packet)) => {
+                crate::private_profile::reader_view(&code.issuer, version, &packet)
+            }
+            Err(error) if error.status.as_u16() == 404 => Value::Null,
+            Err(error) => return Err(error),
         }
-        Err(error) if error.status.as_u16() == 404 => Value::Null,
-        Err(error) => return Err(error),
     };
     let ticket = random_token();
     let (key_id, nonce) = code.v2().unzip();

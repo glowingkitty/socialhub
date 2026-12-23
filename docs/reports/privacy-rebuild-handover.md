@@ -28,8 +28,8 @@ Owner chat "Privacy architecture" (Marco's brief of 23 Dec, receipts 2c3b9a4d05e
 - Stage a code behind switches (all default off; table in the spec):
   `privacy_push_sealed` (apns.rs, notifications.rs: ids sealed to the device as `"r"` v2,
   VoIP `"r"` v1 with `c`), `privacy_qr_strict` (connection_codes.rs, private_profile.rs),
-  `privacy_delete_ended` (social.rs `forget_connection`, message_requests.rs block, migration
-  0135 `connections_reset_revision`, client `reset` rebuild). Client core: QR never carries the
+  `privacy_delete_ended` (social.rs `forget_connection`, message_requests.rs block; devices
+  rebuild on an `active_digest` mismatch, no new column). Client core: QR never carries the
   profile key; disconnect rotates it. Apple: Kit `applyRouting` v2 + `routedUserInfo`,
   extension opens `"r"`, VoIP reads the call id from the route; Kit test added.
 - In flight at handover: E2B run of fmt + clippy + privacy_dump, push_notifications,
@@ -78,3 +78,16 @@ card arrives: after the owner's next poll (every 3 s while the app is open), not
 To keep it instant: on redemption the server sends the owner's devices an opaque wake (no ids,
 PA-10 style) so the owner card is published at once; the scanner's open then costs one owner
 round trip. To do before staging; re-measure with `connect_timing`.
+
+## 23 Dec, afternoon
+
+- Committed locally: `a7d7d3a2f` guard rails (genesis approval PRIVACY-2bcafeba8c18). Stage a
+  staged, waiting for E2B run 11 (`scratchpad/run11.log`); the guard blocked a new column
+  (`accounts.connections_reset_revision`), replaced by `active_digest` (nothing stored).
+- Shared formats for b, c, d frozen in the spec. Helpers queued with
+  `scripts/claude-remote.sh launch` ("Privacy stage b|c|d|e"; worktrees
+  `/home/superdev/projects/socialhub-privacy-<stage>` off `a7d7d3a2f`; migration ranges
+  0140/0150/0160/0170; allowlist proposals in `privacy/proposals/<stage>.json`, one combined
+  approval from Marco).
+- Told Marco: before Congress guard rails + stage a (+ e if green by 26 Dec 18:00); b, c, d
+  right after. Asked for his yes to make privacy-guard a required check on dev and main.
