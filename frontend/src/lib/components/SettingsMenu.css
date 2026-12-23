@@ -44,3 +44,7 @@
 ul.settings-groups[data-component="SettingsMenu"] { list-style: none; margin: 0; padding: 0; }
 .settings-menu-section .settings-row-icon .settings-icon { color: inherit; }
 .menu.sc-appshell.settings-menu { background: var(--page, var(--surface)); }
+/* Phones: Settings uses nearly the full width so labels and values fit on one line. */
+@media (max-width: 520px) and (min-width: 261px) {
+  .menu.sc-appshell.settings-menu { inset-inline-start: 8px; width: calc(100vw - 16px); padding: 16px 12px; }
+}

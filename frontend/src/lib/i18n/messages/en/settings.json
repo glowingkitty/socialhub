@@ -348,7 +348,7 @@
   "sectionApp": "App",
   "sectionData": "Your data",
   "sectionHelp": "Help and legal",
-  "moreAbout": "More about these settings",
+  "moreAbout": "Learn more",
   "psReach": "Who can reach you",
   "psSeen": "What others see",
   "psCallsPhotos": "Calls and photos",
@@ -391,5 +391,7 @@
   "psBirthdayDetail": "In the morning",
   "psCalendar": "Add joined events to calendar",
   "psCalendarDetail": "Asks each time",
-  "psTestDetail": "Checks each of your devices"
+  "psTestDetail": "Checks each of your devices",
+  "psWhereTheyArrive": "Where they arrive",
+  "psNotificationsBlocked": "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload."
 }
