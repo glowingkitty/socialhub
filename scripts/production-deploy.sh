@@ -103,8 +103,15 @@ require_promoted_tip
 [[ "$(cutover_host)" == "$host" ]] || die 'cutover approval changed during upload'
 "${ssh_vm[@]}" bash -s -- "$revision" < "$root/infra/hetzner/deploy-backend.sh"
 verify_live
-# The migrated schema must match the allowlist (names only); a difference alerts Marco.
-node "$root/scripts/privacy/prod-schema.mjs" --host "$host" --alert || die 'production schema differs from the privacy allowlist'
+# The migrated schema must be exactly what this release expects. The comparison runs on the server
+# (scripts/privacy/schema-verify.sh through the deploy's own session); only "match" or "differs"
+# comes back (Marco, 23 Dec: compare locally, no new access, user or key).
+release_allowlist="$(mktemp)"
+git -C "$root" show "$revision:privacy/allowlist.json" > "$release_allowlist"
+expected_schema="$(node "$root/scripts/privacy/schema-list.mjs" --fingerprint --allowlist="$release_allowlist")"
+rm -f "$release_allowlist"
+"${ssh_vm[@]}" bash -c "$(printf '%q ' "$(cat "$root/scripts/privacy/schema-verify.sh")")" -- "$expected_schema" \
+  < "$root/scripts/privacy/schema-query.sql" >/dev/null || die "production schema differs from the release's privacy allowlist"
 umask 077
 printf '%s\n' "$(date -u +%FT%TZ)" > "$state/$revision.verified.tmp"
 mv "$state/$revision.verified.tmp" "$state/$revision.verified"

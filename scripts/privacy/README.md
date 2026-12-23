@@ -28,7 +28,8 @@ changing one does.
 | Claude/Codex tool guard | `.claude/hooks/privacy-guard.sh` | refuses `git commit --no-verify`/`-n` and `core.hooksPath` changes |
 | **Required CI check** on dev and main | `.github/workflows/privacy.yml` → `guard.mjs --ci` | the real barrier: full tree, approvals, append-only history; no skip, quarantine or baseline |
 | Before every production release | `scripts/privacy/release-gate.sh <sha>` | guard plus the dump test (`crates/socialhub-server/tests/privacy_dump.rs`) |
-| Daily against production | `scripts/privacy/prod-schema.mjs` (timer `socialhub-privacy-schema`) | table and column names only, never rows; alerts Marco on a difference |
+| Tier 1 web lane (merge to dev) | `scripts/privacy/schema-check.sh` | builds an empty database from every migration; every table and column must be in the allowlist |
+| Production deploy | `scripts/production-deploy.sh` | the migrated schema's fingerprint (names only, read through the deploy's own access) must equal the release's; otherwise the release is refused. No other access to production (Marco, 23 Dec). |
 
 ## When the guard stops you
 
@@ -51,7 +52,7 @@ the hook or the workflow. The approval log is append-only.
   every row after a realistic scenario.
 - Until the separate-user signer exists (`privacy/approval-key.pub`), an approval record is checked
   for form and the owner connector receipt, not cryptographically: chats share the OS user with the
-  connector. Every new record is reported to Marco by the daily check, so a forged one would show up.
+  connector. New records are visible in git history and in the CI log; a report to Marco of each new record is a follow-up (dev host only, no production access).
   Once the key is committed, CI requires a valid Ed25519 signature on every later record.
 - A chat acting as the repository owner on GitHub could still edit the workflow or the rulesets.
-  The daily production check and the approval report are the backstop for that.
+  The schema check at deploy is the backstop for the database; the approval report is a follow-up.

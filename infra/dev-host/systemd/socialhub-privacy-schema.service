@@ -1,6 +1,0 @@
-[Unit]
-Description=SocialHub privacy: production schema vs allowlist (names only)
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/libexec/socialhub-privacy-schema-run.sh
