@@ -138,7 +138,9 @@ jobs:
       always() && !cancelled() && github.event.repository.private == false && inputs.mode == 'tier1' &&
       (needs.tier1-prepare.result == 'success' || (needs.tier1-prepare.result == 'skipped' && inputs.native_run != ''))
     runs-on: ${{ matrix.platform == 'watch' && 'macos-26' || inputs.runner_label || 'macos-26' }}
-    timeout-minutes: 50
+    # A large iPhone selection (about 120 UI tests) runs over 50 minutes after the compile; the
+    # job was cut off mid-run twice on 22 and 23 Dec and left no result at all.
+    timeout-minutes: 120
     permissions:
       contents: read
       actions: read
