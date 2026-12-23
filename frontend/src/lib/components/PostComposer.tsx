@@ -894,7 +894,10 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
-  const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId] ?? uploads?.ai?.(mediaId);
+  // A public draft: the check's result, or at once the item's own AI declaration (C2PA/IPTC), which
+  // needs no check (docs/specs/posting.md "At Post, never while drafting").
+  const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId]
+    ?? (state.media.some(({ id, aiProvenance }) => id === mediaId && aiProvenance) ? { phase: "done" as const, ai: true } : uploads?.ai?.(mediaId));
   const bar = state.posting ? postingBar(state.posting, state.preparing, state.media, state.scheduling) : null;
   // What this draft would use, and the first quota it would go over (checked before sending).
   const cost = state.quota ? draftCost(state.audience, postMediaCost, state.quota) : {};
