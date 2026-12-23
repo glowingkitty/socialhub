@@ -115,6 +115,10 @@ run_suite() {
       if [[ -f scripts/ci/affected.test.mjs ]]; then
         step "CI test selection and release gate"; node --test scripts/ci/*.test.mjs
       fi
+      # Privacy (PA-19, Marco 23 Dec): every table and column the migrations build must be in
+      # the reviewed allowlist; an unlisted one blocks the merge.
+      services
+      step "privacy schema (migrations → empty database)"; bash scripts/privacy/schema-check.sh
       frontend_deps
       browsers chromium
       step "web lint and type checks"; pn check
