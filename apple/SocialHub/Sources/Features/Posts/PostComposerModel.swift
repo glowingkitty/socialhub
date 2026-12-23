@@ -444,7 +444,11 @@ final class PostComposerModel {
     /// the server sees public media anyway; Met and close-friends media never go to the check.
     func ai(_ id: String) -> MediaAiCheck? {
         guard audience == "public" else { return nil }
-        return previewAi?[id] ?? (live ? app?.guest.live?.uploads.ai(id) : nil)
+        if let preview = previewAi?[id] { return preview }
+        // The item's own AI declaration (C2PA/IPTC) shows at once and needs no check
+        // (docs/specs/posting.md "At Post, never while drafting").
+        if media.contains(where: { $0.id == id && $0.aiProvenance != nil }) { return .done(ai: true) }
+        return live ? app?.guest.live?.uploads.ai(id) : nil
     }
 
     /// Changes when the audience or an item's upload phase changes (web `uploadKey` effect).

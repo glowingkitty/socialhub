@@ -169,9 +169,9 @@ test('an AI-generated public photo carries only the IPTC Digital Source Type mar
   const composer = await attach(page, { name: 'sky.jpg', mimeType: 'image/jpeg', buffer: withPhoneMetadata(await drawn(page, '#00ffff')) }, 'photo');
   await audience(composer, 'Everyone');
   const tile = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem').first();
-  await expect(tile.locator('[data-ai-check="ai"]')).toBeVisible({ timeout: 30_000 });
-  // Uploaded once more with the marker.
+  // Checked at Post, never while drafting (docs/specs/posting.md, owner 19 Dec): no label yet.
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
+  await expect(tile.locator('[data-ai-check]')).toHaveCount(0);
   const { pin, result } = await post(page, composer, 'Neon sky, labelled.');
   expect(result.moderation.ai_detection_calls).toBe(0);
   await expect(pin.locator('[data-media-badge="ai"]').first()).toBeVisible({ timeout: 30_000 });
