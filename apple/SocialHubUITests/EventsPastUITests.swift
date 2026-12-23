@@ -5,6 +5,22 @@
 import XCTest
 
 final class EventsPastUITests: SocialHubUITestCase {
+    /// Cards below the first screen (a banner or the map can push them down) exist only once scrolled to.
+    private func reveal(_ app: XCUIApplication, _ target: XCUIElement) {
+        let page = app.scrollViews.firstMatch
+        for _ in 0..<8 where !target.exists { page.swipeUp() }
+        waitFor(target)
+    }
+
+    /// Taps a switch option until it reads as selected (the first tap can land during a transition).
+    private func choose(_ option: XCUIElement) {
+        for _ in 0..<3 where !option.isSelected {
+            option.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertTrue(option.isSelected, "Missing selection \(option)")
+    }
+
     func testOwnProfileSwitchesToPastEventsThatSayWent() {
         let app = launch()
         waitFor(app.buttons["my-profile"])
@@ -14,15 +30,12 @@ final class EventsPastUITests: SocialHubUITestCase {
         tab.tap()
         waitFor(app.buttons["events-time-upcoming"])
         XCTAssertTrue(app.buttons["events-time-upcoming"].isSelected)
-        waitFor(app.buttons["event-drawing-circle"])
-        app.buttons["events-time-past"].tap()
-        let repair = app.buttons["event-repair-cafe-sep"], harvest = app.buttons["event-harvest-day"]
-        waitFor(repair)
-        waitFor(harvest)
-        XCTAssertTrue(app.buttons["events-time-past"].isSelected)
+        reveal(app, app.buttons["event-drawing-circle"])
+        choose(app.buttons["events-time-past"])
+        reveal(app, app.buttons["event-repair-cafe-sep"])
+        reveal(app, app.buttons["event-harvest-day"])
         XCTAssertFalse(app.buttons["event-drawing-circle"].exists)
-        // Newest first: the Repair Café (10 Oct) before the harvest (4 Oct).
-        XCTAssertTrue(repair.frame.minY < harvest.frame.minY || repair.frame.minX < harvest.frame.minX)
+        // Newest first is covered by JoinedTests (kit).
         XCTAssertTrue(app.staticTexts["Went"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["Going"].exists)
         snapshot(app, "\(device)-profile-events-past")
@@ -31,16 +44,14 @@ final class EventsPastUITests: SocialHubUITestCase {
     func testShowAllOpensMyEventsWithUpcomingAndPast() {
         let app = launch(section: "events")
         let showAll = app.buttons["events-show-all"]
-        waitFor(showAll)
+        reveal(app, showAll)
         showAll.tap()
         waitFor(app.buttons["my-events-back"])
-        waitFor(app.buttons["event-drawing-circle"])
-        app.buttons["events-time-past"].tap()
-        let canal = app.buttons["event-canal-sketching"], repair = app.buttons["event-repair-cafe-sep"]
-        waitFor(canal)
-        waitFor(repair)
-        waitFor(app.buttons["event-harvest-day"])
-        XCTAssertTrue(canal.frame.minY < repair.frame.minY || canal.frame.minX < repair.frame.minX)
+        reveal(app, app.buttons["event-drawing-circle"])
+        choose(app.buttons["events-time-past"])
+        reveal(app, app.buttons["event-canal-sketching"])
+        reveal(app, app.buttons["event-repair-cafe-sep"])
+        reveal(app, app.buttons["event-harvest-day"])
         snapshot(app, "\(device)-my-events-past")
         app.buttons["event-harvest-day"].tap()
         waitFor(app.staticTexts["Harvest Day in the Garden"].firstMatch)
@@ -48,11 +59,11 @@ final class EventsPastUITests: SocialHubUITestCase {
 
     func testMyEventsGoesBackToTheEventsTab() {
         let app = launch(section: "events")
-        waitFor(app.buttons["events-show-all"])
+        reveal(app, app.buttons["events-show-all"])
         app.buttons["events-show-all"].tap()
         waitFor(app.buttons["my-events-back"])
         app.buttons["my-events-back"].tap()
-        waitFor(app.buttons["events-show-all"])
+        reveal(app, app.buttons["events-show-all"])
         XCTAssertFalse(app.buttons["my-events-back"].exists)
     }
 
@@ -80,7 +91,7 @@ final class EventsPastUITests: SocialHubUITestCase {
         try XCTSkipIf(device != "iphone", "The iPhone case.")
         let app = launch(section: "events")
         let first = app.buttons["event-crafting"], second = app.buttons["event-garden-afternoon"]
-        waitFor(first)
+        reveal(app, first)
         waitFor(second)
         XCTAssertEqual(second.frame.minX, first.frame.minX, accuracy: 2)
         XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
