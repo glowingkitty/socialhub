@@ -28,6 +28,11 @@ test("the web composer schedules and edits a public post for server release whil
   await dialog.getByRole("button", { name: "Schedule", exact: true }).click();
   const result = await (await request).json();
   expect(result.status).toBe("scheduled");
+  // Scheduled: the sheets close with a notice of when it goes out; the list is under + (owner, build 14).
+  await expect(page.getByText(/^Scheduled for /)).toBeVisible();
+  const composerTools = page.getByRole("form", { name: "Create a post" }).getByRole("group", { name: "Post attachments and audience" });
+  await composerTools.locator(".composer-action-toggle").click();
+  await composerTools.getByRole("button", { name: "Scheduled posts" }).click();
   const list = page.getByRole("dialog", { name: "Scheduled posts" });
   await expect(list.getByText(body)).toBeVisible();
   captions.endStep("The server has approved the post and the composer shows its scheduled publication time.");
