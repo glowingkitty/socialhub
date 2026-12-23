@@ -1,6 +1,7 @@
 [package]
 name = "socialhub-vad"
 version = "0.1.0"
+license = "AGPL-3.0-only"
 edition = "2021"
 publish = false
 description = "On-device voice activity detection (Silero VAD, run by tract) that shortens long non-speech stretches of a voice message on the sender's device before it is sent. Web (WASM, lazily loaded) and Apple (linked into socialhub-apple-core). docs/specs/chat-files.md \"Pauses\"."

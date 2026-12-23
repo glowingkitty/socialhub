@@ -100,4 +100,14 @@ For ordinary bugs or proposals, open an issue before starting a large change. In
 
 ## License
 
-The repository license is pending. This project has no top-level `LICENSE` file yet. Third-party components retain their own licenses.
+SPDX-License-Identifier: AGPL-3.0-only
+
+SocialHub's source code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). If you run a modified version as a network service, section 13 requires you to offer its users the corresponding source code. The apps link to the public source from Settings → About.
+
+What the license does **not** cover:
+
+- The name "SocialHub" (a temporary name), logos, the app icon, the mascot and other branding.
+- People's photos and any user content, including content in the demo or beta.
+- Third-party software, fonts, icons, models and trademarks, which keep their own terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Some are not AGPL: the Apple app links a proprietary, source-available speech SDK, and downloadable models carry their own licenses.
+
+More detail: [license decision and dependency audit](docs/reports/licence-agpl.md).
