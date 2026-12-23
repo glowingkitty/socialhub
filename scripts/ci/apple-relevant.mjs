@@ -77,10 +77,27 @@ function lockClosure(packages, roots) {
   return seen;
 }
 
-export function appleRelevant({ changed, crateToml, lock }) {
+// Generated string catalogs follow every web text change (frontend/scripts/i18n.mjs). New keys
+// only add entries the app does not use yet, so they need no Apple run before landing (owner,
+// 23 Dec 2026: payments must not wait for a Mac); the nightly full run still builds them.
+const stringCatalogs = [
+  'apple/SocialHub/Resources/Localization/Localizable.xcstrings',
+  'apple/SocialHubKit/Sources/SocialHubKit/L10n/Strings.generated.swift',
+];
+
+/** True when a unified diff only adds lines (a removed line may only come back, e.g. with a comma). */
+export function onlyAdds(diff) {
+  const norm = (line) => line.slice(1).trim().replace(/,$/, '');
+  const rows = diff.split('\n');
+  const added = new Set(rows.filter((l) => l.startsWith('+') && !l.startsWith('+++')).map(norm));
+  return rows.filter((l) => l.startsWith('-') && !l.startsWith('---')).every((l) => added.has(norm(l)));
+}
+
+export function appleRelevant({ changed, crateToml, lock, patch }) {
   const apps = appCrates(crateToml);
   for (const file of changed.filter(Boolean)) {
     if (outside.some((pattern) => pattern.test(file))) continue;
+    if (patch && stringCatalogs.includes(file) && onlyAdds(patch(file))) continue;
     const crate = file.match(/^crates\/([\w-]+)\//)?.[1];
     if (crate) {
       if (apps.has(crate)) return { needed: true, reason: `${file} is built into the apps` };

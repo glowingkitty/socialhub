@@ -186,7 +186,8 @@ try {
   // (owner, 23 Dec 2026; scripts/ci/apple-relevant.mjs). Web, real-backend and E2B checks still run.
   const crateToml = (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } };
   const lockAt = (commit) => { try { return git('show', `${commit}:Cargo.lock`); } catch { return ''; } };
-  const relevance = appleRelevant({ changed: changes, crateToml, lock: { before: lockAt(base), after: lockAt(revision) } });
+  const relevance = appleRelevant({ changed: changes, crateToml, lock: { before: lockAt(base), after: lockAt(revision) },
+  patch: (file) => git('diff', base, revision, '--', file) });
   const appleChanged = relevance.needed;
   log(appleChanged ? `Tier 1 Apple runs: ${relevance.reason}` : `Tier 1 Apple: no Apple run (${relevance.reason})`);
   const apple = !appleChanged ? Promise.resolve({ conclusion: 'success', html_url: null }) : (async () => {

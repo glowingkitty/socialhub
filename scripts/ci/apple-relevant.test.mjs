@@ -35,3 +35,14 @@ test('a Cargo.lock change counts only when it touches a package the apps use', (
   assert.equal(decide(['Cargo.lock'], { before: lock('1.0.0', '0.17.1'), after: lock('1.1.0', '0.17.1') }), false);
   assert.equal(decide(['Cargo.lock'], { before: lock('1.0.0', '0.17.1'), after: lock('1.0.0', '0.17.2') }), true);
 });
+
+test('new keys in the generated string catalogs need no Apple run; a removed or changed key does', () => {
+  const file = 'apple/SocialHubKit/Sources/SocialHubKit/L10n/Strings.generated.swift';
+  const added = '--- a\n+++ b\n@@\n   static let a = "A"\n+  static let b = "B"\n';
+  const changed = '--- a\n+++ b\n@@\n-  static let a = "A"\n+  static let a = "Z"\n';
+  const json = '--- a\n+++ b\n@@\n-    "a": {}\n+    "a": {},\n+    "b": {}\n';
+  assert.equal(appleRelevant({ changed: [file], crateToml, patch: () => added }).needed, false);
+  assert.equal(appleRelevant({ changed: [file], crateToml, patch: () => changed }).needed, true);
+  assert.equal(appleRelevant({ changed: ['apple/SocialHub/Resources/Localization/Localizable.xcstrings'], crateToml, patch: () => json }).needed, false);
+  assert.equal(appleRelevant({ changed: [file], crateToml }).needed, true);
+});
