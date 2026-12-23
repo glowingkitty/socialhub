@@ -10602,8 +10602,8 @@ extension L10n {
         public static var modelYuNet: String { L10n.string("settings.modelYuNet", "YuNet face detection") }
         /// Moderation status
         public static var moderationStatus: String { L10n.string("settings.moderationStatus", "Moderation status") }
-        /// More about these settings
-        public static var moreAbout: String { L10n.string("settings.moreAbout", "More about these settings") }
+        /// Learn more
+        public static var moreAbout: String { L10n.string("settings.moreAbout", "Learn more") }
         /// Mobile data
         public static var networkCellular: String { L10n.string("settings.networkCellular", "Mobile data") }
         /// Wi-Fi
@@ -10824,6 +10824,8 @@ extension L10n {
         public static var psNearbyDetail: String { L10n.string("settings.psNearbyDetail", "Location stays on this device") }
         /// None
         public static var psNone: String { L10n.string("settings.psNone", "None") }
+        /// Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload.
+        public static var psNotificationsBlocked: String { L10n.string("settings.psNotificationsBlocked", "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload.") }
         /// Passkeys and devices
         public static var psPasskeys: String { L10n.string("settings.psPasskeys", "Passkeys and devices") }
         /// Audio in public posts
@@ -10856,6 +10858,8 @@ extension L10n {
         public static var psTestDetail: String { L10n.string("settings.psTestDetail", "Checks each of your devices") }
         /// This device
         public static var psThisDevice: String { L10n.string("settings.psThisDevice", "This device") }
+        /// Where they arrive
+        public static var psWhereTheyArrive: String { L10n.string("settings.psWhereTheyArrive", "Where they arrive") }
         /// For your security, confirm it’s you before you change this.
         public static var reauthNote: String { L10n.string("settings.reauthNote", "For your security, confirm it’s you before you change this.") }
         /// Confirm it’s you

@@ -914,10 +914,10 @@ export default function AppShell({
                   content: <>
               {/* Owner, 23 Dec 2026: one line per setting; long notes behind "More about these settings". */}
               {pushState.permission === "denied" ? (
-                <SettingsNotice tone="warning"><span data-notification-help>{t("settings.notificationsBlocked")}</span></SettingsNotice>
+                <SettingsNotice tone="warning"><span data-notification-help>{t("settings.psNotificationsBlocked")}</span></SettingsNotice>
               ) : null}
               <SettingsSection icon="bell" title={t("notifications.typesHeading")} testId="notifications-types" more={[
-                { label: t("notifications.typesHeading"), text: notificationTypesNote(notificationMode) },
+                { label: t("settings.psWhereTheyArrive"), text: notificationTypesNote(notificationMode) },
                 { label: t("notifications.typeCalls"), text: t("settings.callsNotificationNote") },
               ]}>
                 <NotificationTypeSettings

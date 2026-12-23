@@ -93301,13 +93301,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More about these settings"
+            "value": "Learn more"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mehr zu diesen Einstellungen"
+            "value": "Mehr erfahren"
           }
         }
       }
@@ -95233,6 +95233,23 @@
         }
       }
     },
+    "settings.psNotificationsBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind in diesem Browser blockiert. Erlaube sie in den Website-Einstellungen (Symbol neben der Adresse) und lade neu."
+          }
+        }
+      }
+    },
     "settings.psPasskeys": {
       "extractionState": "manual",
       "localizations": {
@@ -95501,6 +95518,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieses Gerät"
+          }
+        }
+      }
+    },
+    "settings.psWhereTheyArrive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where they arrive"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo sie ankommen"
           }
         }
       }
