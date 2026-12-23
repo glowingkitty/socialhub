@@ -1,3 +1,4 @@
+import { billingReturnPending } from "#lib/billing";
 import SummaryModelSettings from "./SummaryModelSettings";
 import { startEventReminders } from "#lib/event-reminders";
 import { reducedMotion } from "#lib/motion";
@@ -312,6 +313,13 @@ export default function AppShell({
     state.settingsGroup = settingsLink;
     state.menuOpen = true;
   }, [settingsLink]);
+  // Back from Checkout: start-up navigation (sign-in restore, sync, the section effect above)
+  // must not close Settings → Plan before it has finished the purchase.
+  useEffect(() => {
+    if (!signedIn || !billingReturnPending()) return;
+    state.settingsGroup = "plan";
+    state.menuOpen = true;
+  }, [section, signedIn]);
 
   useEffect(() => {
     ui.search = demo.sectionQueries[section] || "";

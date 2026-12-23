@@ -69,6 +69,24 @@ export interface BillingStatus {
 }
 
 /** Apple's page for changing or cancelling App Store subscriptions. */
+/** Back from Stripe Checkout or the portal (`/?settings=plan&checkout=success&session_id=…`):
+ * read once when the app loads, before start-up navigation (sign-in restore, sync, section
+ * normalisation) can change the URL or close Settings. AppShell keeps Settings → Plan open
+ * while it is pending; PlansSettings takes it, finishes the checkout and shows the result. */
+export interface BillingReturn { checkout: string | null; session: string | null; changed: boolean }
+let pendingReturn: BillingReturn | null = (() => {
+  if (typeof window === "undefined") return null;
+  const q = new URL(window.location.href).searchParams;
+  const ret = { checkout: q.get("checkout"), session: q.get("session_id"), changed: Boolean(q.get("change") || q.get("portal")) };
+  return q.get("settings") === "plan" && (ret.checkout || ret.changed) ? ret : null;
+})();
+export function billingReturnPending() { return pendingReturn !== null; }
+export function takeBillingReturn(): BillingReturn | null {
+  const ret = pendingReturn;
+  pendingReturn = null;
+  return ret;
+}
+
 export const APP_STORE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
 
 export const PLAN_ORDER: QuotaPlan[] = ["free", "plus", "pro", "max"];
