@@ -4,7 +4,7 @@
  * recipient both show it as a sticker, in a one-to-one chat and in a group.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
+import { account, openAccount, signedIn, signUp, type Account, entitle } from './backend';
 
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   const sending = await openAccount(sender);
@@ -40,7 +40,7 @@ test('stickers reach the recipient as stickers, one-to-one and in a group', asyn
     const bobPage = await other.newPage();
     await signUp(page, a);
     await signUp(bobPage, b);
-    for (const x of [a, b]) { const cli = cliDevice(); await cli.login(x.email); cli.run(['development-entitlement']); }
+    for (const x of [a, b]) await entitle(x);
     await connect(page, bobPage, a, b);
 
     await page.goto('/#chats');

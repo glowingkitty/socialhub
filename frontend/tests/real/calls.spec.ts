@@ -21,10 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { API_URL } from '../../playwright.real.config';
 import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
-import {
-  acceptProfileSheet, account, cliDevice, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp,
-  type Account,
-} from './backend';
+import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp, type Account, entitle } from './backend';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CRYPTO = path.join(root, 'target/debug/socialhub-crypto');
@@ -128,9 +125,7 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await logIn(calleePhone, bob, await enrollAuthenticator(callee));
@@ -380,9 +375,7 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await startChat(caller, bob.username);
@@ -502,9 +495,7 @@ test('a voice call becomes video both ways mid-call; the answering side hangs up
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await startChat(caller, bob.username);
@@ -545,9 +536,7 @@ test('a relay this device cannot reach: both sides get a plain network reason, n
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await startChat(caller, bob.username);

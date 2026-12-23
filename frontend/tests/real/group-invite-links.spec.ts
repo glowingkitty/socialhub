@@ -11,7 +11,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, guestName, type Account, openAccount } from './backend';
+import { account, signUp, guestName, type Account, openAccount, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const NAME = 'Rooftop garden crew';
@@ -60,9 +60,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, bobPage, alice, bob);
     const wire = record([page, bobPage, guestPage, carolPage, latePage]);
