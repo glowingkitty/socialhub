@@ -43,6 +43,10 @@ on:
       prepare:
         type: string
         default: ''
+      known_red:
+        description: Tests already red on dev with an owner (platform:Class/test=owner per line); left out unless the change touches them
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -153,6 +157,7 @@ jobs:
       BASE_COMMIT: ${{ inputs.base_commit }}
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       PLATFORM: ${{ matrix.platform }}
+      SOCIALHUB_KNOWN_RED: ${{ inputs.known_red }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
