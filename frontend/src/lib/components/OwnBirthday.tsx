@@ -8,8 +8,6 @@ import { useEffect, useState } from "react";
 import { AUDIENCE_KEYS, DEFAULT_OWN_BIRTHDAY, validDay, type BirthdayAudience, type OwnBirthday as Own } from "#lib/birthdays";
 import { t } from "#lib/i18n";
 import { formatDate } from "#lib/i18n/format";
-import SettingsGlyph from "./SettingsGlyph";
-import { SettingsSwitchRow } from "./SettingsRow";
 import { loadOwnBirthday, saveOwnBirthday } from "#lib/own-birthday";
 
 export default function OwnBirthday() {
@@ -75,18 +73,3 @@ export default function OwnBirthday() {
 }
 
 /** Settings → Notifications and reminders: the "Birthday reminders" switch (on by default, synced). */
-export function BirthdayReminderSetting() {
-  const [on, setOn] = useState(true);
-  const [error, setError] = useState("");
-  useEffect(() => { void loadOwnBirthday().then((value) => setOn(value.reminders), () => undefined); }, []);
-  return (
-    <>
-      <SettingsSwitchRow icon={<SettingsGlyph name="cake" />} label={t("notifications.birthdayRemindersTitle")} detail={t("settings.psBirthdayDetail")}
-        checked={on} testId="birthday-reminders" onChange={(next) => {
-          setError("");
-          void saveOwnBirthday({ reminders: next }).then((value) => setOn(value.reminders), (err: Error) => setError(err.message));
-        }} />
-      {error ? <p className="settings-status" role="alert">{error}</p> : null}
-    </>
-  );
-}

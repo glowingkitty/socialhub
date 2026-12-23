@@ -1,0 +1,68 @@
+# Settings and option lists: readable at a glance
+
+Owner decision, 23 Dec 2026 ("the settings are too much of a wall of text … and this has to be
+ensured"; the new style approved the same day: "much better than before, approved"). This page is
+the rule for every settings page and option list, on the web and in the Apple app (iPhone, iPad,
+Mac). The checks at the end enforce it.
+
+## What a settings page looks like
+
+- **Sections with a large icon heading** (`SettingsSection` / `SettingsSection` in Swift), grouped
+  by what people look for, the most used first. Rows of one section sit in one card with hairlines.
+- **One shared row** for every setting (`SettingsRow.tsx`, `SettingsRow.swift`):
+  icon tile (40 px/pt) · short label · at most one short line · a trailing switch, current value
+  with an arrow, check mark, or arrow. Labels share one left edge.
+- **Choices** are full-width rows with an icon and a check mark in the app's colours
+  (`SettingsChoiceRows`); a choice of more than about four options is a value row that opens them
+  in the bottom sheet (`SettingsValueRow`). No browser `<select>`, radio button or checkbox is ever
+  visible; the row keeps the real semantics (switch, radio group, selected trait) for screen
+  readers and the keyboard.
+- **Details on tap.** No sentence repeats the label. Explanations longer than one short line go
+  behind the section's "Learn more" row or into a sheet (`SettingsSheetRow`): lists (blocked,
+  declined), multi-part settings (check-ins), confirmations.
+- **What must stay visible stays visible**, at most one tap away: consequences that can't be undone
+  (they keep their confirmation), costs, and what others or the server can see. Something that is
+  blocked right now (for example notifications blocked by the browser) is a `SettingsNotice` on
+  the page itself.
+- **Icons** are original line icons from `SettingsGlyph` (24×24 strokes, the same path strings on
+  web and Apple), drawn in the palette's accent so they follow light and dark.
+- **Words**: label at most 32 characters, the line under it at most 42 and on one line at phone
+  width, a value at most 18, in every language (German is the longest so far). Plain words, no
+  "Allow …", "Show when …" lead-ins where the switch already says it. Copy stays factual: a privacy
+  claim says only what is live (ask the privacy owner before adding one).
+- Behaviour, keys, defaults and server calls never change for layout work.
+
+The Settings menu itself follows the same rules: its rows are `SettingsRow`s in titled cards
+(You · Privacy and safety · App · Your data · Help and legal · Delete account), with the current
+value where it helps (Appearance: Light). The order lives in `MENU_LAYOUT` (SettingsMenu.tsx) and
+`SettingsGroup.allCases` (SettingsGroups.swift).
+
+## Other screens
+
+- **Profile-like screens** reuse `ProfileHeader` / `ProfileHeaderView`; they don't copy it.
+- **Sheets with their own flow** (the lockdown sheet, sign-up) use the same rows and choice rows;
+  their tap-to-open details may be longer than 42 characters, since they are already the detail.
+
+## Proof
+
+An agent looks at its own screenshots before sending them to Marco or attaching them anywhere:
+every changed page at phone width, light and dark, English and German where the text changed.
+Anything broken, cut off or misaligned is fixed first, or named in the message.
+
+`frontend/scripts/proof-steps/settings-audit.mjs` captures every settings page screen by screen
+(plus the check-ins sheet and a "Learn more" sheet):
+`scripts/e2b.sh --proof-dir DIR proof --name settings-audit --hash people --steps frontend/scripts/proof-steps/settings-audit.mjs --devices phone [--theme dark]`.
+
+## Checks
+
+- `frontend/tests/flows/settings-readability.spec.ts` (Playwright, phone, en and de): every
+  converted settings page and the menu: no visible browser checkbox, radio or select; label, line
+  and value limits; the line fits on one line; one left edge per card; no paragraph over 140
+  characters on the page. Pages not converted yet are in its `PENDING` list, which only shrinks.
+- `frontend/tests/components/settings-previews.spec.ts`: every component preview at 390 px shows
+  no browser radio or checkbox.
+- `frontend/scripts/settings-check.mjs` (part of `pnpm --dir frontend check`): web and Apple
+  settings icons are identical, and a file that uses the shared row draws no raw control.
+- `frontend/tests/components/settings-row.spec.ts`: the row itself (one left edge, control inside
+  the row, real semantics, keyboard).
+- Apple: `SettingsGlyphTests` (SocialHubKit) and the UI tests that open each settings page.

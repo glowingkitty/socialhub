@@ -87,6 +87,14 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
   the top (`ViewControlsDock`, `ViewControls`). Secondary actions (report, more) go in a "…" at the TOP
   RIGHT of a full-screen view, styled like the close button; like, comment, share stay in the side stack.
   Tests: `floating-controls-placement.spec.ts`, `ViewControlsPlacementUITests`.
+- Settings and option lists (owner, 23 Dec 2026), web and native: readable at a glance. Sections with
+  an icon heading; every setting is the shared settings row (icon, short label, at most one short
+  line, trailing switch / value / check / arrow: `SettingsRow.tsx`, `SettingsRow.swift`); no browser
+  select, radio or checkbox; explanations behind "Learn more" or in a sheet; length limits in every
+  language; profile-like screens reuse `ProfileHeader`. Rule and checks:
+  [docs/specs/settings-design.md](docs/specs/settings-design.md).
+- Look at your own screenshots before sending or attaching them (owner, 23 Dec 2026): every changed
+  page at phone width, light and dark; fix what is broken or misaligned first, or name it.
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 
