@@ -84,9 +84,10 @@ async function payWithCard(page: Page, card: string, name: string) {
  * sandbox is in the US) may offer the local currency with a conversion fee; the euro price is
  * there too, without a fee. Picks it and checks the amount. */
 async function inEuros(page: Page, amount: RegExp) {
-  const eur = page.getByRole('button', { name: /EUR/ }).or(page.getByRole('radio', { name: /EUR/ })).first();
   await page.getByText(/Subscribe to SocialHub/).first().waitFor({ timeout: 30_000 });
-  if (await eur.isVisible().catch(() => false)) await eur.click();
+  // The currency switch (when shown) is a pair of buttons with a flag and the code.
+  const eur = page.getByText('EUR', { exact: true }).filter({ visible: true }).first();
+  if (await eur.count()) await eur.click();
   await expect(page.getByText(amount).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/conversion fee/i)).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath('checkout-in-euros.png') });
