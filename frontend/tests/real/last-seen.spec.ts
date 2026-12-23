@@ -81,7 +81,8 @@ test('people met in person see a rough last seen; sealed on the server; off hide
     const menu = await openSettings(page, 'Privacy');
     const toggle = menu.getByTestId('last-seen-setting');
     await expect(toggle).toBeChecked(LONG);
-    await toggle.uncheck();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
     await expect(menu.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible(LONG);
     await closeSettings(page);
     await openChat(page, b.username);

@@ -10,7 +10,8 @@ test("review, receive and delete a real problem report", { tag: "@phone" }, asyn
   const proofs = proofCaptions(info);
   proofs.begin();
   const menu = await openSettings(page);
-  await expect(menu.locator("[data-settings-group]").first()).toHaveAttribute("data-settings-group", "report-problem");
+  // Report a problem sits in the "Help and legal" card (docs/specs/settings-design.md).
+  await expect(menu.locator('[data-settings-group="report-problem"]')).toBeVisible();
   await menu.getByRole("button", { name: "Report a problem" }).click();
   await menu.getByRole("textbox", { name: "Describe the problem" }).fill("Synthetic call connected without audio.");
   await page.evaluate(() => {
