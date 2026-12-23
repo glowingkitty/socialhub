@@ -107,6 +107,9 @@ pub struct Settings {
     /// carry a one-time key; its sealed profile-key copy lives in Dragonfly until the redemption
     /// that uses the code (SOCIALHUB_PRIVACY_QR_ONCE).
     pub privacy_qr_once: bool,
+    /// Privacy stage e (PA-14): accounts may drop the password wrap of their key backup after
+    /// confirming a random recovery key (SOCIALHUB_PRIVACY_E_ON).
+    pub privacy_e_on: bool,
     /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.
     pub apns_url: Option<String>,
     /// Paid plans: catalog and Checkout options (`SOCIALHUB_BILLING` JSON).
@@ -188,6 +191,7 @@ impl Default for Settings {
             privacy_qr_strict: false,
             privacy_delete_ended: false,
             privacy_qr_once: false,
+            privacy_e_on: false,
             billing: crate::billing::BillingSettings::default(),
             stripe_secret_key: None,
             stripe_publishable_key: None,
@@ -217,7 +221,8 @@ impl Settings {
                     | "privacy_push_sealed"
                     | "privacy_qr_strict"
                     | "privacy_delete_ended"
-                    | "privacy_qr_once" => Value::Bool(matches!(
+                    | "privacy_qr_once"
+                    | "privacy_e_on" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"
                     )),

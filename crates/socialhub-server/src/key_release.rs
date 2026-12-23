@@ -306,7 +306,8 @@ async fn key_material(
     let a = account.ok_or_else(|| ApiError::new(404, "account_not_found"))?;
     let mut bundle = a.bundle.clone().unwrap_or(Value::Null);
     if matches!(purpose, EmailPurpose::Recovery) {
-        if bundle["recovery_wrapper"].is_null() {
+        // A recovery key that waits for its confirmation also opens the master (PA-14).
+        if bundle["recovery_wrapper"].is_null() && bundle["recovery_pending"].is_null() {
             tx.commit().await?;
             succeed(&s, &email_key(&email)).await?;
             return Err(ApiError::new(404, "no_recovery_key"));

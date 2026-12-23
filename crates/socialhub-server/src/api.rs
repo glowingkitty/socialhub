@@ -932,17 +932,30 @@ async fn bundle(
     }
     let old = a.bundle.clone().unwrap_or(Value::Null);
     let recovery = match d.reason.as_deref() {
-        None => false,
+        None | Some("recovery_upgrade") => false,
         Some("recovery") => true,
         Some(_) => return Err(ApiError::invalid("invalid_request")),
     };
-    // A used recovery key is replaced in the same update (docs/specs/account-security.md).
+    // A used recovery key is replaced in the same update (docs/specs/account-security.md);
+    // without a password wrap the new key waits as `recovery_pending` (PA-14).
+    let new_pending = d.bundle["recovery_pending"].is_object()
+        && d.bundle["recovery_pending"] != old["recovery_pending"];
     if recovery
+        && !new_pending
         && (d.bundle["recovery_wrapper"].is_null()
             || d.bundle["recovery_wrapper"] == old["recovery_wrapper"])
     {
         return Err(ApiError::invalid("recovery_key_rotation_required"));
     }
+    crate::security::check_recovery_upgrade(
+        &s,
+        &mut tx,
+        &a.id,
+        (&old, &d.bundle),
+        new_pending,
+        d.password_verifier.is_some(),
+    )
+    .await?;
     // Credential changes need a recent re-authentication; adding the PQ identity doesn't.
     if !crate::account_security::only_adds_pq(&old, &d.bundle) {
         crate::account_security::require_recent(&s, &h).await?;
@@ -956,7 +969,13 @@ async fn bundle(
     let added_pq = a.pq_identity.is_none() && pq.is_some();
     // A new password wrapper replaces the password check with it (none sent: the account
     // falls back to the legacy path until the next password login stores one).
-    let new_password = old["master_wrapper"] != d.bundle["master_wrapper"];
+    // Without a password wrap the login record's salt says which password it is (PA-14).
+    let new_password =
+        if old["password_login"].is_object() || d.bundle["password_login"].is_object() {
+            crate::security::password_salt(&old) != crate::security::password_salt(&d.bundle)
+        } else {
+            old["master_wrapper"] != d.bundle["master_wrapper"]
+        };
     let verifier = match (&d.password_verifier, new_password) {
         (Some(proof), true) => Some(crate::login::verifier(proof)?),
         _ => None,

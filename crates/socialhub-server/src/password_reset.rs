@@ -318,7 +318,10 @@ async fn grant(
         .bind(&challenge).bind(&account.id).bind(payload).execute(conn).await?;
     let mut filtered = key_release::public_bundle(bundle);
     filtered["encrypted_vault"] = bundle["encrypted_vault"].clone();
-    Ok(json!({"challenge_id":challenge,"bundle":filtered,"wrapper":wrapper}))
+    Ok(
+        json!({"challenge_id":challenge,"bundle":filtered,"wrapper":wrapper,
+        "password_wrap":!security::password_wrap_retired(bundle)}),
+    )
 }
 
 #[derive(Deserialize)]
@@ -359,8 +362,14 @@ async fn complete(
         "wrapper":d.wrapper,"password_verifier":d.password_verifier});
     verify(&account.auth_public_key, &proof, &d.signature)?;
     let mut bundle = account.bundle.clone().ok_or_else(invalid)?;
-    bundle["master_wrapper"] = d.wrapper;
-    if !bundle["master_wrapper"].is_object() {
+    // Without a password wrap (PA-14) the new password gets only its login record.
+    let field = if security::password_wrap_retired(&bundle) {
+        "password_login"
+    } else {
+        "master_wrapper"
+    };
+    bundle[field] = d.wrapper;
+    if !bundle[field].is_object() {
         return Err(ApiError::invalid("invalid_wrapper"));
     }
     validate_bundle(&bundle, Some(&account.id))?;

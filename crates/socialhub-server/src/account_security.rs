@@ -834,7 +834,14 @@ pub fn bundle_alerts(old: &Value, new: &Value, recovery: bool) -> Vec<Alert> {
             Alert::RecoveryKeyChanged
         });
     }
-    if old["master_wrapper"] != new["master_wrapper"] && !recovery {
+    // Dropping the password wrap for its login record (PA-14) keeps the password.
+    let password_changed = if old["password_login"].is_object() || new["password_login"].is_object()
+    {
+        crate::security::password_salt(old) != crate::security::password_salt(new)
+    } else {
+        old["master_wrapper"] != new["master_wrapper"]
+    };
+    if password_changed && !recovery {
         out.push(Alert::PasswordChanged);
     }
     out

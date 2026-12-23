@@ -111,6 +111,11 @@ impl<T: Transport> Client<T> {
         let pending = self.pending_login.take().context("403: login_expired")?;
         let email = text(&pending["email"])?.to_owned();
         let bundle = &material["bundle"];
+        // No password wrap (PA-14): the password signed in, a recovery key (or a passkey or
+        // another device) unlocks; finish with `unlock_with_recovery_key(email, material, …)`.
+        if crate::recovery_key::is_upgraded(bundle) {
+            return Ok(json!({"step":"unlock","email":email,"material":material}));
+        }
         // An older account without a stored proof: the password is first checked here.
         let master = crypto(
             json!({"wrapper":bundle["master_wrapper"],"derived_key":pending["key"],
@@ -138,7 +143,9 @@ impl<T: Transport> Client<T> {
     /// login proof (so only that password logs in).
     pub fn second_factor_set(&mut self, method: &str, password: Option<&str>) -> Result<Value> {
         let mut body = json!({"method":method});
-        if let Some(password) = password.filter(|p| !p.is_empty()) {
+        // Without a password wrap the stored login proof is already the password's (PA-14).
+        let wrapped = self.bundle["master_wrapper"].is_object();
+        if let Some(password) = password.filter(|p| !p.is_empty() && wrapped) {
             let wrapper = self.bundle["master_wrapper"].clone();
             let derived = crypto(
                 json!({"password":password,"salt":wrapper["salt"]}),

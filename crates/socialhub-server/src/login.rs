@@ -135,7 +135,7 @@ async fn account(s: &AppState, email: &str) -> Result<Option<Account>> {
             .filter(|a| {
                 a.bundle
                     .as_ref()
-                    .is_some_and(|b| b["master_wrapper"]["salt"].is_string())
+                    .is_some_and(|b| crate::security::password_salt(b).is_string())
             }),
     )
 }
@@ -163,7 +163,7 @@ async fn start(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Result<
             Some(a) => a
                 .bundle
                 .as_ref()
-                .map(|b| b["master_wrapper"]["salt"].clone()),
+                .map(|b| crate::security::password_salt(b).clone()),
             None => None,
         }
         .unwrap_or_else(|| json!(decoy_salt(&email)));

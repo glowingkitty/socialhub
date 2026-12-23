@@ -163,7 +163,18 @@ pub fn is_backup_code(code: &str) -> bool {
 impl<T: Transport> Client<T> {
     /// Replace the bundle (signed by this device). Credential changes need a recent
     /// re-authentication on the server (`403: reauthentication_required`).
-    fn update_bundle(&mut self, bundle: Value, reason: Option<&str>) -> Result<Value> {
+    pub(crate) fn update_bundle(
+        &mut self,
+        mut bundle: Value,
+        reason: Option<&str>,
+    ) -> Result<Value> {
+        // An account without a password wrap never gets one back (PA-14), not even a local
+        // one from pairing.
+        if bundle["password_login"].is_object() {
+            if let Some(fields) = bundle.as_object_mut() {
+                fields.remove("master_wrapper");
+            }
+        }
         let message = purpose(
             "bundle-update",
             json!({"account_id":self.account["id"],"expected_revision":self.revision,"bundle":bundle}),
@@ -316,13 +327,19 @@ impl<T: Transport> Client<T> {
                 "vault_identity_mismatch"
             );
         }
-        let wrapped = crypto(
-            json!({
-                "key":master, "password":new_password,
-                "context":purpose("master",json!({"account_id":bundle["account_id"]})),
-            }),
-            "password_wrap_with_proof",
-        )?;
+        // An account without a password wrap gets only a new login record (PA-14).
+        let wrapped = if material["password_wrap"] == false {
+            let (record, proof) = crate::recovery_key::login_record(new_password)?;
+            json!({"wrapper":record,"proof":proof})
+        } else {
+            crypto(
+                json!({
+                    "key":master, "password":new_password,
+                    "context":purpose("master",json!({"account_id":bundle["account_id"]})),
+                }),
+                "password_wrap_with_proof",
+            )?
+        };
         let signed = purpose(
             "password-reset",
             json!({
@@ -346,6 +363,11 @@ impl<T: Transport> Client<T> {
 
     /// Create (or replace) the recovery key. Returns the only copy: it is never stored locally.
     pub fn create_recovery_key(&mut self) -> Result<String> {
+        // Without a password wrap the current key may be the only way back in: the new key
+        // waits for its confirmation (recovery_key.rs).
+        if crate::recovery_key::is_upgraded(&self.bundle) {
+            return self.recovery_upgrade_start();
+        }
         let key = decoded(&crypto(json!({}), "random_key")?["key"])?;
         let mut bundle = self.bundle.clone();
         bundle["recovery_wrapper"] = wrap(&self.master, &key, &self.account["id"])?;
@@ -362,7 +384,7 @@ impl<T: Transport> Client<T> {
         self.update_bundle(bundle, None)
     }
     pub fn recovery_status(&self) -> Value {
-        json!({"recovery_key":!self.bundle["recovery_wrapper"].is_null(),"password":!self.bundle["master_wrapper"].is_null(),"passkeys":self.bundle["prf_wrappers"].as_object().map(|o|o.len()).unwrap_or(0)})
+        json!({"recovery_key":!self.bundle["recovery_wrapper"].is_null(),"password":!self.bundle["master_wrapper"].is_null(),"passkeys":self.bundle["prf_wrappers"].as_object().map(|o|o.len()).unwrap_or(0),"upgrade":crate::recovery_key::phase(&self.bundle)})
     }
     /// Forgotten password: unlock the master with the recovery key on a fresh device, sign in
     /// with the account's own authentication key, set a new password and **replace the used
@@ -381,7 +403,7 @@ impl<T: Transport> Client<T> {
         let key = parse_key(recovery_key)?;
         let response = material;
         let bundle = &response["bundle"];
-        let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])?;
+        let (used, master) = crate::recovery_key::open_with(bundle, &key)?;
         self.unlock(bundle, None, Some(&master))?;
         self.finish_challenge(email, &response["challenge"])?;
         // Outside development the email code released only what the recovery key opens; the
@@ -392,14 +414,25 @@ impl<T: Transport> Client<T> {
             self.revision = me["revision"].clone();
         }
         let mut next = self.bundle.clone();
-        let wrapped = crypto(
-            json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
-            "password_wrap_with_proof",
-        )?;
-        next["master_wrapper"] = wrapped["wrapper"].clone();
-        self.password_proof = wrapped["proof"].as_str().map(str::to_owned);
         let new_key = decoded(&crypto(json!({}), "random_key")?["key"])?;
-        next["recovery_wrapper"] = wrap(&self.master, &new_key, &self.account["id"])?;
+        // A pending key that opened the master is confirmed: the upgrade finishes here.
+        if crate::recovery_key::is_upgraded(&next) || used == "recovery_pending" {
+            // No password wrap (PA-14): a new login record; the used key stays until the new
+            // one is confirmed on a device, so a key that was not written down loses nothing.
+            let (record, proof) = crate::recovery_key::login_record(new_password)?;
+            next["password_login"] = record;
+            self.password_proof = Some(proof);
+            next["recovery_wrapper"] = next[used].clone();
+            next["recovery_pending"] = wrap(&self.master, &new_key, &self.account["id"])?;
+        } else {
+            let wrapped = crypto(
+                json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
+                "password_wrap_with_proof",
+            )?;
+            next["master_wrapper"] = wrapped["wrapper"].clone();
+            self.password_proof = wrapped["proof"].as_str().map(str::to_owned);
+            next["recovery_wrapper"] = wrap(&self.master, &new_key, &self.account["id"])?;
+        }
         let mut result = self.update_bundle(next, Some("recovery"))?;
         result["recovery_key"] = json!(format_key(&new_key));
         Ok(result)

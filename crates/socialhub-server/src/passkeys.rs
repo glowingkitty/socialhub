@@ -130,7 +130,8 @@ async fn remove(
     let has_password = account
         .bundle
         .as_ref()
-        .is_some_and(|b| b["master_wrapper"].is_object());
+        // Or, without a password wrap (PA-14), the recovery key.
+        .is_some_and(|b| b["master_wrapper"].is_object() || b["recovery_wrapper"].is_object());
     if !has_password {
         let has_another: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM passkeys WHERE account_id=$1 AND verified AND wrapper IS NOT NULL)",

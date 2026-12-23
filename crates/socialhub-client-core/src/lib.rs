@@ -74,6 +74,7 @@ pub mod profile_pictures;
 pub mod receipts;
 pub mod reconcile;
 pub mod recovery;
+pub mod recovery_key;
 pub mod relations;
 pub mod reminders;
 pub mod stickers;
@@ -878,6 +879,9 @@ impl<T: Transport> Client<T> {
     }
     pub fn change_password(&mut self, new_password: &str) -> Result<Value> {
         recovery::check_password(new_password)?;
+        if recovery_key::is_upgraded(&self.bundle) {
+            return self.change_login_password(new_password); // PA-14: no password wrap
+        }
         let mut bundle = self.bundle.clone();
         let wrapped = crypto(
             json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),

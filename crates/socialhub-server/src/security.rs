@@ -132,6 +132,67 @@ pub fn string<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
     v[k].as_str()
         .ok_or_else(|| ApiError::invalid("invalid_request"))
 }
+/// The salt the login proof uses: from the password wrap, or from the login-only record of an
+/// account without one (PA-14).
+pub fn password_salt(bundle: &Value) -> &Value {
+    if bundle["master_wrapper"].is_object() {
+        &bundle["master_wrapper"]["salt"]
+    } else {
+        &bundle["password_login"]["salt"]
+    }
+}
+/// The account keeps no password-derived wrap (privacy stage e, PA-14).
+pub fn password_wrap_retired(bundle: &Value) -> bool {
+    bundle["password_login"].is_object() && bundle["master_wrapper"].is_null()
+}
+/// Privacy stage e (PA-14) rules for a bundle update `(old, new)`: an account without a
+/// password wrap never gets one back; the upgrade starts only with `privacy_e_on`, keeps the
+/// login proof (same salt, or a new proof sent with it), and needs a confirmed recovery key.
+pub async fn check_recovery_upgrade(
+    s: &AppState,
+    conn: &mut sqlx::PgConnection,
+    account_id: &str,
+    (old, new): (&Value, &Value),
+    new_pending: bool,
+    new_verifier: bool,
+) -> Result<()> {
+    if password_wrap_retired(old) {
+        if !new["master_wrapper"].is_null() {
+            return Err(ApiError::new(409, "password_wrap_retired"));
+        }
+        if new["password_login"].is_null() {
+            return Err(ApiError::invalid("password_login_required"));
+        }
+        return Ok(());
+    }
+    let upgrade = new["password_login"].is_object();
+    if !upgrade && !new_pending {
+        return Ok(());
+    }
+    if !s.settings.privacy_e_on {
+        return Err(ApiError::new(409, "privacy_e_off"));
+    }
+    if upgrade {
+        if new["recovery_wrapper"].is_null() {
+            return Err(ApiError::new(409, "recovery_key_required"));
+        }
+        if !new_verifier {
+            if new["password_login"]["salt"] != old["master_wrapper"]["salt"] {
+                return Err(ApiError::invalid("password_login_mismatch"));
+            }
+            let stored: bool = sqlx::query_scalar(
+                "SELECT password_verifier IS NOT NULL FROM accounts WHERE id=$1",
+            )
+            .bind(account_id)
+            .fetch_one(&mut *conn)
+            .await?;
+            if !stored {
+                return Err(ApiError::new(409, "password_verifier_required"));
+            }
+        }
+    }
+    Ok(())
+}
 pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
     let allowed = [
         "v",
@@ -144,6 +205,10 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
         "prf_wrappers",
         "recovery_wrapper",
         "pq",
+        // Privacy stage e (PA-14): the password's login-only record and a recovery key that
+        // waits for its confirmation.
+        "password_login",
+        "recovery_pending",
     ];
     if v["v"] != 1
         || !v
@@ -196,7 +261,33 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
         }
         envelope(&r["envelope"], false)?;
     }
+    // PA-14: without a password wrap only the salt and KDF for the login proof remain, never
+    // both; a pending recovery key has the recovery wrapper's shape.
+    let login = &v["password_login"];
+    if !login.is_null() {
+        if !w.is_null()
+            || !exact(login, &["v", "kind", "salt", "kdf"])
+            || login["v"] != 1
+            || login["kind"] != "password_login"
+            || login["kdf"]
+                != json!({"name":"argon2id","memory_kib":65536,"iterations":3,"parallelism":4})
+        {
+            return Err(ApiError::invalid("invalid_wrapper"));
+        }
+        binary(&login["salt"], Some(16))?;
+    }
+    let pending = &v["recovery_pending"];
+    if !pending.is_null() {
+        if !exact(pending, &["v", "kind", "envelope"])
+            || pending["v"] != 1
+            || pending["kind"] != "recovery"
+        {
+            return Err(ApiError::invalid("invalid_wrapper"));
+        }
+        envelope(&pending["envelope"], false)?;
+    }
     if w.is_null()
+        && (login.is_null() || r.is_null())
         && v["prf_wrappers"].as_object().is_none_or(|o| o.is_empty())
         && v["prf_wrappers"].as_array().is_none_or(|a| a.is_empty())
     {
