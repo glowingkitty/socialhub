@@ -94791,6 +94791,23 @@
         }
       }
     },
+    "settings.psAudienceMetShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People I’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getroffene"
+          }
+        }
+      }
+    },
     "settings.psBirthdayDetail": {
       "extractionState": "manual",
       "localizations": {
@@ -94808,6 +94825,23 @@
         }
       }
     },
+    "settings.psBlockNudes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block nudes from strangers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nacktbilder von Fremden blocken"
+          }
+        }
+      }
+    },
     "settings.psBlockNudesDetail": {
       "extractionState": "manual",
       "localizations": {
@@ -94820,7 +94854,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wird auf diesem Gerät geprüft"
+            "value": "Auf diesem Gerät geprüft"
           }
         }
       }
@@ -95143,7 +95177,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur Leute, die du getroffen hast"
+            "value": "Nur getroffene Leute"
           }
         }
       }
@@ -95177,7 +95211,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Von Leuten, die du nicht getroffen hast"
+            "value": "Von Unbekannten"
           }
         }
       }
@@ -95466,7 +95500,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alte Links funktionieren nicht mehr"
+            "value": "Alte Links werden ungültig"
           }
         }
       }

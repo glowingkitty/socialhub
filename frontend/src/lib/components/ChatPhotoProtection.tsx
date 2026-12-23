@@ -58,7 +58,7 @@ export function isStrangerPhoto(message: Message, index: number) {
 
 export function ChatPhotoProtectionSetting() {
   const block = useStrangerPhotoSetting();
-  return <SettingsSwitchRow icon={<SettingsGlyph name="photo" />} label={t("chats.blockStrangerNudity")} detail={t("settings.psBlockNudesDetail")}
+  return <SettingsSwitchRow icon={<SettingsGlyph name="photo" />} label={t("settings.psBlockNudes")} detail={t("settings.psBlockNudesDetail")}
     checked={block} testId="block-stranger-nudity" onChange={(on) => {
       enabled = on;
       try { localStorage.setItem(setting, enabled ? "on" : "off"); } catch { /* Session setting still applies. */ }
