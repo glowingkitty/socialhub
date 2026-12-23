@@ -79,7 +79,12 @@ export async function opened(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Opening SocialHub' })).toHaveCount(0, { timeout: 30000 });
 }
 /** Sign up through the form up to "Create account" (the optional photo steps follow). */
-export async function startSignUp(page: Page, a: Account, entry?: Locator) {
+/**
+ * Sign up through the form. The launch gift sheet ("You’re one of the first 100") is dismissed
+ * whenever it appears unless `dismissGift: false` (billing-welcome checks the sheet itself).
+ */
+export async function startSignUp(page: Page, a: Account, entry?: Locator, { dismissGift = true } = {}) {
+  if (dismissGift) await dismissPlanWelcomeWhenShown(page);
   if (!entry) {
     await page.goto('/#people');
     await opened(page);
@@ -183,6 +188,7 @@ export async function enrollAuthenticator(page: Page) {
 /** Email + password on a fresh browser, then the second step: the authenticator code when a
  * setup key is given, else the emailed code from the development mailbox. */
 export async function logIn(page: Page, a: Account, secret?: string) {
+  await dismissPlanWelcomeWhenShown(page);
   await page.goto('/#people');
   await opened(page);
   await openGuestLogin(page);

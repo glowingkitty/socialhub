@@ -3,7 +3,11 @@ import { expect, type Page } from '@playwright/test';
 /** Open your own profile's About me (no Edit profile sheet since 5 Dec 2026). */
 export async function openOwnAbout(page: Page) {
   const details = page.getByRole('region', { name: 'Profile details' });
-  if (!(await details.isVisible().catch(() => false))) await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  const yourProfile = page.getByRole('button', { name: 'Your profile', exact: true });
+  // After a reload the open profile comes back from the URL a moment later; until then neither
+  // shows, and while it is open the "Your profile" button is hidden.
+  await expect(details.or(yourProfile).first()).toBeVisible({ timeout: 30_000 });
+  if (!(await details.isVisible())) await yourProfile.click();
   await page.getByRole('tab', { name: 'About me', exact: true }).first().click();
 }
 

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
+import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount, entitle as entitleAccount } from './backend';
 import { HERE, mockPlaces } from '../contact-helpers';
 
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
@@ -15,13 +15,9 @@ async function connections(page: Page) {
   return sheet;
 }
 
-/** The development entitlement (paid, validated profile) from a CLI device of each account. */
+/** The development entitlement (paid, validated profile) for each account (backend.ts entitle()). */
 async function entitle(...accounts: Account[]) {
-  for (const a of accounts) {
-    const cli = cliDevice();
-    await cli.login(a.email);
-    cli.run(['development-entitlement']);
-  }
+  for (const a of accounts) await entitleAccount(a);
 }
 
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
@@ -50,7 +46,11 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation(HERE);
     await composer.getByRole('button', { name: 'Add location' }).click();
-    await composer.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
+    const picker = page.getByRole('dialog', { name: 'Choose location' });
+    await picker.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
+    // The picker stays open for another choice until Done.
+    await picker.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(picker).toHaveCount(0);
     await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ })).toBeVisible();
   }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
@@ -94,10 +94,8 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     // Files go up as encrypted chunks (`/media/{id}/chunks/{n}`, b80cbb58), which can start as
     // soon as the file is chosen: listen before choosing it.
     const upload = recipient.waitForRequest((req) => /\/media\/[^/]+\/chunks\/\d+$/.test(req.url()) && req.method() === 'PUT');
-    const fileChooser = recipient.waitForEvent('filechooser');
-    await recipient.locator(".composer-action-toggle").click();
-    await recipient.getByRole('button', { name: 'File', exact: true }).click();
-    await (await fileChooser).setFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
+    // One "Add attachment" input takes photos and files alike (chat-files.spec.ts).
+    await recipient.getByLabel('Choose an attachment').setInputFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
     await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');
     await recipient.getByRole('button', { name: 'Send', exact: true }).click();
     const attachmentRequest = await upload;

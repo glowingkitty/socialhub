@@ -56,7 +56,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await page.getByRole("button", { name: "Share your profile" }).first().click();
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const url = await page.locator("html").getAttribute("data-last-copied");
-    expect(url).toMatch(/^https?:\/\/[^/]+\/connect#c=v1\./);
+    expect(url).toMatch(/^https?:\/\/[^/]+\/connect#c=v[12]\./);
     await guest.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({ json: [] }));
     await guest.goto(url!);
     await expect(guest.getByRole("dialog", { name: "Your profile" })).toBeVisible();

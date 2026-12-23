@@ -4,19 +4,28 @@ import { account, openContact, opened, signUp } from './backend';
 const contact = 'Robin Imported';
 async function shareLink(page: Page) {
   const profile = await openContact(page, contact);
-  const whatsapp = profile.getByRole('link', { name: 'WhatsApp' });
+  // A phone-only import: Invite (after Message) goes to the first way to reach them. WhatsApp is
+  // offered filled in with the number; once saved, Invite opens it with the invite text filled in.
+  const whatsapp = profile.locator('[data-field="whatsapp"] a');
+  if (!(await whatsapp.count())) {
+    await profile.getByRole('button', { name: 'Add WhatsApp', exact: true }).click();
+    await profile.getByRole('button', { name: 'Save', exact: true }).click();
+  }
   await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/12025550129');
-  await expect(profile.getByRole('link', { name: 'Signal' })).toHaveAttribute('href', 'https://signal.me/#p/+12025550129');
-  await expect(profile.getByRole('link', { name: 'SMS' })).toHaveAttribute('href', 'sms:+12025550129');
-  await whatsapp.click();
-  await expect(page.getByText('Invite copied – paste it in the chat')).toBeVisible();
-  const text = await page.evaluate(() => navigator.clipboard.readText());
+  const before = await openedLinks(page);
+  await profile.locator('.profile-header').getByRole('button', { name: 'Invite', exact: true }).click();
+  await expect.poll(async () => (await openedLinks(page)).length).toBe(before.length + 1);
+  const href = (await openedLinks(page)).at(-1)!;
+  expect(href).toMatch(/^https:\/\/wa\.me\/12025550129\?text=/);
+  const text = new URL(href).searchParams.get('text')!;
   expect(text).not.toContain(contact);
   expect(text).not.toContain('5550129');
   const link = text.match(/http\S+$/)?.[0];
   expect(link).toMatch(/\/i#f=[a-f0-9]{64}&a=1&t=[A-Za-z0-9_-]{43}$/);
   return link!;
 }
+/** Links the app opened in a new tab (window.open is recorded, not followed). */
+const openedLinks = (page: Page) => page.evaluate(() => (window as unknown as { __opened?: string[] }).__opened ?? []);
 
 test('@phone contact invite from an imported entry requires consent, links the saved contact, and can be revoked', async ({ page, browser }, info) => {
   test.setTimeout(240_000);
@@ -24,7 +33,11 @@ test('@phone contact invite from an imported entry requires consent, links the s
   const recipient = account('invitefriend');
   await page.context().route('https://wa.me/**', (route) => route.fulfill({ status: 204 }));
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.addInitScript(() => { window.open = () => null; });
+  await page.addInitScript(() => {
+    const opened: string[] = [];
+    (window as unknown as { __opened: string[] }).__opened = opened;
+    window.open = ((href: string) => { opened.push(String(href)); return null; }) as typeof window.open;
+  });
   await signUp(page, owner);
 
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();

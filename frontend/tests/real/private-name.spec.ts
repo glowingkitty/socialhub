@@ -56,7 +56,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   const copyCode = async () => {
     await page.getByRole('button', { name: 'Copy connection link' }).click();
     const url = await page.locator('html').getAttribute('data-last-copied');
-    expect(url).toMatch(/\/connect#c=v1\./);
+    expect(url).toMatch(/\/connect#c=v[12]\./);
     return url!;
   };
   const token = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get('c');
