@@ -8,8 +8,8 @@ const testStep = 'Run affected tests';
 const kitStep = 'Run affected Swift kit tests on the Mac lane';
 
 /** What each platform job of a run proved: passed, failed (it ran and failed), or missing (dropped, cancelled, unfinished). */
-export function outcomes(jobs) {
-  return Object.fromEntries(platforms.map((platform) => {
+export function outcomes(jobs, wanted = platforms) {
+  return Object.fromEntries(wanted.map((platform) => {
     const job = jobs.find((item) => item.name === `tier1 (${platform})`);
     const state = job?.status !== 'completed' || neverRan(job) ? 'missing'
       : job.conclusion === 'success' ? 'passed' : job.conclusion === 'failure' ? 'failed' : 'missing';
