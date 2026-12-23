@@ -113,7 +113,11 @@ try {
   // The Intel fallback needs the workflow version that has the runner_label input.
   const urgent = /^Fixes-Red: /m.test(git('log', '-1', '--format=%B', revision)) || process.env.SOCIALHUB_CI_URGENT === '1';
   const workflowSource = ref === 'dev' ? 'origin/dev' : revision;
-  const intel = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('runner_label:');
+  // Intel results were not valid on 22 Dec (iOS: the embedded Watch app has no x86_64 core slice;
+  // Mac: VoiceRecorder.swift hit the type-checker time limit), so the Intel pool is off until both
+  // build there (SOCIALHUB_APPLE_INTEL=1 to try it). Marco: a fallback only where results stay valid.
+  const intel = process.env.SOCIALHUB_APPLE_INTEL === '1'
+    && git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('runner_label:');
   const pools = intel ? runnerLabels : runnerLabels.slice(0, 1);
   const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', 'apple/CoreHeaders',
     'apple/SignalImportHeaders', 'apple/scripts/build-core.sh', 'apple/scripts/prepare-summary-runtime.sh'];
