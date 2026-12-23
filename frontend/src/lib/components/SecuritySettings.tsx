@@ -12,7 +12,10 @@ import { Recover } from "#lib/backend/AccountGate";
 import { notify } from "#lib/demo";
 import { useStore } from "#lib/store";
 import type { AccountProtection, ReauthOptions, ReauthProof, SecurityBackend, SecurityDevice, SecurityPasskey } from "#lib/backend/types";
-import { PROTECTION_COPY, ProtectionSummary, RecoveryKeySave, SecondFactorChoice } from "./AccountProtection";
+import { PROTECTION_COPY, protectionHeadline, RecoveryKeySave, SecondFactorChoice } from "./AccountProtection";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsChoiceRows, SettingsNotice, SettingsRow, SettingsSection, SettingsSheetRow, SettingsSwitchRow, SettingsValueRow } from "./SettingsRow";
+import BottomSheet from "./BottomSheet";
 import { appLock, disableAppLock, enableAppLock, LOCK_AFTER, setLockAfter, DEFAULT_LOCK_AFTER } from "#lib/app-lock";
 import { t } from "#lib/i18n";
 import { formatDate, locale } from "#lib/i18n/format";
@@ -136,12 +139,13 @@ export function ReauthDialog({ security, onDone, onClose }: { security: Security
       <form onSubmit={confirm} noValidate aria-busy={busy}>
         <p>{COPY.reauthNote}</p>
         {options && options.methods.length > 1 ? (
-          <div className="privacy-methods" role="radiogroup" aria-label={t("settings.howToConfirm")}>
-            {options.methods.map((m) => (
-              <label key={m}><input type="radio" name="security-reauth" checked={method === m} onChange={() => { setMethod(m); setCode(""); setError(""); }} />
-                {m === "passkey" ? t("settings.methodPasskey") : m === "authenticator" ? t("settings.methodAuthenticator") : t("settings.methodEmail")}</label>
-            ))}
-          </div>
+          <SettingsChoiceRows label={t("settings.howToConfirm")} value={method}
+            onChange={(m) => { setMethod(m); setCode(""); setError(""); }}
+            options={options.methods.map((m) => ({
+              value: m,
+              label: m === "passkey" ? t("settings.methodPasskey") : m === "authenticator" ? t("settings.methodAuthenticator") : t("settings.methodEmail"),
+              icon: <SettingsGlyph name={m === "passkey" ? "findMe" : m === "authenticator" ? "device" : "mail"} />,
+            }))} />
         ) : null}
         {method === "passkey" ? <p className="privacy-small">{t("settings.passkeyBrowserNote")}</p> : <>
           {method === "email" ? <button type="button" className="button outline" disabled={!options} onClick={() => void sendCode()}>
@@ -231,99 +235,110 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   }
 
   const others = devices?.filter((device) => !device.current) ?? [];
+  const headline = protection ? protectionHeadline(protection) : null;
+  // Owner, 23 Dec 2026: one row per setting with its state; lists and actions in sheets,
+  // explanations under "Learn more"; every confirmation stays.
   return (
     <div className="security-settings" data-component="SecuritySettings">
       {account ? <>
-        <section aria-labelledby="security-protection-title">
-          <h3 id="security-protection-title">{PROTECTION_COPY.title}</h3>
-          <ProtectionSummary protection={protection} />
-        </section>
-        <section aria-labelledby="security-devices-title">
-          <h3 id="security-devices-title">{COPY.devicesTitle}</h3>
-          <p className="note">{COPY.devicesNote}</p>
-          <ul className="security-devices" aria-label={t("settings.signedInDevices")}>
-            {(devices ?? []).map((device) => (
-              <li key={device.id} data-security-device={device.id}>
-                <div>
-                  <span className="name">{device.label}</span>
-                  {device.current && device.label !== COPY.thisDevice ? <span className="this-device">{COPY.thisDevice}</span> : null}
-                  <span className="meta">{deviceLine(device)}</span>
-                </div>
-                {device.current ? null : (
-                  <button type="button" className="button outline" aria-label={t("settings.securitySignOutDevice", { device: device.label })} disabled={busy}
-                    onClick={() => setDialog({ kind: "sign-out", device })}>{COPY.signOut}</button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {others.length ? (
-            <button type="button" className="button outline wide" disabled={busy} onClick={() => setDialog({ kind: "sign-out-others" })}>{COPY.signOutOthers}</button>
-          ) : null}
-          <p className="note">{COPY.signOutSmallPrint}</p>
-        </section>
-        <section aria-labelledby="security-password-title">
-          <h3 id="security-password-title">{COPY.passwordTitle}</h3>
-          <div className="security-actions">
-            <button type="button" className="button outline" disabled={busy} onClick={() => setDialog({ kind: "password" })}>{COPY.changePassword}</button>
-            <button type="button" className="button outline" disabled={busy} onClick={() => void guarded(async () => {
+        {headline ? <SettingsNotice tone={headline.risk ? "warning" : undefined}><span data-protection-headline>{headline.text}</span></SettingsNotice> : null}
+        <SettingsSection icon="shield" title={PROTECTION_COPY.title} testId="security-protection" more={[
+          { label: PROTECTION_COPY.factorTitle, text: PROTECTION_COPY.factorNote },
+          { label: COPY.recoveryTitle, text: t("settings.securityRecoveryNone") },
+          { label: t("settings.backupCodesTitle"), text: t("settings.backupCodesNote") },
+        ]}>
+          <SecondFactorChoice security={security!} protection={protection} run={guarded} onChanged={refresh} />
+          <SettingsSheetRow icon={<SettingsGlyph name="key" />} label={COPY.recoveryTitle} testId="security-recovery"
+            value={recovery === null ? "…" : recovery ? t("settings.psKeySaved") : t("settings.psNone")}>
+            {() => <>
+              <p className="note" data-recovery-state={recovery === null ? undefined : recovery ? "on" : "off"}>{recovery ? COPY.recoveryHave : COPY.recoveryNone}</p>
+              <div className="security-actions">
+                <button type="button" className="button outline" disabled={busy || recovery === null} onClick={() => void guarded(async () => {
+                  const key = await security!.createRecoveryKey();
+                  setRecovery(true);
+                  setDialog({ kind: "recovery-key", key });
+                })}>{recovery ? COPY.recoveryReplace : COPY.recoveryCreate}</button>
+                {recovery ? <button type="button" className="button outline" disabled={busy} onClick={() => void guarded(async () => {
+                  await security!.removeRecoveryKey();
+                  setRecovery(false);
+                  await refresh();
+                  notify(COPY.recoveryRemoved);
+                })}>{COPY.recoveryRemove}</button> : null}
+              </div>
+            </>}
+          </SettingsSheetRow>
+          <SettingsSheetRow icon={<SettingsGlyph name="codes" />} label={t("settings.backupCodesTitle")} testId="security-backup-codes"
+            value={backupCount === null ? "…" : t("settings.psCodesLeft", { count: backupCount })}>
+            {() => <>
+              <p className="note">{t("settings.backupCodesNote")}</p>
+              {backupCount !== null ? <p className="note">{t("settings.backupCodesRemaining", { count: backupCount })}</p> : null}
+              <button type="button" className="button outline" disabled={busy || backupCount === null}
+                onClick={() => backupCount ? setDialog({ kind: "backup-replace" }) : generateBackupCodes()}>
+                {t(backupCount ? "settings.backupCodesReplace" : "settings.backupCodesCreate")}
+              </button>
+            </>}
+          </SettingsSheetRow>
+        </SettingsSection>
+        <SettingsSection icon="key" title={COPY.passwordTitle} testId="security-password">
+          <SettingsRow icon={<SettingsGlyph name="key" />} label={COPY.changePassword} disabled={busy} testId="security-change-password"
+            onClick={() => setDialog({ kind: "password" })} />
+          <SettingsRow icon={<SettingsGlyph name="findMe" />} label={COPY.addPasskey} trailing="none" disabled={busy} testId="security-add-passkey"
+            onClick={() => void guarded(async () => {
               await security!.addPasskey();
               notify(t("settings.securityPasskeyAdded"));
               await refresh();
-            })}>{COPY.addPasskey}</button>
-            {mode === "account" && protection?.authenticatorEnrolled && protection.email ? (
-              <button type="button" className="button outline" disabled={busy}
-                onClick={() => setDialog({ kind: "authenticator-reset", email: protection.email! })}>
-                {t("onboarding.resetWithAuthenticator")}
-              </button>
-            ) : null}
-          </div>
-          {passkeys.length ? <ul className="security-devices">
-            {passkeys.map((key, index) => {
-              const label = key.name ?? t("settings.passkeyDefault", { number: String(index + 1) });
-              return <li key={key.id}>
-                <span className="name">{label}</span>
-                <div className="security-actions">
-                  <button type="button" className="button outline" disabled={busy}
-                    onClick={() => setDialog({ kind: "passkey-rename", key, label })}>{t("settings.passkeyRename")}</button>
-                  <button type="button" className="button outline" disabled={busy}
-                    onClick={() => setDialog({ kind: "passkey-remove", key, label })}>{t("settings.passkeyRemove")}</button>
-                </div>
-              </li>;
-            })}
-          </ul> : null}
-        </section>
-        <SecondFactorChoice security={security!} protection={protection} run={guarded} onChanged={refresh} />
-        <section aria-labelledby="security-recovery-title">
-          <h3 id="security-recovery-title">{COPY.recoveryTitle}</h3>
-          <p className="note" data-recovery-state={recovery === null ? undefined : recovery ? "on" : "off"}>{recovery ? COPY.recoveryHave : COPY.recoveryNone}</p>
-          <div className="security-actions">
-            <button type="button" className="button outline" disabled={busy || recovery === null} onClick={() => void guarded(async () => {
-              const key = await security!.createRecoveryKey();
-              setRecovery(true);
-              setDialog({ kind: "recovery-key", key });
-            })}>{recovery ? COPY.recoveryReplace : COPY.recoveryCreate}</button>
-            {recovery ? <button type="button" className="button outline" disabled={busy} onClick={() => void guarded(async () => {
-              await security!.removeRecoveryKey();
-              setRecovery(false);
-              await refresh();
-              notify(COPY.recoveryRemoved);
-            })}>{COPY.recoveryRemove}</button> : null}
-          </div>
-        </section>
-        <section aria-labelledby="security-backup-title">
-          <h3 id="security-backup-title">{t("settings.backupCodesTitle")}</h3>
-          <p className="note">{t("settings.backupCodesNote")}</p>
-          {backupCount !== null ? <p className="note">{t("settings.backupCodesRemaining", { count: backupCount })}</p> : null}
-          <button type="button" className="button outline" disabled={busy || backupCount === null}
-            onClick={() => backupCount ? setDialog({ kind: "backup-replace" }) : generateBackupCodes()}>
-            {t(backupCount ? "settings.backupCodesReplace" : "settings.backupCodesCreate")}
-          </button>
-        </section>
-        <section aria-labelledby="security-alerts-title">
-          <h3 id="security-alerts-title">{COPY.alertsTitle}</h3>
-          <p className="note">{COPY.alertsNote}</p>
-        </section>
-      </> : <p className="note" data-security-guest>{COPY.guestNote}</p>}
+            })} />
+          {passkeys.length ? <SettingsSheetRow icon={<SettingsGlyph name="findMe" />} label={t("settings.psPasskeysRow")} value={String(passkeys.length)} testId="security-passkeys">
+            {() => <ul className="security-devices" aria-label={t("settings.psPasskeysRow")}>
+              {passkeys.map((key, index) => {
+                const label = key.name ?? t("settings.passkeyDefault", { number: String(index + 1) });
+                return <li key={key.id}>
+                  <span className="name">{label}</span>
+                  <div className="security-actions">
+                    <button type="button" className="button outline" disabled={busy}
+                      onClick={() => setDialog({ kind: "passkey-rename", key, label })}>{t("settings.passkeyRename")}</button>
+                    <button type="button" className="button outline" disabled={busy}
+                      onClick={() => setDialog({ kind: "passkey-remove", key, label })}>{t("settings.passkeyRemove")}</button>
+                  </div>
+                </li>;
+              })}
+            </ul>}
+          </SettingsSheetRow> : null}
+          {mode === "account" && protection?.authenticatorEnrolled && protection.email ? (
+            <SettingsRow icon={<SettingsGlyph name="device" />} label={t("onboarding.resetWithAuthenticator")} disabled={busy}
+              onClick={() => setDialog({ kind: "authenticator-reset", email: protection.email! })} />
+          ) : null}
+        </SettingsSection>
+        <SettingsSection icon="device" title={COPY.devicesTitle} testId="security-devices" more={[
+          { label: COPY.devicesTitle, text: COPY.devicesNote },
+          { label: COPY.signOut, text: COPY.signOutSmallPrint },
+          { label: COPY.alertsTitle, text: COPY.alertsNote },
+        ]}>
+          <SettingsSheetRow icon={<SettingsGlyph name="device" />} label={t("settings.signedInDevices")} testId="security-devices-row"
+            value={devices === null ? "…" : String(devices.length)}>
+            {() => <>
+              <ul className="security-devices" aria-label={t("settings.signedInDevices")}>
+                {(devices ?? []).map((device) => (
+                  <li key={device.id} data-security-device={device.id}>
+                    <div>
+                      <span className="name">{device.label}</span>
+                      {device.current && device.label !== COPY.thisDevice ? <span className="this-device">{COPY.thisDevice}</span> : null}
+                      <span className="meta">{deviceLine(device)}</span>
+                    </div>
+                    {device.current ? null : (
+                      <button type="button" className="button outline" aria-label={t("settings.securitySignOutDevice", { device: device.label })} disabled={busy}
+                        onClick={() => setDialog({ kind: "sign-out", device })}>{COPY.signOut}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {others.length ? (
+                <button type="button" className="button outline wide" disabled={busy} onClick={() => setDialog({ kind: "sign-out-others" })}>{COPY.signOutOthers}</button>
+              ) : null}
+            </>}
+          </SettingsSheetRow>
+        </SettingsSection>
+      </> : <SettingsNotice><span data-security-guest>{COPY.guestNote}</span></SettingsNotice>}
       <AppLockSettings />
       <p className="status" role="status">{status}</p>
 
@@ -497,43 +512,39 @@ function AppLockSettings() {
       setError(securityError(failure));
     }
   }
+  const afterOptions = LOCK_AFTER.map((option) => ({ value: String(option.seconds), label: lockAfterLabel(option.seconds), icon: <SettingsGlyph name="clock" /> }));
+  const cancel = () => { setChoosing(false); setError(""); };
+  // A switch and "Lock after" as rows; turning it on opens the PIN form in a sheet.
   return (
-    <section aria-labelledby="security-app-lock-title">
-      <h3 id="security-app-lock-title">{COPY.appLockTitle}</h3>
-      <label className="toggle-row">
-        <input type="checkbox" role="switch" checked={lock.enabled || choosing} data-testid="app-lock-switch" onChange={(event) => {
-          if (event.currentTarget.checked) setChoosing(true);
+    <SettingsSection icon="lock" title={COPY.appLockTitle} testId="security-app-lock" more={[{ label: COPY.appLockTitle, text: COPY.appLockWebNote }]}>
+      <SettingsSwitchRow icon={<SettingsGlyph name="lock" />} label={COPY.appLockSwitch} checked={lock.enabled || choosing} testId="app-lock-switch"
+        onChange={(on) => {
+          if (on) setChoosing(true);
           else {
             setChoosing(false);
             disableAppLock();
           }
         }} />
-        <span>{COPY.appLockSwitch}</span>
-      </label>
-      <label className="security-select">
-        <span>{COPY.appLockAfter}</span>
-        <select aria-label={COPY.appLockAfter} value={lock.enabled ? lock.afterSeconds : after} disabled={!lock.enabled && !choosing} onChange={(event) => {
-          const seconds = Number(event.currentTarget.value);
-          setAfter(seconds);
-          if (lock.enabled) setLockAfter(seconds);
-        }}>
-          {LOCK_AFTER.map((option) => <option key={option.seconds} value={option.seconds}>{lockAfterLabel(option.seconds)}</option>)}
-        </select>
-      </label>
+      <SettingsValueRow icon={<SettingsGlyph name="clock" />} label={COPY.appLockAfter} testId="app-lock-after" disabled={!lock.enabled}
+        value={String(lock.enabled ? lock.afterSeconds : after)} options={afterOptions}
+        onChange={(value) => { const seconds = Number(value); setAfter(seconds); if (lock.enabled) setLockAfter(seconds); }} />
       {choosing && !lock.enabled ? (
-        <form className="security-pin" onSubmit={(event) => void save(event)} noValidate aria-label={t("settings.choosePin")}>
-          <label className="privacy-field"><span>{t("settings.pin")}</span>
-            <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={pin} onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, ""))} /></label>
-          <label className="privacy-field"><span>{t("settings.repeatPin")}</span>
-            <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={repeat} onChange={(e) => setRepeat(e.currentTarget.value.replace(/\D/g, ""))} /></label>
-          {error ? <p className="privacy-error" role="alert">{error}</p> : null}
-          <div className="security-actions">
-            <button type="button" className="button outline" onClick={() => { setChoosing(false); setError(""); }}>{t("common.cancel")}</button>
-            <button type="submit" className="button primary">{t("settings.turnOn")}</button>
-          </div>
-        </form>
+        <BottomSheet heading={t("settings.choosePin")} onClose={cancel} className="settings-sheet" data-component="AppLockPin">
+          <form className="security-pin settings-sheet-body" onSubmit={(event) => void save(event)} noValidate aria-label={t("settings.choosePin")}>
+            <label className="privacy-field"><span>{t("settings.pin")}</span>
+              <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={pin} onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, ""))} /></label>
+            <label className="privacy-field"><span>{t("settings.repeatPin")}</span>
+              <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={repeat} onChange={(e) => setRepeat(e.currentTarget.value.replace(/\D/g, ""))} /></label>
+            <p className="settings-sheet-caption">{COPY.appLockAfter}</p>
+            <SettingsChoiceRows label={COPY.appLockAfter} value={String(after)} options={afterOptions} onChange={(value) => setAfter(Number(value))} />
+            {error ? <p className="privacy-error" role="alert">{error}</p> : null}
+            <div className="security-actions">
+              <button type="button" className="button outline" onClick={cancel}>{t("common.cancel")}</button>
+              <button type="submit" className="button primary">{t("settings.turnOn")}</button>
+            </div>
+          </form>
+        </BottomSheet>
       ) : null}
-      <p className="note">{COPY.appLockWebNote}</p>
-    </section>
+    </SettingsSection>
   );
 }

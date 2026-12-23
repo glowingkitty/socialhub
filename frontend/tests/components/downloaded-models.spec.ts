@@ -7,7 +7,10 @@ test("Storage lists and deletes a downloaded model across reloads", async ({ pag
     await cache.put("/models/whistle/whistle.cact", new Response(new Uint8Array(16_919_407)));
   });
   await page.reload();
-  const models = page.getByRole("region", { name: "On-device models" });
+  // A row with the count; the models open in a sheet.
+  await expect(page.getByTestId("downloaded-models-row")).toContainText("1");
+  await page.getByTestId("downloaded-models-row").click();
+  const models = page.getByRole("dialog", { name: "On-device models" });
   await expect(models.getByText("Whistle transcription")).toBeVisible();
   await expect(models.getByText("16.92 MB")).toBeVisible();
   const modelRow = models.getByRole("listitem").filter({ hasText: "Whistle transcription" });
@@ -17,6 +20,8 @@ test("Storage lists and deletes a downloaded model across reloads", async ({ pag
   await models.getByRole("button", { name: "Delete Whistle transcription" }).click();
   await expect(models.getByText("Whistle transcription")).toHaveCount(0);
   await page.reload();
+  await expect(page.getByTestId("downloaded-models-row")).toContainText("None");
+  await page.getByTestId("downloaded-models-row").click();
   await expect(models.getByText("Whistle transcription")).toHaveCount(0);
   await expect(models.getByRole("button", { name: "Download speech model" })).toHaveCount(0);
 });

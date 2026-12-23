@@ -15,8 +15,8 @@ test('chat history settings: first use, backed up, and guests', async ({ page },
   // Photos and files are opt-in and need cloud backup on.
   await expect(section.getByRole('switch', { name: 'Include photos and files' })).toBeDisabled();
   await expect(section.getByRole('list', { name: 'Devices asking for your history' }).getByRole('listitem')).toHaveCount(1);
-  // Every button casts a shadow (frontend rules).
-  for (const button of await section.locator('button:visible').all()) {
+  // Every button casts a shadow (frontend rules); settings rows sit in a card that casts it.
+  for (const button of await section.locator('button.button:visible').all()) {
     expect(await button.evaluate((b) => getComputedStyle(b).filter)).toContain('drop-shadow(');
   }
   await shot(page, 'settings', info.project.name);

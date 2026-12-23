@@ -99,54 +99,36 @@ struct SecondFactorChoiceView: View {
     let protection: AccountProtection?
     @Binding var error: String
 
+    // A row with the current step that opens the three choices (owner, 23 Dec 2026; web
+    // SecondFactorChoice). The authenticator setup and the "turn off" warning keep their sheets.
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(ProtectionCopy.factorTitle)
-                .font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 18)
-            Text(ProtectionCopy.factorNote)
-                .font(.lexend(12.8)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 6) {
-                ForEach(SecondFactor.allCases, id: \.self) { method in option(method) }
+        SettingsSheetRow(icon: .device, label: ProtectionCopy.factorTitle,
+                         value: protection.map { ProtectionCopy.factorLabel($0.secondFactor) } ?? "…",
+                         identifier: "second-factor") { close in
+            SettingsChoiceRows(label: ProtectionCopy.factorTitle,
+                               options: SecondFactor.allCases.map { method in
+                                   SettingsChoice(method, glyph(method), ProtectionCopy.factorLabel(method),
+                                                  detail: ProtectionCopy.factorOptionNote(method), danger: method == .off)
+                               },
+                               selection: protection?.secondFactor ?? .email,
+                               identify: { "second-factor-\($0.rawValue)" }) { method in
+                close()
+                // After the choices sheet has gone, so a setup or warning sheet can show.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    choose(method)
+                }
             }
-            .padding(.top, 4)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("security-second-factor")
+        .disabled(protection == nil)
     }
 
-    private func option(_ method: SecondFactor) -> some View {
-        let checked = protection?.secondFactor == method
-        return Button { choose(method) } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Circle()
-                    .strokeBorder(checked ? theme.accent : theme.muted, lineWidth: 1.5)
-                    .overlay { if checked { Circle().fill(theme.accent).padding(4) } }
-                    .frame(width: 18, height: 18)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(ProtectionCopy.factorLabel(method)).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
-                    Text(ProtectionCopy.factorOptionNote(method)).font(.lexend(12.5))
-                        .foregroundStyle(method == .off ? dangerColor : theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, 8).padding(.horizontal, 10)
-            .frame(minHeight: 48)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(checked ? theme.accent.opacity(0.07) : .clear))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(checked ? theme.accent : theme.line, lineWidth: 1))
-            .contentShape(Rectangle())
+    private func glyph(_ method: SecondFactor) -> SettingsGlyph {
+        switch method {
+        case .email: .mail
+        case .authenticator: .device
+        case .off: .block
         }
-        .buttonStyle(.pressableFlat)
-        .disabled(protection == nil)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(ProtectionCopy.factorLabel(method)), \(ProtectionCopy.factorOptionNote(method))") // i18n-ignore: two translated strings, read as label and note
-        .accessibilityAddTraits(checked ? [.isButton, .isSelected] : .isButton)
-        .accessibilityValue(checked ? L10n.Privacy.a11ySelected : "")
-        .accessibilityIdentifier("second-factor-\(method.rawValue)")
     }
 
     private func choose(_ method: SecondFactor) {

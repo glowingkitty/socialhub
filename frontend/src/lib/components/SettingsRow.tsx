@@ -53,13 +53,15 @@ export function SettingsRow({ trailing = "arrow", onClick, disabled, testId, exp
 }
 
 /** A row with an on/off switch. The whole row toggles it. */
-export function SettingsSwitchRow({ checked, onChange, disabled, testId, ...body }: Common & { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; testId?: string }) {
+export function SettingsSwitchRow({ checked, onChange, disabled, testId, name, ...body }: Common & { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; testId?: string;
+  /** A full spoken name when the label alone is short ("Videos on mobile data" for "Mobile data"). */
+  name?: string }) {
   const detailId = useId(), labelId = useId();
   return <label className="settings-row" data-disabled={disabled || undefined} data-component="SettingsRow">
     <Body {...body} labelId={labelId} detailId={body.detail ? detailId : undefined} />
     <span className="settings-row-trailing">
       <input type="checkbox" role="switch" className="settings-row-input" checked={checked} disabled={disabled}
-        aria-labelledby={labelId} aria-describedby={body.detail ? detailId : undefined} data-testid={testId}
+        aria-labelledby={name ? undefined : labelId} aria-label={name} aria-describedby={body.detail ? detailId : undefined} data-testid={testId}
         onChange={(event) => onChange(event.currentTarget.checked)} />
       <span className="settings-row-switch" aria-hidden="true" />
     </span>
@@ -80,7 +82,8 @@ export function SettingsChoiceRows<T extends string>({ label, value, options, on
         <span className="settings-row-trailing settings-row-check">
           <input type="radio" className="settings-row-input" name={name} value={option.value} checked={selected} disabled={disabled}
             aria-labelledby={`${detailId}-label`} aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)}
-            onClick={() => onPick?.(option.value)} />
+            onClick={() => onPick?.(option.value)}
+            onKeyUp={(event) => { if (event.key === "Enter") onPick?.(option.value); }} />
           {selected ? check : null}
         </span>
       </label>;

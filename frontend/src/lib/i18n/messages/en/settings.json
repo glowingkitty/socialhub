@@ -402,5 +402,22 @@
   "psCardBackground": "With background",
   "psCardPortrait": "Full portrait",
   "psTheme": "Light or dark",
-  "psNotificationsBlockedApp": "Notifications are off for SocialHub. Turn them on in the system Settings."
+  "psNotificationsBlockedApp": "Notifications are off for SocialHub. Turn them on in the system Settings.",
+  "psAutoAlways": "Always",
+  "psAutoWifi": "Wi-Fi only",
+  "psAutoCellular": "Mobile data only",
+  "psAutoNever": "Never",
+  "psAutoBigFiles": "Big files",
+  "psAutoStrangers": "People you haven’t accepted",
+  "psAutoKept": "Where it’s kept",
+  "psStorageDeleting": "Deleting",
+  "psModelsNone": "No on-device model is downloaded.",
+  "psHistoryApps": "In the apps",
+  "psHistoryLoss": "If you lose your devices",
+  "psCloudBackup": "Encrypted cloud backup",
+  "psBringHere": "Bring history here",
+  "psKeySaved": "Saved",
+  "psCodesLeft": "{count, plural, one {# left} other {# left}}",
+  "psPasskeysRow": "Passkeys",
+  "psHistoryKeep": "Keep history in this browser"
 }

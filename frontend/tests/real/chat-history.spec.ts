@@ -100,6 +100,7 @@ test('a new browser brings its history from a signed-in browser after comparing 
 
   // The signed-in browser shows the same code and sends the history.
   await openSettings(laptop, 'Backups');
+  // New devices asking show right on the page, in the New devices section.
   const requests = laptop.getByRole('list', { name: 'Devices asking for your history' });
   await expect(requests.getByText(code)).toBeVisible({ timeout: 30_000 });
   await laptop.getByRole('button', { name: `Send history to the Browser, code ${code}` }).click();

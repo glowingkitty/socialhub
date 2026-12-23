@@ -82,49 +82,68 @@ final class MediaSyncUITests: SocialHubUITestCase {
             app.buttons["open-menu"].tap()
             waitFor(any(app, "demo-menu"))
             openSettingsGroup(app, "storage")
-            // Defaults: voice and photos always; videos and files on Wi-Fi only.
-            // The boxes carry the toggle trait, so XCUITest sees them as switches, not buttons; "on"
-            // is read from the selected trait the view sets.
-            let expected: [String: (Bool, Bool)] = ["voice": (true, true), "photo": (true, true), "video": (true, false), "file": (true, false)]
-            waitFor(any(app, "auto-download-photo-wifi"))
+            // Defaults: voice and photos always; videos and files on Wi-Fi only. One row per type
+            // shows it; its Wi-Fi and mobile data switches open in a sheet (toggle trait, "on" is
+            // the selected trait).
+            let expected: [String: (Bool, Bool, String)] = ["voice": (true, true, "Always"), "photo": (true, true, "Always"),
+                                                            "video": (true, false, "Wi-Fi only"), "file": (true, false, "Wi-Fi only")]
+            waitFor(app.buttons["auto-download-photo"])
             for (type, values) in expected {
-                XCTAssertEqual(any(app, "auto-download-\(type)-wifi").isSelected, values.0, type)
-                XCTAssertEqual(any(app, "auto-download-\(type)-cellular").isSelected, values.1, type)
+                XCTAssertEqual(app.buttons["auto-download-\(type)"].value as? String, values.2, type)
             }
-            XCTAssertEqual(any(app, "storage-big-file-note").label, "Files over 100 MB always wait for a tap.")
-            XCTAssertEqual(any(app, "storage-unknown-note").label, "Media from people you haven’t accepted never downloads by itself.")
+            app.buttons["auto-download-video"].tap()
+            waitFor(any(app, "auto-download-video-wifi"))
+            XCTAssertTrue(any(app, "auto-download-video-wifi").isSelected)
             // Changing one keeps it.
             let videoCellular = any(app, "auto-download-video-cellular")
+            XCTAssertFalse(videoCellular.isSelected)
+            XCTAssertEqual(videoCellular.label, "Videos on mobile data")
             videoCellular.tap()
             XCTAssertTrue(videoCellular.isSelected)
             videoCellular.tap()
             XCTAssertFalse(videoCellular.isSelected)
-
+            closeSettingsSheet(app)
+            // The rules sit under "Learn more".
+            openSettingsSheet(app, "auto-download-more")
+            XCTAssertEqual(any(app, "storage-big-file-note").label, "Files over 100 MB always wait for a tap.")
+            XCTAssertEqual(any(app, "storage-unknown-note").label, "Media from people you haven’t accepted never downloads by itself.")
             XCTAssertEqual(any(app, "storage-choices-note").label, "These choices are for this device.")
+            closeSettingsSheet(app)
+
+            waitFor(app.buttons["storage-by-chat-row"])
+            snapshot(app, "\(device)-\(appearance)-settings-storage")
+            openSettingsSheet(app, "storage-by-chat-row")
             let total = any(app, "storage-total")
             waitFor(total)
             XCTAssertTrue(total.label.hasSuffix("used by 5 files"), total.label)
             let makers = any(app, "storage-chat-makers")
             waitFor(makers)
             XCTAssertTrue(makers.label.contains("2 files"), makers.label)
-            snapshot(app, "\(device)-\(appearance)-settings-storage")
+            closeSettingsSheet(app)
 
             // Delete one file, then a chat's media: this device only (the note says so).
-            let menu = any(app, "demo-menu")
+            openSettingsSheet(app, "storage-largest-row")
             let deleteFile = app.buttons["storage-delete-file"].firstMatch
-            for _ in 0..<6 where !deleteFile.isHittable { menu.swipeUp(velocity: .slow) }
+            waitFor(deleteFile)
             let before = app.buttons.matching(identifier: "storage-delete-file").count
             deleteFile.tap()
             waitFor(app.staticTexts["Deleted from this device."])
+            closeSettingsSheet(app)
+            openSettingsSheet(app, "storage-device-more")
             XCTAssertTrue(any(app, "storage-delete-note").label.contains("only frees space on this device"))
+            closeSettingsSheet(app)
+            openSettingsSheet(app, "storage-by-chat-row")
             let deleteChat = app.buttons["storage-delete-chat-makers"].firstMatch
-            for _ in 0..<6 where !deleteChat.isHittable { menu.swipeDown(velocity: .slow) }
+            waitFor(deleteChat)
             deleteChat.tap()
             waitFor(any(app, "storage-confirm-body"))
             XCTAssertTrue(any(app, "storage-confirm-body").label.hasSuffix("leave this device. Messages stay, and other people and your other devices keep their copies."))
             app.buttons["storage-confirm-delete"].tap()
             XCTAssertTrue(any(app, "storage-chat-makers").waitForNonExistence(timeout: 3))
+            closeSettingsSheet(app)
+            openSettingsSheet(app, "storage-largest-row")
             XCTAssertLessThanOrEqual(app.buttons.matching(identifier: "storage-delete-file").count, before)
+            closeSettingsSheet(app)
             app.terminate()
         }
     }

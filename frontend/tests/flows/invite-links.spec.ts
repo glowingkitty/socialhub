@@ -128,6 +128,6 @@ test("Settings has the email notification setting for requests", async ({ page }
   await expect(page.getByRole("dialog", { name: "Email" })).toContainText("never who it is from");
   await page.keyboard.press("Escape");
   await toggle.uncheck();
-  await expect(email.getByRole("status")).toHaveText("Saved.");
+  await expect(email.getByRole("status").filter({ hasText: "Saved." })).toHaveText("Saved.");
   await expect(toggle).not.toBeChecked();
 });

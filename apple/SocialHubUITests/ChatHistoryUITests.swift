@@ -69,7 +69,8 @@ final class ChatHistoryUITests: SocialHubUITestCase {
             waitFor(app.staticTexts["Last backup file: today"])
 
             // Cloud backup is opt-in, uses the same key and shows its size against the cap.
-            let cloud = app.buttons["history-cloud-switch"]
+            // A switch row (toggle trait): XCUITest sees a switch, not a button.
+            let cloud = any(app, "history-cloud-switch")
             reveal(app, cloud)
             XCTAssertEqual(cloud.value as? String, "Off")
             cloud.tap()
@@ -137,16 +138,26 @@ final class ChatHistoryUITests: SocialHubUITestCase {
 
     func testTheMediaCapStartsAtTenGigabytes() {
         let app = launch(appearance: "light", section: "chats", extra: ["-SHMediaSyncPreview"])
-        openStorage(app)
+        app.buttons["open-menu"].tap()
+        waitFor(any(app, "demo-menu"))
+        openSettingsGroup(app, "storage")
+        // A row with the size; the sizes open in a sheet, the note sits under "Learn more".
+        let row = app.buttons["media-cap-row"]
+        reveal(app, row)
+        XCTAssertEqual(row.value as? String, "10 GB", "10 GB to start")
+        row.tap()
         let ten = app.buttons["media-cap-10"]
-        reveal(app, ten)
-        XCTAssertTrue(ten.isSelected, "10 GB to start")
+        waitFor(ten)
+        XCTAssertTrue(ten.isSelected)
+        app.buttons["media-cap-5"].tap()
+        XCTAssertTrue(app.buttons["media-cap-5"].waitForNonExistence(timeout: 3), "choosing closes the sheet")
+        XCTAssertEqual(row.value as? String, "5 GB")
+        row.tap()
+        app.buttons["media-cap-10"].tap()
+        closeSettingsSheet(app)
+        openSettingsSheet(app, "storage-device-more")
         XCTAssertEqual(any(app, "media-cap-note").label,
                        "When it’s full, the oldest photos, videos, voice messages and files are removed from this device first. Your messages always stay.")
-        app.buttons["media-cap-5"].tap()
-        XCTAssertTrue(app.buttons["media-cap-5"].isSelected)
-        XCTAssertFalse(ten.isSelected)
-        app.buttons["media-cap-10"].tap()
         app.terminate()
     }
 }

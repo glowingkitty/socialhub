@@ -1,7 +1,9 @@
 /* Settings → Storage & data → Chat history and the new-device setup (docs/specs/chat-history.md). */
-.chat-history-settings[data-component] { display: grid; gap: 14px; margin-bottom: 18px; }
-.chat-history-settings section { display: grid; gap: 8px; }
-.chat-history-settings h3 { font-size: .95rem; margin: 0; }
+.chat-history-settings[data-component] { display: grid; gap: 18px; margin-bottom: 18px; }
+.chat-history-settings .settings-rows .history-requests li { padding: 8px 14px; }
+.chat-history-settings .settings-rows .history-requests li:last-child { border-bottom: 0; }
+.chat-history-settings section:not(.settings-section) { display: grid; gap: 8px; }
+.chat-history-settings h3:not(.settings-section-title) { font-size: .95rem; margin: 0; }
 .chat-history-settings h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .85rem; font-weight: 600; }
 .chat-history-settings .note { color: var(--muted); font-size: .78rem; line-height: 1.45; margin: 0; }
 .chat-history-settings .status { font-size: .8rem; color: var(--muted); margin: 0; }
