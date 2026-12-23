@@ -59,19 +59,18 @@ async function createProject(page: Page, who: Account, p: {
   const composer = page.getByRole('form', { name: 'Create project' });
   await composer.getByLabel('Project name').fill(p.title);
   await composer.getByLabel('Description').fill(p.text);
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or videos' }).click();
+  await composer.getByRole('button', { name: 'Photos and videos', exact: true }).click();
   await (await chooser).setFiles(p.files);
   const tiles = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem');
   await expect(tiles).toHaveCount(p.files.length, { timeout: 60_000 });
   for (const f of p.files) {
     await expect(composer.getByRole('img', { name: `${f.mimeType.startsWith('video/') ? 'video' : 'photo'} uploaded` })).toBeVisible({ timeout: 120_000 });
   }
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByRole('radio', { name: p.audience }).check();
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await page.getByRole('dialog', { name: 'Choose audience' }).getByRole('button', { name: p.audience }).click();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
-  await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+  await composer.getByRole('button', { name: 'Create', exact: true }).click();
   const body = (await request).postDataJSON();
   await expect(page.getByText('Project created.')).toBeVisible({ timeout: 60_000 });
   await expect(composer).toHaveCount(0);
@@ -157,7 +156,7 @@ test('a met-only project: a connection sees it on the profile and its page, a st
 
     const title = 'Repair corner';
     const sent = await createProject(page, alice, {
-      title, text: 'Bring broken lamps on Sundays.', audience: /^People you’ve met/,
+      title, text: 'Bring broken lamps on Sundays.', audience: /^People I’ve met/,
       files: [{ name: 'lamps.png', mimeType: 'image/png', buffer: await png(page, ['#5a8f52', '#e0a23a', '#2f6f8f']) }],
     });
     expect(sent.header.visibility).toBe('private');

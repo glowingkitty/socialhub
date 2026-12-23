@@ -74,14 +74,13 @@ async function createProject(page: Page, who: Account, photo: Buffer) {
   const composer = page.getByRole('form', { name: 'Create project' });
   await composer.getByLabel('Project name').fill(PROJECT);
   await composer.getByLabel('Description').fill('Fixing lamps and bikes together on Sundays.');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or videos' }).click();
+  await composer.getByRole('button', { name: 'Photos and videos', exact: true }).click();
   await (await chooser).setFiles({ name: 'project.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 120_000 });
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByRole('radio', { name: /^Everyone/ }).check();
-  await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await page.getByRole('dialog', { name: 'Choose audience' }).getByRole('button', { name: 'Everyone', exact: true }).click();
+  await composer.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByText('Project created.')).toBeVisible({ timeout: 60_000 });
 }
 

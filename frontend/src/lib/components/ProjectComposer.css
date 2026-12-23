@@ -1,20 +1,23 @@
 /* The one-screen project form (owner-approved design, 23 Dec 2026). Apple: ProjectComposer.swift. */
 .project-form form { display: grid; gap: 12px; }
-.project-form .project-form-title,
-.project-form .project-form-text {
+.project-form.item-composer form input.project-form-title,
+.project-form.item-composer form textarea.project-form-text {
   width: 100%;
+  min-height: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   padding: 0;
   resize: none;
+  font-family: inherit;
   box-shadow: none;
 }
-.project-form .project-form-title { font-size: 24px; font-weight: 600; }
-.project-form .project-form-text { font-size: 17px; line-height: 1.4; min-height: 72px; }
+.project-form.item-composer form input.project-form-title { font-size: 24px; font-weight: 600; }
+.project-form.item-composer form textarea.project-form-text { font-size: 17px; line-height: 1.4; min-height: 72px; }
 .project-form .project-form-title:focus-visible,
 .project-form .project-form-text:focus-visible { outline: none; }
-.project-form-cards { display: grid; gap: 8px; }
+.project-form-cards { display: grid; gap: 8px; min-width: 0; }
 .project-form-card {
   display: flex;
   align-items: center;
@@ -23,14 +26,15 @@
   border-radius: 14px;
   background: var(--surface-soft);
   min-height: 48px;
+  min-width: 0;
 }
 .project-form-card > :first-child:not(svg) { flex: 1; min-width: 0; }
 .project-form-card-text { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
 .project-form-date { color: var(--ink); }
 .project-form-date > svg { color: var(--accent); flex: none; }
-.project-form-date input { width: auto; min-height: 36px; }
+.project-form.item-composer .project-form-date input { flex: 1 1 0; width: auto; min-width: 0; min-height: 36px; padding: 4px 8px; }
 .project-form-link > span { display: grid; gap: 4px; padding: 8px 0; }
-.project-form-link input { min-height: 36px; }
+.project-form.item-composer .project-form-link input { min-height: 36px; padding: 6px 10px; }
 .project-form button.project-form-x,
 .project-form button.project-form-time {
   flex: none;
