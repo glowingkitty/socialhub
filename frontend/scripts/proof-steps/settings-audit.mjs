@@ -21,6 +21,17 @@ export default async function steps(page, { checkpoint }) {
     await menu.locator(`[data-settings-group="${id}"]`).click();
     await pause(page, 700);
     await shots(page, menu, id, checkpoint);
+    // The sheets behind a tap: check-ins and the first "More about these settings".
+    for (const [name, selector] of [["checkins", '[data-testid="checkins-row"]'], ["more", '[data-testid="settings-more"]']]) {
+      const row = menu.locator(selector).first();
+      if (!(await row.count())) continue;
+      await row.scrollIntoViewIfNeeded();
+      await row.click();
+      await pause(page, 600);
+      await checkpoint?.(`${id}-${name}`);
+      await page.keyboard.press("Escape");
+      await pause(page, 400);
+    }
     await menu.getByRole("button", { name: "Back to Settings" }).click();
     await pause(page, 400);
   }
