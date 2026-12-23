@@ -273,7 +273,7 @@
   "videoFrom": "Video from {name}, {time}",
   "videoFromYou": "Video from you, {time}",
   "blockTitle": "Block {name}?",
-  "blockBody": "{name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.",
+  "blockBody": "{name} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people.",
   "block": "Block",
   "readReceipts": "Read receipts",
   "receiptsForEveryone": "For everyone in this group",

@@ -19,7 +19,7 @@
   box-shadow: var(--shadow, 0 1px 2px rgba(0, 0, 0, 0.08));
   transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
-.settings-row:hover { background: var(--surface-strong, var(--surface)); }
+@media (hover: hover) { .settings-row:hover { background: var(--surface-strong, var(--surface)); } }
 .settings-row:active { transform: scale(0.99); }
 .settings-row:focus-visible, .settings-row:has(.settings-row-input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .settings-row[data-selected] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -30,12 +30,13 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
 }
-.settings-row-icon[data-tone="danger"] { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.settings-row-icon[data-tone="danger"] { background: color-mix(in srgb, var(--danger, #b3261e) 14%, transparent); color: var(--danger, #b3261e); }
 .settings-row-text { display: grid; gap: 2px; min-width: 0; }
 .settings-row-label { font-size: 1rem; font-weight: var(--weight-semibold, 600); line-height: 1.3; }
 .settings-row-detail { font-size: 0.85rem; line-height: 1.35; color: var(--muted); }
 .settings-row-trailing { position: relative; display: grid; place-items: center; min-width: 24px; color: var(--accent); }
-.settings-row-arrow { color: var(--muted); }
+.settings-row-arrow { color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.settings-row-value { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; color: var(--muted); }
 /* The real input stays for keyboard and screen readers, never drawn by the browser. */
 .settings-row .settings-row-input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0;
@@ -54,3 +55,32 @@
 @media (prefers-reduced-motion: reduce) {
   .settings-row, .settings-row-switch, .settings-row-switch::after { transition: none; }
 }
+
+/* Sections (SettingsSection): a large icon heading, then the rows in one card with hairlines. */
+.settings-section { display: grid; gap: 10px; }
+.settings-section-title { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-size: 1.1rem; line-height: 1.25; font-weight: 700; color: var(--ink); }
+.settings-section-glyph { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, transparent)); color: var(--accent); }
+.settings-rows[data-grouped] {
+  gap: 0; border-radius: 18px; overflow: hidden; background: var(--surface);
+  box-shadow: var(--shadow, 0 1px 2px rgba(0, 0, 0, 0.08));
+}
+.settings-rows[data-grouped] .settings-row { border-radius: 0; box-shadow: none; }
+.settings-rows[data-grouped] > * + *, .settings-rows[data-grouped] > .settings-rows > * + * { border-top: 1px solid var(--line); }
+.settings-rows[data-grouped] > .settings-rows { gap: 0; }
+.settings-rows[data-grouped] .settings-row[data-selected] { box-shadow: none; }
+.settings-rows[data-grouped] .settings-row:focus-visible, .settings-rows[data-grouped] .settings-row:has(.settings-row-input:focus-visible) { outline-offset: -3px; }
+.settings-status { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.settings-status:empty { display: block; height: 0; overflow: hidden; }
+.settings-notice { margin: 0; padding: 10px 14px; border-radius: 14px; font-size: 0.9rem; line-height: 1.4; background: var(--surface-soft, var(--line)); color: var(--ink); }
+.settings-notice[data-tone="warning"] { background: color-mix(in srgb, var(--danger, #b3261e) 10%, var(--surface)); }
+.settings-more { display: grid; gap: 14px; margin: 0; }
+.settings-more dt { font-weight: 700; }
+.settings-more dd { margin: 4px 0 0; line-height: 1.45; color: var(--ink); }
+.settings-choice-sheet .settings-rows { margin-bottom: 8px; }
+.settings-rows[data-grouped] > .settings-status { border-top: 0; padding: 6px 14px 10px; }
+.settings-rows[data-grouped] > .settings-status:empty { padding: 0; }
+.settings-sheet-body { display: grid; gap: 14px; }
+.settings-sheet-body > p { margin: 0; line-height: 1.45; }
+.settings-sheet-caption { margin: 4px 4px -6px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.checkin-settings { display: grid; gap: 14px; }
+.settings-footnote { margin: 0 4px; font-size: 0.8rem; line-height: 1.4; color: var(--muted); }

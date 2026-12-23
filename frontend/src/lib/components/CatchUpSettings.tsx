@@ -6,19 +6,14 @@
 import { catchUp, isNever, setCatchUpEnabled, setCatchUpNever } from "#lib/catch-up";
 import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSwitchRow } from "./SettingsRow";
 import "./CatchUpSettings.css";
 
 export default function CatchUpSettings() {
   useStore();
-  return (
-    <div className="catch-up-settings" role="group" aria-labelledby="catch-up-settings-title" data-component="CatchUpSettings">
-      <label className="toggle-row">
-        <input type="checkbox" checked={catchUp.state.enabled} onChange={(event) => setCatchUpEnabled(event.currentTarget.checked)} data-testid="catch-up-switch" />
-        <span id="catch-up-settings-title">{t("notifications.catchUpTitle")}</span>
-      </label>
-      <p className="note">{t("notifications.catchUpNote")}</p>
-    </div>
-  );
+  return <SettingsSwitchRow icon={<SettingsGlyph name="catchUp" />} label={t("notifications.catchUpTitle")} detail={t("settings.psCatchUpDetail")}
+    checked={catchUp.state.enabled} onChange={setCatchUpEnabled} testId="catch-up-switch" />;
 }
 
 /** On a person's or contact's profile: stop suggesting them. */

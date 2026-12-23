@@ -93,7 +93,7 @@ test('Delivered always; Read only when both have read receipts on; either side t
     await page.getByRole('button', { name: /^Back to the chat with/ }).click();
 
     // Bob turns his default on in Settings → Privacy: now Alice sees Read.
-    const menu = await openSettings(friend, 'Privacy and security');
+    const menu = await openSettings(friend, 'Privacy');
     const toggle = menu.getByTestId('read-receipts-default');
     await expect(toggle).not.toBeChecked();
     await toggle.check();

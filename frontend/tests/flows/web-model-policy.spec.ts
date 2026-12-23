@@ -28,7 +28,7 @@ test("web chat plays recorded voice without requesting the native speech model",
   await expect(voice.getByRole("button", { name: "Pause voice message" })).toBeVisible();
 
   await page.goto("/people");
-  const storage = await openSettings(page, "Storage & data");
+  const storage = await openSettings(page, "Storage");
   await expect(storage.getByText("On-device models", { exact: true })).toBeVisible();
   await expect(storage.getByRole("button", { name: "Download speech model" })).toHaveCount(0);
   expect(requests).toEqual([]);

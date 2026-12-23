@@ -11,7 +11,7 @@ Owner decision, 6 Dec 2026. Under the sender's newest message: Sending… → Se
   says so ("Mika has read receipts off, so neither of you sees them").
 - **Groups**: one setting, on or off for everyone, in the group's signed record; only admins change
   it. A new group starts with its creator's default.
-- **Default: off** (docs/reports/read-receipts-default.md). Settings → Privacy and security →
+- **Default: off** (docs/reports/read-receipts-default.md). Settings → Privacy →
   Read receipts sets the default for one-to-one chats; each chat's info has Default / On / Off.
 - Read means the chat was open and on screen (web: the tab visible; Apple: the app active).
 

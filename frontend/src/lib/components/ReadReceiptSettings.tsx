@@ -8,6 +8,8 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import { t } from "#lib/i18n";
 import "./MessageRequestSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsStatus, SettingsSwitchRow } from "./SettingsRow";
 
 export default function ReadReceiptSettings() {
   const chats = backend().chats;
@@ -35,14 +37,10 @@ export default function ReadReceiptSettings() {
     }
   }
   return (
-    <div className="message-request-settings" role="group" aria-labelledby="read-receipt-settings-title" data-component="ReadReceiptSettings">
-      <h3 id="read-receipt-settings-title">{t("privacy.readReceiptsTitle")}</h3>
-      <label className="toggle-row">
-        <input type="checkbox" checked={on ?? false} disabled={on === null} onChange={(event) => void change(event.currentTarget.checked)} data-testid="read-receipts-default" />
-        <span>{t("privacy.readReceiptsToggle")}</span>
-      </label>
-      <p className="note">{t("privacy.readReceiptsHelp")}</p>
-      <p className="status" role="status">{status}</p>
-    </div>
+    <>
+      <SettingsSwitchRow icon={<SettingsGlyph name="seen" />} label={t("settings.psReadReceipts")} detail={t("settings.psReadReceiptsDetail")}
+        checked={on ?? false} disabled={on === null} onChange={(next) => void change(next)} testId="read-receipts-default" />
+      <SettingsStatus>{status}</SettingsStatus>
+    </>
   );
 }

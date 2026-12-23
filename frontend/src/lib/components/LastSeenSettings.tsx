@@ -8,6 +8,8 @@ import { friendlyError } from "#lib/backend/errors";
 import { t } from "#lib/i18n";
 import { lastSeenState, setDemoLastSeen } from "#lib/last-seen";
 import "./MessageRequestSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsStatus, SettingsSwitchRow } from "./SettingsRow";
 
 export default function LastSeenSettings() {
   const chats = backend().chats;
@@ -36,14 +38,10 @@ export default function LastSeenSettings() {
     }
   }
   return (
-    <div className="message-request-settings" role="group" aria-labelledby="last-seen-settings-title" data-component="LastSeenSettings">
-      <h3 id="last-seen-settings-title">{t("privacy.lastSeenTitle")}</h3>
-      <label className="toggle-row">
-        <input type="checkbox" checked={on ?? false} disabled={on === null} onChange={(event) => void change(event.currentTarget.checked)} data-testid="last-seen-setting" />
-        <span>{t("privacy.lastSeenToggle")}</span>
-      </label>
-      <p className="note">{t("privacy.lastSeenHelp")}</p>
-      <p className="status" role="status">{status}</p>
-    </div>
+    <>
+      <SettingsSwitchRow icon={<SettingsGlyph name="clock" />} label={t("settings.psLastActive")} detail={t("settings.psLastActiveDetail")}
+        checked={on ?? false} disabled={on === null} onChange={(next) => void change(next)} testId="last-seen-setting" />
+      <SettingsStatus>{status}</SettingsStatus>
+    </>
   );
 }

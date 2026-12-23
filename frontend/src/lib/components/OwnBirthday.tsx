@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { AUDIENCE_KEYS, DEFAULT_OWN_BIRTHDAY, validDay, type BirthdayAudience, type OwnBirthday as Own } from "#lib/birthdays";
 import { t } from "#lib/i18n";
 import { formatDate } from "#lib/i18n/format";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSwitchRow } from "./SettingsRow";
 import { loadOwnBirthday, saveOwnBirthday } from "#lib/own-birthday";
 
 export default function OwnBirthday() {
@@ -78,16 +80,13 @@ export function BirthdayReminderSetting() {
   const [error, setError] = useState("");
   useEffect(() => { void loadOwnBirthday().then((value) => setOn(value.reminders), () => undefined); }, []);
   return (
-    <div className="own-birthday" data-component="OwnBirthday">
-      <label className="own-birthday-check">
-        <input type="checkbox" role="switch" checked={on} onChange={(e) => {
-          const next = e.currentTarget.checked;
+    <>
+      <SettingsSwitchRow icon={<SettingsGlyph name="cake" />} label={t("notifications.birthdayRemindersTitle")} detail={t("settings.psBirthdayDetail")}
+        checked={on} testId="birthday-reminders" onChange={(next) => {
           setError("");
           void saveOwnBirthday({ reminders: next }).then((value) => setOn(value.reminders), (err: Error) => setError(err.message));
         }} />
-        {t("notifications.birthdayRemindersTitle")}
-      </label>
-      <p className="note">{t("notifications.birthdayRemindersNote")} <span role={error ? "alert" : undefined}>{error}</span></p>
-    </div>
+      {error ? <p className="settings-status" role="alert">{error}</p> : null}
+    </>
   );
 }

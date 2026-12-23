@@ -34,7 +34,7 @@ test('an account exports its server data and deletes itself after re-authenticat
   await signUp(page, a);
   await addContact(page, { name: 'Robin Export', phone: '+49 151 7654321', notes: 'Met at the repair café.' });
   // Export: server data decrypted on the device.
-  await openMenu(page, 'Data: export and import');
+  await openMenu(page, 'Export and import');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const exporting = page.getByRole('dialog', { name: 'Export my data' });
   await expect(exporting.getByText(/everything our server holds for your account/)).toBeVisible();

@@ -5,7 +5,7 @@ import { expect } from "@playwright/test";
 
 export default async function steps(page, { caption, checkpoint }) {
   await page.goto(new URL("/removal-request", page.url()).href);
-  await expect(page.getByRole("heading", { name: "Request removal of content", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Request removal", level: 1 })).toBeVisible();
   caption("A public page: no account needed");
   await page.waitForTimeout(1400);
   await checkpoint?.("public-form");
@@ -33,7 +33,7 @@ export default async function steps(page, { caption, checkpoint }) {
     if (!(await menu.isVisible())) await opener.first().click();
     await expect(menu).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 15_000 });
-  await menu.getByRole("button", { name: "Request removal of content", exact: true }).click();
+  await menu.getByRole("button", { name: "Request removal", exact: true }).click();
   await expect(menu.getByRole("button", { name: "Send request" })).toBeVisible();
   caption("The same form in Settings, further down");
   await page.waitForTimeout(1500);

@@ -43,7 +43,7 @@ test("review, receive and delete a real problem report", { tag: "@phone" }, asyn
   await expect(menu.getByRole("status")).toContainText(`Report received. Reference: ${body.id}`);
   await page.screenshot({ path: info.outputPath("diagnostics-received.png") });
   proofs.endStep("The server confirms receipt and returns a reference.");
-  await openSettings(page, "Privacy and security");
+  await openSettings(page, "Privacy");
   await menu.getByRole("button", { name: "Diagnostics" }).click();
   await menu.getByLabel("Keep logs on this device").selectOption("0");
   await menu.getByRole("button", { name: "Delete logs" }).click();

@@ -7,6 +7,10 @@
 import { NOTIFICATION_SWITCHES, type NotificationSwitch, type NotificationSwitches } from "#lib/notification-settings";
 import { t, useLanguage } from "#lib/i18n";
 import "./ReminderSettings.css";
+import SettingsGlyph, { type SettingsGlyphName } from "./SettingsGlyph";
+import { SettingsSwitchRow } from "./SettingsRow";
+
+const ICONS: Record<NotificationSwitch, SettingsGlyphName> = { messages: "chat", groups: "group", calls: "call", likes: "heart", comments: "comment" };
 
 export interface NotificationTypeSettingsProps {
   switches: NotificationSwitches;
@@ -20,27 +24,17 @@ export interface NotificationTypeSettingsProps {
 export default function NotificationTypeSettings(props: NotificationTypeSettingsProps) {
   useLanguage();
   return (
-    <div className="reminder-settings notification-types" role="group" aria-label={t("notifications.typesHeading")} data-component="NotificationTypeSettings">
-      <p className="heading" data-component="NotificationTypeSettings">{t("notifications.typesHeading")}</p>
+    <>
       {NOTIFICATION_SWITCHES.map(({ id, labelKey }) => (
-        <label key={id} className="call-relay-toggle" data-component="NotificationTypeSettings">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={props.switches[id]}
-            onChange={(event) => props.onChange(id, event.currentTarget.checked)}
-            data-switch={id}
-            data-component="NotificationTypeSettings"
-          />
-          <span data-component="NotificationTypeSettings">{t(labelKey)}</span>
-        </label>
+        <SettingsSwitchRow key={id} icon={<SettingsGlyph name={ICONS[id]} />} label={t(labelKey)} testId={`notify-${id}`}
+          checked={props.switches[id]} onChange={(on) => props.onChange(id, on)} />
       ))}
-      <p className="note" data-component="NotificationTypeSettings">
-        {props.mode === "account"
-          ? t("notifications.typesNoteAccount")
-          : t("notifications.typesNoteBrowser")}
-      </p>
-      {props.error ? <p className="note failed" role="alert" data-component="NotificationTypeSettings">{props.error}</p> : null}
-    </div>
+      {props.error ? <p className="settings-status" role="alert" data-component="NotificationTypeSettings">{props.error}</p> : null}
+    </>
   );
+}
+
+/** The note for "More about these settings". */
+export function notificationTypesNote(mode: NotificationTypeSettingsProps["mode"]) {
+  return mode === "account" ? t("notifications.typesNoteAccount") : t("notifications.typesNoteBrowser");
 }

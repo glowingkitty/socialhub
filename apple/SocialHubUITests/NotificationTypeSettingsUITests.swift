@@ -1,4 +1,4 @@
-// Settings → Notifications and reminders → "Notify me about" (docs/specs/push-notifications.md
+// Settings → Notifications → "Notify me about" (docs/specs/push-notifications.md
 // "Content notifications"): five switches, all on by default; the demo keeps a change on this
 // device. Named screenshot: <device>-light-settings-notification-types (web reference: the
 // `NotificationTypeSettings` component preview, default and `demo` variants).

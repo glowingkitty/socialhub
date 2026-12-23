@@ -1,4 +1,4 @@
-// Settings → Notifications and reminders → "Send test notification"
+// Settings → Notifications → "Send test notification"
 // (docs/specs/push-notifications.md). In the demo (no account) the device shows the test itself
 // and the row says so; accounts list every device's result from the server (kit PushTestTests).
 // Screenshots: <device>-light-settings-push-test (web: ReminderSettings preview `tested`).

@@ -16,6 +16,8 @@ import { social, type MessageRequest } from "#lib/social";
 import { useStore } from "#lib/store";
 import type { DiscoverySettings } from "#lib/backend/types";
 import "./MessageRequestSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSheetRow, SettingsStatus, SettingsSwitchRow } from "./SettingsRow";
 import { t } from "#lib/i18n";
 
 export default function MessageRequestSettings() {
@@ -23,7 +25,6 @@ export default function MessageRequestSettings() {
   const api = backend();
   const live = REAL_BACKEND && !!api.discovery && !!api.invites?.available();
   const [settings, setSettings] = useState<DiscoverySettings | null>(REAL_BACKEND ? null : { listed: true, message_requests: true });
-  const [rows, setRows] = useState<MessageRequest[] | null>(null);
   const [status, setStatus] = useState("");
   useEffect(() => {
     if (!live) return;
@@ -31,15 +32,7 @@ export default function MessageRequestSettings() {
     api.discovery!.get().then((value) => active && setSettings(value), (error) => active && setStatus(friendlyError(error, t("requests.settingsLoadFailed"))));
     return () => { active = false; };
   }, [live]);
-  useEffect(() => {
-    if (!live || !api.messageRequests) return;
-    let active = true;
-    api.messageRequests.declined().then((list) => active && setRows(list), (error) => active && setStatus(friendlyError(error, t("requests.declinedLoadFailed"))));
-    return () => { active = false; };
-  }, [live, social.messageIncoming.length]);
   if (REAL_BACKEND && !live) return null;
-  void demo.messageRequestsDone;
-  const declined = REAL_BACKEND ? rows : demoDeclinedMessageRequests();
 
   async function change(next: Partial<DiscoverySettings>) {
     setStatus("");
@@ -53,6 +46,35 @@ export default function MessageRequestSettings() {
       setStatus(friendlyError(error, t("requests.settingSaveFailed")));
     }
   }
+  return (
+    <>
+      <SettingsSwitchRow icon={<SettingsGlyph name="chat" />} label={t("settings.psMessageRequests")} detail={t("settings.psMessageRequestsDetail")}
+        checked={settings?.message_requests ?? true} disabled={!settings}
+        onChange={(on) => void change({ message_requests: on })} testId="allow-message-requests" />
+      <SettingsSwitchRow icon={<SettingsGlyph name="eyeOff" />} label={t("settings.psHideFromPeople")} detail={t("settings.psHideFromPeopleDetail")}
+        checked={settings ? !settings.listed : false} disabled={!settings}
+        onChange={(on) => void change({ listed: !on })} testId="hide-from-people" />
+      <SettingsStatus>{status}</SettingsStatus>
+    </>
+  );
+}
+
+/** Declined message requests, with Undo: a row with the count that opens the list. */
+export function DeclinedMessageRequests() {
+  useStore();
+  const api = backend();
+  const live = REAL_BACKEND && !!api.discovery && !!api.invites?.available();
+  const [rows, setRows] = useState<MessageRequest[] | null>(null);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!live || !api.messageRequests) return;
+    let active = true;
+    api.messageRequests.declined().then((list) => active && setRows(list), (error) => active && setStatus(friendlyError(error, t("requests.declinedLoadFailed"))));
+    return () => { active = false; };
+  }, [live, social.messageIncoming.length]);
+  if (REAL_BACKEND && !live) return null;
+  void demo.messageRequestsDone;
+  const declined = REAL_BACKEND ? rows : demoDeclinedMessageRequests();
   async function undo(request: MessageRequest) {
     setStatus("");
     try {
@@ -64,22 +86,9 @@ export default function MessageRequestSettings() {
       setStatus(friendlyError(error, t("requests.undoFailed")));
     }
   }
-  return (
-    <div className="message-request-settings" role="group" aria-labelledby="message-request-settings-title" data-component="MessageRequestSettings">
-      <h3 id="message-request-settings-title">{t("requests.mrTitle")}</h3>
-      <label className="toggle-row">
-        <input type="checkbox" checked={settings?.message_requests ?? true} disabled={!settings}
-          onChange={(event) => void change({ message_requests: event.currentTarget.checked })} data-testid="allow-message-requests" />
-        <span>{t("requests.mrAllow")}</span>
-      </label>
-      <p className="note">{t("requests.mrAllowNote")}</p>
-      <label className="toggle-row">
-        <input type="checkbox" checked={settings ? !settings.listed : false} disabled={!settings}
-          onChange={(event) => void change({ listed: !event.currentTarget.checked })} data-testid="hide-from-people" />
-        <span>{t("requests.mrHide")}</span>
-      </label>
-      <p className="note">{t("requests.mrHideNote")}</p>
-      <h4>{t("requests.declinedTitle")}</h4>
+  return <SettingsSheetRow icon={<SettingsGlyph name="declined" />} label={t("requests.declinedTitle")} testId="declined-message-requests-row"
+    value={declined === null ? "" : declined.length ? String(declined.length) : t("settings.psNone")}>
+    {() => <div className="message-request-settings" data-component="MessageRequestSettings">
       <p className="note">{t("requests.declinedNote")}</p>
       {declined === null ? (
         <p className="note" role="status">{t("common.loading")}</p>
@@ -97,6 +106,6 @@ export default function MessageRequestSettings() {
         <p className="note">{t("requests.declinedEmpty")}</p>
       )}
       <p className="status" role="status">{status}</p>
-    </div>
-  );
+    </div>}
+  </SettingsSheetRow>;
 }
