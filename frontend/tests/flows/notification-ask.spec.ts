@@ -125,7 +125,7 @@ test('blocked in the browser: "Turn on in Settings" opens Notifications', async 
   await explain.getByRole('button', { name: 'Turn on in Settings' }).click();
   const menu = page.getByRole('dialog', { name: 'Settings' });
   await expect(menu.getByRole('group', { name: 'Notifications', exact: true })).toBeVisible();
-  await expect(menu.locator('[data-notification-help]')).toContainText('allow Notifications');
+  await expect(menu.locator('[data-notification-help]')).toContainText('site settings');
   expect(await page.evaluate(() => (window as unknown as { __asks: number }).__asks)).toBe(0);
 });
 

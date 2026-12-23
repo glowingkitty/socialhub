@@ -17,6 +17,16 @@ async function closeMenu(page:Page){
 }
 async function inViewport(control:Locator){await control.scrollIntoViewIfNeeded();await expect(control).toBeInViewport();}
 
+/** People card style: a row with the current style that opens the two styles in a sheet. */
+async function chooseStyle(page:Page,label:string,how:'click'|'keyboard'|'tap'='click'){
+ const row=page.getByTestId('appearance-cards');
+ if(how==='keyboard'){await row.focus();await page.keyboard.press('Enter');}else if(how==='tap')await row.tap();else await row.click();
+ const sheet=page.getByRole('dialog',{name:'People card style'});
+ const option=sheet.getByRole('radio',{name:label,exact:true});
+ if(how==='keyboard'){await option.focus();await page.keyboard.press('Space');}else if(how==='tap')await sheet.getByText(label,{exact:true}).tap();else await option.check();
+ await expect(sheet).toHaveCount(0);
+}
+
 test('keyboard settings persist and a smaller population keeps an edited sample profile',async({page},info)=>{
  await page.goto('/#people');await expect(page.locator(generated)).toHaveCount(72);
  await openMenu(page);
@@ -24,9 +34,9 @@ test('keyboard settings persist and a smaller population keeps an edited sample 
  await population.focus();await population.press('Home');await population.press('ArrowDown');await population.press('ArrowDown');await population.press('Enter');
  await expect(population).toHaveValue('180');await expect(page.locator(generated)).toHaveCount(180);
  await openSettings(page,'Appearance');
- const style=page.getByRole('combobox',{name:'People card style',exact:true});
- await style.focus();await style.press('End');await style.press('Enter');
- await expect(style).toHaveValue('portrait');await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
+ const style=page.getByTestId('appearance-cards');
+ await chooseStyle(page,'Full portrait','keyboard');
+ await expect(style).toContainText('Full portrait');await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
  await page.screenshot({path:`test-results/settings/settings-${info.project.name}.png`});await closeMenu(page);
  // This identity sits beyond the smaller sample. Its follow edit must survive
  // lowering the pool, as well as a cold reload of the page.
@@ -40,9 +50,9 @@ test('keyboard settings persist and a smaller population keeps an edited sample 
  await expect.poll(()=>page.evaluate(()=>JSON.parse((globalThis as any).__shStored('socialhub-ui-demo-v1')||'{}').people?.find((person:{id:string})=>person.id==='example-person-180')?.following)).toBe(false);
  await page.reload();await expect(page.locator(generated)).toHaveCount(25);
  await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
- await openMenu(page);await expect(population).toHaveValue('24');await openSettings(page,'Appearance');await expect(style).toHaveValue('portrait');await openSettings(page,'About');
+ await openMenu(page);await expect(population).toHaveValue('24');await openSettings(page,'Appearance');await expect(style).toContainText('Full portrait');await openSettings(page,'About');
  await population.selectOption('180');await expect(page.locator(generated)).toHaveCount(180);
- await openSettings(page,'Appearance');await style.selectOption('background');await expect(page.locator('.people-list .portrait-reveal')).toHaveCount(0);await closeMenu(page);
+ await openSettings(page,'Appearance');await chooseStyle(page,'With background');await expect(page.locator('.people-list .portrait-reveal')).toHaveCount(0);await closeMenu(page);
  await page.locator('[data-person-id="example-person-180"] button').click();
  await expect(pane.getByRole('button',{name:'Follow',exact:true})).toHaveAttribute('aria-pressed','false');
  await healthy(page);
@@ -53,11 +63,11 @@ test('touch can reach and change both native settings',async({browser},info)=>{
  const page=await context.newPage();await page.goto('/#people');
  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().tap();
  const settings=page.getByRole('dialog',{name:'Settings'});await settings.getByRole('button',{name:'About',exact:true}).tap();
- const population=page.getByRole('combobox',{name:'Sample population',exact:true}),style=page.getByRole('combobox',{name:'People card style',exact:true});
+ const population=page.getByRole('combobox',{name:'Sample population',exact:true}),style=page.getByTestId('appearance-cards');
  await inViewport(population);await population.tap();await page.keyboard.press('Escape');await population.selectOption('24');
  await settings.getByRole('button',{name:'Back to Settings'}).tap();await settings.getByRole('button',{name:'Appearance',exact:true}).tap();
- await inViewport(style);await style.tap();await page.keyboard.press('Escape');await style.selectOption('portrait');
- await expect(style).toHaveValue('portrait');await openSettings(page,'About');await expect(population).toHaveValue('24');
+ await inViewport(style);await chooseStyle(page,'Full portrait','tap');
+ await expect(style).toContainText('Full portrait');await openSettings(page,'About');await expect(population).toHaveValue('24');
  await expect(page.locator(generated)).toHaveCount(24);await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
  await healthy(page);await page.screenshot({path:`test-results/settings/settings-touch-${info.project.name}.png`});await context.close();
 });
@@ -65,10 +75,10 @@ test('touch can reach and change both native settings',async({browser},info)=>{
 test('compact menu scrolls both settings into reach',async({page},info)=>{
  test.skip(info.project.name!=='phone','Explicit compact viewport runs once.');
  await page.setViewportSize({width:162,height:197});await page.goto('/#people');await openMenu(page);
- const population=page.getByRole('combobox',{name:'Sample population',exact:true}),style=page.getByRole('combobox',{name:'People card style',exact:true});
+ const population=page.getByRole('combobox',{name:'Sample population',exact:true}),style=page.getByTestId('appearance-cards');
  await inViewport(population);await population.focus();await population.press('Home');await population.press('Enter');await expect(population).toHaveValue('24');
  await openSettings(page,'Appearance');
- await inViewport(style);await style.focus();await style.press('End');await style.press('Enter');await expect(style).toHaveValue('portrait');
+ await inViewport(style);await chooseStyle(page,'Full portrait','keyboard');await expect(style).toContainText('Full portrait');
  await expect(page.locator(generated)).toHaveCount(24);await expect(page.locator('.people-list .profile-card:not(.portrait-reveal)')).toHaveCount(0);
  await healthy(page);await page.screenshot({path:'test-results/settings/settings-compact.png'});
  await closeMenu(page);await openMenu(page);

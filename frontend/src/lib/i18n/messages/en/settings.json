@@ -395,5 +395,11 @@
   "psWhereTheyArrive": "Where they arrive",
   "psNotificationsBlocked": "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload.",
   "psBlockNudes": "Block nudes from strangers",
-  "psAudienceMetShort": "People I’ve met"
+  "psAudienceMetShort": "People I’ve met",
+  "psLanguageAuto": "Automatic",
+  "psLook": "Look",
+  "psLanguageRegion": "Language and maps",
+  "psCardBackground": "With background",
+  "psCardPortrait": "Full portrait",
+  "psTheme": "Light or dark"
 }

@@ -16,7 +16,7 @@ const WALL = 140;
  * Pages not on the shared row yet. Remove an id when its page is converted; never add one.
  * The list only shrinks (owner, 23 Dec 2026).
  */
-const PENDING = new Set(['report-problem', 'account', 'plan', 'security', 'connected', 'appearance', 'ai', 'storage', 'backups', 'data', 'legal', 'removal', 'about']);
+const PENDING = new Set(['report-problem', 'account', 'plan', 'security', 'connected', 'ai', 'storage', 'backups', 'data', 'legal', 'removal', 'about']);
 
 const strings = (lang: string) => JSON.parse(readFileSync(new URL(`../../src/lib/i18n/messages/${lang}/a11y.json`, import.meta.url), 'utf8'));
 const settingsStrings = (lang: string) => JSON.parse(readFileSync(new URL(`../../src/lib/i18n/messages/${lang}/settings.json`, import.meta.url), 'utf8'));

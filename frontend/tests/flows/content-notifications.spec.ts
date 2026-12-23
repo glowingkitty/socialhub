@@ -133,7 +133,7 @@ test('open: a message push shows no system notification while SocialHub is visib
 test('settings: the five notification switches stay as set (demo, this browser)', async ({ page }) => {
   await page.goto('/');
   const menu = await openSettings(page, 'Notifications');
-  const group = menu.getByRole('group', { name: 'Notify me about' });
+  const group = menu.getByRole('region', { name: 'Notify me about' });
   for (const name of ['New messages', 'Group messages', 'Calls', 'Likes', 'Comments']) {
     await expect(group.getByRole('switch', { name })).toBeChecked();
   }
@@ -141,7 +141,7 @@ test('settings: the five notification switches stay as set (demo, this browser)'
   await group.getByRole('switch', { name: 'Group messages' }).click();
   await expect(group.getByRole('switch', { name: 'Likes' })).not.toBeChecked();
   await page.reload();
-  const again = (await openSettings(page, 'Notifications')).getByRole('group', { name: 'Notify me about' });
+  const again = (await openSettings(page, 'Notifications')).getByRole('region', { name: 'Notify me about' });
   await expect(again.getByRole('switch', { name: 'Likes' })).not.toBeChecked();
   await expect(again.getByRole('switch', { name: 'Group messages' })).not.toBeChecked();
   await expect(again.getByRole('switch', { name: 'New messages' })).toBeChecked();
