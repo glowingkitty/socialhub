@@ -5,10 +5,11 @@ import XCTest
 final class SettingsGroupsTests: XCTestCase {
     func testGroupsAndOrderMatchTheWeb() {
         XCTAssertEqual(SettingsGroup.allCases.map(\.label), [
-            "Report a problem",
-            "Account and profile", "Billing", "Privacy", "Security", "Notifications", "Connected accounts", "Appearance",
-            "AI", "Storage", "Backups", "Export and import", "Legal", "Request removal", "About", "Delete account",
+            "Account and profile", "Billing", "Privacy", "Security", "Notifications", "Appearance", "AI", "Connected accounts",
+            "Storage", "Backups", "Export and import", "Report a problem", "Request removal", "Legal", "About", "Delete account",
         ])
+        XCTAssertEqual(SettingsMenuSection.allCases.map { $0.groups.count }, [2, 2, 4, 3, 4, 1])
+        XCTAssertEqual(SettingsMenuSection.allCases.compactMap(\.title), ["Privacy and safety", "App", "Your data", "Help and legal"])
         XCTAssertEqual(SettingsGroup.allCases.filter(\.actsAtOnce), [.delete])
     }
 

@@ -13,10 +13,23 @@ struct SettingsRowIcon: View {
     @Environment(\.theme) private var theme
     let path: String
     var danger = false
+    /// A colour swatch instead of the line icon (palettes; web `.settings-swatch`).
+    var swatch: Color? = nil
+    /// An asset image instead of the line icon (maps app logos).
+    var image: String? = nil
 
     var body: some View {
         let tint = danger ? theme.error : theme.accent
-        StrokeGlyph(path: path, size: 22)
+        Group {
+            if let swatch {
+                Circle().fill(swatch).frame(width: 22, height: 22)
+                    .overlay(Circle().strokeBorder(theme.surface, lineWidth: 2))
+            } else if let image {
+                Image(image).resizable().scaledToFit().frame(width: 22, height: 22)
+            } else {
+                StrokeGlyph(path: path, size: 22)
+            }
+        }
             .foregroundStyle(tint)
             .frame(width: 40, height: 40)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.opacity(0.14)))
@@ -86,6 +99,7 @@ struct SettingsRow: View {
     /// A row that shows its detail on tap: VoiceOver reads expanded or collapsed (web aria-expanded).
     var expanded: Bool? = nil
     var identifier: String? = nil
+    var swatch: Color? = nil
     let action: () -> Void
 
     init(_ glyph: SettingsGlyph, _ label: String, detail: String? = nil, value: String? = nil, arrow: Bool = true,
@@ -115,7 +129,7 @@ struct SettingsRow: View {
     var body: some View {
         Button(action: action) {
             SettingsRowFrame {
-                SettingsRowIcon(path: icon, danger: danger)
+                SettingsRowIcon(path: icon, danger: danger, swatch: swatch)
                 SettingsRowText(label: label, detail: detail, danger: danger)
             } trailing: {
                 HStack(spacing: 4) {
@@ -139,34 +153,27 @@ struct SettingsRow: View {
 }
 
 /// The switch drawn in the app's colours (web `.settings-row-switch`).
-struct SettingsSwitchStyle: ToggleStyle {
+struct SettingsSwitchKnob: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
-    @Environment(\.isEnabled) private var enabled
+    let isOn: Bool
 
-    func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 12) {
-                configuration.label
-                Capsule()
-                    .fill(configuration.isOn ? theme.accent : theme.line)
-                    .frame(width: 46, height: 28)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle().fill(Color.white).frame(width: 22, height: 22)
-                            .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
-                            .padding(3)
-                    }
-                    .animation(reduced ? nil : .easeOut(duration: 0.2), value: configuration.isOn)
-                    .accessibilityHidden(true)
+    var body: some View {
+        Capsule()
+            .fill(isOn ? theme.accent : theme.line)
+            .frame(width: 46, height: 28)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle().fill(Color.white).frame(width: 22, height: 22)
+                    .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+                    .padding(3)
             }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressableFlat)
-        .opacity(enabled ? 1 : 0.55)
+            .animation(reduced ? nil : .easeOut(duration: 0.2), value: isOn)
+            .accessibilityHidden(true)
     }
 }
 
-/// A row with an on/off switch; the whole row toggles it. VoiceOver reads it as a switch.
+/// A row with an on/off switch; the whole row toggles it. VoiceOver reads it as a switch
+/// (toggle trait, value On/Off), like the web's `role="switch"` checkbox.
 struct SettingsSwitchRow: View {
     let icon: String
     let label: String
@@ -178,7 +185,12 @@ struct SettingsSwitchRow: View {
 
     init(_ glyph: SettingsGlyph, _ label: String, detail: String? = nil, isOn: Bool, disabled: Bool = false,
          identifier: String? = nil, change: @escaping (Bool) -> Void) {
-        icon = glyph.path
+        self.init(path: glyph.path, label, detail: detail, isOn: isOn, disabled: disabled, identifier: identifier, change: change)
+    }
+
+    init(path: String, _ label: String, detail: String? = nil, isOn: Bool, disabled: Bool = false,
+         identifier: String? = nil, change: @escaping (Bool) -> Void) {
+        icon = path
         self.label = label
         self.detail = detail
         self.isOn = isOn
@@ -188,19 +200,48 @@ struct SettingsSwitchRow: View {
     }
 
     var body: some View {
-        Toggle(isOn: Binding(get: { isOn }, set: change)) {
-            HStack(spacing: 12) {
+        Button { change(!isOn) } label: {
+            SettingsRowFrame {
                 SettingsRowIcon(path: icon)
                 SettingsRowText(label: label, detail: detail)
+            } trailing: {
+                SettingsSwitchKnob(isOn: isOn)
             }
         }
-        .toggleStyle(SettingsSwitchStyle())
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(minHeight: 56)
+        .buttonStyle(.pressableFlat)
         .disabled(disabled)
+        .opacity(disabled ? 0.55 : 1)
+        .accessibilityLabel(label)
+        .accessibilityValue(isOn ? L10n.Common.on : L10n.Common.off)
         .accessibilityHint(detail ?? "")
+        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+/// A hairline between rows that one view draws together inside a `SettingsCard`.
+struct SettingsHairline: View {
+    @Environment(\.theme) private var theme
+    var body: some View { Rectangle().fill(theme.line).frame(height: 1) }
+}
+
+/// A save or error line inside a card, under the row it belongs to (web `.settings-status`).
+struct SettingsRowStatus: View {
+    @Environment(\.theme) private var theme
+    let text: String
+    var identifier: String? = nil
+
+    var body: some View {
+        if !text.isEmpty {
+            Text(text)
+                .font(.lexend(13.6, relativeTo: .footnote))
+                .foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14).padding(.bottom, 10)
+                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityIdentifier(identifier ?? "")
+        }
     }
 }
 
@@ -212,14 +253,19 @@ struct SettingsChoice<Value: Hashable>: Identifiable {
     var detail: String? = nil
     /// Destructive choices (delete) draw the icon and label in the danger colour.
     var danger = false
+    var swatch: Color? = nil
+    var image: String? = nil
     var id: Value { value }
 
-    init(_ value: Value, _ glyph: SettingsGlyph, _ label: String, detail: String? = nil, danger: Bool = false) {
+    init(_ value: Value, _ glyph: SettingsGlyph, _ label: String, detail: String? = nil, danger: Bool = false,
+         swatch: Color? = nil, image: String? = nil) {
         self.value = value
         icon = glyph.path
         self.label = label
         self.detail = detail
         self.danger = danger
+        self.swatch = swatch
+        self.image = image
     }
 }
 
@@ -244,7 +290,7 @@ struct SettingsChoiceRows<Value: Hashable>: View {
                 let shape = RoundedRectangle(cornerRadius: grouped ? 0 : 16, style: .continuous)
                 Button { change(option.value) } label: {
                     SettingsRowFrame {
-                        SettingsRowIcon(path: option.icon, danger: option.danger)
+                        SettingsRowIcon(path: option.icon, danger: option.danger, swatch: option.swatch, image: option.image)
                         SettingsRowText(label: option.label, detail: option.detail, danger: option.danger)
                     } trailing: {
                         StrokeGlyph(path: "m5 12.5 4.5 4.5L19 7.5", size: 20, lineWidth: 2.2) // i18n-ignore: SVG path
@@ -272,7 +318,9 @@ struct SettingsChoiceRows<Value: Hashable>: View {
 struct SettingsMore: Identifiable {
     let label: String
     let text: String
-    var id: String { label }
+    /// Kept on the text, so tests and VoiceOver find a note that moved behind "Learn more".
+    var identifier: String? = nil
+    var id: String { label + "\n" + text }
 }
 
 /// The card that holds a section's rows (hairlines between them).
@@ -331,7 +379,6 @@ struct SettingsSection<Content: View>: View {
             BottomSheet(title: title, close: { showMore = false }) {
                 SettingsMoreList(items: more)
             }
-            .presentationBackground(.clear)
         }
     }
 }
@@ -347,8 +394,9 @@ struct SettingsMoreList: View {
                     Text(item.label).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
                     Text(item.text).font(.lexend(15.2)).foregroundStyle(theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier(item.identifier ?? "")
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -374,18 +422,25 @@ struct SettingsSheetRow<Sheet: View>: View {
     var value: String? = nil
     var heading: String? = nil
     var identifier: String? = nil
+    var swatch: Color? = nil
     @ViewBuilder let sheet: (_ close: @escaping () -> Void) -> Sheet
     @State private var open = false
 
     var body: some View {
-        SettingsRow(icon, label, detail: detail, value: value, identifier: identifier) { open = true }
+        rowView
             .coverPresentation(isPresented: $open) {
                 BottomSheet(title: heading ?? label, close: { open = false }) {
                     sheet { open = false }
                 }
-                .presentationBackground(.clear)
             }
     }
+
+    private var rowView: some View {
+        var row = SettingsRow(icon, label, detail: detail, value: value, identifier: identifier) { open = true }
+        row.swatch = swatch
+        return row
+    }
+
 }
 
 /// A row that shows the current choice and opens the choices in the bottom sheet.
@@ -396,11 +451,14 @@ struct SettingsValueRow<Value: Hashable>: View {
     let options: [SettingsChoice<Value>]
     let selection: Value
     var identifier: String? = nil
+    /// A short form of the current choice for the row (web `display`).
+    var display: String? = nil
     let change: (Value) -> Void
 
     var body: some View {
+        let current = options.first { $0.value == selection }
         SettingsSheetRow(icon: icon, label: label, detail: detail,
-                         value: options.first { $0.value == selection }?.label, identifier: identifier) { close in
+                         value: display ?? current?.label, identifier: identifier, swatch: current?.swatch) { close in
             SettingsChoiceRows(label: label, options: options, selection: selection, identifier: identifier) { value in
                 change(value)
                 close()

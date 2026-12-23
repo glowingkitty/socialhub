@@ -4506,6 +4506,28 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Settings rows (23 Dec 2026, docs/specs/settings-design.md): the shared row
+  (`Sources/Design/SettingsRow.swift`, icons from SocialHubKit `SettingsGlyph`, the web's path
+  strings) is used by the Settings menu (titled cards in web `MENU_LAYOUT` order), Privacy and
+  Notifications, matching web `AppShell.tsx`: sections with icon headings, one row per setting,
+  explanations behind each section's "Learn more", lists (blocked people, declined connection and
+  message requests) and check-ins / public audio in the bottom sheet with a count or value.
+  Allowed differences on these pages:
+  - Native only, in Privacy → This device: Show SocialHub in Spotlight, message previews in
+    widgets, Show calls in iPhone/iPad Recents (iOS); their explanations (and that app lock pauses
+    them) under "Learn more".
+  - Received nudes are blurred by the system Sensitive Content Warning; how to turn it on is under
+    Calls and photos → "Learn more" (Apple only); "Block nudes from strangers" is the same switch.
+  - Calendar is a value row with Off / Only add / Add and keep up to date (EventKit); the web has
+    one switch.
+  - The blocked-notifications notice says to use the system Settings
+    (`settings.psNotificationsBlockedApp`) instead of the browser's site settings.
+  - Reset profile link confirms with the system confirmation dialog (unchanged).
+  Still to convert (web and Apple): Account, Billing, Security, Connected accounts, AI, Storage,
+  Backups, Export and import, Legal, Request removal, About, Report a problem; Appearance is next.
+  `SettingsCheckbox` stays until those pages (and chat info, check-in sheet, own birthday) move
+  to `SettingsSwitchRow`.
+
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
   Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.
 

@@ -6,11 +6,46 @@
 // frontend/src/lib/components/AppShell.tsx (the groups' contents), frontend/tests/settings.ts
 import Foundation
 
+/// The menu's titled cards (owner, 23 Dec 2026), in order; web `SettingsMenuSection`.
+public enum SettingsMenuSection: String, CaseIterable, Sendable {
+    case you, privacy, app, data, help, danger
+
+    /// The card's caption; the first and last cards have none.
+    public var title: String? {
+        switch self {
+        case .privacy: L10n.Settings.sectionPrivacy
+        case .app: L10n.Settings.sectionApp
+        case .data: L10n.Settings.sectionData
+        case .help: L10n.Settings.sectionHelp
+        case .you, .danger: nil
+        }
+    }
+
+    public var groups: [SettingsGroup] { SettingsGroup.allCases.filter { $0.menuSection == self } }
+}
+
 public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
+    // Order = web MENU_LAYOUT (SettingsMenu.tsx): most used first within each card.
+    case account, plan
+    case privacy, security
+    case notifications, appearance, ai, connected
+    case storage, backups, data
     case reportProblem = "report-problem"
-    case account, plan, privacy, security, notifications, connected, appearance, ai, storage, backups, data, legal, removal, about, delete
+    case removal, legal, about
+    case delete
 
     public var id: String { rawValue }
+
+    public var menuSection: SettingsMenuSection {
+        switch self {
+        case .account, .plan: .you
+        case .privacy, .security: .privacy
+        case .notifications, .appearance, .ai, .connected: .app
+        case .storage, .backups, .data: .data
+        case .reportProblem, .removal, .legal, .about: .help
+        case .delete: .danger
+        }
+    }
 
     public var label: String {
         switch self {
@@ -53,7 +88,9 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         // A clock with an arrow running back round it, like the web (SettingsMenu.tsx).
         case .backups: "M4 12a8 8 0 1 0 2.4-5.7M4 4.5v3.8h3.8M12 8v4.5l3 2"
         case .legal: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6"
-        case .reportProblem, .removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6"
+        // A speech bubble with an exclamation mark (web `problem`).
+        case .reportProblem: "M20 17H9l-5 3V5h16zM12 8.5V12M12 14.5h.01"
+        case .removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6"
         case .about: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 11v5.5M12 7.8h.01"
         case .delete: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6"
         }

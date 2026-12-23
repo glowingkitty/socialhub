@@ -28,11 +28,16 @@ final class SpotlightSettingsUITests: XCTestCase {
         let setting = app.buttons["spotlight-search-setting"]
         XCTAssertTrue(setting.waitForExistence(timeout: 5))
         XCTAssertEqual(setting.value as? String, "On")
+        capture(app, "spotlight-contacts")
+        // What the index holds is under This device → "Learn more" (Design/SettingsRow.swift).
+        app.buttons["privacy-device-more"].click()
         let summary = app.descendants(matching: .any)["spotlight-search-summary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
         // A Mac static text carries its words in the value, an iOS one in the label.
         let words = summary.label + " " + ((summary.value as? String) ?? "")
         XCTAssertTrue(words.contains("contacts"), words)
-        capture(app, "spotlight-contacts")
+        app.buttons["bottom-sheet-close"].firstMatch.click()
+        XCTAssertTrue(app.buttons["bottom-sheet-close"].firstMatch.waitForNonExistence(timeout: 3))
         setting.click()
         XCTAssertEqual(setting.value as? String, "Off")
     }

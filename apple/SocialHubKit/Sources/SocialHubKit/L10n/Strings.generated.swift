@@ -10844,6 +10844,8 @@ extension L10n {
         public static var psNone: String { L10n.string("settings.psNone", "None") }
         /// Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload.
         public static var psNotificationsBlocked: String { L10n.string("settings.psNotificationsBlocked", "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload.") }
+        /// Notifications are off for SocialHub. Turn them on in the system Settings.
+        public static var psNotificationsBlockedApp: String { L10n.string("settings.psNotificationsBlockedApp", "Notifications are off for SocialHub. Turn them on in the system Settings.") }
         /// Passkeys and devices
         public static var psPasskeys: String { L10n.string("settings.psPasskeys", "Passkeys and devices") }
         /// Audio in public posts
