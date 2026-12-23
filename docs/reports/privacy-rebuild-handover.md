@@ -122,3 +122,27 @@ Random per-account references instead of the account id: `billing_refs(account_i
 apple_token, created_at)` (migration 0135 in that chat's branch; ours no longer uses 0135),
 commits e21f8164e, 79eec3e83, 6ea3ad673, 0eecc7f0c, 2cf1014d8 (E2B rust-test passed
 2cf1014d8d9f). Proposal `privacy/proposals/billing.json` goes into the combined approval.
+
+## 23 Dec, evening: decision B, speed, schema check
+
+- **QR decision B (Marco, 23 Dec)** is built behind `privacy_qr_once`:
+  - a one-time key per code, in the QR text only;
+  - its sealed copy lives in Dragonfly only, with a TTL, and is handed out once (GETDEL);
+  - the first preview uses the code up;
+  - the owner gets a contentless push and an in-app notice with Remove and block, which rotates the profile key;
+  - lockdown and offline codes fall back to strict.
+  - Tests: PA-28..PA-32 (privacy_qr.rs, privacy_dump.rs::owner_is_told_and_can_remove).
+  - Remaining risk (recorded in the spec): whoever scans first within the validity time.
+- **Speed after a scan (PA-33)**, `connect_timing::scan_shows_the_full_result_fast_on_both_phones`, release build on E2B, sampled mobile round trips (median 120 ms):
+  - before: About me opened after about 2.7 s (8.8 s in the debug-build estimate) with the guest setup in the path, plus the GPS wait on iOS;
+  - after: scanner median 540 ms / p95 759 ms, owner median 670 ms / p95 894 ms;
+  - guest setup (median 0.93 s) now runs while the camera opens.
+  - Not yet measured on real iPhones (later, in the one Apple run).
+- **Schema check (Marco: no production access).** Tier 1 builds the schema from every migration and compares it with the allowlist. The deploy compares on the server and gets back only match or differs. The daily remote check is removed.
+- **Helpers:**
+  - b (tree 8b1f121) and d (tree 3b41e5fe, plus the social.rs/spaces.rs hunks) are green and waiting for Marco's combined approval;
+  - c is converging on b's mailbox (lands right after b);
+  - e is running.
+- **Open:**
+  - the web notice should show app-wide like Apple (parity defect, apple/README);
+  - port the QR to b's v2_contact_invite before b is switched on.
