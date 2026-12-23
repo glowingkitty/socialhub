@@ -41,13 +41,13 @@ final class MeetingCardUITests: SocialHubUITestCase {
         app.buttons["contact-save"].tap()
         waitFor(app.buttons["profile-met-at"])
         app.buttons["profile-met-at"].tap()
-        waitFor(any(app, "profile-met-here"))
+        // Each test waits for its own card or place: the scroll to the section can move the heading
+        // of a tall SocialHub card out of the accessibility tree.
     }
 
     func testASocialHubSpaceIsTheSpacesCardAndOpensItsPage() {
         let app = launch(appearance: "light", extra: ["-SHNoLocation"])
         saveContact(app, search: "xHain") { $0.otherElements["place-socialhub"].buttons.firstMatch }
-        waitFor(app.staticTexts["We met here"])
         let card = app.buttons["profile-meeting-open"]
         waitFor(card)
         XCTAssertTrue(card.label.contains("xHain"))
