@@ -98,6 +98,8 @@ export default function SettingsMenu({ groups, onClose, className = "", initialO
     <div ref={root} className={`settings-menu ${className}`} role="dialog" aria-label={t("settings.title")} data-component="SettingsMenu"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
+        // A sheet opened from a settings page closes itself; the page stays.
+        if ((event.target as HTMLElement).closest?.("dialog")) return;
         event.stopPropagation();
         if (current) setOpen(null);
         else onClose();
