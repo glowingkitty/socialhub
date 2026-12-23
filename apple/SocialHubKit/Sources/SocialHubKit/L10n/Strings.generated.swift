@@ -2710,6 +2710,8 @@ extension L10n {
         public static var backgroundFailed: String { L10n.string("composer.backgroundFailed", "Your post couldn’t be shared.") }
         /// Your post is shared.
         public static var backgroundShared: String { L10n.string("composer.backgroundShared", "Your post is shared.") }
+        /// Scheduling your post
+        public static var backgroundTaskScheduling: String { L10n.string("composer.backgroundTaskScheduling", "Scheduling your post") }
         /// Sharing your post
         public static var backgroundTaskTitle: String { L10n.string("composer.backgroundTaskTitle", "Sharing your post") }
         /// Posted.
@@ -2720,6 +2722,8 @@ extension L10n {
         public static func barPreparingVideo(percent: String) -> String { L10n.format("composer.barPreparingVideo", "Preparing video… %1$@%%", [L10n.Arg.string(percent)]) }
         /// Publishing…
         public static var barPublishing: String { L10n.string("composer.barPublishing", "Publishing…") }
+        /// Scheduling your post…
+        public static var barScheduling: String { L10n.string("composer.barScheduling", "Scheduling your post…") }
         /// Sharing your post…
         public static var barSharing: String { L10n.string("composer.barSharing", "Sharing your post…") }
         /// Uploading photo… {percent}%
@@ -3100,6 +3104,14 @@ extension L10n {
         public static func restrictionReviewNotBefore(date: String) -> String { L10n.format("composer.restrictionReviewNotBefore", "Posting is paused for your account. You can post again once a person has reviewed it, not before %1$@.", [L10n.Arg.string(date)]) }
         /// Posting is paused for your account. You can post again on {date}.
         public static func restrictionUntil(date: String) -> String { L10n.format("composer.restrictionUntil", "Posting is paused for your account. You can post again on %1$@.", [L10n.Arg.string(date)]) }
+        /// Scheduled for {date} at {time}
+        public static func scheduledOn(date: String, time: String) -> String { L10n.format("composer.scheduledOn", "Scheduled for %1$@ at %2$@", [L10n.Arg.string(date), L10n.Arg.string(time)]) }
+        /// Scheduled for today at {time}
+        public static func scheduledToday(time: String) -> String { L10n.format("composer.scheduledToday", "Scheduled for today at %1$@", [L10n.Arg.string(time)]) }
+        /// Scheduled for tomorrow at {time}
+        public static func scheduledTomorrow(time: String) -> String { L10n.format("composer.scheduledTomorrow", "Scheduled for tomorrow at %1$@", [L10n.Arg.string(time)]) }
+        /// Scheduling…
+        public static var scheduling: String { L10n.string("composer.scheduling", "Scheduling…") }
         /// Post shared.
         public static var shared: String { L10n.string("composer.shared", "Post shared.") }
         /// Post shared with the Paid partnership label.
