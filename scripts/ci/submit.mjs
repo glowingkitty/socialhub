@@ -71,8 +71,8 @@ function save() {
   writeFileSync(temp, JSON.stringify(record), { mode: 0o600 });
   renameSync(temp, recordPath);
 }
-function selected(platform) {
-  return execFileSync('node', ['scripts/ci/affected.mjs', base, revision, platform], { encoding: 'utf8' }).split('\n').filter(Boolean);
+function selected(platform, head = revision) {
+  return execFileSync('node', ['scripts/ci/affected.mjs', base, head, platform], { encoding: 'utf8' }).split('\n').filter(Boolean);
 }
 save();
 const title = `Apple CI tier1 ${token}`;
@@ -184,11 +184,25 @@ try {
   };
   // A change that reaches no app build (server, infra, docs, web, CI scripts) gets no Apple run
   // (owner, 23 Dec 2026; scripts/ci/apple-relevant.mjs). Web, real-backend and E2B checks still run.
-  const crateToml = (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } };
   const lockAt = (commit) => { try { return git('show', `${commit}:Cargo.lock`); } catch { return ''; } };
-  const relevance = appleRelevant({ changed: changes, crateToml, lock: { before: lockAt(base), after: lockAt(revision) },
-  patch: (file) => git('diff', base, revision, '--', file) });
+  const relevantAt = (head, changed) => appleRelevant({
+    changed,
+    crateToml: (name) => { try { return git('show', `${head}:crates/${name}/Cargo.toml`); } catch { return null; } },
+    lock: { before: lockAt(base), after: lockAt(head) },
+    patch: (file) => git('diff', base, head, '--', file),
+  });
+  const relevance = relevantAt(revision, changes);
   const appleChanged = relevance.needed;
+  // Owner, 23 Dec 2026: the server and web part of a mixed candidate lands without waiting for a Mac.
+  // When the first commits reach no app build, that prefix is tested on its own in E2B and
+  // fast-forwards dev at once; the rest still lands only after Apple. Put server/web commits first.
+  let prefix = null;
+  if (appleChanged && !checkOnly && !bootstrap) {
+    for (const commit of git('rev-list', '--reverse', `${base}..${revision}`).split('\n').filter(Boolean)) {
+      if (relevantAt(commit, git('diff', '--name-only', base, commit).split('\n')).needed) break;
+      prefix = commit;
+    }
+  }
   log(appleChanged ? `Tier 1 Apple runs: ${relevance.reason}` : `Tier 1 Apple: no Apple run (${relevance.reason})`);
   const apple = !appleChanged ? Promise.resolve({ conclusion: 'success', html_url: null }) : (async () => {
     const { id, run } = await attempt();
@@ -211,8 +225,12 @@ try {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
       + 'split it into one candidate per fix or feature and submit each on its own.');
   }
-  const shards = Math.min(8, Math.max(1, Math.ceil(webSpecs.length / 60)));  // E2B is plentiful: time over credits
-  const chunks = Array.from({ length: shards }, (_, n) => webSpecs.filter((_, i) => i % shards === n));
+  const shardsOf = (specs) => {
+    const count = Math.min(8, Math.max(1, Math.ceil(specs.length / 60)));  // E2B is plentiful: time over credits
+    return Array.from({ length: count }, (_, n) => specs.filter((_, i) => i % count === n));
+  };
+  const chunks = shardsOf(webSpecs);
+  const shards = chunks.length;
   if (shards > 1) log(`Tier 1 web runs ${webSpecs.length} specs in ${shards} parallel sandboxes`);
   const webRun = (commit, specs) => processOutput('scripts/e2b.sh',
     ['--revision', commit, '--timeout', '1800', 'tier1-web', ...specs, '--skip-quarantined']);
@@ -238,7 +256,25 @@ try {
   const backend = real.length
     ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
     : Promise.resolve(0);
+  const early = !prefix ? Promise.resolve() : (async () => {
+    log(`Tier 1: the server and web part ${prefix.slice(0, 12)} is tested on its own and lands without the Mac`);
+    const real = selected('real', prefix);
+    const codes = await Promise.all([
+      ...shardsOf(selected('web', prefix)).map((chunk) => webRun(prefix, chunk).then((run) => run.code)),
+      real.length ? processResult('scripts/e2b.sh', ['--revision', prefix, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined']) : 0,
+    ]);
+    if (codes.some(Boolean)) return log('Tier 1: the server and web part failed on its own; it waits for the whole candidate');
+    if (readFileSync(current, 'utf8') !== token) return;
+    fetchBranches();
+    if (sha('origin/dev') !== base) return log('Tier 1: dev advanced; the server and web part waits for the whole candidate');
+    status(prefix, tier1, 'success', 'server and web part of a mixed candidate; no app build reached');
+    lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${prefix}:refs/heads/dev`);
+    record.early = prefix;
+    save();
+    log(`Tier 1 landed the server and web part ${prefix} on dev; the Apple part follows`);
+  })().catch((error) => log(`Tier 1: the server and web part did not land early: ${error.message}`));
   const results = await Promise.allSettled([apple, web, backend]);
+  await early;
   if (readFileSync(current, 'utf8') !== token) throw new Error('A newer candidate superseded this submission');
   for (const result of results) if (result.status === 'rejected') log(result.reason.message);
   const [appleResult, webResult, backendResult] = results.map((r) => r.status === 'fulfilled' ? r.value : null);
@@ -261,7 +297,7 @@ try {
       execFileSync('node', ['scripts/ci/rules.mjs', '--apply'], { stdio: 'inherit' });
     } else {
       fetchBranches();
-      if (sha('origin/dev') !== base) throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
+      if (![base, record.early].includes(sha('origin/dev'))) throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
     }
     lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/dev`);
     record.integrated = true;
