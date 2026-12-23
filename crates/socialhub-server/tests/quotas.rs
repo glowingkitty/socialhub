@@ -229,26 +229,29 @@ fn public_photos_and_videos_share_units_and_private_videos_count_as_media() {
     let q = quota(&mut erin);
     assert_eq!(used(&q, "public_media", "day"), 6);
     assert_eq!(used(&q, "public_media", "month"), 6);
-    // Two more videos are fifteen units: over the day's fifteen (16 in all).
-    let two = [video(&mut erin), video(&mut erin)];
-    fail(
-        erin.post_payload_counted(
-            json!({"text":"two clips","media":two}),
-            "public",
-            None,
-            Some(2),
-        ),
-        "quota_public_media",
-    );
-    // A photo and a video still fit the day (12 of 15).
-    let mixed = [photo(&mut erin, 20), video(&mut erin)];
+    // A post carries photos or one video. A second video is 11 units; a third would be 16, over
+    // the day's fifteen; a photo still fits (12 of 15).
+    let v = video(&mut erin);
     erin.post_payload_counted(
-        json!({"text":"mixed","media":mixed}),
+        json!({"text":"clip 2","media":[v]}),
         "public",
         None,
         Some(1),
     )
     .unwrap();
+    let v = video(&mut erin);
+    fail(
+        erin.post_payload_counted(
+            json!({"text":"clip 3","media":[v]}),
+            "public",
+            None,
+            Some(1),
+        ),
+        "quota_public_media",
+    );
+    let p = photo(&mut erin, 20);
+    erin.post_with_media("photo 2", "public", None, &[p])
+        .unwrap();
     assert_eq!(used(&quota(&mut erin), "public_media", "day"), 12);
     // A text-only public post still works.
     erin.post("words only", "public", None).unwrap();
