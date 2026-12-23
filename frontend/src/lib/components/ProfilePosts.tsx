@@ -16,6 +16,7 @@ import PostSheet from "./PostSheet";
 import FilterPanel from "./FilterPanel";
 import PostCard from "./PostCard";
 import PostsOverview from "./PostsOverview";
+import ScheduledOwnPosts from "./ScheduledOwnPosts";
 import AiMediaToggle from "./AiMediaToggle";
 import { aiFilter, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
 import { isBlocked } from "#lib/blocks";
@@ -135,6 +136,8 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         query={query}
         profile
         scope={`profile:${personId}`}
+        // Only you see your scheduled posts, at the top of your own Posts tab.
+        scheduled={own && !publicView ? <ScheduledOwnPosts enabled={!dummy} /> : undefined}
         top={<>{hiddenPost ? <section className="hidden-post-pin" aria-label={t("posts.a11yHiddenPost")} data-hidden-post={hiddenPost.id}>
           {nextStepText(standing) ? <p className="hidden-post-next" data-next-step>{nextStepText(standing)}</p> : null}
           <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />

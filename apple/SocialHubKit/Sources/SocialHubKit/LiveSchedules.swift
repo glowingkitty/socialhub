@@ -95,6 +95,13 @@ extension LiveSession {
         try await call("post_reschedule", .object(args))
     }
 
+    /// "Post now" on a scheduled post (core `post_publish_now`): published at once; its Buffer
+    /// accounts get it now too. The feed is reloaded so it shows as "Your latest post".
+    public func publishScheduledNow(_ id: String) async throws {
+        try await call("post_publish_now", ["id": .string(id)])
+        try? await refreshFeed()
+    }
+
     public func cancelScheduledPost(_ id: String) async throws {
         try await call("post_schedule_cancel", ["id": .string(id)])
     }

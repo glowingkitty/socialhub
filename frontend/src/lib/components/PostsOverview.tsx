@@ -75,6 +75,8 @@ interface Props {
   target?: ReturnType<typeof ownPostTarget>;
   onCollapse: () => void;
   onOpen: (id: string) => void;
+  /** "Your scheduled post" (ScheduledOwnPosts): under the composer, above "Your latest post". */
+  scheduled?: ReactNode;
   onAuthor: (id: string) => void;
   onPins?: (ids: string[]) => void;
 }
@@ -97,7 +99,7 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 }
 
 export default function PostsOverview({
-  groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, ownMedia = [], notice, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, ownMedia = [], notice, onCollapse, onOpen, onAuthor, onPins, scheduled,
   scope = "feed", aiHidden = 0, pinnedCollapsed = false, top, publicAuthors,
 }: Props) {
   useStore();
@@ -353,6 +355,7 @@ export default function PostsOverview({
     >
       {target && !targetAvailable ? <p role="status" className="empty">{t("posts.targetUnavailable")}</p> : null}
       {top}
+      {scheduled}
       {pinned && !grid ? <LatestOwnRow key={pinned.id} post={pinned} covered={openText === pinned.id || mediaId === pinned.id}
         collapsed={pinnedCollapsed && !showPinned ? (
           <div className="latest-own-collapsed" data-pinned-collapsed data-pinned-post data-post-id={pinned.id}>

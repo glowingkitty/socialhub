@@ -93238,6 +93238,23 @@
       },
       "comment": "How the request was made; shown under the requester's name"
     },
+    "schedule.a11yOpenScheduled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open your scheduled post, %1$@: %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deinen geplanten Beitrag öffnen, %1$@: %2$@"
+          }
+        }
+      }
+    },
     "schedule.action": {
       "extractionState": "manual",
       "localizations": {
@@ -93251,6 +93268,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planen"
+          }
+        }
+      }
+    },
+    "schedule.allScheduled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your scheduled posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine geplanten Beiträge"
           }
         }
       }
@@ -93370,6 +93404,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zeit ändern: %1$@"
+          }
+        }
+      }
+    },
+    "schedule.changeTimeButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeit ändern"
+          }
+        }
+      }
+    },
+    "schedule.closeScheduled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließen"
           }
         }
       }
@@ -93677,6 +93745,40 @@
         }
       }
     },
+    "schedule.deleteConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this scheduled post? It won't be posted, here or on Buffer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen geplanten Beitrag löschen? Er wird nicht gepostet, weder hier noch über Buffer."
+          }
+        }
+      }
+    },
+    "schedule.deleteScheduled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschen"
+          }
+        }
+      }
+    },
     "schedule.edit": {
       "extractionState": "manual",
       "localizations": {
@@ -93690,6 +93792,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planung bearbeiten"
+          }
+        }
+      }
+    },
+    "schedule.editPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten"
+          }
+        }
+      }
+    },
+    "schedule.editText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text of the post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text des Beitrags"
           }
         }
       }
@@ -93898,6 +94034,23 @@
         }
       }
     },
+    "schedule.postNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt posten"
+          }
+        }
+      }
+    },
     "schedule.postScheduled": {
       "extractionState": "manual",
       "localizations": {
@@ -94000,6 +94153,40 @@
         }
       }
     },
+    "schedule.saveText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save text"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text speichern"
+          }
+        }
+      }
+    },
+    "schedule.saveTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeit speichern"
+          }
+        }
+      }
+    },
     "schedule.scheduleFor": {
       "extractionState": "manual",
       "localizations": {
@@ -94051,6 +94238,23 @@
         }
       }
     },
+    "schedule.scheduledPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplanter Beitrag"
+          }
+        }
+      }
+    },
     "schedule.setTime": {
       "extractionState": "manual",
       "localizations": {
@@ -94081,6 +94285,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diesen Post planen"
+          }
+        }
+      }
+    },
+    "schedule.showAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show all (%1$lld)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show all (%1$lld)"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Alle anzeigen (%1$lld)"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Alle anzeigen (%1$lld)"
+                }
+              }
+            }
           }
         }
       }
@@ -94166,6 +94411,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast 100 geplante Beiträge. Sobald einer rausgeht oder du einen löschst, kannst du weitere planen."
+          }
+        }
+      }
+    },
+    "schedule.whenDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ at %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ um %2$@"
+          }
+        }
+      }
+    },
+    "schedule.whenToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute um %1$@"
+          }
+        }
+      }
+    },
+    "schedule.whenTomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen um %1$@"
+          }
+        }
+      }
+    },
+    "schedule.yourScheduledPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your scheduled post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein geplanter Beitrag"
           }
         }
       }

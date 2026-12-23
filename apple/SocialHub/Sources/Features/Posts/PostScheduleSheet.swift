@@ -49,13 +49,16 @@ struct PostScheduleTime: View {
     var channels: [String] = []
     var dayLimit: Int? = nil
     var openPost: (String) -> Void = { _ in }
+    /// The button's title: "Set time" in the composer, "Save time" for a scheduled post.
+    var setLabel: String = L10n.Schedule.setTime
     let onSetTime: (Date) -> Void
     @State private var date: Date
     @State private var error = ""
 
     init(at: Date?, bufferNames: [String], nearby: [NearbyPost] = [], own: String? = nil, audience: String? = nil,
          channels: [String] = [], dayLimit: Int? = nil, openPost: @escaping (String) -> Void = { _ in },
-         onSetTime: @escaping (Date) -> Void) {
+         setLabel: String = L10n.Schedule.setTime, onSetTime: @escaping (Date) -> Void) {
+        self.setLabel = setLabel
         self.at = at
         self.bufferNames = bufferNames
         self.nearby = nearby
@@ -95,7 +98,7 @@ struct PostScheduleTime: View {
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("post-schedule-error")
             }
-            ChatDialogButton(title: L10n.Schedule.setTime, kind: .primary, identifier: "post-schedule-set") {
+            ChatDialogButton(title: setLabel, kind: .primary, identifier: "post-schedule-set") {
                 guard let chosen = PostSchedule.usable(date, now: Date()) else {
                     error = L10n.Schedule.dateRange
                     return

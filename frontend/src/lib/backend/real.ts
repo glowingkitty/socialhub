@@ -2671,6 +2671,7 @@ const realBackend: Backend = {
         async cancel(id) { await core("post_schedule_cancel", { id }); },
       };
     },
+    async publishNow(id) { await core("post_publish_now", { id }); },
     async scheduleBuffer(id, channels) {
       const result = await core<CrosspostResult>("crosspost", { post_id: id, channels, mode: "schedule" });
       return channels.every((channel) => result.crossposts?.some((job) => job.channel_id === channel && job.status === "queued"));

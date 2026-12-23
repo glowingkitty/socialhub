@@ -532,6 +532,8 @@ export type MediaAiCheck = { phase: "checking" } | { phase: "done"; ai: boolean 
 export interface PostsBackend {
   schedules?: () => Promise<import("../scheduled-messages").MessageSchedules>;
   scheduleBuffer?: (id: string, channels: string[]) => Promise<boolean>;
+  /** "Post now" on a scheduled post: published at once; its Buffer accounts get it now too. */
+  publishNow?: (id: string) => Promise<void>;
   get?(id: string): Promise<import("../types").Post | null>;
   /** A post shared into a chat, as this reader may see it now (docs/specs/chat-shared-items.md). */
   sharedPost?(id: string): Promise<import("../shared-items").SharedPostState>;

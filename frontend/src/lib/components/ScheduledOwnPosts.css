@@ -1,0 +1,10 @@
+/* "Your scheduled post" (ScheduledOwnPosts.tsx); the row reuses LatestOwnPost's card. */
+.scheduled-own-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.scheduled-own-meta, .scheduled-own-when { display: inline-flex; align-items: center; gap: 5px; }
+.scheduled-own-when { margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+.scheduled-own-list { display: grid; gap: 10px; }
+.scheduled-own-detail { display: grid; gap: 12px; }
+.scheduled-own-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.scheduled-own-edit textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: inherit; }
+.scheduled-own-confirm p { margin: 0 0 8px; }
+.scheduled-own-error { color: var(--error); margin: 0; }
