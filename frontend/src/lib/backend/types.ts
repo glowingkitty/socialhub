@@ -19,6 +19,9 @@ import type { PreparedPostMedia } from "../demo-post-media";
 export type BackendMode = "fixtures" | "real";
 
 /** The private profile's shared fields (core `profile_shared_set`, docs/specs/private-profile.md). */
+/** A QR code made on this device: its slot times and its one-time key (`once`, decision B). */
+export interface QrUpcoming { token: string; starts_at_ms: number; ends_at_ms: number; once?: string }
+
 export interface SharedProfile {
   filter_profile?: import("../people-filters").PeopleFilterProfile | null;
   name?: string | null;
@@ -791,21 +794,36 @@ export interface Backend {
      */
     instant?(): Promise<{
       token: string; refresh_in_ms: number; profile_key?: string | null;
-      upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[];
+      upcoming: QrUpcoming[];
     } | null>;
     /** Reload the QR material in the background (a new profile key, a registered key). */
     refreshMaterial?(): void;
-    /** While the QR is shown: sync peer cards every second, so whoever scans gets this
-     * device's card (and with it the profile key) at once (privacy PA-4). Returns a stop. */
-    watchScans?(): () => void;
+    /** While the QR is shown: leave a sealed one-time copy per code (Marco's decision B, PA-29),
+     * so whoever scans one opens About me at once. Background; errors are ignored. */
+    publishCopies?(codes: QrUpcoming[]): void;
+    /** While the QR is shown: a long-poll that calls `onScan` the moment a code of this device
+     * is used (instead of polling). Returns a stop. */
+    watchScans?(onScan: () => void): () => void;
+    /** The newest person who connected by scanning this device's code: their sealed
+     * introduction (name, photo), or `null`. */
+    scanned?(): Promise<import("../social").PendingRequest | null>;
+    /** Remove and block someone who scanned (PA-30): ends the connection, rotates the profile
+     * key, blocks them. What they already saw stays with them. */
+    removeAndBlock?(personId: string): Promise<void>;
+    /** Start a guest's device setup while the scanner camera opens (no code needed). */
+    prepare?(): Promise<void>;
     local(): Promise<{
       token: string; refresh_in_ms: number; profile_key?: string | null;
       /** This and the next codes with the local times they are shown (ms since 1970). */
-      upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[];
+      upcoming: QrUpcoming[];
     } | null>;
     preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft; hasSharedProfile: boolean }>;
     saveScannedContact(draft: ContactDraft, hasSharedProfile: boolean): Promise<SavedContact>;
-    redeem(ticket: string, token: string, peer: CorePerson): Promise<void>;
+    /** `once`: the code's one-time key from the QR (`&o=`). `profile`: About me, opened at once
+     * from the one-time copy, or `null` (it then arrives with the owner's first card). */
+    redeem(ticket: string, token: string, peer: CorePerson, once?: string): Promise<{ profile: SharedProfile | null }>;
+    /** After the profile opened: this device's card to the new connection, then refresh. */
+    afterRedeem?(peer: CorePerson): Promise<void>;
     sharePlace(peer: string, place: CorePlace): Promise<void>;
     scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;
     requests(): Promise<{ id: string; name: string }[]>;
