@@ -270,11 +270,18 @@ try {
   const backend = real.length
     ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
     : Promise.resolve(0);
+  const existsAt = (commit, spec) => {
+    try { git('cat-file', '-e', `${commit}:frontend/${spec.replace(/^frontend\//, '')}`); return true; } catch { return false; }
+  };
   const early = !prefix ? Promise.resolve() : (async () => {
     log(`Tier 1: the server and web part ${prefix.slice(0, 12)} is tested on its own and lands without the Mac`);
     const real = selected('real', prefix);
     const codes = await Promise.all([
-      ...shardsOf(selected('web', prefix)).map((chunk) => webRun(prefix, chunk).then((run) => run.code)),
+      // The early part must pass every web spec the whole candidate selects, not only its own: a
+      // spec the later commits update then fails here and the part waits for the whole (23 Dec:
+      // an early part landed half a web feature and turned post-documents red on dev).
+      ...shardsOf([...new Set([...selected('web', prefix), ...webSpecs.filter((spec) => existsAt(prefix, spec))])])
+        .map((chunk) => webRun(prefix, chunk).then((run) => run.code)),
       real.length ? processResult('scripts/e2b.sh', ['--revision', prefix, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined']) : 0,
     ]);
     if (codes.some(Boolean)) return log('Tier 1: the server and web part failed on its own; it waits for the whole candidate');
