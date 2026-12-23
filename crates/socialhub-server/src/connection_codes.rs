@@ -576,7 +576,36 @@ async fn redeem(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    // PA-4: the scanner's profile key comes in the issuer's peer card, so wake the issuer's
+    // devices to publish it now instead of at their next poll. The push names nobody.
+    if s.settings.privacy_qr_strict {
+        connections_wake(&s, &issuer);
+    }
     Ok(Json(json!({"id":id,"state":"accepted"})))
+}
+
+/// A content-free background push: "your connections changed" (no person, no id), so the
+/// issuer's device syncs its peer cards at once (privacy stage a, PA-4 / PA-10).
+pub(crate) fn connections_wake(s: &AppState, account: &str) {
+    let state = s.clone();
+    let account = account.to_owned();
+    tokio::spawn(async move {
+        let topic = crate::apns::alert_topic(&state).to_owned();
+        let payload = json!({"aps":{"content-available":1},"kind":"connections_sync"});
+        let push = crate::apns::Push {
+            kind: "connections_sync",
+            push_type: "background",
+            topic: &topic,
+            payload: &payload,
+            expiration: None,
+            collapse: Some("connections-sync"),
+        };
+        if let Err(error) =
+            crate::apns::push_all(&state, crate::apns::Table::Alert, &account, &push).await
+        {
+            eprintln!("connections wake: {error}");
+        }
+    });
 }
 
 #[cfg(test)]

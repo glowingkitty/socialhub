@@ -219,7 +219,9 @@ export default function ShareProfile(props: Props) {
     void refresh();
     // A changed profile key reaches the next batch (local; queued behind other core work).
     connections.refreshMaterial?.();
-    return () => { active = false; clearTimeout(timer); };
+    // Privacy PA-4: whoever scans gets this device's card (with the profile key) within a second.
+    const stopWatch = connections.watchScans?.();
+    return () => { active = false; clearTimeout(timer); stopWatch?.(); };
   }, [connections]);
   useEffect(() => {
     if (typeof window === "undefined" || live) return;

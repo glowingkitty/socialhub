@@ -118,6 +118,16 @@ final class AlertPushes: NSObject {
         return try await live.refreshScheduledMessages()
     }
 
+    /// Someone redeemed this account's QR code (`connections_sync`, a background push with no
+    /// ids; privacy stage a, PA-4): sync now, so the new contact gets this device's peer card,
+    /// and with it the profile key, without waiting for the next poll.
+    func syncConnections() async -> Bool {
+        guard let live = model?.guest.live else { return false }
+        await live.start()
+        await live.poll()
+        return true
+    }
+
     /// The UI language for the extension (shared keychain) and the call actions in it.
     private func applyLanguage() {
         NotificationKeychain.saveLanguage(L10n.language)
@@ -537,6 +547,9 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
             await MainActor.run { PhotoQuestionScheduler.shared.wake() }
             return .newData
         }
+        if userInfo["kind"] as? String == "connections_sync" {
+            return await AlertPushes.shared.syncConnections() ? .newData : .noData
+        }
         // A space check-in from someone you met: shown only if that space is saved here.
         if userInfo["kind"] as? String == CheckinNotices.kind {
             return await CheckinNotices.handle(userInfo) ? .newData : .noData
@@ -587,6 +600,10 @@ final class SocialHubAppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
         if userInfo["kind"] as? String == "photo_questions" {
             Task { @MainActor in PhotoQuestionScheduler.shared.wake() }
+            return
+        }
+        if userInfo["kind"] as? String == "connections_sync" {
+            Task { @MainActor in _ = await AlertPushes.shared.syncConnections() }
             return
         }
         if userInfo["kind"] as? String == CheckinNotices.kind {

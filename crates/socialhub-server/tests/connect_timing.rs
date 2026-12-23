@@ -372,14 +372,15 @@ fn qr_connect_timing_for_a_new_guest_scanning_an_account() {
     report("Owner (next poll)", &owner_steps);
     println!("\nseen: {seen}");
     // Until the profile opens: the scanner's steps up to the open plus the owner's next poll
-    // (PA-4: the key travels in the owner's card), plus half the owner's 3 s poll interval.
+    // (PA-4: the key travels in the owner's card), plus half the 1 s card sync that runs while
+    // the owner's QR is shown (web `watchScans`; Apple also gets the `connections_sync` wake).
     let until_open: u64 = steps
         .iter()
         .take_while(|s| s.name != "About me opens (after the owner's card)")
         .chain(owner_steps.iter())
         .map(|s| s.ms as u64 + s.rounds * PHONE_RTT_MS)
         .sum::<u64>()
-        + 1_500;
+        + 500;
     println!("until the profile opens (phone estimate): {until_open} ms; whole flow {total} ms");
     // PA-4: the scan shows nothing private; About me, picture and background open once the
     // owner's card arrived; met posts after the owner's device wrapped the met key.

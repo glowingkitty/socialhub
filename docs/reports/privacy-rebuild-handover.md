@@ -91,3 +91,19 @@ round trip. To do before staging; re-measure with `connect_timing`.
   approval from Marco).
 - Told Marco: before Congress guard rails + stage a (+ e if green by 26 Dec 18:00); b, c, d
   right after. Asked for his yes to make privacy-guard a required check on dev and main.
+
+## Guard gap to fix in the combined approval
+
+`lib.mjs pushFields` reads only `apns::push_each|apns::push|webpush::send*` calls and `Alert`
+literals outside the push files; `apns::push_all` (photo_confirmation.rs wake, chat scheduling,
+connection_codes.rs `connections_wake`) is not read. Their payloads today hold only `aps`,
+`content-available`, `kind` (and `sealed`), all allowlisted, but the guard must see them. Add
+`apns::push_all` to the call list together with the stage b–d allowlist growth (needs Marco's
+yes: guard file).
+
+## QR open speed (PA-4)
+
+Owner side: web syncs peer cards every 1 s while the QR is shown (`watchScans`); Apple gets a
+`connections_sync` background wake on redemption and on a first peer card (server, only with
+`privacy_qr_strict`). Scanner side: web polls every 1 s for 15 s after redeeming; Apple gets the
+same wake when the owner's first card arrives. Allowed parity difference: web has no silent push.
