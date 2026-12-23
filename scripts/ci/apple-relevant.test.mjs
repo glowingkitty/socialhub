@@ -19,12 +19,14 @@ test('the app crates are found through path dependencies, not dev-dependencies',
 
 test('server, infra, docs, licence, web and CI-script changes need no Apple run', () => {
   assert.equal(decide(['crates/socialhub-server/src/billing.rs', 'infra/hetzner/setup.sh', 'docs/runbooks/x.md',
-    'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'frontend/src/App.tsx', 'scripts/ci/submit.mjs', 'AGENTS.md', 'compose.yaml']), false);
+    'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'frontend/src/App.tsx', 'scripts/ci/submit.mjs', 'AGENTS.md', 'compose.yaml',
+    'privacy/proposals/billing.json', 'apple/README.md', 'apple/AGENTS.md']), false);
 });
 
 test('app code, shared Rust the apps build, and anything unclassified keep the Apple run', () => {
   for (const file of ['apple/SocialHub/Sources/App/SocialHubApp.swift', 'crates/socialhub-crypto/src/lib.rs',
-    'Cargo.toml', 'rust-toolchain.toml', 'tests/core-flows.json', 'catalog/new.json', '.github/workflows/apple.yml', 'scripts/apple-remote-release.sh']) {
+    'Cargo.toml', 'rust-toolchain.toml', 'tests/core-flows.json', 'catalog/new.json', '.github/workflows/apple.yml', 'scripts/apple-remote-release.sh',
+    'apple/SocialHub/Resources/Legal/privacy-policy.md']) {
     assert.equal(decide([file]), true, file);
   }
 });

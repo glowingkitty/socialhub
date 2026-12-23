@@ -10,6 +10,9 @@ const outside = [
   /^docs\//, /^infra\//, /^frontend\//, /^web\//, /^scripts\/(?!apple)/, /^\.agents\//, /^\.claude\//,
   /^compose[\w.-]*\.ya?ml$/, /^(LICENSE|THIRD_PARTY_NOTICES|README|SECURITY|HANDOVER|AGENTS|AGENTS\.override|CLAUDE)(\.md)?$/,
   /^\.github\/workflows\/(?!apple)[\w-]+\.ya?ml$/, /^\.gitignore$/, /^\.disk-policy\.json$/,
+  // privacy/: proposals and allowlists the server and web read; apple/*.md: docs beside the project
+  // (bundled legal texts live under apple/SocialHub/Resources and still count).
+  /^privacy\//, /^apple\/[^/]+\.md$/,
 ];
 // The crates the Apple apps link: everything they depend on is found from these.
 export const appRoots = ['socialhub-apple-core', 'socialhub-apple-spike-bridge', 'socialhub-signal-import-bridge'];
