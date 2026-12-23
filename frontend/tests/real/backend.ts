@@ -283,6 +283,18 @@ export async function expectContact(page: Page, name: string, present = true) {
 }
 
 /** The native CLI as another device of the same account (own journal in a temp dir). */
+/**
+ * Grant an account the test entitlement from a CLI device, then sign that device out. Its free key
+ * packages go with it, so a new chat claims the account's open browser (the server takes any free
+ * package) and not a device that never comes online again to add the others.
+ */
+export async function entitle(a: Account) {
+  const cli = cliDevice();
+  await cli.login(a.email);
+  cli.run(['development-entitlement']);
+  cli.run(['logout']);
+}
+
 export function cliDevice() {
   const session = path.join(mkdtempSync(path.join(tmpdir(), 'socialhub-cli-')), 'session.json');
   const run = (args: string[], input: string[] = [PASSWORD]) => {

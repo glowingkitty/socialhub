@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { proofCaptions } from './proof';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, openAccount, signUp, type Account, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -58,9 +58,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await signUp(page, alice);
     await signUp(bobPage, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, bobPage, alice, bob);
     const bodies: Buffer[] = [];
@@ -192,9 +190,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
     for (const account of [alice, bob, carol]) {
-      const cli = cliDevice();
-      await cli.login(account.email);
-      cli.run(['development-entitlement']);
+      await entitle(account);
     }
     await connect(page, bobPage, alice, bob);
     await connect(page, carolPage, alice, carol);
@@ -388,9 +384,7 @@ test('deleting queued or failed sends prevents later delivery', async ({ page, b
     await signUp(page, alice);
     await signUp(bobPage, bob);
     for (const person of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(person.email);
-      cli.run(['development-entitlement']);
+      await entitle(person);
     }
     await connect(page, bobPage, alice, bob);
     const open = async (target: Page, name: string) => {
