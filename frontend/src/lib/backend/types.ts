@@ -740,8 +740,6 @@ export interface Backend {
     portal(): Promise<{ url: string }>;
     /** Back from Checkout: Stripe's session id from the return URL. */
     finish(session: string): Promise<import("../billing").BillingStatus>;
-    /** Back from the portal (a plan change): the server reads the subscription back from Stripe. */
-    refresh?(): Promise<import("../billing").BillingStatus>;
     /** The launch promo's welcome note was shown (once, on any device). */
     welcomeSeen(): Promise<void>;
   };

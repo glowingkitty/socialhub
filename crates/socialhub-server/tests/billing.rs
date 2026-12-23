@@ -658,7 +658,7 @@ fn subscribers_change_plan_on_the_portals_confirm_page() {
         .unwrap()
         .starts_with("https://billing.stripe.test/"));
 
-    // Back from the portal before the webhook: the page reads the subscription back.
+    // Back from the portal before the webhook: the plan page reads the subscription back.
     let mut bob = s.user("bob", false);
     let mut moved = subscription(&id, "active", "max", "month");
     moved["customer"] = json!("cus_other");
@@ -668,25 +668,22 @@ fn subscribers_change_plan_on_the_portals_confirm_page() {
         .subscriptions
         .insert("sub_1".into(), moved.clone());
     // A subscription of another customer is never taken over.
-    assert_eq!(
-        alice.post_json("/billing/refresh", json!({})).unwrap()["plan"],
-        "plus"
-    );
+    assert_eq!(billing(&mut alice)["plan"], "plus");
     moved["customer"] = json!("cus_1");
     calls
         .lock()
         .unwrap()
         .subscriptions
         .insert("sub_1".into(), moved);
-    let r = alice.post_json("/billing/refresh", json!({})).unwrap();
-    assert_eq!(r["plan"], "max");
     assert_eq!(billing(&mut alice)["plan"], "max");
-    // Someone without a subscription reads nothing back.
-    assert_ne!(
-        bob.post_json("/billing/refresh", json!({})).unwrap()["plan"],
-        "max"
-    );
-    // A later webhook still applies (the read-back kept the event time).
+    // Someone who opened no portal reads nothing back.
+    assert_ne!(billing(&mut bob)["plan"], "max");
+    // A later webhook still applies (the read-back kept the event time); Stripe has it too.
+    calls
+        .lock()
+        .unwrap()
+        .subscriptions
+        .insert("sub_1".into(), subscription(&id, "active", "pro", "month"));
     deliver(
         &s,
         "evt_3",
