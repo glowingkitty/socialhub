@@ -60,6 +60,10 @@ pub struct AppleSettings {
     /// Production only: account ids whose sandbox purchases count (for App Review). Empty by
     /// default; adding anyone needs the owner's explicit yes. Server config only.
     pub sandbox_accounts: Vec<String>,
+    /// Whether the apps sell plans, per platform (owner decision, 23 Dec 2026: off until the
+    /// App Store release). Off: the apps show no buy button, no price and call no StoreKit
+    /// purchase, and the server refuses app purchases. Turning it on needs no app release.
+    pub purchases: ApplePurchases,
     /// Development only (tests): a root certificate (PEM) to use instead of Apple's.
     pub root_pem: Option<String>,
 }
@@ -69,8 +73,21 @@ impl Default for AppleSettings {
             bundle_id: "dev.socialhub.app".into(),
             environment: "Sandbox".into(),
             sandbox_accounts: Vec::new(),
+            purchases: ApplePurchases::default(),
             root_pem: None,
         }
+    }
+}
+/// `SOCIALHUB_BILLING` `apple.purchases`: `{"ios": false, "macos": false}` by default.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ApplePurchases {
+    pub ios: bool,
+    pub macos: bool,
+}
+impl ApplePurchases {
+    pub fn any(&self) -> bool {
+        self.ios || self.macos
     }
 }
 impl AppleSettings {
@@ -501,6 +518,10 @@ pub(super) async fn transaction(
         return Err(ApiError::new(403, "account_required"));
     }
     let apple = &s.settings.billing.apple;
+    if !apple.purchases.any() {
+        // The apps sell nothing yet; a web-bought plan works there as usual.
+        return Err(ApiError::new(403, "app_purchases_off"));
+    }
     let sent = verified(&s, &d.signed_transaction)?;
     let mut sub = subscription(apple, &sent, None, s.now()).map_err(|why| {
         eprintln!("billing: apple transaction refused ({why})");
