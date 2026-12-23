@@ -58,6 +58,8 @@ public enum NotificationKind: String, Sendable, CaseIterable {
     case connectionRequest = "connection_request"
     case messageRequest = "message_request"
     case groupJoinRequest = "group_join_request"
+    /// Someone connected with your QR code (PA-30): the push names no one; the app shows who.
+    case qrConnected = "qr_connected"
     case test
 }
 
@@ -238,6 +240,7 @@ public enum NotificationTexts {
         case .missedCall: NotificationText(title: L10n.Notifications.callMissed, body: "")
         case .like: NotificationText(title: L10n.Notifications.likeGeneric, body: "")
         case .comment: NotificationText(title: L10n.Notifications.commentGeneric, body: "")
+        case .qrConnected: NotificationText(title: L10n.Profile.scanConnectedSomeone, body: "")
         default: nil
         }
     }

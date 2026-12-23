@@ -204,11 +204,47 @@ extension LiveSession {
         return try await saveContact(scan.prefill.draft, id: nil, existing: nil, photo: scan.prefill.photo, removePhoto: false)
     }
 
+    /// Makes the connection and returns as soon as their profile can open (Marco, 23 Dec: speed
+    /// after a scan). With the code's one-time key (`&o=`, decision B) the redemption also returns
+    /// their sealed profile, opened by the core, so About me shows at once; the card to them goes
+    /// in `finishScannedConnection`, after the profile opened.
     public func redeemConnection(_ scan: ScannedConnection) async throws {
         try await connectDevice(.connect)
-        try await call("connection_redeem", ["ticket": .string(scan.ticket), "token": .string(scan.code.token), "peer": scan.peer])
-        _ = remember(scan.peer)
+        let result = try await call("connection_redeem", [
+            "ticket": .string(scan.ticket), "token": .string(scan.code.token), "peer": scan.peer,
+            "once": scan.code.once.map(JSONValue.string) ?? .null, "card": false,
+        ])
+        let id = remember(scan.peer)
+        guard let coreId = scan.peer["id"].text else { return }
+        if let index = people.firstIndex(where: { $0.id == id }) {
+            // The server accepted the scan: connected now; the connections list confirms it later.
+            people[index].connected = true
+            if let name = result["private_profile"]["shared"]["name"].text { people[index].name = displayName(coreId, fallback: name) }
+        }
+        let shared = result["private_profile"]["shared"]
+        if shared.object != nil { applyPeerPrivateProfile(coreId, shared: shared) }
+        onChange?()
+        // Their private picture and background open with the manifests the core just stored.
+        refreshPeerImagesLater()
+        refreshPeerBackgroundsLater()
+    }
+
+    /// After the scanned profile opened, in the background: this device's card to them (its
+    /// profile key and names), then the connections list.
+    public func finishScannedConnection(_ scan: ScannedConnection) async {
+        if let coreId = scan.peer["id"].text {
+            _ = try? await call("connection_card_publish", ["peer_id": .string(coreId)])
+        }
         try? await refreshConnections()
+    }
+
+    /// When the scanner camera opens: a guest who already has a name and consent registers its
+    /// device now, while the camera looks for a code, so nothing waits on it after the scan.
+    /// Never asks for anything (the name sheet still comes after a scan when needed).
+    public func prepareForScan() async {
+        await start()
+        guard phase != .signedIn, hasProfile else { return }
+        try? await connectDevice(.connect)
     }
 
     public func shareMeetingPlace(with peer: String, place: MeetingPlace, on contact: SavedContact) async throws {
