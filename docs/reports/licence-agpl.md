@@ -1,13 +1,13 @@
 # Licence decision: AGPL-3.0
 
-Updated: 2026-11-23. Status: decided, not yet applied. The repository is still private and there is no `LICENSE` file yet.
+Updated: 2026-12-23. Status: applied. `LICENSE` (unmodified official AGPL-3.0 text) is on `main`, every manifest carries `AGPL-3.0-only`, and the README states what the licence does not cover. The App Store route and the contribution policy are still open (below).
 
 ## Decision
 
 On 23 Nov 2026 Marco decided to open-source SocialHub under the **GNU Affero General Public License v3 (AGPL-3.0)**.
 
 - **Apache-2.0 was rejected.** A public-release review earlier that day (chat `19bddf34`) recommended Apache-2.0 and sent the question to Discord. This decision replaces that recommendation. The recommendation was never written to a tracked repo file. It appeared only in that chat's answer and in the local Discord push log, which is not committed. This report is the record that replaces it.
-- **"-only" or "-or-later" is still open.** The docs show no existing preference. Until Marco decides, this repo writes `AGPL-3.0`. That SPDX identifier is deprecated, and Cargo's `license` field and SPDX headers need either `AGPL-3.0-only` or `AGPL-3.0-or-later`.
+- **Decided 23 Dec 2026: `AGPL-3.0-only`** (the plain v3 text with no "or later" grant). The older note follows for the record: **"-only" or "-or-later" was open.** The docs show no existing preference. Until Marco decides, this repo writes `AGPL-3.0`. That SPDX identifier is deprecated, and Cargo's `license` field and SPDX headers need either `AGPL-3.0-only` or `AGPL-3.0-or-later`.
 
 ## What AGPL-3.0 means for SocialHub
 
@@ -229,3 +229,19 @@ with the MIT `onnxruntime-web` package (1.31.1), stores downloaded assets in
 origin-private browser storage, and synthesizes local PCM in a dedicated worker.
 The weights and styles are fetched from the publisher at runtime and retain their
 OpenRAIL-M license.
+
+## Added 23 Dec 2026 (licence applied)
+
+- Added `LICENSE` (byte-identical to gnu.org's agpl-3.0.txt), `license = "AGPL-3.0-only"` in all 14
+  workspace crates and `frontend/package.json`, the SPDX line in the README, and
+  [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). No per-file headers.
+- Authors in git history: all commits are by `glowingkitty` or by the "Kitty" identity from the
+  build Mac (34 commits, same owner); no co-authors, no outside pull requests.
+- Real open problems for the public repository (not licence conflicts for the code itself):
+  1. **Voz / Desert Ant Labs** is proprietary and linked into the Apple app (see 5 Dec). Source on
+     GitHub stays AGPL, but a combined binary needs a section 7 permission or a build without Voz.
+  2. **Unverified icon-set glyphs** (media inventory 3b/3d): Font Awesome needs attribution
+     (added to the notices), Gridicons is GPL-2.0-or-later, and 8 glyphs have unknown origin.
+  3. **Platform logos** (Signal, Instagram, Telegram, WhatsApp, map providers) are trademarks.
+  4. **Model weights** fetched at run time have their own licences (OpenRAIL-M for Supertonic, CC BY 4.0
+     for Parakeet; the SFace training data is undocumented).
