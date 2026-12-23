@@ -60,9 +60,20 @@ x-app: &app
     SOCIALHUB_APNS_KEY: "${SOCIALHUB_APNS_KEY:-}"
     SOCIALHUB_APNS_KEY_ID: "${SOCIALHUB_APNS_KEY_ID:-}"
     SOCIALHUB_APNS_TEAM_ID: "${SOCIALHUB_APNS_TEAM_ID:-}"
+    # Paid plans (docs/specs/subscriptions.md section 7). Production is Stripe LIVE mode, fixed
+    # here: a test key turns billing off. Keys come from /etc/socialhub/local.env (`app-secret`,
+    # on this VM only, never Vault); payments stay off until `app-secret billing on`.
+    SOCIALHUB_STRIPE_MODE: "live"
+    # Real App Store purchases only: a sandbox (TestFlight) purchase unlocks nothing here.
+    SOCIALHUB_APPLE_ENVIRONMENT: "Production"
+    SOCIALHUB_STRIPE_LIVE_ENABLED: "${SOCIALHUB_STRIPE_LIVE_ENABLED:-false}"
+    SOCIALHUB_BILLING: "${SOCIALHUB_BILLING:-}"
     SOCIALHUB_STRIPE_SECRET_KEY: "${SOCIALHUB_STRIPE_SECRET_KEY:-}"
     SOCIALHUB_STRIPE_PUBLISHABLE_KEY: "${SOCIALHUB_STRIPE_PUBLISHABLE_KEY:-}"
     SOCIALHUB_STRIPE_WEBHOOK_SECRET: "${SOCIALHUB_STRIPE_WEBHOOK_SECRET:-}"
+    SOCIALHUB_APPLE_IAP_KEY_ID: "${SOCIALHUB_APPLE_IAP_KEY_ID:-}"
+    SOCIALHUB_APPLE_IAP_ISSUER_ID: "${SOCIALHUB_APPLE_IAP_ISSUER_ID:-}"
+    SOCIALHUB_APPLE_IAP_PRIVATE_KEY: "${SOCIALHUB_APPLE_IAP_PRIVATE_KEY:-}"
 
 services:
   postgres:

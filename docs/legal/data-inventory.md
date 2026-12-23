@@ -297,6 +297,26 @@ Access: operators (moderation and legal CLI), and for reports the decision is sh
 
 While a **legal hold** is active for an account (only on a valid order, docs/legal/data-requests.md), the retention jobs skip that account's rows in `key_material_audit`, `connection_requests`, `reports` (and their evidence), `strikes`, `rejected_attempts`, `rejected_posts`, `moderation_notices`, `account_restrictions`, `csam_reports`, deleted posts kept for a report, and the chat messages it sent; guest expiry skips it; account deletion keeps a copy in `legal_hold_preserved` and its storage objects in `legal_hold_objects`. Nothing new is collected. Chat files and media still expire after 7 days (they are encrypted and unreadable to us).
 
+### Paid plans (docs/specs/subscriptions.md section 7)
+
+Stripe sells the web plans as merchant of record (Managed Payments); Apple sells the in-app plans.
+Neither receives a username, contact, post or activity from us, and no email address is sent to
+Stripe from the server. Card data, names, billing addresses and the buyer's email are collected by
+Stripe on its own Checkout page and never reach us.
+
+| Table | Content | Server can read | Retention | Basis |
+|---|---|---|---|---|
+| `billing_refs` | account, a random reference (16 random bytes, base64url) sent to Stripe as `client_reference_id` and metadata, and a random UUID the apps pass to Apple as `appAccountToken`, both **instead of the account id** | plaintext | with the account | Contract |
+| `billing_customers` | account, Stripe customer id | plaintext | with the account | Contract |
+| `billing_subscriptions` | subscription id (Stripe) or original transaction id (Apple), account, customer id, source, plan, monthly/yearly, status, billing anchor and period, cancel-at-period-end, last payment result (paid, failed, refunded), newest applied event time | plaintext | with the account | Contract |
+| `billing_events` | ids and types of handled Stripe events and Apple notifications (no content) | plaintext | 60 days | Contract (duplicate protection) |
+| `billing_cancellations` | subscription ids of erased accounts still to cancel at Stripe (no account) | plaintext | until Stripe confirms | Contract |
+| `billing_sync` | when the worker last reconciled with Stripe (no personal data) | — | kept | — |
+
+Secrets: the live Stripe restricted key and the webhook signing secret exist only on the production
+VM (`/etc/socialhub/local.env`, root-only, set with `app-secret`); never in Vault, git, logs or
+backups. Billing log lines pass through a redaction of every Stripe credential.
+
 ### Infrastructure
 
 | Table | Content | Retention |
@@ -377,6 +397,8 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | Vercel Inc. (USA) | processor | IP and request data when loading the web app | USA | DPA (DPF) needed |
 | OpenStreetMap tiles (OSMF, UK), Photon (komoot, Germany), Overpass API (FOSSGIS, Germany) | **independent controllers**, called from the browser | IP, viewed map area, typed search text, coordinates for "near me"; the contact form reverse-geocodes the current position automatically when permission was granted earlier **(F22)** | UK/DE | to decide: proxy or disclose |
 | Apple (MapKit, CLGeocoder, App Store, TestFlight) | independent controller | search text, coordinates | — | disclosed |
+| Stripe (merchant of record for web plans, Managed Payments) | independent controller as the seller (to confirm) | from us: the random billing reference, the chosen price, return addresses; Stripe collects the buyer's email, payment details and country itself | EU / USA (Stripe) | live mode off until the owner switches it on; disclosed in the privacy policy |
+| Apple In-App Purchase | independent controller (App Store) | from the app: a random per-account UUID as `appAccountToken` (Apple's mechanism to link a purchase to the account), never the account id | — | disclosed |
 | Buffer Inc. (USA), only when a person connects their own Buffer account | independent controller under the person's own Buffer agreement; we pass data on at their request | the person's Buffer API key (per request, not stored), text and full-quality, metadata-stripped media of the public posts they choose to cross-post | USA | disclosed in the privacy policy; role split to confirm |
 | Backups | — | **none exist yet (F23)** | — | — |
 

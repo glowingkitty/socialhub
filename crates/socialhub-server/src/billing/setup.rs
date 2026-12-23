@@ -1,5 +1,5 @@
-//! `socialhub-server billing-setup`: create or update the Stripe catalog (sandbox only),
-//! idempotently. Products `socialhub_<plan>` with the Managed Payments tax code, one active
+//! `socialhub-server billing-setup [--live]`: create or update the Stripe catalog of the
+//! configured mode (test on staging, live only on production), idempotently. Products `socialhub_<plan>` with the Managed Payments tax code, one active
 //! gross (VAT-inclusive) price per plan and interval found by its lookup key
 //! `socialhub_<plan>_<interval>`, the Customer Portal configuration, and a check (or creation)
 //! of the webhook endpoint. Running it twice changes nothing the second time.
@@ -13,15 +13,17 @@ use serde_json::{json, Value};
 
 /// Marks the portal configuration this server uses.
 const PORTAL_TAG: &str = "plans";
-pub const WEBHOOK_EVENTS: [&str; 8] = [
+pub const WEBHOOK_EVENTS: [&str; 10] = [
     "checkout.session.completed",
     "checkout.session.async_payment_succeeded",
     "customer.subscription.created",
     "customer.subscription.updated",
     "customer.subscription.deleted",
     "customer.subscription.paused",
+    "customer.subscription.resumed",
     "invoice.paid",
     "invoice.payment_failed",
+    "charge.refunded",
 ];
 
 fn product_id(plan: Plan) -> String {
@@ -60,7 +62,13 @@ pub async fn portal_configuration(stripe: &Stripe) -> Result<Option<String>, Str
 
 pub struct Options {
     pub dry_run: bool,
-    /// The staging webhook URL to check (and create with `create_webhook`).
+    /// The key's mode (checked by the caller); names the webhook endpoint.
+    pub mode: super::stripe::Mode,
+    /// Create one Checkout Session with Managed Payments and expire it at once.
+    pub check_checkout: bool,
+    /// The web app's address, for the check session's return URLs.
+    pub return_url: String,
+    /// The webhook URL to check (and create with `create_webhook`).
     pub webhook_url: Option<String>,
     pub create_webhook: bool,
     /// Where a newly created endpoint's signing secret is written (mode 600); never printed.
@@ -243,7 +251,25 @@ pub async fn run(stripe: &Stripe, b: &BillingSettings, o: &Options) -> anyhow::R
             None => WEBHOOK_EVENTS.to_vec(),
         };
         webhook = json!({"url": url, "exists": found.is_some(), "missing_events": missing,
+                         "id": found.as_ref().map(|w| w["id"].clone()),
                          "api_version": found.as_ref().map(|w| w["api_version"].clone())});
+        // An existing endpoint missing some events gets the full list (its secret stays).
+        if let (Some(w), false) = (&found, missing.is_empty()) {
+            let id = w["id"].as_str().unwrap_or_default();
+            done.push(format!(
+                "add events to webhook endpoint {id}: {}",
+                missing.join(", ")
+            ));
+            if !o.dry_run {
+                let mut f: Form = vec![];
+                for e in WEBHOOK_EVENTS {
+                    f.push(("enabled_events[]".into(), e.into()));
+                }
+                stripe
+                    .post(&format!("/v1/webhook_endpoints/{id}"), &f, None)
+                    .await?;
+            }
+        }
         if found.is_none() && o.create_webhook && !o.dry_run {
             let file = o
                 .secret_file
@@ -252,35 +278,110 @@ pub async fn run(stripe: &Stripe, b: &BillingSettings, o: &Options) -> anyhow::R
             let mut f = form![
                 ("url", url),
                 ("api_version", API_VERSION),
-                ("description", "SocialHub staging plans")
+                (
+                    "description",
+                    match o.mode {
+                        super::stripe::Mode::Live => "SocialHub plans",
+                        super::stripe::Mode::Test => "SocialHub test plans",
+                    }
+                )
             ];
             for e in WEBHOOK_EVENTS {
                 f.push(("enabled_events[]".into(), e.into()));
             }
-            let created = stripe.post("/v1/webhook_endpoints", &f, None).await?;
+            // Fail before creating anything if the file cannot be made (exists, no folder).
+            let mut out = open_private(file)?;
+            let created = match stripe.post("/v1/webhook_endpoints", &f, None).await {
+                Ok(created) => created,
+                Err(e) => {
+                    let _ = std::fs::remove_file(file);
+                    return Err(e.into());
+                }
+            };
             let secret = created["secret"]
                 .as_str()
                 .ok_or_else(|| anyhow::anyhow!("no secret returned"))?;
-            write_private(file, secret)?;
+            use std::io::Write;
+            out.write_all(secret.as_bytes())?;
+            webhook["id"] = created["id"].clone();
             done.push(format!(
-                "create webhook endpoint (secret written to {})",
+                "create webhook endpoint {} (secret written to {})",
+                created["id"].as_str().unwrap_or_default(),
                 file.display()
             ));
         }
     }
-    Ok(
-        json!({"dry_run": o.dry_run, "changes": done, "webhook": webhook, "api_version": API_VERSION}),
-    )
+
+    // Managed Payments: a Checkout Session for Plus (monthly) shows whether Stripe accepts it
+    // as merchant of record. Nobody pays: the session is expired at once.
+    let mut checkout = json!(null);
+    if o.check_checkout {
+        checkout = if o.dry_run {
+            json!({"checked": false, "reason": "dry run"})
+        } else {
+            check_checkout(stripe, b, &prices, &o.return_url).await
+        };
+    }
+    let products: Value = prices
+        .iter()
+        .map(|(plan, ids)| (product_id(*plan), json!(ids)))
+        .collect::<serde_json::Map<_, _>>()
+        .into();
+    Ok(json!({
+        "mode": o.mode.name(), "dry_run": o.dry_run, "changes": done, "products": products,
+        "portal_configuration": if o.dry_run { json!(null) } else {
+            json!(portal_configuration(stripe).await.ok().flatten())
+        },
+        "webhook": webhook, "checkout_check": checkout, "api_version": API_VERSION,
+    }))
 }
 
-fn write_private(path: &std::path::Path, value: &str) -> anyhow::Result<()> {
-    use std::io::Write;
+async fn check_checkout(
+    stripe: &Stripe,
+    b: &BillingSettings,
+    prices: &[(Plan, Vec<String>)],
+    web: &str,
+) -> Value {
+    let Some(price) = prices
+        .iter()
+        .find(|(plan, _)| *plan == Plan::Plus)
+        .and_then(|(_, ids)| ids.first())
+        .filter(|id| !id.is_empty())
+    else {
+        return json!({"ok": false, "reason": "no Plus monthly price yet"});
+    };
+    let back = format!("{}/?settings=plan", web.trim_end_matches('/'));
+    let mut f = form![
+        ("mode", "subscription"),
+        ("line_items[0][price]", price),
+        ("line_items[0][quantity]", 1),
+        ("client_reference_id", "setup-check"),
+        ("success_url", back),
+        ("cancel_url", back),
+    ];
+    if b.managed_payments {
+        f.push(("managed_payments[enabled]".into(), "true".into()));
+    }
+    match stripe.post("/v1/checkout/sessions", &f, None).await {
+        Ok(session) => {
+            let id = session["id"].as_str().unwrap_or_default().to_owned();
+            let expired = stripe
+                .post(&format!("/v1/checkout/sessions/{id}/expire"), &vec![], None)
+                .await
+                .is_ok();
+            json!({"ok": true, "managed_payments": b.managed_payments, "session": id, "expired": expired})
+        }
+        // Stripe's code only (e.g. Managed Payments not finished in the dashboard).
+        Err(e) => json!({"ok": false, "status": e.status, "code": e.code}),
+    }
+}
+
+fn open_private(path: &std::path::Path) -> anyhow::Result<std::fs::File> {
     #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     options.mode(0o600);
-    options.open(path)?.write_all(value.as_bytes())?;
-    Ok(())
+    Ok(options.open(path)?)
 }

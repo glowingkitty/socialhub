@@ -102,9 +102,105 @@ impl Stripe {
     }
 }
 
-/// Whether a key is a live-mode key. Staging and every test take only sandbox keys.
+/// Stripe's two strictly separate modes. Test (sandbox) is the default everywhere; live is
+/// named explicitly, and only production's compose file names it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    #[default]
+    Test,
+    Live,
+}
+impl Mode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mode::Test => "test",
+            Mode::Live => "live",
+        }
+    }
+}
+
+/// The mode a secret, restricted or publishable key belongs to, from its prefix.
+pub fn key_mode(key: &str) -> Option<Mode> {
+    let (_, rest) = ["sk_", "rk_", "pk_"]
+        .iter()
+        .find_map(|p| key.strip_prefix(p).map(|r| (p, r)))?;
+    if rest.starts_with("live_") {
+        Some(Mode::Live)
+    } else if rest.starts_with("test_") {
+        Some(Mode::Test)
+    } else {
+        None
+    }
+}
+
+/// Whether a key is a live-mode key.
 pub fn is_live_key(key: &str) -> bool {
-    key.starts_with("sk_live_") || key.starts_with("rk_live_") || key.starts_with("pk_live_")
+    key_mode(key) == Some(Mode::Live)
+}
+
+/// A credential (Stripe key, webhook signing secret). Reads as `&str`; `Debug` and `Display`
+/// never show it.
+#[derive(Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(transparent)]
+pub struct Secret(String);
+impl std::ops::Deref for Secret {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+impl From<String> for Secret {
+    fn from(v: String) -> Self {
+        Self(v)
+    }
+}
+impl From<&str> for Secret {
+    fn from(v: &str) -> Self {
+        Self(v.to_owned())
+    }
+}
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+impl std::fmt::Display for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
+}
+
+/// Text with every Stripe credential replaced by `<redacted>`: secret, restricted and
+/// publishable keys of both modes, webhook signing secrets and client secrets. Every billing
+/// log line and command output passes through it.
+pub fn redact(text: &str) -> String {
+    const MARKERS: [&str; 7] = [
+        "sk_live_", "sk_test_", "rk_live_", "rk_test_", "pk_live_", "pk_test_", "whsec_",
+    ];
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    'outer: while !rest.is_empty() {
+        for (i, _) in rest.char_indices() {
+            let tail = &rest[i..];
+            let found = MARKERS.iter().find(|m| tail.starts_with(**m)).or_else(|| {
+                // `cs_…_secret_…`, `pi_…_secret_…` and similar client secrets.
+                tail.starts_with("_secret_").then_some(&"_secret_")
+            });
+            if let Some(marker) = found {
+                let end = tail[marker.len()..]
+                    .find(|c: char| !c.is_ascii_alphanumeric())
+                    .map_or(tail.len(), |e| e + marker.len());
+                out.push_str(&rest[..i]);
+                out.push_str("<redacted>");
+                rest = &tail[end..];
+                continue 'outer;
+            }
+        }
+        out.push_str(rest);
+        break;
+    }
+    out
 }
 
 /// Check `Stripe-Signature: t=…,v1=…[,v1=…]` over `"{t}.{body}"` (HMAC-SHA256 with the
@@ -199,6 +295,38 @@ mod tests {
     fn live_keys_are_recognised() {
         assert!(is_live_key("sk_live_123"));
         assert!(is_live_key("rk_live_123"));
+        assert!(is_live_key("pk_live_123"));
         assert!(!is_live_key("sk_test_123"));
+        assert_eq!(key_mode("rk_test_1"), Some(Mode::Test));
+        assert_eq!(key_mode("whsec_1"), None);
+        assert_eq!(key_mode("sk_1"), None);
+    }
+
+    #[test]
+    fn credentials_are_redacted_in_text_and_debug() {
+        let key = "rk_live_51AbCdEfGh0123456789";
+        let text = format!(
+            "stripe said: bad key {key}, secret whsec_QwErTy123, pk_test_9z and cs_test_a1_secret_Zx9; ok"
+        );
+        let out = redact(&text);
+        for leaked in [key, "whsec_QwErTy123", "pk_test_9z", "secret_Zx9"] {
+            assert!(!out.contains(leaked), "{leaked} leaked in {out}");
+        }
+        assert_eq!(
+            out,
+            "stripe said: bad key <redacted>, secret <redacted>, <redacted> and cs_test_a1<redacted>; ok"
+        );
+        assert_eq!(
+            redact("no secrets here: évent ✓"),
+            "no secrets here: évent ✓"
+        );
+        let secret = Secret::from(key);
+        assert_eq!(format!("{secret:?} {secret}"), "<redacted> <redacted>");
+        assert_eq!(&*secret, key);
+        let error = StripeError {
+            status: 401,
+            code: "api_key_expired".into(),
+        };
+        assert!(!error.to_string().contains("rk_"));
     }
 }

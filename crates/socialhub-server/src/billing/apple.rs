@@ -52,8 +52,14 @@ const MAX_JWS: usize = 64 * 1024;
 pub struct AppleSettings {
     /// The apps' bundle id; products are `<bundle_id>.<plan>.<month|year>`.
     pub bundle_id: String,
-    /// `Sandbox` (staging, TestFlight, Xcode) or `Production`; other environments are refused.
+    /// This server's environment. `Sandbox` (staging): only sandbox purchases. `Production`:
+    /// only real purchases. A sandbox (test) purchase never unlocks anything on production
+    /// (owner rule, 23 Dec 2026), except for an account in `sandbox_accounts`. The environment
+    /// named inside Apple's signed transaction decides which it is.
     pub environment: String,
+    /// Production only: account ids whose sandbox purchases count (for App Review). Empty by
+    /// default; adding anyone needs the owner's explicit yes. Server config only.
+    pub sandbox_accounts: Vec<String>,
     /// Development only (tests): a root certificate (PEM) to use instead of Apple's.
     pub root_pem: Option<String>,
 }
@@ -62,6 +68,7 @@ impl Default for AppleSettings {
         Self {
             bundle_id: "dev.socialhub.app".into(),
             environment: "Sandbox".into(),
+            sandbox_accounts: Vec::new(),
             root_pem: None,
         }
     }
@@ -193,7 +200,8 @@ fn millis(v: &Value) -> Option<DateTime<Utc>> {
 pub struct AppleSubscription {
     /// `originalTransactionId`: the subscription's id across renewals and plan changes.
     pub id: String,
-    /// `appAccountToken`: the account id the app passed to the purchase.
+    /// `appAccountToken`: the random per-account UUID the app passed to the purchase
+    /// (`billing_refs.apple_token`), or the account id on purchases made before tokens.
     pub account: Option<String>,
     pub plan: Plan,
     pub interval: &'static str,
@@ -207,6 +215,19 @@ pub struct AppleSubscription {
     pub payment_failed: bool,
     /// The newest `signedDate` (ms): older information never overwrites newer.
     pub signed_at: i64,
+    /// A sandbox purchase on the production server: refused unless its account is in
+    /// `sandbox_accounts`, and then stored apart (`sandbox:<id>`).
+    pub test: bool,
+}
+impl AppleSubscription {
+    /// The stored id: sandbox and production ids never share a row.
+    pub fn key(&self) -> String {
+        if self.test {
+            format!("sandbox:{}", self.id)
+        } else {
+            self.id.clone()
+        }
+    }
 }
 
 /// The state of a subscription from a verified transaction and (if known) renewal info.
@@ -219,9 +240,14 @@ pub fn subscription(
     if transaction["bundleId"].as_str() != Some(apple.bundle_id.as_str()) {
         return Err("bundle");
     }
-    if transaction["environment"].as_str() != Some(apple.environment.as_str()) {
-        return Err("environment");
-    }
+    let test = match (
+        apple.environment.as_str(),
+        transaction["environment"].as_str(),
+    ) {
+        (ours, Some(theirs)) if ours == theirs => false,
+        ("Production", Some("Sandbox")) => true,
+        _ => return Err("environment"),
+    };
     let (plan, interval) = transaction["productId"]
         .as_str()
         .and_then(|p| apple.plan_of(p))
@@ -271,19 +297,46 @@ pub fn subscription(
         cancel_at_period_end: renewal.is_some_and(|r| r["autoRenewStatus"] == 0),
         payment_failed: matches!(status, "past_due" | "unpaid"),
         signed_at,
+        test,
     })
+}
+
+/// Whether a purchase may count for `owner`: real ones always; a sandbox one on production
+/// only for an account on the server's list (empty unless the owner says yes).
+pub fn counts(apple: &AppleSettings, sub: &AppleSubscription, owner: &str) -> bool {
+    !sub.test || apple.sandbox_accounts.iter().any(|a| a == owner)
 }
 
 /// Store an Apple subscription for `account` (or the account it is already linked to) and
 /// recompute the plan. Refuses to move a subscription to another account (409).
-async fn store(c: &mut PgConnection, sub: &AppleSubscription, account: Option<&str>) -> Result<()> {
+async fn store(
+    c: &mut PgConnection,
+    apple: &AppleSettings,
+    sub: &AppleSubscription,
+    account: Option<&str>,
+) -> Result<()> {
+    let key = sub.key();
     let stored: Option<(String, i64)> = sqlx::query_as(
         "SELECT account_id,event_created FROM billing_subscriptions WHERE subscription_id=$1 AND source='apple' FOR UPDATE",
     )
-    .bind(&sub.id)
+    .bind(&key)
     .fetch_optional(&mut *c)
     .await?;
-    let owner = match (&stored, account, &sub.account) {
+    // The token names an account by `billing_refs.apple_token`, or (older test purchases) is
+    // the account id itself. An unknown token names nobody.
+    let by_token: Option<String> = match &sub.account {
+        Some(token) => {
+            sqlx::query_scalar(
+                "SELECT account_id FROM billing_refs WHERE apple_token::text=$1
+             UNION ALL SELECT id FROM accounts WHERE id=$1 LIMIT 1",
+            )
+            .bind(token)
+            .fetch_optional(&mut *c)
+            .await?
+        }
+        None => None,
+    };
+    let owner = match (&stored, account, &by_token) {
         (Some((owner, _)), Some(a), _) if owner != a => {
             return Err(ApiError::new(409, "subscription_of_another_account"))
         }
@@ -309,15 +362,19 @@ async fn store(c: &mut PgConnection, sub: &AppleSubscription, account: Option<&s
         // account settings; the server cannot cancel an App Store subscription.
         return Ok(());
     }
+    if !counts(apple, sub, &owner) {
+        // Owner rule: a test purchase never unlocks anything on production.
+        return Err(ApiError::new(403, "sandbox_purchase_refused"));
+    }
     sqlx::query(
         "INSERT INTO billing_subscriptions(subscription_id,account_id,customer_id,source,plan,billing_interval,status,anchor,
             current_period_start,current_period_end,cancel_at_period_end,last_payment,event_created,updated_at)
-         VALUES($1,$2,'apple','apple',$3,$4,$5,$6,$7,$8,$9,$10,$11,now())
+         VALUES($1,$2,$12,'apple',$3,$4,$5,$6,$7,$8,$9,$10,$11,now())
          ON CONFLICT (subscription_id) DO UPDATE SET plan=$3,billing_interval=$4,status=$5,anchor=$6,
             current_period_start=$7,current_period_end=$8,cancel_at_period_end=$9,last_payment=$10,
             event_created=greatest(billing_subscriptions.event_created,$11),updated_at=now()",
     )
-    .bind(&sub.id)
+    .bind(&key)
     .bind(&owner)
     .bind(sub.plan.name())
     .bind(sub.interval)
@@ -328,6 +385,7 @@ async fn store(c: &mut PgConnection, sub: &AppleSubscription, account: Option<&s
     .bind(sub.cancel_at_period_end)
     .bind(if sub.payment_failed { "failed" } else { "paid" })
     .bind(sub.signed_at)
+    .bind(if sub.test { "apple-sandbox" } else { "apple" })
     .execute(&mut *c)
     .await?;
     recompute(c, &owner).await?;
@@ -359,7 +417,11 @@ pub fn api_token(
 
 /// Apple's current record of a subscription (`GET /inApps/v1/subscriptions/{id}`): its newest
 /// signed transaction and renewal info. `None` without the API key.
-async fn current_record(s: &AppState, original: &str) -> Result<Option<(String, Option<String>)>> {
+async fn current_record(
+    s: &AppState,
+    original: &str,
+    sandbox: bool,
+) -> Result<Option<(String, Option<String>)>> {
     let st = &s.settings;
     let (Some(key_id), Some(issuer), Some(key)) = (
         st.apple_iap_key_id.as_deref(),
@@ -371,7 +433,10 @@ async fn current_record(s: &AppState, original: &str) -> Result<Option<(String, 
     let apple = &st.billing.apple;
     let base = match &st.apple_iap_api_base {
         Some(base) if st.development => base.clone(),
-        _ if apple.environment == "Production" => "https://api.storekit.itunes.apple.com".into(),
+        // The transaction's own environment: a sandbox purchase is only known to the sandbox.
+        _ if apple.environment == "Production" && !sandbox => {
+            "https://api.storekit.itunes.apple.com".into()
+        }
         _ => "https://api.storekit-sandbox.itunes.apple.com".into(),
     };
     let unavailable = |what: &str| {
@@ -442,14 +507,17 @@ pub(super) async fn transaction(
         ApiError::invalid("invalid_apple_transaction")
     })?;
     // Apple's own record decides when the key is configured (the app's copy may be old).
-    if let Some((tx, renewal)) = current_record(&s, &sub.id).await? {
+    let sandbox = sent["environment"] == "Sandbox";
+    if let Some((tx, renewal)) = current_record(&s, &sub.id, sandbox).await? {
         let tx = verified(&s, &tx)?;
         let renewal = renewal.map(|r| verified(&s, &r)).transpose()?;
         sub = subscription(apple, &tx, renewal.as_ref(), s.now())
-            .map_err(|_| ApiError::invalid("invalid_apple_transaction"))?;
+            .ok()
+            .filter(|fresh| fresh.test == sub.test)
+            .ok_or_else(|| ApiError::invalid("invalid_apple_transaction"))?;
     }
     let mut tx = s.pool.begin().await?;
-    store(&mut tx, &sub, Some(&a.id)).await?;
+    store(&mut tx, apple, &sub, Some(&a.id)).await?;
     // The plan was just recomputed: answer with it, not with the one read at sign-in.
     let mut a = a;
     a.plan = sqlx::query_scalar("SELECT plan FROM accounts WHERE id=$1")
@@ -481,9 +549,12 @@ pub(super) async fn notification(
         .as_str()
         .filter(|id| uuid::Uuid::parse_str(id).is_ok())
         .ok_or_else(|| ApiError::invalid("invalid_event"))?;
-    if data["bundleId"].as_str() != Some(apple.bundle_id.as_str())
-        || data["environment"].as_str() != Some(apple.environment.as_str())
-    {
+    let environment_ok = match (apple.environment.as_str(), data["environment"].as_str()) {
+        (ours, Some(theirs)) if ours == theirs => true,
+        ("Production", Some("Sandbox")) => true,
+        _ => false,
+    };
+    if data["bundleId"].as_str() != Some(apple.bundle_id.as_str()) || !environment_ok {
         // Another app or environment (e.g. a production notification sent to staging).
         return Ok(Json(json!({"ignored": "environment"})));
     }
@@ -514,8 +585,10 @@ pub(super) async fn notification(
                 .signed_at
                 .max(payload["signedDate"].as_i64().unwrap_or(0));
             // A notification never moves a subscription between accounts.
-            match store(&mut c, &sub, None).await {
-                Err(e) if e.status == axum::http::StatusCode::CONFLICT => {}
+            match store(&mut c, apple, &sub, None).await {
+                Err(e)
+                    if e.status == axum::http::StatusCode::CONFLICT
+                        || e.status == axum::http::StatusCode::FORBIDDEN => {}
                 other => other?,
             }
         }
@@ -594,6 +667,30 @@ mod tests {
         let mut t = tx("dev.socialhub.app.max.year", 5_000);
         t["environment"] = json!("Production");
         assert_eq!(subscription(&a, &t, None, at(1)), Err("environment"));
+        // A production server takes both, and knows which it is from the signed transaction.
+        let prod = AppleSettings {
+            environment: "Production".into(),
+            ..AppleSettings::default()
+        };
+        let real = subscription(&prod, &t, None, at(1)).unwrap();
+        assert!(!real.test);
+        assert_eq!(real.key(), "2000000123");
+        t["environment"] = json!("Sandbox");
+        let test = subscription(&prod, &t, None, at(1)).unwrap();
+        assert!(test.test);
+        assert_eq!(test.key(), "sandbox:2000000123");
+        t["environment"] = json!("Xcode");
+        assert_eq!(subscription(&prod, &t, None, at(1)), Err("environment"));
+        // A sandbox purchase on production counts only for a listed account.
+        assert!(prod.sandbox_accounts.is_empty(), "nobody by default");
+        assert!(!counts(&prod, &test, "acct-1"));
+        assert!(counts(&prod, &real, "acct-1"));
+        let listed = AppleSettings {
+            sandbox_accounts: vec!["acct-1".into()],
+            ..prod.clone()
+        };
+        assert!(counts(&listed, &test, "acct-1"));
+        assert!(!counts(&listed, &test, "acct-2"));
         t["environment"] = json!("Sandbox");
         t["bundleId"] = json!("com.example.other");
         assert_eq!(subscription(&a, &t, None, at(1)), Err("bundle"));

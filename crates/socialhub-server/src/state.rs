@@ -96,12 +96,18 @@ pub struct Settings {
     pub apns_url: Option<String>,
     /// Paid plans: catalog and Checkout options (`SOCIALHUB_BILLING` JSON).
     pub billing: crate::billing::BillingSettings,
-    /// Stripe sandbox keys from Vault (`stripe_secret_key`, `stripe_publishable_key`,
-    /// `stripe_webhook_secret`). Without the secret key and the webhook secret, payments are
-    /// unavailable (503 `billing_unavailable`). Live keys are refused.
-    pub stripe_secret_key: Option<String>,
-    pub stripe_publishable_key: Option<String>,
-    pub stripe_webhook_secret: Option<String>,
+    /// Stripe keys (staging: Vault; production: `app-secret set` on the VM). Without the secret
+    /// key and the webhook secret, payments are unavailable (503 `billing_unavailable`). Their
+    /// `Debug` is redacted.
+    pub stripe_secret_key: Option<crate::billing::stripe::Secret>,
+    pub stripe_publishable_key: Option<crate::billing::stripe::Secret>,
+    pub stripe_webhook_secret: Option<crate::billing::stripe::Secret>,
+    /// `SOCIALHUB_STRIPE_MODE`: `test` (default; sandbox keys only) or `live` (production only,
+    /// fixed in infra/hetzner/compose.yaml). Keys of the other mode turn billing off.
+    pub stripe_mode: crate::billing::stripe::Mode,
+    /// `SOCIALHUB_STRIPE_LIVE_ENABLED`: the owner's switch for live payments. Off by default:
+    /// in live mode billing stays unavailable until it is on.
+    pub stripe_live_enabled: bool,
     /// Stripe's API base (`SOCIALHUB_STRIPE_API_BASE`); tests point it at a local stand-in.
     pub stripe_api_base: String,
     /// App Store Server API key (In-App Purchase) from Vault (`apple_iap_key_id`,
@@ -173,6 +179,8 @@ impl Default for Settings {
             stripe_secret_key: None,
             stripe_publishable_key: None,
             stripe_webhook_secret: None,
+            stripe_mode: crate::billing::stripe::Mode::Test,
+            stripe_live_enabled: false,
             stripe_api_base: "https://api.stripe.com".into(),
             apple_iap_key_id: None,
             apple_iap_issuer_id: None,
@@ -194,7 +202,8 @@ impl Settings {
                     | "signup_email_allowlist"
                     | "beta_public_media_without_csam"
                     | "community_cloud_review"
-                    | "chat_relay_early_delete" => Value::Bool(matches!(
+                    | "chat_relay_early_delete"
+                    | "stripe_live_enabled" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"
                     )),
@@ -205,6 +214,7 @@ impl Settings {
                     | "contact_discovery_seed"
                     | "contact_discovery_snapshot"
                     | "contact_discovery_permit_seed"
+                    | "stripe_mode"
                         if v.trim().is_empty() =>
                     {
                         continue
@@ -235,13 +245,22 @@ impl Settings {
         s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
         s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
         s.turn_secret = env("SOCIALHUB_TURN_SECRET");
-        s.stripe_secret_key = env("SOCIALHUB_STRIPE_SECRET_KEY");
-        s.stripe_publishable_key = env("SOCIALHUB_STRIPE_PUBLISHABLE_KEY");
-        s.stripe_webhook_secret = env("SOCIALHUB_STRIPE_WEBHOOK_SECRET");
+        let secret = |k: &str| env(k).map(crate::billing::stripe::Secret::from);
+        s.stripe_secret_key = secret("SOCIALHUB_STRIPE_SECRET_KEY");
+        s.stripe_publishable_key = secret("SOCIALHUB_STRIPE_PUBLISHABLE_KEY");
+        s.stripe_webhook_secret = secret("SOCIALHUB_STRIPE_WEBHOOK_SECRET");
         s.apple_iap_key_id = env("SOCIALHUB_APPLE_IAP_KEY_ID");
         s.apple_iap_issuer_id = env("SOCIALHUB_APPLE_IAP_ISSUER_ID");
         s.apple_iap_private_key = env("SOCIALHUB_APPLE_IAP_PRIVATE_KEY");
         s.apple_iap_api_base = env("SOCIALHUB_APPLE_IAP_API_BASE");
+        // Production's compose file fixes `Production`; staging keeps the default `Sandbox`.
+        if let Some(e) = env("SOCIALHUB_APPLE_ENVIRONMENT") {
+            anyhow::ensure!(
+                matches!(e.as_str(), "Sandbox" | "Production"),
+                "SOCIALHUB_APPLE_ENVIRONMENT must be Sandbox or Production"
+            );
+            s.billing.apple.environment = e;
+        }
         if let Some(base) = env("SOCIALHUB_STRIPE_API_BASE") {
             s.stripe_api_base = base;
         }
@@ -265,6 +284,53 @@ impl Settings {
         s.validate()?;
         Ok(s)
     }
+    /// Why billing must stay off with these settings, if it must (a reason code, never a key).
+    /// `None`: no keys at all, or keys that match the explicit mode. Live mode also needs a
+    /// production server (no development mode, Stripe's real API) and the owner's switch.
+    pub fn billing_refusal(&self) -> Option<&'static str> {
+        use crate::billing::stripe::{key_mode, Mode};
+        let keys = [&self.stripe_secret_key, &self.stripe_publishable_key];
+        if keys.iter().all(|k| k.is_none()) && self.stripe_webhook_secret.is_none() {
+            return None;
+        }
+        if let Some(key) = &self.stripe_secret_key {
+            if !(key.starts_with("sk_") || key.starts_with("rk_")) {
+                return Some("invalid_secret_key");
+            }
+        }
+        if let Some(key) = &self.stripe_publishable_key {
+            if !key.starts_with("pk_") {
+                return Some("invalid_publishable_key");
+            }
+        }
+        if self
+            .stripe_webhook_secret
+            .as_ref()
+            .is_some_and(|k| !k.starts_with("whsec_"))
+        {
+            return Some("invalid_webhook_secret");
+        }
+        for key in keys.into_iter().flatten() {
+            if key_mode(key) != Some(self.stripe_mode) {
+                return Some(match self.stripe_mode {
+                    Mode::Live => "test_key_in_live_mode",
+                    Mode::Test => "live_key_outside_live_mode",
+                });
+            }
+        }
+        if self.stripe_mode == Mode::Live {
+            if self.development || self.allow_development_fixtures {
+                return Some("live_mode_in_development");
+            }
+            if self.stripe_api_base.trim_end_matches('/') != "https://api.stripe.com" {
+                return Some("live_mode_needs_stripe_api");
+            }
+            if !self.stripe_live_enabled {
+                return Some("live_switch_off");
+            }
+        }
+        None
+    }
     pub fn web_url(&self) -> &str {
         self.web_url.as_deref().unwrap_or(&self.origin)
     }
@@ -276,22 +342,9 @@ impl Settings {
         self.moderation.validate(self.development)?;
         self.ai_detection.validate(self.development)?;
         self.csam.validate(self.development)?;
-        // Sandbox only (owner rule, 14 Dec 2026): no live Stripe key on any server yet.
-        for key in [&self.stripe_secret_key, &self.stripe_publishable_key]
-            .into_iter()
-            .flatten()
-        {
-            anyhow::ensure!(
-                !crate::billing::stripe::is_live_key(key),
-                "Stripe live keys are not accepted; use the sandbox keys (sk_test_…, pk_test_…)"
-            );
-        }
-        anyhow::ensure!(
-            self.stripe_webhook_secret
-                .as_ref()
-                .is_none_or(|k| k.starts_with("whsec_")),
-            "SOCIALHUB_STRIPE_WEBHOOK_SECRET must be the endpoint's signing secret (whsec_…)"
-        );
+        // A wrong or mismatched Stripe key does not stop the server: billing turns itself off
+        // (`billing_refusal`) and the app works as without keys. Only the mode name is checked
+        // here, by serde (`test` or `live`).
         anyhow::ensure!(
             self.development || self.identifier_key.as_ref().is_some_and(|k| k.len() >= 32),
             "SOCIALHUB_IDENTIFIER_KEY (at least 32 characters, from Vault) is required outside development"

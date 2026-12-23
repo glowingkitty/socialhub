@@ -31,6 +31,13 @@ struct Calls {
     log: Vec<Call>,
     sessions: HashMap<String, Value>,
     subscriptions: HashMap<String, Value>,
+    /// Stripe's event list (`GET /v1/events`), newest first.
+    events: Vec<Value>,
+    /// PaymentIntent → invoice id, and invoice id → invoice.
+    invoice_payments: HashMap<String, String>,
+    invoices: HashMap<String, Value>,
+    /// Checkout answers 400 (Managed Payments not finished in the dashboard).
+    refuse_checkout: bool,
 }
 type Shared = Arc<Mutex<Calls>>;
 
@@ -56,7 +63,22 @@ fn stand_in() -> (String, Shared) {
                 }))
                 .route("/v1/checkout/sessions", post(|State(s): State<Shared>, Form(f): Form<Vec<(String, String)>>| async move {
                     record(&s, "POST", "/v1/checkout/sessions", f);
-                    Json(json!({"id": "cs_test_1", "url": "https://checkout.stripe.test/c/pay/cs_test_1"}))
+                    if s.lock().unwrap().refuse_checkout {
+                        return (axum::http::StatusCode::BAD_REQUEST, Json(json!({"error": {"type": "invalid_request_error", "message": "Managed Payments sk_test_echoed"}})));
+                    }
+                    (axum::http::StatusCode::OK, Json(json!({"id": "cs_test_1", "url": "https://checkout.stripe.test/c/pay/cs_test_1"})))
+                }))
+                .route("/v1/events", get(|State(s): State<Shared>, Query(q): Query<Vec<(String, String)>>| async move {
+                    record(&s, "GET", "/v1/events", q);
+                    Json(json!({"data": s.lock().unwrap().events.clone(), "has_more": false}))
+                }))
+                .route("/v1/invoice_payments", get(|State(s): State<Shared>, Query(q): Query<Vec<(String, String)>>| async move {
+                    let pi = q.iter().find(|(k, _)| k == "payment[payment_intent]").map(|(_, v)| v.clone()).unwrap_or_default();
+                    let invoice = s.lock().unwrap().invoice_payments.get(&pi).cloned();
+                    Json(json!({"data": invoice.map(|i| vec![json!({"invoice": i})]).unwrap_or_default()}))
+                }))
+                .route("/v1/invoices/{id}", get(|State(s): State<Shared>, Path(id): Path<String>| async move {
+                    Json(s.lock().unwrap().invoices.get(&id).cloned().unwrap_or(json!({})))
                 }))
                 .route("/v1/checkout/sessions/{id}", get(|State(s): State<Shared>, Path(id): Path<String>| async move {
                     let found = s.lock().unwrap().sessions.get(&id).cloned();
@@ -206,10 +228,28 @@ fn checkout_uses_managed_payments_and_names_the_account() {
         form_value(form, "line_items[0][price]"),
         Some("price_pro_year")
     );
-    assert_eq!(form_value(form, "client_reference_id"), Some(id.as_str()));
+    // Stripe never learns the account id: a random per-account reference instead, the same
+    // on every Checkout of the account.
+    let reference = form_value(form, "client_reference_id").unwrap().to_owned();
+    assert_eq!(reference.len(), 22, "16 random bytes, base64url");
+    assert_ne!(reference, id);
     assert_eq!(
-        form_value(form, "subscription_data[metadata][account_id]"),
-        Some(id.as_str())
+        form_value(form, "subscription_data[metadata][billing_ref]"),
+        Some(reference.as_str())
+    );
+    assert_eq!(
+        form_value(form, "metadata[billing_ref]"),
+        Some(reference.as_str())
+    );
+    assert!(
+        !form.iter().any(|(_, v)| v.contains(&id)),
+        "the account id goes nowhere in the request"
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM billing_refs WHERE account_id='{id}' AND billing_ref='{reference}'"
+        )),
+        1
     );
     assert!(form_value(form, "success_url")
         .unwrap()
@@ -1062,4 +1102,474 @@ fn a_web_subscriber_is_not_sold_a_second_plan_in_the_app() {
         (Some("plus"), Some("stripe"))
     );
     assert_eq!(b["apple"]["products"].as_array().unwrap().len(), 6);
+}
+
+/// The settings that decide whether billing may run: the explicit mode, the keys' prefixes,
+/// production only for live, and the owner's switch.
+#[test]
+fn test_and_live_mode_are_strictly_apart() {
+    use socialhub_server::{billing::stripe::Mode, state::Settings};
+    let with = |mode: Mode, key: &str, publishable: &str, f: &dyn Fn(&mut Settings)| {
+        let mut s = Settings {
+            stripe_mode: mode,
+            stripe_secret_key: Some(key.into()),
+            stripe_publishable_key: Some(publishable.into()),
+            stripe_webhook_secret: Some(WHSEC.into()),
+            ..Settings::default()
+        };
+        f(&mut s);
+        s.billing_refusal()
+    };
+    let none = |_: &mut Settings| {};
+    let on = |s: &mut Settings| s.stripe_live_enabled = true;
+    // Without any key: nothing to refuse (billing is simply unavailable, as today).
+    assert_eq!(Settings::default().billing_refusal(), None);
+    assert_eq!(with(Mode::Test, "sk_test_1", "pk_test_1", &none), None);
+    assert_eq!(with(Mode::Test, "rk_test_1", "pk_test_1", &none), None);
+    // A live key anywhere but live mode, a test key in live mode.
+    for (key, publishable) in [
+        ("sk_live_1", "pk_test_1"),
+        ("rk_live_1", "pk_test_1"),
+        ("sk_test_1", "pk_live_1"),
+    ] {
+        assert_eq!(
+            with(Mode::Test, key, publishable, &none),
+            Some("live_key_outside_live_mode")
+        );
+    }
+    for (key, publishable) in [
+        ("sk_test_1", "pk_live_1"),
+        ("rk_test_1", "pk_live_1"),
+        ("rk_live_1", "pk_test_1"),
+    ] {
+        assert_eq!(
+            with(Mode::Live, key, publishable, &on),
+            Some("test_key_in_live_mode")
+        );
+    }
+    assert_eq!(
+        with(Mode::Live, "whsec_1", "pk_live_1", &on),
+        Some("invalid_secret_key")
+    );
+    assert_eq!(
+        with(Mode::Live, "rk_live_1", "pk_live_1", &|s| s
+            .stripe_webhook_secret =
+            Some("sk_live_x".into())),
+        Some("invalid_webhook_secret")
+    );
+    // Live: only with the switch, outside development and against Stripe's own API.
+    assert_eq!(
+        with(Mode::Live, "rk_live_1", "pk_live_1", &none),
+        Some("live_switch_off")
+    );
+    assert_eq!(with(Mode::Live, "rk_live_1", "pk_live_1", &on), None);
+    assert_eq!(
+        with(Mode::Live, "rk_live_1", "pk_live_1", &|s| {
+            s.stripe_live_enabled = true;
+            s.development = true;
+        }),
+        Some("live_mode_in_development")
+    );
+    assert_eq!(
+        with(Mode::Live, "rk_live_1", "pk_live_1", &|s| {
+            s.stripe_live_enabled = true;
+            s.stripe_api_base = "http://127.0.0.1:1".into();
+        }),
+        Some("live_mode_needs_stripe_api")
+    );
+    // The keys never show in the settings' debug output.
+    let s = Settings {
+        stripe_secret_key: Some("rk_live_SECRETVALUE".into()),
+        stripe_webhook_secret: Some("whsec_SECRETVALUE".into()),
+        ..Settings::default()
+    };
+    assert!(!format!("{s:?}").contains("SECRETVALUE"));
+}
+
+/// A live key on a test-mode server, or live mode while the switch is off: billing stays off
+/// and the app behaves as without keys; Stripe is never called.
+#[test]
+fn refused_keys_keep_billing_off_like_no_keys() {
+    for (configure, live) in [
+        (
+            (|s: &mut socialhub_server::state::Settings| {
+                s.stripe_secret_key = Some("rk_live_standin".into());
+            }) as fn(&mut _),
+            false,
+        ),
+        (
+            |s| {
+                // Live mode on a development server (every test system is one).
+                s.stripe_mode = socialhub_server::billing::stripe::Mode::Live;
+                s.stripe_live_enabled = true;
+                s.stripe_secret_key = Some("rk_live_standin".into());
+            },
+            true,
+        ),
+    ] {
+        let (base, calls) = stand_in();
+        let s = System::configured(move |s| {
+            s.stripe_api_base = base;
+            s.stripe_webhook_secret = Some(WHSEC.into());
+            configure(s);
+            s.limits.promo.slots = 0;
+            s.anonymous_pow_bits = 0;
+        });
+        let mut alice = s.user("alice", false);
+        assert_eq!(alice.get("/billing/plans").unwrap()["available"], false);
+        assert_eq!(billing(&mut alice)["available"], false);
+        fail(
+            alice.post_json(
+                "/billing/checkout",
+                json!({"plan": "plus", "interval": "month"}),
+            ),
+            "billing_unavailable",
+        );
+        fail(
+            alice.post_json("/billing/portal", json!({})),
+            "billing_unavailable",
+        );
+        let id = alice.account["id"].as_str().unwrap().to_owned();
+        let body = serde_json::to_vec(&json!({"id": "evt_1", "type": "customer.subscription.created",
+            "created": ANCHOR, "livemode": live, "data": {"object": subscription(&id, "active", "max", "month")}}))
+        .unwrap();
+        let (status, _) = post_raw(
+            &s,
+            &body,
+            Some(&sign(&body, WHSEC, chrono::Utc::now().timestamp())),
+        );
+        assert_eq!(status, 503, "Stripe retries once billing is on");
+        let out = s.maintain();
+        assert_eq!(out["billing"]["reconciled"], Value::Null);
+        assert!(
+            calls.lock().unwrap().log.is_empty(),
+            "Stripe was never called"
+        );
+        assert_eq!(billing(&mut alice)["plan"], "free");
+    }
+}
+
+/// Webhooks of the other mode never apply: a test event on a test server does, a live one not.
+#[test]
+fn events_of_the_other_mode_are_refused() {
+    let (s, _) = system(true);
+    let alice = s.user("alice", false);
+    let id = alice.account["id"].as_str().unwrap().to_owned();
+    for (livemode, status) in [(json!(true), 400), (json!(null), 400), (json!(false), 200)] {
+        let body = serde_json::to_vec(&json!({"id": format!("evt_{status}_{livemode}"), "type": "customer.subscription.created",
+            "created": ANCHOR, "livemode": livemode, "data": {"object": subscription(&id, "active", "plus", "month")}}))
+        .unwrap();
+        let got = post_raw(
+            &s,
+            &body,
+            Some(&sign(&body, WHSEC, chrono::Utc::now().timestamp())),
+        )
+        .0;
+        assert_eq!(got, status, "livemode {livemode}");
+    }
+}
+
+/// Managed Payments not finished (Stripe refuses the session): a clean 503, no provider
+/// error and no echo of what Stripe said.
+#[test]
+fn checkout_refused_by_stripe_is_a_clean_unavailable() {
+    let (s, calls) = system(true);
+    calls.lock().unwrap().refuse_checkout = true;
+    let mut alice = s.user("alice", false);
+    fail(
+        alice.post_json(
+            "/billing/checkout",
+            json!({"plan": "plus", "interval": "month"}),
+        ),
+        "billing_unavailable",
+    );
+}
+
+/// A missed webhook: the worker reads Stripe's event list and applies what never arrived, once;
+/// a subscription whose period ended without news is read back.
+#[test]
+fn reconciling_applies_missed_events_and_overdue_renewals() {
+    let (base, calls) = stand_in();
+    let s = System::configured(move |s| {
+        s.stripe_api_base = base;
+        s.stripe_secret_key = Some("sk_test_standin".into());
+        s.stripe_webhook_secret = Some(WHSEC.into());
+        s.billing.sync_minutes = 0;
+        s.limits.promo.slots = 0;
+        s.anonymous_pow_bits = 0;
+    });
+    let mut alice = s.user("alice", false);
+    let id = alice.account["id"].as_str().unwrap().to_owned();
+    // Checkout ran; neither the return nor any webhook reached the server.
+    alice
+        .post_json(
+            "/billing/checkout",
+            json!({"plan": "plus", "interval": "month"}),
+        )
+        .unwrap();
+    let reference = {
+        let log = calls.lock().unwrap().log.clone();
+        form_value(&log.last().unwrap().2, "client_reference_id")
+            .unwrap()
+            .to_owned()
+    };
+    let mut sub = subscription("", "active", "plus", "month");
+    sub["metadata"] = json!({"billing_ref": reference});
+    let now = chrono::Utc::now().timestamp();
+    calls.lock().unwrap().events = vec![
+        json!({"id": "evt_sub", "object": "event", "type": "customer.subscription.created", "created": now - 50,
+               "livemode": false, "data": {"object": sub}}),
+        json!({"id": "evt_cs", "object": "event", "type": "checkout.session.completed", "created": now - 60,
+               "livemode": false, "data": {"object": {"object": "checkout.session", "mode": "subscription",
+               "client_reference_id": reference, "customer": "cus_1", "subscription": "sub_1"}}}),
+        // Another mode's event in the list is skipped.
+        json!({"id": "evt_live", "object": "event", "type": "customer.subscription.updated", "created": now,
+               "livemode": true, "data": {"object": subscription(&id, "active", "max", "month")}}),
+    ];
+    let out = s.maintain();
+    assert_eq!(out["billing"]["reconciled"]["applied"], 2, "{out}");
+    assert_eq!(billing(&mut alice)["plan"], "plus");
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM billing_customers WHERE account_id='{id}' AND customer_id='cus_1'")),
+        1
+    );
+    let events = calls
+        .lock()
+        .unwrap()
+        .log
+        .iter()
+        .filter(|(_, p, _)| p == "/v1/events")
+        .count();
+    assert_eq!(events, 1);
+    let query = calls
+        .lock()
+        .unwrap()
+        .log
+        .iter()
+        .rev()
+        .find(|(_, p, _)| p == "/v1/events")
+        .unwrap()
+        .2
+        .clone();
+    assert!(query
+        .iter()
+        .any(|(k, v)| k == "types[]" && v == "charge.refunded"));
+    // Again: everything is known, nothing changes.
+    assert_eq!(s.maintain()["billing"]["reconciled"]["applied"], 0);
+    // A webhook that comes late is a duplicate.
+    let late = deliver(
+        &s,
+        "evt_sub",
+        "customer.subscription.created",
+        now - 50,
+        subscription(&id, "active", "plus", "month"),
+    );
+    assert_eq!(late.1["duplicate"], true);
+
+    // The period ended and no renewal event came: the worker reads the subscription back.
+    calls.lock().unwrap().events.clear();
+    s.sql("UPDATE billing_subscriptions SET current_period_end=now()-interval '2 hours'");
+    let mut renewed = subscription("", "active", "pro", "month");
+    renewed["metadata"] = json!({"billing_ref": reference});
+    let later = now + 31 * 86_400;
+    renewed["items"]["data"][0]["current_period_end"] = json!(later);
+    calls
+        .lock()
+        .unwrap()
+        .subscriptions
+        .insert("sub_1".into(), renewed);
+    let out = s.maintain();
+    assert_eq!(out["billing"]["reconciled"]["refreshed"], 1, "{out}");
+    assert_eq!(billing(&mut alice)["plan"], "pro");
+
+    // With the default interval the next pass waits.
+    s.sql("UPDATE billing_sync SET ran_at=now()");
+}
+
+/// A full refund of the current period ends the plan at once and cancels the subscription at
+/// Stripe; a refund of an older invoice or a partial refund changes nothing.
+#[test]
+fn a_full_refund_ends_the_plan_and_stops_renewals() {
+    let (s, calls) = system(true);
+    let mut alice = s.user("alice", false);
+    let id = alice.account["id"].as_str().unwrap().to_owned();
+    deliver(
+        &s,
+        "evt_1",
+        "customer.subscription.created",
+        ANCHOR,
+        subscription(&id, "active", "plus", "month"),
+    );
+    assert_eq!(billing(&mut alice)["plan"], "plus");
+    {
+        let mut c = calls.lock().unwrap();
+        let mut sub = subscription(&id, "active", "plus", "month");
+        sub["latest_invoice"] = json!("in_2");
+        c.subscriptions.insert("sub_1".into(), sub);
+        c.invoice_payments.insert("pi_old".into(), "in_1".into());
+        c.invoice_payments.insert("pi_new".into(), "in_2".into());
+        for inv in ["in_1", "in_2"] {
+            c.invoices.insert(
+                inv.into(),
+                json!({"id": inv, "object": "invoice",
+                "parent": {"subscription_details": {"subscription": "sub_1"}}}),
+            );
+        }
+    }
+    let charge = |pi: &str, full: bool| json!({"object": "charge", "payment_intent": pi, "refunded": full, "amount": 300, "amount_refunded": if full {300} else {100}});
+    deliver(
+        &s,
+        "evt_partial",
+        "charge.refunded",
+        ANCHOR + 5,
+        charge("pi_new", false),
+    );
+    deliver(
+        &s,
+        "evt_old",
+        "charge.refunded",
+        ANCHOR + 6,
+        charge("pi_old", true),
+    );
+    assert_eq!(billing(&mut alice)["plan"], "plus");
+    assert_eq!(s.count("SELECT count(*) FROM billing_cancellations"), 0);
+    let (status, _) = deliver(
+        &s,
+        "evt_full",
+        "charge.refunded",
+        ANCHOR + 7,
+        charge("pi_new", true),
+    );
+    assert_eq!(status, 200);
+    let b = billing(&mut alice);
+    assert_eq!(b["plan"], "free");
+    assert_eq!(b["subscription"]["status"], "canceled");
+    // An older event delivered late cannot bring the plan back.
+    deliver(
+        &s,
+        "evt_late",
+        "invoice.paid",
+        ANCHOR + 1,
+        json!({"object": "invoice", "subscription": "sub_1"}),
+    );
+    assert_eq!(billing(&mut alice)["plan"], "free");
+    s.maintain();
+    assert!(calls
+        .lock()
+        .unwrap()
+        .log
+        .iter()
+        .any(|(m, p, _)| m == "DELETE" && p == "/v1/subscriptions/sub_1"));
+}
+
+/// The apps pass Apple a random per-account UUID, never the account id: `/me/billing` hands it
+/// out, App Store notifications find the account by it, and another account's token is refused.
+#[test]
+fn apple_gets_a_random_account_token_not_the_account_id() {
+    let (s, _shared, pki) = apple_system();
+    let mut alice = s.user("alice", false);
+    let mut bob = s.user("bob", false);
+    let account = id(&alice.account);
+    let token = billing(&mut alice)["apple"]["account_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(uuid::Uuid::parse_str(&token).is_ok());
+    assert_ne!(token, account);
+    assert_eq!(
+        billing(&mut alice)["apple"]["account_token"],
+        token.as_str(),
+        "stable"
+    );
+    let bobs = billing(&mut bob)["apple"]["account_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(bobs, token);
+
+    // A renewal notification alone (no app request) lands on alice by her token.
+    let t0 = now_ms();
+    let tx = apple_tx(&token.to_uppercase(), "pro.month", t0 + 30 * DAY_MS, t0);
+    let (status, _) = notify(
+        &s,
+        &pki,
+        "SUBSCRIBED",
+        &tx,
+        json!({"autoRenewStatus": 1, "signedDate": t0}),
+    );
+    assert_eq!(status, 200);
+    assert_eq!(billing(&mut alice)["plan"], "pro");
+    assert_eq!(billing(&mut bob)["plan"], "free");
+    // Bob cannot claim alice's purchase with his session.
+    let mut other = apple_tx(&token, "pro.month", t0 + 30 * DAY_MS, t0 + 1);
+    other["originalTransactionId"] = json!("2000000888");
+    fail(
+        bob.post_json(
+            "/billing/apple/transactions",
+            json!({"signed_transaction": pki.sign(&other)}),
+        ),
+        "409: subscription_of_another_account",
+    );
+    // The token goes with the account.
+    s.runtime
+        .block_on(socialhub_server::privacy::erase(&s.state, &account))
+        .unwrap();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM billing_refs WHERE apple_token::text='{token}'"
+        )),
+        0
+    );
+}
+
+/// Production takes only real purchases (owner rule, 23 Dec 2026: "definitely no test
+/// purchases"). A sandbox purchase there unlocks nothing, from the app or a notification, unless
+/// its account is on the server's own (empty by default) list. Apple's signed environment
+/// decides which a purchase is, and the two never share a row.
+#[test]
+fn production_refuses_sandbox_purchases_unless_listed() {
+    let pki = apple_pki::new();
+    let root = pki.root_pem.clone();
+    let (base, _shared) = stand_in();
+    let s = System::configured(move |s| {
+        s.stripe_api_base = base;
+        s.stripe_secret_key = Some("sk_test_standin".into());
+        s.stripe_webhook_secret = Some(WHSEC.into());
+        s.billing.apple.root_pem = Some(root);
+        s.billing.apple.environment = "Production".into();
+        s.limits.quotas.enabled = true;
+        s.limits.promo.slots = 0;
+        s.anonymous_pow_bits = 0;
+    });
+    assert!(socialhub_server::billing::apple::AppleSettings::default().sandbox_accounts.is_empty());
+    let mut alice = s.user("alice", false);
+    let mut bob = s.user("bob", false);
+    let token = |u: &mut Sdk| billing(u)["apple"]["account_token"].as_str().unwrap().to_owned();
+    let (ta, tb) = (token(&mut alice), token(&mut bob));
+    let t0 = now_ms();
+    let buy = |u: &mut Sdk, tx: &Value| {
+        u.post_json("/billing/apple/transactions", json!({"signed_transaction": pki.sign(tx)}))
+    };
+
+    // A TestFlight (sandbox) purchase: refused, nothing stored, still Free.
+    let sandbox = apple_tx(&ta, "pro.year", t0 + 365 * DAY_MS, t0);
+    fail(buy(&mut alice, &sandbox), "403: sandbox_purchase_refused");
+    let (status, _) = notify(&s, &pki, "SUBSCRIBED", &sandbox, json!({"autoRenewStatus": 1, "signedDate": t0}));
+    assert_eq!(status, 200, "Apple must not retry");
+    assert_eq!(billing(&mut alice)["plan"], "free");
+    assert_eq!(s.count("SELECT count(*) FROM billing_subscriptions WHERE source='apple'"), 0);
+
+    // A real purchase works, with the same transaction id kept apart from the sandbox's.
+    let mut real = apple_tx(&tb, "plus.month", t0 + 30 * DAY_MS, t0);
+    real["environment"] = json!("Production");
+    let b = buy(&mut bob, &real).unwrap();
+    assert_eq!(b["plan"], "plus");
+    assert_eq!(
+        s.count("SELECT count(*) FROM billing_subscriptions WHERE subscription_id='2000000777'"),
+        1
+    );
+    // Anything but Sandbox and Production is refused.
+    let mut xcode = real.clone();
+    xcode["environment"] = json!("Xcode");
+    fail(buy(&mut bob, &xcode), "422: invalid_apple_transaction");
 }

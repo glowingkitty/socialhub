@@ -16,10 +16,18 @@ export S3_SECRET_KEY=00000000000000000000000000000000000000000000000000000000000
 pgurl() { echo "postgresql://socialhub:development-only-socialhub@127.0.0.1:5457/${1:-postgres}"; }
 
 t "shellcheck and syntax"
-files=(scripts/s3/*.sh "$kit"/*.sh "$kit"/lib/*.sh "$kit"/tests/*.sh)
+files=(scripts/s3/*.sh "$kit"/*.sh "$kit"/lib/*.sh "$kit"/tests/*.sh "$kit"/app-secret)
 for f in "${files[@]}"; do bash -n "$f"; done
 shellcheck -S warning -e SC1090,SC1091,SC2086,SC2034,SC2029,SC2153,SC2154,SC2155,SC2148 "${files[@]}"
 ok "all scripts parse and pass shellcheck (${#files[@]} files)"
+
+t "setup.sh never locks root SSH out; provision.sh always passes --root-from"
+bash "$kit/tests/setup-guard.sh"
+ok "root SSH guard"
+
+t "app-secret: values only in local.env, never in output or argv; wrong-mode keys refused"
+bash "$kit/tests/app-secret.sh"
+ok "app-secret"
 
 t "render-env: complete secret renders, incomplete or unsafe ones are refused"
 out="$("$kit/lib/render-env.sh" --public-ip 203.0.113.9 < "$kit/tests/vault-fixture.example.json")"
