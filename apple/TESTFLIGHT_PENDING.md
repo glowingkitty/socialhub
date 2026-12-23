@@ -26,4 +26,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Adding a photo or file to a post or chat works again: + now shows Photo and File, each opening the picker directly.
 - fixed: Opening + in the post composer no longer makes the card jump.
 - fixed: VoiceOver finds the post text field once, and the post composer field can be tapped again.
+- fixed: Long post text no longer scrolls inside the card: it is cut after six lines with Show more, and Show less folds it back.
 <!-- pending:end -->

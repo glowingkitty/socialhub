@@ -9133,8 +9133,12 @@ extension L10n {
         public static func sheetPostsFrom(count: Int, place: String) -> String { L10n.plural("posts.sheetPostsFrom", count: count, english: L10n.Forms(other: "%1$lld posts from %2$@"), [L10n.Arg.int(count), L10n.Arg.string(place)], countIndex: 0) }
         /// Posts at this location
         public static var sheetPostsHere: String { L10n.string("posts.sheetPostsHere", "Posts at this location") }
+        /// Show less
+        public static var showLessText: String { L10n.string("posts.showLessText", "Show less") }
         /// Show more posts
         public static var showMorePosts: String { L10n.string("posts.showMorePosts", "Show more posts") }
+        /// Show more
+        public static var showMoreText: String { L10n.string("posts.showMoreText", "Show more") }
         /// Show {place} on the map
         public static func showOnMap(place: String) -> String { L10n.format("posts.showOnMap", "Show %1$@ on the map", [L10n.Arg.string(place)]) }
         /// Show post

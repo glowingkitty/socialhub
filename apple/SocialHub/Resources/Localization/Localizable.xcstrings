@@ -80737,6 +80737,23 @@
         }
       }
     },
+    "posts.showLessText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show less"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger anzeigen"
+          }
+        }
+      }
+    },
     "posts.showMorePosts": {
       "extractionState": "manual",
       "localizations": {
@@ -80750,6 +80767,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mehr Beiträge zeigen"
+          }
+        }
+      }
+    },
+    "posts.showMoreText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr anzeigen"
           }
         }
       }

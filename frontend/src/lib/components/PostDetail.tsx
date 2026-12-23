@@ -47,7 +47,7 @@ export default function PostDetail({ post, id, backLabel, onBack, onAuthor }: Pr
         <Icon name="memberBack" width={14} height={24} />
         {backLabel ?? t("posts.heading")}
       </button>
-      {shown ? <PostCard post={shown} dummy={shown.dummy} guestPublic={!!remote?.author} author={remote?.author} onAuthor={onAuthor} />
+      {shown ? <PostCard post={shown} dummy={shown.dummy} guestPublic={!!remote?.author} author={remote?.author} onAuthor={onAuthor} fullText />
         : <p className="empty" role="status">{t(REAL_BACKEND && id && !remote ? "posts.loadingPost" : "posts.postUnavailable")}</p>}
     </div>
   );
