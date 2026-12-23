@@ -76,6 +76,7 @@ pub fn router() -> Router<AppState> {
         .route("/events/similar", get(similar_events))
         .route("/public/events/similar", get(public_similar_events))
         .route("/public/projects", get(public_projects))
+        .route("/projects", get(projects_feed))
         .route("/events/{id}", get(event_get))
         .route("/events/{id}/attendees", get(attendees))
         .route("/events/{id}/attendees/{account}", put(attendee_decide))
@@ -2004,6 +2005,20 @@ async fn author_items(
         }
     }
     Ok(Json(page))
+}
+
+/// The projects this account may see from its connections and the people it follows (public
+/// ones and those sealed for its audiences), newest first. Not per space: the space page filters
+/// the opened bodies on the device, so the server never learns which space a reader looks at or
+/// which space a non-public project belongs to (PA-34).
+async fn projects_feed(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<Page>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(social::roots(&mut c, &a.id, None, "project", &q).await?))
 }
 
 async fn author_events(

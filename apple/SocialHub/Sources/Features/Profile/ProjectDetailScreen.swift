@@ -40,6 +40,17 @@ struct ProjectDetailScreen: View {
         }
     }
 
+    private func open(_ mention: ChatMention) {
+        Haptics.tap()
+        animate(reduced, Motion.page(reduced:)) {
+            switch mention.kind {
+            case .space: model.push(.space(mention.id))
+            case .event: model.push(.event(mention.id))
+            case .project: model.push(.project(mention.id))
+            }
+        }
+    }
+
     private func detail(_ project: Project) -> some View {
         VStack(alignment: .leading, spacing: 24) {
             let media = (project.mediaCount ?? 0) > 0 ? model.itemAttachments(project.id) : []
@@ -68,10 +79,16 @@ struct ProjectDetailScreen: View {
                 GatheringShareButton(kind: "project", id: project.id, audience: project.audience ?? .everyone,
                                      authorId: project.ownerId, own: project.own == true || project.ownerId == model.state.me.id)
             }
-            if project.body?.startsAt != nil || project.body?.location != nil {
-                GatheringInfoLine(text: ChatMentions.detail(ChatMentions.mention(project)))
+            // The space it happens at is a link to the space page (PA-34: for met and close-friends
+            // projects it came out of the sealed body on this device).
+            if let space = ProjectPlace.linkedSpace(project) {
+                MentionCard(mention: space, onOpen: open)
+                    .accessibilityIdentifier("project-space")
             }
-            Text(project.description)
+            if project.body?.startsAt != nil || (project.body?.space == nil && project.body?.location != nil) {
+                GatheringInfoLine(text: ProjectPlace.infoLine(project))
+            }
+            MentionText(text: project.description, mentions: (project.body?.mentions ?? []).map(\.mention), onOpen: open)
                 .font(.lexend(16))
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)

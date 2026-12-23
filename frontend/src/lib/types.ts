@@ -339,7 +339,9 @@ export interface Project {
   status?: PostStatus;
   moderationReason?: string;
 }
-export interface ProjectBody { starts_at?: string; location?: string; title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
+/** A project body. `space` and `mentions` (privacy-architecture.md PA-34) are sealed with the rest for met and close-friends projects. */
+export interface ProjectBody { starts_at?: string; /** A place typed as text (not a space). */ location?: string; /** The space it happens at. */ space?: { id: string; name?: string }; /** Spaces, events and projects named with "@" (snapshots, snake_case like the core). */ mentions?: ProjectMention[]; title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
+export interface ProjectMention { kind: "space" | "event" | "project"; id: string; name: string; area?: string; starts_at?: string; }
 
 export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'linkedin' | 'tiktok' | 'bluesky' | 'mastodon' | 'link' | 'text';
 /** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */

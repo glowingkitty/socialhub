@@ -2263,6 +2263,12 @@ impl<T: Transport + Clone> Session<T> {
                 let view = self.authed(|c| c.item_get(&id))?;
                 self.item_one(view)?
             }
+            // The projects of connections and followed people this account may see (all spaces;
+            // the app filters per space on the device).
+            "projects_feed" => {
+                let list = self.authed(|c| c.projects_feed())?;
+                self.item_page(list)?
+            }
             // `{space}`: the public projects linked to a space (PA-34), fetched without the
             // session. Met and close-friends projects there come from projects already opened.
             "projects_at_space" => {

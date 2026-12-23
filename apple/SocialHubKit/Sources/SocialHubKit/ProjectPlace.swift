@@ -66,6 +66,23 @@ public struct ProjectPlace: Hashable, Sendable {
     }
 }
 
+extension ProjectPlace {
+    /// The project page's space card: the saved space, with the area from its mention snapshot.
+    public static func linkedSpace(_ project: Project) -> ChatMention? {
+        guard let space = project.body?.space else { return nil }
+        let named = project.body?.mentions?.first { $0.kind == .space && $0.id == space.id }?.mention
+        return named ?? ChatMention(kind: .space, id: space.id, name: space.name ?? "")
+    }
+
+    /// The project page's line under the title: the date, and a place typed as text (a linked
+    /// space has its own card).
+    public static func infoLine(_ project: Project) -> String {
+        let area = project.body?.space == nil ? project.body?.location : nil
+        return ChatMentions.detail(ChatMention(kind: .project, id: project.id, name: project.title,
+                                               startsAt: project.body?.startsAt, area: area))
+    }
+}
+
 public enum ProjectsAtSpace {
     /// The space page's Projects section: public projects the server listed for this space plus
     /// the projects this device already holds and can read (met, close friends) whose sealed body

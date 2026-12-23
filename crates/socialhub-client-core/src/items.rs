@@ -832,6 +832,18 @@ impl<T: Transport> Client<T> {
         Ok(self.item_views(&json!([record]))?.remove(0))
     }
 
+    /// The projects of connections and followed people this account may see, opened (the space
+    /// page picks the ones linked to a space from these on the device, PA-34).
+    pub fn projects_feed(&mut self) -> Result<Value> {
+        let page = self.call(
+            "GET",
+            "/projects",
+            None,
+            BTreeMap::from([("limit".into(), "100".into())]),
+        )?;
+        Ok(json!(self.item_views(&page["posts"])?))
+    }
+
     /// The PUBLIC projects linked to a space (the space page's Projects section, PA-34), opened
     /// like any item. Sent without the session, so the server doesn't learn who looks at which
     /// space. Met and close-friends projects at the space are added by the app from the projects

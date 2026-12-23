@@ -243,6 +243,21 @@ extension LiveSession {
         return found
     }
 
+    /// The projects linked to a space for the space page (PA-34): the public ones the server lists
+    /// for the space (asked without the session) plus the projects of connections and followed
+    /// people this account may see, fetched for all spaces and filtered here on the device. The
+    /// server is never asked which non-public projects belong to a space.
+    public func projects(atSpace space: String) async throws -> [Project] {
+        let listed = try await call("projects_at_space", ["space": .string(space)])
+        var known: [Project] = []
+        if phase == .signedIn {
+            let feed = try await call("projects_feed", [:])
+            known = (feed["items"].array ?? []).compactMap { liveProject($0) }
+            known += projects.values.flatMap { $0 }
+        }
+        return ProjectsAtSpace.list(spaceId: space, listed: (listed["items"].array ?? []).compactMap { liveProject($0) }, known: known)
+    }
+
     /// One project by id as this account may see it (a project page opened from a link or a
     /// notice; end-to-end encrypted ones are opened by the core). nil when it isn't available
     /// (deleted, or not shared with this account). Web: real.ts `projects.get`.
