@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("discovery is off by default and can be turned on or off", async ({ page }) => {
   await page.goto("/dev/preview/ContactDiscoveryConsent?chrome=0");
-  const consent = page.getByRole("checkbox", { name: "Let people who have my handle/number find me" });
+  const consent = page.getByRole("switch", { name: "Find me by username or number" });
   await expect(consent).not.toBeChecked();
   await consent.focus();
   await page.keyboard.press("Space");
@@ -14,7 +14,7 @@ test("discovery is off by default and can be turned on or off", async ({ page })
 
 test("consent reverts when saving fails", async ({ page }) => {
   await page.goto("/dev/preview/ContactDiscoveryConsent?chrome=0&variant=failed");
-  const consent = page.getByRole("checkbox");
+  const consent = page.getByRole("switch");
   await consent.click();
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(consent).not.toBeChecked();

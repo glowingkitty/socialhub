@@ -27,11 +27,11 @@ interface Common {
 const check = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 const arrow = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>;
 
-function Body({ icon, label, detail, tone, detailId }: Common & { detailId?: string }) {
+function Body({ icon, label, detail, tone, detailId, labelId }: Common & { detailId?: string; labelId?: string }) {
   return <>
     <span className="settings-row-icon" data-tone={tone} aria-hidden="true">{icon}</span>
     <span className="settings-row-text">
-      <span className="settings-row-label">{label}</span>
+      <span className="settings-row-label" id={labelId}>{label}</span>
       {detail ? <span className="settings-row-detail" id={detailId}>{detail}</span> : null}
     </span>
   </>;
@@ -39,10 +39,14 @@ function Body({ icon, label, detail, tone, detailId }: Common & { detailId?: str
 
 /** A row that opens something (trailing arrow) or does something at once. */
 export function SettingsRow({ trailing = "arrow", onClick, disabled, testId, expanded, value, ...body }: Common & { trailing?: "arrow" | "none"; onClick: () => void; disabled?: boolean; testId?: string; /** A row that shows its detail on tap. */ expanded?: boolean; /** The current value, short ("Dark", "2 days", "3"), shown before the arrow. */ value?: string }) {
-  return <button type="button" className="settings-row" onClick={onClick} disabled={disabled} aria-expanded={expanded} data-testid={testId} data-component="SettingsRow">
-    <Body {...body} />
+  // The name is the label; the line under it and the current value are its description.
+  const labelId = useId(), detailId = useId(), valueId = useId();
+  const described = [body.detail ? detailId : "", value ? valueId : ""].filter(Boolean).join(" ") || undefined;
+  return <button type="button" className="settings-row" onClick={onClick} disabled={disabled} aria-expanded={expanded} data-testid={testId} data-component="SettingsRow"
+    aria-labelledby={labelId} aria-describedby={described}>
+    <Body {...body} labelId={labelId} detailId={body.detail ? detailId : undefined} />
     {value !== undefined || trailing === "arrow" ? <span className="settings-row-trailing settings-row-arrow">
-      {value !== undefined ? <span className="settings-row-value">{value}</span> : null}
+      {value !== undefined ? <span className="settings-row-value" id={valueId}>{value}</span> : null}
       {trailing === "arrow" ? arrow : null}
     </span> : null}
   </button>;
@@ -50,12 +54,12 @@ export function SettingsRow({ trailing = "arrow", onClick, disabled, testId, exp
 
 /** A row with an on/off switch. The whole row toggles it. */
 export function SettingsSwitchRow({ checked, onChange, disabled, testId, ...body }: Common & { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; testId?: string }) {
-  const detailId = useId();
+  const detailId = useId(), labelId = useId();
   return <label className="settings-row" data-disabled={disabled || undefined} data-component="SettingsRow">
-    <Body {...body} detailId={body.detail ? detailId : undefined} />
+    <Body {...body} labelId={labelId} detailId={body.detail ? detailId : undefined} />
     <span className="settings-row-trailing">
       <input type="checkbox" role="switch" className="settings-row-input" checked={checked} disabled={disabled}
-        aria-describedby={body.detail ? detailId : undefined} data-testid={testId}
+        aria-labelledby={labelId} aria-describedby={body.detail ? detailId : undefined} data-testid={testId}
         onChange={(event) => onChange(event.currentTarget.checked)} />
       <span className="settings-row-switch" aria-hidden="true" />
     </span>
@@ -72,10 +76,10 @@ export function SettingsChoiceRows<T extends string>({ label, value, options, on
       const detailId = `${name}-${option.value}`;
       const selected = option.value === value;
       return <label key={option.value} className="settings-row" data-selected={selected || undefined} data-disabled={disabled || undefined}>
-        <Body {...option} detailId={option.detail ? detailId : undefined} />
+        <Body {...option} labelId={`${detailId}-label`} detailId={option.detail ? detailId : undefined} />
         <span className="settings-row-trailing settings-row-check">
           <input type="radio" className="settings-row-input" name={name} value={option.value} checked={selected} disabled={disabled}
-            aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)} />
+            aria-labelledby={`${detailId}-label`} aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)} />
           {selected ? check : null}
         </span>
       </label>;
@@ -130,13 +134,15 @@ export function SettingsSection({ icon, title, children, more, status, testId }:
  * A row that shows the current choice and opens a sheet of choice rows (no browser <select>).
  * The sheet closes on choosing.
  */
-export function SettingsValueRow<T extends string>({ icon, label, detail, value, options, onChange, disabled, testId }: {
+export function SettingsValueRow<T extends string>({ icon, label, detail, value, options, onChange, disabled, testId, display }: {
   icon: ReactNode; label: string; detail?: string; value: T; options: ChoiceOption<T>[]; onChange: (value: T) => void; disabled?: boolean; testId?: string;
+  /** A short form of the current choice for the row ("Automatic" for "System default (English)"). */
+  display?: string;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
   return <>
-    <SettingsRow icon={icon} label={label} detail={detail} value={current?.label ?? ""} onClick={() => setOpen(true)} disabled={disabled} testId={testId} expanded={open} />
+    <SettingsRow icon={icon} label={label} detail={detail} value={display ?? current?.label ?? ""} onClick={() => setOpen(true)} disabled={disabled} testId={testId} expanded={open} />
     {open ? <BottomSheet heading={label} onClose={() => setOpen(false)} className="settings-choice-sheet" data-component="SettingsValueRow">
       <SettingsChoiceRows label={label} value={value} options={options} onChange={(next) => { onChange(next); setOpen(false); }} />
     </BottomSheet> : null}

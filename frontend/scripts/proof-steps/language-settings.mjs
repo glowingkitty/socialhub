@@ -5,18 +5,20 @@ export default async function languageSettings(page, { caption, checkpoint }) {
   await opener.first().click();
   const menu = page.getByRole("dialog", { name: "Settings" });
   await menu.getByRole("button", { name: "Appearance", exact: true }).click();
-  const picker = menu.getByRole("group", { name: "Language", exact: true });
-  await expect(picker.locator('[data-language-value="system"]')).toHaveAttribute("aria-pressed", "true");
+  const row = menu.getByTestId("language-setting");
+  await expect(row).toContainText("Automatic");
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Language" });
+  await expect(sheet.getByRole("radio", { name: /^System default/ })).toBeChecked();
   caption("Appearance settings offer English, German and the system language.");
   await checkpoint("system");
 
-  await picker.getByRole("button", { name: "Deutsch" }).click();
-  await expect(page.getByRole("group", { name: "Sprache", exact: true }).getByRole("button", { name: "Deutsch" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("radio", { name: "Deutsch" }).check();
+  await expect(sheet).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await expect(menu.getByTestId("language-setting")).toContainText("Deutsch");
   caption("The settings switch to German in place.");
-  await page.locator("[data-language-setting]").evaluate(async element => {
-    await Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished));
-  });
+  await page.waitForTimeout(400); // the sheet finishes closing before the shot
   await checkpoint("german");
 
   await page.reload();

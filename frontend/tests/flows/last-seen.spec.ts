@@ -28,7 +28,7 @@ test('last seen shows for people met in person, never in groups, and the switch 
   const menu = await openSettings(page, 'Privacy');
   const toggle = menu.getByTestId('last-seen-setting');
   await expect(toggle).toBeChecked();
-  await expect(menu.getByText('Show when I was last active')).toBeVisible();
+  await expect(menu.getByText('Last active', { exact: true })).toBeVisible();
   await toggle.uncheck();
   await expect(menu.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
   await closeSettings(page);

@@ -22431,6 +22431,23 @@
         }
       }
     },
+    "common.collapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eingeklappt"
+          }
+        }
+      }
+    },
     "common.continue": {
       "extractionState": "manual",
       "localizations": {
@@ -22584,6 +22601,23 @@
         }
       },
       "comment": "Product term: the Events section"
+    },
+    "common.expanded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausgeklappt"
+          }
+        }
+      }
     },
     "common.less": {
       "extractionState": "manual",
@@ -94927,6 +94961,40 @@
         }
       }
     },
+    "settings.psCardBackground": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With background"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Hintergrund"
+          }
+        }
+      }
+    },
+    "settings.psCardPortrait": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full portrait"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganzes Porträt"
+          }
+        }
+      }
+    },
     "settings.psCatchUpDetail": {
       "extractionState": "manual",
       "localizations": {
@@ -95148,6 +95216,40 @@
         }
       }
     },
+    "settings.psLanguageAuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch"
+          }
+        }
+      }
+    },
+    "settings.psLanguageRegion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language and maps"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache und Karten"
+          }
+        }
+      }
+    },
     "settings.psLastActive": {
       "extractionState": "manual",
       "localizations": {
@@ -95178,6 +95280,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur getroffene Leute"
+          }
+        }
+      }
+    },
+    "settings.psLook": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussehen"
           }
         }
       }
@@ -95535,6 +95654,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Prüft jedes deiner Geräte"
+          }
+        }
+      }
+    },
+    "settings.psTheme": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light or dark"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hell oder dunkel"
           }
         }
       }

@@ -54,13 +54,13 @@ test("the profile link is copied, stays the same, and Reset in Settings replaces
 
   // Reset lives in Settings → Privacy.
   const menu = await openSettings(page, "Privacy");
-  const group = menu.getByRole("group", { name: "Your profile link" });
-  await group.getByRole("button", { name: "Reset link" }).click();
+  const group = menu.getByRole("region", { name: "Who can reach you" });
+  await group.getByRole("button", { name: "Reset profile link" }).click();
   const dialog = page.getByRole("dialog", { name: "Reset your profile link?" });
   await expect(dialog).toContainText("stop working right away");
   await dialog.getByRole("button", { name: "Reset link" }).click();
   await expect(group.getByRole("status")).toHaveText("Profile link reset. Links you shared before no longer work.");
-  await group.getByRole("button", { name: "Copy link" }).click();
+  await group.getByRole("button", { name: "Copy profile link" }).click();
   const second = await page.evaluate(() => navigator.clipboard.readText());
   expect(second).not.toBe(first);
   expect(second).toMatch(/\/u\/~me#c=/);
@@ -103,10 +103,15 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
 
   // Settings lists them; Undo brings one back to People.
   const menu = await openSettings(page, "Privacy");
-  const rejected = menu.getByRole("group", { name: "Rejected requests" });
+  // Declined connections: a row with the count that opens the list in a sheet.
+  await expect(menu.getByTestId("rejected-requests-row")).toContainText("2");
+  await menu.getByTestId("rejected-requests-row").click();
+  const rejected = page.getByRole("dialog", { name: "Rejected requests" });
   await expect(rejected.getByRole("listitem")).toHaveCount(2);
   await rejected.getByRole("button", { name: "Undo reject: Sofia" }).click();
   await expect(rejected.getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(rejected).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(card).toHaveAccessibleName(/^Sofia/);
 });
@@ -115,10 +120,13 @@ test("Settings has the email notification setting for requests", async ({ page }
   test.skip(info.project.name !== "phone");
   await page.goto("/people");
   const menu = await openSettings(page, "Notifications");
-  const email = menu.getByRole("group", { name: "Email notifications" });
-  const toggle = email.getByRole("checkbox", { name: "New connection requests" });
+  const email = menu.getByRole("region", { name: "Email" });
+  const toggle = email.getByRole("switch", { name: "New connection requests" });
   await expect(toggle).toBeChecked();
-  await expect(email).toContainText("never who it is from");
+  // What the email reveals stays one tap away, under "Learn more".
+  await email.getByTestId("settings-more").click();
+  await expect(page.getByRole("dialog", { name: "Email" })).toContainText("never who it is from");
+  await page.keyboard.press("Escape");
   await toggle.uncheck();
   await expect(email.getByRole("status")).toHaveText("Saved.");
   await expect(toggle).not.toBeChecked();
