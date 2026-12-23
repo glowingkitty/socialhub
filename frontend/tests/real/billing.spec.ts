@@ -9,7 +9,7 @@
  * `sk_test_…` key of the same sandbox) for the test clock. Never against live keys.
  * Assertions don't depend on the launch promo: they look at the subscription, not the plan name.
  */
-import { expect, test, type Frame, type Page } from '@playwright/test';
+import { expect, test, type Frame, type Locator, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { openSettings } from '../settings';
 import { account, signUp } from './backend';
@@ -84,12 +84,19 @@ async function payWithCard(page: Page, card: string, name: string) {
  * sandbox is in the US) may offer the local currency with a conversion fee; the euro price is
  * there too, without a fee. Picks it and checks the amount. */
 async function inEuros(page: Page, amount: RegExp) {
-  await page.getByText(/Subscribe to SocialHub/).first().waitFor({ timeout: 30_000 });
-  // The currency switch (when shown) is a pair of buttons with a flag and the code.
-  const eur = page.getByText('EUR', { exact: true }).filter({ visible: true }).first();
-  if (await eur.count()) await eur.click();
-  await expect(page.getByText(amount).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/conversion fee/i)).toHaveCount(0);
+  // Checkout's summary and its currency switch may be on the page or inside a Stripe frame.
+  const inAnyFrame = async (find: (f: Frame) => Locator) => {
+    for (const f of page.frames()) {
+      const l = find(f).filter({ visible: true }).first();
+      if (await l.count().catch(() => 0)) return l;
+    }
+    return null;
+  };
+  await expect.poll(async () => Boolean(await inAnyFrame((f) => f.getByText(/Subscribe to SocialHub/))), { timeout: 30_000 }).toBe(true);
+  const eur = await inAnyFrame((f) => f.getByRole('button', { name: /EUR/ }).or(f.getByRole('radio', { name: /EUR/ })).or(f.getByText(/^\s*EUR\s*$/)));
+  if (eur) await eur.click();
+  await expect.poll(async () => Boolean(await inAnyFrame((f) => f.getByText(amount))), { timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => Boolean(await inAnyFrame((f) => f.getByText(/conversion fee/i))), { timeout: 15_000 }).toBe(false);
   await page.screenshot({ path: test.info().outputPath('checkout-in-euros.png') });
 }
 
@@ -179,14 +186,17 @@ test('upgrade to Pro in the app, then back to Plus in the portal', async ({ page
   menu = await backInApp(page);
   await expect(menu.getByRole('heading', { name: 'Pro', exact: true })).toBeVisible({ timeout: 60_000 });
 
-  // Downgrade in the portal: Update subscription → Plus → Continue → Confirm.
+  // The portal (with Managed Payments it is Link's) shows the new plan.
   await menu.locator('[data-plans-manage]').click();
+  await page.waitForURL(/billing\.stripe\.com|link\.com/, { timeout: 60_000 });
+  await expect(page.getByText(/SocialHub Pro/).first()).toBeVisible({ timeout: 30_000 });
+  await page.goBack();
+  menu = (await openBilling(page)).menu;
+
+  // Back to Plus the same way: Stripe's confirm page for the change.
+  await menu.getByRole('button', { name: 'Switch to Plus' }).click();
   await page.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
-  await page.getByRole('link', { name: /Update (subscription|plan)/ }).or(page.getByRole('button', { name: /Update (subscription|plan)/ })).first().click();
-  await page.getByText(/^Plus$/).first().click();
-  await page.getByRole('button', { name: /^Continue$/ }).click();
-  await page.getByRole('button', { name: /^Confirm$/ }).click();
-  await page.getByRole('link', { name: /Return to|SocialHub/ }).first().click();
+  await page.getByRole('button', { name: /^(Confirm|Update)/ }).first().click();
   menu = await backInApp(page);
   await expect(menu.getByRole('heading', { name: 'Plus', exact: true })).toBeVisible({ timeout: 60_000 });
 });
