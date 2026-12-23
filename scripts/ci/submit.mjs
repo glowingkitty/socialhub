@@ -209,7 +209,7 @@ try {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
       + 'split it into one candidate per fix or feature and submit each on its own.');
   }
-  const shards = Math.min(5, Math.max(1, Math.ceil(webSpecs.length / 60)));
+  const shards = Math.min(8, Math.max(1, Math.ceil(webSpecs.length / 60)));  // E2B is plentiful: time over credits
   const chunks = Array.from({ length: shards }, (_, n) => webSpecs.filter((_, i) => i % shards === n));
   if (shards > 1) log(`Tier 1 web runs ${webSpecs.length} specs in ${shards} parallel sandboxes`);
   const web = Promise.all(chunks.map((chunk) => processResult('scripts/e2b.sh',
