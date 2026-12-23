@@ -85,8 +85,8 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
         <span>
           <strong>{collision.sameMinute ? t("schedule.collisionSame") : t("schedule.collisionNear", { minutes: collision.apartMinutes })}</strong>
           <span className="post-schedule-collision-text">{collision.closest.text}</span>
-          <small>{scheduleLabel(collision.closest.at)}{collision.others ? ` · ${t("schedule.collisionMore", { count: collision.others })}` : ""}
-            {elsewhere(collision.closest, audience, channels) ? ` · ${elsewhere(collision.closest, audience, channels)}` : ""}</small>
+          <small>{[scheduleLabel(collision.closest.at), collision.others ? t("schedule.collisionMore", { count: collision.others }) : null,
+            elsewhere(collision.closest, audience, channels)].filter(Boolean).join(" · ")}</small>
         </span>
       </button>
       {collision.suggestion && <button type="button" className="text-button" onClick={() => setValue(splitLocal(collision.suggestion!))}>
