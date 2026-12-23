@@ -9,7 +9,7 @@
  * `sk_test_…` key of the same sandbox) for the test clock. Never against live keys.
  * Assertions don't depend on the launch promo: they look at the subscription, not the plan name.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Frame, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { openSettings } from '../settings';
 import { account, signUp } from './backend';
@@ -46,20 +46,37 @@ async function choose(page: Page, plan: 'plus' | 'pro' | 'max', interval: 'month
   await page.waitForURL(/checkout\.stripe\.com|billing\.stripe\.com/, { timeout: 60_000 });
 }
 
-/** Fill Stripe Checkout's card form and submit. */
+/** Fill Stripe Checkout's card form and submit. With Managed Payments the form is Link's, inside
+ * a Stripe frame, with placeholders as its only stable names; the classic page has ids. */
 async function payWithCard(page: Page, card: string, name: string) {
-  const email = page.locator('#email');
-  if (await email.isVisible().catch(() => false) && !(await email.inputValue())) await email.fill(`${name}@example.test`);
-  // Checkout may show the payment methods as an accordion: pick "Card" when it does.
-  const cardChoice = page.getByRole('button', { name: /^Card$/ });
+  let form: Page | Frame | null = null;
+  for (let i = 0; i < 30 && !form; i++) {
+    for (const f of page.frames()) {
+      if (await f.getByPlaceholder('Card number', { exact: true }).count().catch(() => 0)) { form = f; break; }
+    }
+    if (!form && (await page.locator('#cardNumber').count())) form = page;
+    if (!form) await page.waitForTimeout(1000);
+  }
+  if (!form) throw new Error('Stripe Checkout showed no card form');
+  const field = (placeholder: string, id: string) =>
+    form!.getByPlaceholder(placeholder, { exact: true }).or(form!.locator(`#${id}`)).first();
+  const email = field('you@example.com', 'email');
+  if ((await email.isVisible().catch(() => false)) && !(await email.inputValue())) await email.fill(`${name}@example.test`);
+  // The classic page may show the payment methods as an accordion: pick "Card" when it does.
+  const cardChoice = form.getByRole('button', { name: /^Card$/ });
   if (await cardChoice.isVisible().catch(() => false)) await cardChoice.click();
-  await page.locator('#cardNumber').fill(card);
-  await page.locator('#cardExpiry').fill('12 / 34');
-  await page.locator('#cardCvc').fill('123');
-  await page.locator('#billingName').fill('Test Person');
-  const postal = page.locator('#billingPostalCode');
+  await field('Card number', 'cardNumber').fill(card);
+  await field('MM / YY', 'cardExpiry').fill('12 / 34');
+  await field('Security code', 'cardCvc').fill('123');
+  await field('First and last name', 'billingName').fill('Test Person');
+  // No Link account for test people (it would ask for a phone number).
+  const link = form.locator('input[name="linkOptIn"]');
+  if ((await link.count()) && (await link.isChecked())) await link.uncheck({ force: true });
+  const country = form.locator('select[name="country"], #billingCountry, select').first();
+  if (await country.isVisible().catch(() => false)) await country.selectOption({ label: 'Germany' }).catch(() => undefined);
+  const postal = form.locator('input[name="postalCode"], #billingPostalCode').first();
   if (await postal.isVisible().catch(() => false)) await postal.fill('10115');
-  await page.getByRole('button', { name: /^(Subscribe|Pay|Start trial)/ }).or(page.locator('.SubmitButton')).first().click();
+  await form.getByRole('button', { name: /^(Subscribe|Pay|Start trial)/ }).or(form.locator('.SubmitButton')).first().click();
 }
 
 /** Back on SocialHub after Checkout: the billing page with its notice. */
