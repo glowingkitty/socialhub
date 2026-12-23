@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import BottomSheet from "./BottomSheet";
 import { t } from "#lib/i18n";
 import { formatDateTime } from "#lib/i18n/format";
@@ -12,6 +12,8 @@ interface Props {
   canCompose: boolean;
   onCompose: (dueAt: string) => Promise<unknown>;
   onClose: () => void;
+  /** Posts: "Schedule this post" with its date and time above the list (PostScheduleSheet). */
+  top?: ReactNode;
 }
 
 const day = 86_400_000;
@@ -25,7 +27,7 @@ function showDate(value: string) {
   return formatDateTime(value, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function MessageSchedule({ kind = "message", schedules, compose, canCompose, onCompose, onClose }: Props) {
+export default function MessageSchedule({ kind = "message", schedules, compose, canCompose, onCompose, onClose, top }: Props) {
   const titleId = useId();
   const post = kind === "post";
   const listLabel = t(post ? "schedule.posts" : "schedule.messages");
@@ -94,6 +96,8 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
 
   const content = <>
       {mode === "list" ? <>
+        {top}
+        {top && <h3 className="message-schedule-upcoming">{t("schedule.upcoming")}</h3>}
         {items.length > 0 ? <ul>
           {items.map((item) => (
             <li key={item.id}>
@@ -141,7 +145,7 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
       </div>}
       {error && <p role="alert">{error}</p>}
     </>;
-  const heading = mode === "new" ? newLabel : mode === "edit" ? t("schedule.edit") : listLabel;
+  const heading = mode === "new" ? newLabel : mode === "edit" ? t("schedule.edit") : top ? t("schedule.sheetTitle") : listLabel;
   return <BottomSheet className="message-schedule" heading={heading} closeDisabled={busy} onClose={onClose}
     data-component="MessageSchedule">{content}</BottomSheet>;
 }

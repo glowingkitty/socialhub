@@ -24,5 +24,18 @@
   "postScheduled": "Post scheduled.",
   "postNotApproved": "The post hasn’t passed the safety checks yet.",
   "bufferFailed": "The SocialHub post is scheduled. Check Buffer for destinations that couldn’t be scheduled.",
-  "bufferManage": "Manage this schedule in Buffer before editing or cancelling it here."
+  "bufferManage": "Manage this schedule in Buffer before editing or cancelling it here.",
+  "sheetTitle": "Schedule this post",
+  "date": "Date",
+  "time": "Time",
+  "setTime": "Set time",
+  "upcoming": "Upcoming",
+  "bufferSameTime": "Your Buffer accounts ({names}) are scheduled for the same time.",
+  "scheduledFor": "Scheduled · {when}",
+  "scheduledBuffer": "Buffer at the same time",
+  "button": "Schedule",
+  "removeTime": "Remove the time",
+  "changeTime": "Change the time: {when}",
+  "scheduleFor": "Schedule for {when}",
+  "openSchedule": "Schedule"
 }

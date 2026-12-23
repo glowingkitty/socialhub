@@ -1,0 +1,6 @@
+/* "Schedule this post" above the scheduled posts (PostScheduleSheet.tsx). */
+.post-schedule-time { display: grid; gap: .8rem; margin-block-end: .5rem; }
+.post-schedule-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.post-schedule-fields input { min-height: 3rem; font-size: 1rem; }
+.post-schedule-buffer { margin: 0; color: var(--muted); font-size: .85rem; line-height: 1.4; }
+.message-schedule-upcoming { margin: .8rem 0 0; font-size: .8rem; font-weight: 650; color: var(--muted); }

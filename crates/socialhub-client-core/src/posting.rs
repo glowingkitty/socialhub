@@ -736,9 +736,12 @@ impl<T: Transport> Client<T> {
         let mut items = Vec::new();
         for row in crate::array(&listing["items"])? {
             let opened = self.read_post(row)?;
+            // The whole body too: the Posts screen shows a scheduled post like a post (photos,
+            // place, poll), not just its text.
             items.push(json!({
                 "id":row["id"], "scheduled_at":row["scheduled_at"],
                 "status":row["status"], "text":opened["body"]["text"], "revision":row["revision"],
+                "audience":row["header"]["visibility"], "body":opened["body"],
             }));
         }
         Ok(json!({"items":items}))
