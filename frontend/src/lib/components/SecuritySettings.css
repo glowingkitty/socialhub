@@ -1,7 +1,7 @@
 /* Settings → Security (SecuritySettings.tsx). */
 .security-settings[data-component="SecuritySettings"] { display: grid; gap: 18px; }
-.security-settings section { display: grid; gap: 8px; }
-.security-settings h3 { font-size: .95rem; margin: 0; }
+.security-settings section:not(.settings-section) { display: grid; gap: 8px; }
+.security-settings h3:not(.settings-section-title) { font-size: .95rem; margin: 0; }
 .security-settings .note { color: var(--muted); font-size: .8rem; line-height: 1.45; margin: 0; }
 .security-settings .status { font-size: .8rem; color: var(--muted); margin: 0; }
 .security-settings .status:empty { display: none; }

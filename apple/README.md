@@ -4523,8 +4523,24 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   - The blocked-notifications notice says to use the system Settings
     (`settings.psNotificationsBlockedApp`) instead of the browser's site settings.
   - Reset profile link confirms with the system confirmation dialog (unchanged).
-  Still to convert (web and Apple): Account, Billing, Security, Connected accounts, AI, Storage,
-  Backups, Export and import, Legal, Request removal, About, Report a problem; Appearance is next.
+  Security, Storage and Backups use the same rows (web `SecuritySettings.tsx`,
+  `StorageSettings.tsx`, `AutoDownloadSettings.tsx`, `ChatHistorySettings.tsx`): a protection
+  notice; "Login on a new device" as a value row (setup and turn-off sheets unchanged); recovery
+  key, backup codes, passkeys and signed-in devices as sheet rows with their state; App lock as a
+  switch with "Lock after"; auto-download one row per type with its Wi-Fi and mobile data
+  switches in a sheet; storage by chat, largest files and on-device models in sheets; Backups as
+  Chat history, Cloud backup, Restore and New devices sections (device requests stay on the page).
+  Allowed differences on these pages:
+  - A sheet row closes before its action opens a security dialog (the dialogs are an app layer
+    under presented sheets); the web opens the dialog over the sheet.
+  - Turning App lock on uses Face ID, Touch ID or the device passcode at once; the web asks for a
+    PIN in a sheet (with "Lock after" there) and "Lock after" is disabled while off.
+  - Storage has the media cap (`MediaCacheCap`, native only) as a value row; the on-device models
+    row shows no count.
+  - Backups: "This device keeps your history" stays visible; the web shows "Keep history in this
+    browser" (persistent storage) and the eviction warning instead.
+  Still to convert (web and Apple): Account, Billing, Connected accounts, AI, Export and import,
+  Legal, Request removal, About, Report a problem; Appearance is next.
   `SettingsCheckbox` stays until those pages (and chat info, check-in sheet, own birthday) move
   to `SettingsSwitchRow`.
 

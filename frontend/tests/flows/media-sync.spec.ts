@@ -20,20 +20,31 @@ const bubble = (page: Page, text: string) =>
 test('Storage lists kept photos per chat and the largest files, and deletes them in this browser only', async ({ page }) => {
   await page.goto('/?media-demo#people');
   const menu = await openSettings(page, 'Storage');
-  const chats = menu.getByRole('list', { name: 'Storage by chat' });
+  // Each list is a row with its size or count that opens in a sheet.
+  const byChat = page.getByRole('dialog', { name: 'Storage by chat' });
+  const largestSheet = page.getByRole('dialog', { name: 'Largest files' });
+  await expect(menu.getByTestId('storage-largest-row')).toContainText('5');
+  await menu.getByRole('region', { name: 'Storage in this browser' }).getByTestId('settings-more').click();
+  await expect(page.getByRole('dialog', { name: 'Storage in this browser' })).toContainText('Deleting only frees space in this browser. It never affects other people or your other devices.');
+  await page.keyboard.press('Escape');
+  await menu.getByTestId('storage-by-chat-row').click();
+  const chats = byChat.getByRole('list', { name: 'Storage by chat' });
   await expect(chats.locator('li')).toHaveCount(2);
   await expect(chats.locator('li').first()).toContainText('Christopher');
   await expect(chats.locator('li').first()).toContainText('3 files');
   await expect(chats.locator('li').nth(1)).toContainText('Friday Makers');
   await expect(chats.locator('li').nth(1)).toContainText('2 files');
-  const largest = menu.getByRole('list', { name: 'Largest files' });
+  await page.keyboard.press('Escape');
+  await menu.getByTestId('storage-largest-row').click();
+  const largest = largestSheet.getByRole('list', { name: 'Largest files' });
   await expect(largest.locator('li')).toHaveCount(5);
   await expect(largest.locator('li img').first()).toBeVisible();
-  await expect(menu.getByText('Deleting only frees space in this browser. It never affects other people or your other devices.')).toBeVisible();
 
   // One file.
   await largest.getByRole('button', { name: /^Delete photo from Friday Makers/ }).first().click();
   await expect(largest.locator('li')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await menu.getByTestId('storage-by-chat-row').click();
   await expect(chats.locator('li').nth(1)).toContainText('1 file');
   // A whole chat, after confirming.
   await chats.getByRole('button', { name: 'Delete media in this chat: Christopher' }).click();
@@ -42,25 +53,40 @@ test('Storage lists kept photos per chat and the largest files, and deletes them
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(chats.locator('li')).toHaveCount(1);
   await expect(chats).not.toContainText('Christopher');
-  await expect(largest.locator('li')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(menu.getByTestId('storage-largest-row')).toContainText('1');
 });
 
 test('auto-download switches start from the defaults and persist in this browser', async ({ page }) => {
   await page.goto('/#people');
   let menu = await openSettings(page, 'Storage');
-  const videosMobile = () => menu.getByRole('switch', { name: 'Videos on mobile data' });
-  await expect(menu.getByRole('switch', { name: 'Photos on mobile data' })).toBeChecked();
-  await expect(menu.getByRole('switch', { name: 'Voice messages on Wi-Fi' })).toBeChecked();
-  await expect(videosMobile()).not.toBeChecked();
-  await expect(menu.getByRole('switch', { name: 'Files on mobile data' })).not.toBeChecked();
-  await expect(menu.getByText('Files over 100 MB always wait for a tap.')).toBeVisible();
-  await expect(menu.getByText('Media from people you haven’t accepted never downloads by itself.')).toBeVisible();
-  await videosMobile().check();
-  await menu.getByRole('switch', { name: 'Photos on Wi-Fi' }).uncheck();
+  // One row per type with its setting; its two switches open in a sheet.
+  const type = async (id: string, name: string) => {
+    await menu.getByTestId(`auto-download-${id}`).click();
+    return page.getByRole('dialog', { name });
+  };
+  await expect(menu.getByTestId('auto-download-photo')).toContainText('Always');
+  await expect(menu.getByTestId('auto-download-voice')).toContainText('Always');
+  await expect(menu.getByTestId('auto-download-video')).toContainText('Wi-Fi only');
+  await expect(menu.getByTestId('auto-download-file')).toContainText('Wi-Fi only');
+  await menu.getByRole('region', { name: 'Auto-download' }).getByTestId('settings-more').click();
+  const rules = page.getByRole('dialog', { name: 'Auto-download' });
+  await expect(rules).toContainText('Files over 100 MB always wait for a tap.');
+  await expect(rules).toContainText('Media from people you haven’t accepted never downloads by itself.');
+  await page.keyboard.press('Escape');
+  let videos = await type('video', 'Videos');
+  await expect(videos.getByRole('switch', { name: 'Videos on mobile data' })).not.toBeChecked();
+  await videos.getByRole('switch', { name: 'Videos on mobile data' }).check();
+  await page.keyboard.press('Escape');
+  const photos = await type('photo', 'Photos');
+  await photos.getByRole('switch', { name: 'Photos on Wi-Fi' }).uncheck();
+  await page.keyboard.press('Escape');
   await page.reload();
   menu = await openSettings(page, 'Storage');
-  await expect(videosMobile()).toBeChecked();
-  await expect(menu.getByRole('switch', { name: 'Photos on Wi-Fi' })).not.toBeChecked();
+  await expect(menu.getByTestId('auto-download-video')).toContainText('Always');
+  await expect(menu.getByTestId('auto-download-photo')).toContainText('Mobile data only');
+  videos = await type('video', 'Videos');
+  await expect(videos.getByRole('switch', { name: 'Videos on mobile data' })).toBeChecked();
 });
 
 test('unknown sender: photos stay covered, videos stay blurred, and voice waits for a tap', async ({ page }) => {

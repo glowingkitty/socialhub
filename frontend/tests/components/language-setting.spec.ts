@@ -9,7 +9,7 @@ test('changes the app language from the value row and its sheet', async ({ page 
   const sheet = page.getByRole('dialog', { name: 'Language' });
   await expect(sheet.getByRole('radio')).toHaveCount(3);
   await expect(sheet.getByRole('radio', { name: 'System default (English)' })).toBeChecked();
-  await sheet.getByRole('radio', { name: 'Deutsch' }).check();
+  await sheet.getByRole('radio', { name: 'Deutsch' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByTestId('language-setting')).toHaveAccessibleName('Sprache');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');

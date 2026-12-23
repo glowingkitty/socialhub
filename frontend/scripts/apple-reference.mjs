@@ -1198,8 +1198,8 @@ STATES.push(
   { id: "settings-storage", path: "/", query: { "media-demo": "native" }, hash: "people",
     devices: composerDevices, fresh: true, explicit: true,
     steps: [{ click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' },
-      { click: 'role=button[name="Storage"]', waitFor: 'role=list[name="Storage by chat"]' }],
-    measure: ['[role="dialog"][aria-label="Settings"]', 'role=list[name="Storage by chat"]', 'role=list[name="Largest files"]'] },
+      { click: 'role=button[name="Storage"]', waitFor: '[data-testid="storage-by-chat-row"]' }],
+    measure: ['[role="dialog"][aria-label="Settings"]', '[data-testid="storage-by-chat-row"]', '[data-testid="storage-largest-row"]', '[data-testid="auto-download-video"]'] },
 );
 
 // Device-owned chat history (docs/specs/chat-history.md, 11 Dec 2026): Settings → Backups,
@@ -1213,15 +1213,15 @@ const openHistorySettings = [
 STATES.push(
   { id: "settings-chat-history", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
     steps: openHistorySettings,
-    measure: ['[data-component="ChatHistorySettings"]', '.history-browser', 'role=switch[name="Keep an encrypted backup on our server"]'] },
+    measure: ['[data-component="ChatHistorySettings"]', '[data-testid="history-browser"]', '[data-testid="history-cloud-switch"]'] },
   { id: "chat-history-key", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
     steps: [...openHistorySettings, { click: 'role=button[name="Save a backup file"]', waitFor: 'role=dialog[name="Your backup key"]' }],
     measure: ['role=dialog[name="Your backup key"]', '.history-key code'] },
   { id: "chat-history-setup", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
-    steps: [...openHistorySettings, { click: 'role=button[name="Bring history to this browser"]', waitFor: 'role=dialog[name="Bring your chat history"]' }],
+    steps: [...openHistorySettings, { click: 'role=button[name="Bring history here"]', waitFor: 'role=dialog[name="Bring your chat history"]' }],
     measure: ['role=dialog[name="Bring your chat history"]', '.history-choice'] },
   { id: "chat-history-code", path: "/", hash: "people", devices: composerDevices, fresh: true, explicit: true,
-    steps: [...openHistorySettings, { click: 'role=button[name="Bring history to this browser"]', waitFor: 'role=dialog[name="Bring your chat history"]' },
+    steps: [...openHistorySettings, { click: 'role=button[name="Bring history here"]', waitFor: 'role=dialog[name="Bring your chat history"]' },
       { click: 'role=button[name=/From another device/]', waitFor: 'role=dialog[name="Approve on your other device"]' }],
     measure: ['role=dialog[name="Approve on your other device"]', '.history-code.big'] },
   { id: "chats-history-banner", path: "/", hash: "chats", devices: composerDevices, fresh: true, explicit: true,
@@ -1333,13 +1333,14 @@ STATES.push(
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   // Settings → Security (7 Dec 2026, docs/specs/account-security.md). Native: SecuritySettingsUITests.
   { id: "security-settings", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("security")],
-    measure: [".security-settings h3", ".security-devices li", ".security-devices .this-device", ".security-settings .button"] },
+    measure: [".security-settings .settings-section-title", '[data-testid="second-factor"]', '[data-testid="security-devices-row"]', '[data-testid="app-lock-switch"]'] },
   { id: "security-signout-confirm", hash: "people", devices: guestSocialDevices, explicit: true,
-    steps: [openSettings, settingsGroup("security"), { click: 'role=button[name="Sign out iPhone"]', waitFor: ".privacy-dialog h2" }],
+    steps: [openSettings, settingsGroup("security"), { click: '[data-testid="security-devices-row"]', waitFor: 'role=list[name="Signed-in devices"]' },
+      { click: 'role=button[name="Sign out iPhone"]', waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },
   { id: "app-lock-settings", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, settingsGroup("security"), { click: 'role=switch[name="Lock SocialHub"]', waitFor: ".security-pin" }],
-    measure: [".security-select select", ".security-pin input", ".security-settings .toggle-row"] },
+    measure: [".security-pin input", ".security-pin [role=radio]", '[data-testid="app-lock-switch"]'] },
 );
 
 // Post options, reports and moderation notes (27 Nov 2026). Bare component previews (local dev

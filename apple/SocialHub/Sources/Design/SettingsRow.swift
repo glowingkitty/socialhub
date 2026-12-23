@@ -181,16 +181,19 @@ struct SettingsSwitchRow: View {
     let isOn: Bool
     var disabled = false
     var identifier: String? = nil
+    /// A fuller spoken name than the label (web `name`), e.g. "Videos on mobile data".
+    var name: String? = nil
     let change: (Bool) -> Void
 
     init(_ glyph: SettingsGlyph, _ label: String, detail: String? = nil, isOn: Bool, disabled: Bool = false,
-         identifier: String? = nil, change: @escaping (Bool) -> Void) {
-        self.init(path: glyph.path, label, detail: detail, isOn: isOn, disabled: disabled, identifier: identifier, change: change)
+         identifier: String? = nil, name: String? = nil, change: @escaping (Bool) -> Void) {
+        self.init(path: glyph.path, label, detail: detail, isOn: isOn, disabled: disabled, identifier: identifier, name: name, change: change)
     }
 
     init(path: String, _ label: String, detail: String? = nil, isOn: Bool, disabled: Bool = false,
-         identifier: String? = nil, change: @escaping (Bool) -> Void) {
+         identifier: String? = nil, name: String? = nil, change: @escaping (Bool) -> Void) {
         icon = path
+        self.name = name
         self.label = label
         self.detail = detail
         self.isOn = isOn
@@ -211,7 +214,7 @@ struct SettingsSwitchRow: View {
         .buttonStyle(.pressableFlat)
         .disabled(disabled)
         .opacity(disabled ? 0.55 : 1)
-        .accessibilityLabel(label)
+        .accessibilityLabel(name ?? label)
         .accessibilityValue(isOn ? L10n.Common.on : L10n.Common.off)
         .accessibilityHint(detail ?? "")
         .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : [.isToggle])
@@ -280,6 +283,8 @@ struct SettingsChoiceRows<Value: Hashable>: View {
     /// like the web `.settings-rows` / `[data-grouped]`.
     var grouped = false
     var identifier: String? = nil
+    /// An identifier per choice by its value (default: `identifier-index`).
+    var identify: ((Value) -> String)? = nil
     let change: (Value) -> Void
 
     var body: some View {
@@ -306,7 +311,7 @@ struct SettingsChoiceRows<Value: Hashable>: View {
                 .accessibilityLabel(option.label)
                 .accessibilityHint(option.detail ?? "")
                 .accessibilityAddTraits(selected ? [.isSelected] : [])
-                .accessibilityIdentifier(identifier.map { "\($0)-\(index)" } ?? "")
+                .accessibilityIdentifier(identify?(option.value) ?? identifier.map { "\($0)-\(index)" } ?? "")
             }
         }
         .accessibilityElement(children: .contain)

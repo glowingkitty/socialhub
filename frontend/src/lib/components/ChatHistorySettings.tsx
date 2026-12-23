@@ -14,6 +14,8 @@ import { formatBytes } from "#lib/chat-files";
 import type { HistoryBackend, HistoryBackupStatus, HistoryTransferRequest } from "#lib/backend/types";
 import { securityDay } from "./SecuritySettings";
 import HistorySetup from "./HistorySetup";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsNotice, SettingsRow, SettingsSection, SettingsStatus, SettingsSwitchRow } from "./SettingsRow";
 import "./PrivacyDialogs.css";
 import "./ChatHistorySettings.css";
 
@@ -150,10 +152,9 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
   }, [history, storage]);
   if (!history) {
     return (
-      <section className="chat-history-settings" aria-labelledby="chat-history-title" data-component="ChatHistorySettings">
-        <h3 id="chat-history-title">{HISTORY_COPY.title}</h3>
-        <p className="note">{t("history.guestNote")}</p>
-      </section>
+      <div className="chat-history-settings" data-component="ChatHistorySettings">
+        <SettingsNotice>{t("history.guestNote")}</SettingsNotice>
+      </div>
     );
   }
   const api = history;
@@ -196,58 +197,56 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
     setRequests((list) => list.filter((r) => r.id !== request.id));
     notify(approve ? t("history.sent", { platform: platformName(request.platform) }) : t("history.declined"));
   }
+  const cloudLine = status?.cloud ? t("history.cloudLine", { when: securityDay(new Date(status.cloud.at).toISOString()), used: formatBytes(status.cloud.bytes), total: capText(status.withMedia ? status.mediaLimit ?? status.limit : status.limit) }) : "";
+  // Owner, 23 Dec 2026: one row per action or switch; the explanations under "Learn more". What
+  // can be lost (this browser clearing it) stays visible as a notice.
   return (
-    <section className="chat-history-settings" aria-labelledby="chat-history-title" data-component="ChatHistorySettings">
-      <h3 id="chat-history-title">{HISTORY_COPY.title}</h3>
-      <p className="note">{HISTORY_COPY.note}</p>
-      <div className="history-browser" data-persisted={persisted === true}>
-        <p className="note" role="status">{persisted ? HISTORY_COPY.browserKept : HISTORY_COPY.browserAsk}</p>
-        {persisted === false ? <button type="button" className="button outline" disabled={busy} onClick={() => void run(keepInBrowser)}>{HISTORY_COPY.browserKeep}</button> : null}
-        <p className="note">{HISTORY_COPY.browserNative}</p>
-      </div>
+    <div className="chat-history-settings" data-component="ChatHistorySettings">
+      {persisted === false ? <SettingsNotice tone="warning">{HISTORY_COPY.browserAsk}</SettingsNotice> : null}
+      <SettingsSection icon="backup" title={HISTORY_COPY.title} testId="history-browser" more={[
+        { label: HISTORY_COPY.title, text: HISTORY_COPY.note },
+        { label: t("settings.psHistoryApps"), text: HISTORY_COPY.browserNative },
+        { label: t("settings.psHistoryLoss"), text: HISTORY_COPY.lossNote },
+      ]}>
+        {persisted === false ? <SettingsRow icon={<SettingsGlyph name="device" />} label={t("settings.psHistoryKeep")} trailing="none"
+          disabled={busy} testId="history-keep" onClick={() => void run(keepInBrowser)} /> : null}
+        {persisted ? <SettingsStatus>{HISTORY_COPY.browserKept}</SettingsStatus> : null}
+        <SettingsRow icon={<SettingsGlyph name="file" />} label={HISTORY_COPY.fileMake} trailing="none" value={HISTORY_COPY.recommended}
+          disabled={busy || !status} testId="history-file" onClick={() => void run(() => withKey("file"))} />
+        <SettingsStatus>{status?.localAt ? t("history.fileLine", { when: securityDay(new Date(status.localAt).toISOString()) }) : HISTORY_COPY.fileNone}</SettingsStatus>
+      </SettingsSection>
 
-      <section aria-labelledby="history-file-title">
-        <h4 id="history-file-title">{HISTORY_COPY.fileTitle} <span className="history-badge">{HISTORY_COPY.recommended}</span></h4>
-        <p className="note">{HISTORY_COPY.fileNote}</p>
-        <p className="history-line">{status?.localAt ? t("history.fileLine", { when: securityDay(new Date(status.localAt).toISOString()) }) : HISTORY_COPY.fileNone}</p>
-        <button type="button" className="button primary" disabled={busy || !status} onClick={() => void run(() => withKey("file"))}>{HISTORY_COPY.fileMake}</button>
-      </section>
+      <SettingsSection icon="cloud" title={HISTORY_COPY.cloudTitle} testId="history-cloud" more={[
+        { label: HISTORY_COPY.cloudTitle, text: HISTORY_COPY.cloudNote },
+        { label: HISTORY_COPY.mediaSwitch, text: HISTORY_COPY.mediaNote },
+        { label: HISTORY_COPY.fileTitle, text: HISTORY_COPY.fileNote },
+      ]}>
+        <SettingsSwitchRow icon={<SettingsGlyph name="cloud" />} label={t("settings.psCloudBackup")} name={HISTORY_COPY.cloudSwitch}
+          checked={!!status?.cloudOn} disabled={busy || !status} testId="history-cloud-switch"
+          onChange={(on) => on ? void run(() => withKey("cloud")) : setDialog({ kind: "cloud-off" })} />
+        <SettingsSwitchRow icon={<SettingsGlyph name="photo" />} label={HISTORY_COPY.mediaSwitch}
+          checked={!!status?.withMedia} disabled={busy || !status?.cloudOn} testId="history-media-switch"
+          onChange={(on) => void run(() => backUpCloud(on))} />
+        {status?.cloud ? <>
+          <SettingsStatus>{cloudLine}</SettingsStatus>
+          {status.withMedia && status.cloud.media ? <SettingsStatus>{HISTORY_COPY.mediaLine(status.cloud.media.count, formatBytes(status.cloud.media.bytes))}</SettingsStatus> : null}
+          <SettingsRow icon={<SettingsGlyph name="send" />} label={HISTORY_COPY.cloudNow} trailing="none" disabled={busy}
+            testId="history-cloud-now" onClick={() => void run(() => backUpCloud())} />
+        </> : null}
+      </SettingsSection>
 
-      <section aria-labelledby="history-cloud-title">
-        <h4 id="history-cloud-title">{HISTORY_COPY.cloudTitle}</h4>
-        <label className="toggle-row">
-          <input type="checkbox" role="switch" checked={!!status?.cloudOn} disabled={busy || !status}
-            onChange={(event) => event.currentTarget.checked ? void run(() => withKey("cloud")) : setDialog({ kind: "cloud-off" })} />
-          <span>{HISTORY_COPY.cloudSwitch}</span>
-        </label>
-        <p className="note">{HISTORY_COPY.cloudNote}</p>
-        <label className="toggle-row">
-          <input type="checkbox" role="switch" checked={!!status?.withMedia} disabled={busy || !status?.cloudOn}
-            onChange={(event) => { const on = event.currentTarget.checked; void run(() => backUpCloud(on)); }} />
-          <span>{HISTORY_COPY.mediaSwitch}</span>
-        </label>
-        <p className="note">{HISTORY_COPY.mediaNote}</p>
-        {status?.cloud ? (
-          <>
-            <p className="history-line">{t("history.cloudLine", { when: securityDay(new Date(status.cloud.at).toISOString()), used: formatBytes(status.cloud.bytes), total: capText(status.withMedia ? status.mediaLimit ?? status.limit : status.limit) })}</p>
-            {status.withMedia && status.cloud.media ? <p className="history-line">{HISTORY_COPY.mediaLine(status.cloud.media.count, formatBytes(status.cloud.media.bytes))}</p> : null}
-            <button type="button" className="button outline" disabled={busy} onClick={() => void run(() => backUpCloud())}>{HISTORY_COPY.cloudNow}</button>
-          </>
-        ) : null}
-      </section>
+      <SettingsSection icon="download" title={HISTORY_COPY.restoreTitle} testId="history-restore">
+        <SettingsRow icon={<SettingsGlyph name="file" />} label={HISTORY_COPY.restoreFile} disabled={busy}
+          onClick={() => setDialog({ kind: "restore", from: "file" })} />
+        {status?.cloud ? <SettingsRow icon={<SettingsGlyph name="cloud" />} label={HISTORY_COPY.restoreCloud} disabled={busy}
+          onClick={() => setDialog({ kind: "restore", from: "cloud" })} /> : null}
+        <SettingsRow icon={<SettingsGlyph name="device" />} label={t("settings.psBringHere")} disabled={busy}
+          onClick={() => setDialog({ kind: "setup" })} />
+      </SettingsSection>
 
-      <section aria-labelledby="history-restore-title">
-        <h4 id="history-restore-title">{HISTORY_COPY.restoreTitle}</h4>
-        <div className="history-actions">
-          <button type="button" className="button outline" disabled={busy} onClick={() => setDialog({ kind: "restore", from: "file" })}>{HISTORY_COPY.restoreFile}</button>
-          {status?.cloud ? <button type="button" className="button outline" disabled={busy} onClick={() => setDialog({ kind: "restore", from: "cloud" })}>{HISTORY_COPY.restoreCloud}</button> : null}
-          <button type="button" className="button outline" disabled={busy} onClick={() => setDialog({ kind: "setup" })}>{HISTORY_COPY.bringHere}</button>
-        </div>
-      </section>
-
-      <section aria-labelledby="history-devices-title">
-        <h4 id="history-devices-title">{HISTORY_COPY.devicesTitle}</h4>
-        <p className="note">{HISTORY_COPY.devicesNote}</p>
+      <SettingsSection icon="device" title={HISTORY_COPY.devicesTitle} testId="history-devices" more={[
+        { label: HISTORY_COPY.devicesTitle, text: HISTORY_COPY.devicesNote },
+      ]}>
         {requests.length ? (
           <ul className="history-requests" aria-label={t("history.devicesList")}>
             {requests.map((request) => (
@@ -265,9 +264,8 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
               </li>
             ))}
           </ul>
-        ) : <p className="history-line">{HISTORY_COPY.devicesNone}</p>}
-      </section>
-      <p className="note">{HISTORY_COPY.lossNote}</p>
+        ) : <SettingsStatus>{HISTORY_COPY.devicesNone}</SettingsStatus>}
+      </SettingsSection>
       <p className="status" role="status" aria-live="polite">{busy ? t("history.working") : message}</p>
 
       {dialog?.kind === "key" ? (
@@ -299,7 +297,7 @@ export default function ChatHistorySettings({ history, storage = globalThis.navi
         <RestoreDialog history={api} from={dialog.from} onClose={() => setDialog(null)} />
       ) : null}
       {dialog?.kind === "setup" ? <HistorySetup history={api} onClose={() => setDialog(null)} /> : null}
-    </section>
+    </div>
   );
 }
 

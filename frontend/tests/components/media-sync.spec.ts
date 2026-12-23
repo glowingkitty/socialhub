@@ -6,24 +6,34 @@ import { events, listen, preview } from '../helpers';
 test('StorageSettings: per chat largest first, largest files with thumbnails, delete one file or a chat after confirming', async ({ page }) => {
   await preview(page, 'StorageSettings');
   await listen(page);
-  const chats = page.getByRole('list', { name: 'Storage by chat' });
-  await expect(chats.locator('li')).toHaveText([/Christopher.*3 files · 3\.\d MB/, /Friday Makers.*2 files/, /Lena.*1 file/]);
-  const largest = page.getByRole('list', { name: 'Largest files' });
+  // Rows with the size and the count; each list opens in a sheet.
+  await expect(page.getByTestId('storage-by-chat-row')).toContainText(/\d\.\d MB/);
+  await expect(page.getByTestId('storage-largest-row')).toContainText('4');
+  await page.getByTestId('storage-largest-row').click();
+  const largest = page.getByRole('dialog', { name: 'Largest files' }).getByRole('list', { name: 'Largest files' });
   await expect(largest.locator('li')).toHaveCount(4);
   await expect(largest.locator('li img')).toHaveCount(3);
   await expect(largest.locator('li').first()).toContainText(/Christopher\s*1\.2 MB · 27 Nov 2026/);
   await largest.getByRole('button', { name: /^Delete photo from Friday Makers/ }).click();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('storage-by-chat-row').click();
+  const chats = page.getByRole('dialog', { name: 'Storage by chat' }).getByRole('list', { name: 'Storage by chat' });
+  await expect(chats.locator('li')).toHaveText([/Christopher.*3 files · 3\.\d MB/, /Friday Makers.*2 files/, /Lena.*1 file/]);
   await chats.getByRole('button', { name: 'Delete media in this chat: Lena' }).click();
   const confirm = page.getByRole('alertdialog', { name: 'Delete media in this chat?' });
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await chats.getByRole('button', { name: 'Delete media in this chat: Lena' }).click();
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(() => events(page)).toEqual(['file b', 'chat lena']);
-  await expect(page.getByText('Deleting only frees space in this browser. It never affects other people or your other devices.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('region', { name: 'Storage in this browser' }).getByTestId('settings-more').click();
+  await expect(page.getByRole('dialog', { name: 'Storage in this browser' })).toContainText('Deleting only frees space in this browser. It never affects other people or your other devices.');
 });
 
 test('StorageSettings: empty and unavailable states', async ({ page }) => {
   await preview(page, 'StorageSettings', 'empty');
+  await expect(page.getByTestId('storage-by-chat-row')).toContainText('None');
+  await page.getByTestId('storage-by-chat-row').click();
   await expect(page.getByText('Nothing kept in this browser yet.')).toBeVisible();
   await preview(page, 'StorageSettings', 'unavailable');
   await expect(page.getByText('This browser doesn’t allow keeping media.', { exact: false })).toBeVisible();
@@ -32,12 +42,20 @@ test('StorageSettings: empty and unavailable states', async ({ page }) => {
 test('AutoDownloadSettings: a switch per type and network with the fixed rules', async ({ page }) => {
   await preview(page, 'AutoDownloadSettings');
   await listen(page);
-  await expect(page.getByRole('switch')).toHaveCount(8);
-  await expect(page.getByRole('switch', { name: 'Videos on mobile data' })).not.toBeChecked();
-  await page.getByRole('switch', { name: 'Videos on mobile data' }).click();
+  // A row per type with its setting; the Wi-Fi and mobile data switches open in a sheet.
+  await expect(page.getByTestId(/^auto-download-(voice|photo|video|file)$/)).toHaveCount(4);
+  await expect(page.getByTestId('auto-download-video')).toContainText('Wi-Fi only');
+  await page.getByTestId('auto-download-video').click();
+  const videos = page.getByRole('dialog', { name: 'Videos' });
+  await expect(videos.getByRole('switch')).toHaveCount(2);
+  await expect(videos.getByRole('switch', { name: 'Videos on mobile data' })).not.toBeChecked();
+  await videos.getByRole('switch', { name: 'Videos on mobile data' }).click();
   await expect.poll(() => events(page)).toEqual([{ type: 'video', network: 'cellular', on: true }]);
-  await expect(page.getByText('Files over 100 MB always wait for a tap.')).toBeVisible();
-  await expect(page.getByText('Media from people you haven’t accepted never downloads by itself.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('region', { name: 'Auto-download' }).getByTestId('settings-more').click();
+  const rules = page.getByRole('dialog', { name: 'Auto-download' });
+  await expect(rules).toContainText('Files over 100 MB always wait for a tap.');
+  await expect(rules).toContainText('Media from people you haven’t accepted never downloads by itself.');
 });
 
 test('a visible chat video loops silently inside its bubble', async ({ page }) => {

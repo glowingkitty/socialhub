@@ -7,17 +7,7 @@
 .storage-settings h4[data-component] { margin: 8px 0 0; font-size: .8rem; font-weight: 600; }
 .storage-settings .note[data-component] { color: var(--muted); font-size: .75rem; line-height: 1.45; }
 .storage-settings.storage[data-component] { margin-top: 18px; }
-.auto-download-grid[data-component] { display: grid; gap: 2px; }
-.auto-download-row[data-component] {
-  display: grid;
-  grid-template-columns: 1fr 5.5rem 5.5rem;
-  align-items: center;
-  min-height: 40px;
-  font-size: .85rem;
-}
-.auto-download-row.head[data-component] { min-height: 24px; font-size: .7rem; color: var(--muted); }
-.auto-download-row [role=cell][data-component], .auto-download-row.head [role=columnheader][data-component] { justify-self: center; }
-.auto-download-row input[data-component] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.storage-page[data-component] { display: grid; gap: 18px; }
 .storage-total[data-component] { font-size: .9rem; }
 .storage-chats[data-component], .storage-files[data-component] { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .storage-chats li[data-component], .storage-files li[data-component] {

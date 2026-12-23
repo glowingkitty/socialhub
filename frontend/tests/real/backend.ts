@@ -165,7 +165,9 @@ function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
  */
 export async function enrollAuthenticator(page: Page) {
   const menu = await openSettings(page, 'Security');
-  await menu.getByRole('radio', { name: /^Authenticator app/ }).click();
+  // A row with the current step that opens the three choices.
+  await menu.getByTestId('second-factor').click();
+  await page.getByRole('radiogroup', { name: 'Login on a new device' }).getByText('Authenticator app', { exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Set up an authenticator app' });
   await expect(dialog.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
   const secret = (await dialog.getByLabel('Setup key', { exact: true }).textContent())!.replace(/\s/g, '');
@@ -175,7 +177,7 @@ export async function enrollAuthenticator(page: Page) {
   await dialog.getByLabel('Code from the app').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(menu.getByRole('radio', { name: /^Authenticator app/ })).toBeChecked();
+  await expect(menu.getByTestId('second-factor')).toContainText('Authenticator app');
   await page.keyboard.press('Escape');
   return secret;
 }

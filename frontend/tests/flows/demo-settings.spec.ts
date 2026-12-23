@@ -23,7 +23,7 @@ async function chooseStyle(page:Page,label:string,how:'click'|'keyboard'|'tap'='
  if(how==='keyboard'){await row.focus();await page.keyboard.press('Enter');}else if(how==='tap')await row.tap();else await row.click();
  const sheet=page.getByRole('dialog',{name:'People card style'});
  const option=sheet.getByRole('radio',{name:label,exact:true});
- if(how==='keyboard'){await option.focus();await page.keyboard.press('Space');}else if(how==='tap')await sheet.getByText(label,{exact:true}).tap();else await option.check();
+ if(how==='keyboard'){await option.focus();await page.keyboard.press('Enter');}else if(how==='tap')await sheet.getByText(label,{exact:true}).tap();else await option.click();
  await expect(sheet).toHaveCount(0);
 }
 

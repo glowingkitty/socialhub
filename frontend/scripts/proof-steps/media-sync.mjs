@@ -28,19 +28,27 @@ export default async function steps(page, { caption, checkpoint }) {
   await opener.click();
   const menu = page.getByRole("dialog", { name: "Settings" });
   await menu.getByRole("button", { name: "Storage", exact: true }).click();
-  await expect(menu.getByRole("switch", { name: "Videos on mobile data" })).toBeVisible();
+  await expect(menu.getByTestId("auto-download-video")).toBeVisible();
+  await menu.getByTestId("auto-download-video").click();
+  const videos = page.getByRole("dialog", { name: "Videos" });
+  await expect(videos.getByRole("switch", { name: "Videos on mobile data" })).toBeVisible();
   await page.waitForTimeout(1200);
   await checkpoint("auto-download");
+  await page.keyboard.press("Escape");
 
   caption("Storage in this browser: per chat, largest first, and the largest files. Deleting frees space here only.");
-  const chats = menu.getByRole("list", { name: "Storage by chat" });
-  await expect(chats.locator("li")).toHaveCount(2, { timeout: 15_000 });
   await menu.getByRole("heading", { name: "Storage in this browser" }).scrollIntoViewIfNeeded();
+  await menu.getByTestId("storage-by-chat-row").click();
+  const chats = page.getByRole("dialog", { name: "Storage by chat" }).getByRole("list", { name: "Storage by chat" });
+  await expect(chats.locator("li")).toHaveCount(2, { timeout: 15_000 });
   await page.waitForTimeout(1200);
   await checkpoint("storage");
-  await menu.getByRole("list", { name: "Largest files" }).scrollIntoViewIfNeeded();
+  await page.keyboard.press("Escape");
+  await menu.getByTestId("storage-largest-row").click();
+  await page.getByRole("dialog", { name: "Largest files" }).getByRole("list", { name: "Largest files" }).waitFor();
   await page.waitForTimeout(1200);
   await checkpoint("largest-files");
+  await page.keyboard.press("Escape");
 
   caption("Someone you haven’t met: photos and videos stay blurred until you tap.");
   await openChat(page, "spokeandsteel.cc");
