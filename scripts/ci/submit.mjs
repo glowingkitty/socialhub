@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import {
 } from './github.mjs';
 import { admit, labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
+import { failingTests } from './web-red.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
@@ -212,9 +213,26 @@ try {
   const shards = Math.min(8, Math.max(1, Math.ceil(webSpecs.length / 60)));  // E2B is plentiful: time over credits
   const chunks = Array.from({ length: shards }, (_, n) => webSpecs.filter((_, i) => i % shards === n));
   if (shards > 1) log(`Tier 1 web runs ${webSpecs.length} specs in ${shards} parallel sandboxes`);
-  const web = Promise.all(chunks.map((chunk) => processResult('scripts/e2b.sh',
-    ['--revision', revision, '--timeout', '1800', 'tier1-web', ...chunk, '--skip-quarantined'])))
-    .then((codes) => codes.find((code) => code !== 0) ?? 0);
+  const webRun = (commit, specs) => processOutput('scripts/e2b.sh',
+    ['--revision', commit, '--timeout', '1800', 'tier1-web', ...specs, '--skip-quarantined']);
+  // Owner, 23 Dec 2026: a test already red on dev never blocks a change that did not cause it. When a
+  // shard fails, its failing tests run on the base alone; tests that fail there too are reported to
+  // their owner and do not block. Any failure the base does not have blocks as before.
+  const web = Promise.all(chunks.map((chunk) => webRun(revision, chunk))).then(async (runs) => {
+    const failed = runs.filter((run) => run.code !== 0);
+    if (!failed.length) return 0;
+    if (failed.some((run) => !failingTests(run.text).length)) return failed[0].code;  // no test named: infra or build
+    const tests = new Set(failed.flatMap((run) => failingTests(run.text)));
+    const files = [...new Set([...tests].map((id) => id.split(':')[0]))];
+    const specs = webSpecs.filter((spec) => files.some((file) => spec.endsWith(file)));
+    if (!specs.length) return failed[0].code;
+    log(`Tier 1 web: ${tests.size} failing test(s); checking them on the base ${base.slice(0, 12)} alone`);
+    const red = new Set(failingTests((await webRun(base, specs)).text));
+    if ([...tests].some((id) => !red.has(id))) return failed[0].code;
+    record.web_red_on_dev = [...tests];
+    log(`Tier 1 web: already red on dev, left to its owner, not blocking: ${[...tests].join(', ')}`);
+    return 0;
+  });
   const real = selected('real');
   const backend = real.length
     ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
@@ -276,4 +294,17 @@ try {
   } catch {
     log(`Could not remove temporary tag ${temporaryTag}`);
   }
+}
+
+// Runs a command, shows its output as it comes and keeps it for reading the failing tests.
+function processOutput(command, args) {
+  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '';
+  const keep = (stream, out) => stream.on('data', (chunk) => { out.write(chunk); text += chunk; });
+  keep(child.stdout, process.stdout);
+  keep(child.stderr, process.stderr);
+  return new Promise((resolve) => {
+    child.once('error', () => resolve({ code: 1, text }));
+    child.once('exit', (code) => resolve({ code: code ?? 1, text }));
+  });
 }
