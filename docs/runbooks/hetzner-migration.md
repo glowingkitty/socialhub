@@ -168,6 +168,30 @@ for the VM. For a build on the VM, run `infra/hetzner/provision.sh --env product
 --steps images,up --images build-on-vm --revision SHA`. Secrets change in Vault, then apply
 `--steps secrets,up`.
 
+## Production Vault token
+
+The kit reads production settings with one standing token on the dev host (owner, 23 Dec 2026),
+the same design as OpenMates' periodic service token and the staging deploy token: no more
+one-off 6 or 12 hour keys.
+
+- `~/.config/socialhub-production/vault-token`, mode 600, never printed, never copied to
+  socialhub-1. Periodic 168 h, orphan, no default policy, policy `socialhub-production-read`
+  (`infra/hetzner/vault-policy-production-read.hcl`): read `kv/data/socialhub/production`,
+  renew-self and lookup-self, nothing else. It does not read staging and never
+  `socialhub/backup-identity`, which decrypts backups. The full restore test needs a separate
+  decision about a key for that.
+- Renewed before every read (`infra/hetzner/lib/vault.sh` runs `scripts/staging-vault.sh renew
+  production`) and daily by the user timer `socialhub-production-vault-renew.timer`
+  (`infra/dev-host/systemd`, installed by `infra/dev-host/install.sh`). A failed renewal, or one
+  that leaves under 72 h, fails the unit and `socialhub-production-vault-alert.service` sends Marco
+  one ask, at least four days before the token would run out.
+- Check: `scripts/staging-vault.sh status production`.
+- Reissue: create it with a temporary root token that is revoked at once and checked to be invalid
+  (the dev-host script `~/.config/socialhub-production/issue-vault-token.sh`, not in the repo
+  because it uses the Vault unseal key). Only with Marco's yes.
+- Live Stripe keys never go into this Vault or onto the dev host. Marco types them into
+  `app-secret` on socialhub-1.
+
 ## Tests and what they do not cover
 
 `scripts/e2b.sh hosting` (E2B only) runs: shellcheck of every script; env rendering (rejecting incomplete and

@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew the SocialHub production Vault read token
+OnFailure=socialhub-production-vault-alert.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/socialhub/scripts/staging-vault.sh renew production

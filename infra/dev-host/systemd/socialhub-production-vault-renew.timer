@@ -1,0 +1,11 @@
+[Unit]
+Description=Renew the SocialHub production Vault read token daily
+
+[Timer]
+OnBootSec=5min
+OnCalendar=daily
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
