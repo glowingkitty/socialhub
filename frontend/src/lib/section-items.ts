@@ -12,9 +12,12 @@ export function sectionHasItems(section: Section) {
   if (FILLER_MIXED && (section === "people" || section === "posts" || section === "events" || section === "spaces")) return true;
   switch (section) {
     case "people":
-      return demo.contacts.some((contact) => !isProfileLink(contact, demo.people)) || (REAL_BACKEND
-        ? demo.people.some((person) => person.id.startsWith("acct:") && (person.connected || person.following))
-        : demo.people.length > 0 || demoSettings.nearbyPeople > 0);
+      // The live build always lists the public directory ("Around the world"), so People keeps
+      // its search, filter and map controls before the first connection too, as on Apple
+      // (AppShell.swift shows FloatingButtons in every section).
+      if (REAL_BACKEND) return true;
+      return demo.contacts.some((contact) => !isProfileLink(contact, demo.people))
+        || demo.people.length > 0 || demoSettings.nearbyPeople > 0;
     case "posts":
       return demo.posts.some((post) => canViewPost(post, personById(post.authorId), demo.me.id));
     case "events":
