@@ -23,7 +23,7 @@
 # A hook that fails to run is reported on stderr and does not block (as in Claude Code).
 #
 # Usage (.codex/hooks.json): scripts/codex-hook-adapter.sh --event PreToolUse < payload.json
-# Check: .github/workflows/agents.yml runs scripts/codex-setup.sh check --no-cli (with smoke cases).
+# Check: scripts/e2b.sh shell -- scripts/codex-setup.sh check --no-cli (with smoke cases).
 set -uo pipefail
 
 [[ "${1:-}" == --event && -n "${2:-}" ]] || { echo "usage: $0 --event <Codex hook event>" >&2; exit 64; }

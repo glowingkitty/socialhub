@@ -21,8 +21,8 @@
   `run_in_background: true` so completion wakes this chat. Helpers return their commit SHA
   or run their own E2B checks.
 - Submit Apple builds and affected tests with `scripts/ci-submit.sh`. For full verification, use the shared six-hour GitHub and E2B run
-  in AGENTS.md. Run web and Rust checks in E2B. Reserve the build Mac for TestFlight, App Store
-  releases and expressly requested checks on connected devices. Keep dev-host checks lightweight.
+  in AGENTS.md. Run everything else in E2B. The build Mac does TestFlight and App Store
+  releases only (shared rule "Where things run"). Keep dev-host checks lightweight.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).

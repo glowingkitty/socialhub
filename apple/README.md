@@ -50,9 +50,9 @@ scripts/apple-remote-release.sh --ios-only       # or --macos-only
 scripts/apple-remote-release.sh --no-wait        # don't poll App Store Connect afterwards
 ```
 Tests are skipped by default (owner rule, 28 Nov 2026; `--skip-tests` is accepted and changes
-nothing). `--with-tests` and `--tests-only [--only-testing …]` run mac-check and are refused unless
-`SOCIALHUB_APPLE_MAC_TESTS=1`, set only when Marco asks for a Mac test run; nobody asks him about
-it. New Apple tests are listed in "Written but unrun" below.
+nothing). `--with-tests` and `--tests-only [--only-testing …]` are always refused: the build Mac runs no tests
+or simulator checks (shared rule "Where things run", 23 Dec 2026); Apple tests run through the
+GitHub queue. New Apple tests are listed in "Written but unrun" below.
 It reads `~/.config/socialhub/apple-remote.env` on the dev server (mode 600, never committed, values
 never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file):
 `SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
