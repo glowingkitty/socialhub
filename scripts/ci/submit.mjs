@@ -191,7 +191,17 @@ try {
     }
     return run;
   })();
-  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...selected('web'), '--skip-quarantined']);
+  // A candidate whose affected web specs cannot finish inside tier1-web's 30 minutes is a batch,
+  // not a change: say so at once instead of timing out (23 Dec: an 89-commit batch selected all
+  // 289 specs and timed out four times). Owner rule: each fix goes through on its own.
+  const webSpecs = selected('web');
+  const limit = Number(process.env.SOCIALHUB_TIER1_MAX_WEB_SPECS ?? 120);
+  if (webSpecs.length > limit) {
+    throw new Error(`Candidate selects ${webSpecs.length} web specs (limit ${limit}, about 30 min): `
+      + `it is a batch of ${git('rev-list', '--count', `${base}..${revision}`).trim()} commits. `
+      + 'Split it into one candidate per fix or feature and submit each on its own.');
+  }
+  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...webSpecs, '--skip-quarantined']);
   const real = selected('real');
   const backend = real.length
     ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
