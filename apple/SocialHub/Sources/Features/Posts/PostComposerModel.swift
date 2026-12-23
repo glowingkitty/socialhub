@@ -1739,7 +1739,7 @@ final class PostComposerModel {
             media = Array(photos.prefix(1))
             if !media.isEmpty { media[0].aiProvenance = .iptc }
             previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 8, total: 8)]
-            previewAi = ["photo-a": .done(ai: true)]
+            // No preview verdict: the label comes from the declaration itself (`ai(_:)`).
         case "aiChecking", "aiLabelled", "aiPrivate", "aiFailed":
             text = "Market morning." // i18n-ignore: preview fixture
             audience = name == "aiPrivate" ? "met" : "public"
