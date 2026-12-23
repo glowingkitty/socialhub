@@ -8,18 +8,25 @@
 # security upgrades with a 04:30 reboot window, Docker, Caddy (automatic TLS), age + rclone for
 # encrypted backups, the nightly backup timer, a 2 GiB swap file, and journald limits.
 set -euo pipefail
-[[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-host="" turn=1 root_from=""
+host="" turn=1 root_from="" no_root_ssh=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --host) host="$2"; shift 2 ;;
     --no-turn) turn=0; shift ;;
     --root-from) root_from="$2"; shift 2 ;;   # root SSH only from this address (the operator host)
+    --no-root-ssh) no_root_ssh=1; shift ;;    # deliberately allow only the admin user
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
 [[ "$host" =~ ^[a-z0-9.-]+$ ]] || { echo "--host must be the public host name" >&2; exit 2; }
+[[ -z $root_from || $root_from =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "--root-from must be an IPv4 address" >&2; exit 2; }
+# With an admin key, AllowUsers lists shadmin and root@<root_from> only: without --root-from the
+# operator host's root SSH (the deploy path) would be locked out. Refuse unless asked for.
+if [[ -s "$kit/admin-authorized-key" && -z $root_from && $no_root_ssh == 0 ]]; then
+  echo "refusing: --root-from <operator IPv4> is required (or --no-root-ssh), else root SSH is locked out" >&2; exit 2
+fi
+[[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 . /etc/os-release
 case "$ID" in ubuntu|debian) ;; *) echo "unsupported OS $ID" >&2; exit 1 ;; esac
 export DEBIAN_FRONTEND=noninteractive
@@ -123,8 +130,10 @@ install -m 755 /dev/stdin /usr/local/bin/socialhub-compose <<'CONF'
 #!/bin/sh
 # docker compose for the SocialHub stack with its secrets and image tag.
 [ -f /etc/socialhub/image.env ] || : > /etc/socialhub/image.env
-exec docker compose -p socialhub --env-file /etc/socialhub/stack.env --env-file /etc/socialhub/image.env \
-  --env-file /etc/socialhub/profile.env -f /opt/socialhub/compose.yaml "$@"
+# local.env (app-secret, this VM only, never rendered from Vault) comes after stack.env and wins.
+[ -f /etc/socialhub/local.env ] || (umask 077 && : > /etc/socialhub/local.env)
+exec docker compose -p socialhub --env-file /etc/socialhub/stack.env --env-file /etc/socialhub/local.env \
+  --env-file /etc/socialhub/image.env --env-file /etc/socialhub/profile.env -f /opt/socialhub/compose.yaml "$@"
 CONF
 install -m 644 "$kit"/units/*.service "$kit"/units/*.timer /etc/systemd/system/
 systemctl daemon-reload

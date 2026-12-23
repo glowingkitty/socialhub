@@ -46,6 +46,10 @@ pub struct BillingSettings {
     pub managed_payments: bool,
     /// The apps' In-App Purchase products.
     pub apple: apple::AppleSettings,
+    /// How often the worker reconciles with Stripe (its event list of the last
+    /// `sync_days`, and subscriptions whose period ended without news), in minutes.
+    pub sync_minutes: u64,
+    pub sync_days: u64,
 }
 impl Default for BillingSettings {
     fn default() -> Self {
@@ -55,6 +59,8 @@ impl Default for BillingSettings {
             tax_code: "txcd_10103000".into(),
             managed_payments: true,
             apple: apple::AppleSettings::default(),
+            sync_minutes: 15,
+            sync_days: 3,
         }
     }
 }
@@ -141,23 +147,42 @@ async fn development_customer(
     Ok(Json(json!({"development_only": true})))
 }
 
-/// The Stripe client, when a secret key is configured.
+/// The Stripe client, when a secret key is configured and billing is not refused (a key of the
+/// wrong mode, live mode off or outside production): then Stripe is never called.
 fn client(s: &AppState) -> Option<Stripe> {
+    if s.settings.billing_refusal().is_some() {
+        return None;
+    }
     s.settings
         .stripe_secret_key
         .as_deref()
         .map(|key| Stripe::new(&s.settings.stripe_api_base, key))
 }
 /// Payments can start only with both the API key and the webhook secret (without the webhook
-/// a payment would never reach the account).
+/// a payment would never reach the account), and only when the keys match the mode.
 fn available(s: &AppState) -> bool {
-    s.settings.stripe_secret_key.is_some() && s.settings.stripe_webhook_secret.is_some()
+    s.settings.stripe_secret_key.is_some()
+        && s.settings.stripe_webhook_secret.is_some()
+        && s.settings.billing_refusal().is_none()
+}
+/// One line at startup: the mode and whether billing is on, never a key.
+pub fn announce(settings: &crate::state::Settings) {
+    if settings.stripe_secret_key.is_none() && settings.stripe_webhook_secret.is_none() {
+        return;
+    }
+    match settings.billing_refusal() {
+        None => eprintln!("billing: Stripe {} mode, on", settings.stripe_mode.name()),
+        Some(reason) => eprintln!(
+            "billing: Stripe {} mode, off ({reason})",
+            settings.stripe_mode.name()
+        ),
+    }
 }
 fn unavailable() -> ApiError {
     ApiError::new(503, "billing_unavailable")
 }
 fn stripe_failed(e: stripe::StripeError) -> ApiError {
-    eprintln!("billing: {e}");
+    eprintln!("billing: {}", stripe::redact(&e.to_string()));
     ApiError::new(502, "billing_provider_error")
 }
 
@@ -285,7 +310,9 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
         // Where the paying subscription was bought: the other side offers no purchase and
         // points to it ("Manage on the web" / "Manage in the App Store").
         "source": entitled.map(|r| r.source.as_str()),
-        "apple": {"products": s.settings.billing.apple.products()},
+        // The random UUID the app passes to Apple as `appAccountToken`, never the account id.
+        "apple": {"products": s.settings.billing.apple.products(),
+                  "account_token": if a.anonymous() { Value::Null } else { json!(refs(c, &a.id).await?.1) }},
         "subscription": sub.map(|r| json!({
             "source": r.source,
             "plan": r.plan, "interval": r.billing_interval, "status": r.status,
@@ -356,6 +383,42 @@ fn return_url(s: &AppState, query: &str) -> String {
         s.settings.web_url().trim_end_matches('/')
     )
 }
+/// The account's billing reference: 16 random bytes, base64url, made on first use. Stripe gets
+/// only this (as `client_reference_id` and metadata), never the account id.
+async fn billing_ref(c: &mut PgConnection, account: &str) -> Result<String> {
+    Ok(refs(c, account).await?.0)
+}
+/// The account's references: the Stripe reference and the random UUID the apps pass to Apple
+/// as `appAccountToken` (instead of the account id), both made on first use.
+pub(crate) async fn refs(c: &mut PgConnection, account: &str) -> Result<(String, String)> {
+    use base64::Engine;
+    let fresh = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(rand::random::<[u8; 16]>());
+    sqlx::query(
+        "INSERT INTO billing_refs(account_id,billing_ref) VALUES($1,$2) ON CONFLICT (account_id) DO NOTHING",
+    )
+    .bind(account)
+    .bind(&fresh)
+    .execute(&mut *c)
+    .await?;
+    Ok(sqlx::query_as(
+        "SELECT billing_ref, apple_token::text FROM billing_refs WHERE account_id=$1",
+    )
+    .bind(account)
+    .fetch_one(c)
+    .await?)
+}
+/// The account a reference from Stripe names: a billing reference, or (subscriptions made
+/// before references) the account id itself.
+async fn account_of(c: &mut PgConnection, reference: &str) -> Result<Option<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT account_id FROM billing_refs WHERE billing_ref=$1
+         UNION ALL SELECT id FROM accounts WHERE id=$1 LIMIT 1",
+    )
+    .bind(reference)
+    .fetch_optional(c)
+    .await?)
+}
+
 async fn customer_of(c: &mut PgConnection, account: &str) -> Result<Option<String>> {
     Ok(
         sqlx::query_scalar("SELECT customer_id FROM billing_customers WHERE account_id=$1")
@@ -389,6 +452,7 @@ async fn checkout(
     let mut c = s.pool.acquire().await?;
     let rows = rows(&mut c, &a.id).await?;
     let customer = customer_of(&mut c, &a.id).await?;
+    let reference = billing_ref(&mut c, &a.id).await?;
     drop(c);
     if let Some(current) = decisive(&rows) {
         if current.source == "apple" {
@@ -461,9 +525,9 @@ async fn checkout(
         ("mode", "subscription"),
         ("line_items[0][price]", price_id),
         ("line_items[0][quantity]", 1),
-        ("client_reference_id", a.id),
-        ("metadata[account_id]", a.id),
-        ("subscription_data[metadata][account_id]", a.id),
+        ("client_reference_id", reference),
+        ("metadata[billing_ref]", reference),
+        ("subscription_data[metadata][billing_ref]", reference),
         (
             "success_url",
             return_url(&s, "checkout=success&session_id={CHECKOUT_SESSION_ID}")
@@ -479,7 +543,19 @@ async fn checkout(
     let session = stripe
         .post("/v1/checkout/sessions", &f, None)
         .await
-        .map_err(stripe_failed)?;
+        .map_err(|e| {
+            // Managed Payments not finished in the dashboard (or the catalog incomplete):
+            // refuse cleanly, as without keys, instead of a provider error.
+            if e.status == 400 || e.status == 403 {
+                eprintln!(
+                    "billing: Checkout refused by Stripe ({})",
+                    stripe::redact(&e.code)
+                );
+                unavailable()
+            } else {
+                stripe_failed(e)
+            }
+        })?;
     let url = session["url"].as_str().ok_or_else(unavailable)?;
     Ok(Json(json!({"url": url, "kind": "checkout"})))
 }
@@ -516,7 +592,13 @@ async fn checkout_return(
                 stripe_failed(e)
             }
         })?;
-    if found["client_reference_id"].as_str() != Some(a.id.as_str()) {
+    let mut c = s.pool.acquire().await?;
+    let owner = match found["client_reference_id"].as_str() {
+        Some(reference) => account_of(&mut c, reference).await?,
+        None => None,
+    };
+    drop(c);
+    if owner.as_deref() != Some(a.id.as_str()) {
         return Err(ApiError::unavailable());
     }
     let state = found["status"].as_str().unwrap_or("open").to_owned();
@@ -633,13 +715,25 @@ async fn store(
             .bind(&sub.customer)
             .fetch_optional(&mut *c)
             .await?;
+    let by_reference = match &sub.reference {
+        Some(reference) => account_of(&mut *c, reference).await?,
+        None => None,
+    };
     let account = match stored
         .as_ref()
         .map(|r| r.0.clone())
-        .or(sub.account.clone())
+        .or(by_reference)
         .or(by_customer)
     {
         Some(account) => account,
+        // A reference Checkout set that names no account any more: the account (and its
+        // reference) was erased while Stripe still bills it. Stop that.
+        None if sub.reference.is_some() => {
+            if !matches!(sub.status.as_str(), "canceled" | "incomplete_expired") {
+                cancel_later(c, &sub.id).await?;
+            }
+            return Ok(());
+        }
         None => return Ok(()),
     };
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=$1)")
@@ -680,7 +774,14 @@ async fn store(
 }
 
 /// Apply one verified event in the caller's transaction. Returns `false` for a duplicate.
-pub async fn apply(c: &mut PgConnection, s: &AppState, event: &Value) -> Result<bool> {
+/// `refunded`: for a full refund, the subscription whose latest invoice it refunded (looked up
+/// at Stripe first, `refund_target`).
+pub async fn apply(
+    c: &mut PgConnection,
+    s: &AppState,
+    event: &Value,
+    refunded: Option<String>,
+) -> Result<bool> {
     let id = event["id"]
         .as_str()
         .filter(|id| id.starts_with("evt_"))
@@ -700,16 +801,11 @@ pub async fn apply(c: &mut PgConnection, s: &AppState, event: &Value) -> Result<
     match machine::interpret(event) {
         Change::Ignore => {}
         Change::Checkout {
-            account,
+            reference,
             customer,
             subscription,
         } => {
-            let exists: bool =
-                sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=$1)")
-                    .bind(&account)
-                    .fetch_one(&mut *c)
-                    .await?;
-            if exists {
+            if let Some(account) = account_of(&mut *c, &reference).await? {
                 link_customer(c, &account, &customer).await?;
                 // A subscription event that came first (before the customer was known) is
                 // stored by its metadata already; nothing else to do.
@@ -741,8 +837,69 @@ pub async fn apply(c: &mut PgConnection, s: &AppState, event: &Value) -> Result<
                 }
             }
         }
+        Change::Refund { .. } => {
+            // A full refund of the current period ends the plan at once (as an Apple refund
+            // does), and the subscription is cancelled at Stripe so it does not renew. Nothing
+            // the account made is deleted.
+            if let Some(subscription) = refunded {
+                let row: Option<String> = sqlx::query_scalar(
+                    "UPDATE billing_subscriptions SET status='canceled',last_payment='refunded',
+                        event_created=greatest(event_created,$2),updated_at=now()
+                      WHERE subscription_id=$1 AND source='stripe' RETURNING account_id",
+                )
+                .bind(&subscription)
+                .bind(created)
+                .fetch_optional(&mut *c)
+                .await?;
+                cancel_later(c, &subscription).await?;
+                if let Some(account) = row {
+                    recompute(c, &account).await?;
+                }
+            }
+        }
     }
     Ok(true)
+}
+
+/// The subscription a full refund ends: the refunded PaymentIntent's invoice, when it is the
+/// subscription's latest invoice (refunding an older period changes nothing now).
+pub async fn refund_target(stripe: &Stripe, event: &Value) -> Result<Option<String>> {
+    let Change::Refund { payment_intent } = machine::interpret(event) else {
+        return Ok(None);
+    };
+    let payments = stripe
+        .get(
+            "/v1/invoice_payments",
+            &form![
+                ("payment[type]", "payment_intent"),
+                ("payment[payment_intent]", payment_intent),
+                ("limit", 1)
+            ],
+        )
+        .await
+        .map_err(stripe_failed)?;
+    let Some(invoice) = payments["data"][0]["invoice"]
+        .as_str()
+        .or_else(|| payments["data"][0]["invoice"]["id"].as_str())
+        .map(str::to_owned)
+    else {
+        return Ok(None);
+    };
+    let invoice_obj = stripe
+        .get(&format!("/v1/invoices/{invoice}"), &vec![])
+        .await
+        .map_err(stripe_failed)?;
+    let Some(subscription) = machine::invoice_subscription(&invoice_obj) else {
+        return Ok(None);
+    };
+    let sub = stripe
+        .get(&format!("/v1/subscriptions/{subscription}"), &vec![])
+        .await
+        .map_err(stripe_failed)?;
+    let latest = sub["latest_invoice"]
+        .as_str()
+        .or_else(|| sub["latest_invoice"]["id"].as_str());
+    Ok((latest == Some(invoice.as_str())).then_some(subscription))
 }
 
 /// Stripe's webhook: signature first, then the event, once.
@@ -762,12 +919,18 @@ async fn webhook(State(s): State<AppState>, h: HeaderMap, body: Bytes) -> Result
     }
     let event: Value =
         serde_json::from_slice(&body).map_err(|_| ApiError::invalid("invalid_event"))?;
-    if event["livemode"] == true {
-        // Only sandbox keys are accepted (state.rs): a live event is never applied here.
+    // Test and live are strictly apart: an event of the other mode is never applied.
+    let live = s.settings.stripe_mode == stripe::Mode::Live;
+    if event["livemode"].as_bool() != Some(live) {
         return Err(ApiError::new(400, "livemode_mismatch"));
     }
+    // Billing refused (wrong keys, live switch off): 503, so Stripe retries later.
+    let stripe = client(&s)
+        .filter(|_| available(&s))
+        .ok_or_else(unavailable)?;
+    let refunded = refund_target(&stripe, &event).await?;
     let mut tx = s.pool.begin().await?;
-    let applied = apply(&mut tx, &s, &event).await?;
+    let applied = apply(&mut tx, &s, &event, refunded).await?;
     tx.commit().await?;
     Ok(Json(json!({"received": true, "duplicate": !applied})))
 }
@@ -778,7 +941,7 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
         .execute(&s.pool)
         .await?;
     let reminded = remind_promo_endings(s).await?;
-    let Some(stripe) = client(s) else {
+    let Some(stripe) = client(s).filter(|_| available(s)) else {
         return Ok(json!({"cancelled": 0, "promo_reminders": reminded}));
     };
     let due: Vec<String> = sqlx::query_scalar(
@@ -792,7 +955,10 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
             Ok(_) => cancelled += 1,
             Err(e) if e.status == 404 || e.code == "resource_missing" => {}
             Err(e) => {
-                eprintln!("billing: cancelling an erased account's subscription failed: {e}");
+                eprintln!(
+                    "billing: cancelling a subscription failed: {}",
+                    stripe::redact(&e.to_string())
+                );
                 sqlx::query(
                     "UPDATE billing_cancellations SET attempts=attempts+1,
                        next_attempt_at=now() + least(interval '1 day', interval '1 minute' * power(2, attempts))
@@ -809,7 +975,98 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
             .execute(&s.pool)
             .await?;
     }
-    Ok(json!({"cancelled": cancelled, "promo_reminders": reminded}))
+    let reconciled = match reconcile(s, &stripe).await {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("billing: reconcile failed: {}", stripe::redact(&e.detail));
+            json!(null)
+        }
+    };
+    Ok(json!({"cancelled": cancelled, "promo_reminders": reminded, "reconciled": reconciled}))
+}
+
+/// Reconcile with Stripe every `sync_minutes`, so a missed or failed webhook never leaves
+/// someone paid but locked out (or the reverse): apply every billing event of the last
+/// `sync_days` from Stripe's event list (handled ones are skipped by their id, older states by
+/// their time), then read back subscriptions whose period ended without news.
+pub async fn reconcile(s: &AppState, stripe: &Stripe) -> Result<Value> {
+    let b = &s.settings.billing;
+    let due: Option<String> = sqlx::query_scalar(
+        "INSERT INTO billing_sync(name,ran_at) VALUES('stripe',now())
+         ON CONFLICT (name) DO UPDATE SET ran_at=now()
+           WHERE billing_sync.ran_at <= now() - make_interval(mins => $1::int)
+         RETURNING name",
+    )
+    .bind(b.sync_minutes.min(24 * 60) as i32)
+    .fetch_optional(&s.pool)
+    .await?;
+    if due.is_none() {
+        return Ok(json!({"skipped": true}));
+    }
+    let since = Utc::now().timestamp() - b.sync_days.clamp(1, 30) as i64 * 86_400;
+    let mut events = vec![];
+    let mut after: Option<String> = None;
+    // Newest first, 100 a page; 20 pages is far beyond a few days of this catalog.
+    for _ in 0..20 {
+        let mut q = form![("limit", 100), ("created[gte]", since)];
+        for kind in setup::WEBHOOK_EVENTS {
+            q.push(("types[]".into(), kind.into()));
+        }
+        if let Some(id) = &after {
+            q.push(("starting_after".into(), id.clone()));
+        }
+        let page = stripe.get("/v1/events", &q).await.map_err(stripe_failed)?;
+        let data = page["data"].as_array().cloned().unwrap_or_default();
+        after = data
+            .last()
+            .and_then(|e| e["id"].as_str())
+            .map(str::to_owned);
+        events.extend(data);
+        if page["has_more"] != true || after.is_none() {
+            break;
+        }
+    }
+    let live = s.settings.stripe_mode == stripe::Mode::Live;
+    let mut applied = 0;
+    for event in events.iter().rev() {
+        if event["livemode"].as_bool() != Some(live) {
+            continue;
+        }
+        let refunded = refund_target(stripe, event).await?;
+        let mut tx = s.pool.begin().await?;
+        if apply(&mut tx, s, event, refunded).await? {
+            applied += 1;
+        }
+        tx.commit().await?;
+    }
+    // A renewal whose events are older than the window (or never came): read it back.
+    let overdue: Vec<String> = sqlx::query_scalar(
+        "SELECT subscription_id FROM billing_subscriptions
+          WHERE source='stripe' AND status IN ('active','trialing','past_due')
+            AND current_period_end < $1 - interval '1 hour'
+          ORDER BY current_period_end LIMIT 20",
+    )
+    .bind(s.now())
+    .fetch_all(&s.pool)
+    .await?;
+    let mut refreshed = 0;
+    for id in overdue {
+        let found = match stripe
+            .get(&format!("/v1/subscriptions/{id}"), &vec![])
+            .await
+        {
+            Ok(v) => v,
+            Err(e) if e.status == 404 => continue,
+            Err(e) => return Err(stripe_failed(e)),
+        };
+        if let Some(sub) = machine::subscription(&found) {
+            let mut tx = s.pool.begin().await?;
+            store(&mut tx, s, sub, None).await?;
+            tx.commit().await?;
+            refreshed += 1;
+        }
+    }
+    Ok(json!({"events": events.len(), "applied": applied, "refreshed": refreshed}))
 }
 
 /// About 7 days before a launch promo ends, one email (owner decision, 14 Dec 2026): what

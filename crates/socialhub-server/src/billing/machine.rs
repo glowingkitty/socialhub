@@ -10,8 +10,9 @@ use serde_json::Value;
 pub struct Subscription {
     pub id: String,
     pub customer: String,
-    /// `metadata.account_id`, set when Checkout made the subscription.
-    pub account: Option<String>,
+    /// The reference Checkout set: `metadata.billing_ref` (a random per-account reference),
+    /// or `metadata.account_id` on subscriptions made before references existed.
+    pub reference: Option<String>,
     pub plan: Plan,
     /// `month` or `year`.
     pub interval: String,
@@ -28,13 +29,17 @@ pub enum Change {
     /// Store this subscription state (created, updated, deleted, or read back after Checkout).
     Subscription(Subscription),
     /// Checkout finished: remember the account's customer (and the subscription it made).
+    /// `reference` is the billing reference (or, before references, the account id).
     Checkout {
-        account: String,
+        reference: String,
         customer: String,
         subscription: Option<String>,
     },
     /// An invoice of a subscription was paid or failed.
     Payment { subscription: String, paid: bool },
+    /// A payment was refunded in full; its PaymentIntent leads to the invoice and the
+    /// subscription (looked up at Stripe before the event is applied).
+    Refund { payment_intent: String },
     /// Nothing to do (another event type, or a one-off payment).
     Ignore,
 }
@@ -102,8 +107,9 @@ pub fn subscription(obj: &Value) -> Option<Subscription> {
     Some(Subscription {
         id: obj["id"].as_str()?.to_owned(),
         customer: id_of(&obj["customer"])?,
-        account: obj["metadata"]["account_id"]
+        reference: obj["metadata"]["billing_ref"]
             .as_str()
+            .or_else(|| obj["metadata"]["account_id"].as_str())
             .filter(|a| !a.is_empty())
             .map(str::to_owned),
         plan,
@@ -132,12 +138,13 @@ pub fn interpret(event: &Value) -> Change {
             if obj["mode"] != "subscription" {
                 return Change::Ignore;
             }
-            let account = obj["client_reference_id"]
+            let reference = obj["client_reference_id"]
                 .as_str()
+                .or_else(|| obj["metadata"]["billing_ref"].as_str())
                 .or_else(|| obj["metadata"]["account_id"].as_str());
-            match (account, id_of(&obj["customer"])) {
-                (Some(account), Some(customer)) => Change::Checkout {
-                    account: account.to_owned(),
+            match (reference, id_of(&obj["customer"])) {
+                (Some(reference), Some(customer)) => Change::Checkout {
+                    reference: reference.to_owned(),
                     customer,
                     subscription: id_of(&obj["subscription"]),
                 },
@@ -157,6 +164,12 @@ pub fn interpret(event: &Value) -> Change {
                 paid: kind == "invoice.paid",
             })
         }
+        // Only a full refund ends the plan (as an Apple refund does); a partial one is a
+        // goodwill credit and changes nothing.
+        "charge.refunded" if obj["refunded"] == true => id_of(&obj["payment_intent"])
+            .map_or(Change::Ignore, |payment_intent| Change::Refund {
+                payment_intent,
+            }),
         _ => Change::Ignore,
     }
 }
@@ -272,7 +285,18 @@ mod tests {
             (s.plan, s.interval.as_str(), s.status.as_str()),
             (Plan::Plus, "month", "active")
         );
-        assert_eq!(s.account.as_deref(), Some("acct-1"));
+        assert_eq!(
+            s.reference.as_deref(),
+            Some("acct-1"),
+            "legacy account_id metadata"
+        );
+        let mut with_ref = sub("active", "plus", "month");
+        with_ref["metadata"] = json!({"billing_ref": "ref-1", "account_id": "acct-1"});
+        let Change::Subscription(r) = interpret(&event("customer.subscription.updated", with_ref))
+        else {
+            panic!()
+        };
+        assert_eq!(r.reference.as_deref(), Some("ref-1"), "the reference wins");
         assert_eq!(s.customer, "cus_1");
         assert_eq!(s.period_end.timestamp(), 1_768_378_400);
         assert!(!s.cancel_at_period_end);
@@ -318,7 +342,7 @@ mod tests {
         assert_eq!(
             interpret(&event("checkout.session.completed", session)),
             Change::Checkout {
-                account: "acct-1".into(),
+                reference: "acct-1".into(),
                 customer: "cus_1".into(),
                 subscription: Some("sub_1".into())
             }
@@ -352,6 +376,23 @@ mod tests {
         );
         assert_eq!(
             interpret(&event("charge.refunded", json!({}))),
+            Change::Ignore
+        );
+        // A full refund ends the plan; a partial one does not.
+        assert_eq!(
+            interpret(&event(
+                "charge.refunded",
+                json!({"object": "charge", "refunded": true, "payment_intent": "pi_1"})
+            )),
+            Change::Refund {
+                payment_intent: "pi_1".into()
+            }
+        );
+        assert_eq!(
+            interpret(&event(
+                "charge.refunded",
+                json!({"object": "charge", "refunded": false, "amount_refunded": 100, "payment_intent": "pi_1"})
+            )),
             Change::Ignore
         );
     }

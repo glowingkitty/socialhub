@@ -124,6 +124,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("promo_grants", "account_id"),
     ("interest_checks", "account_id"),
     ("billing_customers", "account_id"),
+    ("billing_refs", "account_id"),
     ("billing_subscriptions", "account_id"),
     ("quota_prepaid", "account_id"),
     ("account_backup_codes", "account_id"),
