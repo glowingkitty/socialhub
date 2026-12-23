@@ -52,13 +52,19 @@ test('a home-address cluster keeps its house badge (bottom right) next to the co
     await page.waitForTimeout(400);
   }
   await expect(cluster).toBeVisible();
-  const bubble = await box(cluster.locator('.people-map-cluster'));
-  const count = await box(cluster.locator('.people-map-count'));
-  const house = await box(cluster.locator('[data-badge="home"]'));
-  expect(count.cx).toBeLessThan(bubble.cx);
-  expect(count.cy).toBeGreaterThan(bubble.cy);
-  expect(house.cx).toBeGreaterThan(bubble.cx);
-  expect(house.cy).toBeGreaterThan(bubble.cy);
+  // One measurement of the three, once the map has settled after the zoom: measured apart,
+  // a re-clustering in between left a detached (zero-size) bubble.
+  await expect.poll(async () => cluster.evaluate((element) => {
+    const centre = (selector: string) => {
+      const r = element.querySelector(selector)?.getBoundingClientRect();
+      return r && r.height > 0 ? { cx: r.left + r.width / 2, cy: r.top + r.height / 2 } : null;
+    };
+    const bubble = centre('.people-map-cluster');
+    const count = centre('.people-map-count');
+    const house = centre('[data-badge="home"]');
+    if (!bubble || !count || !house) return 'not laid out';
+    return [count.cx < bubble.cx, count.cy > bubble.cy, house.cx > bubble.cx, house.cy > bubble.cy].join(' ');
+  }), { timeout: 10_000 }).toBe('true true true true');
 });
 
 test('photos fill the whole round pin (no half moon), on the map and in the People grid', async ({ page }) => {
