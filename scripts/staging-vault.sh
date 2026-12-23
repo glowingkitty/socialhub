@@ -11,18 +11,19 @@
 #             kv/data/socialhub/production only (policy socialhub-production-read: that path read,
 #             renew-self, lookup-self; no default policy). It stays on the dev host, is never copied
 #             to the VM and never covers socialhub/backup-identity. infra/hetzner/lib/vault.sh
-#             renews it before every read. docs/runbooks/hetzner-migration.md "Production Vault token".
-# Daily user timers renew both (infra/staging/systemd, infra/hetzner/systemd). A renewal that fails,
-# or leaves less than $SOCIALHUB_VAULT_MIN_HOURS (default 72 h, so about 4 days before expiry),
-# exits non-zero; the production timer then alerts Marco. The token never leaves stdin of the Vault
-# container and is never printed.
+#             renews it before every read. Only until the switch to the production server's own
+#             Vault (infra/hetzner/vault-switch.sh); then it is revoked.
+#             docs/runbooks/hetzner-migration.md "Production Vault".
+# A daily user timer renews the staging token (infra/staging/systemd). A renewal that fails, or
+# leaves less than $SOCIALHUB_VAULT_MIN_HOURS (default 72 h), exits non-zero. The token never leaves
+# stdin of the Vault container and is never printed.
 set -euo pipefail
 action="${1:-renew}" env_name="${2:-staging}"
 case "$env_name" in
   staging) token_file="${SOCIALHUB_VAULT_TOKEN_FILE:-$HOME/.config/socialhub-staging/vault-token}"
            reissue='docs/specs/staging-deploy.md "Vault token"' ;;
   production) token_file="${SOCIALHUB_PRODUCTION_VAULT_TOKEN_FILE:-$HOME/.config/socialhub-production/vault-token}"
-              reissue='docs/runbooks/hetzner-migration.md "Production Vault token"' ;;
+              reissue='docs/runbooks/hetzner-migration.md "Production Vault"' ;;
   *) echo "usage: scripts/staging-vault.sh renew|status [staging|production]" >&2; exit 2 ;;
 esac
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"

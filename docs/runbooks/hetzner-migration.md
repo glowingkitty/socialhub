@@ -168,29 +168,46 @@ for the VM. For a build on the VM, run `infra/hetzner/provision.sh --env product
 --steps images,up --images build-on-vm --revision SHA`. Secrets change in Vault, then apply
 `--steps secrets,up`.
 
-## Production Vault token
+## Production Vault
 
-The kit reads production settings with one standing token on the dev host (owner, 23 Dec 2026),
-the same design as OpenMates' periodic service token and the staging deploy token: no more
-one-off 6 or 12 hour keys.
+Production's secrets live on socialhub-1 in its own Vault (owner decision, 23 Dec 2026), not on the
+dev host. The design is copied from OpenMates' production Vault (`backend/core/vault`): one node, one
+unseal key kept on the server for automatic unsealing, the root token revoked right after setup (a
+temporary one is made from the unseal key when admin work needs it and revoked again), and a scoped
+periodic (168 h) service token renewed every day. Storage is raft, so backups are consistent online
+snapshots.
 
-- `~/.config/socialhub-production/vault-token`, mode 600, never printed, never copied to
-  socialhub-1. Periodic 168 h, orphan, no default policy, policy `socialhub-production-read`
-  (`infra/hetzner/vault-policy-production-read.hcl`): read `kv/data/socialhub/production`,
-  renew-self and lookup-self, nothing else. It does not read staging and never
-  `socialhub/backup-identity`, which decrypts backups. The full restore test needs a separate
-  decision about a key for that.
-- Renewed before every read (`infra/hetzner/lib/vault.sh` runs `scripts/staging-vault.sh renew
-  production`) and daily by the user timer `socialhub-production-vault-renew.timer`
-  (`infra/dev-host/systemd`, installed by `infra/dev-host/install.sh`). A failed renewal, or one
-  that leaves under 72 h, fails the unit and `socialhub-production-vault-alert.service` sends Marco
-  one ask, at least four days before the token would run out.
-- Check: `scripts/staging-vault.sh status production`.
-- Reissue: create it with a temporary root token that is revoked at once and checked to be invalid
-  (the dev-host script `~/.config/socialhub-production/issue-vault-token.sh`, not in the repo
-  because it uses the Vault unseal key). Only with Marco's yes.
-- Live Stripe keys never go into this Vault or onto the dev host. Marco types them into
-  `app-secret` on socialhub-1.
+- **Where**: the `vault` service in `infra/hetzner/compose.yaml` (no published port: only `docker
+  exec` on the VM reaches it), data in `/var/lib/socialhub/vault` (encrypted by Vault), unseal key and
+  service token in `/etc/socialhub/vault/` (root only). Tool: `socialhub-vault` (`infra/hetzner/`).
+- **Paths**: `socialhub/production` (the settings), `socialhub/app` (values set with `app-secret`,
+  by env name, including the live Stripe keys) and `socialhub/backup-identity`.
+- **The app never reads Vault at run time**: `socialhub-vault render` writes `/etc/socialhub/stack.env`
+  and `local.env`, and compose starts from those. A sealed, stopped or broken Vault cannot take down a
+  running app, and after a reboot the app starts at once; `socialhub-vault-unseal.service` unseals
+  Vault in parallel.
+- **Entering secrets**: `sudo app-secret set NAME` (the phone admin user may run only `app-secret`).
+  It writes into Vault, renders, restarts server and worker, checks health and rolls Vault back if
+  the check fails.
+- **Timers**: `socialhub-vault-renew.timer` (daily; fails below 72 h) and `socialhub-vault-backup.timer`
+  (02:50 UTC: snapshot to the backup bucket under `vault/`, kept 30 days).
+- **Recovery key**: the unseal key. Marco keeps a copy off the server, in his password manager:
+  `sudo app-secret recovery-key` shows it on his own terminal once, never in chat.
+- **Lost server**: new VM, `provision.sh --steps setup`, fetch the newest `vault/vault-*.snap` from the
+  backup bucket (new Object Storage keys from the Hetzner console if needed), `socialhub-compose up -d
+  vault`, `socialhub-vault restore FILE` (asks for the recovery key), `socialhub-vault render`, then
+  `--steps images,up`. The database comes back from its own backup, decrypted with the identity from
+  Vault.
+- **Releases** (`scripts/production-deploy.sh`) use no secrets. `provision.sh --env production` reads
+  only origin, rp_id and api_host from the VM's Vault and lets the VM render its own files.
+- **Switch** from the dev Vault: `infra/hetzner/vault-switch.sh --host IP` (fresh backup, init, copy
+  over SSH stdin, `app-secret` values moved on the VM, render and compare, restart only if different
+  with automatic rollback, snapshot). Afterwards the dev host's standing read token
+  (`~/.config/socialhub-production/vault-token`) is revoked. Production secrets in the dev Vault are
+  deleted only with Marco's separate yes.
+- **Tests**: `infra/hetzner/tests/vault.sh` (E2B, real Vault binary): fresh install, token scope and
+  renewal, `app-secret` in Vault mode with rollback, restart and Vault down (env files untouched),
+  backup, restore on a new server with the recovery key, a wrong key, token reissue.
 
 ## Tests and what they do not cover
 

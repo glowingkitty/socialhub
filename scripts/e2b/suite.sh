@@ -332,7 +332,7 @@ run_suite() {
       rust_toolchain
       services
       step "tools (rclone, age, awscli, shellcheck)"
-      sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq --no-install-recommends rclone age awscli shellcheck jq >/dev/null
+      sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq --no-install-recommends rclone age awscli shellcheck jq unzip >/dev/null
       step "S3 adapter tests"
       cargo test --locked -p socialhub-server --lib storage
       cargo test --locked -p socialhub-server --test object_storage

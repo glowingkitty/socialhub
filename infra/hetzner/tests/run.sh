@@ -29,6 +29,10 @@ t "app-secret: values only in local.env, never in output or argv; wrong-mode key
 bash "$kit/tests/app-secret.sh"
 ok "app-secret"
 
+t "production Vault: install, scope, app-secret in Vault mode, restart, backup, restore (real Vault binary)"
+bash "$kit/tests/vault.sh"
+ok "production Vault"
+
 t "render-env: complete secret renders, incomplete or unsafe ones are refused"
 out="$("$kit/lib/render-env.sh" --public-ip 203.0.113.9 < "$kit/tests/vault-fixture.example.json")"
 grep -q "^POSTGRES_PASSWORD='example-postgres-password'$" <<<"$out"

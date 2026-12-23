@@ -1,7 +1,0 @@
-[Unit]
-Description=Tell Marco that the SocialHub production Vault token did not renew
-
-[Service]
-Type=oneshot
-WorkingDirectory=%h/projects/socialhub
-ExecStart=%h/bin/notify-marco ask --text "The production Vault read key did not renew today; it still works for several days." --recommendation "Let a chat reissue it (runbook: Production Vault token)."

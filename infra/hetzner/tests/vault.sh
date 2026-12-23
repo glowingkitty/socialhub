@@ -88,9 +88,44 @@ printf 'rk_live_other000000000' | sv set-field socialhub/app SOCIALHUB_STRIPE_SE
 sv rollback socialhub/app "$v"
 [[ $(sv get socialhub/app | jq -r .SOCIALHUB_STRIPE_SECRET_KEY) == rk_live_synthetic0000 ]] || fail "rollback"
 sv drop-field socialhub/app SOCIALHUB_STRIPE_SECRET_KEY; sv render >/dev/null
-! grep -q STRIPE "$SOCIALHUB_ETC/local.env" || fail "drop-field"
+! grep -q STRIPE_SECRET_KEY "$SOCIALHUB_ETC/local.env" || fail "drop-field"
 sv rollback socialhub/app "$v"; sv render >/dev/null
 ok "app values: set, rollback to an earlier version, drop"
+
+echo "--- app-secret writes to this server's Vault"
+mkdir -p "$work/bin"
+cat > "$work/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+config=""; [[ " $* " == *" -K - "* ]] && config=$(cat)
+case "$*" in
+  *api/health*) [[ -e $HEALTH_DOWN ]] && exit 7; exit 0 ;;
+  *api/billing/plans*) echo '{"available": false}'; exit 0 ;;
+esac
+if grep -q 'Bearer rk_live_GOODVALUE' <<<"$config"; then printf 200; else printf 401; fi
+STUB
+printf '#!/usr/bin/env bash\n' > "$work/bin/socialhub-compose"
+chmod +x "$work/bin/"*
+as() { # as VALUE ARGS...: app-secret in Vault mode with VALUE typed twice
+  local value=$1; shift; printf '%s\n%s\n' "$value" "$value" > "$work/tty"
+  PATH="$work/bin:$PATH" APP_SECRET_TEST=1 APP_SECRET_TTY="$work/tty" HEALTH_DOWN="$work/down" \
+    APP_SECRET_STACK_ENV="$SOCIALHUB_ETC/stack.env" APP_SECRET_LOCAL_ENV="$SOCIALHUB_ETC/local.env" \
+    APP_SECRET_COMPOSE_FILE="$kit/compose.yaml" APP_SECRET_VAULT="$kit/socialhub-vault" \
+    APP_SECRET_VAULT_TOKEN="$SOCIALHUB_VAULT_DIR/service.token" "$kit/app-secret" "$@" > "$work/out" 2>&1
+}
+as rk_live_GOODVALUE set SOCIALHUB_STRIPE_SECRET_KEY || { cat "$work/out"; fail "app-secret set in Vault mode"; }
+[[ $(sv get socialhub/app | jq -r .SOCIALHUB_STRIPE_SECRET_KEY) == rk_live_GOODVALUE ]] || fail "value not in Vault"
+grep -qx "SOCIALHUB_STRIPE_SECRET_KEY='rk_live_GOODVALUE'" "$SOCIALHUB_ETC/local.env" || fail "value not rendered"
+! grep -q rk_live_GOODVALUE "$work/out" || fail "value printed"
+touch "$work/down"
+! as whsec_synthetic set SOCIALHUB_STRIPE_WEBHOOK_SECRET || fail "unhealthy change must fail"
+rm -f "$work/down"
+[[ $(sv get socialhub/app | jq -r '.SOCIALHUB_STRIPE_WEBHOOK_SECRET // "none"') == none ]] || fail "failed change not rolled back in Vault"
+! grep -q WEBHOOK "$SOCIALHUB_ETC/local.env" || fail "failed change not rolled back in local.env"
+as x unset SOCIALHUB_STRIPE_SECRET_KEY || fail "unset"
+[[ $(sv get socialhub/app | jq -r '.SOCIALHUB_STRIPE_SECRET_KEY // "none"') == none ]] || fail "unset in Vault"
+as x list && grep -q "Vault on this server" "$work/out" || fail "list"
+printf rk_live_synthetic0000 | sv set-field socialhub/app SOCIALHUB_STRIPE_SECRET_KEY; sv render >/dev/null
+ok "app-secret: set/unset go into this server's Vault and back to local.env; a failed health check rolls Vault back"
 
 echo "--- restart: sealed Vault leaves the app files alone, then unseals"
 cp "$SOCIALHUB_ETC/stack.env" "$work/stack.before"

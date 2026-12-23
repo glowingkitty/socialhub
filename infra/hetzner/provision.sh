@@ -61,9 +61,18 @@ elif [[ "$env_name" == production && "$images" == build-on-vm ]]; then
   exit 2
 fi
 
-data="$(vault_read "$env_name")" || exit 1
 public_ip="$host"; [[ "$host" =~ ^[0-9.]+$ ]] || public_ip="$(getent ahostsv4 "$host" | awk 'NR==1{print $1}')"
-rendered="$("$here/lib/render-env.sh" --public-ip "$public_ip" <<<"$data")" || { echo "Vault socialhub/$env_name is incomplete (see message above)" >&2; exit 1; }
+# Production with its own Vault on the VM (socialhub-vault, owner decision 23 Dec 2026): the
+# secrets stay there. Only the non-secret names come here; the VM renders its own env files.
+vm_vault=0
+if [[ "$env_name" == production ]] && (( ! dry )) && vm 'test -s /etc/socialhub/vault/service.token' 2>/dev/null; then vm_vault=1; fi
+if (( vm_vault )); then
+  data="$(vm 'socialhub-vault get socialhub/production | jq -c "{origin, rp_id, api_host}"')" || { echo "cannot read the VM's Vault (socialhub-vault status)" >&2; exit 1; }
+  rendered="(rendered on the VM from its own Vault)"
+else
+  data="$(vault_read "$env_name")" || exit 1
+  rendered="$("$here/lib/render-env.sh" --public-ip "$public_ip" <<<"$data")" || { echo "Vault socialhub/$env_name is incomplete (see message above)" >&2; exit 1; }
+fi
 origin_host="$(jq -r .origin <<<"$data" | sed 's#^https://##')"
 [[ "$(jq -r .rp_id <<<"$data")" == "$origin_host" || "$(jq -r .origin <<<"$data")" == https://*."$(jq -r .rp_id <<<"$data")" ]] \
   || { echo "rp_id must equal the origin host (or be its parent domain)" >&2; exit 1; }
@@ -75,7 +84,7 @@ if want preflight; then
   step "preflight"
   run vm 'true' || { echo "cannot SSH to $user@$host with keys" >&2; exit 1; }
   echo "SSH ok; Vault secret complete ($(wc -l <<<"$rendered") settings); origin $origin_host"
-  if (( ! dry )); then
+  if (( ! dry && ! vm_vault )); then
     S3_ENDPOINT="$(jq -r .s3_endpoint <<<"$data")" S3_REGION="$(jq -r .s3_region <<<"$data")" S3_BUCKET="$(jq -r .s3_bucket <<<"$data")" \
     S3_ACCESS_KEY="$(jq -r .s3_access_key <<<"$data")" S3_SECRET_KEY="$(jq -r .s3_secret_key <<<"$data")" \
     S3_ADDRESSING="$(jq -r '.s3_addressing // "path"' <<<"$data")" "$root/scripts/s3/smoke.sh"
@@ -97,7 +106,10 @@ if want setup; then
   run vm "bash /opt/socialhub-kit/setup.sh --host '$api_host' --root-from '$root_from' $([[ $turn == 0 ]] && echo --no-turn)"
 fi
 
-if want secrets; then
+if want secrets && (( vm_vault )); then
+  step "secrets: the VM renders its env files from its own Vault"
+  vm "printf '%s\n' '$public_ip' > /etc/socialhub/public-ip && socialhub-vault render"
+elif want secrets; then
   step "secrets from Vault socialhub/$env_name"
   if (( dry )); then echo "[dry-run] install -m 600 stack.env on the VM ($(wc -l <<<"$rendered") settings)"; else
     printf '%s\n' "$rendered" | vm 'umask 077 && install -d -m 700 /etc/socialhub && cat > /etc/socialhub/stack.env.new && mv /etc/socialhub/stack.env.new /etc/socialhub/stack.env && chmod 600 /etc/socialhub/stack.env'

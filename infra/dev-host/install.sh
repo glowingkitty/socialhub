@@ -22,15 +22,11 @@ install -D -m 644 "$here/systemd/socialhub-ci-full.path" "$units/socialhub-ci-fu
 install -D -m 755 "$here/testflight-batch-start.sh" "$HOME/.local/libexec/socialhub-testflight-batch-start.sh"
 install -D -m 644 "$here/systemd/socialhub-testflight-batch.service" "$units/socialhub-testflight-batch.service"
 install -D -m 644 "$here/systemd/socialhub-testflight-batch.timer" "$units/socialhub-testflight-batch.timer"
-for unit in socialhub-production-vault-renew socialhub-production-vault-alert; do
-  install -D -m 644 "$here/systemd/$unit.service" "$units/$unit.service"
-done
-install -D -m 644 "$here/systemd/socialhub-production-vault-renew.timer" "$units/socialhub-production-vault-renew.timer"
 install -D -m 644 "$here/systemd/10-oom-continue.conf" "$units/scope.d/10-oom-continue.conf"
 systemctl --user daemon-reload
 # Tier 2 supplies the nightly report and runs the Linux suites; retire the duplicate suite timer.
 systemctl --user disable --now socialhub-nightly-tests.timer 2>/dev/null || true
-systemctl --user enable --now socialhub-oom-prefer.timer socialhub-daily-tests.timer socialhub-daily-collect.timer socialhub-ci-full.timer socialhub-ci-full.path socialhub-ci-revert.timer socialhub-testflight-batch.timer socialhub-production-vault-renew.timer
+systemctl --user enable --now socialhub-oom-prefer.timer socialhub-daily-tests.timer socialhub-daily-collect.timer socialhub-ci-full.timer socialhub-ci-full.path socialhub-ci-revert.timer socialhub-testflight-batch.timer
 # The nightly run includes the former daily onboarding check (web-core onboarding-daily.spec.ts).
 if systemctl --user list-unit-files socialhub-onboarding-daily.timer --no-legend | grep -q .; then
   systemctl --user disable --now socialhub-onboarding-daily.timer
