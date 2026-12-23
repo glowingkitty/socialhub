@@ -213,6 +213,8 @@ pub fn plans(s: &AppState) -> Value {
         "available": available(s),
         "currency": b.currency,
         "vat_included": true,
+        // A public photo takes `photo` units of `public_media`, a video `video` units.
+        "units": {"photo": q.photo_units, "video": q.video_units},
         "plans": tiers,
     })
 }

@@ -15,6 +15,7 @@ import ReportSheet from "./ReportSheet";
 import StatementOfReasons from "./StatementOfReasons";
 import { blockPerson, isBlocked } from "#lib/blocks";
 import { t } from "#lib/i18n";
+import { limitMessage, quotaError } from "#lib/post-quota";
 import { dayFirstDate } from "#lib/moderation-copy";
 
 interface Props {
@@ -128,8 +129,15 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
         });
         if (replies && status === "published") post.comments = await replies(post);
       })
-      .catch((error: Error) => {
+      .catch(async (error: Error) => {
         setLocal((list) => list.filter((entry) => entry.id !== pending.id));
+        const quota = quotaError(error);
+        if (quota === "public_posts" || quota === "private_posts") {
+          // A reply limit of the plan: say which one and when it opens again, from the fresh numbers.
+          const fresh = await backend().posts.quota?.().catch(() => null);
+          notify(limitMessage(quota, fresh ?? null));
+          return;
+        }
         notify(/rate_limited|429/.test(error.message) ? t("posts.commentRateLimited")
           : /account_suspended/.test(error.message) ? t("posts.commentSuspended") : error.message);
       })

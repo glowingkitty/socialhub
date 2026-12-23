@@ -281,12 +281,12 @@
   "plansLeftTitle": "Left until {date}",
   "plansLeftOf": "{left} of {limit} left",
   "plansCompare": "Compare plans",
+  "plansLimitPosts": "New posts",
+  "plansLimitPostsToday": "New posts today",
   "plansLimitPublicPosts": "Public posts",
   "plansLimitPublicMedia": "Public photos",
   "plansLimitPrivatePosts": "Met and close-friends posts",
   "plansLimitPrivateMedia": "Private photos and videos",
-  "plansLimitVideos": "Videos",
-  "plansLimitVideoMinutes": "Video minutes",
   "plansLimitUploadBytes": "Uploads",
   "plansPerMonth": "{amount} a month",
   "plansPerDay": "{amount} a day",
@@ -343,5 +343,10 @@
   "checkinsMuted": "Don't suggest here",
   "checkinsNoSpaces": "Save a space to check in there.",
   "mapsApp": "Default maps app",
-  "mapsAppHint": "Navigate offers this app first. On iPhone the Lock Screen opens it directly."
+  "mapsAppHint": "Navigate offers this app first. On iPhone the Lock Screen opens it directly.",
+  "plansLimitVideos": "Videos",
+  "plansLimitVideoMinutes": "Video minutes",
+  "plansLimitPublicReplies": "Public replies",
+  "plansLimitPublicUnits": "Public photo units",
+  "plansLimitPrivateReplies": "Replies to Met and close friends"
 }

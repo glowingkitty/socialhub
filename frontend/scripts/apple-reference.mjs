@@ -1462,8 +1462,8 @@ const composerStateMeasure = [".post-composer", ".post-composer textarea", ".com
   ".composer-tile-progress", ".composer-tile-label", ".composer-posting", ".composer-bar-large", ".composer-notice",
   ".composer-blocked strong", ".composer-flag-note", ".composer-restored", ".composer-held", ".composer-submit",
   ".composer-quota", ".composer-quota-reached", ".composer-count"];
-// The quota note near the limit (2 or fewer posts left; quota, quotaPrivate), no note with plenty
-// left (quotaPlenty, quotaPromo), a video with its own allowance (quotaVideo) and the
+// The quota note near the limit (2 or fewer new posts left today; quota, quotaPrivate), no note with
+// plenty left (quotaPlenty, quotaPromo), a public video counting 5 photo units (quotaVideo) and the
 // limit-reached notes (28 Nov 2026, note since 29 Nov 2026; docs/specs/subscriptions.md).
 STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedText", "publicPaused",
   "suspended", "restored", "held", "quota", "quotaPrivate", "quotaPlenty", "quotaPromo", "quotaVideo", "quotaReached",

@@ -281,12 +281,12 @@
   "plansLeftTitle": "Übrig bis {date}",
   "plansLeftOf": "{left} von {limit} übrig",
   "plansCompare": "Tarife vergleichen",
+  "plansLimitPosts": "Neue Posts",
+  "plansLimitPostsToday": "Neue Posts heute",
   "plansLimitPublicPosts": "Öffentliche Posts",
   "plansLimitPublicMedia": "Öffentliche Fotos",
   "plansLimitPrivatePosts": "Posts für Getroffene und enge Freunde",
   "plansLimitPrivateMedia": "Private Fotos und Videos",
-  "plansLimitVideos": "Videos",
-  "plansLimitVideoMinutes": "Videominuten",
   "plansLimitUploadBytes": "Uploads",
   "plansPerMonth": "{amount} im Monat",
   "plansPerDay": "{amount} am Tag",
@@ -343,5 +343,10 @@
   "checkinsMuted": "Hier nicht vorschlagen",
   "checkinsNoSpaces": "Speichere einen Space, um dort einzuchecken.",
   "mapsApp": "Standard-Karten-App",
-  "mapsAppHint": "Navigieren bietet diese App zuerst an. Auf dem iPhone öffnet der Sperrbildschirm sie direkt."
+  "mapsAppHint": "Navigieren bietet diese App zuerst an. Auf dem iPhone öffnet der Sperrbildschirm sie direkt.",
+  "plansLimitVideos": "Videos",
+  "plansLimitVideoMinutes": "Videominuten",
+  "plansLimitPublicReplies": "Öffentliche Antworten",
+  "plansLimitPublicUnits": "Öffentliche Foto-Einheiten",
+  "plansLimitPrivateReplies": "Antworten an Getroffene und enge Freunde"
 }

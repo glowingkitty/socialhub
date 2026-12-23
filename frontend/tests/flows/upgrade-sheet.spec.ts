@@ -32,15 +32,15 @@ test('Post on a Free account opens the upgrade sheet and keeps the draft', async
   await expect(plus).toHaveAttribute('aria-checked', 'true');
   await expect(plus).toContainText('Recommended');
   await expect(plus).toContainText('For regular posting');
-  await expect(plus).toContainText('300 posts, 30 photos and 3 videos a month');
+  await expect(plus).toContainText('10 posts a day, 45 photo units a month (1 video counts as 5 photos)');
   await expect(plus).toContainText('Events up to 3 months ahead');
   await expect(plus).toContainText('€3 a month');
   await expect(pro).toContainText('For lots of photos and video');
-  await expect(pro).toContainText('1,000 posts, 50 photos and 5 videos a month');
+  await expect(pro).toContainText('15 posts a day, 75 photo units a month (1 video counts as 5 photos)');
   await expect(pro).toContainText('Events up to 12 months ahead');
   await expect(pro).not.toContainText('Recommended');
   await expect(max).toContainText('For creators and organisers');
-  await expect(max).toContainText('2,000 posts, 110 photos and 10 videos a month');
+  await expect(max).toContainText('20 posts a day, 160 photo units a month (1 video counts as 5 photos)');
   await expect(max).toContainText('€10 a month');
   // Every option has a glyph.
   await expect(sheet.locator('.upgrade-plan [data-action-icon]')).toHaveCount(3);

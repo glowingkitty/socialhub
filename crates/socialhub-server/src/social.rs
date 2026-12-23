@@ -82,8 +82,8 @@ struct PostCreate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     signup: Option<crate::gatherings::SignupPolicy>,
     /// What the post counts against the quotas, as the client declares it for what the server
-    /// cannot see: the number of media items of a private post and the video minutes (rounded
-    /// up per video). Clamped to what the post can hold; see `post_usage`.
+    /// cannot see: the number of media items of a private post. Clamped to what the post can
+    /// hold; see `post_usage`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     usage: Option<PostUsage>,
     /// Public posts: whether the post is a paid partnership (shown to every reader). Met and
@@ -101,28 +101,46 @@ struct PostCreate {
 struct PostUsage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     media_items: Option<u64>,
+    /// Sent by clients for the video allowances that were dropped (owner decisions, 23 Dec 2026).
+    /// Still accepted (it is part of the request and its idempotency hash), no longer counted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     video_minutes: Option<u64>,
-    /// Videos among the media of a private post (public ones are counted from the payload).
+    /// Likewise accepted and ignored: videos now count as media (public: `video_units`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     videos: Option<u64>,
 }
 /// Characters of post text (owner decision, 29 Nov 2026: Instagram's caption limit). Public text is
 /// checked here; a private post's text is encrypted, so the client core enforces it.
 pub(crate) const MAX_POST_TEXT: usize = 2200;
-/// Longest video a post can carry, in minutes (the clients' 3-minute limit).
-const MAX_VIDEO_MINUTES: u64 = 3;
+/// What a request is counted as (docs/specs/subscriptions.md "Accounting rules").
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Counted {
+    /// A new root post: one `posts` whatever its audience and media, plus its media.
+    NewPost,
+    /// A reply (comment): `public_posts` or `private_posts`, never `posts`.
+    Reply,
+    /// A private post made public: only its media, as public units, at that moment.
+    MadePublic,
+}
 /// The quota charges of a post (docs/specs/subscriptions.md "Accounting rules"). Public media
-/// are known: a photo is `photo_units`, a video `video_units`, and each video counts at least
-/// one minute. A private post's body is encrypted, so its item count and video minutes are the
-/// client's word, bounded by its media references (the upload bytes are counted separately).
+/// are known: a photo is `photo_units`, a video `video_units`. A private post's body is
+/// encrypted, so its item count is the client's word, bounded by its media references (each item
+/// counts once, photo or video; the upload bytes are counted separately). The 3-minute video limit
+/// is the clients'; minutes no longer count anywhere.
 fn post_usage(
     d: &PostCreate,
     public: bool,
+    counted: Counted,
     q: &crate::limits::Quotas,
 ) -> Vec<(crate::limits::Metric, u64)> {
     use crate::limits::Metric;
     let declared = d.usage.unwrap_or_default();
+    let mut usage = match counted {
+        Counted::NewPost => vec![(Metric::Posts, 1)],
+        Counted::Reply if public => vec![(Metric::PublicPosts, 1)],
+        Counted::Reply => vec![(Metric::PrivatePosts, 1)],
+        Counted::MadePublic => vec![],
+    };
     if public {
         let items = d.payload["media"]
             .as_array()
@@ -133,42 +151,19 @@ fn post_usage(
             .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
             .count() as u64;
         let photos = items.len() as u64 - videos;
-        let minutes = declared
-            .video_minutes
-            .unwrap_or(videos)
-            .clamp(videos, videos * MAX_VIDEO_MINUTES);
-        vec![
-            (Metric::PublicPosts, 1),
-            (
-                Metric::PublicMedia,
-                photos * q.photo_units + videos * q.video_units,
-            ),
-            (Metric::Videos, videos),
-            (Metric::VideoMinutes, minutes),
-        ]
+        usage.push((
+            Metric::PublicMedia,
+            photos * q.photo_units + videos * q.video_units,
+        ));
     } else {
         let refs = d.media_refs.len() as u64;
         let items = declared
             .media_items
             .unwrap_or(refs)
             .clamp(refs.min(1), refs);
-        let minutes = declared
-            .video_minutes
-            .unwrap_or(0)
-            .min(items * MAX_VIDEO_MINUTES);
-        // At least one video when minutes are declared; never more videos than items.
-        let videos = declared
-            .videos
-            .unwrap_or(u64::from(minutes > 0))
-            .max(u64::from(minutes > 0))
-            .min(items);
-        vec![
-            (Metric::PrivatePosts, 1),
-            (Metric::PrivateMedia, items),
-            (Metric::Videos, videos),
-            (Metric::VideoMinutes, minutes),
-        ]
+        usage.push((Metric::PrivateMedia, items));
     }
+    usage
 }
 #[derive(Deserialize)]
 struct GrantQuery {
@@ -1878,12 +1873,14 @@ async fn post_create(
     // Monthly and daily quotas of the account's plan; rolled back with the transaction if the
     // post fails later. Events and projects are unlimited (an anti-spam cap below); only their
     // media count. Media already counted by the upload-time AI check are not counted again.
-    let mut usage = post_usage(&d, public, &s.settings.limits.quotas);
+    let mut usage = post_usage(&d, public, Counted::NewPost, &s.settings.limits.quotas);
     if kind != "post" {
         usage.retain(|(m, _)| {
             !matches!(
                 m,
-                crate::limits::Metric::PublicPosts | crate::limits::Metric::PrivatePosts
+                crate::limits::Metric::Posts
+                    | crate::limits::Metric::PublicPosts
+                    | crate::limits::Metric::PrivatePosts
             )
         });
     }
@@ -2580,7 +2577,7 @@ async fn comment_create(
             json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
         ));
     }
-    let usage = post_usage(&d, public, &s.settings.limits.quotas);
+    let usage = post_usage(&d, public, Counted::Reply, &s.settings.limits.quotas);
     crate::quota::charge(&mut tx, &s, &a, &usage).await?;
     crate::limits::check_actor(
         &s,
@@ -2956,7 +2953,9 @@ async fn post_audience(
             return Err(ApiError::new(409, "audience_unchanged"));
         }
         crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
-        let usage = post_usage(&d, true, &s.settings.limits.quotas);
+        // Owner decisions, 23 Dec 2026: the post was already counted when it was made, so only
+        // its media take public units now (after the checks above; moderation runs below).
+        let usage = post_usage(&d, true, Counted::MadePublic, &s.settings.limits.quotas);
         crate::quota::charge(&mut tx, &s, &a, &usage).await?;
     } else {
         check_private_epoch(&mut tx, &a, string(hd, "epoch_id")?).await?;

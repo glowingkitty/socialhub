@@ -36,6 +36,8 @@
   "usageOf": "{used} von {limit}",
   "limitStorage": "Speicher",
   "limitProfileChecks": "Prüfungen öffentlicher Profilbilder",
+  "limitVideos": "Videos",
+  "limitVideosValue": "Jedes zählt wie {units, number} Fotos",
   "limitEvents": "Events und Projekte",
   "limitEventsValue": "{months, plural, one {Unbegrenzt, bis zu # Monat im Voraus} other {Unbegrenzt, bis zu # Monate im Voraus}}",
   "limitCommunities": "Communities",
@@ -61,5 +63,8 @@
   "giftSeePlans": "Abos ansehen",
   "giftEuroReference": "Richtpreise in EUR. Dein Preis im App Store kann abweichen.",
   "retry": "Erneut versuchen",
-  "usageLoading": "Nutzung wird geladen …"
+  "usageLoading": "Nutzung wird geladen …",
+  "appSalesClosed": "Abos gibt es in dieser App noch nicht. Sie kommen bald.",
+  "upgradeWithoutPlan": "Ohne Plan kannst du weiter chatten, deine Kontakte pflegen, bei Events mitmachen und kommentieren.",
+  "planKeyLimitsUnits": "{posts} Posts am Tag, {photos} Foto-Einheiten im Monat (1 Video zählt wie {units} Fotos)"
 }

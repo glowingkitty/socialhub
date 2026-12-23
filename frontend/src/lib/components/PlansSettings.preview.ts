@@ -12,12 +12,12 @@ const plus: BillingStatus = {
 };
 const left = (limit: number, used: number) => ({ limit, used, left: limit - used, resets_at: "2027-01-14T10:30:00Z" });
 const quota: PostQuota = {
-  plan: "plus", own_plan: "plus", promo_until: null, enforced: true, units: { photo: 1, video: 0 }, publishes: true, event_days: 92,
+  plan: "plus", own_plan: "plus", promo_until: null, enforced: true, units: { photo: 1, video: 5 }, publishes: true, event_days: 92,
   storage: { limit: 10 * 1024 ** 3, used: 1.4 * 1024 ** 3, left: 8.6 * 1024 ** 3 },
   quotas: {
-    public_posts: { month: left(300, 42), day: left(20, 3) }, public_media: { month: left(30, 12), day: left(10, 2) },
+    posts: { month: null, day: { ...left(10, 3), resets_at: "2026-12-15T00:00:00Z" } },
+    public_posts: { month: left(400, 42), day: left(15, 3) }, public_media: { month: left(45, 12), day: left(15, 2) },
     private_posts: { month: left(1000, 120), day: null }, private_media: { month: left(600, 85), day: left(60, 4) },
-    videos: { month: left(3, 1), day: left(1, 0) }, video_minutes: { month: left(9, 2), day: null },
     upload_bytes: { month: left(3 * 1024 ** 3, 700 * 1024 ** 2), day: null }, profile_checks: { month: left(4, 1), day: left(2, 1) },
   },
 };

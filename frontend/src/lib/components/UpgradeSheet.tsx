@@ -114,9 +114,9 @@ export default function UpgradeSheet({ request, catalog, interval, onInterval, p
                     <span className="upgrade-plan-price">{price(p)}</span>
                   </span>
                   <span className="upgrade-plan-for">{PLAN_FOR[p.id as PaidPlan]()}</span>
-                  <span className="upgrade-plan-limits">{t("billing.planKeyLimits", {
-                    posts: formatNumber(p.limits.public_posts.month ?? 0), photos: formatNumber(p.limits.public_media.month ?? 0),
-                    videos: formatNumber(p.limits.videos.month ?? 0),
+                  <span className="upgrade-plan-limits">{t("billing.planKeyLimitsUnits", {
+                    posts: formatNumber(p.limits.posts?.day ?? 0), photos: formatNumber(p.limits.public_media.month ?? 0),
+                    units: formatNumber(catalog?.units?.video ?? 5),
                   })}</span>
                   {months ? <span className="upgrade-plan-limits">{t("billing.planKeyEvents", { months })}</span> : null}
                 </span>

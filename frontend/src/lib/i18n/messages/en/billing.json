@@ -36,6 +36,8 @@
   "usageOf": "{used} of {limit}",
   "limitStorage": "Storage",
   "limitProfileChecks": "Public profile photo checks",
+  "limitVideos": "Videos",
+  "limitVideosValue": "Each counts as {units, number} photos",
   "limitEvents": "Events and projects",
   "limitEventsValue": "{months, plural, one {Unlimited, up to # month ahead} other {Unlimited, up to # months ahead}}",
   "limitCommunities": "Communities",
@@ -61,5 +63,8 @@
   "giftSeePlans": "See plans",
   "giftEuroReference": "Reference prices in EUR. Your App Store price may vary.",
   "retry": "Retry",
-  "usageLoading": "Loading usage…"
+  "usageLoading": "Loading usage…",
+  "appSalesClosed": "Subscriptions aren't available in this app yet. They're coming soon.",
+  "upgradeWithoutPlan": "Without a plan you can still chat, keep your contacts, join events and comment.",
+  "planKeyLimitsUnits": "{posts} posts a day, {photos} photo units a month (1 video counts as {units} photos)"
 }

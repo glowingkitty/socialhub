@@ -644,19 +644,19 @@ const fn per(month: u64, day: Option<u64>) -> Allowance {
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct PlanQuota {
-    /// Public posts and replies.
+    /// New root posts (kind `post`), public and private together; one post counts once whatever
+    /// its photos (owner decisions, 23 Dec 2026). Replies and chat messages do not count here.
+    #[serde(default)]
+    pub posts: Allowance,
+    /// Public replies (comments). The wire name stays `public_posts`.
     pub public_posts: Allowance,
     /// Public media units: a photo is `photo_units`, a video `video_units`.
     pub public_media: Allowance,
-    /// Posts and replies to Met or Close friends.
+    /// Replies (comments) to Met or Close-friends posts. The wire name stays `private_posts`.
     pub private_posts: Allowance,
-    /// Photos and videos in Met and Close-friends posts, one per item.
+    /// Photos and videos in Met and Close-friends posts, one per item (videos have no separate
+    /// limit; owner decisions, 23 Dec 2026).
     pub private_media: Allowance,
-    /// Videos, public and private, one per video (owner decision, 29 Nov 2026: videos have their
-    /// own allowance and no longer take public photo units).
-    pub videos: Allowance,
-    /// Video minutes, public and private, rounded up per video.
-    pub video_minutes: Allowance,
     /// Encrypted bytes uploaded (`POST /media`, chat attachments), every purpose.
     pub upload_bytes: Allowance,
     /// Public profile image and background checks (`POST /images/check`: the known-CSAM hash
@@ -675,12 +675,11 @@ pub const GIB: u64 = 1024 * 1024 * 1024;
 impl PlanQuota {
     pub fn get(&self, metric: Metric) -> Allowance {
         match metric {
+            Metric::Posts => self.posts,
             Metric::PublicPosts => self.public_posts,
             Metric::PublicMedia => self.public_media,
             Metric::PrivatePosts => self.private_posts,
             Metric::PrivateMedia => self.private_media,
-            Metric::Videos => self.videos,
-            Metric::VideoMinutes => self.video_minutes,
             Metric::UploadBytes => self.upload_bytes,
             Metric::ProfileChecks => self.profile_checks,
         }
@@ -690,34 +689,34 @@ impl PlanQuota {
 /// One counted quota.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Metric {
+    /// New root posts, any audience.
+    Posts,
+    /// Public replies.
     PublicPosts,
     PublicMedia,
+    /// Met and Close-friends replies.
     PrivatePosts,
     PrivateMedia,
-    Videos,
-    VideoMinutes,
     UploadBytes,
     ProfileChecks,
 }
 impl Metric {
-    pub const ALL: [Metric; 8] = [
+    pub const ALL: [Metric; 7] = [
+        Self::Posts,
         Self::PublicPosts,
         Self::PublicMedia,
         Self::PrivatePosts,
         Self::PrivateMedia,
-        Self::Videos,
-        Self::VideoMinutes,
         Self::UploadBytes,
         Self::ProfileChecks,
     ];
     pub fn name(self) -> &'static str {
         match self {
+            Self::Posts => "posts",
             Self::PublicPosts => "public_posts",
             Self::PublicMedia => "public_media",
             Self::PrivatePosts => "private_posts",
             Self::PrivateMedia => "private_media",
-            Self::Videos => "videos",
-            Self::VideoMinutes => "video_minutes",
             Self::UploadBytes => "upload_bytes",
             Self::ProfileChecks => "profile_checks",
         }
@@ -725,12 +724,11 @@ impl Metric {
     /// The 429 error code when this quota is used up.
     pub fn code(self) -> &'static str {
         match self {
+            Self::Posts => "quota_posts",
             Self::PublicPosts => "quota_public_posts",
             Self::PublicMedia => "quota_public_media",
             Self::PrivatePosts => "quota_private_posts",
             Self::PrivateMedia => "quota_private_media",
-            Self::Videos => "quota_videos",
-            Self::VideoMinutes => "quota_video_minutes",
             Self::UploadBytes => "quota_upload_bytes",
             Self::ProfileChecks => "quota_profile_checks",
         }
@@ -749,17 +747,16 @@ pub struct Quotas {
     pub pro: PlanQuota,
     pub max: PlanQuota,
 }
-/// One plan's numbers in table order: public posts (month, day), public media units (month,
-/// day), Met + close posts per month, private media items (month, day), videos (month, day),
-/// video minutes per month, GiB uploaded per month, GiB stored, event planning days.
+/// One plan's numbers in table order: new posts per day, public replies (month, day), public
+/// media units (month, day), Met + close replies per month, private media items (month, day), GiB
+/// uploaded per month, GiB stored, event planning days.
 #[allow(clippy::too_many_arguments)]
 fn plan_quota(
-    posts: (u64, u64),
+    posts_day: Option<u64>,
+    replies: (u64, u64),
     media: (u64, u64),
     private: u64,
     items: (u64, u64),
-    videos: (u64, u64),
-    minutes: u64,
     gib: u64,
     stored_gib: u64,
     event_days: u64,
@@ -768,45 +765,37 @@ fn plan_quota(
         profile_checks: per(4, Some(2)),
         storage_bytes: Some(stored_gib * GIB),
         event_days: Some(event_days),
-        public_posts: per(posts.0, Some(posts.1)),
+        posts: Allowance {
+            month: None,
+            day: posts_day,
+        },
+        public_posts: per(replies.0, Some(replies.1)),
         public_media: per(media.0, Some(media.1)),
         private_posts: per(private, None),
         private_media: per(items.0, Some(items.1)),
-        videos: per(videos.0, Some(videos.1)),
-        video_minutes: per(minutes, None),
         upload_bytes: per(gib * GIB, None),
     }
 }
 impl Default for Quotas {
-    /// The tier table of docs/specs/subscriptions.md (owner decisions, 14 Dec 2026): variable
-    /// costs at full use stay at or below 57 % of each paid plan's net revenue. Free publishes
-    /// nothing (`Plan::publishes`); its post numbers count text replies only.
+    /// The tier table of docs/specs/subscriptions.md (owner decisions, 23 Dec 2026): variable
+    /// costs at full use stay at or below 57 % of each paid plan's net revenue
+    /// (`tests::costs_stay_within_57_percent_of_net_revenue`). Free publishes nothing
+    /// (`Plan::publishes`) and keeps its reply limits; a public video is 5 photo units, private
+    /// videos only count as private media.
     fn default() -> Self {
         Self {
             enabled: true,
             photo_units: 1,
-            // Videos count in `videos` instead (owner decision, 29 Nov 2026).
-            video_units: 0,
-            free: plan_quota((100, 10), (0, 0), 300, (0, 0), (0, 0), 0, 1, 2, 0),
-            plus: plan_quota((300, 20), (30, 10), 1000, (600, 60), (3, 1), 9, 3, 10, 92),
-            pro: plan_quota(
-                (1000, 50),
-                (50, 15),
-                3000,
-                (2000, 150),
-                (5, 2),
-                15,
-                6,
-                20,
-                366,
-            ),
+            video_units: 5,
+            free: plan_quota(None, (100, 10), (0, 0), 300, (0, 0), 1, 2, 0),
+            plus: plan_quota(Some(10), (400, 15), (45, 15), 1000, (600, 60), 3, 10, 92),
+            pro: plan_quota(Some(15), (750, 25), (75, 25), 3000, (2000, 150), 6, 20, 366),
             max: plan_quota(
-                (2000, 100),
-                (110, 30),
+                Some(20),
+                (1000, 40),
+                (160, 50),
                 6000,
                 (5000, 300),
-                (10, 3),
-                30,
                 15,
                 40,
                 366,
@@ -858,6 +847,17 @@ impl<'de> Deserialize<'de> for Quotas {
         let overlay = serde_json::Value::deserialize(d)?;
         let mut base = serde_json::to_value(Quotas::default()).map_err(D::Error::custom)?;
         merge(&mut base, overlay);
+        // The separate video allowances were dropped (owner decisions, 23 Dec 2026); an older
+        // configuration that still sets them keeps starting and the numbers are ignored.
+        for plan in ["free", "plus", "pro", "max"] {
+            if let Some(o) = base
+                .get_mut(plan)
+                .and_then(serde_json::Value::as_object_mut)
+            {
+                o.remove("videos");
+                o.remove("video_minutes");
+            }
+        }
         let r: Raw = serde_json::from_value(base).map_err(D::Error::custom)?;
         Ok(Self {
             enabled: r.enabled,
@@ -1393,6 +1393,12 @@ mod tests {
         assert_eq!(l.quotas.free.public_media, d.free.public_media);
         assert_eq!(l.quotas.plus, d.plus);
         assert_eq!(l.quotas.video_units, 3);
+        // Older configurations with the dropped video allowances still load.
+        let old: Limits = serde_json::from_value(serde_json::json!({
+            "quotas": {"plus": {"videos": {"month": 3, "day": 1}, "video_minutes": {"month": 9}}}
+        }))
+        .unwrap();
+        assert_eq!(old.quotas.plus, d.plus);
         assert_eq!(
             l.promo,
             Promo {
@@ -1412,30 +1418,49 @@ mod tests {
     #[test]
     fn tiers_follow_the_owners_table_and_grow() {
         let q = Quotas::default();
+        let day = |d: u64| Allowance {
+            month: None,
+            day: Some(d),
+        };
+        // Free: replies only, with its earlier reply limits.
+        assert_eq!(q.free.posts, Allowance::default());
         assert_eq!(q.free.public_posts, per(100, Some(10)));
+        assert_eq!(q.free.private_posts, per(300, None));
         assert_eq!(q.free.public_media, per(0, Some(0)));
         assert_eq!(q.free.private_media, per(0, Some(0)));
-        assert_eq!(q.free.videos, per(0, Some(0)));
         assert_eq!(q.free.upload_bytes, per(GIB, None));
         assert_eq!(q.free.storage_bytes, Some(2 * GIB));
-        assert_eq!(q.plus.public_media, per(30, Some(10)));
-        assert_eq!(q.plus.videos, per(3, Some(1)));
+        // Owner decisions, 23 Dec 2026.
+        assert_eq!(
+            (q.plus.posts, q.pro.posts, q.max.posts),
+            (day(10), day(15), day(20))
+        );
+        assert_eq!(q.plus.public_media, per(45, Some(15)));
+        assert_eq!(q.pro.public_media, per(75, Some(25)));
+        assert_eq!(q.max.public_media, per(160, Some(50)));
+        assert_eq!(q.plus.public_posts, per(400, Some(15)));
+        assert_eq!(q.pro.public_posts, per(750, Some(25)));
+        assert_eq!(q.max.public_posts, per(1000, Some(40)));
+        assert_eq!(q.plus.private_posts, per(1000, None));
+        assert_eq!(q.max.private_posts, per(6000, None));
+        assert_eq!(q.plus.private_media, per(600, Some(60)));
+        assert_eq!(q.pro.private_media, per(2000, Some(150)));
+        assert_eq!(q.max.private_media, per(5000, Some(300)));
+        assert_eq!(q.plus.upload_bytes, per(3 * GIB, None));
         assert_eq!(q.plus.event_days, Some(92));
-        assert_eq!(q.pro.public_media, per(50, Some(15)));
-        assert_eq!(q.max.public_media, per(110, Some(30)));
-        assert_eq!(q.max.videos, per(10, Some(3)));
         assert_eq!(q.max.storage_bytes, Some(40 * GIB));
         assert_eq!(q.max.event_days, Some(366));
-        assert_eq!((q.photo_units, q.video_units), (1, 0));
+        assert_eq!((q.photo_units, q.video_units), (1, 5));
         assert!(!Plan::Free.publishes() && Plan::Plus.publishes());
         let tiers = [q.free, q.plus, q.pro, q.max];
         for pair in tiers.windows(2) {
             for m in Metric::ALL {
-                let (lower, higher) = (pair[0].get(m).month, pair[1].get(m).month);
-                if m == Metric::ProfileChecks {
-                    assert_eq!(lower, higher);
-                } else {
-                    assert!(lower < higher, "{}", m.name());
+                let (lower, higher) = (pair[0].get(m), pair[1].get(m));
+                match m {
+                    Metric::ProfileChecks => assert_eq!(lower, higher),
+                    // New posts have a daily cap only.
+                    Metric::Posts => assert!(lower.day.unwrap_or(0) < higher.day.unwrap(), "posts"),
+                    _ => assert!(lower.month < higher.month, "{}", m.name()),
                 }
             }
             assert!(pair[0].storage_bytes < pair[1].storage_bytes);
@@ -1444,10 +1469,66 @@ mod tests {
         assert_eq!(Plan::from_column("creator"), Plan::Pro);
         assert_eq!(Plan::from_column("free"), Plan::Free);
         assert_eq!(Plan::from_column("max"), Plan::Max);
-        // The daily post cap stays inside the short-window abuse limit.
-        assert!(
-            q.max.public_posts.day.unwrap() <= Limits::default().account.posts.day.unwrap() as u64
-        );
+        // The daily post and reply caps stay inside the short-window abuse limits.
+        let account = Limits::default().account;
+        assert!(q.max.posts.day.unwrap() <= account.posts.day.unwrap() as u64);
+        assert!(q.max.public_posts.day.unwrap() <= account.comments.day.unwrap() as u64);
+    }
+
+    /// docs/specs/subscriptions.md section 2: what a paid plan costs us at full use stays at or
+    /// below 57 % of its net revenue on every channel (owner decisions, 23 Dec 2026). The unit
+    /// costs are the spec's; the 26 % App Store commission before the Small Business Program is
+    /// confirmed is a known, documented exception and not checked here.
+    #[test]
+    fn costs_stay_within_57_percent_of_net_revenue() {
+        let q = Quotas::default();
+        const PHOTO: f64 = 0.0144; // € per public photo check
+        const VIDEO: f64 = 0.066; // € per public video check
+        const TEXT: f64 = 0.0001; // € per public text check
+        const PROFILE: f64 = 0.016; // € per profile image check
+        const STORED_GB: f64 = 0.013; // € per GB stored a month
+        const SERVED_GB: f64 = 0.001; // € per GB served; uploads are served about 10 times
+        const GATHERINGS: f64 = 600.0; // public events and projects a month (anti-spam cap)
+        let gb = |bytes: u64| bytes as f64 / GIB as f64;
+        let cost = |p: &PlanQuota| {
+            let units = p.public_media.month.unwrap() as f64;
+            // The worse of all photos or all videos for the same units.
+            let media =
+                (units / q.photo_units as f64 * PHOTO).max(units / q.video_units as f64 * VIDEO);
+            let posts = 31.0 * p.posts.day.unwrap() as f64;
+            let text = TEXT * (posts + p.public_posts.month.unwrap() as f64 + GATHERINGS);
+            let checks = p.profile_checks.month.unwrap() as f64 * PROFILE;
+            let storage = gb(p.storage_bytes.unwrap()) * STORED_GB;
+            let served = gb(p.upload_bytes.month.unwrap()) * 10.0 * SERVED_GB;
+            media + text + checks + storage + served
+        };
+        let web_month = |g: f64| g / 1.19 - g * (0.035 + 0.015 + 0.007) - 0.25;
+        let web_year = |y: f64| (y / 1.19 - y * 0.057 - 0.25) / 12.0;
+        let app_month = |g: f64| g / 1.19 * 0.85;
+        let app_year = |y: f64| y / 1.19 * 0.85 / 12.0;
+        for (plan, web, app, expected) in [
+            (&q.plus, (3.0, 30.0), (2.99, 29.99), 1.00),
+            (&q.pro, (5.0, 50.0), (4.99, 49.99), 1.65),
+            (&q.max, (10.0, 100.0), (9.99, 99.99), 3.26),
+        ] {
+            let c = cost(plan);
+            assert!(
+                (c - expected).abs() < 0.01,
+                "cost {c:.4} (spec table: {expected})"
+            );
+            for net in [
+                web_month(web.0),
+                web_year(web.1),
+                app_month(app.0),
+                app_year(app.1),
+            ] {
+                assert!(
+                    c / net <= 0.57,
+                    "cost {c:.2} is {:.1} % of {net:.2}",
+                    c / net * 100.0
+                );
+            }
+        }
     }
 
     #[test]

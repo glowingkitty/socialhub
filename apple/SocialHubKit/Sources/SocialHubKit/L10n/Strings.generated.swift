@@ -805,6 +805,8 @@ extension L10n {
     }
 
     public enum Billing {
+        /// Subscriptions aren't available in this app yet. They're coming soon.
+        public static var appSalesClosed: String { L10n.string("billing.appSalesClosed", "Subscriptions aren't available in this app yet. They're coming soon.") }
         /// The App Store isn't available right now. Try again later.
         public static var appStoreUnavailable: String { L10n.string("billing.appStoreUnavailable", "The App Store isn't available right now. Try again later.") }
         /// {monthly}/month or {yearly}/year, only if you choose a plan.
@@ -851,6 +853,10 @@ extension L10n {
         public static var limitPublishNone: String { L10n.string("billing.limitPublishNone", "Replies only") }
         /// Storage
         public static var limitStorage: String { L10n.string("billing.limitStorage", "Storage") }
+        /// Videos
+        public static var limitVideos: String { L10n.string("billing.limitVideos", "Videos") }
+        /// Each counts as {units, number} photos
+        public static func limitVideosValue(units: Int) -> String { L10n.format("billing.limitVideosValue", "Each counts as %1$lld photos", [L10n.Arg.int(units)]) }
         /// Manage subscription
         public static var manageInApp: String { L10n.string("billing.manageInApp", "Manage subscription") }
         /// You pay for {plan} in the App Store. Change or cancel it there.
@@ -869,6 +875,8 @@ extension L10n {
         public static func planKeyEvents(months: Int) -> String { L10n.plural("billing.planKeyEvents", count: months, english: L10n.Forms(one: "Events up to %1$lld month ahead", other: "Events up to %1$lld months ahead"), [L10n.Arg.int(months)], countIndex: 0) }
         /// {posts} posts, {photos} photos and {videos} videos a month
         public static func planKeyLimits(posts: String, photos: String, videos: String) -> String { L10n.format("billing.planKeyLimits", "%1$@ posts, %2$@ photos and %3$@ videos a month", [L10n.Arg.string(posts), L10n.Arg.string(photos), L10n.Arg.string(videos)]) }
+        /// {posts} posts a day, {photos} photo units a month (1 video counts as {units} photos)
+        public static func planKeyLimitsUnits(posts: String, photos: String, units: String) -> String { L10n.format("billing.planKeyLimitsUnits", "%1$@ posts a day, %2$@ photo units a month (1 video counts as %3$@ photos)", [L10n.Arg.string(posts), L10n.Arg.string(photos), L10n.Arg.string(units)]) }
         /// Recommended
         public static var planRecommended: String { L10n.string("billing.planRecommended", "Recommended") }
         /// {price} a month
@@ -915,6 +923,8 @@ extension L10n {
         public static var upgradeWhy: String { L10n.string("billing.upgradeWhy", "Every public photo and video is checked for safety, and everything you share is stored and served from our servers. No ads and no selling your data: your plan pays for it.") }
         /// Why it costs money
         public static var upgradeWhyTitle: String { L10n.string("billing.upgradeWhyTitle", "Why it costs money") }
+        /// Without a plan you can still chat, keep your contacts, join events and comment.
+        public static var upgradeWithoutPlan: String { L10n.string("billing.upgradeWithoutPlan", "Without a plan you can still chat, keep your contacts, join events and comment.") }
         /// Loading usage…
         public static var usageLoading: String { L10n.string("billing.usageLoading", "Loading usage…") }
         /// {used} of {limit}
@@ -3048,14 +3058,22 @@ extension L10n {
         public static var quotaFreePlan: String { L10n.string("composer.quotaFreePlan", "Free") }
         /// You’ve reached a limit of your plan for now. Your draft is still here.
         public static var quotaLimit: String { L10n.string("composer.quotaLimit", "You’ve reached a limit of your plan for now. Your draft is still here.") }
+        /// That’s {limit, number} posts {period}. You can post again {reset}. Your draft is still here.
+        public static func quotaLimitPosts(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPosts", "That’s %1$lld posts %2$@. You can post again %3$@. Your draft is still here.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
         /// This post has more photos and videos than you have left {period}: {left, number} of {limit, number}. Remove some, or post them {reset}. Your draft is still here.
         public static func quotaLimitPrivateMedia(period: String, left: Int, limit: Int, reset: String) -> String { L10n.format("composer.quotaLimitPrivateMedia", "This post has more photos and videos than you have left %1$@: %2$lld of %3$lld. Remove some, or post them %4$@. Your draft is still here.", [L10n.Arg.string(period), L10n.Arg.int(left), L10n.Arg.int(limit), L10n.Arg.string(reset)]) }
         /// You’ve shared all {limit, number} posts to Met and Close friends for {period}. You can post again {reset}. Your draft is still here.
         public static func quotaLimitPrivatePosts(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPrivatePosts", "You’ve shared all %1$lld posts to Met and Close friends for %2$@. You can post again %3$@. Your draft is still here.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// That’s {limit, number} replies to Met and Close friends {period}. You can reply again {reset}.
+        public static func quotaLimitPrivateReplies(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPrivateReplies", "That’s %1$lld replies to Met and Close friends %2$@. You can reply again %3$@.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
         /// This post has more public photos than you have left {period}: {left, number} of {limit, number}{video}. Remove some, share it with Met or Close friends, or post it publicly {reset}. Your draft is still here.
         public static func quotaLimitPublicMedia(period: String, left: Int, limit: Int, video: String, reset: String) -> String { L10n.format("composer.quotaLimitPublicMedia", "This post has more public photos than you have left %1$@: %2$lld of %3$lld%4$@. Remove some, share it with Met or Close friends, or post it publicly %5$@. Your draft is still here.", [L10n.Arg.string(period), L10n.Arg.int(left), L10n.Arg.int(limit), L10n.Arg.string(video), L10n.Arg.string(reset)]) }
         /// You’ve shared all {limit, number} public posts for {period}. You can post publicly again {reset}, or share this with Met or Close friends now. Your draft is still here.
         public static func quotaLimitPublicPosts(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPublicPosts", "You’ve shared all %1$lld public posts for %2$@. You can post publicly again %3$@, or share this with Met or Close friends now. Your draft is still here.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// That’s {limit, number} public replies {period}. You can reply publicly again {reset}.
+        public static func quotaLimitPublicReplies(limit: Int, period: String, reset: String) -> String { L10n.format("composer.quotaLimitPublicReplies", "That’s %1$lld public replies %2$@. You can reply publicly again %3$@.", [L10n.Arg.int(limit), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
+        /// This post has more public photos and videos than you have left {period}: {left, number} of {limit, number} photo units{video}. Remove some, share it with Met or Close friends, or post it publicly {reset}. Your draft is still here.
+        public static func quotaLimitPublicUnits(period: String, left: Int, limit: Int, video: String, reset: String) -> String { L10n.format("composer.quotaLimitPublicUnits", "This post has more public photos and videos than you have left %1$@: %2$lld of %3$lld photo units%4$@. Remove some, share it with Met or Close friends, or post it publicly %5$@. Your draft is still here.", [L10n.Arg.string(period), L10n.Arg.int(left), L10n.Arg.int(limit), L10n.Arg.string(video), L10n.Arg.string(reset)]) }
         /// You’ve uploaded {size} {period}, the limit of your plan. Uploads open again {reset}. Your draft is still here.
         public static func quotaLimitUploads(size: String, period: String, reset: String) -> String { L10n.format("composer.quotaLimitUploads", "You’ve uploaded %1$@ %2$@, the limit of your plan. Uploads open again %3$@. Your draft is still here.", [L10n.Arg.string(size), L10n.Arg.string(period), L10n.Arg.string(reset)]) }
         /// This video is longer than the {left, number} of {limit, number} video minutes you have left {period}. Choose a shorter video, or post it {reset}. Your draft is still here.
@@ -3066,6 +3084,8 @@ extension L10n {
         public static var quotaMonth: String { L10n.string("composer.quotaMonth", "this month") }
         /// on {date}
         public static func quotaOnDate(date: String) -> String { L10n.format("composer.quotaOnDate", "on %1$@", [L10n.Arg.string(date)]) }
+        /// {count, plural, one {# new post left {period}. More {reset}.} other {# new posts left {period}. More {reset}.}}
+        public static func quotaPostsLeft(count: Int, period: String, reset: String) -> String { L10n.plural("composer.quotaPostsLeft", count: count, english: L10n.Forms(one: "%1$lld new post left %2$@. More %3$@.", other: "%1$lld new posts left %2$@. More %3$@."), [L10n.Arg.int(count), L10n.Arg.string(period), L10n.Arg.string(reset)], countIndex: 0) }
         /// {count, plural, one {# post to Met and Close friends left {period}. More {reset}.} other {# posts to Met and Close friends left {period}. More {reset}.}}
         public static func quotaPrivateLeft(count: Int, period: String, reset: String) -> String { L10n.plural("composer.quotaPrivateLeft", count: count, english: L10n.Forms(one: "%1$lld post to Met and Close friends left %2$@. More %3$@.", other: "%1$lld posts to Met and Close friends left %2$@. More %3$@."), [L10n.Arg.int(count), L10n.Arg.string(period), L10n.Arg.string(reset)], countIndex: 0) }
         /// {plan} until {date}, a launch gift.
@@ -3078,6 +3098,8 @@ extension L10n {
         public static var quotaTomorrow: String { L10n.string("composer.quotaTomorrow", "tomorrow") }
         ///  (a video counts as {units, number})
         public static func quotaVideoUnits(units: Int) -> String { L10n.format("composer.quotaVideoUnits", " (a video counts as %1$lld)", [L10n.Arg.int(units)]) }
+        ///  (1 video counts as {units, number} photos)
+        public static func quotaVideoUnitsNote(units: Int) -> String { L10n.format("composer.quotaVideoUnitsNote", " (1 video counts as %1$lld photos)", [L10n.Arg.int(units)]) }
         /// Record audio clip
         public static var recordAudio: String { L10n.string("composer.recordAudio", "Record audio clip") }
         /// Reference a project
@@ -10688,14 +10710,24 @@ extension L10n {
         public static func plansLeftTitle(date: String) -> String { L10n.format("settings.plansLeftTitle", "Left until %1$@", [L10n.Arg.string(date)]) }
         /// Show less usage
         public static var plansLessUsage: String { L10n.string("settings.plansLessUsage", "Show less usage") }
+        /// New posts
+        public static var plansLimitPosts: String { L10n.string("settings.plansLimitPosts", "New posts") }
+        /// New posts today
+        public static var plansLimitPostsToday: String { L10n.string("settings.plansLimitPostsToday", "New posts today") }
         /// Private photos and videos
         public static var plansLimitPrivateMedia: String { L10n.string("settings.plansLimitPrivateMedia", "Private photos and videos") }
         /// Met and close-friends posts
         public static var plansLimitPrivatePosts: String { L10n.string("settings.plansLimitPrivatePosts", "Met and close-friends posts") }
+        /// Replies to Met and close friends
+        public static var plansLimitPrivateReplies: String { L10n.string("settings.plansLimitPrivateReplies", "Replies to Met and close friends") }
         /// Public photos
         public static var plansLimitPublicMedia: String { L10n.string("settings.plansLimitPublicMedia", "Public photos") }
         /// Public posts
         public static var plansLimitPublicPosts: String { L10n.string("settings.plansLimitPublicPosts", "Public posts") }
+        /// Public replies
+        public static var plansLimitPublicReplies: String { L10n.string("settings.plansLimitPublicReplies", "Public replies") }
+        /// Public photo units
+        public static var plansLimitPublicUnits: String { L10n.string("settings.plansLimitPublicUnits", "Public photo units") }
         /// Uploads
         public static var plansLimitUploadBytes: String { L10n.string("settings.plansLimitUploadBytes", "Uploads") }
         /// Video minutes
