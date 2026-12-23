@@ -1428,7 +1428,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
         }
       } else if (scheduleAt) {
         if (!await addDemoPost(text, media, undefined, scheduleAt)) return;
-        shared = t("schedule.postScheduled");
+        shared = scheduledFor(scheduleAt);
       } else {
         // The demo's stand-in for the check's paid-promotion hint (public drafts only).
         if (state.audience === "public" && looksLikePaidPromotion(text)) {
@@ -1739,8 +1739,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       {state.picker === "scheduled" && <MessageSchedule kind="post" compose={scheduleNew} canCompose={canSchedule}
         schedules={displayedSchedules} onCompose={async (at) => {
           if (!await publish(at)) throw new Error("scheduled_post_not_approved");
+          // Owner, build 14: scheduled, the sheets close and Posts shows (Apple the same).
           setScheduleNew(false);
-          state.picker = "scheduled";
+          state.picker = "";
         }} onClose={() => { setScheduleNew(false); state.picker = ""; }} />}
       {location && <span className="composer-location-chip">
         <button type="button" className="composer-location" aria-label={t("composer.a11yChangeLocation", { place: location.label })} disabled={locked}
