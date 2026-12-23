@@ -108,7 +108,11 @@ export async function admit(payload, { onWait = () => {}, maxMinutes = 360, acti
       if (id) return id;
       throw new Error('The shared Apple queue admitted the run but GitHub returned no run id');
     }
-    if (result.status !== 75) throw new Error(`The shared Apple queue refused the run: ${(result.stderr || result.stdout).trim()}`);
+    const output = (result.stderr || result.stdout || '').trim();
+    // GitHub trouble (rate limit, 5xx, a timeout) is not a refusal: keep the place and ask again.
+    const transient = result.status === null || /HTTP (403|429|5\d\d)|rate limit|timed out|temporarily/i.test(output);
+    if (result.status !== 75 && !transient) throw new Error(`The shared Apple queue refused the run: ${output}`);
+    if (transient) log(`The shared Apple queue could not reach GitHub (${output.split('\n').at(-1).slice(0, 120)}); asking again`);
     if (n % 10 === 0) onWait(n);
     await sleep(60_000);
   }
