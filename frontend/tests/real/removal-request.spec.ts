@@ -13,7 +13,8 @@ test('anyone can send a removal request without an account and gets a reference'
   await form.getByRole('textbox', { name: /Your email/ }).fill(`notice-${Date.now()}@example.test`);
   // The good-faith statement stays in full; the switch confirms it.
   await expect(form).toContainText('in good faith');
-  await form.getByRole('switch', { name: 'I confirm this' }).click();
+  await form.getByTestId('removal-good-faith').click();
+  await expect(form.getByRole('switch', { name: /in good faith/ })).toBeChecked();
   await form.getByRole('button', { name: 'Send request' }).click();
   await expect(page.getByRole('heading', { name: 'We received your request' })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('[data-reference]')).toHaveText(/^[0-9a-f-]{36}$/);
