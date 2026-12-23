@@ -42,6 +42,14 @@ value where it helps (Appearance: Light). The order lives in `MENU_LAYOUT` (Sett
 - **Profile-like screens** reuse `ProfileHeader` / `ProfileHeaderView`; they don't copy it.
 - **Sheets with their own flow** (the lockdown sheet, sign-up) use the same rows and choice rows;
   their tap-to-open details may be longer than 42 characters, since they are already the detail.
+- **Explanatory sheets** (lockdown, permissions, onboarding): one original SVG graphic in theme
+  colours (no emoji, no stock or AI images; dark mode checked), a large heading, one sentence,
+  then icon rows with details on tap. Their limits or consequences are at most one tap away and
+  never only in a paragraph.
+- **"Your profile taking shape" steps** (sign-up and similar) show the real `ProfileHeader`, the
+  public version first and then the private one, so the difference is seen, not explained.
+- **An irreversible choice inside a flow** (for example deleting saved places) keeps its own
+  confirmation step, even when it is one of the choice rows.
 
 ## Proof
 
