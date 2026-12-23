@@ -20,7 +20,7 @@ export default async function steps(page) {
   await page.locator("[data-person-id]").first().waitFor();
   await page.waitForTimeout(600);
   await openMenu(page, "Legal");
-  await page.getByRole("navigation", { name: "Legal" }).getByRole("link", { name: "Imprint", exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("link", { name: "Imprint", exact: true }).click();
   const imprint = page.getByRole("dialog", { name: "Imprint" });
   await imprint.waitFor();
   await page.waitForTimeout(1600);

@@ -87,6 +87,7 @@ test('permission is asked only in context: never on page load, then when reminde
   const settings = await openSettings(page, 'Notifications');
   await expect(settings.getByTestId('allow-notifications')).toBeVisible();
   await expect(await reminderNote(page, settings)).toContainText('Allow notifications to get reminders in other tabs.');
+  await page.keyboard.press('Escape');
   expect(await asks(page)).toBe(0);
   await chooseReminder(page, settings, 'After 1 day');
   await expect.poll(() => asks(page)).toBe(1);

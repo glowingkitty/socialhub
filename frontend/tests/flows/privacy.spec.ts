@@ -23,7 +23,7 @@ test('imprint, terms, privacy and guidelines open from the settings menu and as 
   await page.goto('/#people');
   for (const [name, heading] of [['Imprint', 'Imprint'], ['Terms of Use', 'Terms of Use'], ['Privacy Policy', 'Privacy Policy'], ['Community Guidelines', 'Community Guidelines']]) {
     await openMenu(page, 'Legal');
-    await page.getByRole('navigation', { name: 'Legal' }).getByRole('link', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('link', { name, exact: true }).click();
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     await expect(dialog.getByText(/DRAFT for legal review/)).toBeVisible();

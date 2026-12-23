@@ -15,7 +15,7 @@ import {
 } from "#lib/crosspost";
 import "./BufferSettings.css";
 import SettingsGlyph from "./SettingsGlyph";
-import { SettingsChoiceRows, SettingsSwitchRow } from "./SettingsRow";
+import { SettingsChoiceRows, SettingsNotice, SettingsSection, SettingsSwitchRow } from "./SettingsRow";
 
 export interface BufferSettingsProps {
   /** The core's Buffer operations; absent when this build or visitor can't use Buffer. */
@@ -108,11 +108,11 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
 
   if (!api || !account) {
     return (
-      <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="unavailable">
-        <h3 id={id + "-title"}>{t("crosspost.title")}</h3>
-        <p className="note">{t("crosspost.unavailableIntro")}</p>
-        <p className="note" role="status">{t(api ? "crosspost.needsAccount" : "crosspost.notInDemo")}</p>
-      </section>
+      <div className="buffer-settings" data-component="BufferSettings" data-state="unavailable">
+        <SettingsSection icon="link" title={t("crosspost.title")} more={[{ label: t("crosspost.title"), text: t("crosspost.unavailableIntro") }]}>
+          <SettingsNotice><span role="status">{t(api ? "crosspost.needsAccount" : "crosspost.notInDemo")}</span></SettingsNotice>
+        </SettingsSection>
+      </div>
     );
   }
 
