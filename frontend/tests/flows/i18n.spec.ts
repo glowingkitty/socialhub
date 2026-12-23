@@ -21,9 +21,11 @@ test('uses the browser language and loads only its catalogs', async ({ browser, 
 test('applies and persists a manual language choice', async ({ page }) => {
   await page.goto('/#people');
   const settings = await openSettings(page, 'Appearance');
-  const picker = settings.getByRole('group', { name: 'Language', exact: true });
-  await picker.getByRole('button', { name: 'Deutsch' }).click();
-  await expect(page.getByRole('group', { name: 'Sprache', exact: true }).getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
+  // Language: a row with the current choice that opens the languages in a sheet.
+  await settings.getByTestId('language-setting').click();
+  await page.getByRole('dialog', { name: 'Language' }).getByRole('radio', { name: 'Deutsch' }).check();
+  await expect(settings.getByTestId('language-setting')).toHaveAccessibleName('Sprache');
+  await expect(settings.getByTestId('language-setting')).toContainText('Deutsch');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');

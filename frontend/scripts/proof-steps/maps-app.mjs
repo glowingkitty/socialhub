@@ -46,13 +46,16 @@ export default async function (page, { checkpoint, caption }) {
     await expect(menu).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await menu.getByRole("button", { name: "Appearance", exact: true }).click();
-  const setting = page.getByRole("group", { name: "Default maps app" });
+  const setting = menu.getByTestId("maps-app-setting");
   await setting.scrollIntoViewIfNeeded();
-  await expect(setting.getByRole("button", { name: "Google Maps" })).toHaveAttribute("aria-pressed", "true");
+  await expect(setting).toContainText("Google Maps");
+  await setting.click();
+  const sheet = page.getByRole("dialog", { name: "Default maps app" });
+  await expect(sheet.getByRole("radio", { name: "Google Maps" })).toBeChecked();
   caption("Settings, Appearance: Default maps app, Google Maps or Apple Maps.");
   await checkpoint("setting-google");
-  await setting.getByRole("button", { name: "Apple Maps" }).click();
-  await expect(setting.getByRole("button", { name: "Apple Maps" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("radio", { name: "Apple Maps" }).check();
+  await expect(setting).toContainText("Apple Maps");
   await page.waitForTimeout(600); // the pressed style settles before the shot
   caption("Choosing Apple Maps.");
   await checkpoint("setting-apple");

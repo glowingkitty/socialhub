@@ -34,5 +34,7 @@
   "events": "Events",
   "spaces": "Spaces",
   "chats": "Chats",
-  "profile": "Profile"
+  "profile": "Profile",
+  "expanded": "Expanded",
+  "collapsed": "Collapsed"
 }

@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
-import { openSettings } from '../settings';
+import { chooseAppearance, openSettings } from '../settings';
 import { expectIconToggle } from '../helpers';
 
 // Marco's corrections: dark map style, the directly interactive mini map (tap expands,
@@ -36,10 +36,10 @@ test('every map follows dark mode live, and dark-background layouts too', async 
   expect(await tileFilter(map)).toContain('invert(1)');
   // Switching the appearance restyles the open map at once (no reload).
   await openSettings(page, 'Appearance');
-  await page.getByRole('combobox', { name: 'Appearance' }).selectOption('light');
+  await chooseAppearance(page, 'light');
   await expect(page.locator('html')).toHaveAttribute('data-map-theme', 'light');
   expect(await tileFilter(map)).toBe('none');
-  await page.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
+  await chooseAppearance(page, 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-map-theme', 'dark');
   await page.keyboard.press('Escape');
   // People and Posts maps use the same style (profiles show places as rows, without maps).

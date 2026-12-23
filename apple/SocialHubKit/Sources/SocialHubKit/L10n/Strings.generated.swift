@@ -2549,6 +2549,8 @@ extension L10n {
         public static var chats: String { L10n.string("common.chats", "Chats") }
         /// Close
         public static var close: String { L10n.string("common.close", "Close") }
+        /// Collapsed
+        public static var collapsed: String { L10n.string("common.collapsed", "Collapsed") }
         /// Continue
         public static var `continue`: String { L10n.string("common.continue", "Continue") }
         /// Copied
@@ -2567,6 +2569,8 @@ extension L10n {
         public static var errorOffline: String { L10n.string("common.errorOffline", "You’re offline. Check your connection and try again.") }
         /// Events
         public static var events: String { L10n.string("common.events", "Events") }
+        /// Expanded
+        public static var expanded: String { L10n.string("common.expanded", "Expanded") }
         /// Less
         public static var less: String { L10n.string("common.less", "Less") }
         /// Loading…
@@ -10788,6 +10792,10 @@ extension L10n {
         public static var psCalendarDetail: String { L10n.string("settings.psCalendarDetail", "Asks each time") }
         /// Calls and photos
         public static var psCallsPhotos: String { L10n.string("settings.psCallsPhotos", "Calls and photos") }
+        /// With background
+        public static var psCardBackground: String { L10n.string("settings.psCardBackground", "With background") }
+        /// Full portrait
+        public static var psCardPortrait: String { L10n.string("settings.psCardPortrait", "Full portrait") }
         /// Up to two a week
         public static var psCatchUpDetail: String { L10n.string("settings.psCatchUpDetail", "Up to two a week") }
         /// Check-ins
@@ -10814,10 +10822,16 @@ extension L10n {
         public static var psHideFromPeople: String { L10n.string("settings.psHideFromPeople", "Hide me from People") }
         /// Your link still works
         public static var psHideFromPeopleDetail: String { L10n.string("settings.psHideFromPeopleDetail", "Your link still works") }
+        /// Automatic
+        public static var psLanguageAuto: String { L10n.string("settings.psLanguageAuto", "Automatic") }
+        /// Language and maps
+        public static var psLanguageRegion: String { L10n.string("settings.psLanguageRegion", "Language and maps") }
         /// Last active
         public static var psLastActive: String { L10n.string("settings.psLastActive", "Last active") }
         /// Only people you’ve met
         public static var psLastActiveDetail: String { L10n.string("settings.psLastActiveDetail", "Only people you’ve met") }
+        /// Look
+        public static var psLook: String { L10n.string("settings.psLook", "Look") }
         /// Message requests
         public static var psMessageRequests: String { L10n.string("settings.psMessageRequests", "Message requests") }
         /// From people you haven’t met
@@ -10860,6 +10874,8 @@ extension L10n {
         public static var psSeen: String { L10n.string("settings.psSeen", "What others see") }
         /// Checks each of your devices
         public static var psTestDetail: String { L10n.string("settings.psTestDetail", "Checks each of your devices") }
+        /// Light or dark
+        public static var psTheme: String { L10n.string("settings.psTheme", "Light or dark") }
         /// This device
         public static var psThisDevice: String { L10n.string("settings.psThisDevice", "This device") }
         /// Where they arrive

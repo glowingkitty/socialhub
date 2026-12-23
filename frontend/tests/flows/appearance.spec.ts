@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {healthy} from '../helpers';
 import {MEDIA_OFF} from '../media';
-import {openSettings} from '../settings';
+import {chooseAppearance,choosePalette,openSettings} from '../settings';
 
 async function toggleMenu(page:Page){
  await page.locator('button:is([aria-label="Open settings"],[aria-label="Open menu"]):visible').first().click();
@@ -16,7 +16,7 @@ async function menuGlyphs(page:Page){
  for(const glyph of await glyphs.all())await expect(glyph).toHaveCSS('color',colour);
  return colour;
 }
-async function menu(page:Page){await toggleMenu(page);await menuGlyphs(page);await openSettings(page,'Appearance');await expect(page.getByRole('combobox',{name:'Appearance',exact:true})).toBeVisible();}
+async function menu(page:Page){await toggleMenu(page);await menuGlyphs(page);await openSettings(page,'Appearance');await expect(page.getByTestId('appearance-theme')).toBeVisible();}
 const effective=(page:Page,value:string)=>expect(page.locator('html')).toHaveAttribute('data-theme',value);
 const choice=(page:Page,value:string)=>expect(page.locator('html')).toHaveAttribute('data-appearance',value);
 
@@ -27,11 +27,12 @@ test('settings appearance persists across palette, hash navigation, panes, reloa
  await effective(page,'dark');await choice(page,'system');
  await page.emulateMedia({colorScheme:'light'});await effective(page,'light');
  await page.emulateMedia({colorScheme:'dark'});await effective(page,'dark');
- await menu(page);const selector=page.getByRole('combobox',{name:'Appearance',exact:true});
- await expect(selector.locator('option')).toHaveText(['Light','Dark','System']);
- await selector.selectOption('dark');await effective(page,'dark');await choice(page,'dark');
+ await menu(page);await page.getByTestId('appearance-theme').click();
+ await expect(page.getByRole('dialog',{name:'Light or dark'}).locator('.settings-row-label')).toHaveText(['Light','Dark','System']);
+ await page.keyboard.press('Escape');
+ await chooseAppearance(page,'dark');await effective(page,'dark');await choice(page,'dark');
  expect(new URL(page.url()).searchParams.get('theme')).toBe('dark');
- await page.getByRole('combobox',{name:'Color palette',exact:true}).selectOption('orchid');
+ await choosePalette(page,'orchid');
  await expect(page.locator('html')).toHaveAttribute('data-palette','orchid');await effective(page,'dark');await menuGlyphs(page);await openSettings(page,'Appearance');
  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('socialhub-appearance'))).toBe('dark');
  expect(new URL(page.url()).hash).toBe('#people');
@@ -48,11 +49,11 @@ test('settings appearance persists across palette, hash navigation, panes, reloa
  expect(new URL(page.url()).searchParams.get('palette')).toBe('orchid');
  await page.screenshot({path:testInfo.outputPath('profile-pane-orchid-dark.png')});
  if(page.viewportSize()!.width>=900){
-  await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('system');
+  await menu(page);await chooseAppearance(page,'system');
   await choice(page,'system');expect(new URL(page.url()).searchParams.get('panel')).toBe(panel);expect(new URL(page.url()).hash).toBe('#posts');await expect(pane).toBeVisible();
  }else{
   await pane.getByRole('button',{name:'Back to posts',exact:true}).click();
-  await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('system');await choice(page,'system');
+  await menu(page);await chooseAppearance(page,'system');await choice(page,'system');
  }
  await page.emulateMedia({colorScheme:'light'});await effective(page,'light');await choice(page,'system');
  await page.emulateMedia({colorScheme:'dark'});await effective(page,'dark');await choice(page,'system');
@@ -60,7 +61,7 @@ test('settings appearance persists across palette, hash navigation, panes, reloa
  await page.goto('/?palette=orchid#events');await effective(page,'dark');await choice(page,'system');
  await page.emulateMedia({colorScheme:'light'});await effective(page,'light');
  await page.emulateMedia({colorScheme:'dark'});await effective(page,'dark');
- await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('light');await effective(page,'light');
+ await menu(page);await chooseAppearance(page,'light');await effective(page,'light');
  await page.reload();await effective(page,'light');await choice(page,'light');expect(new URL(page.url()).hash).toBe('#events');
  expect(new URL(page.url()).searchParams.get('palette')).toBe('orchid');
  expect(await page.evaluate(()=>localStorage.getItem('socialhub-appearance'))).toBe('light');
@@ -73,11 +74,11 @@ test('Watch appearance settings preserve pure black and palette-coloured control
  await page.setViewportSize({width:162,height:197});await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
  await page.goto('/?palette=terracotta#people');
  const openWatchMenu=async()=>{await page.getByRole('button',{name:'Switch section',exact:true}).click();const more=page.getByRole('navigation',{name:'Compact main navigation',exact:true}).getByRole('button',{name:'More',exact:true});await more.scrollIntoViewIfNeeded();await more.click();await openSettings(page,'Appearance');};
- await openWatchMenu();await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('dark');await effective(page,'dark');
- const palette=page.getByRole('combobox',{name:'Color palette',exact:true});await palette.scrollIntoViewIfNeeded();await palette.selectOption('lagoon');
+ await openWatchMenu();await chooseAppearance(page,'dark');await effective(page,'dark');
+ await choosePalette(page,'lagoon');
  await expect(page.locator('html')).toHaveAttribute('data-palette','lagoon');await expect(page.locator('html')).toHaveCSS('background-color','rgb(0, 0, 0)');
  await page.reload();await effective(page,'dark');await expect(page.locator('html')).toHaveCSS('background-color','rgb(0, 0, 0)');
- await openWatchMenu();await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('system');await choice(page,'system');
+ await openWatchMenu();await chooseAppearance(page,'system');await choice(page,'system');
  await page.emulateMedia({colorScheme:'dark'});await effective(page,'dark');await expect(page.locator('html')).toHaveCSS('background-color','rgb(0, 0, 0)');
  await page.emulateMedia({colorScheme:'light'});await effective(page,'light');await expect(page.locator('html')).toHaveCSS('background-color','rgb(0, 0, 0)');
  await page.reload();await page.getByRole('button',{name:'Switch section',exact:true}).click();await page.getByRole('navigation',{name:'Compact main navigation',exact:true}).getByRole('link',{name:'Posts',exact:true}).click();
@@ -96,7 +97,7 @@ test('browser history restores appearance and the selected pane together after s
  await pane.getByRole('button',{name:'Back to posts',exact:true}).click();await expect(pane).toBeHidden();
  await page.goForward();await expect(pane).toBeVisible();await effective(page,'dark');expect(new URL(page.url()).searchParams.get('panel')).toBe(selected);
  await page.goBack();await expect(pane).toBeHidden();
- await menu(page);await page.getByRole('combobox',{name:'Appearance',exact:true}).selectOption('light');await effective(page,'light');await choice(page,'light');await toggleMenu(page);
+ await menu(page);await chooseAppearance(page,'light');await effective(page,'light');await choice(page,'light');await toggleMenu(page);
  await expect.poll(()=>new URL(page.url()).searchParams.get('theme')).toBe('light');
  // The change replaced the Posts entry; Forward reaches the profile entry with its own (dark)
  // appearance and pane, Back returns to Posts in the new (light) one.

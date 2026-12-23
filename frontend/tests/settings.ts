@@ -41,3 +41,18 @@ export async function closeSettings(page: Page) {
     await expect(menu).toBeHidden({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
 }
+
+/** Settings → Appearance → a value row and its choices sheet (docs/specs/settings-design.md). */
+async function chooseIn(page: Page, row: string, value: string) {
+  const menu = page.getByRole('dialog', { name: 'Settings' });
+  if (!(await menu.getByTestId(row).isVisible().catch(() => false))) await openSettings(page, 'Appearance');
+  await menu.getByTestId(row).scrollIntoViewIfNeeded();
+  await menu.getByTestId(row).click();
+  const sheet = page.locator('dialog[open]').filter({ has: page.locator(`input[type=radio][value="${value}"]`) });
+  await sheet.locator('label').filter({ has: page.locator(`input[value="${value}"]`) }).click();
+  await expect(sheet).toHaveCount(0);
+}
+/** Light, dark or system. */
+export const chooseAppearance = (page: Page, value: string) => chooseIn(page, 'appearance-theme', value);
+/** A colour palette by id ("orchid"). */
+export const choosePalette = (page: Page, id: string) => chooseIn(page, 'appearance-palette', id);
