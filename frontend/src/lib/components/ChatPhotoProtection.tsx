@@ -3,6 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { demo } from "#lib/demo";
 import type { Conversation, Message } from "#lib/types";
 import "./ChatPhotoProtection.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSwitchRow } from "./SettingsRow";
 
 const setting = "socialhub-block-stranger-nudes";
 const listeners = new Set<() => void>();
@@ -56,17 +58,12 @@ export function isStrangerPhoto(message: Message, index: number) {
 
 export function ChatPhotoProtectionSetting() {
   const block = useStrangerPhotoSetting();
-  return <div className="reminder-settings">
-    <label className="call-relay-toggle">
-      <input type="checkbox" role="switch" checked={block} onChange={(event) => {
-        enabled = event.currentTarget.checked;
-        try { localStorage.setItem(setting, enabled ? "on" : "off"); } catch { /* Session setting still applies. */ }
-        changed();
-      }} />
-      <span>{t("chats.blockStrangerNudity")}</span>
-    </label>
-    <p className="note">{t("chats.strangerPhotoNote")}</p>
-  </div>;
+  return <SettingsSwitchRow icon={<SettingsGlyph name="photo" />} label={t("chats.blockStrangerNudity")} detail={t("settings.psBlockNudesDetail")}
+    checked={block} testId="block-stranger-nudity" onChange={(on) => {
+      enabled = on;
+      try { localStorage.setItem(setting, enabled ? "on" : "off"); } catch { /* Session setting still applies. */ }
+      changed();
+    }} />;
 }
 
 export function useChatPhotoProtection(chatId: string, message: Message, index: number, source?: string,

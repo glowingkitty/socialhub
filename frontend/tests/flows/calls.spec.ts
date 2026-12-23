@@ -295,11 +295,11 @@ test('group chats have a group call button (Marco, 6 Dec 2026); the relay settin
   await log(page).waitFor();
   await expect(page.getByRole('button', { name: 'Call Friday Makers' })).toBeVisible();
   await page.goto('/#people');
-  await openSettings(page, 'Privacy and security');
+  await openSettings(page, 'Privacy');
   const relay = page.getByRole('switch', { name: 'Always relay calls to hide my IP address' });
   await expect(relay).not.toBeChecked();
   await relay.check();
   await page.reload();
-  await openSettings(page, 'Privacy and security');
+  await openSettings(page, 'Privacy');
   await expect(page.getByRole('switch', { name: 'Always relay calls to hide my IP address' })).toBeChecked();
 });

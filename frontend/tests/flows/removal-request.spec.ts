@@ -50,8 +50,8 @@ async function fill(form: Locator, email = 'someone@example.org') {
 
 test('the public removal request form works without an account', async ({ page }) => {
   await page.goto('/removal-request');
-  await expect(page).toHaveTitle('Request removal of content · MySocialHub demo');
-  await expect(page.getByRole('heading', { name: 'Request removal of content', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Request removal · MySocialHub demo');
+  await expect(page.getByRole('heading', { name: 'Request removal', level: 1 })).toBeVisible();
   // No sign-in, no app shell.
   await expect(page.getByRole('button', { name: /Open (menu|settings)/ })).toHaveCount(0);
   const form = page.locator('[data-component="RemovalRequestForm"]');
@@ -73,9 +73,9 @@ test('the form shows a rate limit plainly', async ({ page }) => {
   await expect(form.getByRole('alert')).toHaveText('You sent many requests recently. Try again later.');
 });
 
-test('Settings has its own Request removal of content page with the same form', async ({ page }) => {
+test('Settings has its own Request removal page with the same form', async ({ page }) => {
   await page.goto('/#people');
-  const menu = await openSettings(page, 'Request removal of content');
+  const menu = await openSettings(page, 'Request removal');
   await expect(menu.getByRole('link', { name: /\/removal-request$/ })).toBeVisible();
   const form = menu.locator('[data-component="RemovalRequestForm"]');
   await (await fill(form)).click();

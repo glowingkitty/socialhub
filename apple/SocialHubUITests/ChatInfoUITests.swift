@@ -1,7 +1,7 @@
 // Chat info (owner, 5 Dec 2026): "…" in a one-to-one chat opens the full-screen chat info in
 // place of the chat (picture and name, Clear chat, Block, tabs Media / Files / Voice messages /
 // Links with empty states), Block shows a note and no call button in the chat and is undone in
-// Settings → Privacy and security → Blocked people, profiles of signed-up users with a public
+// Settings → Privacy → Blocked people, profiles of signed-up users with a public
 // profile get Share (link and QR code, never a key), and the chat's media viewer moves up and
 // down through every photo and video and closes past the end or with a swipe to the right.
 // Named screenshots chat-info / chat-info-block-confirm (frontend/scripts/apple-reference.mjs),

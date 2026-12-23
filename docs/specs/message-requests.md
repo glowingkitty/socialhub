@@ -80,14 +80,14 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   message is the request message, shown as sent by the requester. It does **not** make them met:
   they stay in Other people. The server allows the 1:1 chat for a pair with an accepted request.
 - **Decline is silent**: the sender keeps seeing "waiting"; the recipient has no chat until accepting; sending again resolves to the
-  same request. Settings → Privacy and security → **Declined message requests** lists them with
+  same request. Settings → Privacy → **Declined message requests** lists them with
   Undo, which puts the card back.
 - **Report** (in the card's "…" menu, or right after a decline) uses the report flow and checks of other messages (the reporter discloses the text,
   marked as disclosed by the recipient; the server can't verify it). **Block** stores a
   server-side block (`account_blocks`): the blocked person's requests disappear, they can't send
   new ones, and neither sees the other in the directory. Blocks still also live in the encrypted
   preferences. What else a block does is in "Block" below.
-- **Settings → Privacy and security → "Allow message requests from people you haven't met"**
+- **Settings → Privacy → "Allow message requests from people you haven't met"**
   (default on). Off: the Message button is hidden on your public profile for people you haven't
   met, and the server refuses new requests (`403 message_requests_off`, the same answer as for a
   block, so a block can't be told apart).

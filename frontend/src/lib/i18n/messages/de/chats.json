@@ -273,7 +273,7 @@
   "videoFrom": "Video von {name}, {time}",
   "videoFromYou": "Video von dir, {time}",
   "blockTitle": "{name} blockieren?",
-  "blockBody": "{name} wird als Kontakt getrennt und aus deinen Leuten entfernt. {name} kann dir dann nicht schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage schicken, und erfährt nichts davon. Du kannst die Blockierung unter Einstellungen → Privatsphäre und Sicherheit → Blockierte Leute aufheben.",
+  "blockBody": "{name} wird als Kontakt getrennt und aus deinen Leuten entfernt. {name} kann dir dann nicht schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage schicken, und erfährt nichts davon. Du kannst die Blockierung unter Einstellungen → Privatsphäre → Blockierte Leute aufheben.",
   "block": "Blockieren",
   "readReceipts": "Lesebestätigungen",
   "receiptsForEveryone": "Für alle in dieser Gruppe",

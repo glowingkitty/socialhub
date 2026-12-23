@@ -1,6 +1,6 @@
 // After sign-up the header stays as designed (••• left, share and profile right): no username on
 // screen (owner request 28 Nov 2026). The account sheet (sync, passkeys, devices, log out) opens
-// from Settings → Account and profile, or Privacy and security.
+// from Settings → Account and profile, or Privacy.
 import { test, expect } from '@playwright/test';
 import { account, openAccount, signUp } from './backend';
 import { openSettings } from '../settings';
@@ -22,7 +22,7 @@ test('no username at the top after sign-up; the account sheet opens from Setting
   await expect(sheet.getByText(a.username, { exact: false })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-  const menu = await openSettings(page, 'Privacy and security');
+  const menu = await openSettings(page, 'Privacy');
   await menu.getByRole('button', { name: 'Passkeys, authenticator and devices' }).click();
   await expect(page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Add a passkey' })).toBeVisible();
 });

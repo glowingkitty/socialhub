@@ -11,6 +11,8 @@ import { friendlyError } from "#lib/backend/errors";
 import { useStore } from "#lib/store";
 import { t, useLanguage } from "#lib/i18n";
 import "./MessageRequestSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsRow, SettingsStatus } from "./SettingsRow";
 
 export default function ProfileLinkSettings() {
   useStore();
@@ -44,16 +46,12 @@ export default function ProfileLinkSettings() {
     }
   }
   return (
-    <div className="message-request-settings" role="group" aria-labelledby="profile-link-settings-title" data-component="ProfileLinkSettings">
-      <h3 id="profile-link-settings-title">{t("profile.linkSettingsTitle")}</h3>
-      <p className="note">
-        {t("profile.linkSettingsNote")}
-      </p>
-      <div className="profile-link-actions">
-        <button type="button" className="button outline" onClick={() => void copy()}>{t("profile.copyLink")}</button>
-        <button type="button" className="button outline" onClick={() => setConfirming(true)}>{t("profile.resetLink")}</button>
-      </div>
-      <p className="status" role="status">{status}</p>
+    <>
+      <SettingsRow icon={<SettingsGlyph name="link" />} label={t("settings.psCopyLink")} detail={t("settings.psCopyLinkDetail")}
+        trailing="none" onClick={() => void copy()} testId="copy-profile-link" />
+      <SettingsRow icon={<SettingsGlyph name="declined" />} label={t("settings.psResetLink")} detail={t("settings.psResetLinkDetail")}
+        onClick={() => setConfirming(true)} testId="reset-profile-link" />
+      <SettingsStatus>{status}</SettingsStatus>
       {confirming ? (
         <Modal aria-labelledby="profile-link-reset-title" onClose={() => setConfirming(false)} className="modal profile-link-reset-sheet" data-component="ProfileLinkSettings">
           <h2 id="profile-link-reset-title">{t("profile.resetTitle")}</h2>
@@ -62,6 +60,6 @@ export default function ProfileLinkSettings() {
           <button type="button" className="button outline" onClick={() => setConfirming(false)}>{t("common.cancel")}</button>
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }

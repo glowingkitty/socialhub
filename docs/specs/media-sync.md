@@ -41,7 +41,7 @@ arrives** (sync after a push, a background refresh, or the app being open), not 
 opened. The decrypted file goes into the device's media store (below), and only then does the device
 acknowledge it to the server.
 
-Defaults (Settings → Storage & data, each type separately for Wi-Fi and for mobile data):
+Defaults (Settings → Storage, each type separately for Wi-Fi and for mobile data):
 
 | Type | Wi-Fi | Mobile data |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ member is never asked.
 View-once and timed media keep their own "Viewed" and "Media expired" states (that is their
 purpose).
 
-## 5. Storage screen (Settings → Storage & data)
+## 5. Storage screen (Settings → Storage)
 
 - Total space used by media on this device, then **per chat** (largest first), each with its file
   count.

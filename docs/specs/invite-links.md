@@ -18,7 +18,7 @@ Code: server `crates/socialhub-server/src/invite_links.rs` (+ `connection_codes.
   (how you introduce yourself), never the public username.
 - Signed-in accounts only: a pill button under the QR code, share icon, "Share profile link" (the
   system share sheet on phones, else copy), and a small "Copy profile link" button. Reset is in
-  Settings → Privacy and security → Your profile link ([profile links](profile-links.md)). Guests
+  Settings → Privacy → Your profile link ([profile links](profile-links.md)). Guests
   and signed-out visitors see only the QR code.
 - The screen fits the viewport at every size without scrolling: one centred column whose QR code
   and photo share the height left after the fixed parts (container-height units on web).
@@ -95,7 +95,7 @@ your invite link") and can be accepted or rejected. Contact invites remain separ
   (also in their data export) and sending again through a link or a direct request resolves to
   the same request until the owner undoes it. A rejected request can't be accepted until it is
   restored.
-- Settings → Privacy and security → **Rejected requests** lists them with Undo; Undo puts the
+- Settings → Privacy → **Rejected requests** lists them with Undo; Undo puts the
   request back into People.
 - The People tab badge counts pending requests. The earlier slim "N people want to connect" row
   is gone.

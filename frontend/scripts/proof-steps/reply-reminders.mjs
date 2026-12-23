@@ -22,7 +22,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 600);
 
   await page.locator('button[aria-label="Open settings"]:visible, button[aria-label="Open menu"]:visible').first().click();
-  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Notifications and reminders", exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Notifications", exact: true }).click();
   const settings = page.getByRole("group", { name: "Reply reminders" });
   await settings.waitFor();
   caption("Settings: remind after 2 days by default, other delays, or off");

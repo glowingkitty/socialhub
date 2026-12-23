@@ -59,14 +59,14 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Settings lists rejected requests to undo");
   await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
   const menu = page.getByRole("dialog", { name: "Settings" });
-  await menu.getByRole("button", { name: "Privacy and security", exact: true }).click();
+  await menu.getByRole("button", { name: "Privacy", exact: true }).click();
   await menu.getByRole("group", { name: "Rejected requests" }).scrollIntoViewIfNeeded();
   await pause(page, 1500);
   await checkpoint?.("rejected");
   await menu.getByRole("button", { name: /^Undo reject:/ }).first().click();
   await pause(page, 1200);
   await menu.getByRole("button", { name: "Back to Settings" }).click();
-  await menu.getByRole("button", { name: "Notifications and reminders", exact: true }).click();
+  await menu.getByRole("button", { name: "Notifications", exact: true }).click();
   await menu.getByRole("group", { name: "Email notifications" }).scrollIntoViewIfNeeded();
   caption("Email only when no app is installed; the email names no one");
   await pause(page, 1500);

@@ -6,31 +6,31 @@ import { test, expect } from '@playwright/test';
 import { openSettings, type SettingsGroup } from '../settings';
 import { MEDIA_OFF } from '../media';
 
-const GROUPS = ['Report a problem', 'Account and profile', 'Billing', 'Privacy and security', 'Security', 'Notifications and reminders', 'Connected accounts', 'Appearance',
-  'AI', 'Storage & data', 'Backups', 'Data: export and import', 'Legal', 'Request removal of content', 'About', 'Delete account'];
+const GROUPS = ['Report a problem', 'Account and profile', 'Billing', 'Privacy', 'Security', 'Notifications', 'Connected accounts', 'Appearance',
+  'AI', 'Storage', 'Backups', 'Export and import', 'Legal', 'Request removal', 'About', 'Delete account'];
 
 /** Every item of the former flat menu, by the group it lives in now (fixtures build). */
 const ITEMS: [SettingsGroup, string, string][] = [
   ['Account and profile', 'button', 'Edit profile'],
   ['Billing', 'heading', 'Compare plans'],
-  ['Notifications and reminders', 'combobox', 'Reply reminders'],
+  ['Notifications', 'combobox', 'Reply reminders'],
   ['Connected accounts', 'heading', 'Cross-posting'],
   ['Appearance', 'combobox', 'Appearance'],
   ['Appearance', 'combobox', 'Color palette'],
   ['Appearance', 'button', 'Use Lagoon palette'],
   ['Appearance', 'combobox', 'People card style'],
   ['AI', 'switch', 'Local AI summaries'],
-  ['Storage & data', 'heading', 'Auto-download'],
-  ['Storage & data', 'switch', 'Videos on mobile data'],
-  ['Storage & data', 'heading', 'Storage in this browser'],
-  ['Data: export and import', 'button', 'Export my data'],
-  ['Data: export and import', 'link', 'Add a contact'],
-  ['Data: export and import', 'link', 'Contact data recovery'],
+  ['Storage', 'heading', 'Auto-download'],
+  ['Storage', 'switch', 'Videos on mobile data'],
+  ['Storage', 'heading', 'Storage in this browser'],
+  ['Export and import', 'button', 'Export my data'],
+  ['Export and import', 'link', 'Add a contact'],
+  ['Export and import', 'link', 'Contact data recovery'],
   ['Legal', 'link', 'Imprint'],
   ['Legal', 'link', 'Terms of Use'],
   ['Legal', 'link', 'Privacy Policy'],
   ['Legal', 'link', 'Community Guidelines'],
-  ['Request removal of content', 'button', 'Send request'],
+  ['Request removal', 'button', 'Send request'],
   ['About', 'combobox', 'Sample population'],
   ['About', 'button', 'Search this section'],
   ['About', 'link', 'Artboard explorer'],

@@ -319,7 +319,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     // "Always relay" on: even someone met in person never learns the owner's address.
     await callScreen(owner).getByRole('button', { name: 'Close' }).click();
     await expect(callScreen(owner)).toHaveCount(0, LONG);
-    await openSettings(owner, 'Privacy and security');
+    await openSettings(owner, 'Privacy');
     await owner.getByRole('switch', { name: 'Always relay calls to hide my IP address' }).check();
     await owner.keyboard.press('Escape');
     await openChat(owner, friendName);

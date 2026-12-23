@@ -94,7 +94,7 @@ async function seedGuestData(page: Page) {
 test('a guest exports everything on the device as a ZIP, offline', async ({ page, context }, info) => {
   await seedGuestData(page);
   await context.setOffline(true);
-  await openMenu(page, 'Data: export and import');
+  await openMenu(page, 'Export and import');
   await page.getByRole('button', { name: 'Export my data' }).click();
   const dialog = page.getByRole('dialog', { name: 'Export my data' });
   await expect(dialog).toBeVisible();

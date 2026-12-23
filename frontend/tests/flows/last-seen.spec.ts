@@ -25,7 +25,7 @@ test('last seen shows for people met in person, never in groups, and the switch 
   await expect(page.locator('.chat-header').last().getByTestId('chat-last-seen')).toHaveCount(0);
 
   // Off in Privacy: nobody's shows any more (mutual).
-  const menu = await openSettings(page, 'Privacy and security');
+  const menu = await openSettings(page, 'Privacy');
   const toggle = menu.getByTestId('last-seen-setting');
   await expect(toggle).toBeChecked();
   await expect(menu.getByText('Show when I was last active')).toBeVisible();
@@ -41,7 +41,7 @@ test('last seen shows for people met in person, never in groups, and the switch 
   await page.goto('/#chats');
   await page.reload();
   await expect(page.getByRole('button', { name: /^Open conversation with Christopher/ }).first()).toBeVisible({ timeout: 15_000 });
-  const again = await openSettings(page, 'Privacy and security');
+  const again = await openSettings(page, 'Privacy');
   await expect(again.getByTestId('last-seen-setting')).not.toBeChecked();
   await again.getByTestId('last-seen-setting').check();
   await closeSettings(page);

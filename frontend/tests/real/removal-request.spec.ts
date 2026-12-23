@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 // stores the notice and answers with its reference (docs/specs/removal-requests.md).
 test('anyone can send a removal request without an account and gets a reference', async ({ page }) => {
   await page.goto('/removal-request');
-  await expect(page.getByRole('heading', { name: 'Request removal of content', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request removal', level: 1 })).toBeVisible();
   const form = page.locator('[data-component="RemovalRequestForm"]');
   await form.getByRole('textbox', { name: /What is it about\?/ }).fill('https://socialhub.example/p/real-check');
   await form.getByRole('radio', { name: 'Fake or AI image of me' }).check();

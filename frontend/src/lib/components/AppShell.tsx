@@ -80,9 +80,9 @@ import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat
 import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import { pushTest, sendTestNotification } from "#lib/push-test";
-import ReminderSettings from "./ReminderSettings";
+import { NotificationDeviceRows, ReplyReminderRow, reminderStatusNote } from "./ReminderSettings";
 import CatchUpSettings from "./CatchUpSettings";
-import NotificationTypeSettings from "./NotificationTypeSettings";
+import NotificationTypeSettings, { notificationTypesNote } from "./NotificationTypeSettings";
 import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
 import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BirthdayReminderSetting } from "./OwnBirthday";
@@ -91,7 +91,9 @@ import MapsAppSetting from "./MapsAppSetting";
 import { prefersAppleMaps } from "#lib/chat-place";
 import CalendarPrompt from "./CalendarPrompt";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
-import MessageRequestSettings from "./MessageRequestSettings";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsNotice, SettingsRow, SettingsSection, SettingsSwitchRow, SettingsValueRow } from "./SettingsRow";
+import MessageRequestSettings, { DeclinedMessageRequests } from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
 import LastSeenSettings from "./LastSeenSettings";
 import CheckinSettings from "./CheckinSettings";
@@ -649,6 +651,23 @@ export default function AppShell({
     else if (section === "spaces" && backend().spaces) state.adding = true;
   }
 
+  // The Notifications page's sections share these.
+  const notificationMode: "demo" | "account" | "guest" = !REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest";
+  const reminderProps = {
+    delayMinutes: replySettings.delayMinutes,
+    support: pushSupport(),
+    permission: pushState.permission,
+    mode: notificationMode,
+    subscribed: pushState.subscribed,
+    onDelay: (minutes: number | null) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, t("settings.reminderSaveFailed")))),
+    onAllow: () => void allowNotifications(),
+    test: pushTest.view,
+    onTest: () => {
+      pushTest.view = { state: "sending" };
+      void sendTestNotification().then((view) => { pushTest.view = view; });
+    },
+  };
+
   return (
     <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hidden: chromeHidden, hide: hideChrome, restore: restoreChrome }}>
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
@@ -797,9 +816,10 @@ export default function AppShell({
               initialOpen={state.moderationStatus ? "account" : state.settingsGroup}
               onClose={() => (state.menuOpen = false)}
               groups={[
-                { id: "report-problem", label: t("settings.reportProblem"), icon: "removal", content: <ReportProblem send={sendDiagnosticReport} /> },
+                { id: "report-problem", label: t("settings.reportProblem"), icon: "problem", content: <ReportProblem send={sendDiagnosticReport} /> },
                 {
                   id: "account", label: t("settings.groupAccount"), icon: "account",
+                  value: signedIn && demo.me.handle ? (demo.me.handle.startsWith("@") ? demo.me.handle : `@${demo.me.handle}`) : undefined,
                   content: <SettingsSubpage initial={state.moderationStatus} onShown={() => { state.moderationStatus = false; }}>{(moderation, setModeration) => moderation
                     ? <div className="sc-appshell moderation-page" role="group" aria-label={t("settings.moderationStatus")} data-settings-subpage="moderation">
                       <button type="button" className="sc-appshell menu-item" onClick={() => setModeration(false)}>{t("settings.backToAccount")}</button>
@@ -841,21 +861,47 @@ export default function AppShell({
                     <h3>{t("settings.diagnostics")}</h3>
                     <DiagnosticSettings />
                   </> : <>
-                    <button type="button" className="sc-appshell menu-item" onClick={() => setDiagnostics(true)}>{t("settings.diagnostics")}</button>
-                    {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
-                      {t("settings.passkeysDevices")}</button> : null}
-                    <p className="sc-appshell">{t("settings.encryptedNote")}</p>
-                    <ChatPhotoProtectionSetting />
-                    <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
-                    <RejectedRequests />
-                    <BlockedPeople />
-                    <ProfileLinkSettings />
-                    <MessageRequestSettings />
-                    <ReadReceiptSettings />
-                    <LastSeenSettings />
-                    {signedIn || !REAL_BACKEND ? <CheckinSettings /> : null}
-                    <PublicAudioSetting />
-                    {signedIn ? <ContactDiscoverySettings /> : null}
+                    {/* Owner, 23 Dec 2026: one line per setting, grouped by what people look for; the long
+                        explanations sit behind "More about these settings" in each section. */}
+                    <SettingsSection icon="chat" title={t("settings.psReach")} testId="privacy-reach" more={[
+                      { label: t("settings.psMessageRequests"), text: t("requests.mrAllowNote") },
+                      { label: t("settings.psHideFromPeople"), text: t("requests.mrHideNote") },
+                      { label: t("profile.linkSettingsTitle"), text: t("profile.linkSettingsNote") },
+                      ...(signedIn ? [{ label: t("settings.psFindMe"), text: t("privacy.contactDiscoveryNote") }] : []),
+                    ]}>
+                      <MessageRequestSettings />
+                      <ProfileLinkSettings />
+                      {signedIn ? <ContactDiscoverySettings /> : null}
+                    </SettingsSection>
+                    <SettingsSection icon="eye" title={t("settings.psSeen")} testId="privacy-seen" more={[
+                      { label: t("settings.psReadReceipts"), text: t("privacy.readReceiptsHelp") },
+                      { label: t("settings.psLastActive"), text: t("privacy.lastSeenHelp") },
+                      { label: t("settings.psCheckins"), text: t("settings.checkinsEnabledHint") },
+                    ]}>
+                      <ReadReceiptSettings />
+                      <LastSeenSettings />
+                      {signedIn || !REAL_BACKEND ? <CheckinSettings /> : null}
+                      <PublicAudioSetting />
+                    </SettingsSection>
+                    <SettingsSection icon="shield" title={t("settings.psCallsPhotos")} testId="privacy-calls" more={[
+                      { label: t("chats.blockStrangerNudity"), text: t("chats.strangerPhotoNote") },
+                      { label: t("settings.psRelay"), text: t("calls.relayNote") },
+                    ]}>
+                      <ChatPhotoProtectionSetting />
+                      <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
+                    </SettingsSection>
+                    <SettingsSection icon="block" title={t("settings.psBlocked")} testId="privacy-blocked">
+                      <BlockedPeople />
+                      <RejectedRequests />
+                      <DeclinedMessageRequests />
+                    </SettingsSection>
+                    <SettingsSection icon="lock" title={t("settings.psAccount")} testId="privacy-account">
+                      {signedIn ? <SettingsRow icon={<SettingsGlyph name="key" />} label={t("settings.psPasskeys")}
+                        onClick={() => { state.menuOpen = false; openAccountSheet(); }} /> : null}
+                      <SettingsRow icon={<SettingsGlyph name="pulse" />} label={t("settings.diagnostics")} testId="settings-diagnostics"
+                        onClick={() => setDiagnostics(true)} />
+                    </SettingsSection>
+                    <p className="settings-footnote">{t("settings.encryptedNote")}</p>
                   </>}</SettingsSubpage>,
                 },
                 {
@@ -865,36 +911,36 @@ export default function AppShell({
                 {
                   id: "notifications", label: t("settings.groupNotifications"), icon: "notifications",
                   content: <>
-              <ReminderSettings
-                delayMinutes={replySettings.delayMinutes}
-                support={pushSupport()}
-                permission={pushState.permission}
-                mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}
-                subscribed={pushState.subscribed}
-                onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, t("settings.reminderSaveFailed"))))}
-                onAllow={() => void allowNotifications()}
-                test={pushTest.view}
-                onTest={() => {
-                  pushTest.view = { state: "sending" };
-                  void sendTestNotification().then((view) => { pushTest.view = view; });
-                }}
-              />
-              <CatchUpSettings />
-              <BirthdayReminderSetting />
-              <CalendarSetting />
-              <NotificationTypeSettings
-                switches={notificationSwitches.value}
-                mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}
-                error={notificationSwitches.error}
-                onChange={(id, on) => void setNotificationSwitch(id, on)}
-              />
+              {/* Owner, 23 Dec 2026: one line per setting; long notes behind "More about these settings". */}
               {pushState.permission === "denied" ? (
-                <p className="sc-appshell call-notice" data-notification-help>
-                  {t("settings.notificationsBlocked")}
-                </p>
+                <SettingsNotice tone="warning"><span data-notification-help>{t("settings.notificationsBlocked")}</span></SettingsNotice>
               ) : null}
-              <p className="sc-appshell call-notice">{t("settings.callsNotificationNote")}</p>
-              <EmailNotificationSettings />
+              <SettingsSection icon="bell" title={t("notifications.typesHeading")} testId="notifications-types" more={[
+                { label: t("notifications.typesHeading"), text: notificationTypesNote(notificationMode) },
+                { label: t("notifications.typeCalls"), text: t("settings.callsNotificationNote") },
+              ]}>
+                <NotificationTypeSettings
+                  switches={notificationSwitches.value}
+                  mode={notificationMode}
+                  error={notificationSwitches.error}
+                  onChange={(id, on) => void setNotificationSwitch(id, on)}
+                />
+              </SettingsSection>
+              <SettingsSection icon="clock" title={t("settings.psReminders")} testId="notifications-reminders" more={[
+                { label: t("notifications.replyRemindersLabel"), text: reminderStatusNote(reminderProps) },
+                { label: t("notifications.catchUpTitle"), text: t("notifications.catchUpNote") },
+                { label: t("notifications.birthdayRemindersTitle"), text: t("notifications.birthdayRemindersNote") },
+                { label: t("settings.psCalendar"), text: t("events.calendarSettingNoteWeb") },
+              ]}>
+                <ReplyReminderRow {...reminderProps} />
+                <CatchUpSettings />
+                <BirthdayReminderSetting />
+                <CalendarSetting />
+              </SettingsSection>
+              <EmailNotificationSettings section />
+              <SettingsSection icon="send" title={t("settings.psThisDevice")} testId="notifications-device">
+                <NotificationDeviceRows {...reminderProps} />
+              </SettingsSection>
                   </>,
                 },
                 {
@@ -904,6 +950,7 @@ export default function AppShell({
                 },
                 {
                   id: "appearance", label: t("settings.groupAppearance"), icon: "appearance",
+                  value: t(appearanceOptions.find((option) => option.value === appearance.preference)?.labelKey ?? "settings.appearanceSystem"),
                   content: <>
               <LanguageSetting />
               {prefersAppleMaps() ? <MapsAppSetting /> : null}
