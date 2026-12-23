@@ -378,6 +378,18 @@ struct DemoMenu: View {
         case .about:
             Text(L10n.Settings.aboutText)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
+            Link(destination: SourceCode.url(revision: Bundle.main.object(forInfoDictionaryKey: "SocialHubSourceRevision") as? String)) {
+                HStack {
+                    Text(L10n.Settings.sourceCode).font(.lexend(13.3))
+                    Spacer()
+                    Text("↗").font(.lexend(13.3)).foregroundStyle(theme.accent)
+                }
+                .foregroundStyle(theme.ink)
+                .padding(.vertical, 10)
+                .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("source-code-link")
             if !model.guest.isLive {
                 ChoiceRow(title: L10n.Settings.samplePopulation, options: model.fixtures.populationOptions.map { ($0, L10n.Settings.populationCount(count: $0)) },
                           selection: bound.settings.nearbyPeople, identifier: "population")
