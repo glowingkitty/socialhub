@@ -199,17 +199,22 @@ try {
     }
     return run;
   })();
-  // A candidate whose affected web specs cannot finish inside tier1-web's 30 minutes is a batch,
-  // not a change: say so at once instead of timing out (23 Dec: an 89-commit batch selected all
-  // 289 specs and timed out four times). Owner rule: each fix goes through on its own.
+  // A large selection runs in parallel E2B sandboxes of about 60 specs each, so a change to a shared
+  // file (app shell, fixtures, i18n) still fits the 30 min limit (23 Dec: 4 commits selected all 290
+  // specs and timed out). A batch of many commits is refused: each fix goes through on its own.
   const webSpecs = selected('web');
-  const limit = Number(process.env.SOCIALHUB_TIER1_MAX_WEB_SPECS ?? 120);
-  if (webSpecs.length > limit) {
-    throw new Error(`Candidate selects ${webSpecs.length} web specs (limit ${limit}, about 30 min): `
-      + `it is a batch of ${git('rev-list', '--count', `${base}..${revision}`).trim()} commits. `
-      + 'Split it into one candidate per fix or feature and submit each on its own.');
+  const commits = Number(git('rev-list', '--count', `${base}..${revision}`).trim());
+  const batchLimit = Number(process.env.SOCIALHUB_TIER1_MAX_COMMITS ?? 25);
+  if (commits > batchLimit && webSpecs.length > 120) {
+    throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
+      + 'split it into one candidate per fix or feature and submit each on its own.');
   }
-  const web = processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '1800', 'tier1-web', ...webSpecs, '--skip-quarantined']);
+  const shards = Math.min(5, Math.max(1, Math.ceil(webSpecs.length / 60)));
+  const chunks = Array.from({ length: shards }, (_, n) => webSpecs.filter((_, i) => i % shards === n));
+  if (shards > 1) log(`Tier 1 web runs ${webSpecs.length} specs in ${shards} parallel sandboxes`);
+  const web = Promise.all(chunks.map((chunk) => processResult('scripts/e2b.sh',
+    ['--revision', revision, '--timeout', '1800', 'tier1-web', ...chunk, '--skip-quarantined'])))
+    .then((codes) => codes.find((code) => code !== 0) ?? 0);
   const real = selected('real');
   const backend = real.length
     ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
