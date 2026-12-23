@@ -10,7 +10,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", "chats", "-SHAppearance", "light", "-SHResetScheduleTip"]
-        app.launch()
+        app.launchWithWindow()
         defer { app.terminate() }
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
@@ -66,7 +66,7 @@ final class ComposerSurfaceUITests: XCTestCase {
                 let app = XCUIApplication()
                 app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                        "-SHSection", section, "-SHAppearance", "light"]
-                app.launch()
+                app.launchWithWindow()
                 defer { app.terminate() }
                 if section == "chats" {
                     let conversation = app.buttons["chat-christopher"]
@@ -99,7 +99,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", "posts", "-SHAppearance", "light"]
-        app.launch()
+        app.launchWithWindow()
         defer { app.terminate() }
         let composer = app.descendants(matching: .any)["post-composer"].firstMatch
         let more = app.buttons["post-more"].firstMatch
@@ -121,7 +121,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         let key = UUID().uuidString
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", "posts", "-SHPostAudienceTestKey", key]
-        app.launch()
+        app.launchWithWindow()
         let audience = app.buttons["post-audience"].firstMatch
         XCTAssertTrue(audience.waitForExistence(timeout: 10))
         activate(audience)
@@ -130,7 +130,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         activate(closeFriends)
         XCTAssertTrue(audience.label.contains("Close friends"))
         app.terminate()
-        app.launch()
+        app.launchWithWindow()
         defer { app.terminate() }
         XCTAssertTrue(audience.waitForExistence(timeout: 10))
         XCTAssertTrue(audience.label.contains("Close friends"))
@@ -141,7 +141,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", "chats", "-SHAppearance", "light", "-SHTestPlaces", "-SHTestSpot", "52.5132,13.4537"]
-        app.launch()
+        app.launchWithWindow()
         defer { app.terminate() }
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
@@ -202,7 +202,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", section, "-SHAppearance", appearance, "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        app.launchWithWindow()
         defer { app.terminate() }
 
         if section == "chats" {
