@@ -114,7 +114,13 @@ test('a declined card keeps the account on its plan', async ({ page }) => {
   await signUp(page, a);
   await choose(page, 'plus', 'month');
   await payWithCard(page, CARD_DECLINED, a.username);
-  await expect(page.getByText(/card (was|has been) declined/i).first()).toBeVisible({ timeout: 30_000 });
+  // The message may be in Link's frame (Managed Payments) or on the page itself.
+  await expect
+    .poll(async () => {
+      for (const f of page.frames()) if (await f.getByText(/card (was|has been) declined/i).count().catch(() => 0)) return true;
+      return false;
+    }, { timeout: 30_000 })
+    .toBe(true);
   // Still on Stripe's page; going back changes nothing.
   await page.goBack();
   const { menu } = await openBilling(page);
