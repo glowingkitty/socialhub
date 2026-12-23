@@ -726,6 +726,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       refocusAfterPicker.current = document.activeElement === field.current || Date.now() - typingEndedAt.current < 1000;
     } else if (previous && !openPicker && refocusAfterPicker.current) {
       refocusAfterPicker.current = false;
+      // Closed by a press outside the composer: that leaves writing too, so no focus comes back.
+      if (!state.textEngaged) return;
       requestAnimationFrame(() => { if (!state.publishing) field.current?.focus({ preventScroll: true }); });
     }
   }, [openPicker]);
