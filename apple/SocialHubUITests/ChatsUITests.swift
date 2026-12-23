@@ -63,6 +63,7 @@ final class ChatsUITests: SocialHubUITestCase {
     }
 
     func testOpenSendEmojiStickerAndBack() {
+        // Probe 23 Dec: is this core flow already red on dev (1955b55ed)? Not for merging.
         let app = launch(section: "chats")
         let row = app.buttons["chat-christopher"]
         waitFor(row)
