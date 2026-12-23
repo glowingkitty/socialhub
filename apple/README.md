@@ -4511,6 +4511,35 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   captures the form. The kit tests cover the PDF preview-only automatic download, summary
   metadata and the signed-in create-and-save request.
 
+## Plan limits: daily new posts, replies and photo units (23 Dec 2026, docs/specs/subscriptions.md)
+
+Owner decisions, 23 Dec 2026; mirrors the web change in the same task. The server's limits
+drive everything; the apps only word what `post_quota` and the catalog report.
+
+- Kit `PostQuota.swift`: `QuotaName` is now `posts`, `publicPosts`, `publicMedia`,
+  `privatePosts`, `privateMedia`, `uploadBytes`, `profileChecks` (`videos` and `videoMinutes`
+  are gone). `posts` counts new posts of any audience per UTC day (Plus 10, Pro 15, Max 20; no
+  monthly cap); `publicPosts` / `privatePosts` keep their wire names but count replies and
+  comments only. `videoUnits` defaults to 5: a public video takes 5 photo units, a private video
+  one private item. `QuotaCopy.cost` is `posts: 1` plus `publicMedia` or `privateMedia`, once
+  whatever the photos. `QuotaCopy.note` reads `posts` for every audience ("2 new posts left
+  today. More tomorrow."); `limitMessage(.posts)`: "That’s 10 posts today. You can post again
+  tomorrow. Your draft is still here."; public media names the units and, with a video,
+  "(1 video counts as 5 photos)". The demo counts this device's posts as new posts; `post`
+  still sends `video_minutes` (the server ignores it for counting).
+- Kit `Billing.swift`: the catalog fixture follows the new table; `CatalogPlan.videoUnits`
+  (catalog `units.video`, default 5); `keyLimits`: "10 posts a day, 45 photo units a month
+  (1 video counts as 5 photos)"; new `videosText` ("Each counts as 5 photos", "–" for Free).
+- `PlansView`: tier rows New posts, Public photo units, Videos, Events and projects,
+  Communities, Storage (same order as the web). Usage rows use the day where a metric has no
+  month ("New posts today"); first shown: new posts, photo units, replies, storage.
+- Composer previews (`quota`, `quotaPrivate`, `quotaPlenty`, `quotaVideo`, `quotaPromo`,
+  `quotaReached`) use the daily new-post count; `quotaReached` stays blocked after switching to
+  Met (one count for every audience).
+- Tests: `PostQuotaTests`, `BillingTests`, `PostComposerUITests`, `UpgradeSheetUITests`.
+  Written on the Linux dev host; not compiled there (the macOS lane checks them).
+- Parity: no differences to the web for these states.
+
 ## Pending web changes
 
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.

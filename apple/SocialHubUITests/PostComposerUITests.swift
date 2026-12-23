@@ -492,42 +492,44 @@ final class PostComposerUITests: SocialHubUITestCase {
         }
     }
 
+    /// New posts count per UTC day, public and private together (owner decisions, 23 Dec 2026).
     func testNearTheLimitAGentleNoteForTheAudience() {
         snapshots("quota") { app in
             let line = element(app, "post-quota")
             waitFor(line)
-            XCTAssertEqual(line.label, "2 public posts left today. More tomorrow.")
+            XCTAssertEqual(line.label, "2 new posts left today. More tomorrow.")
             XCTAssertTrue(app.buttons["share-post"].isEnabled)
         }
         snapshots("quotaPrivate") { app in
             let line = element(app, "post-quota")
             waitFor(line)
-            XCTAssertTrue(line.label.hasPrefix("2 posts to Met and Close friends left this month. More on 1 "))
-            XCTAssertTrue(line.label.hasSuffix("."))
+            XCTAssertEqual(line.label, "1 new post left today. More tomorrow.")
         }
     }
 
-    func testUsedUpQuotaIsAClearNoteAndAnotherAudienceStillPosts() {
+    /// The daily new-post cap holds for every audience: another audience does not get round it.
+    func testUsedUpQuotaIsAClearNoteForEveryAudience() {
         snapshots("quotaReached") { app in
             let note = element(app, "post-quota-reached")
             waitFor(note)
-            XCTAssertEqual(note.label, "You’ve shared all 10 public posts for today. You can post publicly again tomorrow, or share this with Met or Close friends now. Your draft is still here.")
+            XCTAssertEqual(note.label, "That’s 10 posts today. You can post again tomorrow. Your draft is still here.")
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
             XCTAssertFalse(element(app, "post-quota").exists)
         }
         let app = preview("quotaReached")
         app.buttons["post-audience"].tap()
         app.buttons["audience-met"].tap()
-        XCTAssertTrue(element(app, "post-quota-reached").waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["share-post"].isEnabled)
-        XCTAssertFalse(element(app, "post-quota").exists, "plenty of posts to Met and Close friends: no note")
+        let note = element(app, "post-quota-reached")
+        waitFor(note)
+        XCTAssertEqual(note.label, "That’s 10 posts today. You can post again tomorrow. Your draft is still here.")
+        XCTAssertFalse(app.buttons["share-post"].isEnabled)
     }
 
     func testTooManyPublicPhotosNameWhatIsLeft() {
         snapshots("quotaMediaReached") { app in
             let note = element(app, "post-quota-reached")
             waitFor(note)
-            XCTAssertEqual(note.label, "This post has more public photos than you have left today: 1 of 5. Remove some, share it with Met or Close friends, or post it publicly tomorrow. Your draft is still here.")
+            XCTAssertEqual(note.label, "This post has more public photos and videos than you have left today: 1 of 5 photo units. Remove some, share it with Met or Close friends, or post it publicly tomorrow. Your draft is still here.")
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
         }
         let app = preview("quotaMediaReached")
@@ -537,8 +539,8 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["share-post"].isEnabled)
     }
 
-    /// Videos have their own allowance: a full day of photo units does not block one.
-    func testAVideoHasItsOwnAllowance() {
+    /// A public video takes 5 photo units: with 5 of today's 15 left, it can still be posted.
+    func testAVideoTakesFivePhotoUnits() {
         snapshots("quotaVideo") { app in
             waitFor(element(app, "post-media-preview"))
             XCTAssertEqual(element(app, "post-media-preview").label, "Video preview")
@@ -555,7 +557,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(field)
         XCTAssertFalse(element(app, "post-quota").exists, "no quota note until a post is started")
         field.tap()
-        XCTAssertFalse(element(app, "post-quota").waitForExistence(timeout: 1), "299 of 300 left: no note")
+        XCTAssertFalse(element(app, "post-quota").waitForExistence(timeout: 1), "plenty of new posts left today: no note")
         field.typeText("Counting down.")
         app.buttons["share-post"].tap()
         waitFor(app.staticTexts["Counting down."])

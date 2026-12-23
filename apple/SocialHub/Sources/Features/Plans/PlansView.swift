@@ -183,9 +183,9 @@ struct PlansView: View {
     private func usage(_ status: BillingStatus) -> some View {
         let rows = usageRows
         let priority = [
-            rows.first { $0.id == QuotaName.publicPosts.rawValue || $0.id == QuotaName.privatePosts.rawValue },
+            rows.first { $0.id == QuotaName.posts.rawValue },
             rows.first { $0.id == QuotaName.publicMedia.rawValue || $0.id == QuotaName.privateMedia.rawValue },
-            rows.first { $0.id == QuotaName.videos.rawValue },
+            rows.first { $0.id == QuotaName.publicPosts.rawValue || $0.id == QuotaName.privatePosts.rawValue },
             rows.first { $0.id == "storage" },
         ].compactMap { $0 }
         let rest = rows.filter { item in !priority.contains { $0.id == item.id } }
@@ -218,10 +218,12 @@ struct PlansView: View {
 
     private var usageRows: [Usage] {
         guard let quota else { return [] }
+        // A metric without a monthly cap shows its day (new posts: "New posts today").
         var rows = QuotaName.allCases.compactMap { name -> Usage? in
-            guard let month = quota.quotas[name]?.month, month.limit > 0 else { return nil }
-            return Usage(id: name.rawValue, label: BillingCopy.limitLabel(name), symbol: symbol(for: name),
-                         used: month.used, limit: month.limit, bytes: name == .uploadBytes)
+            guard let period = quota.quotas[name]?.month ?? quota.quotas[name]?.day, period.limit > 0 else { return nil }
+            let label = period.kind == .day && name == .posts ? L10n.Settings.plansLimitPostsToday : BillingCopy.limitLabel(name)
+            return Usage(id: name.rawValue, label: label, symbol: symbol(for: name),
+                         used: period.used, limit: period.limit, bytes: name == .uploadBytes)
         }
         if let storage = quota.storage, let limit = storage.limit, limit > 0 {
             rows.append(Usage(id: "storage", label: L10n.Billing.limitStorage, symbol: "internaldrive",
@@ -232,11 +234,10 @@ struct PlansView: View {
 
     private func symbol(for name: QuotaName) -> String {
         switch name {
+        case .posts: "square.and.pencil"
         case .publicPosts: "globe"
         case .privatePosts: "bubble.left"
         case .publicMedia, .privateMedia: "photo"
-        case .videos: "video"
-        case .videoMinutes: "clock"
         case .uploadBytes: "internaldrive"
         case .profileChecks: "checkmark.shield"
         }
@@ -363,11 +364,12 @@ struct PlansView: View {
                         .accessibilityIdentifier("plans-price-\(plan.id)")
                 }
             }
-            ForEach([QuotaName.publicPosts, .publicMedia], id: \.self) { name in
-                let value = name == .publicPosts && plan.id == "free"
+            ForEach([QuotaName.posts, .publicMedia], id: \.self) { name in
+                let value = name == .posts && plan.id == "free"
                     ? L10n.Billing.limitPublishNone : BillingCopy.tierLimitText(name, plan.limits[name])
                 row(BillingCopy.limitLabel(name), value, symbol: symbol(for: name))
             }
+            row(L10n.Billing.limitVideos, BillingCopy.videosText(plan), symbol: "video")
             row(L10n.Billing.limitEvents, BillingCopy.eventsText(plan), symbol: "calendar")
             row(L10n.Billing.limitCommunities, BillingCopy.communitiesText(plan), symbol: "person.2")
             row(L10n.Billing.limitStorage, BillingCopy.storageText(plan.storageBytes), symbol: "internaldrive")

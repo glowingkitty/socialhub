@@ -1222,7 +1222,13 @@ struct PostComments: View {
                 if result.status == "published", let live { loaded = try await live.replies(id) }
             } catch {
                 local.removeAll { $0.id == pending.id }
-                model.notify(CommentCopy.failure(error))
+                if let name = QuotaCopy.quotaError(error), name == .publicPosts || name == .privatePosts {
+                    // A reply limit of the plan: say which one and when it opens again (web PostComments).
+                    let quota = (try? await model.guest.live?.postQuota()) ?? nil
+                    model.notify(QuotaCopy.limitMessage(name, quota: quota))
+                } else {
+                    model.notify(CommentCopy.failure(error))
+                }
             }
         }
     }

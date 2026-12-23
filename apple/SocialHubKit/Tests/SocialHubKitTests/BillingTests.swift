@@ -10,9 +10,12 @@ final class BillingTests: XCTestCase {
         let plan = try XCTUnwrap(BillingStatus.fixture().catalogPlan("plus"))
         let quota = PostQuota.fixture(posts: [], meId: "", billingPlan: plan) { _ in true }
         XCTAssertEqual(quota.plan, "plus")
-        XCTAssertEqual(quota.quotas[.publicPosts]?.month?.limit, 300)
-        XCTAssertEqual(quota.quotas[.publicMedia]?.month?.limit, 30)
-        XCTAssertEqual(quota.quotas[.videos]?.month?.limit, 3)
+        // Owner decisions, 23 Dec 2026: 10 new posts a day, 400 public replies, 45 photo units.
+        XCTAssertEqual(quota.quotas[.posts]?.day?.limit, 10)
+        XCTAssertNil(quota.quotas[.posts]?.month)
+        XCTAssertEqual(quota.quotas[.publicPosts]?.month?.limit, 400)
+        XCTAssertEqual(quota.quotas[.publicMedia]?.month?.limit, 45)
+        XCTAssertEqual(quota.quotas[.publicMedia]?.day?.limit, 15)
     }
 
     func testGiftPriceUsesLocalizedReferenceWhenEitherStoreProductIsMissing() {
@@ -36,13 +39,16 @@ final class BillingTests: XCTestCase {
          "quota_month_ends_at":"2027-01-14T10:30:00Z","manage":true,"offer":null,
          "catalog":{"available":true,"currency":"eur","plans":[
            {"id":"free","price":{"month":0,"year":0},"limits":{"public_posts":{"month":100,"day":10},"private_posts":{"month":300,"day":null}}},
-           {"id":"plus","price":{"month":200,"year":2000},"limits":{"public_posts":{"month":300,"day":20}}}]}}
+           {"id":"plus","price":{"month":200,"year":2000},"limits":{"posts":{"month":null,"day":10},"public_posts":{"month":400,"day":15}}}],
+           "units":{"photo":1,"video":5}}}
         """)
         let status = try XCTUnwrap(BillingStatus(json))
         XCTAssertEqual(status.plan, "plus")
         XCTAssertEqual(status.subscription?.interval, "year")
         XCTAssertEqual(status.plans.map(\.id), ["free", "plus"])
         XCTAssertEqual(status.plans[0].limits[.privatePosts], BillingLimit(month: 300, day: nil))
+        XCTAssertEqual(status.plans[1].limits[.posts], BillingLimit(month: nil, day: 10))
+        XCTAssertEqual(status.plans[1].videoUnits, 5)
         XCTAssertEqual(BillingCopy.statusLine(status) { _ in "14 Dec 2027" }, "Renews yearly on 14 Dec 2027")
         XCTAssertNil(BillingStatus(.null))
     }
@@ -216,7 +222,19 @@ final class BillingTests: XCTestCase {
         XCTAssertEqual(BillingCopy.planFor("pro"), "For lots of photos and video")
         XCTAssertEqual(BillingCopy.planFor("max"), "For creators and organisers")
         XCTAssertNil(BillingCopy.planFor("free"))
-        XCTAssertEqual(BillingCopy.keyLimits(plan("plus")), "300 posts, 30 photos and 3 videos a month")
+        XCTAssertEqual(BillingCopy.keyLimits(plan("plus")), "10 posts a day, 45 photo units a month (1 video counts as 5 photos)")
+        XCTAssertEqual(BillingCopy.keyLimits(plan("pro")), "15 posts a day, 75 photo units a month (1 video counts as 5 photos)")
+        XCTAssertEqual(BillingCopy.keyLimits(plan("max")), "20 posts a day, 160 photo units a month (1 video counts as 5 photos)")
+        // The comparison's rows: new posts a day, photo units, what a video counts.
+        XCTAssertEqual(BillingCopy.limitLabel(.posts), "New posts")
+        XCTAssertEqual(BillingCopy.limitLabel(.publicPosts), "Public replies")
+        XCTAssertEqual(BillingCopy.limitLabel(.publicMedia), "Public photo units")
+        XCTAssertEqual(BillingCopy.limitLabel(.privatePosts), "Replies to Met and close friends")
+        XCTAssertEqual(BillingCopy.tierLimitText(.posts, plan("plus").limits[.posts]), "10 a day")
+        XCTAssertEqual(BillingCopy.tierLimitText(.publicMedia, plan("max").limits[.publicMedia]), "160 a month (50 a day)")
+        XCTAssertEqual(BillingCopy.tierLimitText(.publicMedia, plan("free").limits[.publicMedia]), "–")
+        XCTAssertEqual(BillingCopy.videosText(plan("pro")), "Each counts as 5 photos")
+        XCTAssertEqual(BillingCopy.videosText(plan("free")), "–")
         XCTAssertEqual(BillingCopy.keyEvents(plan("plus")), "Events up to 3 months ahead")
         XCTAssertEqual(BillingCopy.keyEvents(plan("max")), "Events up to 12 months ahead")
         XCTAssertNil(BillingCopy.keyEvents(plan("free")))

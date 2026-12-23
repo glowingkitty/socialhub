@@ -1500,6 +1500,12 @@ final class PostComposerModel {
             metric.day = metric.day.map { QuotaPeriod(kind: .day, limit: limit?.1 ?? $0.limit, used: day, resetsAt: $0.resetsAt) }
             quota.quotas[name] = metric
         }
+        // The Free table has no new-post cap (Free publishes nothing): the previews show a paid
+        // plan's daily cap, 10 unless `limits` names another.
+        if quota.quotas[.posts]?.day == nil, let dayEnd = quota.quotas[.publicPosts]?.day?.resetsAt {
+            quota.quotas[.posts] = QuotaMetric(month: nil, day: QuotaPeriod(kind: .day, limit: limits[.posts]?.1 ?? 10,
+                                                                           used: used[.posts]?.1 ?? 0, resetsAt: dayEnd))
+        }
         return quota
     }
 
@@ -1666,24 +1672,24 @@ final class PostComposerModel {
             audience = "public"
             held = true
         // The quota note near the limit and the limit-reached notes (web PostComposer.preview.ts).
-        // Near the limit: 2 public posts left today.
+        // Near the limit: 2 new posts left today.
         case "quota":
             text = "Lovely morning at the market." // i18n-ignore: sample post body // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
             media = Array(photos.suffix(1))
             previewUploads = ["photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
-            quota = Self.previewQuota([.publicPosts: (12, 8), .publicMedia: (2, 2)])
+            quota = Self.previewQuota([.posts: (0, 8), .publicMedia: (2, 2)])
         case "quotaPrivate":
             text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
-            quota = Self.previewQuota([.privatePosts: (298, 0), .privateMedia: (12, 4)])
+            quota = Self.previewQuota([.posts: (0, 9), .privateMedia: (12, 4)])
         // Plenty left: no note at all (the server enforces the limits in the background).
         case "quotaPlenty":
             text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
-            quota = Self.previewQuota([.privatePosts: (41, 0), .privateMedia: (12, 4)])
-        // A video with a full day of photo units: videos have their own allowance, so it can be posted.
+            quota = Self.previewQuota([.posts: (0, 3), .privateMedia: (12, 4)])
+        // A video takes 5 photo units: with 5 of today's 15 left, it can still be posted.
         case "quotaVideo":
             text = "The lake at dusk." // i18n-ignore: preview fixture
             audience = "public"
@@ -1694,12 +1700,12 @@ final class PostComposerModel {
                 media = [clip]
             }
             previewUploads = ["clip": MediaUploadState(phase: .uploaded, done: 9, total: 9)]
-            quota = Self.previewQuota([.publicMedia: (5, 5)])
+            quota = Self.previewQuota([.publicMedia: (10, 10)], limits: [.publicMedia: (45, 15)])
         case "quotaPromo":
             text = "First post!" // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
-            var promo = Self.previewQuota([.publicPosts: (1, 1)], limits: [.publicPosts: (300, 20), .publicMedia: (50, 10)])
+            var promo = Self.previewQuota([.posts: (0, 1)], limits: [.posts: (0, 10), .publicPosts: (400, 15), .publicMedia: (45, 15)])
             promo.plan = "plus"
             promo.promoUntil = Date(timeIntervalSinceNow: 21 * day)
             quota = promo
@@ -1710,7 +1716,7 @@ final class PostComposerModel {
             text = "One more for today." // i18n-ignore: preview fixture
             audience = "public"
             previewPublic = true
-            quota = Self.previewQuota([.publicPosts: (10, 10)])
+            quota = Self.previewQuota([.posts: (0, 10)])
         // Upload-time AI check of a public draft (owner decision, 29 Nov 2026).
         case "aiDeclared":
             text = "Generatively edited photo." // i18n-ignore: preview fixture

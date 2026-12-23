@@ -31,7 +31,7 @@ final class UpgradeSheetUITests: SocialHubUITestCase {
         XCTAssertTrue(plus.isSelected)
         XCTAssertTrue(plus.label.contains("Recommended"))
         XCTAssertTrue(plus.label.contains("For regular posting"))
-        XCTAssertTrue(plus.label.contains("300 posts, 30 photos and 3 videos a month"))
+        XCTAssertTrue(plus.label.contains("10 posts a day, 45 photo units a month (1 video counts as 5 photos)"))
         XCTAssertTrue(plus.label.contains("Events up to 3 months ahead"))
         XCTAssertFalse(app.buttons["upgrade-plan-pro"].isSelected)
         XCTAssertFalse(app.buttons["upgrade-plan-pro"].label.contains("Recommended"))

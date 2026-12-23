@@ -630,7 +630,7 @@ struct PostComposer: View {
         }
     }
 
-    /// "2 public posts left today. More tomorrow." (web `.composer-quota`; shown only near the limit).
+    /// "2 new posts left today. More tomorrow." (web `.composer-quota`; shown only near the limit).
     private var quotaLine: some View {
         Text(quotaText)
             .font(.lexend(13))

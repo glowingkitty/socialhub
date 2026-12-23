@@ -7470,6 +7470,40 @@
         }
       }
     },
+    "billing.limitVideos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos"
+          }
+        }
+      }
+    },
+    "billing.limitVideosValue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each counts as %1$lld photos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes zählt wie %1$lld Fotos"
+          }
+        }
+      }
+    },
     "billing.manageInApp": {
       "extractionState": "manual",
       "localizations": {
@@ -7636,13 +7670,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ posts, %2$@ photos and %3$@ videos a month"
+            "value": "%1$@ posts a day, %2$@ photo units a month (1 video counts as %3$@ photos)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ Posts, %2$@ Fotos und %3$@ Videos im Monat"
+            "value": "%1$@ Posts am Tag, %2$@ Foto-Einheiten im Monat (1 Video zählt wie %3$@ Fotos)"
           }
         }
       }
@@ -26904,6 +26938,23 @@
         }
       }
     },
+    "composer.quotaLimitPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s %1$lld posts %2$@. You can post again %3$@. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %2$@ schon %1$lld Beiträge geteilt. Du kannst %3$@ wieder posten. Dein Entwurf bleibt gespeichert."
+          }
+        }
+      }
+    },
     "composer.quotaLimitPrivateMedia": {
       "extractionState": "manual",
       "localizations": {
@@ -26927,13 +26978,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ve shared all %1$lld posts to Met and Close friends for %2$@. You can post again %3$@. Your draft is still here."
+            "value": "That’s %1$lld replies to Met and Close friends %2$@. You can reply again %3$@."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du hast %2$@ schon alle %1$lld Beiträge mit Leuten geteilt, die du getroffen hast, und mit engen Freunden. Du kannst %3$@ wieder posten. Dein Entwurf bleibt gespeichert."
+            "value": "Du hast %2$@ schon %1$lld Antworten an Leute geschrieben, die du getroffen hast, und an enge Freunde. Du kannst %3$@ wieder antworten."
           }
         }
       }
@@ -26944,13 +26995,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This post has more public photos than you have left %1$@: %2$lld of %3$lld%4$@. Remove some, share it with Met or Close friends, or post it publicly %5$@. Your draft is still here."
+            "value": "This post has more public photos and videos than you have left %1$@: %2$lld of %3$lld photo units%4$@. Remove some, share it with Met or Close friends, or post it publicly %5$@. Your draft is still here."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieser Beitrag enthält mehr Fotos, als du %1$@ öffentlich teilen kannst: %2$lld von %3$lld%4$@. Entferne einige Fotos, teile den Beitrag mit Leuten, die du getroffen hast, oder mit engen Freunden, oder poste ihn %5$@ öffentlich. Dein Entwurf bleibt gespeichert."
+            "value": "Dieser Beitrag hat mehr öffentliche Fotos und Videos, als du %1$@ noch teilen kannst: %2$lld von %3$lld Foto-Einheiten%4$@. Entferne einige, teile den Beitrag mit Leuten, die du getroffen hast, oder mit engen Freunden, oder poste ihn %5$@ öffentlich. Dein Entwurf bleibt gespeichert."
           }
         }
       }
@@ -26961,13 +27012,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’ve shared all %1$lld public posts for %2$@. You can post publicly again %3$@, or share this with Met or Close friends now. Your draft is still here."
+            "value": "That’s %1$lld public replies %2$@. You can reply publicly again %3$@."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du hast %2$@ schon alle %1$lld öffentlichen Beiträge geteilt. Du kannst %3$@ wieder öffentlich posten oder diesen Beitrag jetzt mit Leuten teilen, die du getroffen hast, oder mit engen Freunden. Dein Entwurf bleibt gespeichert."
+            "value": "Du hast %2$@ schon %1$lld öffentliche Antworten geschrieben. Du kannst %3$@ wieder öffentlich antworten."
           }
         }
       }
@@ -26985,40 +27036,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast %2$@ schon %1$@ hochgeladen und damit dein Tariflimit erreicht. Du kannst %3$@ wieder Dateien hochladen. Dein Entwurf bleibt gespeichert."
-          }
-        }
-      }
-    },
-    "composer.quotaLimitVideoMinutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This video is longer than the %1$lld of %2$lld video minutes you have left %3$@. Choose a shorter video, or post it %4$@. Your draft is still here."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieses Video ist länger als die %1$lld von %2$lld Videominuten, die du %3$@ noch hast. Wähle ein kürzeres Video oder poste es %4$@. Dein Entwurf bleibt gespeichert."
-          }
-        }
-      }
-    },
-    "composer.quotaLimitVideos": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’ve shared all %1$lld videos for %2$@. You can add a video again %3$@, or post photos now. Your draft is still here."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du hast %2$@ schon alle %1$lld Videos geteilt. Du kannst %3$@ wieder ein Video hinzufügen oder jetzt Fotos posten. Dein Entwurf bleibt gespeichert."
           }
         }
       }
@@ -27057,7 +27074,7 @@
         }
       }
     },
-    "composer.quotaPrivateLeft": {
+    "composer.quotaPostsLeft": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -27074,13 +27091,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg post to Met and Close friends left %2$@. More %3$@."
+                      "value": "%arg new post left %2$@. More %3$@."
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "%arg posts to Met and Close friends left %2$@. More %3$@."
+                      "value": "%arg new posts left %2$@. More %3$@."
                     }
                   }
                 }
@@ -27102,13 +27119,13 @@
                   "one": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "Du kannst %2$@ noch %arg Beitrag mit Leuten teilen, die du getroffen hast, und mit engen Freunden. Mehr geht %3$@."
+                      "value": "Du kannst %2$@ noch %arg neuen Beitrag teilen. Mehr geht %3$@."
                     }
                   },
                   "other": {
                     "stringUnit": {
                       "state": "translated",
-                      "value": "Du kannst %2$@ noch %arg Beiträge mit Leuten teilen, die du getroffen hast, und mit engen Freunden. Mehr geht %3$@."
+                      "value": "Du kannst %2$@ noch %arg neue Beiträge teilen. Mehr geht %3$@."
                     }
                   }
                 }
@@ -27131,67 +27148,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ bis %2$@, ein Geschenk zum Start."
-          }
-        }
-      }
-    },
-    "composer.quotaPublicLeft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@count@"
-          },
-          "substitutions": {
-            "count": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg public post left %2$@. More %3$@."
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg public posts left %2$@. More %3$@."
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@count@"
-          },
-          "substitutions": {
-            "count": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "Du kannst %2$@ noch %arg öffentlichen Beitrag teilen. Mehr geht %3$@."
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "Du kannst %2$@ noch %arg öffentliche Beiträge teilen. Mehr geht %3$@."
-                    }
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -27236,13 +27192,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": " (a video counts as %1$lld)"
+            "value": " (1 video counts as %1$lld photos)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": " (ein Video zählt als %1$lld)"
+            "value": " (1 Video zählt wie %1$lld Fotos)"
           }
         }
       }
@@ -94063,6 +94019,40 @@
         }
       }
     },
+    "settings.plansLimitPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Posts"
+          }
+        }
+      }
+    },
+    "settings.plansLimitPostsToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New posts today"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Posts heute"
+          }
+        }
+      }
+    },
     "settings.plansLimitPrivateMedia": {
       "extractionState": "manual",
       "localizations": {
@@ -94086,13 +94076,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Met and close-friends posts"
+            "value": "Replies to Met and close friends"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posts für Getroffene und enge Freunde"
+            "value": "Antworten an Getroffene und enge Freunde"
           }
         }
       }
@@ -94103,13 +94093,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public photos"
+            "value": "Public photo units"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffentliche Fotos"
+            "value": "Öffentliche Foto-Einheiten"
           }
         }
       }
@@ -94120,13 +94110,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public posts"
+            "value": "Public replies"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffentliche Posts"
+            "value": "Öffentliche Antworten"
           }
         }
       }
@@ -94144,40 +94134,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uploads"
-          }
-        }
-      }
-    },
-    "settings.plansLimitVideoMinutes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video minutes"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videominuten"
-          }
-        }
-      }
-    },
-    "settings.plansLimitVideos": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videos"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Videos"
           }
         }
       }

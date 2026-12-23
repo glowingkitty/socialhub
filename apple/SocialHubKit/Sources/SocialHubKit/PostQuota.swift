@@ -8,14 +8,17 @@
 import Foundation
 
 public enum QuotaName: String, CaseIterable, Sendable {
+    /// New posts, any audience, per UTC day (owner decisions, 23 Dec 2026). A post counts once
+    /// whatever its photos; replies count in `publicPosts` / `privatePosts` instead.
+    case posts = "posts"
+    /// Public replies and comments (the wire name stays `public_posts`).
     case publicPosts = "public_posts"
+    /// Public photo units: a photo is `photoUnits` (1), a video `videoUnits` (5).
     case publicMedia = "public_media"
+    /// Replies and comments to Met and Close friends (the wire name stays `private_posts`).
     case privatePosts = "private_posts"
+    /// Photos and videos in Met and Close-friends posts, one per item.
     case privateMedia = "private_media"
-    /// Videos, public and private: their own allowance (owner decision, 29 Nov 2026); they no
-    /// longer take public photo units.
-    case videos = "videos"
-    case videoMinutes = "video_minutes"
     case uploadBytes = "upload_bytes"
     /// Public profile photo checks (4 a month, 2 a day on every plan; docs/specs/subscriptions.md).
     case profileChecks = "profile_checks"
@@ -82,7 +85,7 @@ public struct PostQuota: Equatable, Sendable {
     public var eventDays: Int?
 
     public init(plan: String = "free", ownPlan: String = "free", promoUntil: Date? = nil, enforced: Bool = true,
-                photoUnits: Int = 1, videoUnits: Int = 0, quotas: [QuotaName: QuotaMetric],
+                photoUnits: Int = 1, videoUnits: Int = 5, quotas: [QuotaName: QuotaMetric],
                 publishes: Bool = true, storage: StorageQuota? = nil, eventDays: Int? = nil) {
         self.plan = plan; self.ownPlan = ownPlan; self.promoUntil = promoUntil; self.enforced = enforced
         self.photoUnits = photoUnits; self.videoUnits = videoUnits; self.quotas = quotas
@@ -97,7 +100,7 @@ public struct PostQuota: Equatable, Sendable {
         promoUntil = json["promo_until"].string.flatMap(LivePosts.date)
         enforced = json["enforced"].bool ?? true
         photoUnits = json["units"]["photo"].int ?? 1
-        videoUnits = json["units"]["video"].int ?? 0
+        videoUnits = json["units"]["video"].int ?? 5
         publishes = json["publishes"].bool ?? true
         storage = json["storage"].object == nil ? nil
             : StorageQuota(limit: json["storage"]["limit"].int, used: json["storage"]["used"].int ?? 0, left: json["storage"]["left"].int)
@@ -114,8 +117,8 @@ public struct PostQuota: Equatable, Sendable {
 
     /// The Free plan's numbers (the server's defaults, `limits.rs`): (month, day).
     static let free: [QuotaName: (Int?, Int?)] = [
-        .publicPosts: (100, 10), .publicMedia: (20, 5), .privatePosts: (300, nil),
-        .privateMedia: (150, 30), .videos: (2, 1), .videoMinutes: (10, nil), .uploadBytes: (1_073_741_824, nil),
+        .posts: (nil, nil), .publicPosts: (100, 10), .publicMedia: (20, 5), .privatePosts: (300, nil),
+        .privateMedia: (150, 30), .uploadBytes: (1_073_741_824, nil),
         .profileChecks: (4, 2),
     ]
 
@@ -129,18 +132,10 @@ public struct PostQuota: Equatable, Sendable {
         let monthEnd = utc.date(byAdding: .month, value: 1, to: monthStart) ?? now
         let dayEnd = utc.date(byAdding: .day, value: 1, to: dayStart) ?? now
         let mine = posts.filter { $0.authorId == meId && $0.createdAt != nil && isLocal($0) }
-        func count(_ isPublic: Bool, since: Date) -> Int {
-            mine.filter { ($0.audience == "public") == isPublic && $0.createdAt! >= since }.count
-        }
-        func videos(since: Date) -> Int {
-            mine.filter { post in
-                post.createdAt! >= since && (post.video != nil || (post.attachments?.contains { $0.duration != nil } ?? false))
-            }.count
-        }
+        // The demo's own posts are new posts (any audience); it keeps no replies of its own.
+        func count(since: Date) -> Int { mine.filter { $0.createdAt! >= since }.count }
         let used: [QuotaName: (Int, Int)] = [
-            .publicPosts: (count(true, since: monthStart), count(true, since: dayStart)),
-            .privatePosts: (count(false, since: monthStart), count(false, since: dayStart)),
-            .videos: (videos(since: monthStart), videos(since: dayStart)),
+            .posts: (count(since: monthStart), count(since: dayStart)),
         ]
         var quotas: [QuotaName: QuotaMetric] = [:]
         for name in QuotaName.allCases {
@@ -165,16 +160,13 @@ public enum QuotaCopy {
         media.filter(\.isVideo).reduce(0) { $0 + max(1, Int(((($1.duration ?? 0) / 60)).rounded(.up))) }
     }
 
-    /// What posting this draft counts, by the server's rules (a public video is `videoUnits` units).
+    /// What posting this draft counts, by the server's rules: one new post whatever its media,
+    /// plus public photo units (a video is `videoUnits`) or private items (a video is one item).
     public static func cost(audience: String, media: [PreparedPostMedia], quota: PostQuota) -> QuotaCost {
         let videos = media.filter(\.isVideo).count
-        let minutes = videoMinutes(media)
-        // Videos have their own allowance (`videos`); they no longer take photo units (units.video is 0).
-        var cost: QuotaCost = audience == "public"
-            ? [.publicPosts: 1, .publicMedia: (media.count - videos) * quota.photoUnits + videos * quota.videoUnits, .videoMinutes: minutes]
-            : [.privatePosts: 1, .privateMedia: media.count, .videoMinutes: minutes]
-        if videos > 0 { cost[.videos] = videos }
-        return cost
+        return audience == "public"
+            ? [.posts: 1, .publicMedia: (media.count - videos) * quota.photoUnits + videos * quota.videoUnits]
+            : [.posts: 1, .privateMedia: media.count]
     }
 
     /// The first quota this draft would go over, if the server enforces them. A period that has
@@ -221,25 +213,17 @@ public enum QuotaCopy {
         return L10n.Composer.quotaPromo(plan: plan, date: ComposerCopy.date(until, timeZone: timeZone))
     }
 
-    /// The composer's quota line for this audience and draft, e.g. "9 of 10 public posts left today ·
-    /// 3 of 5 public photos left today". Empty without a quota.
     /// Posts left for this audience at which the composer starts to say so (owner request,
     /// 29 Nov 2026; web `QUOTA_NOTE_AT`).
     public static let noteAt = 2
 
     /// The composer's quota note (web `quotaNote`): nothing while there is room (the server
     /// enforces the limits in the background); a gentle note when `noteAt` or fewer posts are left
-    /// for this audience, e.g. "2 public posts left today. More tomorrow." Used up is `limitMessage`.
+    /// for today (any audience), e.g. "2 new posts left today. More tomorrow." Used up is `limitMessage`.
     public static func note(_ quota: PostQuota?, audience: String, now: Date = Date()) -> String {
-        guard let quota, quota.enforced,
-              let t = quota.tightest(audience == "public" ? .publicPosts : .privatePosts),
+        guard let quota, quota.enforced, let t = quota.tightest(.posts),
               t.left > 0, t.left <= noteAt, t.resetsAt > now else { return "" }
-        let period = span(t.kind)
-        let reset = resetWords(t)
-        if audience == "public" {
-            return L10n.Composer.quotaPublicLeft(count: t.left, period: period, reset: reset)
-        }
-        return L10n.Composer.quotaPrivateLeft(count: t.left, period: period, reset: reset)
+        return L10n.Composer.quotaPostsLeft(count: t.left, period: span(t.kind), reset: resetWords(t))
     }
 
     public static func limitMessage(_ name: QuotaName, quota: PostQuota?, hasVideo: Bool = false) -> String {
@@ -247,6 +231,8 @@ public enum QuotaCopy {
         let reset = resetWords(t)
         let period = span(t.kind)
         switch name {
+        case .posts:
+            return L10n.Composer.quotaLimitPosts(limit: t.limit, period: period, reset: reset)
         case .publicPosts:
             return L10n.Composer.quotaLimitPublicPosts(limit: t.limit, period: period, reset: reset)
         case .publicMedia:
@@ -256,10 +242,6 @@ public enum QuotaCopy {
             return L10n.Composer.quotaLimitPrivatePosts(limit: t.limit, period: period, reset: reset)
         case .privateMedia:
             return L10n.Composer.quotaLimitPrivateMedia(period: period, left: t.left, limit: t.limit, reset: reset)
-        case .videos:
-            return L10n.Composer.quotaLimitVideos(limit: t.limit, period: period, reset: reset)
-        case .videoMinutes:
-            return L10n.Composer.quotaLimitVideoMinutes(left: t.left, limit: t.limit, period: period, reset: reset)
         case .uploadBytes:
             return L10n.Composer.quotaLimitUploads(size: bytes(t.limit), period: period, reset: reset)
         case .profileChecks:

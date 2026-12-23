@@ -24,8 +24,11 @@ public struct CatalogPlan: Equatable, Sendable, Identifiable {
     public var storageBytes: Int?
     /// How far ahead events may be planned (0: creates none).
     public var eventDays: Int?
-    public init(id: String, limits: [QuotaName: BillingLimit], storageBytes: Int? = nil, eventDays: Int? = nil) {
+    /// Public photo units a video takes (the catalog's `units.video`; 5 by default).
+    public var videoUnits: Int
+    public init(id: String, limits: [QuotaName: BillingLimit], storageBytes: Int? = nil, eventDays: Int? = nil, videoUnits: Int = 5) {
         self.id = id; self.limits = limits; self.storageBytes = storageBytes; self.eventDays = eventDays
+        self.videoUnits = videoUnits
     }
 
     /// Paid plans publish (posts, events, projects) and host communities; Free reads, chats and joins.
@@ -120,6 +123,7 @@ public struct BillingStatus: Equatable, Sendable {
             subscription = nil
         }
         quotaMonthEndsAt = json["quota_month_ends_at"].string.flatMap(LivePosts.date) ?? .distantFuture
+        let videoUnits = json["catalog"]["units"]["video"].int ?? 5
         plans = (json["catalog"]["plans"].array ?? []).compactMap { item in
             guard let id = item["id"].string else { return nil }
             var limits: [QuotaName: BillingLimit] = [:]
@@ -128,7 +132,8 @@ public struct BillingStatus: Equatable, Sendable {
             }
             return CatalogPlan(id: id, limits: limits,
                                storageBytes: item["storage_bytes"].int ?? item["limits"]["storage"]["month"].int ?? item["storage"].int,
-                               eventDays: item["event_days"].int ?? item["limits"]["event_days"].int)
+                               eventDays: item["event_days"].int ?? item["limits"]["event_days"].int,
+                               videoUnits: videoUnits)
         }
     }
 
@@ -177,23 +182,27 @@ public struct BillingStatus: Equatable, Sendable {
             plans: catalogFixture)
     }
 
-    /// The four tiers as the server ships them (`limits.rs` `Quotas::default`).
+    /// The four tiers as the server ships them (`limits.rs` `Quotas::default`, owner decisions
+    /// 23 Dec 2026): new posts per day, public replies (month, day), public photo units (month,
+    /// day; a video is 5), Met + close replies per month, private items (month, day), GB uploaded
+    /// per month, GB stored, event planning days.
     public static var catalogFixture: [CatalogPlan] {
         let gib = 1_073_741_824
-        func plan(_ id: String, _ p: (Int, Int), _ m: (Int, Int), _ priv: Int, _ items: (Int, Int), _ v: (Int, Int),
-                  _ min: Int, _ up: Int, _ stored: Int, _ days: Int) -> CatalogPlan {
+        func plan(_ id: String, _ posts: Int?, _ r: (Int, Int), _ m: (Int, Int), _ priv: Int, _ items: (Int, Int),
+                  _ up: Int, _ stored: Int, _ days: Int) -> CatalogPlan {
             CatalogPlan(id: id, limits: [
-                .publicPosts: .init(month: p.0, day: p.1), .publicMedia: .init(month: m.0, day: m.1),
+                .posts: .init(month: nil, day: posts),
+                .publicPosts: .init(month: r.0, day: r.1), .publicMedia: .init(month: m.0, day: m.1),
                 .privatePosts: .init(month: priv, day: nil), .privateMedia: .init(month: items.0, day: items.1),
-                .videos: .init(month: v.0, day: v.1), .videoMinutes: .init(month: min, day: nil), .uploadBytes: .init(month: up * gib, day: nil),
+                .uploadBytes: .init(month: up * gib, day: nil),
                 .profileChecks: .init(month: 4, day: 2),
             ], storageBytes: stored * gib, eventDays: days)
         }
         return [
-            plan("free", (100, 10), (0, 0), 300, (0, 0), (0, 0), 0, 1, 2, 0),
-            plan("plus", (300, 20), (30, 10), 1000, (600, 60), (3, 1), 9, 3, 10, 92),
-            plan("pro", (1000, 50), (50, 15), 3000, (2000, 150), (5, 2), 15, 6, 20, 366),
-            plan("max", (2000, 100), (110, 30), 6000, (5000, 300), (10, 3), 30, 15, 40, 366),
+            plan("free", nil, (100, 10), (0, 0), 300, (0, 0), 1, 2, 0),
+            plan("plus", 10, (400, 15), (45, 15), 1000, (600, 60), 3, 10, 92),
+            plan("pro", 15, (750, 25), (75, 25), 3000, (2000, 150), 6, 20, 366),
+            plan("max", 20, (1000, 40), (160, 50), 6000, (5000, 300), 15, 40, 366),
         ]
     }
 }
@@ -321,12 +330,11 @@ public enum BillingCopy {
 
     public static func limitLabel(_ name: QuotaName) -> String {
         switch name {
+        case .posts: L10n.Settings.plansLimitPosts
         case .publicPosts: L10n.Settings.plansLimitPublicPosts
         case .publicMedia: L10n.Settings.plansLimitPublicMedia
         case .privatePosts: L10n.Settings.plansLimitPrivatePosts
         case .privateMedia: L10n.Settings.plansLimitPrivateMedia
-        case .videos: L10n.Settings.plansLimitVideos
-        case .videoMinutes: L10n.Settings.plansLimitVideoMinutes
         case .uploadBytes: L10n.Settings.plansLimitUploadBytes
         case .profileChecks: L10n.Billing.limitProfileChecks
         }
@@ -346,6 +354,13 @@ public enum BillingCopy {
     public static func tierLimitText(_ name: QuotaName, _ limit: BillingLimit?) -> String {
         if let limit, limit.month == 0 { return "–" } // i18n-ignore: a dash for none
         return limitText(limit, gib: name == .uploadBytes)
+    }
+
+    /// The comparison's videos row (web `tierLimits`): "Each counts as 5 photos", "–" for Free.
+    public static func videosText(_ plan: CatalogPlan) -> String {
+        plan.limits[.publicMedia]?.month == 0 || !plan.publishes
+            ? "–" // i18n-ignore: a dash for none
+            : L10n.Billing.limitVideosValue(units: plan.videoUnits)
     }
 
     /// "10 GB" (storage cap).
@@ -388,11 +403,11 @@ public enum BillingCopy {
         }
     }
 
-    /// "300 posts, 30 photos and 3 videos a month" from the catalog.
+    /// "10 posts a day, 45 photo units a month (1 video counts as 5 photos)" from the catalog.
     public static func keyLimits(_ plan: CatalogPlan) -> String {
-        L10n.Billing.planKeyLimits(posts: L10nFormat.number(plan.limits[.publicPosts]?.month ?? 0),
+        L10n.Billing.planKeyLimits(posts: L10nFormat.number(plan.limits[.posts]?.day ?? 0),
                                    photos: L10nFormat.number(plan.limits[.publicMedia]?.month ?? 0),
-                                   videos: L10nFormat.number(plan.limits[.videos]?.month ?? 0))
+                                   units: L10nFormat.number(plan.videoUnits))
     }
 
     /// "Events up to 3 months ahead"; nil for a plan without events.
