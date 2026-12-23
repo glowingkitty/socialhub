@@ -28,7 +28,9 @@ final class CallsUITests: SocialHubUITestCase {
             waitFor(app.descendants(matching: .any)["call-screen"])
             let status = app.staticTexts["call-status"]
             waitFor(status)
-            XCTAssertTrue(["Calling…", "Ringing…"].contains(status.label))
+            // The demo answers after 2.4 s and is active 0.6 s later; a slow runner reads the label in
+            // that window (Tier 1 51290066050 saw "Connecting…"). Web shows the same three texts.
+            XCTAssertTrue(["Calling…", "Ringing…", "Connecting…"].contains(status.label), status.label)
             // The security code is hidden until ••• → Verify encryption (owner, 30 Nov 2026).
             let code = app.descendants(matching: .any)["call-code"]
             let options = app.buttons["call-options"]
