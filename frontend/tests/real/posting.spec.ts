@@ -4,7 +4,7 @@ import { settled } from '../settle';
 import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account, openAccount } from './backend';
+import { account, signUp, type Account, openAccount, entitle } from './backend';
 import { openLatestOwnPost } from '../latest-own-post';
 import { documentFiles } from '../fixtures/document-attachments.mjs';
 
@@ -94,9 +94,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await signUp(b, bob);
     await signUp(c, carol);
     for (const a of [alice, bob, carol]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, b, alice, bob);
     await connect(page, c, alice, carol);
@@ -259,9 +257,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
 test('public PDF and Office posts expose preview images and explicit file downloads', async ({ page, request }, info) => {
   const alice = account('publicdocuments');
   await signUp(page, alice);
-  const cli = cliDevice();
-  await cli.login(alice.email);
-  cli.run(['development-entitlement']);
+  await entitle(alice);
   await page.goto('/#posts');
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
