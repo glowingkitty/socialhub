@@ -40,12 +40,15 @@ final class ContactShortcutsUITests: SocialHubUITestCase {
         let app = launch(section: "people")
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
+        XCTAssertEqual(app.buttons["spotlight-search-setting"].value as? String, "On")
+        // What the index holds is one tap away: This device → "Learn more".
+        openSettingsSheet(app, "privacy-device-more")
         let summary = any(app, "spotlight-search-summary")
         waitFor(summary)
         XCTAssertTrue(summary.label.contains("contacts"))
         XCTAssertTrue(summary.label.contains("where you met"))
         XCTAssertTrue(summary.label.contains("phone numbers"))
-        XCTAssertEqual(app.buttons["spotlight-search-setting"].value as? String, "On")
         snapshot(app, "\(device)-light-spotlight-contacts")
+        closeSettingsSheet(app)
     }
 }

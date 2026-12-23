@@ -201,33 +201,19 @@ extension AppModel {
     }
 }
 
-/// Settings → Privacy: "Show message previews in widgets" (off by default; iPhone, iPad and Mac).
+/// Settings → Privacy → This device: "Show message previews in widgets" (off by default; iPhone,
+/// iPad and Mac; native only). One switch row; what widgets show is under "Learn more" (`summary`).
 struct WidgetPreviewSettingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
+
+    @MainActor static func summary(_ model: AppModel) -> String {
+        model.appLock.settings.enabled ? L10n.Widgets.settingPaused : L10n.Widgets.settingSummary
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                model.widgetPreviews.toggle()
-            } label: {
-                HStack {
-                    Text(L10n.Widgets.settingTitle).font(.lexend(13.3))
-                    Spacer()
-                    Text(model.widgetPreviews ? L10n.Common.on : L10n.Common.off).font(.lexend(12.8))
-                        .foregroundStyle(theme.muted)
-                }
-                .foregroundStyle(theme.ink)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityValue(model.widgetPreviews ? L10n.Common.on : L10n.Common.off)
-            .accessibilityIdentifier("widget-previews-setting")
-            Text(model.appLock.settings.enabled ? L10n.Widgets.settingPaused : L10n.Widgets.settingSummary)
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("widget-previews-summary")
+        SettingsSwitchRow(.chat, L10n.Widgets.settingTitle, isOn: model.widgetPreviews,
+                          identifier: "widget-previews-setting") { next in
+            model.widgetPreviews = next
         }
     }
 }

@@ -168,6 +168,6 @@ export function SettingsSheetRow({ icon, label, detail, value, tone, heading, ch
 }
 
 /** A section's save or error line inside its card (polite live region; takes no room when empty). */
-export function SettingsStatus({ children }: { children?: ReactNode }) {
-  return <p className="settings-status" role="status">{children}</p>;
+export function SettingsStatus({ children, alert }: { children?: ReactNode; /** A failure the person must notice. */ alert?: boolean }) {
+  return <p className="settings-status" role={alert ? "alert" : "status"}>{children}</p>;
 }

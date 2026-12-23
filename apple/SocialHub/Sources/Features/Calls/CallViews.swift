@@ -940,70 +940,32 @@ struct CallLineView: View {
     }
 }
 
-/// Settings → Privacy and security (web `CallRelaySetting`).
+/// Settings → Privacy → Calls and photos → Always relay calls (web `CallRelaySetting`); the
+/// explanation (calls.relayNote) is under the section's "Learn more".
 struct CallRelaySettingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
     var body: some View {
         let on = model.calls?.alwaysRelay ?? model.alwaysRelayCalls
-        VStack(alignment: .leading, spacing: 6) {
-            Button { model.setAlwaysRelayCalls(!on) } label: {
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(on ? theme.accent : theme.page)
-                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
-                        .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.inverse) } }
-                        .frame(width: 20, height: 20)
-                    Text(CallText.relaySetting).font(.lexend(13.6)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(CallText.relaySetting)
-            .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
-            .accessibilityIdentifier("call-always-relay")
-            Text(CallText.relayNote).font(.lexend(10.4)).foregroundStyle(theme.muted)
+        SettingsSwitchRow(.shield, L10n.Settings.psRelay, detail: L10n.Settings.psRelayDetail, isOn: on,
+                          identifier: "call-always-relay") { next in
+            model.setAlwaysRelayCalls(next)
         }
-        .padding(.top, 10)
     }
 }
 
 #if os(iOS)
-/// Settings → Privacy and security (iPhone and iPad only, CallKit): "Show calls in iPhone Recents",
-/// off by default like Signal; the note says iOS syncs Recents to iCloud (CallKitController).
+/// Settings → Privacy → This device (iPhone and iPad only, CallKit): "Show calls in iPhone Recents",
+/// off by default like Signal; that iOS syncs Recents to iCloud is under "Learn more"
+/// (L10n.Calls.recentsNote, CallKitController).
 struct CallRecentsSettingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    private var label: String {
+    @MainActor static var label: String {
         UIDevice.current.userInterfaceIdiom == .pad ? L10n.Calls.recentsToggleIpad : L10n.Calls.recentsToggleIphone
     }
     var body: some View {
-        let on = model.callsInRecents
-        VStack(alignment: .leading, spacing: 6) {
-            Button { model.setCallsInRecents(!on) } label: {
-                HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(on ? theme.accent : theme.page)
-                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
-                        .overlay { if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(theme.inverse) } }
-                        .frame(width: 20, height: 20)
-                    Text(label).font(.lexend(13.6)).foregroundStyle(theme.ink).multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
-            .accessibilityIdentifier("calls-in-recents")
-            Text(L10n.Calls.recentsNote).font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("calls-in-recents-note")
+        SettingsSwitchRow(.call, Self.label, isOn: model.callsInRecents, identifier: "calls-in-recents") { next in
+            model.setCallsInRecents(next)
         }
-        .padding(.top, 10)
     }
 }
 #endif

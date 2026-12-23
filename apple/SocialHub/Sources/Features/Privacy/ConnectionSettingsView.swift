@@ -1,9 +1,9 @@
 // Settings for connection requests (docs/specs/invite-links.md):
-// - Privacy and security → Rejected requests: rejecting is silent (to them the request still
-//   looks pending); each row has the photo, the name and Undo, which puts it back in People.
-// - Privacy and security → Blocked people: everyone you blocked, with Unblock (never reconnects).
-// - Notifications and reminders → Email notifications → New connection requests and New message
-//   requests (docs/specs/message-requests.md): emailed only while no SocialHub app is installed
+// (owner, 23 Dec 2026: one row each; lists open in the bottom sheet)
+// - Privacy → Blocked and declined → Declined connection requests: rejecting is silent (to them
+//   the request still looks pending); each row has the photo, the name and Undo.
+// - Privacy → Blocked and declined → Blocked people: everyone you blocked, with Unblock.
+// - Notifications → Email → New connection requests (docs/specs/message-requests.md): emailed only while no SocialHub app is installed
 //   on your devices; the email never names the person.
 // Accounts only in live mode (the fixture demo plays an account).
 //
@@ -25,43 +25,41 @@ struct RejectedRequestsView: View {
 
     var body: some View {
         if model.connectionSettingsAvailable {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.Requests.rejectedTitle)
-                    .font(.lexend(15.2, .bold))
-                    .foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(RequestCopy.rejectedNote)
-                    .font(.lexend(12.8))
-                    .foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("rejected-requests-note")
-                if let rows {
-                    if rows.isEmpty {
-                        Text(L10n.Requests.rejectedEmpty)
-                            .font(.lexend(12.8))
-                            .foregroundStyle(theme.muted)
-                            .accessibilityIdentifier("rejected-requests-empty")
-                    } else {
-                        VStack(spacing: 8) {
-                            ForEach(rows) { row($0) }
+            SettingsSheetRow(icon: .declined, label: L10n.Settings.psDeclinedConnections,
+                             value: rows.map { $0.isEmpty ? L10n.Settings.psNone : String($0.count) } ?? "",
+                             heading: L10n.Requests.rejectedTitle, identifier: "rejected-requests-row") { _ in
+                VStack(alignment: .leading, spacing: 10) {
+                    note(RequestCopy.rejectedNote)
+                        .accessibilityIdentifier("rejected-requests-note")
+                    if let rows {
+                        if rows.isEmpty {
+                            note(L10n.Requests.rejectedEmpty)
+                                .accessibilityIdentifier("rejected-requests-empty")
+                        } else {
+                            VStack(spacing: 8) {
+                                ForEach(rows) { row($0) }
+                            }
                         }
+                    } else {
+                        note(L10n.Common.loading)
                     }
-                } else {
-                    Text(L10n.Common.loading).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    if !status.isEmpty {
+                        note(status).accessibilityIdentifier("rejected-requests-status")
+                    }
                 }
-                if !status.isEmpty {
-                    Text(status)
-                        .font(.lexend(12.8))
-                        .foregroundStyle(theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("rejected-requests-status")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("rejected-requests")
             }
-            .padding(.top, 18)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("rejected-requests")
             .task(id: model.guest.requests.count + model.state.dismissedMeetingRequests.count) { await load() }
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.lexend(14.4))
+            .foregroundStyle(theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(_ request: PendingRequest) -> some View {
@@ -128,37 +126,35 @@ struct BlockedPeopleView: View {
     @State private var busy: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(BlockedPeopleCopy.title)
-                .font(.lexend(15.2, .bold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(BlockedPeopleCopy.note)
-                .font(.lexend(12.8))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("blocked-people-note")
-            if model.blockedPeople.isEmpty {
-                Text(BlockedPeopleCopy.empty)
-                    .font(.lexend(12.8))
-                    .foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("blocked-people-empty")
-            } else {
-                VStack(spacing: 8) {
-                    ForEach(model.blockedPeople, id: \.self) { row($0) }
+        SettingsSheetRow(icon: .block, label: BlockedPeopleCopy.title,
+                         value: model.blockedPeople.isEmpty ? L10n.Settings.psNone : String(model.blockedPeople.count),
+                         identifier: "blocked-people-row") { _ in
+            VStack(alignment: .leading, spacing: 10) {
+                note(BlockedPeopleCopy.note)
+                    .accessibilityIdentifier("blocked-people-note")
+                if model.blockedPeople.isEmpty {
+                    note(BlockedPeopleCopy.empty)
+                        .accessibilityIdentifier("blocked-people-empty")
+                } else {
+                    VStack(spacing: 8) {
+                        ForEach(model.blockedPeople, id: \.self) { row($0) }
+                    }
+                }
+                if !status.isEmpty {
+                    note(status).accessibilityIdentifier("blocked-people-status")
                 }
             }
-            if !status.isEmpty {
-                Text(status)
-                    .font(.lexend(12.8))
-                    .foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("blocked-people-status")
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("blocked-people")
         }
-        .padding(.top, 18)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("blocked-people")
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.lexend(14.4))
+            .foregroundStyle(theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func row(_ id: String) -> some View {
@@ -213,30 +209,22 @@ struct EmailNotificationSettingsView: View {
 
     var body: some View {
         if model.connectionSettingsAvailable {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(L10n.Requests.emailTitle)
-                    .font(.lexend(15.2, .bold))
-                    .foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                SettingsCheckbox(title: L10n.Requests.emailNewRequests, on: settings?.connectionRequests ?? true,
-                                 disabled: settings == nil, identifier: "email-connection-requests") { on in
-                    Task { await toggle(on) }
-                }
-                Text((settings ?? EmailSettings(connectionRequests: true, nativeApp: !model.guest.isLive)).note)
-                    .font(.lexend(12.8))
-                    .foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("email-settings-note")
-                if !status.isEmpty {
-                    Text(status)
-                        .font(.lexend(12.8))
-                        .foregroundStyle(theme.muted)
-                        .accessibilityIdentifier("email-settings-status")
+            let current = settings ?? EmailSettings(connectionRequests: true, nativeApp: !model.guest.isLive)
+            // Notifications → Email (web `EmailNotificationSettings section`): one switch; what the
+            // email says (never who it is from) is one tap away under "Learn more".
+            SettingsSection(icon: .mail, title: L10n.Settings.psEmail,
+                            more: [SettingsMore(label: L10n.Requests.emailNewRequests, text: current.note, identifier: "email-settings-note")],
+                            identifier: "email-settings") {
+                VStack(spacing: 0) {
+                    SettingsSwitchRow(.mail, L10n.Requests.emailNewRequests,
+                                      detail: current.nativeApp ? L10n.Settings.psEmailNativeApp : L10n.Settings.psEmailDetail,
+                                      isOn: settings?.connectionRequests ?? true, disabled: settings == nil,
+                                      identifier: "email-connection-requests") { on in
+                        Task { await toggle(on) }
+                    }
+                    SettingsRowStatus(text: status, identifier: "email-settings-status")
                 }
             }
-            .padding(.top, 18)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("email-settings")
             .task {
                 do {
                     settings = try await model.emailSettings()

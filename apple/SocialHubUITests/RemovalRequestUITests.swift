@@ -50,6 +50,8 @@ final class RemovalRequestUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
+        // Under Calls and photos → "Learn more".
+        openSettingsSheet(app, "privacy-calls-more")
         let note = element(app, "sensitive-content-note")
         waitFor(note)
         XCTAssertEqual(note.label, "To blur nude images you receive, turn on Sensitive Content Warning in iPhone Settings > Privacy & Security.")

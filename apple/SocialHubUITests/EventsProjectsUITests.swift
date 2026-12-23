@@ -162,10 +162,13 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         revealControlsIfNeeded(app)
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "notifications")
+        // Calendar: a row with the current mode that opens the three modes in a sheet.
+        openSettingsSheet(app, "calendar-sync-mode")
         let row = app.buttons["calendar-sync-mode-\(index)"]
-        reveal(app, row, in: any(app, "demo-menu"))
+        waitFor(row)
         XCTAssertTrue(row.isSelected, "the chosen calendar mode is selected in Settings")
         snapshot(app, "\(device)-light-settings-calendar-mode-\(index)")
+        closeSettingsSheet(app)
     }
 
     func testCalendarChoiceOnlyAdd() { chooseCalendar("calendar-choice-add", expecting: 1) }

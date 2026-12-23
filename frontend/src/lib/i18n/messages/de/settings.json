@@ -401,5 +401,6 @@
   "psLanguageRegion": "Sprache und Karten",
   "psCardBackground": "Mit Hintergrund",
   "psCardPortrait": "Ganzes Porträt",
-  "psTheme": "Hell oder dunkel"
+  "psTheme": "Hell oder dunkel",
+  "psNotificationsBlockedApp": "Mitteilungen sind für SocialHub aus. Schalte sie in den Systemeinstellungen ein."
 }

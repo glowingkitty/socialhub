@@ -6,18 +6,16 @@ import SwiftUI
 import SocialHubKit
 
 struct MapsAppSettingView: View {
-    @Environment(\.theme) private var theme
     @State private var selection: MapsApp = MapsApp.stored()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ChoiceRow(title: L10n.Settings.mapsApp,
-                      options: [(MapsApp.google, L10n.Chats.placeGoogleMaps), (MapsApp.apple, L10n.Chats.placeAppleMaps)],
-                      selection: $selection, identifier: "maps-app",
-                      icons: [.google: "map-googlemaps", .apple: "map-apple"])
-            Text(L10n.Settings.mapsAppHint).font(.lexend(12)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+        // A row with the current app that opens both, with their icons (web MapsAppSetting.tsx).
+        SettingsValueRow(icon: .map, label: L10n.Settings.mapsApp,
+                         options: [SettingsChoice(MapsApp.google, .map, L10n.Chats.placeGoogleMaps, image: "map-googlemaps"),
+                                   SettingsChoice(MapsApp.apple, .map, L10n.Chats.placeAppleMaps, image: "map-apple")],
+                         selection: selection, identifier: "maps-app") { value in
+            selection = value
+            MapsApp.store(value)
         }
-        .onChange(of: selection) { _, value in MapsApp.store(value) }
     }
 }

@@ -8,15 +8,16 @@
 import XCTest
 
 final class SettingsMenuUITests: SocialHubUITestCase {
-    private let groups = ["report-problem", "account", "plan", "privacy", "security", "notifications", "connected", "appearance", "ai", "storage", "backups", "data", "legal", "removal", "about"]
+    // Web MENU_LAYOUT order (SettingsMenu.tsx): titled cards, most used first.
+    private let groups = ["account", "plan", "privacy", "security", "notifications", "appearance", "ai", "connected", "storage", "backups", "data", "report-problem", "removal", "legal", "about"]
 
     func testGroupsInOrderWithOneBackButton() {
         let app = launch()
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any)["demo-menu"])
         let labels = groups.map { app.buttons["settings-group-\($0)"].label }
-        XCTAssertEqual(labels, ["Report a problem", "Account and profile", "Billing", "Privacy", "Security", "Notifications", "Connected accounts", "Appearance",
-                                "AI", "Storage", "Backups", "Export and import", "Legal", "Request removal", "About"])
+        XCTAssertEqual(labels, ["Account and profile", "Billing", "Privacy", "Security", "Notifications", "Appearance", "AI", "Connected accounts",
+                                "Storage", "Backups", "Export and import", "Report a problem", "Request removal", "Legal", "About"])
         XCTAssertEqual(app.buttons["menu-delete-account"].label, "Delete account")
         for group in groups {
             openSettingsGroup(app, group)
@@ -59,8 +60,8 @@ final class SettingsMenuUITests: SocialHubUITestCase {
     func testEveryFormerItemIsInItsGroup() {
         let app = launch()
         app.buttons["open-menu"].tap()
-        for item in ["menu-edit-profile", "menu-verify", "reply-reminders-3", "appearance-0", "palette-0", "Use Lagoon palette",
-                     "card-style-0", "menu-export-data", "menu-add-contact", "Contact data recovery",
+        for item in ["menu-edit-profile", "menu-verify", "reply-reminders", "appearance-theme", "appearance-palette",
+                     "appearance-cards", "menu-export-data", "menu-add-contact", "Contact data recovery",
                      "menu-legal-imprint", "menu-legal-terms", "menu-legal-privacy", "menu-legal-guidelines",
                      "population-0", "Search this section", "Reset demo data"] {
             openSettingsGroup(app, SettingsGroupID.holding(item))

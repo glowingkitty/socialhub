@@ -1,4 +1,5 @@
-// Settings → Notifications and reminders → "Notify me about" (docs/specs/push-notifications.md
+// Settings → Notifications → "Notify me about" (one switch row each; where they arrive is under
+// the section's "Learn more", NotificationSwitches.note) (docs/specs/push-notifications.md
 // "Content notifications"): New messages, Group messages, Calls, Likes, Comments, all on by
 // default. Accounts: the server keeps them for every device (ops `notification_settings`,
 // `notification_settings_set`) and sends no push of a type that is off. Guests and the demo keep
@@ -38,33 +39,35 @@ struct NotificationTypeSettingsView: View {
     @State private var loaded = false
     @State private var error: String?
 
+    private func glyph(_ key: NotificationSwitches.Key) -> SettingsGlyph {
+        switch key {
+        case .messages: .chat
+        case .groups: .group
+        case .calls: .call
+        case .likes: .heart
+        case .comments: .comment
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(L10n.Notifications.typesHeading)
-                .font(.lexend(12, .semibold))
-                .foregroundStyle(theme.ink)
-                .padding(.bottom, 2)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(NotificationSwitches.Key.allCases, id: \.self) { key in
-                SettingsCheckbox(title: key.label, on: switches[key], disabled: !loaded,
-                                 identifier: "notify-\(key.rawValue)") { on in
+        VStack(spacing: 0) {
+            ForEach(Array(NotificationSwitches.Key.allCases.enumerated()), id: \.element) { index, key in
+                if index > 0 { SettingsHairline() }
+                SettingsSwitchRow(glyph(key), key.label, isOn: switches[key], disabled: !loaded,
+                                  identifier: "notify-\(key.rawValue)") { on in
                     Task { await toggle(key, on) }
                 }
             }
-            Text(NotificationSwitches.note(account: model.notificationSwitchesOnAccount))
-                .font(.lexend(10.4))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("notify-note")
             if let error {
                 Text(error)
-                    .font(.lexend(10.4))
-                    .foregroundStyle(Color.red)
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.error)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.bottom, 10)
                     .accessibilityIdentifier("notify-error")
             }
         }
-        .padding(.top, 14)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Notifications.typesHeading)
         .accessibilityIdentifier("notify-switches")

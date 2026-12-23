@@ -5499,6 +5499,7 @@ export interface MessageParams {
   "settings.psNearbyDetail": undefined;
   "settings.psNone": undefined;
   "settings.psNotificationsBlocked": undefined;
+  "settings.psNotificationsBlockedApp": undefined;
   "settings.psPasskeys": undefined;
   "settings.psPublicAudio": undefined;
   "settings.psPublicAudioAsk": undefined;

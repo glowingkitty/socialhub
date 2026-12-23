@@ -225,8 +225,11 @@ final class CallsUITests: SocialHubUITestCase {
         waitFor(recents)
         XCTAssertFalse(recents.isSelected, "off by default, like Signal")
         XCTAssertTrue(recents.label.hasPrefix("Show calls in iP"))
-        XCTAssertTrue(app.staticTexts["calls-in-recents-note"].label.contains("iCloud"))
         snapshot(app, "settings-calls-in-recents-light")
+        // That iOS syncs Recents to iCloud is under This device → "Learn more".
+        openSettingsSheet(app, "privacy-device-more")
+        XCTAssertTrue(app.staticTexts["calls-in-recents-note"].label.contains("iCloud"))
+        closeSettingsSheet(app)
         recents.tap()
         XCTAssertTrue(recents.isSelected)
         recents.tap()

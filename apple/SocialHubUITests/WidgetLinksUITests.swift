@@ -54,7 +54,9 @@ final class WidgetLinksUITests: SocialHubUITestCase {
         let setting = app.buttons["widget-previews-setting"]
         waitFor(setting)
         XCTAssertEqual(setting.value as? String, "Off")
+        openSettingsSheet(app, "privacy-device-more")
         XCTAssertTrue(any(app, "widget-previews-summary").label.contains("names and pictures"))
+        closeSettingsSheet(app)
         setting.tap()
         XCTAssertEqual(setting.value as? String, "On")
         snapshot(app, "\(device)-light-widget-previews-on")
