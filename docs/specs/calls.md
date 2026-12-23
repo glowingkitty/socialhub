@@ -349,7 +349,7 @@ Like Signal: every call, voice or video, outgoing or incoming, 1:1 or group, is 
   push came before the app had it.
 - Other calls: hold, swap and End & Accept (Interruptions above). Focus and Do Not Disturb are
   applied by iOS; a call iOS refuses (Focus, blocked) doesn't ring in the app either.
-- **Recents**: Settings → Privacy and security → "Show calls in iPhone Recents" (iPad: "iPad
+- **Recents**: Settings → Privacy → "Show calls in iPhone Recents" (iPad: "iPad
   Recents"), **off by default**, per device. The note says iOS syncs that history to iCloud. The
   CallKit handle is the chat id (never a name or number); the name is the chat's title on the
   device. Calling back from Recents (`INStartCallIntent`) opens that chat and calls.

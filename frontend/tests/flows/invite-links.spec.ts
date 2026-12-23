@@ -52,8 +52,8 @@ test("the profile link is copied, stays the same, and Reset in Settings replaces
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
   await share.getByRole("button", { name: "Close share profile" }).click();
 
-  // Reset lives in Settings → Privacy and security.
-  const menu = await openSettings(page, "Privacy and security");
+  // Reset lives in Settings → Privacy.
+  const menu = await openSettings(page, "Privacy");
   const group = menu.getByRole("group", { name: "Your profile link" });
   await group.getByRole("button", { name: "Reset link" }).click();
   const dialog = page.getByRole("dialog", { name: "Reset your profile link?" });
@@ -102,7 +102,7 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
   await share.getByRole("button", { name: "Close share profile" }).click();
 
   // Settings lists them; Undo brings one back to People.
-  const menu = await openSettings(page, "Privacy and security");
+  const menu = await openSettings(page, "Privacy");
   const rejected = menu.getByRole("group", { name: "Rejected requests" });
   await expect(rejected.getByRole("listitem")).toHaveCount(2);
   await rejected.getByRole("button", { name: "Undo reject: Sofia" }).click();
@@ -114,7 +114,7 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
 test("Settings has the email notification setting for requests", async ({ page }, info) => {
   test.skip(info.project.name !== "phone");
   await page.goto("/people");
-  const menu = await openSettings(page, "Notifications and reminders");
+  const menu = await openSettings(page, "Notifications");
   const email = menu.getByRole("group", { name: "Email notifications" });
   const toggle = email.getByRole("checkbox", { name: "New connection requests" });
   await expect(toggle).toBeChecked();

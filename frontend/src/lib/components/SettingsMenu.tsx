@@ -5,10 +5,11 @@
  * and opens its confirmation directly. The Apple app mirrors this in `SettingsMenu.swift`.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { SettingsRow } from "./SettingsRow";
 import "./SettingsMenu.css";
 import { t } from "#lib/i18n";
 
-export type SettingsIconName = "account" | "plan" | "privacy" | "security" | "notifications" | "connected" | "appearance" | "ai" | "storage" | "backups" | "data" | "legal" | "removal" | "about" | "delete";
+export type SettingsIconName = "account" | "plan" | "privacy" | "security" | "notifications" | "connected" | "appearance" | "ai" | "storage" | "backups" | "data" | "legal" | "removal" | "problem" | "about" | "delete";
 
 export interface SettingsGroup {
   id: string;
@@ -19,7 +20,35 @@ export interface SettingsGroup {
   /** A row that acts at once instead of opening a page (Delete account). */
   onSelect?: () => void;
   danger?: boolean;
+  /** The card it sits in on the menu (owner, 23 Dec 2026: grouped by what people look for). */
+  section?: SettingsMenuSection;
+  /** A short current value shown before the arrow ("Light", "@ada"). */
+  value?: string;
 }
+
+/** Menu cards, in order; a group not in MENU_LAYOUT goes at the end of the first card. */
+export type SettingsMenuSection = "you" | "privacy" | "app" | "data" | "help" | "danger";
+const SECTION_TITLES: Partial<Record<SettingsMenuSection, () => string>> = {
+  privacy: () => t("settings.sectionPrivacy"),
+  app: () => t("settings.sectionApp"),
+  data: () => t("settings.sectionData"),
+  help: () => t("settings.sectionHelp"),
+};
+const SECTION_ORDER: SettingsMenuSection[] = ["you", "privacy", "app", "data", "help", "danger"];
+/**
+ * Where each group sits, most used first within its card. Apple: SettingsGroup.menuSection and
+ * SettingsGroup.allCases order (SettingsGroups.swift) — keep the two in step.
+ */
+export const MENU_LAYOUT: [string, SettingsMenuSection][] = [
+  ["account", "you"], ["plan", "you"],
+  ["privacy", "privacy"], ["security", "privacy"],
+  ["notifications", "app"], ["appearance", "app"], ["ai", "app"], ["connected", "app"],
+  ["storage", "data"], ["backups", "data"], ["data", "data"],
+  ["report-problem", "help"], ["removal", "help"], ["legal", "help"], ["about", "help"],
+  ["delete", "danger"],
+];
+const layoutIndex = (id: string) => { const index = MENU_LAYOUT.findIndex(([group]) => group === id); return index < 0 ? MENU_LAYOUT.length : index; };
+const sectionOf = (group: SettingsGroup): SettingsMenuSection => group.section ?? MENU_LAYOUT.find(([id]) => id === group.id)?.[1] ?? "you";
 
 /** Original line icons (24×24, currentColor). */
 const ICON_PATHS: Record<SettingsIconName, string> = {
@@ -38,6 +67,8 @@ const ICON_PATHS: Record<SettingsIconName, string> = {
   data: "M8 4v13M8 4 4.5 7.5M8 4l3.5 3.5M16 20V7M16 20l-3.5-3.5M16 20l3.5-3.5",
   legal: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6",
   removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6",
+  // A speech bubble with "!": something isn't working (Report a problem).
+  problem: "M20 17H9l-5 3V5h16zM12 8.5V12M12 14.5h.01",
   about: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 11v5.5M12 7.8h.01",
   delete: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6",
 };
@@ -59,7 +90,7 @@ export default function SettingsMenu({ groups, onClose, className = "", initialO
 
   useEffect(() => {
     if (current) back.current?.focus();
-    else if (lastRow.current) root.current?.querySelector<HTMLElement>(`[data-settings-group="${lastRow.current}"]`)?.focus();
+    else if (lastRow.current) root.current?.querySelector<HTMLElement>(`[data-settings-group="${lastRow.current}"] button`)?.focus();
     root.current?.scrollTo?.({ top: 0 });
   }, [current?.id]);
 
@@ -90,22 +121,27 @@ export default function SettingsMenu({ groups, onClose, className = "", initialO
             <h2 data-component="SettingsMenu">{t("settings.title")}</h2>
             <button type="button" className="settings-close" aria-label={t("settings.closeSettings")} onClick={onClose} data-component="SettingsMenu">×</button>
           </div>
-          <ul className="settings-groups" data-component="SettingsMenu">
-            {groups.map((group) => (
-              <li key={group.id} data-component="SettingsMenu">
-                <button type="button" className="settings-row" data-settings-group={group.id} data-danger={group.danger || undefined}
-                  onClick={() => {
-                    lastRow.current = group.id;
-                    if (group.onSelect) group.onSelect();
-                    else setOpen(group.id);
-                  }} data-component="SettingsMenu">
-                  <SettingsIcon name={group.icon} />
-                  <span className="settings-label" data-component="SettingsMenu">{group.label}</span>
-                  {group.onSelect ? null : <span className="settings-chevron" aria-hidden="true">›</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {SECTION_ORDER.map((section) => {
+            const rows = groups.filter((group) => sectionOf(group) === section).sort((a, b) => layoutIndex(a.id) - layoutIndex(b.id));
+            if (!rows.length) return null;
+            const title = SECTION_TITLES[section]?.();
+            return <div key={section} className="settings-menu-section" data-settings-section={section} data-component="SettingsMenu">
+              {title ? <h3 className="settings-menu-caption" data-component="SettingsMenu">{title}</h3> : null}
+              <ul className="settings-rows settings-groups" data-grouped="" aria-label={title} data-component="SettingsMenu">
+                {rows.map((group) => (
+                  <li key={group.id} data-settings-group={group.id} data-danger={group.danger || undefined} data-component="SettingsMenu">
+                    <SettingsRow icon={<SettingsIcon name={group.icon} />} label={group.label} value={group.value}
+                      tone={group.danger ? "danger" : undefined} trailing={group.onSelect ? "none" : "arrow"}
+                      onClick={() => {
+                        lastRow.current = group.id;
+                        if (group.onSelect) group.onSelect();
+                        else setOpen(group.id);
+                      }} />
+                  </li>
+                ))}
+              </ul>
+            </div>;
+          })}
         </>
       )}
     </div>

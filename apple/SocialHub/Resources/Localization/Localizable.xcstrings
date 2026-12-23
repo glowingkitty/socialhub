@@ -14355,13 +14355,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people."
+            "value": "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ wird als Kontakt getrennt und aus deinen Leuten entfernt. %1$@ kann dir dann nicht schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage schicken, und erfährt nichts davon. Du kannst die Blockierung unter Einstellungen → Privatsphäre und Sicherheit → Blockierte Leute aufheben."
+            "value": "%1$@ wird als Kontakt getrennt und aus deinen Leuten entfernt. %1$@ kann dir dann nicht schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage schicken, und erfährt nichts davon. Du kannst die Blockierung unter Einstellungen → Privatsphäre → Blockierte Leute aufheben."
           }
         }
       }
@@ -82229,13 +82229,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people."
+            "value": "%1$@ will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy → Blocked people."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ wird getrennt und aus deinen Leuten entfernt. %1$@ kann dir keine Nachrichten schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage senden. %1$@ erfährt davon nichts. Du kannst die Blockierung unter Einstellungen → Privatsphäre und Sicherheit → Blockierte Personen aufheben."
+            "value": "%1$@ wird getrennt und aus deinen Leuten entfernt. %1$@ kann dir keine Nachrichten schreiben, dich nicht anrufen und dir keine Nachrichtenanfrage senden. %1$@ erfährt davon nichts. Du kannst die Blockierung unter Einstellungen → Privatsphäre → Blockierte Personen aufheben."
           }
         }
       }
@@ -89461,13 +89461,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request removal of content"
+            "value": "Request removal"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernung von Inhalten beantragen"
+            "value": "Entfernung beantragen"
           }
         }
       }
@@ -92419,13 +92419,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data: export and import"
+            "value": "Export and import"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daten: Export und Import"
+            "value": "Export und Import"
           }
         }
       }
@@ -92470,13 +92470,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notifications and reminders"
+            "value": "Notifications"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mitteilungen und Erinnerungen"
+            "value": "Mitteilungen"
           }
         }
       }
@@ -92504,13 +92504,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Privacy and security"
+            "value": "Privacy"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Privatsphäre und Sicherheit"
+            "value": "Privatsphäre"
           }
         }
       }
@@ -92521,13 +92521,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request removal of content"
+            "value": "Request removal"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entfernung von Inhalten beantragen"
+            "value": "Entfernung beantragen"
           }
         }
       }
@@ -92555,13 +92555,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Storage & data"
+            "value": "Storage"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speicher & Daten"
+            "value": "Speicher"
           }
         }
       }
@@ -93291,6 +93291,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moderationsstatus"
+          }
+        }
+      }
+    },
+    "settings.moreAbout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More about these settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr zu diesen Einstellungen"
           }
         }
       }
@@ -94757,6 +94774,737 @@
         }
       }
     },
+    "settings.psAccount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account and app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto und App"
+          }
+        }
+      }
+    },
+    "settings.psBirthdayDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the morning"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am Morgen"
+          }
+        }
+      }
+    },
+    "settings.psBlockNudesDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem Gerät geprüft"
+          }
+        }
+      }
+    },
+    "settings.psBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocked and declined"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blockiert und abgelehnt"
+          }
+        }
+      }
+    },
+    "settings.psCalendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add joined events to calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events in den Kalender eintragen"
+          }
+        }
+      }
+    },
+    "settings.psCalendarDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asks each time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragt jedes Mal"
+          }
+        }
+      }
+    },
+    "settings.psCallsPhotos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls and photos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe und Fotos"
+          }
+        }
+      }
+    },
+    "settings.psCatchUpDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to two a week"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höchstens zwei pro Woche"
+          }
+        }
+      }
+    },
+    "settings.psCheckins": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check-ins"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check-ins"
+          }
+        }
+      }
+    },
+    "settings.psCheckinsDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At events and saved spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Events und gespeicherten Orten"
+          }
+        }
+      }
+    },
+    "settings.psCheckinsOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus"
+          }
+        }
+      }
+    },
+    "settings.psCopyLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy profile link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil-Link kopieren"
+          }
+        }
+      }
+    },
+    "settings.psCopyLinkDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone with it can message you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer ihn hat, kann dir schreiben"
+          }
+        }
+      }
+    },
+    "settings.psDeclinedConnections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Declined connection requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgelehnte Verbindungsanfragen"
+          }
+        }
+      }
+    },
+    "settings.psEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail"
+          }
+        }
+      }
+    },
+    "settings.psEmailDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only while no app is installed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur solange keine App installiert ist"
+          }
+        }
+      }
+    },
+    "settings.psEmailNativeApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not sent: your app notifies you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht gesendet: deine App meldet sich"
+          }
+        }
+      }
+    },
+    "settings.psFindMe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find me by username or number"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über Nutzername oder Nummer finden"
+          }
+        }
+      }
+    },
+    "settings.psHideFromPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide me from People"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht in Leute zeigen"
+          }
+        }
+      }
+    },
+    "settings.psHideFromPeopleDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your link still works"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Link funktioniert weiter"
+          }
+        }
+      }
+    },
+    "settings.psLastActive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last active"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt aktiv"
+          }
+        }
+      }
+    },
+    "settings.psLastActiveDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Leute, die du getroffen hast"
+          }
+        }
+      }
+    },
+    "settings.psMessageRequests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenanfragen"
+          }
+        }
+      }
+    },
+    "settings.psMessageRequestsDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From people you haven’t met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von Leuten, die du nicht getroffen hast"
+          }
+        }
+      }
+    },
+    "settings.psMutedSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t suggest at"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht vorschlagen bei"
+          }
+        }
+      }
+    },
+    "settings.psNearbyDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location stays on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standort bleibt auf diesem Gerät"
+          }
+        }
+      }
+    },
+    "settings.psNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine"
+          }
+        }
+      }
+    },
+    "settings.psPasskeys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkeys and devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkeys und Geräte"
+          }
+        }
+      }
+    },
+    "settings.psPublicAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio in public posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio in öffentlichen Beiträgen"
+          }
+        }
+      }
+    },
+    "settings.psPublicAudioAsk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask each time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Mal fragen"
+          }
+        }
+      }
+    },
+    "settings.psPublicAudioAudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio"
+          }
+        }
+      }
+    },
+    "settings.psPublicAudioTranscript": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transkript"
+          }
+        }
+      }
+    },
+    "settings.psReach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can reach you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer dich erreichen kann"
+          }
+        }
+      }
+    },
+    "settings.psReadReceipts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read receipts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesebestätigungen"
+          }
+        }
+      }
+    },
+    "settings.psReadReceiptsDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only if you both have them on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur wenn ihr beide sie anhabt"
+          }
+        }
+      }
+    },
+    "settings.psRelay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always relay calls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe immer weiterleiten"
+          }
+        }
+      }
+    },
+    "settings.psRelayDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hides your IP address"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbirgt deine IP-Adresse"
+          }
+        }
+      }
+    },
+    "settings.psReminders": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerungen"
+          }
+        }
+      }
+    },
+    "settings.psResetLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset profile link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil-Link zurücksetzen"
+          }
+        }
+      }
+    },
+    "settings.psResetLinkDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Old links stop working"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alte Links funktionieren nicht mehr"
+          }
+        }
+      }
+    },
+    "settings.psSeen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What others see"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was andere sehen"
+          }
+        }
+      }
+    },
+    "settings.psTestDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checks each of your devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüft jedes deiner Geräte"
+          }
+        }
+      }
+    },
+    "settings.psThisDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Gerät"
+          }
+        }
+      }
+    },
     "settings.reauthNote": {
       "extractionState": "manual",
       "localizations": {
@@ -94958,6 +95706,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Demo-Änderungen konnten nicht gespeichert werden."
+          }
+        }
+      }
+    },
+    "settings.sectionApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        }
+      }
+    },
+    "settings.sectionData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Daten"
+          }
+        }
+      }
+    },
+    "settings.sectionHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help and legal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hilfe und Rechtliches"
+          }
+        }
+      }
+    },
+    "settings.sectionPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy and safety"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privatsphäre und Sicherheit"
           }
         }
       }

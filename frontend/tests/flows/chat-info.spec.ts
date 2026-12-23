@@ -107,7 +107,7 @@ test('Block: confirm, the chat says so (no call, no composer), Settings → Bloc
   await expect(page.getByRole('button', { name: 'Call Lena' })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0);
 
-  const menu = await openSettings(page, 'Privacy and security');
+  const menu = await openSettings(page, 'Privacy');
   const blocked = menu.getByRole('group', { name: 'Blocked people' });
   await expect(blocked.getByText('Lena')).toBeVisible();
   await blocked.getByRole('button', { name: /^Unblock Lena/ }).click();

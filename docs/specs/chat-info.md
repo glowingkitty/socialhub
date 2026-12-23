@@ -41,7 +41,7 @@ The old "Chat options" popover (web) and options sheet (Apple, the empty dark bo
 
 Confirmation: "Block Lena? Lena will be disconnected and removed from your people. They can’t
 message you, call you or send you a message request. They won’t be told. You can unblock them in
-Settings → Privacy and security → Blocked people."
+Settings → Privacy → Blocked people."
 
 - Ends the connection both ways (with the same key rotation as removing a connection), so they
   leave your people.
@@ -53,7 +53,7 @@ Settings → Privacy and security → Blocked people."
 - Server: `POST /blocks`, `DELETE /blocks/{id}`, `GET /blocks` (docs/specs/message-requests.md
   "Block"). The list of blocked people is also kept in the end-to-end encrypted settings record
   (`blocked_people`), synced to your devices.
-- **Settings → Privacy and security → Blocked people** lists everyone you blocked with Unblock.
+- **Settings → Privacy → Blocked people** lists everyone you blocked with Unblock.
   Unblocking never reconnects; a new "We've met" is needed.
 
 ## Call history lines

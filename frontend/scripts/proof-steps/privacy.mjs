@@ -26,7 +26,7 @@ export default async function steps(page) {
   await page.waitForTimeout(1600);
   await imprint.getByRole("button", { name: "Close Imprint" }).click();
   await page.waitForTimeout(500);
-  await openMenu(page, "Data: export and import");
+  await openMenu(page, "Export and import");
   await page.getByRole("button", { name: "Export my data" }).click();
   const exporting = page.getByRole("dialog", { name: "Export my data" });
   await exporting.waitFor();

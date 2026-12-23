@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-// Settings → Notifications and reminders → "Notify me about": the five switches, then the test
+// Settings → Notifications → "Notify me about": the five switches, then the test
 // notification (docs/specs/push-notifications.md "Content notifications").
 export default async function notificationTypes(page, { caption }) {
   // Headless Chromium can't show notifications: a stand-in with permission granted.
@@ -21,9 +21,9 @@ export default async function notificationTypes(page, { caption }) {
     if (!(await menu.isVisible())) await opener.first().click();
     await expect(menu).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
-  caption("Settings, Notifications and reminders.");
+  caption("Settings, Notifications.");
   await page.waitForTimeout(500);
-  await menu.getByRole("button", { name: "Notifications and reminders", exact: true }).click();
+  await menu.getByRole("button", { name: "Notifications", exact: true }).click();
   const group = menu.getByRole("group", { name: "Notify me about" });
   await group.scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);

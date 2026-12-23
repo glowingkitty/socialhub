@@ -50,7 +50,7 @@ connection with the private profile. The share link doesn't touch it.
   from the address bar at once (the profile opens as a panel, like any profile), sets `no-referrer`, and keeps the link in
   memory and this tab's sessionStorage so signing up in between keeps it. The code reaches the
   server only in request bodies.
-- **Reset** (Settings → Privacy and security → Your profile link → Reset link) stores the next
+- **Reset** (Settings → Privacy → Your profile link → Reset link) stores the next
   version: the old code stops at once. Chats that already started stay (block to stop one).
 - Guests have no profile link: their Share shows the in-person QR code only.
 

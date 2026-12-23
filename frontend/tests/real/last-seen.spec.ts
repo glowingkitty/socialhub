@@ -78,7 +78,7 @@ test('people met in person see a rough last seen; sealed on the server; off hide
     }
 
     // Alice turns it off: she sees nobody's at once, and Bob no longer sees hers.
-    const menu = await openSettings(page, 'Privacy and security');
+    const menu = await openSettings(page, 'Privacy');
     const toggle = menu.getByTestId('last-seen-setting');
     await expect(toggle).toBeChecked(LONG);
     await toggle.uncheck();

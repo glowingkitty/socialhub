@@ -17,9 +17,9 @@ async function openChat(page: Page, name: string, demo = 'web-only') {
 const bubble = (page: Page, text: string) =>
   page.getByRole('log', { name: 'Messages' }).locator('[data-message-id]').filter({ hasText: text }).first();
 
-test('Storage & data lists kept photos per chat and the largest files, and deletes them in this browser only', async ({ page }) => {
+test('Storage lists kept photos per chat and the largest files, and deletes them in this browser only', async ({ page }) => {
   await page.goto('/?media-demo#people');
-  const menu = await openSettings(page, 'Storage & data');
+  const menu = await openSettings(page, 'Storage');
   const chats = menu.getByRole('list', { name: 'Storage by chat' });
   await expect(chats.locator('li')).toHaveCount(2);
   await expect(chats.locator('li').first()).toContainText('Christopher');
@@ -47,7 +47,7 @@ test('Storage & data lists kept photos per chat and the largest files, and delet
 
 test('auto-download switches start from the defaults and persist in this browser', async ({ page }) => {
   await page.goto('/#people');
-  let menu = await openSettings(page, 'Storage & data');
+  let menu = await openSettings(page, 'Storage');
   const videosMobile = () => menu.getByRole('switch', { name: 'Videos on mobile data' });
   await expect(menu.getByRole('switch', { name: 'Photos on mobile data' })).toBeChecked();
   await expect(menu.getByRole('switch', { name: 'Voice messages on Wi-Fi' })).toBeChecked();
@@ -58,7 +58,7 @@ test('auto-download switches start from the defaults and persist in this browser
   await videosMobile().check();
   await menu.getByRole('switch', { name: 'Photos on Wi-Fi' }).uncheck();
   await page.reload();
-  menu = await openSettings(page, 'Storage & data');
+  menu = await openSettings(page, 'Storage');
   await expect(videosMobile()).toBeChecked();
   await expect(menu.getByRole('switch', { name: 'Photos on Wi-Fi' })).not.toBeChecked();
 });

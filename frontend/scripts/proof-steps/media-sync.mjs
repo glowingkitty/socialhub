@@ -23,11 +23,11 @@ async function openChat(page, name) {
 const bubble = (page, text) => page.getByRole("log", { name: "Messages" }).locator("[data-message-id]").filter({ hasText: text }).first();
 
 export default async function steps(page, { caption, checkpoint }) {
-  caption("Settings → Storage & data: auto-download per type, for Wi-Fi and mobile data.");
+  caption("Settings → Storage: auto-download per type, for Wi-Fi and mobile data.");
   const opener = page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first();
   await opener.click();
   const menu = page.getByRole("dialog", { name: "Settings" });
-  await menu.getByRole("button", { name: "Storage & data", exact: true }).click();
+  await menu.getByRole("button", { name: "Storage", exact: true }).click();
   await expect(menu.getByRole("switch", { name: "Videos on mobile data" })).toBeVisible();
   await page.waitForTimeout(1200);
   await checkpoint("auto-download");

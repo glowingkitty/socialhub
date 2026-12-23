@@ -2,7 +2,7 @@
 // shows "Not available on this device" with "Request from your other device", then "Requested ·
 // waiting for your other device", then the photo (the demo's other device answers); an unknown
 // sender's photo (a profile-link chat with someone not met) stays blurred with "Tap to download"
-// until tapped; Settings → Storage & data lists auto-download per type and network with the
+// until tapped; Settings → Storage lists auto-download per type and network with the
 // defaults, the notes, usage per chat and the largest files, and deletes on this device only; the
 // new device's transfer banner at the top of Chats. Demo fixtures: `-SHMediaSyncPreview` (web
 // `?media-demo=native`, the same seeds; MediaSyncDemo in the kit). Named screenshots: chat-media-not-available,

@@ -8,6 +8,8 @@ import { REAL_BACKEND } from "#lib/backend";
 import { session } from "#lib/backend/real";
 import { t } from "#lib/i18n";
 import { loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsSheetRow, SettingsStatus } from "./SettingsRow";
 import "./MessageRequestSettings.css";
 
 export default function PublicAudioSetting() {
@@ -32,13 +34,17 @@ export default function PublicAudioSetting() {
       setStatus(t("privacy.saveSettingFailed"));
     }
   }
+  const value = choice === "audio" ? t("settings.psPublicAudioAudio") : choice === "transcript" ? t("settings.psPublicAudioTranscript") : t("settings.psPublicAudioAsk");
   return (
-    <div className="message-request-settings" role="group" aria-labelledby="public-audio-setting-title" data-component="PublicAudioSetting">
-      <h3 id="public-audio-setting-title">{t("privacy.publicAudioTitle")}</h3>
-      <p className="note">{t(choice === "audio" ? "privacy.publicAudioChoseAudio"
-        : choice === "transcript" ? "privacy.publicAudioChoseTranscript" : "privacy.publicAudioUnset")}</p>
-      {choice && <button type="button" className="button outline" onClick={() => void reset()}>{t("privacy.publicAudioAskAgain")}</button>}
-      <p className="status" role="status">{status}</p>
-    </div>
+    <>
+      <SettingsSheetRow icon={<SettingsGlyph name="mic" />} label={t("settings.psPublicAudio")} value={value} heading={t("privacy.publicAudioTitle")} testId="public-audio-setting">
+        {(close) => <>
+          <p>{t(choice === "audio" ? "privacy.publicAudioChoseAudio"
+            : choice === "transcript" ? "privacy.publicAudioChoseTranscript" : "privacy.publicAudioUnset")}</p>
+          {choice && <button type="button" className="button outline" onClick={() => { close(); void reset(); }}>{t("privacy.publicAudioAskAgain")}</button>}
+        </>}
+      </SettingsSheetRow>
+      <SettingsStatus>{status}</SettingsStatus>
+    </>
   );
 }

@@ -17,7 +17,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint?.("appearance");
   await menu.getByRole("button", { name: "Back to Settings" }).click();
   await pause(page, 500);
-  await menu.getByRole("button", { name: "Data: export and import", exact: true }).click();
+  await menu.getByRole("button", { name: "Export and import", exact: true }).click();
   caption("Export, add and import contacts live under Data");
   await pause(page, 1500);
   await checkpoint?.("data");
