@@ -662,17 +662,38 @@ fn subscribers_change_plan_on_the_portals_confirm_page() {
     let mut bob = s.user("bob", false);
     let mut moved = subscription(&id, "active", "max", "month");
     moved["customer"] = json!("cus_other");
-    calls.lock().unwrap().subscriptions.insert("sub_1".into(), moved.clone());
+    calls
+        .lock()
+        .unwrap()
+        .subscriptions
+        .insert("sub_1".into(), moved.clone());
     // A subscription of another customer is never taken over.
-    assert_eq!(alice.post_json("/billing/refresh", json!({})).unwrap()["plan"], "plus");
+    assert_eq!(
+        alice.post_json("/billing/refresh", json!({})).unwrap()["plan"],
+        "plus"
+    );
     moved["customer"] = json!("cus_1");
-    calls.lock().unwrap().subscriptions.insert("sub_1".into(), moved);
-    assert_eq!(alice.post_json("/billing/refresh", json!({})).unwrap()["plan"], "max");
+    calls
+        .lock()
+        .unwrap()
+        .subscriptions
+        .insert("sub_1".into(), moved);
+    let r = alice.post_json("/billing/refresh", json!({})).unwrap();
+    assert_eq!(r["plan"], "max");
     assert_eq!(billing(&mut alice)["plan"], "max");
     // Someone without a subscription reads nothing back.
-    assert_ne!(bob.post_json("/billing/refresh", json!({})).unwrap()["plan"], "max");
+    assert_ne!(
+        bob.post_json("/billing/refresh", json!({})).unwrap()["plan"],
+        "max"
+    );
     // A later webhook still applies (the read-back kept the event time).
-    deliver(&s, "evt_3", "customer.subscription.updated", ANCHOR + 60, subscription(&id, "active", "pro", "month"));
+    deliver(
+        &s,
+        "evt_3",
+        "customer.subscription.updated",
+        ANCHOR + 60,
+        subscription(&id, "active", "pro", "month"),
+    );
     assert_eq!(billing(&mut alice)["plan"], "pro");
 }
 
