@@ -12,7 +12,7 @@ container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
 stored() { # prints the stored key on stdout (for pipes only)
   docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$container" sh -c \
     'VAULT_TOKEN=$(cat); export VAULT_TOKEN; exec vault kv get -mount=kv -field=stripe_secret_key socialhub/staging' \
-    < "$read_token" 2>/dev/null
+    < "$read_token" 2>/dev/null | tr -d '[:space:]'
 }
 status() { # status < key: Stripe's answer to a harmless read
   local key; key=$(cat)
@@ -28,6 +28,7 @@ if [[ ${1:-} == --check ]]; then
 fi
 [[ -s $token_file ]] || { echo "Vault write token missing: $token_file" >&2; exit 2; }
 read -rsp "SocialHub Stripe SANDBOX secret key (sk_test_... or rk_test_..., hidden): " key </dev/tty; echo >/dev/tty
+key="${key//[[:space:]]/}"
 case "$key" in
   sk_test_*|rk_test_*) ;;
   *live*) unset key; echo "live key refused: live keys go only to socialhub-1 with app-secret" >&2; exit 1 ;;
