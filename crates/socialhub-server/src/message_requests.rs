@@ -401,6 +401,9 @@ async fn block(
     // A block ends the connection like a disconnect (both directions, key rotation) ...
     let ended = crate::social::connected(&mut tx, &a.id, &d.account_id).await?
         && crate::social::end_connection(&mut tx, &a.id, &d.account_id).await?;
+    if ended && s.settings.privacy_delete_ended {
+        crate::social::forget_connection(&mut tx, &a.id, &d.account_id).await?;
+    }
     // ... and silently declines pending requests either way (the sender keeps seeing pending).
     sqlx::query(
         "UPDATE message_requests SET state='declined', decided_at=now()

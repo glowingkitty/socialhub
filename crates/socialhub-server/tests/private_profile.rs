@@ -71,7 +71,10 @@ fn private_profile_is_ciphertext_and_needs_a_valid_code_and_the_key() {
 
     let code = ari.connection_code_with_profile().unwrap();
     let token = field(&code, "token");
-    let key = field(&code, "profile_key");
+    // PA-4: the code never carries the key any more; old apps still put it in the QR, and the
+    // server's by-code path (switch `privacy_qr_strict` off) is what this test covers.
+    assert!(code["profile_key"].is_null());
+    let key = ari.private_profile_qr_key().unwrap();
     assert_eq!(key.len(), 43);
     assert!(!stored.to_string().contains(&key));
 
@@ -286,7 +289,7 @@ fn private_profile_fetches_and_updates_are_rate_limited() {
         "429: profile_rate_limited",
     );
     let code = a.connection_code_with_profile().unwrap();
-    let (token, key) = (field(&code, "token"), field(&code, "profile_key"));
+    let (token, key) = (field(&code, "token"), a.private_profile_qr_key().unwrap());
     b.private_profile_fetch(&token, &key).unwrap();
     // Invalid codes count too, so the limit also slows down guessing.
     fail(

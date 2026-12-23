@@ -237,7 +237,11 @@ fn an_address_in_an_older_private_profile_moves_to_the_record() {
     assert_eq!(view["visibility"], "close_friends");
     let code = ari.connection_code_with_profile().unwrap();
     let fetched = scanner
-        .private_profile_fetch(&field(&code, "token"), &field(&code, "profile_key"))
+        // The by-code path old apps still use (PA-4: new codes carry no key; it's the owner's).
+        .private_profile_fetch(
+            &field(&code, "token"),
+            &ari.private_profile_qr_key().unwrap(),
+        )
         .unwrap();
     assert_eq!(fetched["shared"], json!({"name":"Ari"}));
 }

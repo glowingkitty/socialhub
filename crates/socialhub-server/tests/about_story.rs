@@ -194,7 +194,9 @@ fn private_story_items_are_sealed_and_open_only_with_the_profile_key() {
     // Someone with the QR key opens it, in order and with the anchor.
     let code = owner.connection_code_with_profile().unwrap();
     let token = code["token"].as_str().unwrap().to_owned();
-    let key = code["profile_key"].as_str().unwrap().to_owned();
+    // The by-code path old apps still use (PA-4: new codes carry no key; it's the owner's).
+    assert!(code["profile_key"].is_null());
+    let key = owner.private_profile_qr_key().unwrap();
     let opened = friend.private_profile_fetch(&token, &key).unwrap();
     assert_eq!(
         opened["shared"]["story"][0]["answer"],

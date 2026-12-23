@@ -963,6 +963,9 @@ pub(crate) const PRIVATE_RELATION: &str =
      OR EXISTS(SELECT 1 FROM connection_requests WHERE (state='pending'
                AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)))
                OR (state='rejected' AND sender_id=$1 AND recipient_id=$2)))";
+/// With `privacy_qr_strict` (PA-4) only an active connection reads the private profile.
+pub(crate) const ACTIVE_CONNECTION: &str =
+    "EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)";
 /// Who may send someone a peer card: [`PRIVATE_RELATION`], and the two sides of a profile link
 /// chat, so the person who wrote can tell the owner their name (a card for someone not met never
 /// carries the private profile).
@@ -1114,10 +1117,19 @@ async fn connections(
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
         result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision,"connected_at":p.connected_at.map(timestamp)}));
     }
+    // PA-2: a digest of the active peer ids lets a client notice a deleted row (an ended
+    // connection) even when another connection arrived meanwhile; nothing is stored for it.
+    let mut peers: Vec<String> =
+        sqlx::query_scalar("SELECT peer_id FROM connections WHERE owner_id=$1 AND active")
+            .bind(&a.id)
+            .fetch_all(&mut *c)
+            .await?;
+    peers.sort();
+    let active_digest = crate::security::hash(peers.join("\n").as_bytes());
     c.commit().await?;
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(
-        json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active}),
+        json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active,"active_digest":active_digest}),
     ))
 }
 async fn disconnect(
@@ -1130,6 +1142,9 @@ async fn disconnect(
     let mut tx = s.pool.begin().await?;
     if !end_connection(&mut tx, &a.id, &peer).await? {
         return Err(ApiError::unavailable());
+    }
+    if s.settings.privacy_delete_ended {
+        forget_connection(&mut tx, &a.id, &peer).await?;
     }
     tx.commit().await?;
     Ok(Json(
@@ -1173,6 +1188,30 @@ pub(crate) async fn end_connection(c: &mut PgConnection, a: &str, b: &str) -> Re
         .await?;
     }
     Ok(true)
+}
+/// PA-2: after [`end_connection`], delete what tied the two together: both connection rows,
+/// every connection request between them and their peer cards. Their devices notice the
+/// vanished row through `active_digest` in the connection list and rebuild it. Chats, posts and audiences stay (later stages). Runs in the caller's
+/// transaction, with both account rows already locked by `end_connection`.
+pub(crate) async fn forget_connection(c: &mut PgConnection, a: &str, b: &str) -> Result<()> {
+    sqlx::query("DELETE FROM connections WHERE (owner_id=$1 AND peer_id=$2) OR (owner_id=$2 AND peer_id=$1)")
+        .bind(a)
+        .bind(b)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("DELETE FROM connection_requests WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)")
+        .bind(a)
+        .bind(b)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query(
+        "DELETE FROM peer_cards WHERE (owner_id=$1 AND peer_id=$2) OR (owner_id=$2 AND peer_id=$1)",
+    )
+    .bind(a)
+    .bind(b)
+    .execute(&mut *c)
+    .await?;
+    Ok(())
 }
 /// The server no longer stores who is a close friend: clients keep that list end-to-end
 /// encrypted and rotate the close-friends key themselves (docs/specs/posting.md).

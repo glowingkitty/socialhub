@@ -9,7 +9,7 @@ use crate::{
     error::{ApiError, Result},
     limits::{self, ClientIp},
     security::{canonical, current_device, envelope, exact, opaque_id, verify},
-    social::{SignedPacket, PRIVATE_RELATION},
+    social::{SignedPacket, ACTIVE_CONNECTION, PRIVATE_RELATION},
     state::Account,
     AppState,
 };
@@ -177,6 +177,11 @@ async fn by_code(
     Query(q): Query<Code>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
+    // PA-4: holding a code (or a photo of one) never opens the private profile; it opens once
+    // both sides confirmed, with the key from the issuer's peer card.
+    if s.settings.privacy_qr_strict {
+        return Err(ApiError::new(403, "private_profile_after_confirm"));
+    }
     charge_fetch(&s, &a, &ip).await?;
     let owner = crate::connection_codes::check_without_use(&s, &a, &q.code).await?;
     let (version, packet) = stored(&s, &owner).await?;
@@ -193,7 +198,12 @@ async fn by_peer(
     let a = current_device(&s, &h).await?;
     opaque_id(&owner)?;
     charge_fetch(&s, &a, &ip).await?;
-    let allowed: bool = sqlx::query_scalar(&format!("SELECT {PRIVATE_RELATION}"))
+    let relation = if s.settings.privacy_qr_strict {
+        ACTIVE_CONNECTION
+    } else {
+        PRIVATE_RELATION
+    };
+    let allowed: bool = sqlx::query_scalar(&format!("SELECT {relation}"))
         .bind(&a.id)
         .bind(&owner)
         .fetch_one(&s.pool)
