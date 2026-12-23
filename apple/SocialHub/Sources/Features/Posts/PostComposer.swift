@@ -816,7 +816,7 @@ struct PostComposer: View {
                 if canPost { openSchedule(picker: true) }
             }
             .onChange(of: picker) { _, value in if value != .scheduled { holdScheduled = false } }
-            .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
+            .accessibilityLabel(composer.publishing ? (composer.scheduling ? ComposerCopy.scheduling : ComposerCopy.posting) : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
         )
     }
