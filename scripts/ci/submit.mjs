@@ -1,6 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
@@ -72,7 +73,18 @@ function save() {
   renameSync(temp, recordPath);
 }
 function selected(platform, head = revision) {
-  return execFileSync('node', ['scripts/ci/affected.mjs', base, head, platform], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  // affected.mjs reads the checkout, so an earlier commit (the server/web part) is selected in a
+  // temporary worktree of that commit (23 Dec: "Checkout differs from candidate").
+  const cwd = head === revision ? process.cwd() : mkdtempSync(join(tmpdir(), 'tier1-part-'));
+  try {
+    if (head !== revision) git('worktree', 'add', '--quiet', '--detach', cwd, head);
+    return execFileSync('node', ['scripts/ci/affected.mjs', base, head, platform], { cwd, encoding: 'utf8' })
+      .split('\n').filter(Boolean);
+  } finally {
+    if (head !== revision) {
+      try { git('worktree', 'remove', '--force', cwd); } catch { rmSync(cwd, { recursive: true, force: true }); }
+    }
+  }
 }
 save();
 const title = `Apple CI tier1 ${token}`;
