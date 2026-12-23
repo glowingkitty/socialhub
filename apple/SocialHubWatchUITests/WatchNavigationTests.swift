@@ -386,8 +386,10 @@ final class WatchNavigationTests: XCTestCase {
 
     // Owner feedback, 20 Dec 2026: the long press shows Like, Comment and Share; Share opens the
     // QR code with the plain link under it. Events and spaces have the same Share at the top.
+    // A public post has the link; someone else's met post has none (only its author makes the
+    // key link, WatchShare.post, the iPhone PostShare rule).
     func testViewerShareAndGatheringShare() {
-        let app = openViewer()
+        let app = openViewer("drawing")
         app.press(forDuration: 0.8)
         XCTAssertTrue(element(app, "watch-viewer-actions").waitForExistence(timeout: 3))
         XCTAssertTrue(element(app, "watch-viewer-like").exists)
@@ -399,6 +401,15 @@ final class WatchNavigationTests: XCTestCase {
         XCTAssertTrue(element(app, "watch-share-item-link").exists, "the plain link under it")
         shot(app, "08-post-share-qr")
         app.terminate()
+
+        let met = openViewer()
+        met.press(forDuration: 0.8)
+        XCTAssertTrue(element(met, "watch-viewer-share").waitForExistence(timeout: 3))
+        element(met, "watch-viewer-share").tap()
+        XCTAssertTrue(element(met, "watch-share-withheld").waitForExistence(timeout: 8), "only the author shares a met post")
+        XCTAssertFalse(element(met, "watch-share-item-qr").exists, "no QR code for someone else's met post")
+        shot(met, "08-post-share-withheld")
+        met.terminate()
 
         let event = launch(["-SHTab", "events", "-SHRoute", "event:crafting"])
         XCTAssertTrue(element(event, "watch-share-event").waitForExistence(timeout: 10))
