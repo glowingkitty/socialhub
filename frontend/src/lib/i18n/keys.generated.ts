@@ -4880,6 +4880,14 @@ export interface MessageParams {
   "profile.saved": undefined;
   "profile.savedNotice": undefined;
   "profile.saving": undefined;
+  "profile.scanConnected": { "name": string | number };
+  "profile.scanConnectedSomeone": undefined;
+  "profile.scanKeep": undefined;
+  "profile.scanRemoveBlock": undefined;
+  "profile.scanRemoveFailed": undefined;
+  "profile.scanRemoveNote": undefined;
+  "profile.scanRemoved": { "name": string | number };
+  "profile.scanRemoving": undefined;
   "profile.scanToConnect": undefined;
   "profile.selectWhatToShare": undefined;
   "profile.sending": undefined;
@@ -5181,6 +5189,7 @@ export interface MessageParams {
   "server.pushNewComment": undefined;
   "server.pushNewGroupMessage": undefined;
   "server.pushNewMessage": undefined;
+  "server.pushQrConnected": undefined;
   "server.pushTest": undefined;
   "server.reportAllowed": undefined;
   "server.reportRemoved": undefined;
