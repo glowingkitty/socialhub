@@ -848,6 +848,7 @@ targets:
       - path: SocialHubUITests/CommunityReviewUITests.swift
       - path: SocialHubUITests/ChatMessageMenuUITests.swift
       - path: SocialHubUITests/ComposerSurfaceUITests.swift
+      - path: SocialHubUITests/LaunchWithWindow.swift
       - path: SocialHubUITests/ImageCropGestureUITests.swift
       - path: SocialHubUITests/ContactInviteUITests.swift
     dependencies:
