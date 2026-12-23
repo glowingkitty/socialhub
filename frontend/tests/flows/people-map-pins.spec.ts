@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { settled } from '../settle';
 
 // People map pins: only real home addresses, as round photo pins with the house badge
 // at the bottom right, cluster counts at the bottom left, and photos that fill the circle.
@@ -52,6 +53,9 @@ test('a home-address cluster keeps its house badge (bottom right) next to the co
     await page.waitForTimeout(400);
   }
   await expect(cluster).toBeVisible();
+  // Measure once the zoom animation has finished (the markers move while it runs).
+  await settled(page);
+  await expect.poll(async () => (await box(cluster.locator('.people-map-count'))).cx < (await box(cluster.locator('.people-map-cluster'))).cx).toBe(true);
   const bubble = await box(cluster.locator('.people-map-cluster'));
   const count = await box(cluster.locator('.people-map-count'));
   const house = await box(cluster.locator('[data-badge="home"]'));
