@@ -1234,6 +1234,9 @@ public final class LiveSession {
         public var token: String
         public var startsAt: Date
         public var endsAt: Date
+        /// The code's own one-time key (`&o=`, Marco's decision B): fresh for every code, made by
+        /// the core, shown only in the QR. nil from cores that don't make one.
+        public var once: String? = nil
     }
 
     /// The codes made on this device (`qr_code_local`, docs/specs/offline-qr.md): the current
@@ -1255,7 +1258,7 @@ public final class LiveSession {
             guard let token = code["token"].text, let start = code["starts_at_ms"].double,
                   let end = code["ends_at_ms"].double else { return nil }
             return LocalCode(token: token, startsAt: Date(timeIntervalSince1970: start / 1000),
-                             endsAt: Date(timeIntervalSince1970: end / 1000))
+                             endsAt: Date(timeIntervalSince1970: end / 1000), once: code["once"].text)
         }
     }
 
@@ -1306,6 +1309,12 @@ public final class LiveSession {
             do {
                 upcoming.removeAll { $0.endsAt <= clock() }
                 // From memory first, before anything awaits: the QR is drawn in the first frame.
+                // A scan used the code on screen (one-time codes, PA-28): show the next one at once.
+                if codeUsed {
+                    codeUsed = false
+                    if let shown = shownCodeToken { upcoming.removeAll { $0.token == shown } }
+                }
+                let fresh = upcoming.isEmpty
                 if upcoming.isEmpty, let instant = instantConnectionCodes() {
                     upcoming = instant.codes
                     profileKey = instant.profileKey
@@ -1314,9 +1323,11 @@ public final class LiveSession {
                     upcoming = local.codes
                     profileKey = local.profileKey
                 }
+                if fresh, !upcoming.isEmpty { publishOnceCopies(upcoming) }
                 if let code = upcoming.first(where: { $0.startsAt <= clock() }) ?? upcoming.first {
                     // A code made on the device names nobody: no username beside it.
-                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey, met: connectionMetHint?())
+                    shownCodeToken = code.token
+                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey, met: connectionMetHint?(), once: code.once)
                     connectionCodeError = nil
                     wait = .milliseconds(max(250, Int(code.endsAt.timeIntervalSince(clock()) * 1000) + 50))
                     if lastQRSync.map({ clock().timeIntervalSince($0) > 600 }) ?? true {
@@ -1341,8 +1352,106 @@ public final class LiveSession {
                 if CoreErrors.code(error) == CoreError.profileRequired.code { return }
                 connectionCodeError = CoreErrors.message(error)
             }
-            do { try await sleep(wait) } catch { return }
+            // A scan cuts the wait short (`scanned()` cancels the nap), so the next code shows at once.
+            let sleep = self.sleep
+            let nap = Task { try await sleep(wait) }
+            codeNap = nap
+            do {
+                try await withTaskCancellationHandler { try await nap.value } onCancel: { nap.cancel() }
+            } catch {
+                if Task.isCancelled { return }
+            }
+            codeNap = nil
         }
+    }
+
+    /// The token of the code on screen, and whether a scan used it (`runScanWatch`).
+    @ObservationIgnored private var shownCodeToken: String?
+    @ObservationIgnored private var codeUsed = false
+    @ObservationIgnored private var codeNap: Task<Void, Error>?
+
+    /// Leaves one sealed profile-key copy per code (`qr_copies_publish`, PA-29), in the
+    /// background: the code shows without it, and a scan without a copy takes the strict path
+    /// (PA-32). The core leaves none in lockdown mode (PA-31).
+    private func publishOnceCopies(_ codes: [LocalCode]) {
+        let wire = codes.compactMap { code -> JSONValue? in
+            guard let once = code.once else { return nil }
+            return ["token": .string(code.token), "once": .string(once)]
+        }
+        guard !wire.isEmpty else { return }
+        background { _ = try? await self.call("qr_copies_publish", ["codes": .array(wire)]) }
+    }
+
+    // MARK: Scans of your code (Marco, 23 Dec: speed after a scan)
+
+    /// Who connected with your code most recently (name and photo from their sealed
+    /// introduction), for the notice with "Remove and block". nil once dismissed.
+    public var scanNotice: ScanNotice?
+    /// Called on the main actor when a code of yours was used (the app plays a haptic).
+    @ObservationIgnored public var onScanned: (@MainActor () -> Void)?
+    /// The long-poll fetch (tests replace it).
+    @ObservationIgnored public var scanWaitFetch: ScanWatch.Fetch = ScanWatch.fetch
+
+    /// While the QR is on screen: waits on the server's long-poll, which answers the moment a
+    /// code of yours is redeemed (push instead of polling). Cancel the task to stop.
+    public func runScanWatch() async {
+        while !Task.isCancelled {
+            guard let watch = try? await call("connection_code_watch"), let base = watch["url"].text else {
+                do { try await sleep(.seconds(5)) } catch { return }
+                continue
+            }
+            var count = watch["count"].int ?? 0
+            let started = clock()
+            // A watch id lives ten minutes on the server: ask for a new one before that.
+            while !Task.isCancelled, clock().timeIntervalSince(started) < 540 {
+                guard let url = ScanWatch.waitURL(base, after: count) else { return }
+                do {
+                    guard let next = ScanWatch.count(try await scanWaitFetch(url)) else { break }
+                    if next > count {
+                        count = next
+                        await scanned(advance: true)
+                    }
+                } catch {
+                    if Task.isCancelled { return }
+                    do { try await sleep(.seconds(2)) } catch { return }
+                    break
+                }
+            }
+        }
+    }
+
+    /// A code of yours was used (the long-poll, or the `qr_connected` push): the next code at
+    /// once, who it was, and the background work.
+    /// `advance` only from the long-poll, which tells exactly once per scan; the push may come
+    /// as well and must not skip a code nobody used.
+    public func scanned(advance: Bool = false) async {
+        if advance {
+            codeUsed = true
+            codeNap?.cancel()
+            onScanned?()
+        }
+        if let rows = try? await call("connection_requests", ["scanned": true, "newest": true]), let newest = ScanNotice.newest(rows) {
+            scanNotice = newest
+            onChange?()
+        }
+        background {
+            _ = try? await self.call("peer_cards_publish_new")
+            try? await self.refreshConnections()
+        }
+    }
+
+    /// "Remove and block" on the notice (PA-30): ends the connection, which rotates your
+    /// profile key, and blocks them. What they already saw can't be taken back.
+    public func removeAndBlockScanner(_ notice: ScanNotice) async throws {
+        _ = try await call("connection_remove_block", ["id": .string(notice.accountId)])
+        if scanNotice == notice { scanNotice = nil }
+        try? await refreshConnections()
+        onChange?()
+    }
+
+    public func dismissScanNotice() {
+        scanNotice = nil
+        onChange?()
     }
 
     // MARK: Private profile (docs/specs/private-profile.md)

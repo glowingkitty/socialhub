@@ -311,6 +311,10 @@ final class AlertPushes: NSObject {
         // Connection requests and message requests: both open People, where their cards are.
         case .connectionRequest, .messageRequest:
             model.openRequests(reduced: false)
+        // Someone connected with your QR code (PA-30): People, with who it was and "Remove and block".
+        case .qrConnected:
+            if model.section != .people { model.select(.people) }
+            if let live = model.guest.live { Task { await live.scanned() } }
         case .message:
             guard action == UNNotificationDefaultActionIdentifier,
                   let destination = NotificationChatDestination(payload: payload) else { return }
@@ -383,6 +387,15 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
             || notification.request.content.categoryIdentifier == PhotoQuestions.categoryId
             || info[CheckinNotices.spaceKey] != nil {
             completionHandler([.banner, .list, .sound])
+            return
+        }
+        // Someone connected with your QR code while the app is open: the in-app notice shows who
+        // (their sealed introduction) with "Remove and block", instead of the contentless banner.
+        if kind == NotificationKind.qrConnected.rawValue {
+            Task { @MainActor in
+                if let live = AlertPushes.shared.model?.guest.live { await live.scanned() }
+            }
+            completionHandler([])
             return
         }
         // A join request while the app is open: the in-app banner names the group.

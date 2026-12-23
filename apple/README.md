@@ -4506,6 +4506,14 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- **QR option B and the fast scan (23 Dec 2026).** Built on web and Apple in the same task. Apple
+  isn't compiled yet; it goes into the one macOS run at the end. Differences:
+  - Allowed: the haptics (web vibrates where the browser supports it), and APNs alerts for
+    `qr_connected` where the web uses Web Push.
+  - Defect to align: Apple shows the "connected with your QR code" notice anywhere in the app
+    (AppShell), while the web shows it on the share screen. Follow-up: the web shows it app-wide
+    too.
+
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
   Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.
 
