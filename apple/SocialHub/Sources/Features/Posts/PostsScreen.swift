@@ -214,6 +214,10 @@ struct PostsScreen: View {
                         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
                         .frame(maxWidth: .infinity)
                 }
+                // "Your scheduled post", above "Your latest post" (ScheduledOwnPosts.swift).
+                ScheduledOwnPosts(collapse: 12)
+                    .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+                    .frame(maxWidth: .infinity)
                 if !grid, let pinned {
                     VStack(alignment: .leading, spacing: 0) {
                         LatestOwnHeading()

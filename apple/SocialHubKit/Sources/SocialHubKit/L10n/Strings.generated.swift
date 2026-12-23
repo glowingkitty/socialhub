@@ -10591,8 +10591,12 @@ extension L10n {
     }
 
     public enum Schedule {
+        /// Open your scheduled post, {when}: {text}
+        public static func a11yOpenScheduled(when: String, text: String) -> String { L10n.format("schedule.a11yOpenScheduled", "Open your scheduled post, %1$@: %2$@", [L10n.Arg.string(when), L10n.Arg.string(text)]) }
         /// Schedule
         public static var action: String { L10n.string("schedule.action", "Schedule") }
+        /// Your scheduled posts
+        public static var allScheduled: String { L10n.string("schedule.allScheduled", "Your scheduled posts") }
         /// The SocialHub post is scheduled. Check Buffer for destinations that couldn’t be scheduled.
         public static var bufferFailed: String { L10n.string("schedule.bufferFailed", "The SocialHub post is scheduled. Check Buffer for destinations that couldn’t be scheduled.") }
         /// Manage this schedule in Buffer before editing or cancelling it here.
@@ -10607,6 +10611,10 @@ extension L10n {
         public static var cancelError: String { L10n.string("schedule.cancelError", "Couldn’t cancel the schedule.") }
         /// Change the time: {when}
         public static func changeTime(when: String) -> String { L10n.format("schedule.changeTime", "Change the time: %1$@", [L10n.Arg.string(when)]) }
+        /// Change time
+        public static var changeTimeButton: String { L10n.string("schedule.changeTimeButton", "Change time") }
+        /// Close
+        public static var closeScheduled: String { L10n.string("schedule.closeScheduled", "Close") }
         /// that one goes to other accounts
         public static var collisionChannels: String { L10n.string("schedule.collisionChannels", "that one goes to other accounts") }
         /// that one goes to close friends
@@ -10637,8 +10645,16 @@ extension L10n {
         public static func dayFull(limit: String) -> String { L10n.format("schedule.dayFull", "This day is full: %1$@ posts a day. Pick another day.", [L10n.Arg.string(limit)]) }
         /// That day is already full with posts. Pick another day; your post is kept.
         public static var dayFullError: String { L10n.string("schedule.dayFullError", "That day is already full with posts. Pick another day; your post is kept.") }
+        /// Delete this scheduled post? It won't be posted, here or on Buffer.
+        public static var deleteConfirm: String { L10n.string("schedule.deleteConfirm", "Delete this scheduled post? It won't be posted, here or on Buffer.") }
+        /// Delete
+        public static var deleteScheduled: String { L10n.string("schedule.deleteScheduled", "Delete") }
         /// Edit schedule
         public static var edit: String { L10n.string("schedule.edit", "Edit schedule") }
+        /// Edit
+        public static var editPost: String { L10n.string("schedule.editPost", "Edit") }
+        /// Text of the post
+        public static var editText: String { L10n.string("schedule.editText", "Text of the post") }
         /// No scheduled messages.
         public static var emptyMessages: String { L10n.string("schedule.emptyMessages", "No scheduled messages.") }
         /// No scheduled posts.
@@ -10663,6 +10679,8 @@ extension L10n {
         public static var openSchedule: String { L10n.string("schedule.openSchedule", "Schedule") }
         /// The post hasn’t passed the safety checks yet.
         public static var postNotApproved: String { L10n.string("schedule.postNotApproved", "The post hasn’t passed the safety checks yet.") }
+        /// Post now
+        public static var postNow: String { L10n.string("schedule.postNow", "Post now") }
         /// Post scheduled.
         public static var postScheduled: String { L10n.string("schedule.postScheduled", "Post scheduled.") }
         /// Post text
@@ -10675,16 +10693,24 @@ extension L10n {
         public static var removeTime: String { L10n.string("schedule.removeTime", "Remove the time") }
         /// Couldn’t save the schedule.
         public static var saveError: String { L10n.string("schedule.saveError", "Couldn’t save the schedule.") }
+        /// Save text
+        public static var saveText: String { L10n.string("schedule.saveText", "Save text") }
+        /// Save time
+        public static var saveTime: String { L10n.string("schedule.saveTime", "Save time") }
         /// Schedule for {when}
         public static func scheduleFor(when: String) -> String { L10n.format("schedule.scheduleFor", "Schedule for %1$@", [L10n.Arg.string(when)]) }
         /// Buffer at the same time
         public static var scheduledBuffer: String { L10n.string("schedule.scheduledBuffer", "Buffer at the same time") }
         /// Scheduled · {when}
         public static func scheduledFor(when: String) -> String { L10n.format("schedule.scheduledFor", "Scheduled · %1$@", [L10n.Arg.string(when)]) }
+        /// Scheduled post
+        public static var scheduledPost: String { L10n.string("schedule.scheduledPost", "Scheduled post") }
         /// Set time
         public static var setTime: String { L10n.string("schedule.setTime", "Set time") }
         /// Schedule this post
         public static var sheetTitle: String { L10n.string("schedule.sheetTitle", "Schedule this post") }
+        /// {count, plural, one {Show all (#)} other {Show all (#)}}
+        public static func showAll(count: Int) -> String { L10n.plural("schedule.showAll", count: count, english: L10n.Forms(one: "Show all (%1$lld)", other: "Show all (%1$lld)"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Time
         public static var time: String { L10n.string("schedule.time", "Time") }
         /// That was quick. Wait a minute, then schedule the next one; your post is kept.
@@ -10695,6 +10721,14 @@ extension L10n {
         public static var waiting: String { L10n.string("schedule.waiting", "Waiting for the sender to sync") }
         /// You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.
         public static var waitingFull: String { L10n.string("schedule.waitingFull", "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.") }
+        /// {day} at {time}
+        public static func whenDay(day: String, time: String) -> String { L10n.format("schedule.whenDay", "%1$@ at %2$@", [L10n.Arg.string(day), L10n.Arg.string(time)]) }
+        /// Today at {time}
+        public static func whenToday(time: String) -> String { L10n.format("schedule.whenToday", "Today at %1$@", [L10n.Arg.string(time)]) }
+        /// Tomorrow at {time}
+        public static func whenTomorrow(time: String) -> String { L10n.format("schedule.whenTomorrow", "Tomorrow at %1$@", [L10n.Arg.string(time)]) }
+        /// Your scheduled post
+        public static var yourScheduledPost: String { L10n.string("schedule.yourScheduledPost", "Your scheduled post") }
     }
 
     public enum Settings {

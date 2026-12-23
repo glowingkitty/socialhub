@@ -45,7 +45,7 @@ function elsewhere(other: NearbyPost, audience?: string, channels: string[] = []
  * cancel). Setting a time doesn't post yet: the time shows as a card above Post, which becomes
  * "Schedule". Apple counterpart: PostScheduleSheet.swift.
  */
-export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNames, onSetTime, onClose, nearby = [], self, audience, channels, dayLimit, onOpenPost }: PostScheduleSheetProps) {
+export function PostScheduleTime({ at, bufferNames, onSetTime, onClose, nearby = [], self, audience, channels, dayLimit, onOpenPost, setLabel }: Omit<PostScheduleSheetProps, "schedules" | "canSchedule"> & { setLabel?: string }) {
   const ids = useId();
   const [value, setValue] = useState(() => splitLocal(at ? new Date(at) : defaultScheduleTime(new Date())));
   const [error, setError] = useState("");
@@ -66,7 +66,7 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
     onClose();
   }
 
-  const top = canSchedule ? <div className="post-schedule-time" data-component="PostScheduleSheet">
+  return <div className="post-schedule-time" data-component="PostScheduleSheet">
     <div className="post-schedule-fields">
       <label htmlFor={`${ids}-date`}>{t("schedule.date")}
         <input id={`${ids}-date`} type="date" value={value.date} min={limits.min} max={limits.max} required
@@ -95,9 +95,17 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
     </div>}
     {bufferNames.length > 0 && <p className="post-schedule-buffer">{t("schedule.bufferSameTime", { names: bufferNames.join(", ") })}</p>}
     {error && <p role="alert">{error}</p>}
-    <button type="button" className="button primary" onClick={set}>{t("schedule.setTime")}</button>
-  </div> : undefined;
+    <button type="button" className="button primary" onClick={set}>{setLabel ?? t("schedule.setTime")}</button>
+  </div>;
 
+}
+
+/**
+ * The one schedule sheet of the post composer (see PostScheduleTime for the time panel).
+ */
+export default function PostScheduleSheet(props: PostScheduleSheetProps) {
+  const { schedules, canSchedule, onClose } = props;
+  const top = canSchedule ? <PostScheduleTime {...props} /> : undefined;
   return <MessageSchedule kind="post" schedules={schedules} compose={false} canCompose={false}
     onCompose={async () => undefined} onClose={onClose} top={top} />;
 }

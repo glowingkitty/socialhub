@@ -84,6 +84,8 @@ struct ProfileTabContent: View {
             : ListGrouper.flatList(visibleItems)
         let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
         VStack(alignment: .leading, spacing: 0) {
+        // Only you see your scheduled posts, at the top of your own Posts tab (ScheduledOwnPosts.swift).
+        if own { ScheduledOwnPosts(gap: 12) }
         if let hidden {
             hiddenPin(hidden)
         } else if pinned != nil {

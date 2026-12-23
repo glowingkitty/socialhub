@@ -50,5 +50,22 @@
   "waitingFull": "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.",
   "collisionPublic": "that one is public",
   "collisionMet": "that one goes to people you’ve met",
-  "collisionClose": "that one goes to close friends"
+  "collisionClose": "that one goes to close friends",
+  "whenToday": "Today at {time}",
+  "whenTomorrow": "Tomorrow at {time}",
+  "whenDay": "{day} at {time}",
+  "a11yOpenScheduled": "Open your scheduled post, {when}: {text}",
+  "scheduledPost": "Scheduled post",
+  "closeScheduled": "Close",
+  "editText": "Text of the post",
+  "saveText": "Save text",
+  "saveTime": "Save time",
+  "deleteConfirm": "Delete this scheduled post? It won't be posted, here or on Buffer.",
+  "deleteScheduled": "Delete",
+  "editPost": "Edit",
+  "postNow": "Post now",
+  "yourScheduledPost": "Your scheduled post",
+  "showAll": "{count, plural, one {Show all (#)} other {Show all (#)}}",
+  "allScheduled": "Your scheduled posts",
+  "changeTimeButton": "Change time"
 }

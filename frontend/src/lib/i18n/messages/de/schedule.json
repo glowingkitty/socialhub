@@ -50,5 +50,22 @@
   "waitingFull": "Du hast 100 geplante Beiträge. Sobald einer rausgeht oder du einen löschst, kannst du weitere planen.",
   "collisionPublic": "der ist öffentlich",
   "collisionMet": "der geht an Leute, die du getroffen hast",
-  "collisionClose": "der geht an enge Freunde"
+  "collisionClose": "der geht an enge Freunde",
+  "whenToday": "Heute um {time}",
+  "whenTomorrow": "Morgen um {time}",
+  "whenDay": "{day} um {time}",
+  "a11yOpenScheduled": "Deinen geplanten Beitrag öffnen, {when}: {text}",
+  "scheduledPost": "Geplanter Beitrag",
+  "closeScheduled": "Schließen",
+  "editText": "Text des Beitrags",
+  "saveText": "Text speichern",
+  "saveTime": "Zeit speichern",
+  "deleteConfirm": "Diesen geplanten Beitrag löschen? Er wird nicht gepostet, weder hier noch über Buffer.",
+  "deleteScheduled": "Löschen",
+  "editPost": "Bearbeiten",
+  "postNow": "Jetzt posten",
+  "yourScheduledPost": "Dein geplanter Beitrag",
+  "showAll": "{count, plural, one {Alle anzeigen (#)} other {Alle anzeigen (#)}}",
+  "allScheduled": "Deine geplanten Beiträge",
+  "changeTimeButton": "Zeit ändern"
 }

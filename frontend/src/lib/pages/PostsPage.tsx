@@ -8,6 +8,7 @@ import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
 import BottomSheet from "#lib/components/BottomSheet";
 import PostsOverview from "#lib/components/PostsOverview";
+import ScheduledOwnPosts from "#lib/components/ScheduledOwnPosts";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
 import { groupByCircles } from "#lib/circle-order";
 import { FILLER_MIXED, fillerGroups, fillerPeople, fillerPosts } from "#lib/demo-filler";
@@ -294,6 +295,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
       </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}
         top={<SharedVisitPost where="feed" />}
+        scheduled={<ScheduledOwnPosts />}
         pinned={pinned}
         ownMedia={ownMedia}
         pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}

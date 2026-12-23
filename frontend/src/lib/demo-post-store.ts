@@ -346,6 +346,17 @@ export async function loadLocalPosts() {
   return posts.map(({ post }) => post);
 }
 
+/** This browser's posts that are still scheduled, with their media ready to show (the Posts
+ * screen's "Your scheduled post"). */
+export async function loadScheduledLocalPosts(): Promise<{ post: Post; at: string }[]> {
+  const records = await storedLocalPosts();
+  const waiting = records.filter(({ scheduledAt }) => scheduledAt && Date.parse(scheduledAt) > Date.now());
+  for (const record of waiting) {
+    if (!mediaByPost.has(record.post.id)) register(unpackLocalPost(record));
+  }
+  return waiting.map(({ post, scheduledAt }) => ({ post, at: scheduledAt! }));
+}
+
 export async function storeLocalPost(post: Post, media: PreparedPostMedia[], audio?: PreparedPostAudio, scheduledAt?: string) {
   const clip = audio && { id: audio.id, kind: audio.kind, duration: audio.duration, transcript: audio.transcript,
     bytes: await audio.file.arrayBuffer() };
