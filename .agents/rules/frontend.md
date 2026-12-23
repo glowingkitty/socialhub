@@ -50,3 +50,18 @@ derived from the completed recordings. Report the exact checks run and link the
 latest useful successful media (or failed media if unresolved), including any
 missing evidence. No local proof requires deployment. Never enable Vercel Turbo
 machines or additional-cost build resources.
+
+## Settings and option lists (owner, 23 Dec 2026)
+
+Follow [docs/specs/settings-design.md](../../docs/specs/settings-design.md). In short: sections
+with a large icon heading; every setting is the shared `SettingsRow` (icon, short label, at most
+one short line, trailing switch / value / check / arrow); choices are `SettingsChoiceRows` or a
+`SettingsValueRow` sheet, never a browser `<select>`, radio or checkbox; longer explanations behind
+"Learn more" or in a sheet; nothing that can't be undone, costs money or is visible to others is
+hidden more than one tap away. Profile-like screens reuse `ProfileHeader`. Checks:
+`tests/flows/settings-readability.spec.ts`, `tests/components/settings-previews.spec.ts`,
+`scripts/settings-check.mjs` (in `pnpm check`).
+
+Look at your own screenshots before you send or attach them: every changed page at phone width,
+light and dark (and German where the text changed). Fix what is broken, cut off or misaligned
+first, or name it in the message.
