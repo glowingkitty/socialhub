@@ -83,24 +83,33 @@ struct SettingsRow: View {
     var value: String? = nil
     var arrow = true
     var danger = false
+    /// A row that shows its detail on tap: VoiceOver reads expanded or collapsed (web aria-expanded).
+    var expanded: Bool? = nil
     var identifier: String? = nil
     let action: () -> Void
 
     init(_ glyph: SettingsGlyph, _ label: String, detail: String? = nil, value: String? = nil, arrow: Bool = true,
-         danger: Bool = false, identifier: String? = nil, action: @escaping () -> Void) {
-        self.init(path: glyph.path, label, detail: detail, value: value, arrow: arrow, danger: danger, identifier: identifier, action: action)
+         danger: Bool = false, expanded: Bool? = nil, identifier: String? = nil, action: @escaping () -> Void) {
+        self.init(path: glyph.path, label, detail: detail, value: value, arrow: arrow, danger: danger, expanded: expanded,
+                  identifier: identifier, action: action)
     }
 
     init(path: String, _ label: String, detail: String? = nil, value: String? = nil, arrow: Bool = true,
-         danger: Bool = false, identifier: String? = nil, action: @escaping () -> Void) {
+         danger: Bool = false, expanded: Bool? = nil, identifier: String? = nil, action: @escaping () -> Void) {
         icon = path
         self.label = label
         self.detail = detail
         self.value = value
         self.arrow = arrow
         self.danger = danger
+        self.expanded = expanded
         self.identifier = identifier
         self.action = action
+    }
+
+    private var spokenValue: String {
+        let state = expanded.map { $0 ? L10n.Common.expanded : L10n.Common.collapsed }
+        return [value, state].compactMap { $0 }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -123,7 +132,7 @@ struct SettingsRow: View {
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(label)
-        .accessibilityValue(value ?? "")
+        .accessibilityValue(spokenValue)
         .accessibilityHint(detail ?? "")
         .accessibilityIdentifier(identifier ?? "")
     }
@@ -201,13 +210,16 @@ struct SettingsChoice<Value: Hashable>: Identifiable {
     let icon: String
     let label: String
     var detail: String? = nil
+    /// Destructive choices (delete) draw the icon and label in the danger colour.
+    var danger = false
     var id: Value { value }
 
-    init(_ value: Value, _ glyph: SettingsGlyph, _ label: String, detail: String? = nil) {
+    init(_ value: Value, _ glyph: SettingsGlyph, _ label: String, detail: String? = nil, danger: Bool = false) {
         self.value = value
         icon = glyph.path
         self.label = label
         self.detail = detail
+        self.danger = danger
     }
 }
 
@@ -217,24 +229,31 @@ struct SettingsChoiceRows<Value: Hashable>: View {
     let options: [SettingsChoice<Value>]
     let selection: Value
     var disabled = false
+    /// Inside a `SettingsCard`: hairlines between rows and a tint on the selected one. Otherwise
+    /// (a choices sheet) separate rounded rows, the selected one tinted with a 2 pt accent ring,
+    /// like the web `.settings-rows` / `[data-grouped]`.
+    var grouped = false
     var identifier: String? = nil
     let change: (Value) -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: grouped ? 0 : 8) {
             ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
-                if index > 0 { Divider().overlay(theme.line) }
+                if grouped && index > 0 { Rectangle().fill(theme.line).frame(height: 1) }
                 let selected = option.value == selection
+                let shape = RoundedRectangle(cornerRadius: grouped ? 0 : 16, style: .continuous)
                 Button { change(option.value) } label: {
                     SettingsRowFrame {
-                        SettingsRowIcon(path: option.icon)
-                        SettingsRowText(label: option.label, detail: option.detail)
+                        SettingsRowIcon(path: option.icon, danger: option.danger)
+                        SettingsRowText(label: option.label, detail: option.detail, danger: option.danger)
                     } trailing: {
                         StrokeGlyph(path: "m5 12.5 4.5 4.5L19 7.5", size: 20, lineWidth: 2.2) // i18n-ignore: SVG path
                             .foregroundStyle(theme.accent)
                             .opacity(selected ? 1 : 0)
                     }
-                    .background(selected ? theme.accent.opacity(0.12) : Color.clear)
+                    .background(shape.fill(selected ? theme.accent.opacity(0.12) : (grouped ? Color.clear : theme.surface)))
+                    .overlay(shape.strokeBorder(theme.accent, lineWidth: selected && !grouped ? 2 : 0))
+                    .shadow(color: grouped ? .clear : theme.shadow, radius: 2, y: 1)
                 }
                 .buttonStyle(.pressableFlat)
                 .disabled(disabled)
@@ -382,11 +401,9 @@ struct SettingsValueRow<Value: Hashable>: View {
     var body: some View {
         SettingsSheetRow(icon: icon, label: label, detail: detail,
                          value: options.first { $0.value == selection }?.label, identifier: identifier) { close in
-            SettingsCard {
-                SettingsChoiceRows(label: label, options: options, selection: selection, identifier: identifier) { value in
-                    change(value)
-                    close()
-                }
+            SettingsChoiceRows(label: label, options: options, selection: selection, identifier: identifier) { value in
+                change(value)
+                close()
             }
         }
     }

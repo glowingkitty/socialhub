@@ -395,5 +395,11 @@
   "psWhereTheyArrive": "Wo sie ankommen",
   "psNotificationsBlocked": "Mitteilungen sind in diesem Browser blockiert. Erlaube sie in den Website-Einstellungen (Symbol neben der Adresse) und lade neu.",
   "psBlockNudes": "Nacktbilder von Fremden blocken",
-  "psAudienceMetShort": "Getroffene"
+  "psAudienceMetShort": "Getroffene",
+  "psLanguageAuto": "Automatisch",
+  "psLook": "Aussehen",
+  "psLanguageRegion": "Sprache und Karten",
+  "psCardBackground": "Mit Hintergrund",
+  "psCardPortrait": "Ganzes Porträt",
+  "psTheme": "Hell oder dunkel"
 }

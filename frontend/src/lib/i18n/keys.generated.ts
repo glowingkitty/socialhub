@@ -1264,6 +1264,7 @@ export interface MessageParams {
   "common.cancel": undefined;
   "common.chats": undefined;
   "common.close": undefined;
+  "common.collapsed": undefined;
   "common.continue": undefined;
   "common.copied": undefined;
   "common.copy": undefined;
@@ -1273,6 +1274,7 @@ export interface MessageParams {
   "common.errorGeneric": undefined;
   "common.errorOffline": undefined;
   "common.events": undefined;
+  "common.expanded": undefined;
   "common.less": undefined;
   "common.loading": undefined;
   "common.more": undefined;
@@ -5471,6 +5473,8 @@ export interface MessageParams {
   "settings.psCalendar": undefined;
   "settings.psCalendarDetail": undefined;
   "settings.psCallsPhotos": undefined;
+  "settings.psCardBackground": undefined;
+  "settings.psCardPortrait": undefined;
   "settings.psCatchUpDetail": undefined;
   "settings.psCheckins": undefined;
   "settings.psCheckinsDetail": undefined;
@@ -5484,8 +5488,11 @@ export interface MessageParams {
   "settings.psFindMe": undefined;
   "settings.psHideFromPeople": undefined;
   "settings.psHideFromPeopleDetail": undefined;
+  "settings.psLanguageAuto": undefined;
+  "settings.psLanguageRegion": undefined;
   "settings.psLastActive": undefined;
   "settings.psLastActiveDetail": undefined;
+  "settings.psLook": undefined;
   "settings.psMessageRequests": undefined;
   "settings.psMessageRequestsDetail": undefined;
   "settings.psMutedSpaces": undefined;
@@ -5507,6 +5514,7 @@ export interface MessageParams {
   "settings.psResetLinkDetail": undefined;
   "settings.psSeen": undefined;
   "settings.psTestDetail": undefined;
+  "settings.psTheme": undefined;
   "settings.psThisDevice": undefined;
   "settings.psWhereTheyArrive": undefined;
   "settings.reauthNote": undefined;

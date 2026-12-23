@@ -45,7 +45,7 @@ import { demo, ui, personById, notify, resetDemo, saveDemo, runToastAction } fro
 import { profileVisit, startProfileVisit } from "#lib/profile-share";
 import { palettes } from "#lib/palettes";
 import { appearance, appearanceOptions, setAppearance } from "#lib/appearance";
-import LanguageSetting from "./LanguageSetting";
+import AppearanceSettings from "./AppearanceSettings";
 import { t, tRich, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
 /** A message key without placeholders. */
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
@@ -87,7 +87,6 @@ import { notificationSwitches, setNotificationSwitch } from "#lib/notification-s
 import { ChatPhotoProtectionSetting } from "./ChatPhotoProtection";
 import { BirthdayReminderSetting } from "./BirthdayReminderSetting";
 import CalendarSetting from "./CalendarSetting";
-import MapsAppSetting from "./MapsAppSetting";
 import { prefersAppleMaps } from "#lib/chat-place";
 import CalendarPrompt from "./CalendarPrompt";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
@@ -953,92 +952,8 @@ export default function AppShell({
                   id: "appearance", label: t("settings.groupAppearance"), icon: "appearance",
                   value: t(appearanceOptions.find((option) => option.value === appearance.preference)?.labelKey ?? "settings.appearanceSystem"),
                   content: <>
-              <LanguageSetting />
-              {prefersAppleMaps() ? <MapsAppSetting /> : null}
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {t("settings.appearance")}
-                <select
-                  aria-label={t("settings.appearance")}
-                  value={appearance.preference}
-                  onChange={(e) => setAppearance(e.currentTarget.value)}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                >
-                  {appearanceOptions.map((option, __index) => (
-                    <Fragment key={__index}>
-                      <option
-                        value={option.value}
-                        className={["sc-appshell"].filter(Boolean).join(" ")}
-                      >
-                        {t(option.labelKey)}
-                      </option>
-                    </Fragment>
-                  ))}
-                </select>
-              </label>
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {t("settings.colorPalette")}
-                <select
-                  aria-label={t("settings.colorPalette")}
-                  value={ui.palette}
-                  onChange={(e) => palette(e.currentTarget.value)}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                >
-                  {palettes.map((p, __index) => (
-                    <Fragment key={__index}>
-                      <option
-                        value={p.id}
-                        className={["sc-appshell"].filter(Boolean).join(" ")}
-                      >
-                        {t(p.nameKey)}
-                      </option>
-                    </Fragment>
-                  ))}
-                </select>
-              </label>
-              <div
-                className={["sc-appshell", "swatches"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {palettes.map((p, __index) => (
-                  <Fragment key={__index}>
-                    <button
-                      title={t(p.descriptionKey)}
-                      aria-label={t("settings.usePalette", { name: t(p.nameKey) })}
-                      onClick={() => palette(p.id)}
-                      style={{ background: p.swatch }}
-                      className={[
-                        "sc-appshell",
-                        ui.palette === p.id ? "chosen" : "",
-                      ]
-                        .filter(Boolean)
-                        .join(" ")}
-                    ></button>
-                  </Fragment>
-                ))}
-              </div>
-              <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {t("settings.peopleCardStyle")}
-                <select
-                  aria-label={t("settings.peopleCardStyle")}
-                  value={demoSettings.profileCards}
-                  onChange={(e) => setProfileCards(e.currentTarget.value)}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                >
-                  <option
-                    value={"background"}
-                    className={["sc-appshell"].filter(Boolean).join(" ")}
-                  >
-                    {t("settings.cardBackgroundPortrait")}
-                  </option>
-                  <option
-                    value={"portrait"}
-                    className={["sc-appshell"].filter(Boolean).join(" ")}
-                  >
-                    {t("settings.cardFullPortrait")}
-                  </option>
-                </select>
-              </label>
+              <AppearanceSettings palette={ui.palette} onPalette={palette} cards={demoSettings.profileCards}
+                onCards={setProfileCards} mapsApp={prefersAppleMaps()} />
                   </>,
                 },
                 { id: "ai", label: t("settings.groupAi"), icon: "ai", content: <SummaryModelSettings /> },
