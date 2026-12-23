@@ -64,11 +64,30 @@ interface Props {
   onAuthor: (id: string) => void;
   onMediaOpen?: (index: number) => void;
   startsWithComments?: boolean;
+  /** The post detail page: the whole text, no "Show more". */
+  fullText?: boolean;
 }
+/** Lines shown before "Show more" (same value as PostTextBlock.collapsedLines on Apple). */
+export const POST_TEXT_LINES = 6;
 export default function PostCard(props: Props) {
   useStore();
   const { post, query, onAuthor, onMediaOpen, startsWithComments = false } = props;
   const fullscreenRef = useLocalValue<number | null>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [textOpen, setTextOpen] = useState(false);
+  const [textCut, setTextCut] = useState(false);
+  const textAll = !!props.fullText || !!props.sharedLink;
+  // Cut only when six lines are not enough (measured, so zoom and width decide).
+  useLayoutEffect(() => {
+    const node = textRef.current;
+    if (!node || textAll) return;
+    const measure = () => { if (!textOpen) setTextCut(node.scrollHeight > node.clientHeight + 1); };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [post.text, textAll, textOpen]);
+  const textId = useId();
   const created = postCreatedAt(post);
   const now = usePostClock();
   const guest = !!useGuestAccount();
@@ -353,12 +372,19 @@ export default function PostCard(props: Props) {
         {/* Only the author: where this public post was cross-posted through Buffer. */}
         {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
         <p
-          className={["post-text"].filter(Boolean).join(" ")}
+          ref={textRef}
+          id={textId}
+          className={["post-text", !textAll && !textOpen ? "post-text-clamped" : ""].filter(Boolean).join(" ")}
           data-component="PostCard"
         >
           <Highlight text={reference?.text ?? gatherings.text} query={query} />
           {reference && <a className="post-reference" href={reference.url}>{t("posts.openOriginal")}</a>}
         </p>
+        {!textAll && (textCut || textOpen) ? (
+          <button type="button" className="post-text-toggle" data-component="PostCard"
+            aria-expanded={textOpen} aria-controls={textId}
+            onClick={() => setTextOpen(!textOpen)}>{textOpen ? t("posts.showLessText") : t("posts.showMoreText")}</button>
+        ) : null}
         {unavailable ? (
           <div className="media-button post-media-pending post-media-unavailable" role="group" aria-label={t("posts.mediaUnavailable")} data-component="PostCard">
             <span className="post-media" data-component="PostCard" />

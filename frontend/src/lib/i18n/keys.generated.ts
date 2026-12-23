@@ -4365,7 +4365,9 @@ export interface MessageParams {
   "posts.sheetPost": undefined;
   "posts.sheetPostsFrom": { "count": number; "place": string | number };
   "posts.sheetPostsHere": undefined;
+  "posts.showLessText": undefined;
   "posts.showMorePosts": undefined;
+  "posts.showMoreText": undefined;
   "posts.showOnMap": { "place": string | number };
   "posts.showPost": undefined;
   "posts.showResults": undefined;

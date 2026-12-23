@@ -21,7 +21,7 @@ struct PostDetailScreen: View {
                 Group {
                     if let post = model.postById(postId), let author = model.person(post.authorId),
                        PostCircles.canViewPost(post, author: author, own: post.authorId == model.state.me.id) {
-                        PostCard(post: post)
+                        PostCard(post: post, fullText: true)
                     } else {
                         Text(model.guest.isLive && !lookedUp ? L10n.Posts.loadingPost : L10n.Posts.noLongerAvailable)
                             .font(.lexend(14))
