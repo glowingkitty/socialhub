@@ -15,6 +15,7 @@ import { friendlyError } from "#lib/backend/errors";
 import {
   APP_STORE_SUBSCRIPTIONS, horizonMonths, limitText, money, monthsFree, planName, PLAN_ORDER, statusLine, storageCap,
   type BillingInterval, type BillingStatus, type CatalogPlan, type PaidPlan, type UsageName,
+  takeBillingReturn,
 } from "#lib/billing";
 import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaName, type QuotaPeriod } from "#lib/post-quota";
 import { billingState } from "#lib/upgrade";
@@ -286,9 +287,11 @@ export function PlansPage() {
     if (!api) return;
     let live = true;
     const url = new URL(window.location.href);
-    const checkout = url.searchParams.get("checkout");
-    const session = url.searchParams.get("session_id");
-    const changed = url.searchParams.get("change") || url.searchParams.get("portal");
+    // Taken once (billing.ts): start-up navigation may already have changed the URL.
+    const back = takeBillingReturn();
+    const checkout = back?.checkout ?? url.searchParams.get("checkout");
+    const session = back?.session ?? url.searchParams.get("session_id");
+    const changed = back?.changed || url.searchParams.get("change") || url.searchParams.get("portal");
     for (const key of ["checkout", "session_id", "change", "portal"]) url.searchParams.delete(key);
     if (checkout || changed) window.history.replaceState(window.history.state, "", url);
     const load = checkout === "success" && session ? api.finish(session) : api.status();
