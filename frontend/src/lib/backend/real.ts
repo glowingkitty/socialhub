@@ -2480,6 +2480,7 @@ const realBackend: Backend = {
       checkout: (plan: PaidPlan, interval: BillingInterval) => core<{ url: string; kind: "checkout" | "change" }>("billing_checkout", { plan, interval }),
       portal: () => core<{ url: string }>("billing_portal"),
       finish: (session: string) => core<BillingStatus>("billing_return", { session }),
+      refresh: () => core<BillingStatus>("billing_refresh"),
       welcomeSeen: async () => { await core("billing_welcome_seen"); },
     };
   },

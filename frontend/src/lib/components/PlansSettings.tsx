@@ -294,7 +294,9 @@ export function PlansPage() {
     const changed = back?.changed || url.searchParams.get("change") || url.searchParams.get("portal");
     for (const key of ["checkout", "session_id", "change", "portal"]) url.searchParams.delete(key);
     if (checkout || changed) window.history.replaceState(window.history.state, "", url);
-    const load = checkout === "success" && session ? api.finish(session) : api.status();
+    const load = checkout === "success" && session ? api.finish(session)
+      : changed && api.refresh ? api.refresh().catch(() => api.status())
+      : api.status();
     load.then((next) => {
       if (!live) return;
       if (!next) {
