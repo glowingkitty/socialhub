@@ -39,6 +39,18 @@ final class ScheduleUITests: SocialHubUITestCase {
         waitFor(app.buttons["schedule-save"])
         snapshot(app, "\(device)-light-post-schedule-date")
         app.buttons["schedule-save"].tap()
+        // Owner, build 14: once scheduled, every sheet closes and Posts shows: no empty blurred
+        // cover is left (two composer views share one model), and the field is empty again.
+        XCTAssertTrue(app.buttons["schedule-save"].waitForNonExistence(timeout: 6))
+        waitFor(input)
+        XCTAssertTrue(input.isHittable, "Posts is usable again, nothing covers it")
+        XCTAssertFalse(((input.value as? String) ?? "").contains("garden"), "the scheduled text left the composer")
+        // The scheduled post is in the list: write again, hold Post, open the list.
+        input.tap()
+        typeText(into: input, "Another one.")
+        post.press(forDuration: 0.65)
+        waitFor(app.buttons["schedule-list"])
+        app.buttons["schedule-list"].tap()
         waitFor(app.staticTexts["The community garden opens tomorrow morning."].firstMatch)
         app.buttons["schedule-edit"].firstMatch.tap()
         waitFor(app.descendants(matching: .any)["schedule-text"].firstMatch)
