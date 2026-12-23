@@ -85,13 +85,17 @@ test('mixed cluster: the house keeps the bottom right, the handshake sits above 
     await page.waitForTimeout(400);
   }
   await expect(cluster).toBeVisible();
-  const rect = (selector: string) => cluster.locator(selector).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);
-  const bubble = await rect('.people-map-cluster');
-  const house = await rect('[data-badge="home"]');
-  const hands = await rect('[data-badge="met"]');
-  expect(house.top).toBeGreaterThan(bubble.top + bubble.height / 2);
-  expect(hands.bottom).toBeLessThan(bubble.top + bubble.height / 2);
-  expect(hands.left).toBeGreaterThan(bubble.left + bubble.width / 2);
+  // One measurement of the three, once the map has settled after the zoom: measured apart,
+  // a re-clustering in between left a detached (zero-size) bubble.
+  await expect.poll(async () => cluster.evaluate((element) => {
+    const box = (selector: string) => element.querySelector(selector)?.getBoundingClientRect();
+    const bubble = box('.people-map-cluster');
+    const house = box('[data-badge="home"]');
+    const hands = box('[data-badge="met"]');
+    if (!bubble || !house || !hands || bubble.height === 0) return 'not laid out';
+    const middle = bubble.top + bubble.height / 2;
+    return [house.top > middle, hands.bottom < middle, hands.left > bubble.left + bubble.width / 2].join(' ');
+  }), { timeout: 10_000 }).toBe('true true true');
 });
 
 test('own home address: close friends only by default, everyone met as a choice; saved on this device', async ({ page }) => {
