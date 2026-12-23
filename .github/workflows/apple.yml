@@ -43,6 +43,10 @@ on:
       prepare:
         type: string
         default: ''
+      tier1_tests:
+        description: Tests the host selected per platform with devhost apple-select (JSON {"ios":["Class/test"],...}); empty selects on the runner
+        type: string
+        default: ''
       known_red:
         description: Tests already red on dev with an owner (platform:Class/test=owner per line); left out unless the change touches them
         type: string
@@ -158,6 +162,7 @@ jobs:
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       PLATFORM: ${{ matrix.platform }}
       SOCIALHUB_KNOWN_RED: ${{ inputs.known_red }}
+      SOCIALHUB_TIER1_TESTS: ${{ inputs.tier1_tests }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

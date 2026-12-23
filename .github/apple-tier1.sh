@@ -4,7 +4,12 @@ set -euo pipefail
 platform="$1"
 phase="$2"
 if [[ "$platform" == kit && "$phase" == build ]]; then exit 0; fi
-selected="$(node scripts/ci/affected.mjs "$BASE_COMMIT" "$SOURCE_COMMIT" "$platform")"
+if [[ -n "${SOCIALHUB_TIER1_TESTS:-}" ]]; then
+  # Selected on the host by the shared devhost apple-select (one mechanism for all Apple apps).
+  selected="$(python3 -I -c 'import json, os, sys; print("\n".join(json.loads(os.environ["SOCIALHUB_TIER1_TESTS"]).get(sys.argv[1], [])))' "$platform")"
+else
+  selected="$(node scripts/ci/affected.mjs "$BASE_COMMIT" "$SOURCE_COMMIT" "$platform")"
+fi
 if [[ "$phase" == test ]]; then
   tests=()
   while IFS= read -r class; do
