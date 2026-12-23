@@ -115,8 +115,23 @@ if [[ -n "$proof_dir" ]]; then
     [[ $status -ne 0 ]] || status=1
   fi
 else
-  "$python" "$runner" --repo "$root" --sandbox-root /home/user/suite-src --revision "$sha" --timeout "$timeout" -- "${command[@]}"
-  status=$?
+  # E2B at its concurrent-sandbox limit (429) is capacity, not a result: wait and ask again for up
+  # to 30 minutes instead of failing the candidate (23 Dec 2026).
+  capacity_log="$(mktemp)"
+  for attempt in $(seq 1 30); do
+    "$python" "$runner" --repo "$root" --sandbox-root /home/user/suite-src --revision "$sha" --timeout "$timeout" -- "${command[@]}" \
+      2> >(tee "$capacity_log" >&2)
+    status=$?
+    wait
+    if [[ $status -ne 0 ]] && grep -q 'maximum number of concurrent E2B sandboxes\|RateLimitException' "$capacity_log" \
+        && ! grep -q 'Revision .* in Linux E2B sandbox' "$capacity_log"; then
+      echo "e2b: E2B is at its sandbox limit; waiting 60 s and asking again ($attempt/30)" >&2
+      sleep 60
+      continue
+    fi
+    break
+  done
+  rm -f "$capacity_log"
 fi
 set -e
 elapsed=$(( $(date +%s) - started ))
