@@ -124,7 +124,7 @@ final class AlertPushes: NSObject {
     func syncConnections() async -> Bool {
         guard let live = model?.guest.live else { return false }
         await live.start()
-        await live.poll()
+        await live.syncAfterScan()
         return true
     }
 

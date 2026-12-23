@@ -3167,7 +3167,7 @@ const realBackend: Backend = {
     watchScans() {
       // The QR no longer carries the profile key (privacy PA-4): the scanner opens the profile
       // with the key in this device's peer card, published by `peer_cards_sync`.
-      return repeat(() => void core("peer_cards_sync").catch(() => {}), SCAN_WATCH_MS, {
+      return repeat(() => void core("peer_cards_publish_new").catch(() => {}), SCAN_WATCH_MS, {
         when: () => document.visibilityState === "visible" && (session.phase === "signed_in" || !!session.status?.guest_online),
       });
     },
@@ -3214,7 +3214,7 @@ const realBackend: Backend = {
       void pollSocial();
       // Privacy PA-4: the profile opens with the key in the owner's first card, which their
       // device publishes right away: look for it every second for a short while.
-      repeat(() => void pollSocial(), SCAN_WATCH_MS, { times: Math.ceil(SCAN_FOLLOW_MS / SCAN_WATCH_MS) });
+      repeat(() => void core("peer_cards_receive").catch(() => {}), SCAN_WATCH_MS, { times: Math.ceil(SCAN_FOLLOW_MS / SCAN_WATCH_MS) });
     },
     async sharePlace(peer, place) {
       await core("meeting_place_share", { peer_id: peer, place });

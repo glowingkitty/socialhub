@@ -270,7 +270,29 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
         &mut steps,
         |d| d.ok("connections", json!({})),
     );
-    let about = step(
+    // PA-4: the key comes in the owner's first card. On the wake (Apple) or the 1 s sync while
+    // the QR is shown (web), the owner sends only that card; the scanner fetches only its cards.
+    let mut owner_steps = vec![];
+    step(
+        owner,
+        "peer_cards_publish_new (wake)",
+        &mut owner_steps,
+        |d| d.ok("peer_cards_publish_new", json!({})),
+    );
+    step(&mut scanner, "peer_cards_receive (wake)", &mut steps, |d| {
+        d.ok("peer_cards_receive", json!({}))
+    });
+    let about_late = step(
+        &mut scanner,
+        "About me opens (after the owner's card)",
+        &mut steps,
+        |d| {
+            d.core
+                .call("private_profile_refresh", &json!({"peer_id":marco}), None)
+                .unwrap_or(Value::Null)
+        },
+    );
+    let _about_again = step(
         &mut scanner,
         "private_profile_refresh (About me)",
         &mut steps,
@@ -301,7 +323,6 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
     });
 
     // The owner's next poll, then the scanner's profile on the owner's side.
-    let mut owner_steps = vec![];
     let scanner_id = scanner.ok("status", json!({}))["account"]["id"]
         .as_str()
         .unwrap()
@@ -336,20 +357,9 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
             (r.is_ok(), posts)
         },
     );
-    // PA-4: the profile key comes in the owner's card (its next poll), not in the QR.
-    let about_late = step(
-        &mut scanner,
-        "About me opens (after the owner's card)",
-        &mut steps,
-        |d| {
-            d.core
-                .call("private_profile_refresh", &json!({"peer_id":marco}), None)
-                .unwrap_or(Value::Null)
-        },
-    );
     let seen = json!({
         "name_at_preview": preview["shared"]["name"],
-        "about_at_scan": about["shared"]["note"],
+        "about_at_scan": preview["shared"]["note"],
         "about": about_late["shared"]["note"],
         "picture_at_open": picture,
         "background_at_open": background,
@@ -371,13 +381,12 @@ fn qr_connect_timing_for_a_new_guest_scanning_an_account() {
     let total = report("Scanner (new guest, iOS order)", &steps);
     report("Owner (next poll)", &owner_steps);
     println!("\nseen: {seen}");
-    // Until the profile opens: the scanner's steps up to the open plus the owner's next poll
-    // (PA-4: the key travels in the owner's card), plus half the 1 s card sync that runs while
-    // the owner's QR is shown (web `watchScans`; Apple also gets the `connections_sync` wake).
+    // Until the profile opens: the scanner's steps up to the open, plus the owner's card
+    // (PA-4) and half the 1 s sync interval while the QR is shown.
     let until_open: u64 = steps
         .iter()
         .take_while(|s| s.name != "About me opens (after the owner's card)")
-        .chain(owner_steps.iter())
+        .chain(owner_steps.iter().take(1))
         .map(|s| s.ms as u64 + s.rounds * PHONE_RTT_MS)
         .sum::<u64>()
         + 500;
