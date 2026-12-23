@@ -51,9 +51,15 @@ test('a PDF shared through the installed web target arrives in two independent e
       devices.push(cli);
     }
     const [senderDevice, ...recipientDevices] = devices;
+    const recipientIds = recipientDevices.map((device) => device.run(['me']).id);
+    // The recipients' CLI devices only grant the entitlement. Signed out, their unclaimed key
+    // packages go, so each chat gets the recipient's open web device (the server claims any free
+    // package). A chat of CLI devices alone never adds the sender's web device: no device in it
+    // comes online again, and the share sheet leaves a chat still waiting for this device out.
+    for (const device of recipientDevices) device.run(['logout']);
     for (const [index, peer] of peers.entries()) {
       await connect(page, peer, sender, recipients[index]);
-      const recipientId = recipientDevices[index].run(['me']).id;
+      const recipientId = recipientIds[index];
       const chat = senderDevice.run(['chat-create', recipientId]);
       senderDevice.run(['chat-send', chat.id, 'Ready to share files.']);
     }
