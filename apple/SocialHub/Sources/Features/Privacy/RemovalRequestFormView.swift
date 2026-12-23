@@ -41,6 +41,30 @@ struct RemovalRequestFormView: View {
         }
     }
 
+    /// A reason as a choice row; the two long ones get a short label and line (web `SHORT_REASON`).
+    private static func choice(_ reason: RemovalReason) -> SettingsChoice<RemovalReason?> {
+        let glyph: SettingsGlyph = switch reason {
+        case .intimateImage: .eyeOff
+        case .sextortion: .shield
+        case .fakeImage, .imageCopyright: .photo
+        case .impersonation: .person
+        case .childSafety: .heart
+        case .illegalContent: .flag
+        case .placeOwner: .key
+        case .wrongInformation: .edit
+        case .privacy: .lock
+        case .other: .info
+        }
+        return switch reason {
+        case .intimateImage:
+            SettingsChoice<RemovalReason?>(reason, glyph, L10n.Requests.psReasonIntimate, detail: L10n.Requests.psReasonIntimateDetail, name: reason.label)
+        case .sextortion:
+            SettingsChoice<RemovalReason?>(reason, glyph, L10n.Requests.psReasonSextortion, detail: L10n.Requests.psReasonSextortionDetail, name: reason.label)
+        default:
+            SettingsChoice<RemovalReason?>(reason, glyph, reason.label)
+        }
+    }
+
     private var emailLabel: String {
         request.target == nil ? RemovalRequestCopy.emailLabel : L10n.Requests.removalEmailOptional
     }
@@ -86,7 +110,7 @@ struct RemovalRequestFormView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(request.target == nil ? RemovalRequestCopy.intro : L10n.Requests.catalogRemovalIntro).font(.lexend(15)).foregroundStyle(theme.ink)
+            Text(request.target == nil ? L10n.Requests.psRemovalIntro : L10n.Requests.catalogRemovalIntro).font(.lexend(15)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if request.target == nil {
                 Text(RemovalRequestCopy.danger).font(.lexend(13.6)).foregroundStyle(theme.muted)
@@ -94,22 +118,27 @@ struct RemovalRequestFormView: View {
                 field(RemovalRequestCopy.aboutLabel, hint: RemovalRequestCopy.aboutHint, text: $request.about,
                       limit: RemovalRequestCopy.aboutLimit, lines: 2...4, identifier: "removal-about")
             }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(RemovalRequestCopy.reasonLegend).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
-                    .padding(.bottom, 4)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(reasons, id: \.self) { reason in
-                    CheckRow(label: reason.label, round: true, selected: request.reason == reason) { request.reason = reason }
-                        .accessibilityIdentifier("removal-reason-\(reason.rawValue)")
+                // Shared choice rows (web RemovalRequestForm): long reasons show a short label and
+                // line and keep the full reason as the spoken name.
+                SettingsCard {
+                    SettingsChoiceRows(label: RemovalRequestCopy.reasonLegend, options: reasons.map(Self.choice),
+                                       selection: request.reason, grouped: true,
+                                       identify: { "removal-reason-\($0?.rawValue ?? "")" }) { request.reason = $0 }
                 }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(RemovalRequestCopy.reasonLegend)
             field(RemovalRequestCopy.whyLabel, hint: RemovalRequestCopy.whyHint, text: $request.explanation,
                   limit: RemovalRequestCopy.whyLimit, lines: 4...10, identifier: "removal-why")
             emailField
-            CheckRow(label: RemovalRequestCopy.goodFaith, round: false, selected: request.goodFaith) { request.goodFaith.toggle() }
-                .accessibilityIdentifier("removal-good-faith")
+            // The statement stays readable in full; the switch confirms it.
+            Text(RemovalRequestCopy.goodFaith).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            SettingsCard {
+                SettingsSwitchRow(.shield, L10n.Requests.psGoodFaithConfirm, isOn: request.goodFaith,
+                                  identifier: "removal-good-faith", name: RemovalRequestCopy.goodFaith) { request.goodFaith = $0 }
+            }
             (Text(RemovalRequestCopy.retention + " ") + Text(L10n.Requests.privacyPolicy).underline())
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -187,46 +216,5 @@ struct RemovalRequestFormView: View {
             }
             sending = false
         }
-    }
-}
-
-/// A custom radio (round) or checkbox (square) row: an 18pt mark that fills with the accent.
-private struct CheckRow: View {
-    @Environment(\.theme) private var theme
-    let label: String
-    let round: Bool
-    let selected: Bool
-    let choose: () -> Void
-
-    var body: some View {
-        Button(action: choose) {
-            HStack(alignment: .top, spacing: 10) {
-                ZStack {
-                    if round {
-                        Circle().strokeBorder(selected ? theme.accent : theme.muted, lineWidth: 1.5)
-                        if selected { Circle().fill(theme.accent).padding(4) }
-                    } else {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(selected ? theme.accent : Color.clear)
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .strokeBorder(selected ? theme.accent : theme.muted, lineWidth: 1.5)
-                        if selected {
-                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(theme.inverse)
-                        }
-                    }
-                }
-                .frame(width: 18, height: 18)
-                .padding(.top, 1)
-                Text(label).font(.lexend(15.2)).foregroundStyle(theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressableFlat)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

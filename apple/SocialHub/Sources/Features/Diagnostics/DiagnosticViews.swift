@@ -60,8 +60,8 @@ struct ProblemReportView: View {
                     }
                     .disabled(busy)
                 } else {
-                    Text(L10n.Settings.diagnosticsDisclosure)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // What is and isn't sent stays on the page (docs/specs/settings-design.md).
+                    SettingsNotice(text: L10n.Settings.psDiagnosticsNotice)
                     editor
                 }
             }
@@ -100,15 +100,23 @@ struct ProblemReportView: View {
                 }
                 .accessibilityLabel(L10n.Settings.diagnosticsDescription)
                 .accessibilityIdentifier("diagnostics-description")
-            Text(L10n.Settings.diagnosticsScreenshot)
-            PhotosPicker(selection: $picked, matching: .images) {
-                Text(L10n.Settings.diagnosticsChooseScreenshot)
-                    .padding(.horizontal, 12).frame(minHeight: 40)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
+            // A settings row opens the photo picker (web: a row in front of the hidden file input).
+            SettingsCard {
+                PhotosPicker(selection: $picked, matching: .images) {
+                    HStack(spacing: 12) {
+                        SettingsRowIcon(path: SettingsGlyph.photo.path)
+                        SettingsRowText(label: L10n.Settings.diagnosticsScreenshot, detail: L10n.Settings.psScreenshotDetail)
+                        StrokeGlyph(path: "m9 5 7 7-7 7", size: 18, lineWidth: 2).foregroundStyle(theme.muted) // i18n-ignore: SVG path
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .disabled(busy)
+                .accessibilityLabel(L10n.Settings.diagnosticsChooseScreenshot)
+                .accessibilityIdentifier("diagnostics-screenshot")
             }
-            .buttonStyle(.pressable)
-            .disabled(busy)
             if invalidImage { Text(L10n.Settings.diagnosticsInvalidImage) }
             screenshotPreview
             if screenshot != nil {
@@ -179,7 +187,6 @@ struct ProblemReportView: View {
 struct DiagnosticSettingsView: View {
     @Environment(\.theme) private var theme
     @State private var retention = DiagnosticRetention.thirty
-    @State private var openSelect: String?
     @State private var entries: [[UInt64]]?
     @State private var error = false
     @State private var deleted = false
@@ -187,16 +194,16 @@ struct DiagnosticSettingsView: View {
     private var log: DiagnosticLog { Diagnostics.shared.log }
 
     var body: some View {
+        // Device logs (web DiagnosticSettings): the retention as a value row, view and delete rows.
         VStack(alignment: .leading, spacing: 12) {
-            PostSelect(title: L10n.Settings.diagnosticsRetention, id: "diagnostics-retention",
-                       open: $openSelect, value: String(retention.rawValue), options: retentionOptions,
-                       choose: chooseRetention)
-                .disabled(busy)
-            HStack {
-                DiagnosticButton(text: L10n.Settings.diagnosticsView, primary: false) {
+            SettingsSection(icon: .pulse, title: L10n.Settings.psDeviceLogs, identifier: "diagnostics-logs") {
+                SettingsValueRow(icon: .clock, label: L10n.Settings.diagnosticsRetention,
+                                 options: retentionOptions.map { SettingsChoice($0.0, $0.0 == "0" ? .eyeOff : .clock, $0.1) },
+                                 selection: String(retention.rawValue), identifier: "diagnostics-retention", change: chooseRetention)
+                SettingsRow(.eye, L10n.Settings.diagnosticsView, identifier: "diagnostics-view") {
                     Task { entries = await log.snapshot() }
                 }
-                DiagnosticButton(text: L10n.Settings.diagnosticsDelete, primary: false) {
+                SettingsRow(.trash, L10n.Settings.diagnosticsDelete, arrow: false, identifier: "diagnostics-delete") {
                     busy = true
                     Task {
                         defer { busy = false }

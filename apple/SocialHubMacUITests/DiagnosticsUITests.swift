@@ -32,7 +32,7 @@ final class DiagnosticsUITests: XCTestCase {
         app.buttons["settings-back"].click()
         app.buttons["settings-group-privacy"].click()
         app.buttons["settings-diagnostics"].click()
-        XCTAssertTrue(app.buttons["diagnostics-retention-0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["diagnostics-retention"].waitForExistence(timeout: 5))
         capture(app, "diagnostics-privacy")
     }
 }

@@ -1,5 +1,5 @@
 // Settings stay readable at a glance (owner, 23 Dec 2026: "this has to be ensured"). Every
-// settings page, in English and German, at phone width:
+// settings page (all of them; none is exempt), in English and German, at phone width:
 // - uses the shared SettingsRow: no browser checkbox, radio or <select> is visible;
 // - one short label, at most one short line under it, a short value: length limits per language;
 // - the line under a label fits on one line;
@@ -12,11 +12,6 @@ import { readFileSync } from 'node:fs';
 
 export const LIMITS = { label: 32, detail: 42, value: 18 };
 const WALL = 140;
-/**
- * Pages not on the shared row yet. Remove an id when its page is converted; never add one.
- * The list only shrinks (owner, 23 Dec 2026).
- */
-const PENDING = new Set(['report-problem', 'account', 'plan', 'connected', 'ai', 'data', 'legal', 'removal', 'about']);
 
 const strings = (lang: string) => JSON.parse(readFileSync(new URL(`../../src/lib/i18n/messages/${lang}/a11y.json`, import.meta.url), 'utf8'));
 const settingsStrings = (lang: string) => JSON.parse(readFileSync(new URL(`../../src/lib/i18n/messages/${lang}/settings.json`, import.meta.url), 'utf8'));
@@ -74,7 +69,7 @@ for (const lang of ['en', 'de']) {
     const ids = await menu.locator('[data-settings-group]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-settings-group')!));
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) {
-      if (PENDING.has(id) || id === 'delete') continue;
+      if (id === 'delete') continue;
       await menu.locator(`[data-settings-group="${id}"] button`).click();
       const pageBody = menu.locator(`[data-settings-page="${id}"]`);
       await expect(pageBody).toBeVisible();
@@ -83,10 +78,3 @@ for (const lang of ['en', 'de']) {
     }
   });
 }
-
-test('the pending list only names pages that still exist', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'Once is enough.');
-  const menu = await openMenu(page, 'en');
-  const ids = new Set(await menu.locator('[data-settings-group]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-settings-group')!)));
-  for (const id of PENDING) expect(ids.has(id) || id === 'plan', `pending page ${id} is gone: remove it from PENDING`).toBe(true);
-});

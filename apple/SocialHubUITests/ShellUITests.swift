@@ -194,7 +194,7 @@ enum SettingsGroupID {
             if item.hasPrefix("security-") || item.hasPrefix("app-lock") { return "security" }
             if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-")
                 || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { return "appearance" }
-            if item.hasPrefix("population-") { return "about" }
+            if item.hasPrefix("population") { return "about" }
             if item.hasPrefix("auto-download-") || item.hasPrefix("storage-") { return "storage" }
             return nil
         }

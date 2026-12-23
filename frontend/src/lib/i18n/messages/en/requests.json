@@ -148,5 +148,11 @@
   "removalReasonOtherCatalog": "Other",
   "removalEmailOptional": "Contact email (optional)",
   "catalogRemovalReceived": "A person will review your request.",
-  "catalogRemovalIntro": "A person will review your request. The listing stays visible during review."
+  "catalogRemovalIntro": "A person will review your request. The listing stays visible during review.",
+  "psRemovalIntro": "Ask us to remove something on SocialHub. You don’t need an account.",
+  "psReasonIntimate": "Intimate image",
+  "psReasonIntimateDetail": "Shared without consent",
+  "psReasonSextortion": "Sextortion",
+  "psReasonSextortionDetail": "Threat to share intimate images",
+  "psGoodFaithConfirm": "I confirm this"
 }

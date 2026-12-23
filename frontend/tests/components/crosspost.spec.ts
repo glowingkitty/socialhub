@@ -25,7 +25,7 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   // Only the last four characters are ever shown again.
   await expect(section.locator('[data-buffer-connected]')).toContainText('key ending 9b2c');
   await expect(page.getByText('buf_synthetic_key_9b2c')).toHaveCount(0);
-  const mastodon = section.getByRole('checkbox', { name: /Ada on Mastodon/ });
+  const mastodon = section.getByRole('switch', { name: /Ada on Mastodon/ });
   await expect(mastodon).not.toBeChecked();
   await mastodon.check();
   await expect(mastodon).toBeChecked();
@@ -88,13 +88,13 @@ test('Settings: connect, select and remove a second Buffer account', async ({ pa
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   const accounts = page.locator('.buffer-account');
   await expect(accounts).toHaveCount(2);
-  const channel = page.getByRole('checkbox', { name: /Ada’s studio.*3c2b/ });
+  const channel = page.getByRole('switch', { name: /Ada’s studio.*3c2b/ });
   await channel.check();
   await expect(page.getByRole('status')).toHaveText('Saved.');
   await accounts.nth(1).getByRole('button', { name: 'Disconnect…' }).click();
   await accounts.nth(1).getByRole('button', { name: 'Disconnect Buffer' }).click();
   await expect(accounts).toHaveCount(1);
-  await expect(page.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeVisible();
+  await expect(page.getByRole('switch', { name: /Ada on Mastodon/ })).toBeVisible();
   await expect(channel).toHaveCount(0);
 });
 
@@ -122,13 +122,13 @@ test('Settings: connect a managed Discord channel and a Telegram channel', async
   await page.getByRole('button', { name: 'Connect Discord channel' }).click();
   await page.getByLabel('Discord webhook URL').fill('https://discord.com/api/webhooks/1234567890/synthetic-webhook-secret');
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /Announcements.*Discord/ })).toBeVisible();
+  await expect(page.getByRole('switch', { name: /Announcements.*Discord/ })).toBeVisible();
   await page.getByRole('button', { name: 'Connect Telegram channel' }).click();
   await page.getByLabel('Telegram bot token').fill('123456789:synthetic_bot_token');
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled();
   await page.getByLabel('Telegram channel').fill('@market_news');
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /@market_news.*Telegram/ })).toBeVisible();
+  await expect(page.getByRole('switch', { name: /@market_news.*Telegram/ })).toBeVisible();
   await expect(page.getByText('synthetic_bot_token', { exact: false })).toHaveCount(0);
 });
 

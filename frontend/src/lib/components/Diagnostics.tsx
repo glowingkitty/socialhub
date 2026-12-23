@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "#lib/i18n";
 import { collectStorage, deleteLogs, events, logs, record, retention, retentionOptions, setRetention, type LogEntry, type Retention } from "#lib/diagnostics/log";
 import "./Diagnostics.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsNotice, SettingsRow, SettingsSection, SettingsStatus, SettingsValueRow } from "./SettingsRow";
 
 export interface DiagnosticReport {
   id: string;
@@ -42,6 +44,7 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
   const [imageError, setImageError] = useState(false);
   const [receipt, setReceipt] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const reviewing = entries !== null;
   useEffect(() => {
     if (!reviewing) return;
@@ -93,12 +96,17 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
         <button type="button" className="button" disabled={busy} onClick={() => void submit()}>{t("settings.diagnosticsSend")}</button>
       </div>
     </> : <>
-      <p>{t("settings.diagnosticsDisclosure")}</p>
-      <label>{t("settings.diagnosticsDescription")}
+      {/* What is and isn't sent stays on the page (docs/specs/settings-design.md). */}
+      <SettingsNotice>{t("settings.psDiagnosticsNotice")}</SettingsNotice>
+      <label className="diagnostic-field">{t("settings.diagnosticsDescription")}
         <textarea maxLength={2000} rows={4} value={description} onChange={(event) => setDescription(event.currentTarget.value)} />
       </label>
-      <label>{t("settings.diagnosticsScreenshot")}
-        <input type="file" accept="image/png,image/jpeg" onChange={(event) => {
+      {/* A row opens the file picker; the real file input stays hidden behind it. */}
+      <div className="settings-rows" data-grouped>
+        <SettingsRow icon={<SettingsGlyph name="photo" />} label={t("settings.diagnosticsScreenshot")} detail={t("settings.psScreenshotDetail")}
+          disabled={busy} testId="diagnostics-screenshot" onClick={() => fileInput.current?.click()} />
+      </div>
+      <input ref={fileInput} type="file" hidden accept="image/png,image/jpeg" aria-label={t("settings.diagnosticsChooseScreenshot")} onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
           if (!file) return;
@@ -121,7 +129,6 @@ export default function ReportProblem({ send }: { send: (report: DiagnosticRepor
             } finally { image.close(); }
           }).catch(() => setImageError(true)).finally(() => setBusy(false));
         }} />
-      </label>
       {imageError && <p role="alert">{t("settings.diagnosticsInvalidImage")}</p>}
       {screenshot && <>
         <img className="diagnostic-screenshot" src={screenshot} alt={t("settings.diagnosticsScreenshot")} />
@@ -139,21 +146,19 @@ export function DiagnosticSettings() {
   const [show, setShow] = useState<LogEntry[] | null>(null);
   const [status, setStatus] = useState<"deleted" | "error" | null>(null);
   return <div className="diagnostics">
-    <label>{t("settings.diagnosticsRetention")}
-      <select value={keep} onChange={(event) => {
-        const value = Number(event.currentTarget.value) as Retention;
-        void setRetention(value).then(() => { setKeep(value); setShow(null); setStatus(null); }, () => setStatus("error"));
-      }}>
-        {retentionOptions.map((option) => <option value={option} key={option}>
-          {option === 0 ? t("common.off") : t("settings.diagnosticsMinutes", { option })}
-        </option>)}
-      </select>
-    </label>
-    <div className="diagnostic-actions">
-      <button type="button" className="button outline" onClick={() => void logs().then(setShow)}>{t("settings.diagnosticsView")}</button>
-      <button type="button" className="button outline" onClick={() => void deleteLogs().then(() => { setShow([]); setStatus("deleted"); }, () => setStatus("error"))}>{t("settings.diagnosticsDelete")}</button>
-    </div>
-    {status && <p role="status">{t(status === "deleted" ? "settings.diagnosticsDeleted" : "settings.diagnosticsStorageFailed")}</p>}
+    <SettingsSection icon="pulse" title={t("settings.psDeviceLogs")} testId="diagnostics-logs">
+      <SettingsValueRow icon={<SettingsGlyph name="clock" />} label={t("settings.diagnosticsRetention")} testId="diagnostics-retention"
+        value={String(keep)} onChange={(next) => {
+          const value = Number(next) as Retention;
+          void setRetention(value).then(() => { setKeep(value); setShow(null); setStatus(null); }, () => setStatus("error"));
+        }}
+        options={retentionOptions.map((option) => ({ value: String(option), label: option === 0 ? t("common.off") : t("settings.diagnosticsMinutes", { option }),
+          icon: <SettingsGlyph name={option === 0 ? "eyeOff" : "clock"} /> }))} />
+      <SettingsRow icon={<SettingsGlyph name="eye" />} label={t("settings.diagnosticsView")} testId="diagnostics-view" onClick={() => void logs().then(setShow)} />
+      <SettingsRow icon={<SettingsGlyph name="trash" />} label={t("settings.diagnosticsDelete")} trailing="none" testId="diagnostics-delete"
+        onClick={() => void deleteLogs().then(() => { setShow([]); setStatus("deleted"); }, () => setStatus("error"))} />
+    </SettingsSection>
+    <SettingsStatus alert={status === "error"}>{status ? t(status === "deleted" ? "settings.diagnosticsDeleted" : "settings.diagnosticsStorageFailed") : ""}</SettingsStatus>
     {show && <Entries entries={show} />}
   </div>;
 }
