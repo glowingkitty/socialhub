@@ -396,6 +396,9 @@ fn no_private_project_event() {
             None,
         )
         .unwrap();
+    eprintln!("DEBUG lookup {}", lookup(&mut guest, &hackathon));
+    eprintln!("DEBUG event {}", alice.item_get(&hackathon).map(|v| v.to_string()).unwrap_or_default().chars().take(600).collect::<String>());
+    eprintln!("DEBUG mine {}", alice.projects_feed().map(|v| v.to_string()).unwrap_or_default().chars().take(1500).collect::<String>());
     assert_eq!(
         event_page(&mut stranger, &hackathon),
         vec!["Open soldering table"]
