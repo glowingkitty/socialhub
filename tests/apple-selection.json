@@ -1,0 +1,51 @@
+{
+  "_doc": "SocialHub's config for the shared Apple test selection (scripts/ci/apple-select.mjs). compiles: changed paths that need a compile check of the platform. tests_for: changed paths that run that platform's UI tests. sources: paths matched against areas and test names. The CI workflow and job script are exercised by every run itself, so they select nothing. Everything not selected runs nightly.",
+  "limit": 12,
+  "budget_minutes": 15,
+  "everything": [
+    "^apple/project\\.yml$", "^apple/CoreHeaders/", "^apple/SignalImportHeaders/", "^apple/.*Package\\.(swift|resolved)$",
+    "^crates/socialhub-(apple|client)-core/", "^Cargo\\.(toml|lock)$"
+  ],
+  "platforms": {
+    "ios": {
+      "compiles": ["^apple/SocialHub/", "^apple/SocialHubKit/Sources/", "^apple/SocialHub(Share|Widgets|Notifications|Assets)/", "^apple/SocialHubUITests/"],
+      "tests_for": ["^apple/SocialHub/Sources/", "^apple/SocialHubKit/Sources/", "^apple/SocialHubUITests/", "^apple/SocialHub(Share|Widgets|Notifications)/"],
+      "sources": ["^apple/SocialHub/Sources/", "^apple/SocialHubKit/Sources/", "^apple/SocialHub(Share|Widgets|Notifications)/"],
+      "test_files": ["^apple/SocialHubUITests/"]
+    },
+    "mac": {
+      "compiles": ["^apple/SocialHub/", "^apple/SocialHubKit/Sources/", "^apple/SocialHubMacUITests/", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite)UITests\\.swift$"],
+      "tests_for": ["^apple/SocialHubMacUITests/", "Mac[A-Z]\\w*\\.swift$", "/(Mac|macOS)/", "WideShell\\w*\\.swift$", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite)UITests\\.swift$"],
+      "sources": ["Mac[A-Z]\\w*\\.swift$", "/(Mac|macOS)/", "WideShell\\w*\\.swift$"],
+      "test_files": ["^apple/SocialHubMacUITests/", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite)UITests\\.swift$"]
+    },
+    "watch": {
+      "compiles": ["^apple/SocialHubWatch", "^apple/SocialHubKit/Sources/", "^apple/SocialHub/Sources/Core/(FFICore|CoreStores|ChatListVault|SecureStore|PrivateFileSealer)\\.swift$", "^apple/SocialHub/Sources/Features/Common/CatalogMapImage\\.swift$", "^apple/SocialHub/Resources/"],
+      "tests_for": ["^apple/SocialHubWatch"],
+      "sources": ["^apple/SocialHubWatch/"],
+      "test_files": ["^apple/SocialHubWatchUITests/"]
+    }
+  },
+  "smoke": {
+    "ios": ["ShellUITests/testColdLaunchReachesTheAppShell", "LoginFormUITests/testPasswordThenSecondStep", "ChatsUITests/testOpenSendEmojiStickerAndBack", "PostComposerUITests/testCreatePostSheetSharesTheInlineDraftAndAttachment"],
+    "mac": ["WideShellControlsUITests/testWideShellLayoutHoverAndKeyboard"],
+    "watch": ["WatchNavigationTests/testSwitchersAndLists", "WatchNavigationTests/testChatCallsMediaVoiceAndRecording"]
+  },
+  "areas": [
+    {
+      "name": "composer",
+      "sources": ["/(MessageComposer|ComposerActionRow|PostComposer|ChatMediaComposer)\\.swift$"],
+      "tests": {
+        "ios": ["ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark", "ComposerSurfaceUITests/testChatAndPostOpenTheSystemAttachmentMenu", "ChatsUITests/testComposerDocksToTheSoftwareKeyboard", "PostsDiscoveryUITests/testSystemPhotoPickerAttachesAndPublishesAPhoto"],
+        "mac": ["ComposerSurfaceUITests/testChatAndPostFieldSurfacesInLightAndDark"]
+      }
+    },
+    {
+      "name": "local storage",
+      "sources": ["/Core/(PrivateFileSealer|SecureStore|CoreStores)\\.swift$", "/SocialHubKit/PrivateFiles\\w*\\.swift$", "/SocialHubKit/DataSource\\.swift$", "/App/SocialHubApp\\.swift$"],
+      "tests": {
+        "ios": ["PostsDiscoveryUITests/testSystemPhotoPickerAttachesAndPublishesAPhoto", "LatestOwnPostUITests/testMediaRowShowsThumbnailAndOpensViewer", "PostsDiscoveryUITests/testLocalPhotoPreviewGridViewerAndReset"]
+      }
+    }
+  ]
+}
