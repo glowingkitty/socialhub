@@ -72,16 +72,17 @@ test('a shared page exposes date, place and creation in one event form', async (
   await expect(form.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
 });
 
-test('project composer: links and audiences without an invited option', async ({ page }) => {
+test('project composer: one screen, links and three audiences without an invited option', async ({ page }) => {
   await preview(page, 'ProjectComposer');
   const form = page.getByRole('form', { name: 'Create project' });
   await form.getByLabel('Project name').fill('Community garden');
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
   await form.getByRole('button', { name: 'Add a link' }).click();
   await expect(form.getByLabel('Link 1', { exact: true })).toBeVisible();
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(form.getByRole('radio')).toHaveCount(3);
-  await expect(form.getByRole('radio', { name: /^Only people I invite/ })).toHaveCount(0);
+  await form.getByRole('button', { name: /^Audience:/ }).click();
+  const audiences = page.getByRole('dialog', { name: 'Choose audience' });
+  for (const name of ['People I’ve met', 'Close friends', 'Everyone']) await expect(audiences.getByRole('button', { name, exact: true })).toBeVisible();
+  await expect(audiences.getByRole('button', { name: /Only people I invite/ })).toHaveCount(0);
   await preview(page, 'ProjectComposer', 'error');
   await expect(page.getByRole('alert')).toHaveText('Links have to start with https://.');
 });

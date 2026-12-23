@@ -360,5 +360,18 @@
   "calendarModeKeepNote": "Entries are updated or removed when you leave, switch between Interested and Going, or the event changes.",
   "calendarModeKeep": "Add and keep them up to date",
   "calendarModeAddNote": "New events are added. Leaving, switching or changes to the event won't update or remove existing entries.",
-  "calendarModeAdd": "Only add events"
+  "calendarModeAdd": "Only add events",
+  "projectNamePlaceholder": "Name your project",
+  "projectDescriptionPlaceholder": "What is it? Use @ for spaces, events and projects",
+  "projectStarts": "Starts",
+  "projectAddTime": "Add a time",
+  "projectRemoveTime": "Remove the time",
+  "projectRemoveDate": "Remove date",
+  "projectRemovePlace": "Remove place",
+  "projectAddPlace": "Place, space or event",
+  "projectInterests": "Interests",
+  "placeTitle": "Place",
+  "placeSearch": "Search spaces and events",
+  "placeOther": "Other place",
+  "placeUse": "Use “{text}”"
 }

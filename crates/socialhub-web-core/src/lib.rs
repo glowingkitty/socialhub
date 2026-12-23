@@ -2269,11 +2269,13 @@ impl<T: Transport + Clone> Session<T> {
                 let list = self.authed(|c| c.projects_feed())?;
                 self.item_page(list)?
             }
-            // `{space}`: the public projects linked to a space (PA-34), fetched without the
-            // session. Met and close-friends projects there come from projects already opened.
-            "projects_at_space" => {
-                let space = arg(args, "space")?.to_owned();
-                let list = self.client.public_projects_at_space(&space)?;
+            // `{kind: "space"|"event", id}`: the public projects linked to a space or event
+            // (PA-34), fetched without the session. Met and close-friends projects there come
+            // from `projects_feed`, filtered by the app.
+            "projects_at" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let id = arg(args, "id")?.to_owned();
+                let list = self.client.public_projects_at(&kind, &id)?;
                 self.item_page(list)?
             }
             // `{id, kind}`: a person's events or projects (profile tabs); `id` "me" for one's own.

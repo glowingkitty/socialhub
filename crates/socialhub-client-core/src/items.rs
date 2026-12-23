@@ -93,6 +93,7 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             "starts_at",
             "location",
             "space",
+            "event",
             "mentions",
         ],
         _ => bail!("invalid_item"),
@@ -115,7 +116,13 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
     }
     if kind == "project" {
         if let Some(start) = p.get("starts_at") {
-            time(start)?;
+            // A day, or a day with its time (a time only if added).
+            let day = text(start).is_some_and(|t| {
+                t.len() == 10 && chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").is_ok()
+            });
+            if !day {
+                time(start)?;
+            }
         }
         if let Some(place) = p.get("location") {
             ensure!(
@@ -127,7 +134,11 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
         }
         // The space it happens at and the "@" mentions (PA-34): inside the sealed body unless the
         // project is public.
-        if let Some(space) = p.get("space") {
+        ensure!(
+            p.get("space").is_none() || p.get("event").is_none(),
+            "invalid_item"
+        );
+        for space in ["space", "event"].iter().filter_map(|k| p.get(*k)) {
             let o = space.as_object().context("invalid_item")?;
             ensure!(
                 o.keys().all(|k| k == "id" || k == "name")
@@ -849,6 +860,12 @@ impl<T: Transport> Client<T> {
     /// space. Met and close-friends projects at the space are added by the app from the projects
     /// it already opened; nothing here asks the server about them.
     pub fn public_projects_at_space(&mut self, space: &str) -> Result<Value> {
+        self.public_projects_at("space", space)
+    }
+
+    /// The same for an event (a hackathon); a past event keeps its projects.
+    pub fn public_projects_at(&mut self, kind: &str, space: &str) -> Result<Value> {
+        ensure!(kind == "space" || kind == "event", "invalid_item");
         ensure!(!space.is_empty() && space.len() <= 64, "invalid_item");
         let response = self.transport.request(crate::Request {
             method: "GET".into(),
@@ -869,7 +886,7 @@ impl<T: Transport> Client<T> {
         // Only what the server may list: public projects whose own body names this space.
         Ok(json!(views
             .into_iter()
-            .filter(|v| v["visibility"] == "public" && v["item"]["space"]["id"] == space)
+            .filter(|v| v["visibility"] == "public" && v["item"][kind]["id"] == space)
             .collect::<Vec<_>>()))
     }
 
@@ -1061,6 +1078,27 @@ mod tests {
         let mut e = event();
         e["space"] = json!({"id":"s"});
         assert!(validate_item("event", &e).is_err());
+        // A hackathon instead of a space, never both.
+        assert!(validate_item(
+            "project",
+            &json!({"title":"A","text":"","event":{"id":"e1"}})
+        )
+        .is_ok());
+        assert!(validate_item(
+            "project",
+            &json!({"title":"A","text":"","starts_at":"2026-12-27"})
+        )
+        .is_ok());
+        assert!(validate_item(
+            "project",
+            &json!({"title":"A","text":"","starts_at":"27.12."})
+        )
+        .is_err());
+        assert!(validate_item(
+            "project",
+            &json!({"title":"A","text":"","event":{"id":"e1"},"space":{"id":"s"}})
+        )
+        .is_err());
     }
 
     #[test]

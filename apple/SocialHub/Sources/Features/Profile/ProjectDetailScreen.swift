@@ -79,13 +79,13 @@ struct ProjectDetailScreen: View {
                 GatheringShareButton(kind: "project", id: project.id, audience: project.audience ?? .everyone,
                                      authorId: project.ownerId, own: project.own == true || project.ownerId == model.state.me.id)
             }
-            // The space it happens at is a link to the space page (PA-34: for met and close-friends
-            // projects it came out of the sealed body on this device).
-            if let space = ProjectPlace.linkedSpace(project) {
-                MentionCard(mention: space, onOpen: open)
-                    .accessibilityIdentifier("project-space")
+            // The space or event it happens at links to that page (PA-34: for met and close-friends
+            // projects it came out of the sealed body on this device). An event shows its own space.
+            if let place = ProjectPlace.linked(project, resolve: { id in model.event(id).map { ChatMentions.mention($0) } }) {
+                MentionCard(mention: place, onOpen: open)
+                    .accessibilityIdentifier("project-place")
             }
-            if project.body?.startsAt != nil || (project.body?.space == nil && project.body?.location != nil) {
+            if project.body?.startsAt != nil || (project.body?.space == nil && project.body?.event == nil && project.body?.location != nil) {
                 GatheringInfoLine(text: ProjectPlace.infoLine(project))
             }
             MentionText(text: project.description, mentions: (project.body?.mentions ?? []).map(\.mention), onOpen: open)

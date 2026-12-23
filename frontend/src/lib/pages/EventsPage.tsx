@@ -1,4 +1,5 @@
 import CatalogRemoval from "#lib/components/CatalogRemoval";
+import ProjectsAtPlace from "#lib/components/ProjectsAtPlace";
 import SpacePhotos from "#lib/components/SpacePhotos";
 import { catalogPhotosOff } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
@@ -487,6 +488,7 @@ export default function EventsPage({
                   ></CommunityMap>
                   </>)}
                   {selected.imported && <ImportedFooter event={selected} />}
+                  <ProjectsAtPlace kind="event" id={selected.id} />
                   {!selected.listingSource ? <><h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {t("events.knownGoing")}
                   </h3>

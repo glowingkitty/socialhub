@@ -1,4 +1,4 @@
-import { mentionDetail, projectMention } from "#lib/chat-mentions";
+import { eventMention, mentionDetail, projectMention } from "#lib/chat-mentions";
 import { postGatherings, projectNamedInPost } from "#lib/post-gatherings";
 import { ownMatchKeys } from "#lib/interests";
 import InterestChips from "./InterestChips";
@@ -20,6 +20,11 @@ import { t, useLanguage } from "#lib/i18n";
 import GatheringShare from "./GatheringShare";
 import GatheringCard from "./GatheringCard";
 import Icon from "./Icon";
+import MentionCard from "./MentionCard";
+import MentionText from "./MentionText";
+import { linkedPlace, toMention } from "#lib/project-place";
+import { openPanel } from "#lib/panels";
+import type { MessageMention } from "#lib/types";
 import "./ProjectDetail.css";
 
 interface Props {
@@ -56,6 +61,12 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   }, [projectId, known]);
   const media = project?.mediaCount ? postMedia({ id: project.id } as Post) : [];
   const real = !!project?.body;
+  // The space or event it happens at (an event this device can't open is not shown, PA-34).
+  const linkedSpace = project ? linkedPlace(project, (id) => {
+    const event = demo.events.find((e) => e.id === id);
+    return event ? eventMention(event) : undefined;
+  }) : undefined;
+  const openMention = (mention: MessageMention) => void openPanel({ kind: mention.kind, id: mention.id }, { preserveParent: true });
   const posts = project ? demo.posts.flatMap((post) => {
     const linked = project.postIds?.includes(post.id) || projectNamedInPost(post.text, project.title)
       || postGatherings(post.text).links.some((item) => item.kind === "project" && item.id === project.id);
@@ -104,8 +115,12 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             </button>)}
           </header>
           <GatheringShare kind="project" id={project.id} audience={project.audience} authorId={project.ownerId} own={project.own || project.ownerId === demo.me.id} />
-          {(project.body?.starts_at || project.body?.location) && <p>{mentionDetail(projectMention(project))}</p>}
-          <p className="project-description">{project.description}</p>
+          {/* The space it happens at links to the space page (PA-34: sealed for met and close friends). */}
+          {linkedSpace && <MentionCard mention={linkedSpace} onOpen={openMention} />}
+          {(project.body?.starts_at || (!project.body?.space && !project.body?.event && project.body?.location)) &&
+            <p>{mentionDetail({ ...projectMention(project), area: project.body?.space || project.body?.event ? undefined : project.body?.location })}</p>}
+          <MentionText className="project-description" text={project.description}
+            mentions={(project.body?.mentions ?? []).map(toMention)} onOpen={openMention} />
           <InterestChips items={(project.interests ?? []).map((key) => ({ key, private: false }))} mine={ownMatchKeys(demo.me)} />
           {!!gallery.length && <section className="project-related" aria-label={t("events.projectUpdates")}>
             <h2>{t("events.projectUpdates")}</h2>

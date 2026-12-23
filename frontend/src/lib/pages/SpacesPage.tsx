@@ -21,6 +21,7 @@ import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
+import ProjectsAtPlace from "#lib/components/ProjectsAtPlace";
 import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
 import { listingAttribution } from "#lib/listing-attribution";
@@ -403,6 +404,7 @@ export default function SpacesPage({
                       onSelect={select}
                     ></CommunityMap>
                   </div>
+                  <ProjectsAtPlace kind="space" id={selected.id} />
                   <SectionHeader glyph="mutual">{t("spaces.familiarFaces")}</SectionHeader>
                   <div
                     className={["sc-spacespage", "people"]

@@ -2555,6 +2555,8 @@ extension L10n {
         public static var copied: String { L10n.string("common.copied", "Copied") }
         /// Copy
         public static var copy: String { L10n.string("common.copy", "Copy") }
+        /// Create
+        public static var create: String { L10n.string("common.create", "Create") }
         /// Delete
         public static var delete: String { L10n.string("common.delete", "Delete") }
         /// Done
@@ -4191,6 +4193,14 @@ extension L10n {
         public static var photo: String { L10n.string("events.photo", "Photo") }
         /// Photos and videos
         public static var photosAndVideos: String { L10n.string("events.photosAndVideos", "Photos and videos") }
+        /// Other place
+        public static var placeOther: String { L10n.string("events.placeOther", "Other place") }
+        /// Search spaces and events
+        public static var placeSearch: String { L10n.string("events.placeSearch", "Search spaces and events") }
+        /// Place
+        public static var placeTitle: String { L10n.string("events.placeTitle", "Place") }
+        /// Use “{text}”
+        public static func placeUse(text: String) -> String { L10n.format("events.placeUse", "Use “%1$@”", [L10n.Arg.string(text)]) }
         /// Places found
         public static var placesFound: String { L10n.string("events.placesFound", "Places found") }
         /// End-to-end encrypted. Reports are still possible.
@@ -4211,6 +4221,10 @@ extension L10n {
         public static func progressUploadingCover(percent: String) -> String { L10n.format("events.progressUploadingCover", "Uploading the cover… %1$@%%", [L10n.Arg.string(percent)]) }
         /// Uploading file {file} of {files}… {percent}%
         public static func progressUploadingFile(file: String, files: String, percent: String) -> String { L10n.format("events.progressUploadingFile", "Uploading file %1$@ of %2$@… %3$@%%", [L10n.Arg.string(file), L10n.Arg.string(files), L10n.Arg.string(percent)]) }
+        /// Place, space or event
+        public static var projectAddPlace: String { L10n.string("events.projectAddPlace", "Place, space or event") }
+        /// Add a time
+        public static var projectAddTime: String { L10n.string("events.projectAddTime", "Add a time") }
         /// This project wasn’t published: it breaks the community guidelines.
         public static var projectBlocked: String { L10n.string("events.projectBlocked", "This project wasn’t published: it breaks the community guidelines.") }
         /// This project wasn’t published: {reason}
@@ -4227,18 +4241,32 @@ extension L10n {
         public static var projectDateOptional: String { L10n.string("events.projectDateOptional", "Date and time (optional)") }
         /// Project deleted.
         public static var projectDeleted: String { L10n.string("events.projectDeleted", "Project deleted.") }
+        /// What is it? Use @ for spaces, events and projects
+        public static var projectDescriptionPlaceholder: String { L10n.string("events.projectDescriptionPlaceholder", "What is it? Use @ for spaces, events and projects") }
         /// Your project is waiting for a person to review it.
         public static var projectHeld: String { L10n.string("events.projectHeld", "Your project is waiting for a person to review it.") }
+        /// Interests
+        public static var projectInterests: String { L10n.string("events.projectInterests", "Interests") }
         /// project link
         public static var projectLink: String { L10n.string("events.projectLink", "project link") }
         /// Loading the project…
         public static var projectLoading: String { L10n.string("events.projectLoading", "Loading the project…") }
         /// Project name
         public static var projectName: String { L10n.string("events.projectName", "Project name") }
+        /// Name your project
+        public static var projectNamePlaceholder: String { L10n.string("events.projectNamePlaceholder", "Name your project") }
         /// This project is no longer in the demo.
         public static var projectNotInDemo: String { L10n.string("events.projectNotInDemo", "This project is no longer in the demo.") }
         /// Place (optional)
         public static var projectPlaceOptional: String { L10n.string("events.projectPlaceOptional", "Place (optional)") }
+        /// Remove date
+        public static var projectRemoveDate: String { L10n.string("events.projectRemoveDate", "Remove date") }
+        /// Remove place
+        public static var projectRemovePlace: String { L10n.string("events.projectRemovePlace", "Remove place") }
+        /// Remove the time
+        public static var projectRemoveTime: String { L10n.string("events.projectRemoveTime", "Remove the time") }
+        /// Starts
+        public static var projectStarts: String { L10n.string("events.projectStarts", "Starts") }
         /// This project isn’t available. It may have been deleted, or it isn’t shared with you.
         public static var projectUnavailable: String { L10n.string("events.projectUnavailable", "This project isn’t available. It may have been deleted, or it isn’t shared with you.") }
         /// Project updated.
@@ -11412,6 +11440,8 @@ extension L10n {
         public static var otherMeetingPlaces: String { L10n.string("spaces.otherMeetingPlaces", "Other meeting places (optional)") }
         /// Familiar faces
         public static var peopleTitle: String { L10n.string("spaces.peopleTitle", "Familiar faces") }
+        /// Projects
+        public static var projectsTitle: String { L10n.string("spaces.projectsTitle", "Projects") }
         /// Save
         public static var save: String { L10n.string("spaces.save", "Save") }
         /// Saved

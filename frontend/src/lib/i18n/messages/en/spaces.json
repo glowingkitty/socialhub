@@ -49,5 +49,6 @@
   "eventsTitle": "Events at this Space",
   "eventsExplainer": "You can organise events here. Please check with the Space’s organisers first that it’s OK.",
   "createEventHere": "Create event here",
-  "peopleTitle": "Familiar faces"
+  "peopleTitle": "Familiar faces",
+  "projectsTitle": "Projects"
 }

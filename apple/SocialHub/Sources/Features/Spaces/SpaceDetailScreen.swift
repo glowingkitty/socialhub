@@ -177,6 +177,7 @@ struct SpaceDetailScreen: View {
                 GatheringInfoLine(text: space.hours)
                 Text(space.distance).font(.lexend(12.8)).foregroundStyle(theme.muted)
             }
+            ProjectsAtPlaceSection(kind: .space, id: space.id)
             FamiliarPeople(title: L10n.Spaces.familiarFaces, personIds: space.visitors,
                            empty: L10n.Spaces.noFamiliarVisits)
             CommunityMap(kind: .space, places: model.mapPlaces([space]), selectedId: space.id, mode: .still)

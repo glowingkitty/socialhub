@@ -31,7 +31,10 @@ fn space_page(c: &mut Sdk, author: &str, space: &str) -> Vec<String> {
     let mut known = c.projects_feed().unwrap();
     // A person's profile tab gives the same projects (the device may hold them from there too).
     let tab = c.author_items(author, "project").unwrap();
-    known.as_array_mut().unwrap().extend(tab.as_array().unwrap().iter().cloned());
+    known
+        .as_array_mut()
+        .unwrap()
+        .extend(tab.as_array().unwrap().iter().cloned());
     for v in public
         .as_array()
         .unwrap()
@@ -80,7 +83,9 @@ fn grew(
     now.iter()
         .filter(|(table, rows)| {
             rows.matches(needle).count()
-                > baseline.get(*table).map_or(0, |b| b.matches(needle).count())
+                > baseline
+                    .get(*table)
+                    .map_or(0, |b| b.matches(needle).count())
         })
         .map(|(table, _)| table.clone())
         .collect()
@@ -127,7 +132,10 @@ fn no_private_project_space() {
     let data = server_data(&s);
     for needle in [SPACE, "Test Hall", "Remote controlled ball pit"] {
         let tables = grew(&baseline, &data, needle);
-        assert!(tables.is_empty(), "{needle} appears on the server in {tables:?}");
+        assert!(
+            tables.is_empty(),
+            "{needle} appears on the server in {tables:?}"
+        );
     }
     assert!(
         data.values().any(|rows| rows.contains(&met)),
@@ -172,21 +180,44 @@ fn no_private_project_space() {
     // A project's audience can't change by an edit: a public project's readable space link is
     // never left behind under a sealed version. Deleting it removes the readable payload.
     assert!(alice
-        .item_write("project", project("Open soldering table"), "met", &[], Some(&public))
+        .item_write(
+            "project",
+            project("Open soldering table"),
+            "met",
+            &[],
+            Some(&public)
+        )
         .is_err());
     alice.delete_post(&public).unwrap();
     assert_eq!(lookup(&mut guest), before);
     let data = server_data(&s);
     for needle in [SPACE, "Open soldering table"] {
         let tables = grew(&baseline, &data, needle);
-        assert!(tables.is_empty(), "{needle} stays on the server in {tables:?}");
+        assert!(
+            tables.is_empty(),
+            "{needle} stays on the server in {tables:?}"
+        );
     }
 
     // A space that is hidden lists nothing.
     alice
-        .item_write("project", project("Open soldering table"), "public", &[], None)
+        .item_write(
+            "project",
+            project("Open soldering table"),
+            "public",
+            &[],
+            None,
+        )
         .unwrap();
-    assert_eq!(guest.public_projects_at_space(SPACE).unwrap().as_array().unwrap().len(), 1);
+    assert_eq!(
+        guest
+            .public_projects_at_space(SPACE)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     s.sql(&format!(
         "UPDATE spaces SET hidden_at=now() WHERE id='{SPACE}'"
     ));
@@ -205,4 +236,184 @@ fn a_public_project_space_must_be_well_formed() {
             .item_write("project", bad, "public", &[], None)
             .is_err());
     }
+}
+
+fn at(days: i64, hour: u32) -> String {
+    let d = chrono::Utc::now().date_naive() + chrono::Duration::days(days);
+    format!("{}T{hour:02}:00:00+01:00", d.format("%Y-%m-%d"))
+}
+
+fn event(title: &str) -> Value {
+    json!({"title":title,"text":"Build things together.","starts_at":at(4,10),"ends_at":at(5,18),"timezone":"Europe/Berlin",
+        "place":{"address":"Tempelhofer Feld, Berlin","space_id":SPACE,"lat_e6":52_473_000,"lon_e6":13_401_000}})
+}
+
+fn at_event(title: &str, event: &str, name: Option<&str>) -> Value {
+    let mut link = json!({"id":event});
+    if let Some(name) = name {
+        link["name"] = json!(name);
+    }
+    json!({"title":title,"text":"Made at the hackathon.","event":link})
+}
+
+/// The event page's Projects section on this device (Apple `ProjectsAt.list(.event…)`, web
+/// `projectsAt("event", …)`).
+fn event_page(c: &mut Sdk, event: &str) -> Vec<String> {
+    let mut titles = vec![];
+    let public = c.public_projects_at("event", event).unwrap();
+    let known = c.projects_feed().unwrap();
+    for v in public
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(known.as_array().unwrap())
+    {
+        let title = v["item"]["title"].as_str().unwrap_or_default().to_owned();
+        if v["body_access"] == "available"
+            && v["item"]["event"]["id"] == event
+            && !titles.contains(&title)
+        {
+            titles.push(title);
+        }
+    }
+    titles.sort();
+    titles
+}
+
+#[test]
+fn no_private_project_event() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let mut carol = s.user("carol", true);
+    let mut stranger = s.user("stranger", true);
+    connect(&mut alice, &mut bob);
+    connect(&mut alice, &mut carol);
+    let bob_id = id(&bob.account);
+    let hackathon = id(&alice
+        .item_write("event", event("Winter hackathon"), "public", &[], None)
+        .unwrap());
+    // A private event only bob is invited to.
+    let jam = id(&alice
+        .item_write(
+            "event",
+            event("Secret jam"),
+            "invited",
+            std::slice::from_ref(&bob_id),
+            None,
+        )
+        .unwrap());
+
+    let mut guest = s.client();
+    let lookup = |c: &mut Sdk, event: &str| c.query("/public/projects", "event", event).unwrap();
+    let before = lookup(&mut guest, &hackathon);
+    assert_eq!(before, json!({"posts": []}));
+    let baseline = server_data(&s);
+
+    // A met project made at the public hackathon: on the event page of met people only.
+    alice
+        .item_write(
+            "project",
+            at_event(
+                "Remote controlled ball pit",
+                &hackathon,
+                Some("Winter hackathon"),
+            ),
+            "met",
+            &[],
+            None,
+        )
+        .unwrap();
+    assert_eq!(
+        event_page(&mut bob, &hackathon),
+        vec!["Remote controlled ball pit"]
+    );
+    assert!(event_page(&mut stranger, &hackathon).is_empty());
+    assert_eq!(lookup(&mut guest, &hackathon), before);
+    assert_eq!(lookup(&mut stranger, &hackathon), before);
+
+    // A met project at the private jam: carol can open the project but not the event, so she
+    // gets neither its name nor anything for its id.
+    alice
+        .item_write(
+            "project",
+            at_event("Quiet synth", &jam, None),
+            "met",
+            &[],
+            None,
+        )
+        .unwrap();
+    let carols = carol.projects_feed().unwrap();
+    let quiet = carols
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["item"]["title"] == "Quiet synth")
+        .unwrap()
+        .clone();
+    assert!(quiet["item"]["event"].get("name").is_none());
+    assert!(!quiet.to_string().contains("Secret jam"));
+    assert!(
+        carol.item_get(&jam).is_err(),
+        "carol can't open the private event"
+    );
+    assert_eq!(event_page(&mut bob, &jam), vec!["Quiet synth"]);
+    // A public project can't point at a private event.
+    assert!(alice
+        .item_write(
+            "project",
+            at_event("Loud synth", &jam, None),
+            "public",
+            &[],
+            None
+        )
+        .is_err());
+
+    // The server data: no link between the non-public projects and the events.
+    let data = server_data(&s);
+    for needle in [
+        hackathon.as_str(),
+        jam.as_str(),
+        "Winter hackathon",
+        "Secret jam",
+        "Remote controlled ball pit",
+        "Quiet synth",
+    ] {
+        let tables = grew(&baseline, &data, needle);
+        assert!(
+            tables.is_empty(),
+            "{needle} appears on the server in {tables:?}"
+        );
+    }
+
+    // A public project at the hackathon is listed for everyone, also after the event ended.
+    alice
+        .item_write(
+            "project",
+            at_event("Open soldering table", &hackathon, Some("Winter hackathon")),
+            "public",
+            &[],
+            None,
+        )
+        .unwrap();
+    assert_eq!(
+        event_page(&mut stranger, &hackathon),
+        vec!["Open soldering table"]
+    );
+    assert_eq!(
+        event_page(&mut bob, &hackathon),
+        vec!["Open soldering table", "Remote controlled ball pit"]
+    );
+    s.sql(&format!(
+        "UPDATE event_index SET starts_at=now()-interval '3 days', ends_at=now()-interval '2 days' WHERE post_id='{hackathon}'"
+    ));
+    assert_eq!(
+        guest
+            .public_projects_at("event", &hackathon)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
 }

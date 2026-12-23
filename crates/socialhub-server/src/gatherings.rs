@@ -796,15 +796,17 @@ pub(crate) fn valid_public_at(
                     "starts_at",
                     "location",
                     "space",
+                    "event",
                     "mentions",
                 ],
             ) || !media_ok(10)
+                || (payload.get("space").is_some() && payload.get("event").is_some())
             {
                 return Err(bad());
             }
             // The linked space and "@" mentions of a public project: public by the author's
             // choice (PA-34). Same shape as the core's `validate_item`.
-            if let Some(space) = payload.get("space") {
+            for space in ["space", "event"].iter().filter_map(|k| payload.get(*k)) {
                 if !only(space, &["id", "name"])
                     || !short(&space["id"], MENTION_ID)
                     || space.get("name").is_some_and(|n| !short(n, MENTION_NAME))
@@ -831,7 +833,12 @@ pub(crate) fn valid_public_at(
             if let Some(start) = payload.get("starts_at") {
                 if start
                     .as_str()
-                    .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+                    // A day ("2026-12-27") or a day with its time: a time only if added.
+                    .filter(|value| {
+                        DateTime::parse_from_rfc3339(value).is_ok()
+                            || chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+                                .is_ok_and(|_| value.len() == 10)
+                    })
                     .is_none()
                 {
                     return Err(ApiError::invalid("invalid_event_time"));
@@ -1088,6 +1095,19 @@ pub(crate) async fn after_write(
                 .execute(&mut *tx)
                 .await?;
         } else {
+            // A public project may only name a public event: its link would otherwise tell
+            // everyone that a private event exists (PA-34).
+            if let Some(event) = p.payload["event"]["id"].as_str() {
+                let public: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM posts WHERE id=$1 AND kind='event' AND visibility='public')",
+                )
+                .bind(event)
+                .fetch_one(&mut *tx)
+                .await?;
+                if !public {
+                    return Err(ApiError::invalid("event_not_public"));
+                }
+            }
             sqlx::query("INSERT INTO project_index(post_id,interests)VALUES($1,$2)")
                 .bind(&p.id)
                 .bind(&tags)
@@ -1455,8 +1475,9 @@ async fn public_events(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SpaceProjectsQuery {
-    space: String,
+struct PlaceProjectsQuery {
+    space: Option<String>,
+    event: Option<String>,
     #[serde(default = "fifty")]
     limit: i64,
 }
@@ -1464,27 +1485,38 @@ fn fifty() -> i64 {
     50
 }
 
-/// The PUBLIC projects linked to a space (the space page's Projects section, PA-34). Only public
-/// payloads carry a readable space, so the answer is the same for every reader and whatever
+/// The PUBLIC projects linked to a space or an event (their pages' Projects section, PA-34). Only
+/// public payloads carry a readable link, so the answer is the same for every reader and whatever
 /// non-public projects exist; met and close-friends projects are added on the device. No session:
-/// the server doesn't learn who looks at which space's projects.
+/// the server doesn't learn who looks at which place's projects. A past event keeps its projects.
 async fn public_projects(
     State(s): State<AppState>,
-    Query(q): Query<SpaceProjectsQuery>,
+    Query(q): Query<PlaceProjectsQuery>,
 ) -> Result<Json<Value>> {
     if !(1..=100).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
-    opaque_id(&q.space)?;
+    let (kind, id) = match (&q.space, &q.event) {
+        (Some(id), None) => ("space", id),
+        (None, Some(id)) => ("event", id),
+        _ => return Err(ApiError::invalid("invalid_query")),
+    };
+    opaque_id(id)?;
     let mut c = s.pool.acquire().await?;
-    let rows: Vec<Post> = sqlx::query_as(
+    // The place itself must be visible: a space not hidden, a published public event.
+    let visible = if kind == "space" {
+        "EXISTS (SELECT 1 FROM spaces WHERE id=$1 AND hidden_at IS NULL)"
+    } else {
+        "EXISTS (SELECT 1 FROM posts e WHERE e.id=$1 AND e.kind='event' AND e.visibility='public' AND e.status='published')"
+    };
+    let rows: Vec<Post> = sqlx::query_as(&format!(
         "SELECT p.* FROM posts p JOIN accounts a ON a.id=p.author_id
          WHERE p.kind='project' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
-           AND p.payload->'space'->>'id'=$1 AND a.username IS NOT NULL AND NOT a.synthetic
-           AND EXISTS (SELECT 1 FROM spaces WHERE id=$1 AND hidden_at IS NULL)
-         ORDER BY p.sequence DESC LIMIT $2",
-    )
-    .bind(&q.space)
+           AND p.payload->'{kind}'->>'id'=$1 AND a.username IS NOT NULL AND NOT a.synthetic
+           AND {visible}
+         ORDER BY p.sequence DESC LIMIT $2"
+    ))
+    .bind(id)
     .bind(q.limit)
     .fetch_all(&mut *c)
     .await?;
@@ -2018,7 +2050,9 @@ async fn projects_feed(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
-    Ok(Json(social::roots(&mut c, &a.id, None, "project", &q).await?))
+    Ok(Json(
+        social::roots(&mut c, &a.id, None, "project", &q).await?,
+    ))
 }
 
 async fn author_events(

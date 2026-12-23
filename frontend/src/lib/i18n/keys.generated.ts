@@ -1267,6 +1267,7 @@ export interface MessageParams {
   "common.continue": undefined;
   "common.copied": undefined;
   "common.copy": undefined;
+  "common.create": undefined;
   "common.delete": undefined;
   "common.done": undefined;
   "common.edit": undefined;
@@ -2110,6 +2111,10 @@ export interface MessageParams {
   "events.peopleMakingCount": { "count": number };
   "events.photo": undefined;
   "events.photosAndVideos": undefined;
+  "events.placeOther": undefined;
+  "events.placeSearch": undefined;
+  "events.placeTitle": undefined;
+  "events.placeUse": { "text": string | number };
   "events.placesFound": undefined;
   "events.privateEncrypted": undefined;
   "events.profileEvents": undefined;
@@ -2120,6 +2125,8 @@ export interface MessageParams {
   "events.progressUploading": undefined;
   "events.progressUploadingCover": { "percent": string | number };
   "events.progressUploadingFile": { "file": string | number; "files": string | number; "percent": string | number };
+  "events.projectAddPlace": undefined;
+  "events.projectAddTime": undefined;
   "events.projectBlocked": undefined;
   "events.projectBlockedReason": { "reason": string | number };
   "events.projectComposerHeading": undefined;
@@ -2128,12 +2135,19 @@ export interface MessageParams {
   "events.projectDateInvalid": undefined;
   "events.projectDateOptional": undefined;
   "events.projectDeleted": undefined;
+  "events.projectDescriptionPlaceholder": undefined;
   "events.projectHeld": undefined;
+  "events.projectInterests": undefined;
   "events.projectLink": undefined;
   "events.projectLoading": undefined;
   "events.projectName": undefined;
+  "events.projectNamePlaceholder": undefined;
   "events.projectNotInDemo": undefined;
   "events.projectPlaceOptional": undefined;
+  "events.projectRemoveDate": undefined;
+  "events.projectRemovePlace": undefined;
+  "events.projectRemoveTime": undefined;
+  "events.projectStarts": undefined;
   "events.projectUnavailable": undefined;
   "events.projectUpdated": undefined;
   "events.projectUpdates": undefined;
@@ -5777,6 +5791,7 @@ export interface MessageParams {
   "spaces.noWebsiteSample": undefined;
   "spaces.otherMeetingPlaces": undefined;
   "spaces.peopleTitle": undefined;
+  "spaces.projectsTitle": undefined;
   "spaces.save": undefined;
   "spaces.saved": undefined;
   "spaces.searchSpaces": undefined;

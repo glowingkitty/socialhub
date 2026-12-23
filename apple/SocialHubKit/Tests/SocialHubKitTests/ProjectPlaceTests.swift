@@ -7,15 +7,42 @@ final class ProjectPlaceTests: XCTestCase {
     let xhain = ChatMention(kind: .space, id: "xhain", name: "xHain hack+makespace", area: "Berlin")
     let cbase = ChatMention(kind: .space, id: "cbase", name: "c-base", area: "Berlin")
     let event = ChatMention(kind: .event, id: "ev1", name: "Hack night")
+    let hackathon = ChatMention(kind: .event, id: "hack", name: "Winter hackathon", startsAt: "2026-12-27T10:00:00+01:00")
 
     func testFirstSpaceInTheDescriptionBecomesThePlace() {
         var place = ProjectPlace()
-        place.follow([event, xhain, cbase])
+        place.follow([xhain, cbase])
         XCTAssertEqual(place.space?.id, "xhain")
         XCTAssertFalse(place.byHand)
-        XCTAssertEqual(place.body.space, ProjectSpace(id: "xhain", name: "xHain hack+makespace"))
+        XCTAssertEqual(place.body().space, ProjectSpace(id: "xhain", name: "xHain hack+makespace"))
+        XCTAssertNil(place.body().event)
         place.follow([])
         XCTAssertNil(place.space, "a suggestion goes when its mention leaves the text")
+    }
+
+    func testAnEventComesBeforeASpace() {
+        var place = ProjectPlace()
+        place.follow([xhain, hackathon])
+        XCTAssertEqual(place.event?.id, "hack")
+        XCTAssertEqual(place.body().event, ProjectSpace(id: "hack", name: "Winter hackathon"))
+        XCTAssertNil(place.body().space)
+        place.remove()
+        place.follow([xhain, hackathon])
+        XCTAssertEqual(place.space?.id, "xhain", "the removed event stays removed; the space is next")
+        let saved = ProjectBody(title: "Ball pit", text: "", event: ProjectSpace(id: "hack"), mentions: [ProjectMention(hackathon), ProjectMention(xhain)])
+        let edited = ProjectPlace(body: saved)
+        XCTAssertEqual(edited.event?.startsAt, hackathon.startsAt)
+        XCTAssertTrue(edited.dismissed.contains(xhain.key))
+    }
+
+    func testAPrivateEventIsNamedOnlyByDevicesThatCanOpenIt() {
+        var place = ProjectPlace()
+        place.pick(hackathon)
+        XCTAssertEqual(place.body(privateEvent: true).event, ProjectSpace(id: "hack"))
+        var project = Project(id: "p", title: "Ball pit", description: "", image: "", memberIds: [], spaceId: "", postIds: nil, eventIds: nil, following: nil)
+        project.body = ProjectBody(title: "Ball pit", text: "", event: ProjectSpace(id: "hack"))
+        XCTAssertNil(ProjectPlace.linked(project), "a reader who can't open the event sees no place")
+        XCTAssertEqual(ProjectPlace.linked(project) { $0 == "hack" ? self.hackathon : nil }?.name, "Winter hackathon")
     }
 
     func testRemovingTheSuggestionSticks() {
@@ -36,7 +63,7 @@ final class ProjectPlaceTests: XCTestCase {
         place.pickText("Garage behind the bakery")
         place.follow([xhain])
         XCTAssertNil(place.space)
-        XCTAssertEqual(place.body.location, "Garage behind the bakery")
+        XCTAssertEqual(place.body().location, "Garage behind the bakery")
         place.remove()
         XCTAssertTrue(place.isEmpty)
     }
@@ -74,5 +101,9 @@ final class ProjectPlaceTests: XCTestCase {
         let known = [project("met", space: "xhain"), project("elsewhere", space: "cbase"), project("none", space: nil), project("public", space: "xhain")]
         XCTAssertEqual(ProjectsAtSpace.list(spaceId: "xhain", listed: listed, known: known).map(\.id), ["public", "met"])
         XCTAssertEqual(ProjectsAtSpace.list(spaceId: "nowhere", listed: listed, known: known).map(\.id), [])
+        var atEvent = project("hack-project", space: nil)
+        atEvent.body?.event = ProjectSpace(id: "hack")
+        XCTAssertEqual(ProjectsAt.list(.event, id: "hack", listed: [], known: known + [atEvent]).map(\.id), ["hack-project"])
+        XCTAssertEqual(ProjectsAt.list(.space, id: "hack", listed: [], known: [atEvent]).map(\.id), [])
     }
 }

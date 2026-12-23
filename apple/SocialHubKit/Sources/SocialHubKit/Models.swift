@@ -911,17 +911,20 @@ public struct ProjectBody: Codable, Hashable, Sendable {
     /// The space the project happens at (privacy-architecture.md PA-34): inside the sealed body
     /// for met and close-friends projects, public only for public projects.
     public var space: ProjectSpace?
+    /// Or the event it happens at (a hackathon): same rules as `space`; at most one of the two.
+    public var event: ProjectSpace?
     /// Spaces, events and projects named with "@" in the text (snapshots, like chat mentions).
     public var mentions: [ProjectMention]?
-    enum CodingKeys: String, CodingKey { case title, text, links, interests, location, space, mentions; case startsAt = "starts_at" }
+    enum CodingKeys: String, CodingKey { case title, text, links, interests, location, space, event, mentions; case startsAt = "starts_at" }
     public init(title: String, text: String, links: [ItemLink]? = nil, interests: [String]? = nil,
-                startsAt: String? = nil, location: String? = nil, space: ProjectSpace? = nil, mentions: [ProjectMention]? = nil) {
+                startsAt: String? = nil, location: String? = nil, space: ProjectSpace? = nil, event: ProjectSpace? = nil,
+                mentions: [ProjectMention]? = nil) {
         self.title = title; self.text = text; self.links = links; self.interests = interests
-        self.startsAt = startsAt; self.location = location; self.space = space; self.mentions = mentions
+        self.startsAt = startsAt; self.location = location; self.space = space; self.event = event; self.mentions = mentions
     }
 }
 
-/// `{id, name?}` of a project's space (PA-34 sealed body shape).
+/// `{id, name?}` of a project's space or event (PA-34 sealed body shape).
 public struct ProjectSpace: Codable, Hashable, Sendable {
     public var id: String
     public var name: String?

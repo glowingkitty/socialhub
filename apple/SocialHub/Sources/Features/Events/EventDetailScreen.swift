@@ -379,6 +379,7 @@ struct EventDetailScreen: View {
                 CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)
                     .frame(height: CommunityMap.miniHeight)
             }
+            ProjectsAtPlaceSection(kind: .event, id: event.id)
             if event.listingSource == nil {
                 FamiliarPeople(title: L10n.Events.knownGoing, personIds: familiar(event),
                                empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : L10n.Events.noFamiliarFaces)

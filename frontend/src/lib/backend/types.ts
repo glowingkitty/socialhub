@@ -975,6 +975,11 @@ export interface ProjectsBackend {
   of(personId: string): Promise<import("../types").Project[]>;
   /** One project this account may see, by id (null when it isn't available). */
   get?: (id: string) => Promise<import("../types").Project | null>;
+  /**
+   * Projects linked to a space or event for its page (privacy-architecture.md PA-34): the public
+   * ones the server lists for it plus those this account can read, filtered on the device.
+   */
+  at?: (kind: "space" | "event", id: string) => Promise<import("../types").Project[]>;
   save(save: ItemSave<import("../types").ProjectBody>, progress?: (progress: PublishProgress) => void): Promise<PublishResult>;
   remove(id: string): Promise<void>;
   report?: (id: string, reason: ReportReason, note: string) => Promise<void>;

@@ -1,19 +1,24 @@
 /**
- * The place of a project (owner, 23 Dec 2026): a space picked by hand, a space named with "@" in
- * the description (suggested automatically, removable, and a removal sticks), or a place typed as
- * text. Apple counterpart: SocialHubKit ProjectPlace.swift. Privacy: the space is part of the
- * project body, sealed for met and close-friends projects (privacy-architecture.md PA-34).
+ * The place of a project (owner, 23 Dec 2026): a space or an event (a hackathon) picked by hand,
+ * one named with "@" in the description (suggested automatically, an event before a space,
+ * removable, and a removal sticks), or a place typed as text. Apple counterpart: SocialHubKit
+ * ProjectPlace.swift. Privacy: the link is part of the project body, sealed for met and
+ * close-friends projects; a private event's name stays out of it (privacy-architecture.md PA-34).
  */
 import type { MessageMention, Project, ProjectBody, ProjectMention } from "./types";
 
 export interface ProjectPlace {
-  space?: MessageMention;
+  linked?: MessageMention;
   byHand: boolean;
   text: string;
+  /** `kind:id` of spaces and events the person removed. */
   dismissed: string[];
 }
 
 export const emptyPlace: ProjectPlace = { byHand: false, text: "", dismissed: [] };
+
+const key = (m: { kind: string; id: string }) => `${m.kind}:${m.id}`;
+const isPlace = (m: MessageMention) => m.kind === "space" || m.kind === "event";
 
 export function toMention(m: ProjectMention): MessageMention {
   return { kind: m.kind, id: m.id, name: m.name, ...(m.area ? { area: m.area } : {}), ...(m.starts_at ? { startsAt: m.starts_at } : {}) };
@@ -23,59 +28,82 @@ export function fromMention(m: MessageMention): ProjectMention {
   return { kind: m.kind, id: m.id, name: m.name, ...(m.area ? { area: m.area } : {}), ...(m.startsAt ? { starts_at: m.startsAt } : {}) };
 }
 
-/** An existing project: what was saved stays; spaces named but not saved as the place stay removed. */
+/** An existing project: what was saved stays; places named but not saved as the place stay removed. */
 export function placeFromBody(body?: ProjectBody): ProjectPlace {
   const place: ProjectPlace = { byHand: false, text: "", dismissed: [] };
-  if (body?.space) {
-    const named = body.mentions?.find((m) => m.kind === "space" && m.id === body.space!.id);
-    place.space = named ? toMention(named) : { kind: "space", id: body.space.id, name: body.space.name ?? "" };
+  const saved = body?.event ?? body?.space;
+  if (saved) {
+    const kind = body?.event ? "event" : "space";
+    const named = body?.mentions?.find((m) => m.kind === kind && m.id === saved.id);
+    place.linked = named ? toMention(named) : { kind, id: saved.id, name: saved.name ?? "" };
     place.byHand = true;
   } else if (body?.location) {
     place.text = body.location;
     place.byHand = true;
   }
-  place.dismissed = (body?.mentions ?? []).filter((m) => m.kind === "space" && m.id !== place.space?.id).map((m) => m.id);
+  place.dismissed = (body?.mentions ?? []).map(toMention).filter((m) => isPlace(m) && key(m) !== (place.linked && key(place.linked))).map(key);
   return place;
 }
 
-/** The description changed: the first space named in it becomes the place unless chosen by hand or removed before. */
+/** The description changed: the first event named in it, else the first space, unless chosen by hand or removed before. */
 export function followMentions(place: ProjectPlace, mentions: MessageMention[]): ProjectPlace {
   if (place.byHand) return place;
-  const space = mentions.find((m) => m.kind === "space" && !place.dismissed.includes(m.id));
-  return space?.id === place.space?.id ? place : { ...place, space };
+  const open = mentions.filter((m) => isPlace(m) && !place.dismissed.includes(key(m)));
+  const linked = open.find((m) => m.kind === "event") ?? open.find((m) => m.kind === "space");
+  return linked && place.linked && key(linked) === key(place.linked) ? place : { ...place, linked };
 }
 
-export function pickSpace(place: ProjectPlace, space: MessageMention): ProjectPlace {
-  return { space, byHand: true, text: "", dismissed: place.dismissed.filter((id) => id !== space.id) };
+export function pickPlace(place: ProjectPlace, linked: MessageMention): ProjectPlace {
+  if (!isPlace(linked)) return place;
+  return { linked, byHand: true, text: "", dismissed: place.dismissed.filter((k) => k !== key(linked)) };
 }
 
 export function pickText(place: ProjectPlace, value: string): ProjectPlace {
   const text = value.trim().slice(0, 300);
-  return text ? { space: undefined, byHand: true, text, dismissed: place.dismissed } : removePlace(place);
+  return text ? { linked: undefined, byHand: true, text, dismissed: place.dismissed } : removePlace(place);
 }
 
-/** The X on the card. A space taken from the description is not suggested again. */
+/** The X on the card. A space or event taken from the description is not suggested again. */
 export function removePlace(place: ProjectPlace): ProjectPlace {
-  return { space: undefined, byHand: false, text: "", dismissed: place.space ? [...place.dismissed, place.space.id] : place.dismissed };
+  return { linked: undefined, byHand: false, text: "", dismissed: place.linked ? [...place.dismissed, key(place.linked)] : place.dismissed };
 }
 
-export function placeBody(place: ProjectPlace): Pick<ProjectBody, "space" | "location"> {
+/** The body fields. A non-public event's name stays out (PA-34). */
+export function placeBody(place: ProjectPlace, privateEvent = false): Pick<ProjectBody, "space" | "event" | "location"> {
+  const linked = place.linked;
+  const named = linked?.name && !(privateEvent && linked.kind === "event");
+  const ref = linked ? { id: linked.id, ...(named ? { name: linked.name } : {}) } : undefined;
   return {
-    ...(place.space ? { space: { id: place.space.id, ...(place.space.name ? { name: place.space.name } : {}) } } : {}),
+    ...(linked?.kind === "space" ? { space: ref } : {}),
+    ...(linked?.kind === "event" ? { event: ref } : {}),
     ...(place.text ? { location: place.text } : {}),
   };
 }
 
 /**
- * The space page's Projects section: the public projects listed for this space plus the projects
- * this device already opened (met, close friends) whose body links them here. Never asks the
- * server about non-public projects of a space (PA-34).
+ * The project page's place card. An event this device can open is shown as it knows it; a private
+ * event it can't open (no name in the body) is not shown at all.
  */
-export function projectsAtSpace(spaceId: string, listed: Project[], known: Project[]): Project[] {
+export function linkedPlace(project: Project, resolve: (eventId: string) => MessageMention | undefined = () => undefined): MessageMention | undefined {
+  const linked = placeFromBody(project.body).linked;
+  if (!linked) return undefined;
+  if (linked.kind === "event") return resolve(linked.id) ?? (project.body?.event?.name ? linked : undefined);
+  return linked;
+}
+
+/**
+ * A space or event page's Projects section: the public projects listed for it plus the projects
+ * this device already opened (met, close friends) whose body links them there. Never asks the
+ * server about non-public projects of a place (PA-34).
+ */
+export function projectsAt(kind: "space" | "event", id: string, listed: Project[], known: Project[]): Project[] {
   const seen = new Set<string>();
   return [...listed, ...known].filter((p) => {
-    if (seen.has(p.id) || p.body?.space?.id !== spaceId) return false;
+    const ref = kind === "event" ? p.body?.event : p.body?.space;
+    if (seen.has(p.id) || ref?.id !== id) return false;
     seen.add(p.id);
     return true;
   });
 }
+
+export const projectsAtSpace = (spaceId: string, listed: Project[], known: Project[]) => projectsAt("space", spaceId, listed, known);

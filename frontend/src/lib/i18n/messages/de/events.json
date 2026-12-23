@@ -360,5 +360,18 @@
   "calendarModeKeepNote": "Einträge werden aktualisiert oder entfernt, wenn du austrittst, zwischen Interessiert und Dabei wechselst oder sich das Event ändert.",
   "calendarModeKeep": "Hinzufügen und aktuell halten",
   "calendarModeAddNote": "Neue Events werden eingetragen. Austreten, Wechseln oder Änderungen am Event aktualisieren oder entfernen bestehende Einträge nicht.",
-  "calendarModeAdd": "Nur Events hinzufügen"
+  "calendarModeAdd": "Nur Events hinzufügen",
+  "projectNamePlaceholder": "Wie heißt dein Projekt?",
+  "projectDescriptionPlaceholder": "Worum geht’s? Mit @ nennst du Spaces, Events und Projekte",
+  "projectStarts": "Beginnt",
+  "projectAddTime": "Uhrzeit hinzufügen",
+  "projectRemoveTime": "Uhrzeit entfernen",
+  "projectRemoveDate": "Datum entfernen",
+  "projectRemovePlace": "Ort entfernen",
+  "projectAddPlace": "Ort, Space oder Event",
+  "projectInterests": "Interessen",
+  "placeTitle": "Ort",
+  "placeSearch": "Spaces und Events suchen",
+  "placeOther": "Anderer Ort",
+  "placeUse": "„{text}“ verwenden"
 }

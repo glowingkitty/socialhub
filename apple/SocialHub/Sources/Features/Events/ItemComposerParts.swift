@@ -319,6 +319,9 @@ struct ItemMediaField: View {
     let max: Int
     @Binding var entries: [ItemMediaEntry]
     @Binding var busy: Bool
+    /// The project form opens the photo picker from its icon row: each change opens it, and the
+    /// field's own add button is left out.
+    var pickSignal: Int? = nil
     private struct Editing: Identifiable {
         let media: PreparedPostMedia
         let origin: PhotoEditOrigin
@@ -347,7 +350,7 @@ struct ItemMediaField: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            if entries.count + preparing < max {
+            if pickSignal == nil, entries.count + preparing < max {
                 ItemButton(title: label, kind: .outline, identifier: "item-media-add", upload: true) { pick() }
             }
             if !error.isEmpty { ItemError(text: error) }
@@ -361,6 +364,7 @@ struct ItemMediaField: View {
         }
         .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: Swift.max(1, room),
                       matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
+        .onChange(of: pickSignal) { _, _ in if entries.count + preparing < max { pick() } }
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
             picked = []

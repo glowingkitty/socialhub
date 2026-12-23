@@ -1,3 +1,4 @@
+import { projectsAt } from "#lib/project-place";
 import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined, interestedIds } from "../join-state";
@@ -2944,6 +2945,15 @@ const realBackend: Backend = {
     async get(id) {
       if (session.phase !== "signed_in") return null;
       return rememberProject(await core<CoreItemView>("item_get", { id }));
+    },
+    // The public list is fetched without the session; non-public projects come from the feed of
+    // all visible projects and are matched to the space here, never asked for per space.
+    async at(kind, id) {
+      const listed = (await core<{ items: CoreItemView[] }>("projects_at", { kind, id })).items.map(rememberProject).filter((p): p is Project => !!p);
+      const known = session.phase === "signed_in"
+        ? (await core<{ items: CoreItemView[] }>("projects_feed", {})).items.map(rememberProject).filter((p): p is Project => !!p)
+        : [];
+      return projectsAt(kind, id, listed, [...known, ...itemProjects.values()]);
     },
     save: (save, progress) => saveItem("project", save, progress),
     async remove(id) {

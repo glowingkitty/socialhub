@@ -26,6 +26,11 @@ interface Props {
   /** Previews never upload. */
   preview?: boolean;
   onBusy?: (busy: boolean) => void;
+  /**
+   * The project form opens the file picker from its icon row: it calls this (synchronously, in
+   * the click) and the field's own add button is left out.
+   */
+  openRef?: { current: (() => void) | null };
 }
 
 function Tile({ media, itemId, onRemove, onEdit, disabled, uploadPhase }: { media: ItemMedia; itemId?: string; onRemove: () => void; onEdit?: () => void; disabled?: boolean; uploadPhase?: string }) {
@@ -58,8 +63,9 @@ function Tile({ media, itemId, onRemove, onEdit, disabled, uploadPhase }: { medi
  * media (three photo sizes, videos transcoded with a poster and still frames), then uploaded
  * encrypted in the background (real build) before the item is saved.
  */
-export default function ItemMediaField({ max, value, onChange, itemId, label, disabled, preview, onBusy }: Props) {
+export default function ItemMediaField({ max, value, onChange, itemId, label, disabled, preview, onBusy, openRef }: Props) {
   const input = useRef<HTMLInputElement>(null);
+
   const [editing, setEditing] = useState<PreparedPostMedia>();
   const originals = useRef(new Map<string, DraftOriginal>());
   const [preparing, setPreparing] = useState(0);
@@ -70,6 +76,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
   useEffect(() => onBusy?.(preparing > 0), [preparing]);
   const latest = useRef(value);
   latest.current = value;
+  if (openRef) openRef.current = () => { if (latest.current.length < max && !disabled) input.current?.click(); };
 
   async function add(files: File[]) {
     setError("");
@@ -137,7 +144,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
           {preparing ? <li className="item-media-tile item-media-preparing" aria-label={t("composer.a11yPreparingMedia")}><span className="item-tile-badge">{t("composer.preparing")}</span></li> : null}
         </ul>
       ) : null}
-      {value.length < max ? (
+      {!openRef && value.length < max ? (
         <button type="button" className="button outline item-media-add" disabled={disabled} onClick={() => input.current?.click()}>
           <UploadIcon /> {label}
         </button>

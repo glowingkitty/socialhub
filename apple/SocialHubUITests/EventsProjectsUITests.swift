@@ -332,10 +332,24 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, create)
         create.tap()
         waitFor(any(app, "project-composer"))
-        waitFor(app.staticTexts["Share what you’re making"])
-        typeText(into: app.textFields["project-title"], "Repair café")
-        typeText(into: app.textFields["project-description"], "Fixing things together every month.")
-        advance(app, "project")
+        // One screen: name and description first, the rest an icon row (owner, 23 Dec 2026).
+        XCTAssertFalse(app.progressIndicators.firstMatch.exists)
+        typeText(into: any(app, "project-title"), "Repair café")
+        typeText(into: any(app, "project-description"), "Fixing things together every month.")
+        // The pin opens the place search; a picked space is a card with an X.
+        app.buttons["project-add-place"].tap()
+        waitFor(any(app, "project-place-sheet"))
+        typeText(into: app.textFields["project-place-search"], "xha")
+        let space = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "xHain")).firstMatch
+        waitFor(space)
+        space.tap()
+        waitFor(any(app, "project-place"))
+        app.buttons["project-place-remove"].tap()
+        XCTAssertFalse(any(app, "project-place").exists)
+        // The calendar adds a date card, with a time only if added.
+        app.buttons["project-add-date"].tap()
+        waitFor(app.staticTexts["Starts"])
+        app.buttons["project-date-remove"].tap()
         let add = app.buttons["project-add-link"]
         reveal(app, add)
         add.tap()
@@ -349,7 +363,6 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, add)
         add.tap()
         typeText(into: app.textFields["project-link-1"], "https://example.org/repair")
-        advance(app, "project")
         reveal(app, save)
         save.tap()
         waitFor(app.staticTexts["Project created."])
@@ -439,14 +452,12 @@ final class EventsProjectsUITests: SocialHubUITestCase {
             waitFor(any(app, "project-composer"))
             Thread.sleep(forTimeInterval: 0.6)
             snapshot(app, "\(device)-\(appearance)-project-composer")
-            typeText(into: app.textFields["project-title"], "Repair café")
-            typeText(into: app.textFields["project-description"], "Fixing things together every month.")
-            advance(app, "project")
+            typeText(into: any(app, "project-title"), "Repair café")
+            typeText(into: any(app, "project-description"), "Fixing things together every month.")
             let add = app.buttons["project-add-link"]
             reveal(app, add)
             add.tap()
             typeText(into: app.textFields["project-link-1"], "https://example.org/repair")
-            advance(app, "project")
             let save = app.buttons["project-save"]
             reveal(app, save)
             save.tap()

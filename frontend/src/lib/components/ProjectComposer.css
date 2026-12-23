@@ -1,0 +1,79 @@
+/* The one-screen project form (owner-approved design, 23 Dec 2026). Apple: ProjectComposer.swift. */
+.project-form form { display: grid; gap: 12px; }
+.project-form .project-form-title,
+.project-form .project-form-text {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+  resize: none;
+  box-shadow: none;
+}
+.project-form .project-form-title { font-size: 24px; font-weight: 600; }
+.project-form .project-form-text { font-size: 17px; line-height: 1.4; min-height: 72px; }
+.project-form .project-form-title:focus-visible,
+.project-form .project-form-text:focus-visible { outline: none; }
+.project-form-cards { display: grid; gap: 8px; }
+.project-form-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  min-height: 48px;
+}
+.project-form-card > :first-child:not(svg) { flex: 1; min-width: 0; }
+.project-form-card-text { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
+.project-form-date { color: var(--ink); }
+.project-form-date > svg { color: var(--accent); flex: none; }
+.project-form-date input { width: auto; min-height: 36px; }
+.project-form-link > span { display: grid; gap: 4px; padding: 8px 0; }
+.project-form-link input { min-height: 36px; }
+.project-form button.project-form-x,
+.project-form button.project-form-time {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 20px;
+  box-shadow: none;
+}
+.project-form button.project-form-time { color: var(--accent); margin-left: 0; }
+.project-form-row { gap: 4px; align-items: center; }
+.project-form-row button.composer-circle { flex-basis: 40px; width: 40px; height: 40px; min-width: 40px; min-height: 40px; }
+.project-form-row button.composer-circle[data-active] { background: var(--accent-soft); }
+.project-form-row .project-form-save { margin-left: auto; }
+.project-audience-options { display: grid; gap: 8px; }
+.project-audience-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-align: left;
+}
+.project-audience-option[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.project-audience-fixed { color: var(--muted); font-size: 13.6px; margin: 0; }
+.project-place-sheet .project-place-search { width: 100%; margin-bottom: 8px; }
+.project-place-other {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}

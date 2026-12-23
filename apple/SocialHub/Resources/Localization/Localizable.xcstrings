@@ -22482,6 +22482,23 @@
         }
       }
     },
+    "common.create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellen"
+          }
+        }
+      }
+    },
     "common.delete": {
       "extractionState": "manual",
       "localizations": {
@@ -36956,6 +36973,74 @@
         }
       }
     },
+    "events.placeOther": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anderer Ort"
+          }
+        }
+      }
+    },
+    "events.placeSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search spaces and events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces und Events suchen"
+          }
+        }
+      }
+    },
+    "events.placeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort"
+          }
+        }
+      }
+    },
+    "events.placeUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use “%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ verwenden"
+          }
+        }
+      }
+    },
     "events.placesFound": {
       "extractionState": "manual",
       "localizations": {
@@ -37126,6 +37211,40 @@
         }
       }
     },
+    "events.projectAddPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place, space or event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort, Space oder Event"
+          }
+        }
+      }
+    },
+    "events.projectAddTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uhrzeit hinzufügen"
+          }
+        }
+      }
+    },
     "events.projectBlocked": {
       "extractionState": "manual",
       "localizations": {
@@ -37262,6 +37381,23 @@
         }
       }
     },
+    "events.projectDescriptionPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is it? Use @ for spaces, events and projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worum geht’s? Mit @ nennst du Spaces, Events und Projekte"
+          }
+        }
+      }
+    },
     "events.projectHeld": {
       "extractionState": "manual",
       "localizations": {
@@ -37275,6 +37411,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Projekt wartet auf eine Prüfung durch einen Menschen."
+          }
+        }
+      }
+    },
+    "events.projectInterests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interessen"
           }
         }
       }
@@ -37330,6 +37483,23 @@
         }
       }
     },
+    "events.projectNamePlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name your project"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie heißt dein Projekt?"
+          }
+        }
+      }
+    },
     "events.projectNotInDemo": {
       "extractionState": "manual",
       "localizations": {
@@ -37360,6 +37530,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ort (optional)"
+          }
+        }
+      }
+    },
+    "events.projectRemoveDate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove date"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum entfernen"
+          }
+        }
+      }
+    },
+    "events.projectRemovePlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove place"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort entfernen"
+          }
+        }
+      }
+    },
+    "events.projectRemoveTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uhrzeit entfernen"
+          }
+        }
+      }
+    },
+    "events.projectStarts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beginnt"
           }
         }
       }
@@ -100318,6 +100556,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bekannte Gesichter"
+          }
+        }
+      }
+    },
+    "spaces.projectsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte"
           }
         }
       }
