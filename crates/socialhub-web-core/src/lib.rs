@@ -2263,6 +2263,13 @@ impl<T: Transport + Clone> Session<T> {
                 let view = self.authed(|c| c.item_get(&id))?;
                 self.item_one(view)?
             }
+            // `{space}`: the public projects linked to a space (PA-34), fetched without the
+            // session. Met and close-friends projects there come from projects already opened.
+            "projects_at_space" => {
+                let space = arg(args, "space")?.to_owned();
+                let list = self.client.public_projects_at_space(&space)?;
+                self.item_page(list)?
+            }
             // `{id, kind}`: a person's events or projects (profile tabs); `id` "me" for one's own.
             "author_items" => {
                 let kind = arg(args, "kind")?.to_owned();

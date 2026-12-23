@@ -32,6 +32,12 @@ fn time(v: &Value) -> Result<DateTime<Utc>> {
     )
 }
 
+/// A non-empty string of at most `max` characters.
+fn short_text(v: &Value, max: usize) -> bool {
+    v.as_str()
+        .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= max)
+}
+
 /// The same content rules the server applies to public items, run for every audience (the
 /// server cannot read private ones). Errors are the server's codes.
 pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
@@ -86,6 +92,8 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
             "interests",
             "starts_at",
             "location",
+            "space",
+            "mentions",
         ],
         _ => bail!("invalid_item"),
     };
@@ -116,6 +124,38 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
                     .is_some_and(|value| !value.trim().is_empty() && value.chars().count() <= 300),
                 "invalid_item"
             );
+        }
+        // The space it happens at and the "@" mentions (PA-34): inside the sealed body unless the
+        // project is public.
+        if let Some(space) = p.get("space") {
+            let o = space.as_object().context("invalid_item")?;
+            ensure!(
+                o.keys().all(|k| k == "id" || k == "name")
+                    && short_text(&space["id"], crate::mentions::MAX_ID)
+                    && space
+                        .get("name")
+                        .is_none_or(|n| short_text(n, crate::mentions::MAX_NAME)),
+                "invalid_item"
+            );
+        }
+        if let Some(list) = p.get("mentions") {
+            let list = list.as_array().context("invalid_item")?;
+            ensure!(list.len() <= crate::mentions::MAX_MENTIONS, "invalid_item");
+            for m in list {
+                let o = m.as_object().context("invalid_item")?;
+                ensure!(
+                    o.keys()
+                        .all(|k| ["kind", "id", "name", "area", "starts_at"].contains(&k.as_str()))
+                        && ["space", "event", "project"]
+                            .contains(&m["kind"].as_str().unwrap_or(""))
+                        && short_text(&m["id"], crate::mentions::MAX_ID)
+                        && short_text(&m["name"], crate::mentions::MAX_NAME)
+                        && m.get("area")
+                            .is_none_or(|a| short_text(a, crate::mentions::MAX_DETAIL))
+                        && m.get("starts_at").is_none_or(|t| short_text(t, 64)),
+                    "invalid_item"
+                );
+            }
         }
         if let Some(l) = p.get("links") {
             let l = l.as_array().context("invalid_link")?;
@@ -792,6 +832,35 @@ impl<T: Transport> Client<T> {
         Ok(self.item_views(&json!([record]))?.remove(0))
     }
 
+    /// The PUBLIC projects linked to a space (the space page's Projects section, PA-34), opened
+    /// like any item. Sent without the session, so the server doesn't learn who looks at which
+    /// space. Met and close-friends projects at the space are added by the app from the projects
+    /// it already opened; nothing here asks the server about them.
+    pub fn public_projects_at_space(&mut self, space: &str) -> Result<Value> {
+        ensure!(!space.is_empty() && space.len() <= 64, "invalid_item");
+        let response = self.transport.request(crate::Request {
+            method: "GET".into(),
+            path: "/public/projects".into(),
+            query: BTreeMap::from([
+                ("space".into(), space.into()),
+                ("limit".into(), "50".into()),
+            ]),
+            ..Default::default()
+        })?;
+        ensure!(
+            (200..300).contains(&response.status),
+            "{}: request_failed",
+            response.status
+        );
+        let page = response.json.context("expected_json_response")?;
+        let views = self.item_views(&page["posts"])?;
+        // Only what the server may list: public projects whose own body names this space.
+        Ok(json!(views
+            .into_iter()
+            .filter(|v| v["visibility"] == "public" && v["item"]["space"]["id"] == space)
+            .collect::<Vec<_>>()))
+    }
+
     /// One person's events or projects as this account may see them (profile tabs).
     pub fn author_items(&mut self, author: &str, kind: &str) -> Result<Value> {
         ensure!(ITEM_KINDS.contains(&kind), "invalid_item");
@@ -958,6 +1027,28 @@ mod tests {
 
     fn event() -> Value {
         json!({"title":"Picnic, with friends","text":"Bring food;\nand a blanket","starts_at":"2026-12-05T14:00:00+01:00","ends_at":"2026-12-05T17:30:00+01:00","timezone":"Europe/Berlin","place":{"address":"Tempelhofer Feld, Berlin","space_id":"7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d","lat_e6":52473000,"lon_e6":13401000},"external":{"url":"https://lu.ma/abc"}})
+    }
+
+    #[test]
+    fn a_project_carries_its_space_and_mentions() {
+        let ok = json!({"title":"Ball pit","text":"at @xHain hack+makespace",
+            "space":{"id":"f5b4a9cf-0e96-4743-a1c4-720e21359f7b","name":"xHain hack+makespace"},
+            "mentions":[{"kind":"space","id":"f5b4a9cf-0e96-4743-a1c4-720e21359f7b","name":"xHain hack+makespace","area":"Berlin"},
+                        {"kind":"event","id":"e1","name":"Hack night","starts_at":"2026-12-27T19:00:00+01:00"}]});
+        assert!(validate_item("project", &ok).is_ok());
+        for bad in [
+            json!({"title":"A","text":"","space":{"id":""}}),
+            json!({"title":"A","text":"","space":{"id":"s","owner":"me"}}),
+            json!({"title":"A","text":"","mentions":[{"kind":"person","id":"p","name":"Noa"}]}),
+            json!({"title":"A","text":"","mentions":[{"kind":"space","id":"s","name":"x".repeat(121)}]}),
+            json!({"title":"A","text":"","mentions":(0..11).map(|i| json!({"kind":"space","id":i.to_string(),"name":"S"})).collect::<Vec<_>>()}),
+        ] {
+            assert!(validate_item("project", &bad).is_err(), "{bad}");
+        }
+        // Events keep their own place; a project field there is still refused.
+        let mut e = event();
+        e["space"] = json!({"id":"s"});
+        assert!(validate_item("event", &e).is_err());
     }
 
     #[test]

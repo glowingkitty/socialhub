@@ -906,13 +906,40 @@ public struct ProjectBody: Codable, Hashable, Sendable {
     public var links: [ItemLink]?
     public var interests: [String]?
     public var startsAt: String?
+    /// A place typed as text (not a space).
     public var location: String?
-    enum CodingKeys: String, CodingKey { case title, text, links, interests, location; case startsAt = "starts_at" }
+    /// The space the project happens at (privacy-architecture.md PA-34): inside the sealed body
+    /// for met and close-friends projects, public only for public projects.
+    public var space: ProjectSpace?
+    /// Spaces, events and projects named with "@" in the text (snapshots, like chat mentions).
+    public var mentions: [ProjectMention]?
+    enum CodingKeys: String, CodingKey { case title, text, links, interests, location, space, mentions; case startsAt = "starts_at" }
     public init(title: String, text: String, links: [ItemLink]? = nil, interests: [String]? = nil,
-                startsAt: String? = nil, location: String? = nil) {
+                startsAt: String? = nil, location: String? = nil, space: ProjectSpace? = nil, mentions: [ProjectMention]? = nil) {
         self.title = title; self.text = text; self.links = links; self.interests = interests
-        self.startsAt = startsAt; self.location = location
+        self.startsAt = startsAt; self.location = location; self.space = space; self.mentions = mentions
     }
+}
+
+/// `{id, name?}` of a project's space (PA-34 sealed body shape).
+public struct ProjectSpace: Codable, Hashable, Sendable {
+    public var id: String
+    public var name: String?
+    public init(id: String, name: String? = nil) { self.id = id; self.name = name }
+}
+
+/// A mention snapshot in a project body, snake_case like the core's chat mentions.
+public struct ProjectMention: Codable, Hashable, Sendable {
+    public var kind: ChatMention.Kind
+    public var id: String
+    public var name: String
+    public var startsAt: String?
+    public var area: String?
+    enum CodingKeys: String, CodingKey { case kind, id, name, area; case startsAt = "starts_at" }
+    public init(_ mention: ChatMention) {
+        kind = mention.kind; id = mention.id; name = mention.name; startsAt = mention.startsAt; area = mention.area
+    }
+    public var mention: ChatMention { ChatMention(kind: kind, id: id, name: name, startsAt: startsAt, area: area) }
 }
 
 public struct StickerPack: Codable, Hashable, Identifiable, Sendable {

@@ -75,6 +75,7 @@ pub fn router() -> Router<AppState> {
         .route("/public/events", get(public_events))
         .route("/events/similar", get(similar_events))
         .route("/public/events/similar", get(public_similar_events))
+        .route("/public/projects", get(public_projects))
         .route("/events/{id}", get(event_get))
         .route("/events/{id}/attendees", get(attendees))
         .route("/events/{id}/attendees/{account}", put(attendee_decide))
@@ -173,6 +174,18 @@ pub fn valid_url(v: &Value) -> bool {
             && u.len() > "https://".len() + 2
             && !u.chars().any(|c| c.is_whitespace() || c.is_control())
     })
+}
+
+/// Mention snapshots in a public project: the limits of the core's `mentions.rs`.
+const MENTION_COUNT: usize = 10;
+const MENTION_ID: usize = 128;
+const MENTION_NAME: usize = 120;
+const MENTION_DETAIL: usize = 80;
+
+/// A non-empty string of at most `max` characters.
+fn short(v: &Value, max: usize) -> bool {
+    v.as_str()
+        .is_some_and(|s| !s.trim().is_empty() && s.chars().count() <= max)
 }
 
 fn only(v: &Value, allowed: &[&str]) -> bool {
@@ -781,10 +794,38 @@ pub(crate) fn valid_public_at(
                     "interests",
                     "starts_at",
                     "location",
+                    "space",
+                    "mentions",
                 ],
             ) || !media_ok(10)
             {
                 return Err(bad());
+            }
+            // The linked space and "@" mentions of a public project: public by the author's
+            // choice (PA-34). Same shape as the core's `validate_item`.
+            if let Some(space) = payload.get("space") {
+                if !only(space, &["id", "name"])
+                    || !short(&space["id"], MENTION_ID)
+                    || space.get("name").is_some_and(|n| !short(n, MENTION_NAME))
+                {
+                    return Err(bad());
+                }
+            }
+            if let Some(list) = payload.get("mentions") {
+                let list = list.as_array().ok_or_else(bad)?;
+                if list.len() > MENTION_COUNT
+                    || list.iter().any(|m| {
+                        !only(m, &["kind", "id", "name", "area", "starts_at"])
+                            || !["space", "event", "project"]
+                                .contains(&m["kind"].as_str().unwrap_or(""))
+                            || !short(&m["id"], MENTION_ID)
+                            || !short(&m["name"], MENTION_NAME)
+                            || m.get("area").is_some_and(|a| !short(a, MENTION_DETAIL))
+                            || m.get("starts_at").is_some_and(|t| !short(t, 64))
+                    })
+                {
+                    return Err(bad());
+                }
             }
             if let Some(start) = payload.get("starts_at") {
                 if start
@@ -1409,6 +1450,48 @@ async fn public_events(
             "body_access":"available","visibility":"public","card_cover":card_cover,"space_id":space_id,"space_photos":photos})
     }).collect::<Vec<_>>(), "community_events": listings}),
     ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpaceProjectsQuery {
+    space: String,
+    #[serde(default = "fifty")]
+    limit: i64,
+}
+fn fifty() -> i64 {
+    50
+}
+
+/// The PUBLIC projects linked to a space (the space page's Projects section, PA-34). Only public
+/// payloads carry a readable space, so the answer is the same for every reader and whatever
+/// non-public projects exist; met and close-friends projects are added on the device. No session:
+/// the server doesn't learn who looks at which space's projects.
+async fn public_projects(
+    State(s): State<AppState>,
+    Query(q): Query<SpaceProjectsQuery>,
+) -> Result<Json<Value>> {
+    if !(1..=100).contains(&q.limit) {
+        return Err(ApiError::invalid("invalid_page"));
+    }
+    opaque_id(&q.space)?;
+    let mut c = s.pool.acquire().await?;
+    let rows: Vec<Post> = sqlx::query_as(
+        "SELECT p.* FROM posts p JOIN accounts a ON a.id=p.author_id
+         WHERE p.kind='project' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
+           AND p.payload->'space'->>'id'=$1 AND a.username IS NOT NULL AND NOT a.synthetic
+           AND EXISTS (SELECT 1 FROM spaces WHERE id=$1 AND hidden_at IS NULL)
+         ORDER BY p.sequence DESC LIMIT $2",
+    )
+    .bind(&q.space)
+    .bind(q.limit)
+    .fetch_all(&mut *c)
+    .await?;
+    let mut out = vec![];
+    for p in rows {
+        out.push(social::projection(&mut c, &p, "", false, true, None).await?);
+    }
+    Ok(Json(json!({"posts": out})))
 }
 
 // ---- "Is it one of these?": upcoming public events like the one being created -------------------
