@@ -87,6 +87,15 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 - Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 
+## Privacy (HARD RULE, Marco, 23 Dec 2026)
+
+The server stores only what it cannot work without. It must never be able to read or derive who
+knows whom, who talks to whom, or who goes where. Any new server field, table, log line, push field
+or third-party call about people needs a written reason in the data inventory and Marco's yes. The
+commit hook and the required check `privacy-guard` enforce `privacy/allowlist.json`
+([how](scripts/privacy/README.md)). A `PA-n` requirement ([spec](docs/specs/privacy-architecture.md))
+without a passing test is not done.
+
 ## Private data at rest (owner rule, 19 Dec 2026)
 
 No private data in clear on any client. Use the core journal or the sealed stores (web
@@ -255,8 +264,8 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
 - **Proof recordings in E2B**: `scripts/e2b.sh --proof-dir .local/proof/<flow> proof --name <flow>
   --hash <section> [--steps …] [--base <url>]` runs `frontend/scripts/proof-capture.mjs` in the
   sandbox (its own Vite dev server, Chromium/WebKit, ffmpeg) and brings the screenshots and videos
-  back for `--attach`. Local Vite dev servers stop by themselves after 60 idle minutes, and a dev-host
-  timer stops Vite servers of closed chats (`infra/dev-host/`).
+  back for `--attach`. Vite dev servers stop after 60 idle minutes or when their chat closes
+  (`infra/dev-host/`).
 - **Long runs survive memory pressure**: start long dev-server runs (staging
   deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
   `scripts/job.sh wait <name>` with Bash `run_in_background`. The job is a systemd user unit, so
@@ -290,7 +299,7 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
 
 Frontend guidance is adapted from OpenMates; see the attribution in each local skill and rule. OpenMates source remains unchanged.
 
-- Figma layout is structural: preserve oversized shapes beyond frame edges, overlaps, framing, content order and relative screen positions. Color/style exploration must not add hero copy, marketing sections, default toolbars, or new card content. Verify reference and rendered images together plus key geometry before claiming alignment.
+- Figma layout is structural: see `.agents/skills/figma-reference/SKILL.md`.
 
 ## OpenMates boundary (owner rule, 23 Nov 2026)
 

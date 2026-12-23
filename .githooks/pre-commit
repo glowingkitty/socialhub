@@ -2,5 +2,7 @@
 set -eu
 root="$(git rev-parse --show-toplevel)"
 node "$root/scripts/check-git-media.mjs"
+# Privacy allowlist (docs/specs/privacy-architecture.md PA-19): no new data about people without review.
+node "$root/scripts/privacy/guard.mjs" --staged
 # A test is part of the change: removed identifiers and strings must leave no test behind.
 exec node "$root/scripts/ci/commit-check.mjs" pre-commit
