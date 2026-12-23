@@ -1343,11 +1343,13 @@ export interface MessageParams {
   "composer.audioTranscriptError": undefined;
   "composer.backgroundFailed": undefined;
   "composer.backgroundShared": undefined;
+  "composer.backgroundTaskScheduling": undefined;
   "composer.backgroundTaskTitle": undefined;
   "composer.barPosted": undefined;
   "composer.barPreparingMedia": { "percent": string | number };
   "composer.barPreparingVideo": { "percent": string | number };
   "composer.barPublishing": undefined;
+  "composer.barScheduling": undefined;
   "composer.barSharing": undefined;
   "composer.barUploadingPhoto": { "percent": string | number };
   "composer.barUploadingPhotoOf": { "file": string | number; "files": string | number; "percent": string | number };
@@ -1538,6 +1540,10 @@ export interface MessageParams {
   "composer.restrictionReview": undefined;
   "composer.restrictionReviewNotBefore": { "date": string | number };
   "composer.restrictionUntil": { "date": string | number };
+  "composer.scheduledOn": { "date": string | number; "time": string | number };
+  "composer.scheduledToday": { "time": string | number };
+  "composer.scheduledTomorrow": { "time": string | number };
+  "composer.scheduling": undefined;
   "composer.shared": undefined;
   "composer.sharedPaid": undefined;
   "composer.startAudio": undefined;
