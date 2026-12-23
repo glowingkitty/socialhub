@@ -1,8 +1,8 @@
 # Scale and media benchmarks
 
 Updated: 2026-11-23 (follow-up optimizations: see "Follow-up: contact import, close friends,
-connection deltas, parallel media" below). Source: the `Bench` GitHub Actions workflow
-(`.github/workflows/bench.yml`, run
+connection deltas, parallel media" below). Source: the former `Bench` GitHub Actions workflow
+(now `scripts/e2b.sh bench`; run
 [45085438566](https://github.com/glowingkitty/socialhub/actions/runs/45085438566) on commit
 `25ba759`), never the dev server. The harness is `crates/socialhub-server/tests/bench.rs`
 (native client core, real Axum API, PostgreSQL 16, Dragonfly, Garage S3 on one standard

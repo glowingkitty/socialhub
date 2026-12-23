@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Markdown job summary for .github/workflows/web-core.yml: WASM size (from
+// Markdown summary for the web-core suite (scripts/e2b.sh web-core): WASM size (from
 // scripts/build-web-core.sh output) and the core's load time per browser engine (the
 // `core-timings` attachments of tests/real/account-contacts.spec.ts in the JSON report).
 //   node frontend/scripts/web-core-summary.mjs wasm-size.txt frontend/test-results/real-results.json
