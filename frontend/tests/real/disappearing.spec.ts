@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { proofCaptions } from './proof';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, openAccount, signUp, type Account, entitle } from './backend';
 
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -54,9 +54,7 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     await signUp(page, alice);
     await signUp(bobPage, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, bobPage, alice, bob);
 

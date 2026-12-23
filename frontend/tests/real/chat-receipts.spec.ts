@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { proofCaptions } from './proof';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, openAccount, signUp, type Account, entitle } from './backend';
 import { openSettings } from '../settings';
 
 // Marco, 6 Dec 2026: end-to-end encrypted Delivered and Read. Delivered always; Read only while
@@ -57,7 +57,7 @@ test('Delivered always; Read only when both have read receipts on; either side t
   try {
     await signUp(page, a);
     await signUp(friend, b);
-    for (const x of [a, b]) { const cli = cliDevice(); await cli.login(x.email); cli.run(['development-entitlement']); }
+    for (const x of [a, b]) await entitle(x);
     await connect(page, friend, a, b);
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();

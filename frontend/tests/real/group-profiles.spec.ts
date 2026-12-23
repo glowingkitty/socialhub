@@ -7,7 +7,7 @@
  * profile (no private details). Report sends a profile report.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { account, cliDevice, signUp, guestName } from './backend';
+import { account, signUp, guestName, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const NAME = 'Board games night';
@@ -41,9 +41,7 @@ test('a group member’s name opens their profile: guest card and one-to-one cha
     const [guestPage, carolPage] = await Promise.all(contexts.map((c) => c.newPage()));
     await signUp(page, alice);
     await signUp(carolPage, carol);
-    const cli = cliDevice();
-    await cli.login(alice.email);
-    cli.run(['development-entitlement']);
+    await entitle(alice);
 
     // A group with only Alice, and an open link.
     await page.goto('/#chats');
