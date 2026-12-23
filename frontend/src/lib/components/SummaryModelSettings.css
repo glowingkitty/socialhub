@@ -1,2 +1,0 @@
-.summary-settings .toggle-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9rem; }
-.summary-settings .toggle-row input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }

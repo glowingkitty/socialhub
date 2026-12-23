@@ -10076,6 +10076,18 @@ extension L10n {
         public static func position(index: String, count: String) -> String { L10n.format("requests.position", "%1$@ of %2$@", [L10n.Arg.string(index), L10n.Arg.string(count)]) }
         /// Privacy Policy
         public static var privacyPolicy: String { L10n.string("requests.privacyPolicy", "Privacy Policy") }
+        /// I confirm this
+        public static var psGoodFaithConfirm: String { L10n.string("requests.psGoodFaithConfirm", "I confirm this") }
+        /// Intimate image
+        public static var psReasonIntimate: String { L10n.string("requests.psReasonIntimate", "Intimate image") }
+        /// Shared without consent
+        public static var psReasonIntimateDetail: String { L10n.string("requests.psReasonIntimateDetail", "Shared without consent") }
+        /// Sextortion
+        public static var psReasonSextortion: String { L10n.string("requests.psReasonSextortion", "Sextortion") }
+        /// Threat to share intimate images
+        public static var psReasonSextortionDetail: String { L10n.string("requests.psReasonSextortionDetail", "Threat to share intimate images") }
+        /// Ask us to remove something on SocialHub. You don’t need an account.
+        public static var psRemovalIntro: String { L10n.string("requests.psRemovalIntro", "Ask us to remove something on SocialHub. You don’t need an account.") }
         /// Reject {name}
         public static func rejectLabel(name: String) -> String { L10n.format("requests.rejectLabel", "Reject %1$@", [L10n.Arg.string(name)]) }
         /// Reject
@@ -10776,6 +10788,8 @@ extension L10n {
         public static var profileVerified: String { L10n.string("settings.profileVerified", "Profile verified") }
         /// Account and app
         public static var psAccount: String { L10n.string("settings.psAccount", "Account and app") }
+        /// Account
+        public static var psAccountSection: String { L10n.string("settings.psAccountSection", "Account") }
         /// People I’ve met
         public static var psAudienceMetShort: String { L10n.string("settings.psAudienceMetShort", "People I’ve met") }
         /// Always
@@ -10824,18 +10838,32 @@ extension L10n {
         public static var psCloudBackup: String { L10n.string("settings.psCloudBackup", "Encrypted cloud backup") }
         /// {count, plural, one {# left} other {# left}}
         public static func psCodesLeft(count: Int) -> String { L10n.plural("settings.psCodesLeft", count: count, english: L10n.Forms(one: "%1$lld left", other: "%1$lld left"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Contacts
+        public static var psContacts: String { L10n.string("settings.psContacts", "Contacts") }
         /// Copy profile link
         public static var psCopyLink: String { L10n.string("settings.psCopyLink", "Copy profile link") }
         /// Anyone with it can message you
         public static var psCopyLinkDetail: String { L10n.string("settings.psCopyLinkDetail", "Anyone with it can message you") }
         /// Declined connection requests
         public static var psDeclinedConnections: String { L10n.string("settings.psDeclinedConnections", "Declined connection requests") }
+        /// Demo data
+        public static var psDemoData: String { L10n.string("settings.psDemoData", "Demo data") }
+        /// Demo and tools
+        public static var psDemoTools: String { L10n.string("settings.psDemoTools", "Demo and tools") }
+        /// Device logs
+        public static var psDeviceLogs: String { L10n.string("settings.psDeviceLogs", "Device logs") }
+        /// Messages and files are never collected. You review everything before it’s sent.
+        public static var psDiagnosticsNotice: String { L10n.string("settings.psDiagnosticsNotice", "Messages and files are never collected. You review everything before it’s sent.") }
+        /// Documents
+        public static var psDocuments: String { L10n.string("settings.psDocuments", "Documents") }
         /// Email
         public static var psEmail: String { L10n.string("settings.psEmail", "Email") }
         /// Only while no app is installed
         public static var psEmailDetail: String { L10n.string("settings.psEmailDetail", "Only while no app is installed") }
         /// Not sent: your app notifies you
         public static var psEmailNativeApp: String { L10n.string("settings.psEmailNativeApp", "Not sent: your app notifies you") }
+        /// A copy to download
+        public static var psExportDetail: String { L10n.string("settings.psExportDetail", "A copy to download") }
         /// Find me by username or number
         public static var psFindMe: String { L10n.string("settings.psFindMe", "Find me by username or number") }
         /// Hide me from People
@@ -10880,6 +10908,8 @@ extension L10n {
         public static var psPasskeys: String { L10n.string("settings.psPasskeys", "Passkeys and devices") }
         /// Passkeys
         public static var psPasskeysRow: String { L10n.string("settings.psPasskeysRow", "Passkeys") }
+        /// Profile
+        public static var psProfile: String { L10n.string("settings.psProfile", "Profile") }
         /// Audio in public posts
         public static var psPublicAudio: String { L10n.string("settings.psPublicAudio", "Audio in public posts") }
         /// Ask each time
@@ -10900,22 +10930,32 @@ extension L10n {
         public static var psRelayDetail: String { L10n.string("settings.psRelayDetail", "Hides your IP address") }
         /// Reminders
         public static var psReminders: String { L10n.string("settings.psReminders", "Reminders") }
+        /// Only on this device
+        public static var psResetDetail: String { L10n.string("settings.psResetDetail", "Only on this device") }
         /// Reset profile link
         public static var psResetLink: String { L10n.string("settings.psResetLink", "Reset profile link") }
         /// Old links stop working
         public static var psResetLinkDetail: String { L10n.string("settings.psResetLinkDetail", "Old links stop working") }
+        /// Only one you want to share
+        public static var psScreenshotDetail: String { L10n.string("settings.psScreenshotDetail", "Only one you want to share") }
         /// What others see
         public static var psSeen: String { L10n.string("settings.psSeen", "What others see") }
         /// Deleting
         public static var psStorageDeleting: String { L10n.string("settings.psStorageDeleting", "Deleting") }
+        /// Summaries
+        public static var psSummaries: String { L10n.string("settings.psSummaries", "Summaries") }
         /// Checks each of your devices
         public static var psTestDetail: String { L10n.string("settings.psTestDetail", "Checks each of your devices") }
         /// Light or dark
         public static var psTheme: String { L10n.string("settings.psTheme", "Light or dark") }
         /// This device
         public static var psThisDevice: String { L10n.string("settings.psThisDevice", "This device") }
+        /// Your username: public, can’t be changed
+        public static var psUsernameDetail: String { L10n.string("settings.psUsernameDetail", "Your username: public, can’t be changed") }
         /// Where they arrive
         public static var psWhereTheyArrive: String { L10n.string("settings.psWhereTheyArrive", "Where they arrive") }
+        /// Your data
+        public static var psYourData: String { L10n.string("settings.psYourData", "Your data") }
         /// For your security, confirm it’s you before you change this.
         public static var reauthNote: String { L10n.string("settings.reauthNote", "For your security, confirm it’s you before you change this.") }
         /// Confirm it’s you

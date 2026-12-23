@@ -72,7 +72,7 @@ import VoiceRecordingPill from "./VoiceRecordingPill";
 import VoiceMiniPlayer from "./VoiceMiniPlayer";
 import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
-import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
+import { LEGAL_DOCS, LEGAL_TITLE, LegalDialog, legalHref, type LegalDoc } from "#lib/legal/LegalDocument";
 import RemovalRequestForm from "./RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
@@ -91,7 +91,7 @@ import { prefersAppleMaps } from "#lib/chat-place";
 import CalendarPrompt from "./CalendarPrompt";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import SettingsGlyph from "./SettingsGlyph";
-import { SettingsNotice, SettingsRow, SettingsSection, SettingsSwitchRow, SettingsValueRow } from "./SettingsRow";
+import { SettingsInfoRow, SettingsLinkRow, SettingsNotice, SettingsRow, SettingsSection, SettingsSwitchRow, SettingsValueRow } from "./SettingsRow";
 import MessageRequestSettings, { DeclinedMessageRequests } from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
 import LastSeenSettings from "./LastSeenSettings";
@@ -166,6 +166,9 @@ const PANEL_LABEL_KEYS: Record<Panel["kind"], MessageKey> = {
   share: "a11y.shareProfile", profile: "a11y.profileDetails", contact: "a11y.contactDetails", chat: "a11y.chatDetails",
   event: "a11y.eventDetails", post: "a11y.postDetails", project: "a11y.projectDetails", space: "a11y.spaceDetails",
 };
+
+/** A username shown with its @ (data, not UI text). */
+const atHandle = (handle: string) => (handle.startsWith("@") ? handle : "@" + handle);
 
 export default function AppShell({
   section,
@@ -826,26 +829,22 @@ export default function AppShell({
                       <h3 className="sc-appshell">{t("settings.moderationStatus")}</h3>
                       <ModerationStatus onNavigate={() => { state.menuOpen = false; }} />
                     </div> : <>
-                    {guestAccount ? <button type="button" className="sc-appshell menu-item" onClick={() => {
-                      state.menuOpen = false;
-                      guestAccount("login");
-                    }}>{t("settings.logIn")}</button> : null}
-                    <button type="button" className="sc-appshell menu-item" onClick={() => {
-                      state.menuOpen = false;
-                      void openOwn({ kind: "profile", id: "me" }, "profile");
-                    }}>{t("settings.editProfile")}</button>
-                    {/* The username lives here; the profile is edited in place (owner request, 5 Dec 2026). */}
-                    {signedIn && demo.me.handle ? <p className="sc-appshell menu-note" data-settings-username>
-                      {tRich("settings.usernameNote", {
-                        handle: demo.me.handle.startsWith("@") ? demo.me.handle : `@${demo.me.handle}`,
-                        b: (c) => <strong>{c}</strong>,
-                        small: (c) => <small>{c}</small>,
-                      })}</p> : null}
-                    {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
-                      {t("settings.accountSyncLogout")}</button> : null}
-                    {/* Strikes are private: only here, never on posts, the profile or the composer. */}
-                    {!guestAccount && backend().posts.moderation ? <button type="button" className="sc-appshell menu-item" data-moderation-status
-                      onClick={() => setModeration(true)}>{t("settings.moderationStatus")}</button> : null}
+                    <SettingsSection icon="person" title={t("settings.psProfile")} testId="account-profile">
+                      {guestAccount ? <SettingsRow icon={<SettingsGlyph name="signOut" />} label={t("settings.logIn")} testId="menu-log-in"
+                        onClick={() => { state.menuOpen = false; guestAccount("login"); }} /> : null}
+                      <SettingsRow icon={<SettingsGlyph name="edit" />} label={t("settings.editProfile")} testId="menu-edit-profile"
+                        onClick={() => { state.menuOpen = false; void openOwn({ kind: "profile", id: "me" }, "profile"); }} />
+                      {/* The username lives here; the profile is edited in place (owner request, 5 Dec 2026). */}
+                      {signedIn && demo.me.handle ? <SettingsInfoRow icon={<SettingsGlyph name="person" />} testId="settings-username"
+                        label={atHandle(demo.me.handle)} detail={t("settings.psUsernameDetail")} /> : null}
+                    </SettingsSection>
+                    {signedIn || (!guestAccount && backend().posts.moderation) ? <SettingsSection icon="key" title={t("settings.psAccountSection")} testId="account-account">
+                      {signedIn ? <SettingsRow icon={<SettingsGlyph name="device" />} label={t("settings.accountSyncLogout")} testId="account-sheet"
+                        onClick={() => { state.menuOpen = false; openAccountSheet(); }} /> : null}
+                      {/* Strikes are private: only here, never on posts, the profile or the composer. */}
+                      {!guestAccount && backend().posts.moderation ? <SettingsRow icon={<SettingsGlyph name="flag" />} label={t("settings.moderationStatus")}
+                        testId="moderation-status" onClick={() => setModeration(true)} /> : null}
+                    </SettingsSection> : null}
                   </>}</SettingsSubpage>,
                 },
                 // Billing (docs/specs/subscriptions.md "Payments"): accounts only. The id stays
@@ -970,133 +969,54 @@ export default function AppShell({
                 {
                   id: "data", label: t("settings.groupData"), icon: "data",
                   content: <>
-                    <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }}>{t("settings.exportMyData")}</button>
-              <a
-                href={sectionHref("add_contact", {
-                  palette: ui.palette,
-                  url: page.url,
-                  preservePanel: false,
-                })}
-                onClick={() => { state.menuOpen = false; }}
-                className={["sc-appshell", "menu-item"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {t("settings.addContact")}{" "}
-                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                  {"+"}
-                </span>
-              </a>
-              {!REAL_BACKEND && (
-                <>
-                  <a href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { recover: "contacts" } })}
-                    className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; }}>{t("settings.contactRecovery")}</a>
-                </>
-              )}
+                    <SettingsSection icon="export" title={t("settings.psYourData")} testId="data-export">
+                      <SettingsRow icon={<SettingsGlyph name="export" />} label={t("settings.exportMyData")} detail={t("settings.psExportDetail")} testId="menu-export-data"
+                        onClick={() => { state.menuOpen = false; setPrivacyDialog("export"); }} />
+                    </SettingsSection>
+                    <SettingsSection icon="contacts" title={t("settings.psContacts")} testId="data-contacts">
+                      <SettingsLinkRow icon={<SettingsGlyph name="plus" />} label={t("settings.addContact")} testId="menu-add-contact"
+                        href={sectionHref("add_contact", { palette: ui.palette, url: page.url, preservePanel: false })}
+                        onClick={() => { state.menuOpen = false; }} />
+                      {!REAL_BACKEND ? <SettingsLinkRow icon={<SettingsGlyph name="reset" />} label={t("settings.contactRecovery")} testId="menu-contact-recovery"
+                        href={sectionHref("add_contact", { url: page.url, preservePanel: false, query: { recover: "contacts" } })}
+                        onClick={() => { state.menuOpen = false; }} /> : null}
+                    </SettingsSection>
                   </>,
                 },
                 {
                   id: "legal", label: t("settings.groupLegal"), icon: "legal",
-                  content: <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />,
+                  content: <SettingsSection icon="doc" title={t("settings.psDocuments")} testId="legal-documents">
+                    {LEGAL_DOCS.map((doc) => <SettingsLinkRow key={doc} icon={<SettingsGlyph name="doc" />} label={LEGAL_TITLE[doc]} href={legalHref(doc)}
+                      testId={`menu-legal-${doc}`} onClick={(event) => { event.preventDefault(); setLegalDoc(doc); }} />)}
+                  </SettingsSection>,
                 },
                 {
                   // DSA Art. 16 notice form, also public at /removal-request (no account needed).
                   id: "removal", label: t("settings.groupRemoval"), icon: "removal",
                   content: <>
-                    <p className="sc-appshell settings-note">{tRich("settings.removalNote", { address: `${location.host}${REMOVAL_REQUEST_PATH}`, link: (c) => <a href={REMOVAL_REQUEST_PATH}>{c}</a> })}</p>
                     <RemovalRequestForm submit={(request) => backend().removalRequest(request)} />
+                    <p className="settings-footnote">{tRich("settings.removalNote", { address: `${location.host}${REMOVAL_REQUEST_PATH}`, link: (c) => <a href={REMOVAL_REQUEST_PATH}>{c}</a> })}</p>
                   </>,
                 },
                 {
                   id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
-                    <p className="sc-appshell">{t("settings.aboutText")}</p>
-              {!REAL_BACKEND && <label className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {t("settings.samplePopulation")}
-                <select
-                  aria-label={t("settings.samplePopulation")}
-                  value={demoSettings.nearbyPeople}
-                  onChange={(e) => setNearbyPeople(e.currentTarget.value)}
-                  className={["sc-appshell"].filter(Boolean).join(" ")}
-                >
-                  {populationOptions.map((count, __index) => (
-                    <Fragment key={__index}>
-                      <option
-                        value={count}
-                        className={["sc-appshell"].filter(Boolean).join(" ")}
-                      >
-                        {t("settings.populationCount", { count })}
-                      </option>
-                    </Fragment>
-                  ))}
-                </select>
-              </label>}
-              <button
-                onClick={() => {
-                  state.searchOpen = !state.searchOpen;
-                  state.menuOpen = false;
-                }}
-                className={["sc-appshell", "menu-item"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {t("shell.searchThisSection")}{" "}
-                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                  {"⌕"}
-                </span>
-              </button>
-              <a
-                href={"/dev/artboards"}
-                className={["sc-appshell", "menu-item"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {t("settings.artboardExplorer")}{" "}
-                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                  {"↗"}
-                </span>
-              </a>
-              <a
-                href={`/dev/preview?palette=${ui.palette}`}
-                className={["sc-appshell", "menu-item"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {t("settings.componentLibrary")}{" "}
-                <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                  {"↗"}
-                </span>
-              </a>
-              {/* The recorded walkthroughs show the demo photos, so they go with them (media-off mode). */}
-              {PROOF_GALLERY && !mediaOff ? (
-                <a
-                  href={PROOF_GALLERY}
-                  className={["sc-appshell", "menu-item"]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  {t("settings.watchWalkthroughs")}{" "}
-                  <span className={["sc-appshell"].filter(Boolean).join(" ")}>
-                    {"↗"}
-                  </span>
-                </a>
-              ) : null}
-              {!REAL_BACKEND ? <>
-              <button
-                onClick={() => {
-                  void resetDemo().then(() => { state.menuOpen = false; },
-                    () => notify(t("settings.resetFailed")));
-                }}
-                className={["sc-appshell", "menu-item reset"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {t("settings.resetDemo")}
-              </button>
-              <p className={["sc-appshell"].filter(Boolean).join(" ")}>
-                {t("settings.resetNote")}
-              </p>
-              </> : null}
+                    <p className="settings-footnote">{t("settings.aboutText")}</p>
+                    <SettingsSection icon="grid" title={t("settings.psDemoTools")} testId="about-tools">
+                      {!REAL_BACKEND ? <SettingsValueRow icon={<SettingsGlyph name="group" />} label={t("settings.samplePopulation")} testId="sample-population"
+                        value={String(demoSettings.nearbyPeople)} onChange={(value) => setNearbyPeople(value)}
+                        options={populationOptions.map((count) => ({ value: String(count), label: t("settings.populationCount", { count }), icon: <SettingsGlyph name="group" /> }))} /> : null}
+                      <SettingsRow icon={<SettingsGlyph name="search" />} label={t("shell.searchThisSection")} trailing="none" testId="search-this-section"
+                        onClick={() => { state.searchOpen = !state.searchOpen; state.menuOpen = false; }} />
+                      <SettingsLinkRow icon={<SettingsGlyph name="grid" />} label={t("settings.artboardExplorer")} href="/dev/artboards" external testId="artboard-explorer" />
+                      <SettingsLinkRow icon={<SettingsGlyph name="palette" />} label={t("settings.componentLibrary")} href={`/dev/preview?palette=${ui.palette}`} external testId="component-library" />
+                      {/* The recorded walkthroughs show the demo photos, so they go with them (media-off mode). */}
+                      {PROOF_GALLERY && !mediaOff ? <SettingsLinkRow icon={<SettingsGlyph name="play" />} label={t("settings.watchWalkthroughs")} href={PROOF_GALLERY} external testId="watch-walkthroughs" /> : null}
+                    </SettingsSection>
+                    {!REAL_BACKEND ? <SettingsSection icon="reset" title={t("settings.psDemoData")} testId="about-demo">
+                      <SettingsRow icon={<SettingsGlyph name="reset" />} label={t("settings.resetDemo")} detail={t("settings.psResetDetail")} trailing="none" testId="reset-demo"
+                        onClick={() => { void resetDemo().then(() => { state.menuOpen = false; }, () => notify(t("settings.resetFailed"))); }} />
+                    </SettingsSection> : null}
                   </>,
                 },
                 { id: "delete", label: t("settings.groupDelete"), icon: "delete", danger: true, onSelect: () => { state.menuOpen = false; setPrivacyDialog("delete"); } },

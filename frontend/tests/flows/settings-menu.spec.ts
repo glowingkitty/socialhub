@@ -32,7 +32,7 @@ const ITEMS: [SettingsGroup, string, string][] = [
   ['Legal', 'link', 'Privacy Policy'],
   ['Legal', 'link', 'Community Guidelines'],
   ['Request removal', 'button', 'Send request'],
-  ['About', 'combobox', 'Sample population'],
+  ['About', 'button', 'Sample population'],
   ['About', 'button', 'Search this section'],
   ['About', 'link', 'Artboard explorer'],
   ['About', 'link', 'Component library'],

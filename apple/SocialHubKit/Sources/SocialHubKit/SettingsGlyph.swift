@@ -7,6 +7,7 @@ import Foundation
 public enum SettingsGlyph: String, CaseIterable, Sendable {
     case chat, eye, eyeOff, link, findMe, seen, clock, here, mic, photo, shield, block, declined, key, lock, pulse, bell, send, catchUp, cake, calendar, group, call, heart, comment, mail, info, sun, moon, auto, palette, language, card, map
     case storage, download, wifi, cellular, video, file, device, cloud, backup, chip, codes, signOut
+    case person, edit, flag, star, search, plus, external, reset, doc, export, contacts, grid, play, problem, upload, trash
 
     public var path: String {
         switch self {
@@ -56,6 +57,22 @@ public enum SettingsGlyph: String, CaseIterable, Sendable {
         case .chip: "M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4"
         case .codes: "M5 6.5h14M5 12h14M5 17.5h9"
         case .signOut: "M14 4.5H6v15h8M10.5 12H20M16.5 8.5 20 12l-3.5 3.5"
+        case .person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c.8-3.4 3.6-5.5 7-5.5s6.2 2.1 7 5.5"
+        case .edit: "M4.5 19.5h4l10-10-4-4-10 10zM13 7l4 4"
+        case .flag: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6"
+        case .star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
+        case .search: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM15.3 15.3 20 20"
+        case .plus: "M12 5v14M5 12h14"
+        case .external: "M14 4.5h5.5V10M19.5 4.5 11 13M17 14v5.5H4.5V7H10"
+        case .reset: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"
+        case .doc: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6"
+        case .export: "M12 15V4M8 7.5 12 4l4 3.5M5 13v6.5h14V13"
+        case .contacts: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 19.5c.6-3 3-4.8 6-4.8s5.4 1.8 6 4.8M16 7.5h5M18.5 5v5"
+        case .grid: "M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"
+        case .play: "M8 5.5v13l10.5-6.5z"
+        case .problem: "M20 17H9l-5 3V5h16zM12 8.5V12M12 14.5h.01"
+        case .upload: "M12 4v11M8 8l4-4 4 4M5 15v4.5h14V15"
+        case .trash: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6"
         }
     }
 }

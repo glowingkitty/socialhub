@@ -335,41 +335,34 @@ struct DemoMenu: View {
             .accessibilityLabel(L10n.Settings.moderationStatus)
             .accessibilityIdentifier("settings-subpage-moderation")
         case .account:
-            VStack(spacing: 0) {
+            // Profile, then the account (web AppShell `account`): rows, the username as an info row.
+            SettingsSection(icon: .person, title: L10n.Settings.psProfile, identifier: "account-profile") {
                 if model.guest.isLive && !signedIn {
-                    MenuRow(title: L10n.Settings.logIn, trailing: "") {
+                    SettingsRow(.signOut, L10n.Settings.logIn, arrow: false, identifier: "menu-log-in") {
                         close(); model.guest.signupTab = "Log in"; model.guest.signupOpen = true // i18n-ignore: tab id
                     }
-                    .accessibilityIdentifier("menu-log-in")
                 }
-                MenuRow(title: L10n.Settings.editProfile, trailing: "") {
+                SettingsRow(.edit, L10n.Settings.editProfile, identifier: "menu-edit-profile") {
                     close()
                     model.guest.require(.profile) { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } }
                 }
-                .accessibilityIdentifier("menu-edit-profile")
                 // The username lives here; the profile is edited in place (owner request, 5 Dec 2026).
                 if signedIn, !model.guest.username.isEmpty {
-                    usernameNote(OwnAbout.settingsUsername(model.guest.username))
-                        .font(.lexend(14))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 4).padding(.bottom, 8)
-                        .accessibilityIdentifier("settings-username")
+                    SettingsInfoRow(.person, OwnAbout.settingsUsername(model.guest.username), detail: L10n.Settings.psUsernameDetail, identifier: "settings-username")
                 }
-                if signedIn {
-                    MenuRow(title: L10n.Settings.linkDevice, trailing: "") { close(); model.deviceApprovalCode = "" }
-                        .accessibilityIdentifier("menu-link-device")
-                    // An unprotected account is asked to protect itself first ("Before you sign out").
-                    MenuRow(title: L10n.Settings.logOut, trailing: "", accent: true) { close(); model.requestSignOut() }
-                        .accessibilityIdentifier("menu-sign-out")
-                }
-                // Strikes are private: only here, never on posts, the profile or the composer.
-                // Accounts and the fixture demo (which keeps its strikes on this device); not guests.
-                if signedIn || !model.guest.isLive {
-                    MenuRow(title: L10n.Settings.moderationStatus, trailing: "") {
+            }
+            if signedIn || !model.guest.isLive {
+                SettingsSection(icon: .key, title: L10n.Settings.psAccountSection, identifier: "account-account") {
+                    if signedIn {
+                        SettingsRow(.device, L10n.Settings.linkDevice, identifier: "menu-link-device") { close(); model.deviceApprovalCode = "" }
+                        // An unprotected account is asked to protect itself first ("Before you sign out").
+                        SettingsRow(.signOut, L10n.Settings.logOut, arrow: false, identifier: "menu-sign-out") { close(); model.requestSignOut() }
+                    }
+                    // Strikes are private: only here, never on posts, the profile or the composer.
+                    // Accounts and the fixture demo (which keeps its strikes on this device); not guests.
+                    SettingsRow(.flag, L10n.Settings.moderationStatus, identifier: "menu-moderation-status") {
                         animate(reduced, Motion.page(reduced:)) { moderation = true }
                     }
-                    .accessibilityIdentifier("menu-moderation-status")
                 }
             }
         case .privacy where diagnosticsOpen:
@@ -409,15 +402,15 @@ struct DemoMenu: View {
                 MapsAppSettingView()
             }
         case .data:
-            VStack(spacing: 0) {
-                MenuRow(title: L10n.Settings.exportMyData, trailing: "") {
+            SettingsSection(icon: .export, title: L10n.Settings.psYourData, identifier: "data-export") {
+                SettingsRow(.export, L10n.Settings.exportMyData, detail: L10n.Settings.psExportDetail, identifier: "menu-export-data") {
                     close(); model.guest.privacySheet = .export(auto: false)
                 }
-                .accessibilityIdentifier("menu-export-data")
-                MenuRow(title: L10n.Settings.addContact, trailing: "+") { goToAddContact() }
-                    .accessibilityIdentifier("menu-add-contact")
+            }
+            SettingsSection(icon: .contacts, title: L10n.Settings.psContacts, identifier: "data-contacts") {
+                SettingsRow(.plus, L10n.Settings.addContact, identifier: "menu-add-contact") { goToAddContact() }
                 if !model.guest.isLive {
-                    MenuRow(title: L10n.Settings.contactRecovery, trailing: "") {
+                    SettingsRow(.reset, L10n.Settings.contactRecovery) {
                         goToAddContact { AddContactLaunch.shared.recoverContacts = true }
                     }
                 }
@@ -431,57 +424,42 @@ struct DemoMenu: View {
             // Chat history backups, restores and new devices (docs/specs/chat-history.md).
             ChatHistorySettingsView()
         case .legal:
-            VStack(spacing: 0) {
+            SettingsSection(icon: .doc, title: L10n.Settings.psDocuments, identifier: "legal-documents") {
                 ForEach(LegalDoc.allCases) { doc in
-                    MenuRow(title: doc.title, trailing: "") { close(); model.guest.legalDoc = doc }
-                        .accessibilityIdentifier("menu-legal-\(doc.rawValue)")
+                    SettingsRow(.doc, doc.title, identifier: "menu-legal-\(doc.rawValue)") { close(); model.guest.legalDoc = doc }
                 }
             }
         case .removal:
             // DSA Art. 16 removal requests, also public on the web at /removal-request.
-            Text(RemovalRequestCopy.publicNote())
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 8)
             RemovalRequestFormView()
+            Text(RemovalRequestCopy.publicNote())
+                .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         case .about:
             Text(L10n.Settings.aboutText)
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-            if !model.guest.isLive {
-                ChoiceRow(title: L10n.Settings.samplePopulation, options: model.fixtures.populationOptions.map { ($0, L10n.Settings.populationCount(count: $0)) },
-                          selection: bound.settings.nearbyPeople, identifier: "population")
-            }
-            VStack(spacing: 0) {
-                MenuRow(title: L10n.Shell.searchThisSection, trailing: "⌕") {
+                .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            SettingsSection(icon: .grid, title: L10n.Settings.psDemoTools, identifier: "about-tools") {
+                if !model.guest.isLive {
+                    SettingsValueRow(icon: .group, label: L10n.Settings.samplePopulation,
+                                     options: model.fixtures.populationOptions.map { SettingsChoice($0, .group, L10n.Settings.populationCount(count: $0)) },
+                                     selection: model.settings.nearbyPeople, identifier: "population") { model.settings.nearbyPeople = $0 }
+                }
+                SettingsRow(.search, L10n.Shell.searchThisSection, arrow: false) {
                     close(); model.overlay = .filter
                 }
-                if !model.guest.isLive {
-                    MenuRow(title: L10n.Settings.resetDemo, trailing: "", accent: true) {
+            }
+            if !model.guest.isLive {
+                SettingsSection(icon: .reset, title: L10n.Settings.psDemoData, identifier: "about-demo") {
+                    SettingsRow(.reset, L10n.Settings.resetDemo, detail: L10n.Settings.psResetDetail, arrow: false) {
                         close(); model.resetDemo()
                     }
                 }
-            }
-            if !model.guest.isLive {
-                Text(L10n.Settings.resetNote)
-                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
             }
             // Voz attribution (Desert Ant Labs licence §10) and the NVIDIA Parakeet CC BY 4.0 credit.
             TranscriptionCreditsView()
         case .delete:
             EmptyView()
-        }
-    }
-}
-
-extension DemoMenu {
-    /// "Username @name · everyone can find you by it; it can’t be changed." (web `data-settings-username`).
-    fileprivate func usernameNote(_ handle: String) -> Text {
-        L10n.segments(L10n.Settings.usernameNote(handle: handle)).reduce(Text(verbatim: "")) { text, segment in
-            switch segment.tag {
-            case "b"?: text + Text(verbatim: segment.text).fontWeight(.semibold).foregroundStyle(theme.ink)
-            case "small"?: text + Text(verbatim: segment.text).font(.lexend(12)).foregroundStyle(theme.muted)
-            default: text + Text(verbatim: segment.text).foregroundStyle(theme.muted)
-            }
         }
     }
 }

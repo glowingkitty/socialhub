@@ -152,6 +152,33 @@ struct SettingsRow: View {
     }
 }
 
+/// A row that only shows something (your username), with no action (web `SettingsInfoRow`).
+struct SettingsInfoRow: View {
+    let icon: String
+    let label: String
+    var detail: String? = nil
+    var identifier: String? = nil
+
+    init(_ glyph: SettingsGlyph, _ label: String, detail: String? = nil, identifier: String? = nil) {
+        icon = glyph.path
+        self.label = label
+        self.detail = detail
+        self.identifier = identifier
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SettingsRowIcon(path: icon)
+            SettingsRowText(label: label, detail: detail)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(minHeight: 56)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
 /// The switch drawn in the app's colours (web `.settings-row-switch`).
 struct SettingsSwitchKnob: View {
     @Environment(\.theme) private var theme
@@ -183,6 +210,8 @@ struct SettingsSwitchRow: View {
     var identifier: String? = nil
     /// A fuller spoken name than the label (web `name`), e.g. "Videos on mobile data".
     var name: String? = nil
+    /// A leading view in place of the glyph tile (web `icon` as any node), e.g. a service badge.
+    var badge: AnyView? = nil
     let change: (Bool) -> Void
 
     init(_ glyph: SettingsGlyph, _ label: String, detail: String? = nil, isOn: Bool, disabled: Bool = false,
@@ -191,8 +220,9 @@ struct SettingsSwitchRow: View {
     }
 
     init(path: String, _ label: String, detail: String? = nil, isOn: Bool, disabled: Bool = false,
-         identifier: String? = nil, name: String? = nil, change: @escaping (Bool) -> Void) {
+         identifier: String? = nil, name: String? = nil, badge: AnyView? = nil, change: @escaping (Bool) -> Void) {
         icon = path
+        self.badge = badge
         self.name = name
         self.label = label
         self.detail = detail
@@ -205,7 +235,7 @@ struct SettingsSwitchRow: View {
     var body: some View {
         Button { change(!isOn) } label: {
             SettingsRowFrame {
-                SettingsRowIcon(path: icon)
+                if let badge { badge } else { SettingsRowIcon(path: icon) }
                 SettingsRowText(label: label, detail: detail)
             } trailing: {
                 SettingsSwitchKnob(isOn: isOn)
@@ -258,11 +288,14 @@ struct SettingsChoice<Value: Hashable>: Identifiable {
     var danger = false
     var swatch: Color? = nil
     var image: String? = nil
+    /// A fuller spoken name than the short label (web `ChoiceOption.name`).
+    var name: String? = nil
     var id: Value { value }
 
     init(_ value: Value, _ glyph: SettingsGlyph, _ label: String, detail: String? = nil, danger: Bool = false,
-         swatch: Color? = nil, image: String? = nil) {
+         swatch: Color? = nil, image: String? = nil, name: String? = nil) {
         self.value = value
+        self.name = name
         icon = glyph.path
         self.label = label
         self.detail = detail
@@ -308,7 +341,7 @@ struct SettingsChoiceRows<Value: Hashable>: View {
                 }
                 .buttonStyle(.pressableFlat)
                 .disabled(disabled)
-                .accessibilityLabel(option.label)
+                .accessibilityLabel(option.name ?? option.label)
                 .accessibilityHint(option.detail ?? "")
                 .accessibilityAddTraits(selected ? [.isSelected] : [])
                 .accessibilityIdentifier(identify?(option.value) ?? identifier.map { "\($0)-\(index)" } ?? "")

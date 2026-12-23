@@ -10,6 +10,8 @@ import { useId, useState } from "react";
 import type { CatalogRemovalReason, RemovalReason, RemovalReceipt, RemovalRequest, RemovalTarget } from "#lib/backend/types";
 import { REMOVAL_REASONS } from "#lib/report-reasons";
 import "./RemovalRequestForm.css";
+import SettingsGlyph, { type SettingsGlyphName } from "./SettingsGlyph";
+import { SettingsChoiceRows, SettingsSwitchRow } from "./SettingsRow";
 import { t, type PlainMessageKey } from "#lib/i18n";
 
 /** Shown labels of `REMOVAL_REASONS` (report-reasons.ts keeps canonical English). */
@@ -25,6 +27,16 @@ const REASON_TEXT: Record<RemovalRequest["reason"], PlainMessageKey> = {
   privacy: "requests.removalReasonPrivacy",
   image_copyright: "requests.removalReasonCopyright",
   other: "requests.removalReasonOtherCatalog",
+};
+
+/** Short labels for the long reasons: [label, line under it]; the full text stays the spoken name. */
+const SHORT_REASON: Partial<Record<RemovalRequest["reason"], [PlainMessageKey, PlainMessageKey]>> = {
+  intimate_image: ["requests.psReasonIntimate", "requests.psReasonIntimateDetail"],
+  sextortion: ["requests.psReasonSextortion", "requests.psReasonSextortionDetail"],
+};
+const REASON_GLYPH: Partial<Record<RemovalRequest["reason"], SettingsGlyphName>> = {
+  intimate_image: "eyeOff", sextortion: "shield", fake_image: "photo", impersonation: "person", child_safety: "heart",
+  illegal_content: "flag", place_owner: "key", wrong_information: "edit", privacy: "lock", image_copyright: "photo", other: "info",
 };
 
 const CATALOG_REASONS: CatalogRemovalReason[] = ["place_owner", "wrong_information", "privacy", "image_copyright", "other"];
@@ -110,7 +122,7 @@ export default function RemovalRequestForm({ submit, target, receipt: initial }:
         setSending(false);
       }
     }}>
-      <p className="removal-intro">{t(target ? "requests.catalogRemovalIntro" : "requests.removalIntro")}</p>
+      <p className="removal-intro">{t(target ? "requests.catalogRemovalIntro" : "requests.psRemovalIntro")}</p>
       {!target && <><p className="removal-hint">{t("requests.removalDanger")}</p>
       <label className="removal-field">
         {t("requests.removalAbout")}
@@ -119,12 +131,15 @@ export default function RemovalRequestForm({ submit, target, receipt: initial }:
       </label></>}
       <fieldset className="removal-reasons">
         <legend>{t("requests.removalReasonLegend")}</legend>
-        {reasons.map((value) => (
-          <label key={value} className="removal-reason" data-reason={value}>
-            <input type="radio" name={`${ids}-reason`} value={value} checked={reason === value} onChange={() => setReason(value)} />
-            {t(REASON_TEXT[value])}
-          </label>
-        ))}
+        {/* Full-width choice rows; a long reason shows a short label and keeps its full name for screen readers. */}
+        <div className="settings-rows" data-grouped>
+          <SettingsChoiceRows label={t("requests.removalReasonLegend")} value={(reason ?? "") as string} onChange={(value) => setReason(value as RemovalRequest["reason"])}
+            options={reasons.map((value) => {
+              const short = SHORT_REASON[value];
+              return { value, icon: <SettingsGlyph name={REASON_GLYPH[value] ?? "flag"} />, label: short ? t(short[0]) : t(REASON_TEXT[value]),
+                detail: short ? t(short[1]) : undefined, name: short ? t(REASON_TEXT[value]) : undefined };
+            })} />
+        </div>
       </fieldset>
       <label className="removal-field">
         {t("requests.removalWhy")}
@@ -136,10 +151,12 @@ export default function RemovalRequestForm({ submit, target, receipt: initial }:
         <span className="removal-hint" id={`${ids}-email`}>{t("requests.removalEmailHint")}</span>
         <input type="email" autoComplete="email" maxLength={254} value={email} aria-describedby={`${ids}-email`} onChange={(event) => setEmail(event.currentTarget.value)} />
       </label>
-      <label className="removal-good-faith">
-        <input type="checkbox" checked={goodFaith} onChange={(event) => setGoodFaith(event.currentTarget.checked)} />
-        {goodFaithText()}
-      </label>
+      {/* The declaration stays readable in full; the switch confirms it. */}
+      <p className="removal-hint" data-good-faith>{goodFaithText()}</p>
+      <div className="settings-rows" data-grouped>
+        <SettingsSwitchRow icon={<SettingsGlyph name="shield" />} label={t("requests.psGoodFaithConfirm")} name={goodFaithText()}
+          checked={goodFaith} testId="removal-good-faith" onChange={setGoodFaith} />
+      </div>
       <p className="removal-hint">
         {t("requests.removalRetention")}{" "}
         <a href="/legal/privacy">{t("requests.privacyPolicy")}</a>

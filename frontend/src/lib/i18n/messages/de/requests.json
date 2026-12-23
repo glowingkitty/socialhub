@@ -148,5 +148,11 @@
   "removalReasonOtherCatalog": "Sonstiges",
   "removalEmailOptional": "Kontakt-E-Mail (optional)",
   "catalogRemovalReceived": "Eine Person prüft deinen Antrag.",
-  "catalogRemovalIntro": "Eine Person prüft deinen Antrag. Der Eintrag bleibt während der Prüfung sichtbar."
+  "catalogRemovalIntro": "Eine Person prüft deinen Antrag. Der Eintrag bleibt während der Prüfung sichtbar.",
+  "psRemovalIntro": "Bitte uns, etwas auf SocialHub zu entfernen. Du brauchst kein Konto.",
+  "psReasonIntimate": "Intimes Bild",
+  "psReasonIntimateDetail": "Ohne Einwilligung geteilt",
+  "psReasonSextortion": "Sextortion",
+  "psReasonSextortionDetail": "Drohung, intime Bilder zu teilen",
+  "psGoodFaithConfirm": "Ich bestätige das"
 }

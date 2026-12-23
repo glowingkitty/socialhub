@@ -3,7 +3,7 @@
   gap: .75rem;
   min-width: 0;
 }
-.diagnostics label {
+.diagnostics .diagnostic-field {
   display: grid;
   gap: .35rem;
 }

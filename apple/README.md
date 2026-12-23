@@ -4539,9 +4539,25 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
     row shows no count.
   - Backups: "This device keeps your history" stays visible; the web shows "Keep history in this
     browser" (persistent storage) and the eviction warning instead.
-  Still to convert (web and Apple): Account, Billing, Connected accounts, AI, Export and import,
-  Legal, Request removal, About, Report a problem; Appearance is next.
-  `SettingsCheckbox` stays until those pages (and chat info, check-in sheet, own birthday) move
+  Account, Billing, Connected accounts, AI, Export and import, Legal, Request removal, About and
+  Report a problem use the same rows (web `AppShell.tsx`, `PlansSettings.tsx`, `BufferSettings.tsx`,
+  `SummaryModelSettings.tsx`, `RemovalRequestForm.tsx`, `Diagnostics.tsx`): Profile and Account
+  sections (the username as an info row, `SettingsInfoRow`); Your data and Contacts; Documents
+  (one row per legal document); removal reasons as choice rows (the two long reasons with a short
+  label and line, the full reason as the spoken name) and the good-faith statement shown in full
+  with a confirming switch; Demo and tools (Sample population as a value row) and Demo data;
+  default cross-posting channels as switch rows with the service badge, the delivery mode as
+  choice rows; Summaries as two switches; Report a problem with a notice and a screenshot row
+  that opens the photo picker; Device logs with retention as a value row. No settings page is
+  left to convert. Allowed differences on these pages:
+  - Report a problem opens the system photo picker; the web opens the file picker from the row
+    (the hidden file input stays).
+  - Billing: the web shows the VAT and merchant-of-record notice under the plans; App Store
+    purchases show the store's prices (unchanged).
+  - About: the web also lists the artboard explorer, the component library and the walkthroughs
+    (web dev tools); Apple keeps the transcription credits below.
+  - Data: "Contact data recovery" has no identifier on Apple (UI tests find it by its title).
+  `SettingsCheckbox` stays for chat info, the check-in sheet and the own birthday until they move
   to `SettingsSwitchRow`.
 
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.

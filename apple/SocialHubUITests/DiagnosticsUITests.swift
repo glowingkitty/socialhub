@@ -27,13 +27,17 @@ final class DiagnosticsUITests: SocialHubUITestCase {
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
         app.buttons["settings-diagnostics"].tap()
-        let retention = app.buttons["select-diagnostics-retention"]
+        let retention = app.buttons["diagnostics-retention"]
         waitFor(retention)
         XCTAssertEqual(retention.value as? String, "30 minutes")
         snapshot(app, "\(device)-light-diagnostics-privacy")
         retention.tap()
-        app.buttons["option-diagnostics-retention-Off"].tap()
-        app.buttons["Delete logs"].tap()
+        // Choices open in a sheet; choosing closes it.
+        let off = app.buttons["Off"].firstMatch
+        waitFor(off)
+        off.tap()
+        XCTAssertTrue(off.waitForNonExistence(timeout: 3))
+        app.buttons["diagnostics-delete"].tap()
         waitFor(app.staticTexts["diagnostics-deleted"])
         XCTAssertTrue(app.staticTexts["No recent logs."].exists)
     }

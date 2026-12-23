@@ -14,6 +14,8 @@ import {
   isDirect, type CrosspostProvider, type BufferChannel, type BufferView, type CrosspostBackend, type CrosspostMode,
 } from "#lib/crosspost";
 import "./BufferSettings.css";
+import SettingsGlyph from "./SettingsGlyph";
+import { SettingsChoiceRows, SettingsSwitchRow } from "./SettingsRow";
 
 export interface BufferSettingsProps {
   /** The core's Buffer operations; absent when this build or visitor can't use Buffer. */
@@ -237,17 +239,15 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
       <fieldset className="buffer-channels" disabled={!!busy}>
         <legend>{t("crosspost.defaultChannels")}</legend>
         <p className="note">{t("crosspost.defaultsHint")}</p>
-        {choosable.length ? <ul>
-          {choosable.map((channel) => (
-            <li key={channel.id}>
-              <label className="buffer-channel">
-                <input type="checkbox" checked={defaults.includes(channel.id)} onChange={(event) => toggle(channel, event.currentTarget.checked)} />
-                <ServiceBadge service={channel.service} />
-                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : ""}{channel.notification_only ? " · " + t("crosspost.detailReminder") : ""}{channel.paused ? " · " + t("crosspost.detailPaused") : ""}</small></span>
-              </label>
-            </li>
-          ))}
-        </ul> : <p className="note" role="status">{t("crosspost.noChannels")}</p>}
+        {choosable.length ? <div className="settings-rows" data-grouped>
+          {choosable.map((channel) => {
+            const detail = serviceName(channel.service) + (channel.account_hint ? " · " + t("crosspost.accountKeyEnding", { hint: channel.account_hint }) : "")
+              + (channel.notification_only ? " · " + t("crosspost.detailReminder") : "") + (channel.paused ? " · " + t("crosspost.detailPaused") : "");
+            return <SettingsSwitchRow key={channel.id} icon={<ServiceBadge service={channel.service} />} label={channelName(channel)} detail={detail}
+              name={`${channelName(channel)} · ${detail}`} checked={defaults.includes(channel.id)} disabled={!!busy}
+              onChange={(on) => toggle(channel, on)} />;
+          })}
+        </div> : <p className="note" role="status">{t("crosspost.noChannels")}</p>}
         {other.length ? <ul className="buffer-other" aria-label={t("crosspost.a11yUnsupportedChannels")}>
           {other.map((channel) => (
             <li key={channel.id}>
@@ -262,13 +262,12 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
       <fieldset className="buffer-mode" disabled={busy === "refresh" || busy === "disconnect"}>
         <legend>{channels.some((channel) => isDirect(channel.service)) ? t("crosspost.delivery") : t("crosspost.sendTo")}</legend>
         {channels.some((channel) => isDirect(channel.service)) ? <p className="note">{t("crosspost.directNowOnlyHint")}</p> : null}
-        {([["now", "crosspost.modeNow"], ["queue", "crosspost.modeQueue"]] as const).map(([value, label]) => (
-          <label key={value} className="buffer-radio">
-            <input type="radio" name={id + "-mode"} value={value} checked={mode === value}
-              onChange={() => save({ mode: value })} />
-            <span>{t(label)}</span>
-          </label>
-        ))}
+        <SettingsChoiceRows label={channels.some((channel) => isDirect(channel.service)) ? t("crosspost.delivery") : t("crosspost.sendTo")} value={mode}
+          disabled={busy === "refresh" || busy === "disconnect"} onChange={(value) => save({ mode: value })}
+          options={[
+            { value: "now", label: t("crosspost.modeNow"), icon: <SettingsGlyph name="send" /> },
+            { value: "queue", label: t("crosspost.modeQueue"), icon: <SettingsGlyph name="clock" /> },
+          ]} />
       </fieldset>
       {error ? <p id={id + "-error"} className="buffer-error" role="alert">{error}</p> : null}
       <p className="status" role="status">{status}</p>

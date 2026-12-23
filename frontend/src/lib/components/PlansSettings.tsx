@@ -20,6 +20,7 @@ import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaName, type QuotaPer
 import { billingState } from "#lib/upgrade";
 import ActionIcon, { type ActionIconName } from "./ActionIcon";
 import "./PlansSettings.css";
+import { SettingsNotice } from "./SettingsRow";
 
 export interface PlansNotice { kind: "ok" | "info" | "error"; text: string }
 export interface PlansSettingsProps {
@@ -255,7 +256,8 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
           })} data-component="PlansSettings" />)}
       </div> : null}
       <p className="plans-note" data-component="PlansSettings">{t("billing.upgradeLead")}</p>
-      <p className="plans-note" data-component="PlansSettings">{t("settings.plansVatNote")}</p>
+      {/* Costs stay in plain sight (docs/specs/settings-design.md): a notice, never behind a tap. */}
+      <SettingsNotice>{t("settings.plansVatNote")}</SettingsNotice>
     </section>
   );
 }

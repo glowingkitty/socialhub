@@ -88805,6 +88805,108 @@
         }
       }
     },
+    "requests.psGoodFaithConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I confirm this"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich bestätige das"
+          }
+        }
+      }
+    },
+    "requests.psReasonIntimate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intimate image"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intimes Bild"
+          }
+        }
+      }
+    },
+    "requests.psReasonIntimateDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared without consent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Einwilligung geteilt"
+          }
+        }
+      }
+    },
+    "requests.psReasonSextortion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sextortion"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sextortion"
+          }
+        }
+      }
+    },
+    "requests.psReasonSextortionDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Threat to share intimate images"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drohung, intime Bilder zu teilen"
+          }
+        }
+      }
+    },
+    "requests.psRemovalIntro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask us to remove something on SocialHub. You don’t need an account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte uns, etwas auf SocialHub zu entfernen. Du brauchst kein Konto."
+          }
+        }
+      }
+    },
     "requests.rejectLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -94825,6 +94927,23 @@
         }
       }
     },
+    "settings.psAccountSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto"
+          }
+        }
+      }
+    },
     "settings.psAudienceMetShort": {
       "extractionState": "manual",
       "localizations": {
@@ -95257,6 +95376,23 @@
         }
       }
     },
+    "settings.psContacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte"
+          }
+        }
+      }
+    },
     "settings.psCopyLink": {
       "extractionState": "manual",
       "localizations": {
@@ -95308,6 +95444,91 @@
         }
       }
     },
+    "settings.psDemoData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demodaten"
+          }
+        }
+      }
+    },
+    "settings.psDemoTools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo and tools"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo und Werkzeuge"
+          }
+        }
+      }
+    },
+    "settings.psDeviceLogs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device logs"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geräteprotokolle"
+          }
+        }
+      }
+    },
+    "settings.psDiagnosticsNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages and files are never collected. You review everything before it’s sent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten und Dateien werden nie erfasst. Du prüfst alles vor dem Senden."
+          }
+        }
+      }
+    },
+    "settings.psDocuments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente"
+          }
+        }
+      }
+    },
     "settings.psEmail": {
       "extractionState": "manual",
       "localizations": {
@@ -95355,6 +95576,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nicht nötig: App installiert"
+          }
+        }
+      }
+    },
+    "settings.psExportDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A copy to download"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Kopie zum Herunterladen"
           }
         }
       }
@@ -95733,6 +95971,23 @@
         }
       }
     },
+    "settings.psProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil"
+          }
+        }
+      }
+    },
     "settings.psPublicAudio": {
       "extractionState": "manual",
       "localizations": {
@@ -95903,6 +96158,23 @@
         }
       }
     },
+    "settings.psResetDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur auf diesem Gerät"
+          }
+        }
+      }
+    },
     "settings.psResetLink": {
       "extractionState": "manual",
       "localizations": {
@@ -95937,6 +96209,23 @@
         }
       }
     },
+    "settings.psScreenshotDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only one you want to share"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur einen, den du teilen willst"
+          }
+        }
+      }
+    },
     "settings.psSeen": {
       "extractionState": "manual",
       "localizations": {
@@ -95967,6 +96256,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Löschen"
+          }
+        }
+      }
+    },
+    "settings.psSummaries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summaries"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassungen"
           }
         }
       }
@@ -96022,6 +96328,23 @@
         }
       }
     },
+    "settings.psUsernameDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your username: public, can’t be changed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Nutzername: öffentlich, fest"
+          }
+        }
+      }
+    },
     "settings.psWhereTheyArrive": {
       "extractionState": "manual",
       "localizations": {
@@ -96035,6 +96358,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wo sie ankommen"
+          }
+        }
+      }
+    },
+    "settings.psYourData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Daten"
           }
         }
       }

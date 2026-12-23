@@ -31,7 +31,7 @@ final class SettingsGroupsTests: XCTestCase {
         XCTAssertEqual(SettingsGroup.holding("appearance-1"), .appearance)
         XCTAssertEqual(SettingsGroup.holding("auto-download-video-cellular"), .storage)
         XCTAssertEqual(SettingsGroup.holding("Use Lagoon palette"), .appearance)
-        XCTAssertEqual(SettingsGroup.holding("population-0"), .about)
+        XCTAssertEqual(SettingsGroup.holding("population"), .about)
         XCTAssertEqual(SettingsGroup.holding("security-change-password"), .security)
         XCTAssertEqual(SettingsGroup.holding("app-lock-switch"), .security)
         XCTAssertEqual(SettingsGroup.holding("Reset demo data"), .about)

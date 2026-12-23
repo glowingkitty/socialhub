@@ -243,11 +243,17 @@ struct BufferSettingsView: View {
             if buffer.choosable.isEmpty {
                 note(Crosspost.noChannels)
             } else {
-                ForEach(buffer.choosable) { channel in
-                    ChannelCheckRow(channel: channel, on: buffer.defaults.contains(channel.id),
-                                    detail: Crosspost.channelDetail(channel), disabled: locked,
-                                    identifier: "buffer-default-\(channel.id)") { on in
-                        save(defaults: Crosspost.toggled(buffer.defaults, channel.id, on: on))
+                // Shared switch rows (web BufferSettings): the service badge, the channel, its detail.
+                SettingsCard {
+                    ForEach(buffer.choosable) { channel in
+                        let detail = Crosspost.channelDetail(channel)
+                        SettingsSwitchRow(path: SettingsGlyph.send.path, channel.displayName, detail: detail,
+                                          isOn: buffer.defaults.contains(channel.id), disabled: locked,
+                                          identifier: "buffer-default-\(channel.id)",
+                                          name: detail.isEmpty ? channel.displayName : "\(channel.displayName) · \(detail)",
+                                          badge: AnyView(ServiceBadge(service: channel.service))) { on in
+                            save(defaults: Crosspost.toggled(buffer.defaults, channel.id, on: on))
+                        }
                     }
                 }
             }
@@ -276,22 +282,11 @@ struct BufferSettingsView: View {
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
             if hasDirect { note(L10n.Crosspost.directNowOnlyHint) }
-            ForEach(CrosspostMode.allCases, id: \.self) { value in
-                Button { save(mode: value) } label: {
-                    HStack(spacing: 10) {
-                        Circle().strokeBorder(buffer.mode == value ? theme.accent : theme.muted, lineWidth: 1.5)
-                            .overlay { if buffer.mode == value { Circle().fill(theme.accent).padding(5) } }
-                            .frame(width: 20, height: 20)
-                        Text(Crosspost.modeLabel(value)).font(.lexend(14.4)).foregroundStyle(theme.ink)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.pressableFlat)
-                .disabled(locked)
-                .accessibilityAddTraits(buffer.mode == value ? [.isSelected] : [])
-                .accessibilityIdentifier("buffer-mode-\(value.rawValue)")
+            SettingsCard {
+                SettingsChoiceRows(label: hasDirect ? L10n.Crosspost.delivery : L10n.Crosspost.sendTo,
+                                   options: CrosspostMode.allCases.map { SettingsChoice($0, $0 == .now ? .send : .clock, Crosspost.modeLabel($0)) },
+                                   selection: buffer.mode, disabled: locked, grouped: true,
+                                   identify: { "buffer-mode-\($0.rawValue)" }) { save(mode: $0) }
             }
             feedback
         }
