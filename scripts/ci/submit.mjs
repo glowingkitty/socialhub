@@ -49,7 +49,7 @@ if (revision === (dev ?? base)) throw new Error('The candidate is already at its
 execFileSync('node', ['scripts/ci/quarantine.mjs', 'check', base], { stdio: 'inherit' });
 // Fix your own red first: a chat whose change broke dev submits only its fix until that is green.
 const culprits = existsSync(join(state, 'culprits.json')) ? JSON.parse(readFileSync(join(state, 'culprits.json'), 'utf8')) : {};
-const ownRed = Object.values(culprits).filter((entry) => chat && entry.chat === chat && !entry.resolved && !entry.reverted);
+const ownRed = Object.values(culprits).filter((entry) => chat && entry.chat === chat && !entry.resolved && !entry.reverted && !entry.cleared);
 if (ownRed.length && !checkOnly && !/^Fixes-Red: /m.test(git('log', '--format=%B', `${base}..${revision}`))) {
   throw new Error(`Your change ${ownRed[0].commit?.slice(0, 12)} still breaks ${ownRed.length} test(s) on dev (${ownRed.slice(0, 3).map((entry) => entry.id).join('; ')}). `
     + 'Submit the fix first, with a "Fixes-Red: <test or commit>" trailer in its commit message.');
