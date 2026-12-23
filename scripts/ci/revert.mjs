@@ -3,9 +3,10 @@
 //   2. they have been red for at least 4 hours,
 //   3. they block other chats: another chat's integrated work waits for promotion, or a core flow
 //      (which gates the TestFlight batch from dev) is among the failures,
-//   4. Marco got one Discord line first.
-// The revert goes through Tier 1 like any change. The culprit chat keeps its work in its worktree
-// and is woken to fix and resubmit.
+// The revert goes through Tier 1 like any change, at most once per culprit. The culprit chat keeps
+// its work in its worktree and is woken once to fix and resubmit. Marco is not messaged about
+// reverts (owner, 23 Dec 2026): nothing is announced before it happens, and a revert needs no
+// decision from him. A culprit corrected with `node scripts/ci/culprit.mjs clear` is never reverted.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +36,8 @@ export function revertDecisions({ culprits, latest, candidates, core, now = Date
     .map(({ area, id }) => `${area}: ${id}`));
   const byCommit = new Map();
   for (const [name, entry] of Object.entries(culprits)) {
-    if (!entry.commit || !entry.chat || entry.resolved || entry.reverted || !blocking.has(name)) continue;
+    if (!entry.commit || !entry.chat || entry.resolved || entry.reverted || entry.revert_failed
+      || entry.cleared || !blocking.has(name)) continue;
     if (now - Date.parse(entry.since) < limitHours * 3600_000) continue;
     if (!byCommit.has(entry.commit)) byCommit.set(entry.commit, []);
     byCommit.get(entry.commit).push(entry);
@@ -75,14 +77,6 @@ export async function revertCheck() {
   for (const decision of decisions) {
     const short = decision.commit.slice(0, 12);
     const reason = decision.coreFailure ? 'a core flow is red' : `${decision.waitingChats} other chat(s) are waiting`;
-    // One Discord line to Marco before anything changes on dev.
-    try {
-      execFileSync('/home/superdev/bin/notify-marco', ['progress', '--text',
-        `SocialHub: reverting ${short} on dev; red for ${hours} h and ${reason}. The chat keeps its work and is asked to resend.`], { stdio: 'inherit', timeout: 120_000 });
-    } catch (error) {
-      log(`Discord line for the revert of ${short} failed (${error.message}); not reverting without it`);
-      continue;
-    }
     const dir = join(mainCheckout, '.local/ci/revert');
     let revertSha = null;
     try {

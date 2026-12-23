@@ -36,3 +36,13 @@ test('unattributed failures go to the owner of the test area', () => {
   assert.equal(ownerOfTest({ id: 'CallsUITests/testA' }, areas), 'calls-chat');
   assert.equal(ownerOfTest({ id: 'frontend/tests/real/chat-files.spec.ts › x [chromium]' }, areas), 'fallback');
 });
+
+test('one attempt per culprit, and a cleared blame is never reverted (owner, 23 Dec)', () => {
+  assert.equal(decide({ culprits: culprit('2026-12-22T10:00:00Z', { revert_failed: 'x' }) }).length, 0, 'no repeat after a failed revert');
+  assert.equal(decide({ culprits: culprit('2026-12-22T10:00:00Z', { cleared: 'x' }) }).length, 0);
+});
+
+test('the revert controller never messages Marco', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.doesNotMatch(readFileSync(new URL('./revert.mjs', import.meta.url), 'utf8'), /notify-marco|discord-notify/);
+});
