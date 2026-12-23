@@ -61,6 +61,9 @@ final class ChatMediaUITests: SocialHubUITestCase {
 
     /// Named screenshots for the web comparison.
     func testChatMediaScreenshots() {
+        // Two full sends through the system photo picker (light and dark) take longer than the
+        // default 3 minutes on the hosted runner (Tier 1 run 51290066050 stopped it in the dark pass).
+        executionTimeAllowance = 300 // the runner's maximum (.github/apple-ci-run.py)
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestChatMedia"])
             sendMedia(app, caption: "From the canal")
