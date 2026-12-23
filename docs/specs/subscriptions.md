@@ -5,7 +5,8 @@ is free" rule).** Free accounts chat, sync contacts, read, join events and join 
 publishing (posts, events, projects) and hosting communities need Plus or higher. Paid plans run
 through Stripe as merchant of record on the web and through Apple In-App Purchase in the iOS,
 iPadOS and macOS apps, with one shared entitlement on the server (section 7). Sandbox only until
-production exists. Prices were checked on 2026-11-28 and 2026-12-14 (sources at the end). USD
+production exists. The posting limits were replaced by the **owner decisions of 23 Dec 2026**
+(sections 2 and 3). Prices were checked on 2026-11-28 and 2026-12-14 (sources at the end). USD
 amounts are converted at an assumed $1 = €0.86. Amounts are excl. VAT unless they say otherwise.
 
 ### Owner decisions, 14 Dec 2026
@@ -51,25 +52,25 @@ posts, events and projects stay. Only new publishing is blocked above the plan's
 | Part | Where |
 | --- | --- |
 | Tiers `free`, `plus`, `pro`, `max` from `accounts.plan` (`basic` = Plus, `creator` = Pro, anything else Free) | `limits.rs` `Plan` |
-| Quotas per tier, monthly (UTC calendar month) and daily (UTC day): public posts, public photo units (photo 1; videos 0 since 29 Nov 2026), Met + close posts, private media items, **videos** (public and private, own allowance), video minutes, upload bytes | `limits.rs` `Quotas`, `quota.rs` |
-| Counting: a `quota_usage` row per account, quota and period, charged in the post's or upload's transaction after the account row is locked; a refused or failed request counts nothing; deleting a post gives nothing back | migration `0020_quotas.sql`, `social.rs` `post_usage`, `media.rs`, `chat.rs` (chat attachments) |
+| Quotas per tier (owner decisions 23 Dec 2026), monthly and daily (UTC day): **new posts** per day (`posts`, public and private together), public replies (`public_posts`), Met + close replies (`private_posts`), public media units shared by photos (1) and videos (5) (`public_media`), private media items (`private_media`, photos and videos alike), upload bytes | `limits.rs` `Quotas`, `quota.rs` |
+| Counting: a `quota_usage` row per account, quota and period, charged in the post's or upload's transaction after the account row is locked; a refused or failed request counts nothing; deleting a post gives nothing back. Migration `0136_quota_posts.sql` moved the root posts of the running periods out of the reply counters and filled today's `posts` row | migration `0020_quotas.sql`, `0136_quota_posts.sql`, `social.rs` `post_usage`, `media.rs`, `chat.rs` (chat attachments) |
 | `GET /me/quota`: plan in force, own plan, `promo_until`, `enforced`, units, and per quota `{month, day}` each `{limit, used, left, resets_at}` (null = no cap); guests get 403 `account_required` | `quota.rs` |
-| Errors: 429 `quota_public_posts`, `quota_public_media`, `quota_private_posts`, `quota_private_media`, `quota_videos`, `quota_video_minutes`, `quota_upload_bytes` with `Retry-After` and `{plan, period, limit, left, resets_at}` next to `detail` | `quota.rs` `charge` |
+| Errors: 429 `quota_posts`, `quota_public_posts` (public replies), `quota_public_media`, `quota_private_posts` (Met + close replies), `quota_private_media`, `quota_upload_bytes` with `Retry-After` and `{plan, period, limit, left, resets_at}` next to `detail` | `quota.rs` `charge` |
 | Launch promo: the first 100 email-verified signups (signup and guest upgrade; guests excluded) get Plus for 30 days, then fall back to their own plan (Free). Stored: `promo_grants(account_id, granted_at, expires_at)` and one atomic counter `promo_counters('launch')` (`UPDATE … WHERE granted < slots`, never decremented). Nothing else (no email, no device key) | `quota.rs` `grant_launch_promo`, `api.rs`, `anonymous.rs` |
 | Short-window abuse limits stay on top: posts 10/min, 120/h, 500/day | `limits.rs` `account.posts` |
 | Paid plans (sandbox): Stripe Checkout, Customer Portal and signed idempotent webhooks; Apple In-App Purchase (StoreKit 2, signed transactions and App Store Server Notifications V2); one entitlement in `accounts.plan` with its source; quota months on the billing anchor | section 7; `billing/`, migration `0120_billing.sql` |
 | Free vs paid: 402 `plan_required` for root posts, events, projects, communities and the AI pre-check on Free; replies stay free; event horizon per plan (402 `plan_horizon`); storage cap (429 `quota_storage`); profile image checks (`quota_profile_checks`); events and projects outside the post quotas; at most 4 video keyframes | `quota.rs`, `social.rs`, `gatherings.rs`, `community.rs`, `media.rs`, `profile_images.rs` |
 | Launch promo for the first 100 (existing accounts included), welcome note, reminder email 7 days before the end | migration `0120_billing.sql`, `billing::maintain` |
 | Web: Settings → Billing, upgrade sheet, welcome note; Apple: the same with StoreKit 2 | `PlansSettings.tsx`, `UpgradeSheet.tsx`, `PlanWelcomeSheet.tsx`; `PlansView.swift`, `UpgradeSheet.swift`, `Store.swift` |
-| Client core `post_quota()`; web-core and Apple C ABI op `post_quota`; `post` takes `video_minutes` | `socialhub-client-core`, `socialhub-web-core` |
-| Web composer: no always-visible counter (owner decision, 29 Nov 2026); a gentle note only when 2 or fewer posts are left for the audience ("2 public posts left today. More tomorrow."), and the friendly limit-reached notes with the reset time (Post waits; another audience still works); demo mode derives a Free-plan quota from this browser's posts | `frontend/src/lib/post-quota.ts`, `PostComposer.tsx` |
+| Client core `post_quota()`; web-core and Apple C ABI op `post_quota`; `post` still takes `video_minutes` (sent, no longer counted) | `socialhub-client-core`, `socialhub-web-core` |
+| Web composer: no always-visible counter (owner decision, 29 Nov 2026); a gentle note only when 2 or fewer new posts are left today ("2 new posts left today. More tomorrow."), and the friendly limit-reached notes with the reset time (Post waits; for public units another audience still works); demo mode derives the quota from this browser's posts | `frontend/src/lib/post-quota.ts`, `PostComposer.tsx` |
 | Apple composer: the same line, notes and demo quota | `PostQuota.swift`, `PostComposer.swift`, `PostComposerModel.swift` |
 
 What the server can and cannot see: a public post's media are known from its plaintext manifest
-(photo or video). A Met or close-friends post is encrypted, so its **item count** and the
-**video minutes** of any post are the client's declaration (`usage` in `POST /posts`), clamped to
-what the post's media references allow (at most 3 minutes per video, at least 1 per public video;
-without a declaration a private post counts one item per object reference). Upload bytes are
+(photo or video). A Met or close-friends post is encrypted, so its **item count** is the client's
+declaration (`usage.media_items` in `POST /posts`), clamped to what the post's media references
+allow (without a declaration a private post counts one item per object reference). The older
+`usage.videos` and `usage.video_minutes` fields are still accepted and ignored. Upload bytes are
 always counted by the server. Not implemented yet: recurring event series (their pause and resume on a plan change is specified in section 5), a per-email or
 per-device promo limit (only the account is stored, as decided; the never-decremented counter
 keeps the total at 100).
@@ -83,23 +84,25 @@ Partial overrides keep every other number; `null` means no cap for that period.
   "quotas": {
     "enabled": true,
     "photo_units": 1,
-    "video_units": 0,
+    "video_units": 5,
     "free": {
+      "posts":         {"month": null, "day": null},
       "public_posts":  {"month": 100, "day": 10},
-      "public_media":  {"month": 20,  "day": 5},
+      "public_media":  {"month": 0,   "day": 0},
       "private_posts": {"month": 300, "day": null},
-      "private_media": {"month": 150, "day": 30},
-      "videos":        {"month": 2,   "day": 1},
-      "video_minutes": {"month": 10,  "day": null},
+      "private_media": {"month": 0,   "day": 0},
       "upload_bytes":  {"month": 1073741824, "day": null}
     },
-    "plus": {"public_posts": {"month": 300, "day": 20}},
+    "plus": {"posts": {"day": 10}, "public_media": {"month": 45, "day": 15}},
     "pro": {},
     "max": {}
   },
   "promo": {"slots": 100, "days": 30, "plan": "plus"}
 }
 ```
+
+A configuration that still sets the dropped `videos` or `video_minutes` loads; those numbers are
+ignored.
 
 `quotas.enabled: false` keeps counting but stops enforcing (the seeded E2B web stack and bulk
 tests). `promo.slots: 0` turns the promo off. Usage rows older than two months are deleted by the
@@ -166,20 +169,37 @@ than moderation.
 
 ## 2. Accounting rules
 
-- **Media unit**: one public photo = 1 unit. Private media are counted separately as **items**:
-  1 per photo or video.
-- **Videos** (owner decision, 29 Nov 2026, after "a video can't be added: 5 of 5"): every video,
-  public or private, counts against its own allowance and no longer takes photo units. Before,
-  a public video was 5 units, so a single photo earlier in the day blocked any video on Free.
-  The client core declares a private post's video count (its media types are encrypted); the
-  server clamps it to the post's items and counts at least one when video minutes are declared.
+Owner decisions, 23 Dec 2026 (they replace the video allowance of 29 Nov and the post counts of
+14 Dec 2026):
+
+- **New posts**: every new root post counts once in `posts`, public and private together,
+  whatever its photos or videos. There is a daily cap only (Plus 10, Pro 15, Max 20), no monthly
+  one. Events and projects are not posts (their own anti-spam caps; their media count as media).
+- **Replies** (comments) are not posts: they have their own counters, public replies
+  (`public_posts`) and replies to Met and close-friends posts (`private_posts`). The wire names
+  stayed; the clients call them replies. Chat messages are not counted here at all.
+- **Public photos and videos** share one allowance in **units**: a photo is 1 unit, a video
+  5 units (`photo_units`, `video_units`), per month and per day. There is no separate video or
+  minute limit. The upload-time AI check (`/media/ai-check`) takes the item's units at once.
+- **Private videos** (Met and close friends) have no limit of their own: like photos they are
+  one private item each, and count against upload and storage. The 3-minute limit per video
+  stays (clients).
+- **Making a private post public later** runs the public checks and takes the public units of its
+  media at that moment; it is not counted as a new post. Over the units it is refused and the
+  post stays private. A post a client creates as private never becomes public without this step.
+- **Free** stays as it was: replies only, 100 public replies a month (10 a day) and 300 replies
+  to Met and close friends a month.
+- **Days are UTC days** (00:00 UTC to 00:00 UTC). A day in the user's own time zone would tell
+  the server roughly where someone is, so the server does not use one. The limit-reached texts
+  say "tomorrow" and never name a local midnight or time.
+- **Limit-reached texts** are friendly and plain, without shaming or upsell pressure, in every
+  language, for example "That's 10 posts today. You can post again tomorrow." and "1 video counts
+  as 5 photos".
 - **Text**: 2,200 characters per post (owner decision, 29 Nov 2026; Instagram's caption
   limit). The server refuses longer public text (`invalid_public_body`); the core refuses longer
   text for every post before it is encrypted (`post_text_too_long`). The composer counts from
   2,000 and blocks Post above the limit.
-- **Video minutes** count public and private video, rounded up per video. The current 3-minute
-  limit per video stays.
-- **Upload size** is the total of all uploaded variants (ciphertext size) per calendar month.
+- **Upload size** is the total of all uploaded variants (ciphertext size) per month.
 - **Storage cap** is everything the account currently stores: post media, profile images and
   chat attachments. Deleting a post frees its space.
 - Months follow the subscription's billing period (Free: calendar month, UTC). Daily caps
@@ -187,22 +207,20 @@ than moderation.
   a quota month runs from one monthly anniversary of its billing anchor to the next (yearly
   plans too; the 31st becomes the last day of shorter months, as Stripe bills).
 - The abuse limits in `limits.rs` stay as hard upper bounds for every tier: posts 10/min,
-  120/h, 500/day; reports 5/min, 30/h, 100/day. Profile image checks: 10 per day on every tier.
-- Replies count as posts of their audience. Text-only private posts are effectively unlimited:
-  the cap only stops scripted floods.
+  120/h, 500/day; comments 10/min, 120/h, 500/day; reports 5/min, 30/h, 100/day. Profile image
+  checks: 10 per day on every tier.
 
-## 3. Tiers and the cost table (decided 14 Dec 2026)
+## 3. Tiers and the cost table (owner decisions 23 Dec 2026)
 
 ### Limits
 
 | | **Free** | **Plus** | **Pro** | **Max** |
 | --- | --- | --- | --- | --- |
-| Public posts / month (per day) | replies only: 100 (10) | 300 (20) | 1,000 (50) | 2,000 (100) |
-| Public photos / month (per day) | – | 30 (10) | 50 (15) | 110 (30) |
-| Met + close-friends posts / month | replies only: 300 | 1,000 | 3,000 | 6,000 |
+| New posts per day, public and private together (no monthly limit) | – (replies only) | 10 | 15 | 20 |
+| Public photo units / month (per day); photo 1, video 5 | – | 45 (15) | 75 (25) | 160 (50) |
+| Public replies / month (per day) | 100 (10) | 400 (15) | 750 (25) | 1,000 (40) |
+| Replies to Met and close friends / month | 300 | 1,000 | 3,000 | 6,000 |
 | Private photos and videos / month (per day) | – | 600 (60) | 2,000 (150) | 5,000 (300) |
-| Videos / month (per day), public and private | – | 3 (1) | 5 (2) | 10 (3) |
-| Video minutes / month | – | 9 | 15 | 30 |
 | Events and projects | join only | unlimited, 10 new a day each | same | same |
 | Event planning horizon | – | 3 months | 12 months | 12 months |
 | Communities | join | create and host | same | same |
@@ -210,9 +228,10 @@ than moderation.
 | Upload / month (chat attachments included) | 1 GB | 3 GB | 6 GB | 15 GB |
 | Storage cap (everything stored: post media, profile images, chat attachments) | 2 GB | 10 GB | 20 GB | 40 GB |
 
-Earlier numbers (28 Nov 2026) gave Max 40 videos and 250 photos a month, which lost money at full
-use (≈ −€1.41 a month); the table above replaces them. Events and projects no longer count as
-posts; their cover photos and videos count as public media.
+The 14 Dec 2026 table had monthly post counts (Plus 300 public, 20 a day), 30 / 50 / 110 public
+photos and a separate video allowance (3 / 5 / 10 videos, 9 / 15 / 30 minutes); the table above
+replaces them. Events and projects do not count as posts; their cover photos and videos count as
+public media.
 
 ### Unit costs (re-checked in the code, 14 Dec 2026)
 
@@ -220,8 +239,8 @@ posts; their cover photos and videos count as public media.
 | --- | --- | --- |
 | Public text (post, reply, event, project) | €0.0001 | one Jev call |
 | Public photo | €0.0144 | Jev ≈ 38k tokens (€0.0014) + Sightengine `nudity-2.1,genai` on one variant, 6 ops (€0.013) |
-| Public video | €0.066 | poster + 4 keyframes: 5 × 6 Sightengine ops + Jev. The server now refuses more than 4 keyframes (it allowed 8, which would cost €0.115) |
-| Upload-time AI pre-check (`/media/ai-check`) | counted as the photo or video it checks | it takes the item from the public quota at once; posting that item later is not counted again |
+| Public video | €0.066 | poster + 4 keyframes: 5 × 6 Sightengine ops + Jev. The server refuses more than 4 keyframes (8 would cost €0.115). At 5 units a video costs €0.0132 per unit, a photo €0.0144: all-photo use is the costlier case |
+| Upload-time AI pre-check (`/media/ai-check`) | counted as the photo or video it checks | it takes the item's units at once; posting that item later is not counted again |
 | Public audio clip | ≈ €0 | transcribed on the server's own CPU (Whistle), text checked like a post |
 | Public profile image check | €0.016 | Jev + Sightengine `genai,nudity-2.1` |
 | Private profile pictures, backgrounds, group photos | €0 | checked on the device only |
@@ -231,36 +250,44 @@ posts; their cover photos and videos count as public media.
 
 ### Cost at full use and net revenue (per month)
 
-Full use = every monthly limit above used, the storage cap full, events and projects at their
-anti-spam caps (600 a month), every video public. Net = gross ÷ 1.19 (German VAT) minus fees:
-Stripe Managed Payments 3.5 % + EEA card 1.5 % + €0.25 + Billing 0.7 %; Apple 15 % of the price
-without VAT (Small Business Program, and auto-renewals after year one).
+Full use = every limit above used: 31 days of new posts and the month's public replies, events
+and projects at their anti-spam caps (600 a month), all public units (as photos, the costlier
+case), 4 profile checks, the storage cap full and the month's upload served 10 times. Net =
+gross ÷ 1.19 (German VAT) minus fees: Stripe Managed Payments 3.5 % + EEA card 1.5 % + €0.25 +
+Billing 0.7 %; Apple 15 % of the price without VAT (Small Business Program, and auto-renewals
+after year one). `limits.rs` `costs_stay_within_57_percent_of_net_revenue` recomputes this from
+the configured defaults.
 
 | | Free | Plus | Pro | Max |
 | --- | --- | --- | --- | --- |
-| Public text (posts + events + projects) | €0.01 | €0.09 | €0.16 | €0.26 |
-| Public photos | – | €0.43 | €0.72 | €1.58 |
-| Videos | – | €0.20 | €0.33 | €0.66 |
+| Public text (new posts × 31 + public replies + 600 events and projects) | €0.01 | €0.13 | €0.18 | €0.22 |
+| Public media (units as photos) | – | €0.65 | €1.08 | €2.30 |
 | Profile image checks | €0.06 | €0.06 | €0.06 | €0.06 |
 | Storage at the cap | €0.03 | €0.13 | €0.26 | €0.52 |
 | Bandwidth | €0.01 | €0.03 | €0.06 | €0.15 |
-| **Cost at full use** | **€0.11** | **€0.94** | **€1.59** | **€3.24** |
-| Net, web monthly (€3 / €5 / €10) | – | €2.10 (45 %) | €3.67 (43 %) | €7.58 (43 %) |
-| Net, web yearly (€30 / €50 / €100), per month | – | €1.94 (49 %) | €3.24 (49 %) | €6.51 (50 %) |
-| Net, app monthly (€2.99 / €4.99 / €9.99) | – | €2.14 (44 %) | €3.56 (45 %) | €7.14 (45 %) |
-| Net, app yearly (€29.99 / €49.99 / €99.99), per month | – | €1.79 (53 %) | €2.98 (54 %) | €5.95 (54 %) |
+| **Cost at full use** | **€0.11** | **€1.00** | **€1.65** | **€3.26** |
+| Net, web monthly (€3 / €5 / €10) | – | €2.10 (48 %) | €3.67 (45 %) | €7.58 (43 %) |
+| Net, web yearly (€30 / €50 / €100), per month | – | €1.94 (52 %) | €3.24 (51 %) | €6.51 (50 %) |
+| Net, app monthly (€2.99 / €4.99 / €9.99) | – | €2.14 (47 %) | €3.56 (46 %) | €7.14 (46 %) |
+| Net, app yearly (€29.99 / €49.99 / €99.99), per month | – | €1.79 (56 %) | €2.98 (55 %) | €5.95 (55 %) |
 
-The percentage is the cost at full use as a share of net; every paid case is below 57 %. The
-tightest case is the app's yearly plan. Typical use (section 1) costs ≈ €0.20 a month. Not in the
-variable costs: the server and database (≈ €0.05 per active account at 1,000 accounts), which come
-out of the remaining 43 %. A Free account costs at most ≈ €0.11 a month (chat attachments expire;
-replies are text only).
+The percentage is the cost at full use as a share of net; every paid case is at or below 57 %
+with the 15 % commission. The tightest case is the app's yearly plan. Typical use (section 1)
+costs ≈ €0.20 a month. Not in the variable costs: the server and database (≈ €0.05 per active
+account at 1,000 accounts), which come out of the remaining share. A Free account costs at most
+≈ €0.11 a month (chat attachments expire; replies are text only).
+
+**Apple commission until the Small Business Program is confirmed**: the enrolment was submitted
+on 23 Dec 2026. Until Apple confirms it, the EU commission is 26 %, which puts the app's yearly
+plans at about 63–65 % (Plus 65 %, Pro 64 %, Max 63 %) and the app's monthly plans at 52–54 %.
+The apps sell nothing for now (sales are switched off on the server, section 7), so this costs
+nothing until sales are switched on.
 
 Notes:
 
 - Premium and non-EEA cards (2.8–3.15 % + €0.25) lower the web nets by ≈ €0.05 at €3. Apple's
   standard 30 % (outside the Small Business Program, first year) would put the app's yearly Plus
-  at ≈ 76 %: enrol in the program before launch (section 7, App Store Connect).
+  at ≈ 76 %: the program must be confirmed before the apps sell (section 7, App Store Connect).
 - VAT: Stripe (merchant of record) and Apple (commissionaire) charge and remit VAT. Rates of
   17–27 % move the nets by a few cents; the table uses 19 %.
 - Over a limit: the composer shows what is left; the server refuses with 429 `quota_<metric>` and
@@ -303,7 +330,7 @@ Notes:
   has no paid plan, tell the organiser, and resume when they subscribe again.
 - Implementation: `promo_grants` (account, grant, expiry, `welcomed_at`, `reminded_at`); no
   extra personal data.
-- Cost to Marco: at most 100 × €0.94 ≈ **€94** at full use; ≈ €20 for typical use.
+- Cost to Marco: at most 100 × €1.00 ≈ **€100** at full use; ≈ €20 for typical use.
 
 ## 6. Open questions for Marco
 
@@ -502,9 +529,9 @@ subscription has ended).
 
   | Plan | Line | Key limits shown |
   | --- | --- | --- |
-  | Plus — **Recommended**, pre-selected | For regular posting | 300 posts, 30 photos, 3 videos a month; events 3 months ahead |
-  | Pro | For lots of photos and video | 1,000 posts, 50 photos, 5 videos; events 12 months ahead |
-  | Max | For creators and organisers | 2,000 posts, 110 photos, 10 videos; events 12 months ahead |
+  | Plus — **Recommended**, pre-selected | For regular posting | 10 posts a day, 45 photo units a month (1 video counts as 5 photos); events 3 months ahead |
+  | Pro | For lots of photos and video | 15 posts a day, 75 photo units a month (1 video counts as 5 photos); events 12 months ahead |
+  | Max | For creators and organisers | 20 posts a day, 160 photo units a month (1 video counts as 5 photos); events 12 months ahead |
 
   Continue reads "Continue with <plan>" and buys the chosen plan and interval. The horizon
   variant (402 `plan_horizon`) shows only Pro (pre-selected) and Max. Web: Continue opens Stripe
