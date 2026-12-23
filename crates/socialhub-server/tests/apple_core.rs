@@ -211,7 +211,7 @@ fn fails(core: &mut AppleCore, op: &str, args: Value, message: &str) {
 
 /// The private-profile ops of the shared dispatcher (web worker and Apple bridge alike).
 #[test]
-fn apple_private_profile_travels_with_the_qr_key() {
+fn apple_private_profile_opens_only_after_connecting() {
     let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
     let mut ari = guest(&s, "ari_ios");
     let mut bo = guest(&s, "bo_mac");
@@ -238,17 +238,11 @@ fn apple_private_profile_travels_with_the_qr_key() {
         "unknown_shared_field",
     );
 
+    // PA-4: the code carries no profile key, so a scan (or a photo of the code) opens nothing.
     let code = ok(&mut ari, "connection_code", json!({}));
     let token = code["token"].as_str().unwrap().to_owned();
-    let key = code["profile_key"].as_str().unwrap().to_owned();
+    assert!(code["profile_key"].is_null(), "{code}");
     assert!(code["profile_error"].is_null());
-    let fetched = ok(
-        &mut bo,
-        "private_profile_fetch",
-        json!({"token":token,"key":key}),
-    );
-    assert_eq!(fetched["owner_id"], ari_id.as_str());
-    assert_eq!(fetched["shared"], profile["shared"]);
     fails(
         &mut bo,
         "private_profile_fetch",
@@ -256,18 +250,37 @@ fn apple_private_profile_travels_with_the_qr_key() {
         "private_profile_undecryptable",
     );
 
-    // Scan, then refresh by peer id; rotation hands out a new key.
+    // Scan; once Ari accepted, Bo gets the key in Ari's peer card and reads the profile.
     ok(&mut bo, "connection_scan", json!({"token":token}));
+    fails(
+        &mut bo,
+        "private_profile_refresh",
+        json!({"peer_id":ari_id}),
+        "no_profile_key",
+    );
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    ok(&mut ari, "peer_cards_sync", json!({}));
+    ok(&mut bo, "peer_cards_sync", json!({}));
     let again = ok(
         &mut bo,
         "private_profile_refresh",
         json!({"peer_id":ari_id}),
     );
-    assert_eq!(again["shared"]["phone"], "+49 30 5550199");
+    assert_eq!(again["owner_id"], ari_id.as_str());
+    assert_eq!(again["shared"], profile["shared"]);
+    // Rotation hands out a new key, and codes still carry none.
     let rotated = ok(&mut ari, "profile_key_rotate", json!({}));
-    assert_ne!(rotated["profile_key"], json!(key));
+    assert!(rotated["profile_key"].is_string());
     let code = ok(&mut ari, "connection_code", json!({}));
-    assert_eq!(code["profile_key"], rotated["profile_key"]);
+    assert!(code["profile_key"].is_null());
 }
 
 /// The private name (how someone introduces themselves) is part of the encrypted private
@@ -304,15 +317,10 @@ fn apple_private_name_reaches_connections_end_to_end() {
         "invalid_name",
     );
 
-    // The scanner reads it with the key from the QR code, before connecting.
+    // PA-4: the QR code carries no profile key; the scanner learns the name once connected.
     let code = ok(&mut ari, "connection_code", json!({}));
     let token = code["token"].as_str().unwrap().to_owned();
-    let fetched = ok(
-        &mut bo,
-        "private_profile_fetch",
-        json!({"token":token,"key":code["profile_key"]}),
-    );
-    assert_eq!(fetched["shared"]["name"], "Christopher");
+    assert!(code["profile_key"].is_null(), "{code}");
 
     // Pending: Ari's card reaches Bo without the private name.
     ok(&mut bo, "connection_scan", json!({"token":token}));
@@ -392,15 +400,10 @@ fn apple_name_only_guests_connect_by_private_name() {
     assert!(profile["username"].is_null(), "{profile}");
     assert_eq!(profile["shared"]["name"], "Ariadne Quill");
 
-    // Bo scans Ari's code: the QR key gives Bo Ari's name; Ari's request row names Bo.
+    // Bo scans Ari's code (PA-4: no profile key in it); Ari's request row names Bo.
     let code = ok(&mut ari, "connection_code", json!({}));
     let token = code["token"].as_str().unwrap().to_owned();
-    let fetched = ok(
-        &mut bo,
-        "private_profile_fetch",
-        json!({"token":token,"key":code["profile_key"]}),
-    );
-    assert_eq!(fetched["shared"]["name"], "Ariadne Quill");
+    assert!(code["profile_key"].is_null(), "{code}");
     ok(&mut bo, "connection_scan", json!({"token":token}));
     ok(&mut bo, "peer_cards_sync", json!({}));
     ok(&mut ari, "peer_cards_sync", json!({}));

@@ -336,9 +336,21 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
             (r.is_ok(), posts)
         },
     );
+    // PA-4: the profile key comes in the owner's card (its next poll), not in the QR.
+    let about_late = step(
+        &mut scanner,
+        "About me opens (after the owner's card)",
+        &mut steps,
+        |d| {
+            d.core
+                .call("private_profile_refresh", &json!({"peer_id":marco}), None)
+                .unwrap_or(Value::Null)
+        },
+    );
     let seen = json!({
         "name_at_preview": preview["shared"]["name"],
-        "about": about["shared"]["note"],
+        "about_at_scan": about["shared"]["note"],
+        "about": about_late["shared"]["note"],
         "picture_at_open": picture,
         "background_at_open": background,
         "picture_after_polls": late.0,
@@ -359,20 +371,22 @@ fn qr_connect_timing_for_a_new_guest_scanning_an_account() {
     let total = report("Scanner (new guest, iOS order)", &steps);
     report("Owner (next poll)", &owner_steps);
     println!("\nseen: {seen}");
-    // Until the profile opens: every step up to "connections (profile opens)".
+    // Until the profile opens: the scanner's steps up to the open plus the owner's next poll
+    // (PA-4: the key travels in the owner's card), plus half the owner's 3 s poll interval.
     let until_open: u64 = steps
         .iter()
-        .take_while(|s| s.name != "private_profile_refresh (About me)")
+        .take_while(|s| s.name != "About me opens (after the owner's card)")
+        .chain(owner_steps.iter())
         .map(|s| s.ms as u64 + s.rounds * PHONE_RTT_MS)
-        .sum();
+        .sum::<u64>()
+        + 1_500;
     println!("until the profile opens (phone estimate): {until_open} ms; whole flow {total} ms");
-    assert_eq!(seen["name_at_preview"], "Marco Timing");
-    assert_eq!(seen["about"], "Ask me about night trains");
+    // PA-4: the scan shows nothing private; About me, picture and background open once the
+    // owner's card arrived; met posts after the owner's device wrapped the met key.
+    assert!(seen["name_at_preview"].is_null(), "{seen}");
+    assert!(seen["about_at_scan"].is_null(), "{seen}");
+    assert_eq!(seen["about"], "Ask me about night trains", "{seen}");
     assert_eq!(seen["owner_sees_name"], "Sam Timing");
-    // Progressive: the private picture and background open with the profile (their keys came
-    // with the QR record). Met posts need the owner's device to wrap the met key: they read
-    // after its next poll (every 3 s while the app is open).
-    assert_eq!(seen["picture_at_open"], true, "{seen}");
-    assert_eq!(seen["background_at_open"], true, "{seen}");
+    assert_eq!(seen["picture_after_polls"], true, "{seen}");
     assert_eq!(seen["met_posts_after_owner_poll"], true, "{seen}");
 }

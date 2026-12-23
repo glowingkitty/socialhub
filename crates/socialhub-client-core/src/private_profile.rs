@@ -391,7 +391,7 @@ fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
 }
 
 impl<T: Transport> Client<T> {
-    fn own_private(&self) -> &Value {
+    pub(crate) fn own_private(&self) -> &Value {
         &self.state["private_profile"]
     }
 
@@ -774,7 +774,10 @@ impl<T: Transport> Client<T> {
         Ok(qr_key(&key))
     }
 
-    /// A connection code plus `profile_key` for the QR text (`token#u=name&k=<profile_key>`).
+    /// A connection code for the QR text. `profile_key` is always `null`: the QR never carries
+    /// the private-profile key (docs/specs/privacy-architecture.md PA-4). The scanner gets it in
+    /// the issuer's end-to-end encrypted peer card once both sides confirmed, so a photo of the
+    /// code opens nothing.
     pub fn connection_code_with_profile(&mut self) -> Result<Value> {
         // The photo shown to whoever scans is a nicety: a device that can't refresh it yet (a
         // newly paired watch still receiving the account's keys) still shows its code.
@@ -782,9 +785,10 @@ impl<T: Transport> Client<T> {
             let _ = self.sync_qr_photo();
             let _ = self.sync_qr_media();
         }
-        let key = self.private_profile_qr_key()?;
+        // Creates the key on first use, so peer cards can carry it.
+        self.private_profile_qr_key()?;
         let mut code = self.connection_code()?;
-        code["profile_key"] = json!(key);
+        code["profile_key"] = Value::Null;
         Ok(code)
     }
 
@@ -798,13 +802,10 @@ impl<T: Transport> Client<T> {
         crate::qr_codes::codes_from_material(&self.qr_material_shown()?, self.qr_now(), count)
     }
 
-    /// [`Self::qr_material`] with the profile key the QR carries (once published).
+    /// [`Self::qr_material`] as shown: without the profile key (PA-4; see
+    /// [`Self::connection_code_with_profile`]).
     pub fn qr_material_shown(&self) -> Result<Value> {
-        let key = match key_bytes(&self.own_private()["key"]) {
-            Some(key) if self.own_private()["published"] == true => json!(qr_key(&key)),
-            _ => Value::Null,
-        };
-        self.qr_material(key)
+        self.qr_material(Value::Null)
     }
 
     /// Replace the profile key (`profile_key_rotate`). New QR codes carry the new key and

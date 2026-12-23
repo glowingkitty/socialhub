@@ -11,7 +11,9 @@ impl<T: Transport> Client<T> {
         self.post_json(&format!("/people/{account_id}/follow"), json!({}))
     }
 
-    /// End a connection; future private posts use a rotated key the peer never receives.
+    /// End a connection; future private posts use a rotated key the peer never receives, and
+    /// the private-profile key is rotated too, so the former contact (and any old photo of a QR
+    /// code) can't read later versions of the profile (docs/specs/privacy-architecture.md PA-3).
     pub fn disconnect(&mut self, peer_id: &str) -> Result<Value> {
         self.call(
             "DELETE",
@@ -19,6 +21,13 @@ impl<T: Transport> Client<T> {
             None,
             BTreeMap::new(),
         )?;
+        if let Some(peers) = self.state["peer_profile_keys"].as_object_mut() {
+            peers.remove(peer_id);
+        }
+        // Only once a profile exists; the rotation must never block ending a connection.
+        if self.own_private()["published"] == true {
+            let _ = self.rotate_profile_key();
+        }
         self.share_audiences()
     }
 

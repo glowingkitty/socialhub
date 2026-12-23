@@ -143,6 +143,68 @@ Format: `PA-n` · status (`done` only with a passing test) · stage · requireme
 | PA-26 | not done | b | "Where we met" is asked only if both people have it on; the setting travels end-to-end encrypted in the contact exchange, never to the server. | `crates/socialhub-client-core/tests/met_place.rs::either_off_asks_neither` |
 | PA-27 | not done | d | Community member lists show a member who hides them only to people they have met (decided on the device from the encrypted contact list); others see a count; admins see only the public username and picture. | `crates/socialhub-server/tests/privacy_communities.rs::hidden_members` |
 
+## Shared formats for stages b, c, d (frozen 23 Dec 2026)
+
+Helpers build against these; a change needs the integrator (owner chat) and a note here.
+Established building blocks only: HPKE (RFC 9180, X-Wing), MLS (RFC 9420, OpenMLS), Ed25519,
+HKDF-SHA256, XChaCha20-Poly1305 `seal` from `socialhub-crypto`, VOPRF (RFC 9497) tokens.
+
+- **Encodings.** Keys and ids: base64url without padding. Keys 32 bytes, ids 16 random bytes.
+  Every record is JSON `{"v":1,"kind":…}`; readers reject unknown `v`. Derivations:
+  `HKDF-SHA256(ikm=key, salt="", info="socialhub/<purpose>/v1")`.
+- **Padding.** Every sealed envelope is padded before sealing to the next bucket of
+  1, 2, 4, 8, 16, 32, 64 KiB, then 64 KiB steps (`socialhub_crypto::pad`, PA-7).
+- **Mailbox (c).** Each device gets a random `mailbox_id` (registered by the device, rotatable,
+  not the account id). `POST /v2/mailbox/{mailbox_id}` with header
+  `SocialHub-Delivery: <delivery token>` and no session: body = padded HPKE envelope to that
+  device's mailbox key; inside: `{v, kind, sender_cert, body}`. `sender_cert` = the sender's
+  account id and identity key signed by the sender's device key and checked by the recipient
+  only (sealed sender; the server never learns the sender). Server stores
+  `(mailbox_id, received_at day, padded size, ciphertext)` and deletes on ack by the mailbox
+  owner's device; unacked after 30 days. Kinds: `message`, `mls` (welcome/commit/application),
+  `contact_request`, `contact_accept`, `call_signal`, `post_pointer`, `event_invite`,
+  `card` (peer card), `receipt`.
+- **Delivery token (c).** Recipient account secret `delivery_secret` (32 bytes, in the
+  master-sealed account state); `delivery_token = HKDF(delivery_secret, "delivery")`; the server
+  stores only `SHA-256(delivery_token)` per mailbox. Contacts get the token in the peer card.
+  Strangers (message requests, first contact by QR) use a one-time token from the QR or from an
+  anonymous VOPRF-issued request token (rate-limited per account at issuance, unlinkable at use,
+  PA-17). Rotating `delivery_secret` (block) cuts a contact off.
+- **Contact list (b).** Contacts live on devices and in one master-sealed blob
+  `PUT/GET /v2/blobs/contacts` (versioned, padded); the server stores owner, version, size.
+  A contact = `{v, peer_id, identity_key, mailbox_ids, delivery_token, profile_key,
+  profile_locator, met: {at, place?}, met_prompt: bool, verified: "qr"|"safety_number"|null}`.
+  QR connect: the scanner seals a `contact_request` to the issuer's mailbox using the one-time
+  token in the QR; the issuer's device answers `contact_accept` with its card. No server row.
+- **Profile blob and verifier (b).** A private profile is stored at
+  `profile_locator = HKDF(profile_key, "locator")` (not the account id). Writes carry an Ed25519
+  signature by `profile_write_key = HKDF(master_key, "profile-write")`; the server stores
+  `locator → write public key`, nothing about the account. Reads are by locator, without a
+  session. Rotation writes a new locator and deletes the old one.
+- **Groups (c).** MLS group state lives on devices; the server keeps no member list. Group
+  traffic is sent as `mls` envelopes to each member device's mailbox (client fan-out, known
+  residual: one connection posting N envelopes at once).
+- **Event mailbox (d).** Each private event has `event_key` (shared in `event_invite`).
+  `event_box = HKDF(event_key, "box")`; RSVPs, check-ins and hidden-attendance flags
+  (PA-25) are sealed records posted to `POST /v2/events/box/{event_box}` with
+  `SocialHub-Event: HKDF(event_key, "write")` (server stores its SHA-256). Host and guests
+  read the box. Public events keep public RSVPs; members who hide attendance (PA-25) post to
+  the box instead and are left out of public lists and counts for every reason alike.
+- **Private posts (d).** A post body is sealed once with a random post key and stored under a
+  random `post_id`; each media item has its own key. Recipients get a `post_pointer`
+  `{post_id, post_key, author}` in their mailbox. Likes and comments are sealed to the author's
+  mailbox.
+- **Communities (d, PA-27).** Member lists are sealed to members; the server keeps public
+  username and picture for admins only; hidden members are filtered on the device by the
+  local contact list.
+- **Wakes (a/d).** Pushes carry only `kind` and ciphertext (PA-10); reminders and Live
+  Activities are scheduled by the device from decrypted data, with an opaque server wake at
+  most.
+- **Versions and switch-over.** New endpoints live under `/v2/`; old ones keep working
+  until the forced update. A stage switch turns old writes off; a migration copies nothing
+  readable across: devices re-publish into the new formats on first launch, then the old rows
+  are deleted after Marco's yes.
+
 ## Stages (each shippable alone, behind a switch, staging first)
 
 - **0 Guard rails** (first, before the rebuild): allowlist with today's violations as shrink-only
@@ -160,7 +222,7 @@ Switches (server settings, default off, staging first, then production with Marc
 | --- | --- | --- |
 | a | `privacy_push_sealed` (`SOCIALHUB_PRIVACY_PUSH_SEALED`) | APNs alerts and VoIP pushes carry only `kind`, the generic text and ciphertext; every id is sealed to the device's notification key as `"r"`. A device without a notification key gets no VoIP push and an id-less alert. Needs the build that opens `"r"` v2 (forced update). |
 | a | `privacy_qr_strict` (`SOCIALHUB_PRIVACY_QR_STRICT`) | A scan returns the public card only; `GET /profile/private?code=` is refused; the private profile opens for active connections only (not pending or declined requests). |
-| a | `privacy_delete_ended` (`SOCIALHUB_PRIVACY_DELETE_ENDED`) | Disconnect and block delete both connection rows, the requests and peer cards between the two; the owners' devices rebuild their list (`reset`). |
+| a | `privacy_delete_ended` (`SOCIALHUB_PRIVACY_DELETE_ENDED`) | Disconnect and block delete both connection rows, the requests and peer cards between the two; the owners' devices rebuild their list when `active_digest` (a hash of the active peer ids, computed per request, never stored) differs. |
 | a | `chat_relay_early_delete` (`SOCIALHUB_CHAT_RELAY_EARLY_DELETE`, exists) | A message is deleted once every recipient device acked and has a native copy or backup. |
 
 Clients made by this stage never put the profile key in a QR (`k`), and rotate it on disconnect.
