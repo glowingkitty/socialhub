@@ -117,7 +117,7 @@ pub fn validate_item(kind: &str, p: &Value) -> Result<()> {
     if kind == "project" {
         if let Some(start) = p.get("starts_at") {
             // A day, or a day with its time (a time only if added).
-            let day = text(start).is_some_and(|t| {
+            let day = text(start).is_ok_and(|t| {
                 t.len() == 10 && chrono::NaiveDate::parse_from_str(t, "%Y-%m-%d").is_ok()
             });
             if !day {
