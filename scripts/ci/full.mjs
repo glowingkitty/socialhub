@@ -261,11 +261,30 @@ async function diagnose(result) {
       continue;
     }
     const steps = stepsSince(before.sha);
-    if (steps.length === 1) attribute(failure, steps[0], 'only candidate in range');
+    if (steps.length === 1) {
+      if (!ranges.has(`single-${steps[0].revision}`)) ranges.set(`single-${steps[0].revision}`, { steps, failures: [], single: true });
+      ranges.get(`single-${steps[0].revision}`).failures.push(failure);
+    }
     else if (!steps.length) attribute(failure, null, 'no integrated candidate in range');
     else {
       if (!ranges.has(before.sha)) ranges.set(before.sha, { steps, failures: [] });
       ranges.get(before.sha).failures.push(failure);
+    }
+  }
+  // A single candidate in range is blamed only after one targeted rerun confirms the failure on it
+  // and that the tests pass at its base: a flaky test (23 Dec: two of three real chat specs passed
+  // on rerun, the third passed at the base and failed once on the CI-only change) goes to its owner.
+  for (const [name, { steps, failures, single }] of ranges) {
+    if (!single) continue;
+    ranges.delete(name);
+    const step = steps[0];
+    const again = await probe(step.revision, failures, 'confirm');
+    const atBase = again && step.base ? await probe(step.base, failures.filter((f) => again.has(key(f))), 'base') : null;
+    for (const failure of failures) {
+      if (!again) attribute(failure, null, 'probe inconclusive');
+      else if (!again.has(key(failure))) attribute(failure, null, 'flaky: passed on a targeted rerun');
+      else if (step.base && (!atBase || atBase.has(key(failure)))) attribute(failure, null, atBase ? 'fails at the base too' : 'probe inconclusive');
+      else attribute(failure, step, 'only candidate in range, confirmed by rerun');
     }
   }
   // Binary search over the candidate tips with targeted reruns of only the failing tests.
