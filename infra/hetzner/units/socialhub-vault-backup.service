@@ -1,4 +1,5 @@
 [Unit]
+ConditionPathExists=/etc/socialhub/vault/unseal.key
 Description=SocialHub production Vault: snapshot to the backup bucket
 After=socialhub-vault-unseal.service
 

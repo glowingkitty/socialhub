@@ -126,6 +126,13 @@ install -m 755 "$kit/pg-manifest.sh" /usr/local/lib/socialhub/pg-manifest.sh
 install -m 755 "$kit/backup.sh" /usr/local/sbin/socialhub-backup
 install -m 755 "$kit/restore-test.sh" /usr/local/sbin/socialhub-restore-test
 install -m 755 "$kit/app-secret" /usr/local/sbin/app-secret
+install -m 755 "$kit/socialhub-vault" /usr/local/sbin/socialhub-vault
+install -m 755 "$kit/lib/render-env.sh" /usr/local/lib/socialhub/render-env.sh
+install -d -m 755 /opt/socialhub/vault
+install -m 644 "$kit/vault/vault.hcl" /opt/socialhub/vault/vault.hcl
+# Vault's raft data (encrypted by Vault) and the unseal key + service token (root only).
+install -d -m 700 -o 100 -g 1000 /var/lib/socialhub/vault
+install -d -m 700 /etc/socialhub/vault
 install -m 755 /dev/stdin /usr/local/bin/socialhub-compose <<'CONF'
 #!/bin/sh
 # docker compose for the SocialHub stack with its secrets and image tag.
@@ -138,6 +145,10 @@ CONF
 install -m 644 "$kit"/units/*.service "$kit"/units/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now socialhub-backup.timer socialhub-restore-test.timer >/dev/null
+# Vault units: unseal at boot, daily token renewal and snapshot. They only act once
+# `socialhub-vault init` has run (docs/runbooks/hetzner-migration.md "Production Vault").
+systemctl enable socialhub-vault-unseal.service >/dev/null
+systemctl enable --now socialhub-vault-renew.timer socialhub-vault-backup.timer >/dev/null
 if [[ $turn == 1 ]]; then printf 'COMPOSE_PROFILES=calls\n' > /etc/socialhub/profile.env; else : > /etc/socialhub/profile.env; fi
 [[ -f /etc/socialhub/image.env ]] || : > /etc/socialhub/image.env
 systemctl enable --now fail2ban >/dev/null 2>&1 || true

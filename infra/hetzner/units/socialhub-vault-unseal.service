@@ -1,4 +1,5 @@
 [Unit]
+ConditionPathExists=/etc/socialhub/vault/unseal.key
 Description=SocialHub production Vault: unseal after a restart (key file on this server)
 # The app does not wait for this: it starts from the rendered env files (socialhub-vault render).
 After=docker.service network-online.target

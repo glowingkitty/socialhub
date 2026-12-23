@@ -64,6 +64,12 @@ grep -q "^SOCIALHUB_STRIPE_SECRET_KEY='rk_live_synthetic0000'$" "$SOCIALHUB_ETC/
 [[ $(sv render) == unchanged ]] || fail "second render must be unchanged"
 ok "render: stack.env and local.env written (600), unchanged on re-run"
 
+printf "SOCIALHUB_STRIPE_PUBLISHABLE_KEY='pk_live_synthetic'\nSOCIALHUB_STRIPE_LIVE_ENABLED='false'\n" > "$work/local.env.old"
+says "imported 2 value" sv import-env "$work/local.env.old" || fail "import-env"
+[[ $(sv get socialhub/app | jq -r '[.SOCIALHUB_STRIPE_PUBLISHABLE_KEY, .SOCIALHUB_STRIPE_SECRET_KEY] | join(" ")') == "pk_live_synthetic rk_live_synthetic0000" ]] || fail "import-env merge"
+sv render >/dev/null; grep -q "^SOCIALHUB_STRIPE_LIVE_ENABLED='false'$" "$SOCIALHUB_ETC/local.env" || fail "imported value rendered"
+ok "import-env: existing app-secret values merge into Vault and render back"
+
 echo "--- service token scope"
 t=$(tok)
 VAULT_TOKEN=$t vault kv get -mount=kv socialhub/production >/dev/null || fail "service token cannot read production"

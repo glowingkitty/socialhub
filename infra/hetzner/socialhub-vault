@@ -15,6 +15,8 @@
 #   socialhub-vault drop-field PATH NAME         remove one field
 #   socialhub-vault version PATH                 current KV version (for a rollback)
 #   socialhub-vault rollback PATH VERSION        write VERSION's data as the new current version
+#   socialhub-vault import-env FILE              merge KEY='value' lines of FILE into socialhub/app
+#                                                (the switch: app-secret values move over on the VM)
 #   socialhub-vault render                       stack.env + local.env from Vault (atomic; prints
 #                                                changed|unchanged; the running app is untouched)
 #   socialhub-vault backup                       raft snapshot to the backup bucket (daily timer)
@@ -164,6 +166,13 @@ cmd_rollback() {
   if [[ $2 == 0 ]]; then printf '{}' | cmd_put "$1"; return; fi
   svc kv get -mount=kv -version="$2" -format=json "$1" </dev/null | jq -ec '.data.data' | cmd_put "$1"
 }
+cmd_import_env() {
+  [[ -f $1 ]] || die "no such file"
+  local old new; old=$(cmd_get socialhub/app 2>/dev/null || echo '{}')
+  new=$(sed -n "s/^\([A-Z][A-Z0-9_]*\)='\(.*\)'$/\1\t\2/p" "$1" | jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {(.[0]): .[1]}] | add // {}') || die "cannot parse $1"
+  jq -c --argjson n "$new" '. + $n' <<<"$old" | cmd_put socialhub/app
+  echo "imported $(jq length <<<"$new") value(s) into socialhub/app"; unset old new
+}
 # render: production settings -> stack.env (render-env.sh), app values -> local.env (KEY='v').
 cmd_render() {
   local prod app ip changed=0
@@ -249,6 +258,7 @@ case "$cmd" in
   version) cmd_version "${1:?path}" ;;
   rollback) cmd_rollback "${1:?path}" "${2:?version}" ;;
   render) cmd_render ;;
+  import-env) cmd_import_env "${1:?file}" ;;
   backup) cmd_backup ;;
   restore) cmd_restore "${1:?snapshot file}" ;;
   issue-token) cmd_issue_token ;;
