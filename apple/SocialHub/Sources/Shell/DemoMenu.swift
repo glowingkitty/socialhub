@@ -136,10 +136,22 @@ struct DemoMenu: View {
                     Spacer()
                     closeButton
                 }
-                VStack(spacing: 0) {
-                    // Plan: accounts and the demo; live guests have no plan (web: no `billing`).
-                    ForEach(SettingsGroup.allCases.filter { ($0 != .ai || OnDeviceSummary.available) && ($0 != .plan || !model.guest.isLive || signedIn) }) { item in
-                        groupRow(item, last: item == SettingsGroup.allCases.last)
+                // Titled cards, most used first (web SettingsMenu.tsx MENU_LAYOUT).
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(SettingsMenuSection.allCases, id: \.self) { section in
+                        let items = section.groups.filter(visible)
+                        if !items.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let title = section.title {
+                                    Text(title).font(.lexend(13.6, .bold)).foregroundStyle(theme.muted)
+                                        .padding(.leading, 4)
+                                        .accessibilityAddTraits(.isHeader)
+                                }
+                                SettingsCard {
+                                    ForEach(items) { item in groupRow(item) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -157,30 +169,139 @@ struct DemoMenu: View {
         .accessibilityLabel(L10n.Settings.closeSettings)
     }
 
-    private func groupRow(_ item: SettingsGroup, last: Bool) -> some View {
-        let danger = item == .delete
-        return Button {
+    private func themeGlyph(_ value: DemoSettings.Appearance) -> SettingsGlyph {
+        switch value {
+        case .light: .sun
+        case .dark: .moon
+        default: .auto
+        }
+    }
+
+    /// Plan: accounts and the demo; live guests have no plan (web: no `billing`).
+    private func visible(_ item: SettingsGroup) -> Bool {
+        (item != .ai || OnDeviceSummary.available) && (item != .plan || !model.guest.isLive || signedIn)
+    }
+
+    /// The current value shown on a menu row, where it helps (web AppShell `value`).
+    private func value(_ item: SettingsGroup) -> String? {
+        switch item {
+        case .account: signedIn && !model.guest.username.isEmpty ? "@\(model.guest.username)" : nil
+        case .appearance: model.settings.appearance.label
+        default: nil
+        }
+    }
+
+    private func groupRow(_ item: SettingsGroup) -> some View {
+        SettingsRow(path: item.iconPath, item.title, value: value(item), arrow: !item.actsAtOnce, danger: item == .delete,
+                    identifier: item == .delete ? "menu-delete-account" : "settings-group-\(item.rawValue)") {
             if item.actsAtOnce {
                 close(); model.guest.privacySheet = .delete
             } else {
                 show(item)
             }
-        } label: {
-            HStack(spacing: 12) {
-                StrokeGlyph(path: item.iconPath, size: 22, lineWidth: 1.7)
-                    .foregroundStyle(danger ? Color.hex(0xB3261E) : theme.accent)
-                Text(item.title).font(.lexend(14.4))
-                Spacer()
-                if !item.actsAtOnce { Text("›").font(.lexend(19)).foregroundStyle(theme.muted) }
-            }
-            .foregroundStyle(danger ? Color.hex(0xB3261E) : theme.ink)
-            .frame(minHeight: 48)
-            .overlay(alignment: .bottom) { if !last { Rectangle().fill(theme.line).frame(height: 1) } }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.pressableFlat)
-        .accessibilityLabel(item.title)
-        .accessibilityIdentifier(item == .delete ? "menu-delete-account" : "settings-group-\(item.rawValue)")
+    }
+
+    /// Privacy (owner, 23 Dec 2026): one row per setting, grouped by what people look for; the long
+    /// explanations sit behind each section's "Learn more" (web AppShell.tsx, Privacy).
+    @ViewBuilder
+    private var privacyPage: some View {
+        SettingsSection(icon: .chat, title: L10n.Settings.psReach, more: [
+            SettingsMore(label: L10n.Settings.psMessageRequests, text: L10n.Requests.mrAllowNote),
+            SettingsMore(label: L10n.Settings.psHideFromPeople, text: L10n.Requests.mrHideNote),
+            SettingsMore(label: L10n.Profile.linkSettingsTitle, text: L10n.Profile.linkSettingsNote),
+        ] + (signedIn ? [SettingsMore(label: L10n.Settings.psFindMe, text: L10n.Privacy.contactDiscoveryNote)] : []),
+                        identifier: "privacy-reach") {
+            MessageRequestSettingsView()
+            ProfileLinkSettingsView()
+            if signedIn { ContactDiscoverySettingsView() }
+        }
+        SettingsSection(icon: .eye, title: L10n.Settings.psSeen, more: [
+            SettingsMore(label: L10n.Settings.psReadReceipts, text: L10n.Privacy.readReceiptsHelp),
+            SettingsMore(label: L10n.Settings.psLastActive, text: L10n.Privacy.lastSeenHelp),
+            SettingsMore(label: L10n.Settings.psCheckins, text: L10n.Settings.checkinsEnabledHint),
+        ], identifier: "privacy-seen") {
+            ReadReceiptSettingsView()
+            LastSeenSettingsView()
+            if signedIn || !model.guest.isLive { CheckinSettingsView() }
+            PublicAudioSettingView()
+        }
+        SettingsSection(icon: .shield, title: L10n.Settings.psCallsPhotos, more: [
+            SettingsMore(label: L10n.Settings.psBlockNudes, text: L10n.Chats.strangerPhotoNote),
+            // Received nudes are blurred by the system setting (SensitiveContentAnalysis); Apple only.
+            SettingsMore(label: L10n.Settings.psBlockNudes, text: SensitiveContentPolicy.note, identifier: "sensitive-content-note"),
+            SettingsMore(label: L10n.Settings.psRelay, text: L10n.Calls.relayNote),
+        ], identifier: "privacy-calls") {
+            StrangerPhotoSetting()
+            CallRelaySettingView()
+        }
+        // Native only (allowed differences): system search, widgets and the Phone app's Recents.
+        SettingsSection(icon: .send, title: L10n.Settings.psThisDevice, more: deviceMore, identifier: "privacy-device") {
+            SpotlightSettingView()
+            WidgetPreviewSettingView()
+            #if os(iOS)
+            CallRecentsSettingView()
+            #endif
+        }
+        SettingsSection(icon: .block, title: L10n.Settings.psBlocked, identifier: "privacy-blocked") {
+            BlockedPeopleView()
+            RejectedRequestsView()
+            DeclinedMessageRequestsView()
+        }
+        SettingsSection(icon: .lock, title: L10n.Settings.psAccount, identifier: "privacy-account") {
+            if signedIn {
+                SettingsRow(.key, L10n.Settings.psPasskeys, identifier: "menu-add-passkey") { close(); model.addPasskey() }
+            }
+            SettingsRow(.pulse, L10n.Settings.diagnostics, identifier: "settings-diagnostics") { diagnosticsOpen = true }
+        }
+        Text(L10n.Settings.encryptedNote)
+            .font(.lexend(13.6, relativeTo: .footnote)).foregroundStyle(theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
+    }
+
+    /// What the native-only switches do (and that app lock pauses them).
+    private var deviceMore: [SettingsMore] {
+        var items = [
+            SettingsMore(label: L10n.Settings.spotlightTitle, text: SpotlightSettingView.summary(model), identifier: "spotlight-search-summary"),
+            SettingsMore(label: L10n.Widgets.settingTitle, text: WidgetPreviewSettingView.summary(model), identifier: "widget-previews-summary"),
+        ]
+        #if os(iOS)
+        items.append(SettingsMore(label: CallRecentsSettingView.label, text: L10n.Calls.recentsNote, identifier: "calls-in-recents-note"))
+        #endif
+        return items
+    }
+
+    /// Notifications (owner, 23 Dec 2026): what you're notified about, reminders, email and this
+    /// device, one row per setting; notes behind "Learn more" (web AppShell.tsx, Notifications).
+    @ViewBuilder
+    private var notificationsPage: some View {
+        if ChatReminders.shared.permission == .denied {
+            SettingsNotice(text: L10n.Settings.psNotificationsBlockedApp, warning: true)
+                .accessibilityIdentifier("notification-help")
+        }
+        SettingsSection(icon: .bell, title: L10n.Notifications.typesHeading, more: [
+            SettingsMore(label: L10n.Settings.psWhereTheyArrive, text: NotificationSwitches.note(account: model.notificationSwitchesOnAccount),
+                         identifier: "notify-note"),
+            SettingsMore(label: L10n.Notifications.typeCalls, text: L10n.Settings.callsNotificationNote),
+        ], identifier: "notifications-types") {
+            NotificationTypeSettingsView()
+        }
+        SettingsSection(icon: .clock, title: L10n.Settings.psReminders, more: [
+            SettingsMore(label: L10n.Notifications.replyRemindersLabel, text: ReminderSettings.note(model), identifier: "reply-reminders-note"),
+            SettingsMore(label: L10n.Notifications.catchUpTitle, text: L10n.Notifications.catchUpNote, identifier: "catch-up-note"),
+            SettingsMore(label: L10n.Notifications.birthdayRemindersTitle, text: L10n.Notifications.birthdayRemindersNote),
+            SettingsMore(label: L10n.Events.calendarModeTitle, text: L10n.Events.calendarSettingNoteApp),
+        ], identifier: "notifications-reminders") {
+            ReplyReminderRow()
+            CatchUpSettingsView()
+            BirthdayReminderSettingView()
+            CalendarSyncSettingView()
+        }
+        EmailNotificationSettingsView()
+        SettingsSection(icon: .send, title: L10n.Settings.psThisDevice, identifier: "notifications-device") {
+            NotificationDeviceRows()
+        }
     }
 
     private func goToAddContact(_ prepare: () -> Void = {}) {
@@ -256,89 +377,37 @@ struct DemoMenu: View {
             Text(L10n.Settings.diagnostics).font(.lexend(16, .bold)).accessibilityAddTraits(.isHeader)
             DiagnosticSettingsView()
         case .privacy:
-            VStack(alignment: .leading, spacing: 0) {
-                MenuRow(title: L10n.Settings.diagnostics, trailing: "›") { diagnosticsOpen = true }
-                    .accessibilityIdentifier("settings-diagnostics")
-                if signedIn {
-                    MenuRow(title: L10n.Settings.addPasskey, trailing: "") { close(); model.addPasskey() }
-                        .accessibilityIdentifier("menu-add-passkey")
-                }
-                Text(L10n.Settings.encryptedNote)
-                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                    .padding(.top, 10)
-                // Nude image blurring follows the system setting (SensitiveContentAnalysis); no
-                // switch of our own. Apple only: the web has no on-device equivalent.
-                StrangerPhotoSetting()
-                Text(SensitiveContentPolicy.note)
-                    .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
-                    .accessibilityIdentifier("sensitive-content-note")
-                // Contacts and more in system search, with Message and Call (iPhone, iPad and Mac).
-                SpotlightSettingView()
-                // Widgets: names and pictures only unless message previews are turned on.
-                WidgetPreviewSettingView()
-                CallRelaySettingView()
-                #if os(iOS)
-                // iPhone and iPad: calls in the Phone app's Recents (CallKit), off by default.
-                CallRecentsSettingView()
-                #endif
-                // Silent rejects can be undone here (docs/specs/invite-links.md).
-                RejectedRequestsView()
-                // Blocked people (chat info → Block, requests, reports): Unblock never reconnects.
-                BlockedPeopleView()
-                // Your profile link: copy and reset (docs/specs/profile-links.md).
-                ProfileLinkSettingsView()
-                // Message requests and People discovery (docs/specs/message-requests.md).
-                MessageRequestSettingsView()
-                // Read receipts default (docs/specs/chat-receipts.md).
-                ReadReceiptSettingsView()
-                // Rough last seen for people met in person, right after Read receipts (docs/specs/last-seen.md).
-                LastSeenSettingsView()
-                // Check-ins: on/off, default audience, notifications, nearby (docs/specs/check-ins.md).
-                if signedIn || !model.guest.isLive { CheckinSettingsView() }
-                // The one-time public audio decision (docs/specs/posting.md "Audio clips").
-                PublicAudioSettingView()
-                if signedIn { ContactDiscoverySettingsView() }
-            }
+            privacyPage
         case .security:
             // Devices, password and passkeys, recovery key, alerts, app lock
             // (docs/specs/account-security.md; Features/Security).
             SecuritySettingsView()
         case .notifications:
-            ReminderSettingsView()
-            CatchUpSettingsView()
-            BirthdayReminderSettingView()
-            CalendarSyncSettingView()
-            EmailNotificationSettingsView()
+            notificationsPage
         case .connected:
             // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).
             BufferSettingsView()
         case .appearance:
-            LanguageSettingView()
-            MapsAppSettingView()
-            ChoiceRow(title: L10n.Settings.appearance, options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
-                      selection: bound.settings.appearance, identifier: "appearance")
-            ChoiceRow(title: L10n.Settings.colorPalette, options: PaletteInfo.all.map { ($0.id, $0.name) },
-                      selection: bound.settings.palette, identifier: "palette")
-            HStack(spacing: 10) {
-                ForEach(PaletteInfo.all) { palette in
-                    Button { model.settings.palette = palette.id } label: {
-                        Circle().fill(palette.swatch)
-                            .frame(width: 23, height: 23)
-                            .padding(4)
-                            .background(Circle().fill(theme.surface))
-                            .overlay(Circle().strokeBorder(theme.ink, lineWidth: model.settings.palette == palette.id ? 1 : 0))
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(L10n.Settings.usePalette(name: palette.name))
-                    .accessibilityHint(palette.description)
-                }
+            // Look, then language and maps (web AppearanceSettings.tsx): rows with their current value.
+            SettingsSection(icon: .palette, title: L10n.Settings.psLook, identifier: "appearance-look") {
+                SettingsValueRow(icon: themeGlyph(model.settings.appearance), label: L10n.Settings.psTheme,
+                                 options: DemoSettings.Appearance.allCases.map { SettingsChoice($0, themeGlyph($0), $0.label) },
+                                 selection: model.settings.appearance, identifier: "appearance-theme") { model.settings.appearance = $0 }
+                SettingsValueRow(icon: .palette, label: L10n.Settings.colorPalette,
+                                 options: PaletteInfo.all.map { SettingsChoice($0.id, .palette, $0.name, detail: $0.description, swatch: $0.swatch) },
+                                 selection: model.settings.palette, identifier: "appearance-palette") { model.settings.palette = $0 }
+                SettingsValueRow(icon: .card, label: L10n.Settings.peopleCardStyle,
+                                 options: [SettingsChoice(DemoSettings.CardStyle.background, .card, L10n.Settings.psCardBackground, detail: L10n.Settings.cardBackgroundPortrait),
+                                           SettingsChoice(DemoSettings.CardStyle.portrait, .card, L10n.Settings.psCardPortrait, detail: L10n.Settings.cardFullPortrait)],
+                                 selection: model.settings.profileCards, identifier: "appearance-cards") { model.settings.profileCards = $0 }
             }
-            ChoiceRow(title: L10n.Settings.peopleCardStyle,
-                      options: [(DemoSettings.CardStyle.background, L10n.Settings.cardBackgroundPortrait),
-                                (DemoSettings.CardStyle.portrait, L10n.Settings.cardFullPortrait)],
-                      selection: bound.settings.profileCards, identifier: "card-style")
+            SettingsSection(icon: .language, title: L10n.Settings.psLanguageRegion, more: [
+                SettingsMore(label: L10n.Language.label, text: L10n.Language.hint),
+                SettingsMore(label: L10n.Settings.mapsApp, text: L10n.Settings.mapsAppHint),
+            ], identifier: "appearance-language") {
+                LanguageSettingView()
+                MapsAppSettingView()
+            }
         case .data:
             VStack(spacing: 0) {
                 MenuRow(title: L10n.Settings.exportMyData, trailing: "") {

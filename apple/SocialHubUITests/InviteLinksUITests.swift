@@ -143,6 +143,8 @@ final class InviteLinksUITests: SocialHubUITestCase {
 
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
+        // Declined connection requests: a row with the count that opens the list in a sheet.
+        openSettingsSheet(app, "rejected-requests-row")
         waitFor(any(app, "rejected-requests"))
         waitFor(any(app, "rejected-requests-note"))
         let undo = app.buttons["Undo reject: \(name)"]
@@ -172,8 +174,10 @@ final class InviteLinksUITests: SocialHubUITestCase {
         let toggle = app.buttons["email-connection-requests"]
         waitFor(toggle)
         XCTAssertEqual(toggle.value as? String, "On")
+        openSettingsSheet(app, "email-settings-more")
         XCTAssertEqual(any(app, "email-settings-note").label,
                        "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent.")
+        closeSettingsSheet(app)
         toggle.tap()
         XCTAssertEqual(toggle.value as? String, "Off")
         waitFor(any(app, "email-settings-status"))

@@ -100,12 +100,14 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         openSettingsGroup(app, "privacy")
         let settings = any(app, "message-request-settings")
         waitFor(settings)
+        // Declined message requests: a row with the count that opens the list in a sheet.
+        openSettingsSheet(app, "declined-message-requests-row")
         let undo = app.buttons["Undo decline: Jonas"]
         waitFor(undo)
         snapshot(app, "\(device)-light-settings-message-requests")
         undo.tap()
-        waitFor(any(app, "message-request-settings-status"))
-        XCTAssertEqual(any(app, "message-request-settings-status").label, "Jonas is back in your requests in People.")
+        waitFor(any(app, "declined-message-requests-status"))
+        XCTAssertEqual(any(app, "declined-message-requests-status").label, "Jonas is back in your requests in People.")
     }
 
     func testBlockFromTheMenuAsksFirstThenRemovesTheRequest() {
@@ -200,7 +202,9 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         waitFor(any(app, "message-request-settings-status"))
         XCTAssertEqual(any(app, "message-request-settings-status").label, "Saved.")
         XCTAssertEqual(hide.value as? String, "On")
+        openSettingsSheet(app, "declined-message-requests-row")
         waitFor(any(app, "declined-message-requests-empty"))
+        closeSettingsSheet(app)
     }
 
     func testMessageRequestsAreQuietWithoutAnEmailToggle() {
@@ -210,6 +214,7 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         openSettingsGroup(app, "notifications")
         waitFor(app.buttons["email-connection-requests"])
         XCTAssertFalse(app.buttons["email-message-requests"].exists)
+        openSettingsSheet(app, "email-settings-more")
         XCTAssertTrue(any(app, "email-settings-note").label.hasSuffix("Message requests arrive quietly, without email.")
                       || any(app, "email-settings-note").label.hasPrefix("The SocialHub app"))
     }

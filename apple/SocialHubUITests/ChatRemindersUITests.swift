@@ -57,18 +57,31 @@ final class ChatRemindersUITests: SocialHubUITestCase {
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch)
         openSettingsGroup(app, "notifications")
+        // A row with the delay that opens the choices in the bottom sheet; the note is under
+        // the Reminders section's "Learn more".
+        XCTAssertEqual(app.buttons["reply-reminders"].firstMatch.value as? String, "After 2 days")
+        openSettingsSheet(app, "reply-reminders")
         let labels = (0..<6).map { app.buttons["reply-reminders-\($0)"].label }
         XCTAssertEqual(labels, ["Off", "After 1 hour", "After 1 day", "After 2 days", "After 3 days", "After 1 week"])
         XCTAssertTrue(app.buttons["reply-reminders-3"].isSelected, "2 days by default")
-        let note = app.staticTexts["reply-reminders-note"]
-        XCTAssertTrue(note.label.contains("Allow notifications to get reminders while SocialHub is closed."))
+        closeSettingsSheet(app)
+        openSettingsSheet(app, "notifications-reminders-more")
+        XCTAssertTrue(app.staticTexts["reply-reminders-note"].label.contains("Allow notifications to get reminders while SocialHub is closed."))
+        closeSettingsSheet(app)
         waitFor(app.buttons["reply-reminders-allow"])
+        openSettingsSheet(app, "reply-reminders")
         app.buttons["reply-reminders-0"].tap()
-        XCTAssertTrue(app.buttons["reply-reminders-0"].isSelected)
-        XCTAssertTrue(note.label.contains("No reminders for chats waiting for your reply."))
+        XCTAssertTrue(app.buttons["reply-reminders-0"].waitForNonExistence(timeout: 3), "choosing closes the sheet")
+        XCTAssertEqual(app.buttons["reply-reminders"].firstMatch.value as? String, "Off")
+        openSettingsSheet(app, "notifications-reminders-more")
+        XCTAssertTrue(app.staticTexts["reply-reminders-note"].label.contains("No reminders for chats waiting for your reply."))
+        closeSettingsSheet(app)
         XCTAssertTrue(app.buttons["reply-reminders-allow"].waitForNonExistence(timeout: 2))
+        openSettingsSheet(app, "reply-reminders")
         app.buttons["reply-reminders-1"].tap()
+        openSettingsSheet(app, "reply-reminders")
         XCTAssertTrue(app.buttons["reply-reminders-1"].isSelected)
+        closeSettingsSheet(app)
     }
 
     func testManualReminderPresetsMatchTheWeb() {
@@ -110,7 +123,7 @@ final class ChatRemindersUITests: SocialHubUITestCase {
             // Web state `reply-reminders-settings`.
             app.buttons["open-menu"].tap()
             openSettingsGroup(app, "notifications")
-            waitFor(app.staticTexts["reply-reminders-note"])
+            waitFor(app.buttons["reply-reminders"].firstMatch)
             Thread.sleep(forTimeInterval: 0.6)
             snapshot(app, "\(device)-\(appearance)-reply-reminders-settings")
             app.terminate()

@@ -33,7 +33,7 @@ export default function ContactDiscoveryConsent({ initialEnabled, onChange, disa
     <>
       <SettingsSwitchRow icon={<SettingsGlyph name="findMe" />} label={t("settings.psFindMe")}
         checked={enabled} disabled={disabled || saving} testId="contact-discovery" onChange={(next) => void change(next)} />
-      <SettingsStatus>{status}</SettingsStatus>
+      <SettingsStatus alert={!!status}>{status}</SettingsStatus>
     </>
   );
 }

@@ -3,30 +3,16 @@ import ImageIO
 import SwiftUI
 import SocialHubKit
 
+/// Settings → Privacy → Calls and photos → "Block nudes from strangers" (on by default, checked on
+/// this device); the explanation is under the section's "Learn more" (chats.strangerPhotoNote).
 struct StrangerPhotoSetting: View {
-    @Environment(\.theme) private var theme
     @AppStorage("blockStrangerNudes") private var enabled = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Button { enabled.toggle() } label: {
-                HStack {
-                    Text(L10n.Chats.blockStrangerNudity).font(.lexend(13.3))
-                    Spacer()
-                    Image(systemName: enabled ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(theme.accent)
-                }
-                .foregroundStyle(theme.ink)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityValue(enabled ? L10n.Common.on : L10n.Common.off)
-            .accessibilityIdentifier("block-stranger-nudes")
-            Text(L10n.Chats.strangerPhotoNote)
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+        SettingsSwitchRow(.photo, L10n.Settings.psBlockNudes, detail: L10n.Settings.psBlockNudesDetail, isOn: enabled,
+                          identifier: "block-stranger-nudes") { next in
+            enabled = next
         }
-        .padding(.vertical, 8)
     }
 }
 

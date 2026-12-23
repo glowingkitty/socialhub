@@ -167,30 +167,23 @@ enum BirthdayStore {
     }
 }
 
-/// Settings → Notifications → Birthday reminders (on by default, the same on all your devices).
+/// Settings → Notifications → Reminders → Birthday reminders (on by default, the same on all your
+/// devices); the explanation is under "Learn more". Web: BirthdayReminderSetting.tsx.
 struct BirthdayReminderSettingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
     @State private var on = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SettingsCheckbox(title: L10n.Notifications.birthdayRemindersTitle, on: on, identifier: "birthday-reminders-switch") { next in
-                on = next
-                Task {
-                    if let live = model.guest.live, live.isSignedIn { _ = try? await live.setOwnBirthday(reminders: next) }
-                    else { var own = BirthdayStore.demo; own.reminders = next; BirthdayStore.demo = own }
-                    if next { ChatReminders.shared.askPermission() }
-                    BirthdayScheduler.shared.settingsChanged()
-                }
+        SettingsSwitchRow(.cake, L10n.Notifications.birthdayRemindersTitle, detail: L10n.Settings.psBirthdayDetail, isOn: on,
+                          identifier: "birthday-reminders-switch") { next in
+            on = next
+            Task {
+                if let live = model.guest.live, live.isSignedIn { _ = try? await live.setOwnBirthday(reminders: next) }
+                else { var own = BirthdayStore.demo; own.reminders = next; BirthdayStore.demo = own }
+                if next { ChatReminders.shared.askPermission() }
+                BirthdayScheduler.shared.settingsChanged()
             }
-            Text(L10n.Notifications.birthdayRemindersNote)
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.top, 18)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("birthday-reminders-settings")
         .task {
             if let live = model.guest.live, live.isSignedIn { on = (try? await live.loadOwnBirthday())?.reminders ?? on }
             else { on = BirthdayStore.demo.reminders }

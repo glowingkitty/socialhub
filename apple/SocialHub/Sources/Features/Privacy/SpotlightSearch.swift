@@ -342,41 +342,27 @@ extension AppModel {
     }
 }
 
-/// Privacy → "Show SocialHub in Spotlight" (on by default; iPhone, iPad and Mac).
+/// Privacy → This device → "Show SocialHub in Spotlight" (on by default; iPhone, iPad and Mac;
+/// native only). One switch row; what the index holds is under the section's "Learn more"
+/// (`summary`).
 struct SpotlightSettingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
+
+    /// The explanation, or that app lock pauses it.
+    @MainActor static func summary(_ model: AppModel) -> String {
+        model.appLock.settings.enabled ? L10n.Settings.spotlightPaused : L10n.Settings.spotlightSummary
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                model.spotlightEnabled.toggle()
-                #if os(iOS)
-                if model.spotlightEnabled, !AppLockController.testing,
-                   INPreferences.siriAuthorizationStatus() == .notDetermined {
-                    INPreferences.requestSiriAuthorization { _ in }
-                }
-                #endif
-            } label: {
-                HStack {
-                    Text(L10n.Settings.spotlightTitle).font(.lexend(13.3))
-                    Spacer()
-                    Text(model.spotlightEnabled ? L10n.Common.on : L10n.Common.off).font(.lexend(12.8))
-                        .foregroundStyle(theme.muted)
-                }
-                .foregroundStyle(theme.ink)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
+        SettingsSwitchRow(.findMe, L10n.Settings.spotlightTitle, isOn: model.spotlightEnabled,
+                          identifier: "spotlight-search-setting") { _ in
+            model.spotlightEnabled.toggle()
+            #if os(iOS)
+            if model.spotlightEnabled, !AppLockController.testing,
+               INPreferences.siriAuthorizationStatus() == .notDetermined {
+                INPreferences.requestSiriAuthorization { _ in }
             }
-            .buttonStyle(.pressableFlat)
-            .accessibilityValue(model.spotlightEnabled ? L10n.Common.on : L10n.Common.off)
-            .accessibilityIdentifier("spotlight-search-setting")
-            Text(model.appLock.settings.enabled
-                 ? L10n.Settings.spotlightPaused
-                 : L10n.Settings.spotlightSummary)
-                .font(.lexend(10.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("spotlight-search-summary")
+            #endif
         }
     }
 }
