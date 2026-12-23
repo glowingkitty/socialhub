@@ -1,6 +1,7 @@
 [package]
 name = "socialhub-face"
 version = "0.1.0"
+license = "AGPL-3.0-only"
 edition = "2021"
 publish = false
 description = "On-device face detection (YuNet) and face match (SFace, packed) for optional profile verification, run by tract (pure Rust). Web (WASM, lazily loaded) and Apple (linked into socialhub-apple-core)."
