@@ -30,19 +30,21 @@ const metric = (month: [number, number] | null, day: [number, number] | null = n
   month: month && { limit: month[1], used: month[0], left: Math.max(0, month[1] - month[0]), resets_at: nextMonth() },
   day: day && { limit: day[1], used: day[0], left: Math.max(0, day[1] - day[0]), resets_at: tomorrow() },
 });
-/** A Free-plan quota (the server's `post_quota` shape) with `used` counts per quota. */
+/**
+ * A Plus-plan quota (the server's `post_quota` shape, owner decisions 23 Dec 2026) with `used`
+ * counts per quota: [month, day]; new posts have a day cap only ([_, day]).
+ */
 const quota = (used: Partial<Record<QuotaName, [number, number?]>> = {}, extra: Partial<PostQuota> = {}): PostQuota => {
   const u = (name: QuotaName) => used[name] ?? [0, 0];
   return {
-    plan: 'free', own_plan: 'free', promo_until: null, enforced: true, units: { photo: 1, video: 0 },
+    plan: 'plus', own_plan: 'plus', promo_until: null, enforced: true, units: { photo: 1, video: 5 },
     quotas: {
-      public_posts: metric([u('public_posts')[0], 100], [u('public_posts')[1] ?? 0, 10]),
-      public_media: metric([u('public_media')[0], 20], [u('public_media')[1] ?? 0, 5]),
-      private_posts: metric([u('private_posts')[0], 300]),
-      private_media: metric([u('private_media')[0], 150], [u('private_media')[1] ?? 0, 30]),
-      videos: metric([u('videos')[0], 2], [u('videos')[1] ?? 0, 1]),
-      video_minutes: metric([u('video_minutes')[0], 10]),
-      upload_bytes: metric([u('upload_bytes')[0], 1024 ** 3]),
+      posts: metric(null, [u('posts')[1] ?? 0, 10]),
+      public_posts: metric([u('public_posts')[0], 400], [u('public_posts')[1] ?? 0, 15]),
+      public_media: metric([u('public_media')[0], 45], [u('public_media')[1] ?? 0, 15]),
+      private_posts: metric([u('private_posts')[0], 1000]),
+      private_media: metric([u('private_media')[0], 600], [u('private_media')[1] ?? 0, 60]),
+      upload_bytes: metric([u('upload_bytes')[0], 3 * 1024 ** 3]),
     },
     ...extra,
   };
@@ -164,28 +166,25 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     uploads: { 'photo-a': { phase: 'uploading', done: 1, total: 4 } },
   } },
   held: { preview: { publicAudience: true, audience: 'public', held: true } },
-  // The quota note shows only near the limit: 2 public posts left today.
+  // The quota note shows only near the limit: 2 new posts left today (any audience).
   quota: { preview: {
     text: 'Lovely morning at the market.', audience: 'public', publicAudience: true, media: [photos[1]],
     uploads: { 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
-    quota: quota({ public_posts: [12, 8], public_media: [2, 2] }),
+    quota: quota({ posts: [0, 8], public_media: [2, 2] }),
   } },
-  quotaPrivate: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ private_posts: [298], private_media: [12, 4] }) } },
+  quotaPrivate: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ posts: [0, 9], private_media: [12, 4] }) } },
   // Plenty left: no note at all (the server enforces the limits in the background).
-  quotaPlenty: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ private_posts: [41], private_media: [12, 4] }) } },
-  // A video with a full day of photo units: videos have their own allowance, so it can be posted.
+  quotaPlenty: { preview: { text: 'Picnic photos from Sunday.', media: photos, quota: quota({ posts: [0, 3], private_media: [12, 4] }) } },
+  // A public video counts as 5 photo units: with 3 units left today it waits; Met and Close friends can have it.
   quotaVideo: { preview: {
     text: 'The lake at dusk.', audience: 'public', publicAudience: true,
     media: [{ ...stripes('clip', ['#1d3557', '#457b9d', '#a8dadc', '#f1faee']), kind: 'video', duration: 42 }],
     uploads: { clip: { phase: 'uploaded', done: 9, total: 9 } },
-    quota: quota({ public_media: [5, 5] }),
+    quota: quota({ public_media: [12, 12] }),
   } },
   quotaPromo: { preview: {
     text: 'First post!', audience: 'public', publicAudience: true,
-    quota: quota({}, {
-      plan: 'plus', promo_until: at(21),
-      quotas: { ...quota().quotas, public_posts: metric([1, 300], [1, 20]), public_media: metric([0, 50], [0, 10]) },
-    }),
+    quota: quota({ posts: [0, 1] }, { own_plan: 'free', promo_until: at(21) }),
   } },
   // Upload-time AI check of a public draft (owner decision, 29 Nov 2026).
   aiChecking: { preview: {
@@ -217,11 +216,11 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
   // Limits reached: a friendly note instead of an error, and Post waits.
   quotaReached: { preview: {
     text: 'One more for today.', audience: 'public', publicAudience: true,
-    quota: quota({ public_posts: [10, 10] }),
+    quota: quota({ posts: [0, 10] }),
   } },
   quotaMediaReached: { preview: {
     text: 'Picnic photos from Sunday.', audience: 'public', publicAudience: true, media: photos,
     uploads: { 'photo-a': { phase: 'uploaded', done: 8, total: 8 }, 'photo-b': { phase: 'uploaded', done: 6, total: 6 } },
-    quota: quota({ public_media: [19, 4] }),
+    quota: quota({ public_media: [19, 14] }),
   } },
 };

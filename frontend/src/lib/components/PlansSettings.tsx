@@ -16,7 +16,7 @@ import {
   APP_STORE_SUBSCRIPTIONS, horizonMonths, limitText, money, monthsFree, planName, PLAN_ORDER, statusLine, storageCap,
   type BillingInterval, type BillingStatus, type CatalogPlan, type PaidPlan, type UsageName,
 } from "#lib/billing";
-import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaName, type QuotaPeriod } from "#lib/post-quota";
+import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaPeriod } from "#lib/post-quota";
 import { billingState } from "#lib/upgrade";
 import ActionIcon, { type ActionIconName } from "./ActionIcon";
 import "./PlansSettings.css";
@@ -39,23 +39,21 @@ export interface PlansSettingsProps {
 }
 
 const LIMIT_LABEL: Record<UsageName, () => string> = {
+  posts: () => t("settings.plansLimitPosts"),
   public_posts: () => t("settings.plansLimitPublicPosts"),
   public_media: () => t("settings.plansLimitPublicMedia"),
   private_posts: () => t("settings.plansLimitPrivatePosts"),
   private_media: () => t("settings.plansLimitPrivateMedia"),
-  videos: () => t("settings.plansLimitVideos"),
-  video_minutes: () => t("settings.plansLimitVideoMinutes"),
   upload_bytes: () => t("settings.plansLimitUploadBytes"),
   profile_checks: () => t("billing.limitProfileChecks"),
 };
-/** Free publishes nothing: its post numbers count replies only. */
 const FEATURE_ICONS: Record<string, ActionIconName> = {
-  public_posts: "audience", private_posts: "chat", public_media: "photo", private_media: "photo",
-  videos: "video", video_minutes: "history", upload_bytes: "storage", profile_checks: "shield",
+  posts: "edit", public_posts: "audience", private_posts: "chat", public_media: "photo", private_media: "photo",
+  videos: "video", upload_bytes: "storage", profile_checks: "shield",
   storage: "storage", events: "calendar", communities: "group",
 };
-const USAGE_PRIORITY = ["public_posts", "private_posts", "public_media", "private_media", "videos", "storage"];
-const REPLIES_ONLY: QuotaName[] = ["public_posts", "private_posts"];
+/** The first usage rows: new posts, public (else private) media, public (else private) replies, storage. */
+const USAGE_FIRST = [["posts"], ["public_media", "private_media"], ["public_posts", "private_posts"], ["storage"]];
 const NONE = "–"; // i18n-ignore: a dash for "not included"
 const date = (iso: string) => formatDate(iso, { day: "numeric", month: "long", year: "numeric" });
 const rank = (plan: string) => PLAN_ORDER.indexOf(plan as (typeof PLAN_ORDER)[number]);
@@ -69,15 +67,19 @@ function priceLines(plan: CatalogPlan, interval: BillingInterval, currency: stri
   };
 }
 
-/** One tier's limits, in the order of docs/specs/subscriptions.md section 3. */
-function tierLimits(plan: CatalogPlan): [string, string, string][] {
-  const keys = ["public_posts", "public_media"] as const;
-  const rows: [string, string, string][] = keys.map((name) => {
-    const limit = plan.limits[name];
-    const value = limitText(limit);
-    if (plan.id === "free" && REPLIES_ONLY.includes(name)) return [name, LIMIT_LABEL[name](), t("billing.limitPublishNone")];
-    return [name, LIMIT_LABEL[name](), limit.month === 0 ? NONE : value];
-  });
+/**
+ * One tier's limits, in the order of docs/specs/subscriptions.md section 3: new posts a day (Free:
+ * replies only), public photo units, what a video counts, events, communities, storage.
+ */
+function tierLimits(plan: CatalogPlan, videoUnits: number): [string, string, string][] {
+  const free = plan.id === "free";
+  const posts = plan.limits.posts;
+  const media = plan.limits.public_media;
+  const rows: [string, string, string][] = [
+    ["posts", LIMIT_LABEL.posts(), free || !posts ? t("billing.limitPublishNone") : limitText(posts)],
+    ["public_media", LIMIT_LABEL.public_media(), !media || media.month === 0 ? NONE : limitText(media)],
+    ["videos", t("billing.limitVideos"), free ? NONE : t("billing.limitVideosValue", { units: videoUnits })],
+  ];
   const months = horizonMonths(plan);
   rows.push(["events", t("billing.limitEvents"), months ? t("billing.limitEventsValue", { months }) : NONE]);
   rows.push(["communities", t("billing.limitCommunities"), plan.id === "free" ? t("billing.limitCommunitiesJoin") : t("billing.limitCommunitiesHost")]);
@@ -85,15 +87,19 @@ function tierLimits(plan: CatalogPlan): [string, string, string][] {
   return rows;
 }
 
-/** This month's usage rows: every metric the plan allows, then storage. */
+/** This month's usage rows: every metric the plan allows (new posts: today), then storage. */
 function usageRows(quota: PostQuota): { id: string; label: string; used: number; limit: number; text: string }[] {
   const rows: { id: string; label: string; used: number; limit: number; text: string }[] = [];
   const names: UsageName[] = [...QUOTA_NAMES, "profile_checks"];
   for (const name of names) {
-    const month: QuotaPeriod | null | undefined = name === "profile_checks" ? quota.quotas.profile_checks?.month : quota.quotas[name]?.month;
+    const metric = name === "profile_checks" ? quota.quotas.profile_checks : quota.quotas[name];
+    // A metric with only a day cap (new posts) shows today's use.
+    const today = !metric?.month && !!metric?.day;
+    const month: QuotaPeriod | null | undefined = today ? metric?.day : metric?.month;
     if (!month || !month.limit) continue;
     const n = (v: number) => (name === "upload_bytes" ? formatBytes(v) : formatNumber(v));
-    rows.push({ id: name, label: LIMIT_LABEL[name](), used: month.used, limit: month.limit, text: t("billing.usageOf", { used: n(month.used), limit: n(month.limit) }) });
+    const label = today && name === "posts" ? t("settings.plansLimitPostsToday") : LIMIT_LABEL[name]();
+    rows.push({ id: name, label, used: month.used, limit: month.limit, text: t("billing.usageOf", { used: n(month.used), limit: n(month.limit) }) });
   }
   if (quota.storage?.limit) {
     const { used, limit } = quota.storage;
@@ -122,12 +128,8 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
   const yearlyFree = monthsFree(plus?.price ?? { month: 0, year: 0 });
   const inApp = status.source === "apple";
   const usage = quota ? usageRows(quota) : [];
-  const firstUsage = [
-    USAGE_PRIORITY.slice(0, 2).find((key) => usage.some((row) => row.id === key)),
-    USAGE_PRIORITY.slice(2, 4).find((key) => usage.some((row) => row.id === key)),
-    "videos",
-    "storage",
-  ].flatMap((key) => usage.filter((row) => row.id === key));
+  const firstUsage = USAGE_FIRST.map((keys) => keys.find((key) => usage.some((row) => row.id === key)))
+    .flatMap((key) => usage.filter((row) => row.id === key));
   const orderedUsage = [...firstUsage, ...usage.filter((row) => !firstUsage.includes(row))];
   const displayedUsage = expanded ? orderedUsage : orderedUsage.slice(0, 4);
   const updateActiveTier = (list: HTMLUListElement) => {
@@ -228,7 +230,7 @@ export default function PlansSettings({ status, interval, onInterval, busy, noti
               <p className="plans-for" data-component="PlansSettings">{paid ? PLAN_FOR[plan.id as PaidPlan]() : t("settings.plansForFree")}</p>
               <p className="plans-price" data-component="PlansSettings">{price.main}{price.sub ? <small data-component="PlansSettings">{price.sub}</small> : null}</p>
               <dl className="plans-limits" data-component="PlansSettings">
-                {tierLimits(plan).map(([id, label, value]) => (
+                {tierLimits(plan, catalog.units?.video ?? 5).map(([id, label, value]) => (
                   <div key={id} data-limit={id} data-component="PlansSettings">
                     <dt data-component="PlansSettings"><ActionIcon name={FEATURE_ICONS[id]} size={16} />{label}</dt>
                     <dd data-component="PlansSettings">{value}</dd>

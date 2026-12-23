@@ -29,6 +29,8 @@ export interface BillingCatalog {
   currency: string;
   vat_included: boolean;
   plans: CatalogPlan[];
+  /** Public photo units: a photo `photo`, a video `video` (missing from older servers: 1 and 5). */
+  units?: { photo: number; video: number };
 }
 export interface BillingSubscription {
   /** Where it was bought: Stripe on the web or Apple in the apps. */
@@ -161,17 +163,18 @@ export function demoPlan(): DemoPlan {
 export function fixtureBilling(state: DemoPlan = "promo", now = new Date()): BillingStatus {
   const per = (month: number | null, day: number | null) => ({ month, day });
   const gib = 1024 ** 3;
-  const limits = (p: number[], m: number[], priv: number, items: number[], v: number[], min: number, up: number) => ({
-    public_posts: per(p[0], p[1]), public_media: per(m[0], m[1]), private_posts: per(priv, null),
-    private_media: per(items[0], items[1]), videos: per(v[0], v[1]), video_minutes: per(min, null), upload_bytes: per(up * gib, null),
-    profile_checks: per(4, 2),
+  // New posts a day, public replies (month, day), public photo units (month, day), Met and close
+  // replies a month, private items (month, day), GiB uploaded a month.
+  const limits = (posts: number | null, p: number[], m: number[], priv: number, items: number[], up: number) => ({
+    posts: per(null, posts), public_posts: per(p[0], p[1]), public_media: per(m[0], m[1]), private_posts: per(priv, null),
+    private_media: per(items[0], items[1]), upload_bytes: per(up * gib, null), profile_checks: per(4, 2),
   });
-  // docs/specs/subscriptions.md section 3 (owner decisions, 14 Dec 2026).
+  // docs/specs/subscriptions.md section 3 (owner decisions, 23 Dec 2026).
   const plans: CatalogPlan[] = [
-    { id: "free", price: { month: 0, year: 0 }, limits: limits([100, 10], [0, 0], 300, [0, 0], [0, 0], 0, 1), storage_bytes: 2 * gib, event_days: null },
-    { id: "plus", price: { month: 300, year: 3000 }, limits: limits([300, 20], [30, 10], 1000, [600, 60], [3, 1], 9, 3), storage_bytes: 10 * gib, event_days: 92 },
-    { id: "pro", price: { month: 500, year: 5000 }, limits: limits([1000, 50], [50, 15], 3000, [2000, 150], [5, 2], 15, 6), storage_bytes: 20 * gib, event_days: 366 },
-    { id: "max", price: { month: 1000, year: 10000 }, limits: limits([2000, 100], [110, 30], 6000, [5000, 300], [10, 3], 30, 15), storage_bytes: 40 * gib, event_days: 366 },
+    { id: "free", price: { month: 0, year: 0 }, limits: limits(null, [100, 10], [0, 0], 300, [0, 0], 1), storage_bytes: 2 * gib, event_days: null },
+    { id: "plus", price: { month: 300, year: 3000 }, limits: limits(10, [400, 15], [45, 15], 1000, [600, 60], 3), storage_bytes: 10 * gib, event_days: 92 },
+    { id: "pro", price: { month: 500, year: 5000 }, limits: limits(15, [750, 25], [75, 25], 3000, [2000, 150], 6), storage_bytes: 20 * gib, event_days: 366 },
+    { id: "max", price: { month: 1000, year: 10000 }, limits: limits(20, [1000, 40], [160, 50], 6000, [5000, 300], 15), storage_bytes: 40 * gib, event_days: 366 },
   ];
   const monthEnd = new Date(now);
   monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1, 1);
@@ -182,6 +185,6 @@ export function fixtureBilling(state: DemoPlan = "promo", now = new Date()): Bil
     available: false, plan: promo ? "plus" : "free", publishes: !!promo, own_plan: "free", promo_until: promo,
     welcome: false, promo_ending: state === "promo-ending", source: null, subscription: null,
     quota_month_ends_at: monthEnd.toISOString(), manage: false, offer: null,
-    catalog: { available: false, currency: "eur", vat_included: true, plans },
+    catalog: { available: false, currency: "eur", vat_included: true, plans, units: { photo: 1, video: 5 } },
   };
 }

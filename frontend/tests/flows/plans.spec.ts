@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openSettings } from '../settings';
 
-// Settings → Billing (docs/specs/subscriptions.md "Owner decisions, 14 Dec 2026") in the fixture
+// Settings → Billing (docs/specs/subscriptions.md "Owner decisions, 14 Dec 2026", limits of 23 Dec 2026) in the fixture
 // demo: Plus on the launch promo by default (so the demo can publish), this month's usage against
 // the limits, the monthly/yearly toggle (two months free), the four tiers with prices and limits,
 // and no buy buttons while payments are not open (the demo has no account to pay with).
@@ -19,6 +19,9 @@ test('the billing page shows the plan, usage and the tiers with monthly and year
   // This month's usage against the plan's limits.
   await expect(menu.getByRole('heading', { name: 'Used this month' })).toBeVisible();
   await expect(menu.locator('[data-usage="public_posts"]')).toContainText(/\d+ of \d+/);
+  // New posts have a daily cap only: the row says so and shows today's use.
+  await expect(menu.locator('[data-usage="posts"]')).toContainText(/New posts today\s*\d+ of 10/);
+  await expect(menu.locator('[data-usage="videos"]')).toHaveCount(0);
 
   const expand = menu.getByRole('button', { name: 'Show all usage' });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
@@ -32,7 +35,9 @@ test('the billing page shows the plan, usage and the tiers with monthly and year
   const plus = menu.locator('[data-tier="plus"]');
   await expect(plus).toContainText('Your plan');
   await expect(plus).toContainText('€3 a month');
-  await expect(plus).toContainText('300 a month (20 a day)');
+  await expect(plus.locator('[data-limit="posts"]')).toContainText(/New posts\s*10 a day/);
+  await expect(plus.locator('[data-limit="public_media"]')).toContainText(/Public photo units\s*45 a month \(15 a day\)/);
+  await expect(plus.locator('[data-limit="videos"]')).toContainText('Each counts as 5 photos');
   await expect(plus.locator('[data-limit="events"]')).toContainText('Unlimited, up to 3 months ahead');
   await expect(plus.locator('[data-limit="communities"]')).toContainText('Create and host');
   await expect(plus.locator('[data-limit="storage"]')).toContainText('10 GB');
@@ -41,11 +46,15 @@ test('the billing page shows the plan, usage and the tiers with monthly and year
   await expect(plus).toContainText('For regular posting');
   await expect(menu.locator('[data-tier="pro"]')).toContainText('For lots of photos and video');
   await expect(menu.locator('[data-tier="max"]')).toContainText('For creators and organisers');
-  await expect(menu.locator('[data-tier="pro"]')).toContainText('1,000 a month (50 a day)');
+  await expect(menu.locator('[data-tier="pro"] [data-limit="posts"]')).toContainText('15 a day');
+  await expect(menu.locator('[data-tier="pro"] [data-limit="public_media"]')).toContainText('75 a month (25 a day)');
+  await expect(menu.locator('[data-tier="max"] [data-limit="posts"]')).toContainText('20 a day');
+  await expect(menu.locator('[data-tier="max"] [data-limit="public_media"]')).toContainText('160 a month (50 a day)');
   await expect(menu.locator('[data-tier="pro"] [data-limit="events"]')).toContainText('up to 12 months ahead');
   await expect(menu.locator('[data-tier="max"]')).toContainText('€10 a month');
   const free = menu.locator('[data-tier="free"]');
-  await expect(free.locator('[data-limit="public_posts"]')).toContainText('Replies only');
+  await expect(free.locator('[data-limit="posts"]')).toContainText('Replies only');
+  await expect(free.locator('[data-limit="videos"]')).toContainText('–');
   await expect(free.locator('[data-limit="communities"]')).toContainText('Join');
 
   const maxDot = menu.getByRole('button', { name: 'Show Max' });
