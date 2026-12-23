@@ -383,7 +383,8 @@ export default function AppShell({
   useMount(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (event.key === "Escape" && state.menuOpen) {
+      // A sheet opened from Settings closes itself first (its own dialog handles Escape).
+      if (event.key === "Escape" && state.menuOpen && !document.querySelector("dialog[open]")) {
         event.preventDefault();
         event.stopPropagation();
         state.menuOpen = false;
