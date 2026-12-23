@@ -21,7 +21,8 @@ const WEBHOOK_SECRET = process.env.STRIPE_TEST_WEBHOOK_SECRET ?? '';
 // Test mode only: never a live key, so nothing here can charge anyone.
 if (STRIPE_KEY && !/^(sk|rk)_test_/.test(STRIPE_KEY)) throw new Error('billing.spec.ts runs only with a Stripe test-mode key');
 test.skip(!ENABLED, 'Stripe sandbox run: set SOCIALHUB_STRIPE_E2E=1');
-test.describe.configure({ mode: 'serial', timeout: 240_000 });
+// One run shows every problem: a failed test does not skip the rest (one worker, file order).
+test.describe.configure({ mode: 'default', timeout: 240_000 });
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 const CARD_OK = '4242 4242 4242 4242';
