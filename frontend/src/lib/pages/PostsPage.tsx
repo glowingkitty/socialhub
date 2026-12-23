@@ -288,9 +288,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
           </div>
           <div ref={sheetComposer} />
         </BottomSheet>}
-        {createPortal(<PostComposer onPublished={(_, scheduled) => {
-          if (!scheduled) setComposerInSheet(false);
-        }} />, composerHost)}
+        {createPortal(<PostComposer onPublished={() => setComposerInSheet(false)} />, composerHost)}
       </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}
         top={<SharedVisitPost where="feed" />}
