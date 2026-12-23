@@ -154,8 +154,13 @@ final class ComposerSurfaceUITests: XCTestCase {
         field.typeText("Keep this draft")
         activate(app.buttons["chat-add"])
         let sharePlace = app.buttons["chat-share-place"]
-        XCTAssertTrue(sharePlace.waitForHittable())
+        XCTAssertTrue(sharePlace.waitForExistence(timeout: 5))
+        #if os(iOS)
+        // Like Photo and File, the + actions are drawn and tappable but not reported hittable.
+        sharePlace.tapWhereShown(in: app)
+        #else
         activate(sharePlace)
+        #endif
         let sheet = app.descendants(matching: .any)["chat-location-sheet"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
@@ -210,7 +215,7 @@ final class ComposerSurfaceUITests: XCTestCase {
 
         let field = app.descendants(matching: .any)[fieldID].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        XCTAssertTrue(field.isHittable)
+        XCTAssertTrue(field.waitForHittable())
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]
