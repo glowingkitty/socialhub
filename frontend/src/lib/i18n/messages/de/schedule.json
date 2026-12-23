@@ -24,5 +24,18 @@
   "postScheduled": "Beitrag geplant.",
   "postNotApproved": "Der Beitrag hat die Sicherheitsprüfungen noch nicht bestanden.",
   "bufferFailed": "Der SocialHub-Beitrag ist geplant. Prüfe in Buffer, welche Ziele nicht geplant werden konnten.",
-  "bufferManage": "Verwalte die Planung in Buffer, bevor du sie hier bearbeitest oder abbrichst."
+  "bufferManage": "Verwalte die Planung in Buffer, bevor du sie hier bearbeitest oder abbrichst.",
+  "sheetTitle": "Diesen Post planen",
+  "date": "Datum",
+  "time": "Uhrzeit",
+  "setTime": "Zeit festlegen",
+  "upcoming": "Geplant",
+  "bufferSameTime": "Deine Buffer-Konten ({names}) werden für dieselbe Zeit geplant.",
+  "scheduledFor": "Geplant · {when}",
+  "scheduledBuffer": "Buffer zur selben Zeit",
+  "button": "Planen",
+  "removeTime": "Zeit entfernen",
+  "changeTime": "Zeit ändern: {when}",
+  "scheduleFor": "Für {when} planen",
+  "openSchedule": "Planen"
 }

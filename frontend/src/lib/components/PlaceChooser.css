@@ -1,0 +1,52 @@
+/* The one place picker (PlaceChooser.tsx): looks like the "@" list (MentionPicker.css). */
+dialog.place-chooser { --bottom-sheet-width: 32rem; }
+.place-chooser-search { display: flex; gap: 0.5rem; padding: 0 1rem 0.5rem; }
+.place-chooser-field {
+  flex: 1; display: flex; align-items: center; gap: 0.5rem; min-height: 3rem; padding: 0 0.8rem;
+  border: 1px solid var(--line); border-radius: var(--radius-input); background: var(--surface-soft); color: var(--muted);
+}
+.place-chooser-field input { flex: 1; border: 0; padding: 0; background: transparent; font-size: 1rem; color: var(--ink); }
+.place-chooser-field input:focus-visible { outline: none; }
+.place-chooser-field:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.place-chooser-map-button {
+  flex: 0 0 3rem; display: grid; place-items: center; height: 3rem; border-radius: var(--radius-input);
+  background: var(--surface-strong); color: var(--control-ink);
+}
+.place-chooser-map-button[aria-expanded=true] { background: var(--accent-soft); }
+.place-chooser-list { overflow-y: auto; overscroll-behavior: contain; padding: 0 0.6rem 1rem; }
+.place-chooser-section h3 {
+  display: flex; align-items: center; gap: 0.35rem; margin: 0.8rem 0.45rem 0.2rem;
+  font-size: 0.75rem; font-weight: 650; letter-spacing: 0.02em; color: var(--muted);
+}
+.place-chooser-section h3 svg { width: 0.9rem; height: 0.9rem; }
+.place-chooser-section ul { list-style: none; margin: 0; padding: 0; }
+.place-chooser-row {
+  display: flex; align-items: center; gap: 0.7rem; width: 100%; min-height: 3.5rem; padding: 0.4rem 0.45rem;
+  border-radius: 0.8rem; background: transparent; text-align: start;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+:root button.place-chooser-row, :root button.place-chooser-row:not(:disabled):active { filter: none; }
+.place-chooser-row:hover { background: var(--surface-soft); }
+.place-chooser-row:active { transform: scale(0.98); }
+.place-thumb {
+  flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; overflow: hidden;
+  border-radius: 0.75rem; background: var(--accent-soft); color: var(--accent);
+}
+.place-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.place-thumb svg { width: 1.3rem; height: 1.3rem; }
+.place-chooser-text { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.place-chooser-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-chooser-detail { font-size: var(--font-small); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-chooser-badge {
+  flex: none; padding: 0.2rem 0.55rem; border-radius: var(--radius-pill); font-size: 0.72rem; font-weight: 600;
+  background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+}
+.place-chooser-badge[data-live] { background: color-mix(in srgb, var(--error) 22%, var(--page)); color: var(--ink); }
+.place-chooser-near, .place-chooser-note { margin: 0.3rem 0.45rem; font-size: var(--font-small); color: var(--muted); }
+.place-chooser-near {
+  display: block; min-height: var(--touch-target); padding: 0 0.9rem; border-radius: var(--radius-pill);
+  background: var(--surface-strong); color: var(--control-ink); font-weight: 600;
+}
+.place-chooser-map { display: grid; gap: 0.8rem; padding: 0 1rem 1rem; }
+.place-chooser-map-loading { height: 16rem; border-radius: var(--radius); background: var(--surface-soft); }
+@media (prefers-reduced-motion: reduce) { .place-chooser-row { transition: none; } }

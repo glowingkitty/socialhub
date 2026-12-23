@@ -26,10 +26,26 @@ there are no keyframes, and the video's own streams are remuxed into a new MP4 (
 
 ### Composer toolbar
 
-Camera, location, audience and "…" on the left, Post on the right; nothing else. Scheduling is
-press-and-hold on Post (and on a chat's send button); there is no separate schedule button. The
-"…" menu lists Scheduled posts, so scheduled posts stay reachable without a draft
-(owner, 11 Dec 2026).
+Camera, location, audience and "+" on the left, Post on the right. Once there is a draft the
+camera gives its place to a clock button, so the row keeps its width and Post is never pushed
+out, even at 375 pt (owner, 23 Dec 2026; replaces the "press-and-hold only" rule of 11 Dec).
+
+### Scheduling
+
+- One sheet for everything (`PostScheduleSheet`, Apple `PostScheduleSheet`): "Schedule this
+  post" with date and time on top, "Upcoming" with the scheduled posts below (edit, cancel).
+  With an empty draft only the list. The clock button, press-and-hold on Post and "Scheduled
+  posts" in the + menu all open it.
+- "Set time" doesn't post yet: the time shows as a card above the buttons ("Fri 25 Dec, 15:00 ·
+  Buffer at the same time") with an × that removes it, and Post reads "Schedule". The full
+  "Schedule, Fri 15:00" doesn't fit next to the other buttons on an iPhone, so the time lives on
+  the card (proposal sent to the owner with the before/after picture).
+- The sheet says that the Buffer accounts are scheduled for the same time. The core sends them
+  with mode `schedule` (Buffer `customScheduled` at the post's due time); editing the time or
+  the text cancels and recreates the Buffer jobs, cancelling the post deletes them
+  (`crates/socialhub-server/tests/crosspost.rs`, mocked Buffer API only).
+- While scheduling, progress says "Scheduling…", then "Scheduled for today at 19:30"; never
+  "Posting" or "Publishing". Afterwards the composer closes back to Posts.
 
 ### Audio clips
 
