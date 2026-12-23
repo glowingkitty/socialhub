@@ -5,8 +5,7 @@
 //!
 //! Routes: `GET /billing/plans` (public), `GET /me/billing`, `POST /billing/checkout`
 //! (subscribe, or change plan through the portal's confirm page), `GET
-//! /billing/checkout/{session}` (return from Checkout), `POST /billing/portal`, `POST
-//! /billing/refresh` (return from the portal: read the subscription back) and
+//! /billing/checkout/{session}` (return from Checkout), `POST /billing/portal` and
 //! `POST /billing/webhook`.
 pub mod apple;
 pub mod machine;
@@ -117,7 +116,6 @@ pub fn router() -> Router<AppState> {
         .route("/billing/checkout", post(checkout))
         .route("/billing/checkout/{session}", get(checkout_return))
         .route("/billing/portal", post(portal))
-        .route("/billing/refresh", post(refresh))
         .route("/billing/webhook", post(webhook))
         .route("/billing/apple/transactions", post(apple::transaction))
         .route("/billing/apple/notifications", post(apple::notification))
@@ -331,7 +329,15 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
     }))
 }
 async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let mut a = current(&s, &h).await?;
+    if portal_opened_lately(&a.id) {
+        // A failed read-back only means waiting for the webhook, as before.
+        if let Err(e) = read_back(&s, &a.id).await {
+            eprintln!("billing: read-back failed: {}", e.status);
+        }
+        // The account again: its plan may just have changed.
+        a = current(&s, &h).await?;
+    }
     let mut c = s.pool.acquire().await?;
     Ok(Json(status(&mut c, &s, &a).await?))
 }
@@ -522,6 +528,7 @@ async fn checkout(
             .await
             .map_err(stripe_failed)?;
         let url = session["url"].as_str().ok_or_else(unavailable)?;
+        mark_portal_opened(&a.id);
         return Ok(Json(json!({"url": url, "kind": "change"})));
     }
     let mut f = form![
@@ -626,17 +633,38 @@ async fn checkout_return(
     Ok(Json(out))
 }
 
-/// `POST /billing/refresh`: back from the portal (a plan change, a cancellation), read the
-/// account's Stripe subscriptions back instead of waiting for the webhook, so the page shows the
-/// change at once. Only the account's own subscriptions (stored rows of its own customer).
-async fn refresh(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    let stripe = client(&s)
-        .filter(|_| available(&s))
-        .ok_or_else(unavailable)?;
+/// Accounts that opened Stripe's portal or a plan change lately, by the time they did: their
+/// plan page reads the subscription back from Stripe, so a change shows at once even before
+/// its webhook (the page reloads its status on the return). In memory: after a restart the
+/// webhook and the reconciliation still apply the change.
+fn portal_opened() -> &'static std::sync::Mutex<std::collections::HashMap<String, i64>> {
+    static OPENED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, i64>>> =
+        std::sync::OnceLock::new();
+    OPENED.get_or_init(Default::default)
+}
+const READ_BACK_SECS: i64 = 30 * 60;
+fn mark_portal_opened(account: &str) {
+    let now = Utc::now().timestamp();
+    let mut opened = portal_opened().lock().unwrap_or_else(|e| e.into_inner());
+    opened.retain(|_, at| now - *at < READ_BACK_SECS);
+    opened.insert(account.to_owned(), now);
+}
+fn portal_opened_lately(account: &str) -> bool {
+    let opened = portal_opened().lock().unwrap_or_else(|e| e.into_inner());
+    opened
+        .get(account)
+        .is_some_and(|at| Utc::now().timestamp() - at < READ_BACK_SECS)
+}
+
+/// Read the account's own Stripe subscriptions back (rows of its own customer only) and store
+/// them, keeping the stored event time so every later webhook still applies.
+async fn read_back(s: &AppState, account: &str) -> Result<()> {
+    let Some(stripe) = client(s).filter(|_| available(s)) else {
+        return Ok(());
+    };
     let mut c = s.pool.acquire().await?;
-    let customer = customer_of(&mut c, &a.id).await?;
-    let ids: Vec<String> = rows(&mut c, &a.id)
+    let customer = customer_of(&mut c, account).await?;
+    let ids: Vec<String> = rows(&mut c, account)
         .await?
         .into_iter()
         .filter(|r| r.source == "stripe" && r.status != "canceled")
@@ -660,16 +688,12 @@ async fn refresh(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>>
             continue;
         }
         if let Some(sub) = machine::subscription(&found) {
-            // Read-back: keeps the stored event time, so every later webhook still applies.
             let mut tx = s.pool.begin().await?;
-            store(&mut tx, &s, sub, None).await?;
+            store(&mut tx, s, sub, None).await?;
             tx.commit().await?;
         }
     }
-    // The account again: its plan may just have changed.
-    let a = crate::security::current(&s, &h).await?;
-    let mut c = s.pool.acquire().await?;
-    Ok(Json(status(&mut c, &s, &a).await?))
+    Ok(())
 }
 
 /// Manage the subscription in Stripe's Customer Portal: payment method, invoices, plan change
@@ -699,6 +723,7 @@ async fn portal(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         .await
         .map_err(stripe_failed)?;
     let url = session["url"].as_str().ok_or_else(unavailable)?;
+    mark_portal_opened(&a.id);
     Ok(Json(json!({"url": url})))
 }
 

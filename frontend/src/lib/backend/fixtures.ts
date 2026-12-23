@@ -47,7 +47,6 @@ export const fixtureBackend: Backend = {
     checkout: async () => { throw new Error("billing_unavailable"); },
     portal: async () => { throw new Error("billing_unavailable"); },
     finish: async () => fixtureBilling(demoPlan()),
-    refresh: async () => fixtureBilling(demoPlan()),
     welcomeSeen: async () => {},
   },
   security: demoSecurity,
