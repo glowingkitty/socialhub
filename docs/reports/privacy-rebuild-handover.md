@@ -1,0 +1,80 @@
+# Privacy rebuild: handover (23 Dec 2026)
+
+Owner chat "Privacy architecture" (Marco's brief of 23 Dec, receipts 2c3b9a4d05e21eaa,
+280e0e0437875436). Design and requirements: [privacy-architecture.md](../specs/privacy-architecture.md).
+
+## Where the work is
+
+- Worktree `/home/superdev/projects/socialhub-privacy`, detached at origin/dev `1955b55ed`.
+  **Nothing committed yet**: the commit hook blocks until the genesis approval record exists
+  (`node scripts/privacy/approval.mjs record 2c3b9a4d05e21eaa --genesis`; receipt valid until
+  25 Dec 11:00 UTC). Record it once the protected files (allowlist, guard, lib, spec-check,
+  approval, guard.test, workflow, hook) are final, then commit; after that, any change to them
+  needs Marco's yes with the `PRIVACY-<code>` from `approval.mjs digest`.
+- Snapshot of every changed and new file: `~/.local/state/socialhub-privacy/snapshot-*.tar.gz`
+  (restore with `tar xzf` inside a fresh worktree at `1955b55ed`).
+
+## Done (not yet proven green in E2B unless said)
+
+- Stage 0: `privacy/allowlist.json` (165 tables, 46 shrink-only exception tables), guard
+  (`scripts/privacy/guard.mjs`, `lib.mjs`), commit hook (`.githooks/pre-commit`), Claude Bash hook
+  (`.claude/hooks/privacy-guard.sh`, blocks `--no-verify`/`-n`/hooksPath), workflow
+  `.github/workflows/privacy.yml`, approvals (`approval.mjs`), spec check, daily production
+  schema check (`prod-schema.mjs`, systemd timer), release gate in `production-deploy.sh`.
+  Guard tests 19/19 green in E2B (before the stale-as-warning change).
+- Dump test `crates/socialhub-server/tests/privacy_dump.rs`: first run found the expected
+  links plus `chat_epochs`, `device_packages` (now exceptions, stage c). Evidence is now per
+  recovery (a link counts as covered when one of its tables is an exception).
+- Stage a code behind switches (all default off; table in the spec):
+  `privacy_push_sealed` (apns.rs, notifications.rs: ids sealed to the device as `"r"` v2,
+  VoIP `"r"` v1 with `c`), `privacy_qr_strict` (connection_codes.rs, private_profile.rs),
+  `privacy_delete_ended` (social.rs `forget_connection`, message_requests.rs block, migration
+  0135 `connections_reset_revision`, client `reset` rebuild). Client core: QR never carries the
+  profile key; disconnect rotates it. Apple: Kit `applyRouting` v2 + `routedUserInfo`,
+  extension opens `"r"`, VoIP reads the call id from the route; Kit test added.
+- In flight at handover: E2B run of fmt + clippy + privacy_dump, push_notifications,
+  private_profile, offline_qr, met_connection (log
+  `/tmp/claude-1001/s/061222189453/scratchpad/run4.log`). Existing tests that use
+  `connection_code_with_profile()["profile_key"]` (private_profile.rs) now get `null` and must
+  move to the peer-card key path.
+
+## Next, by dependency (no time estimates, Marco 23 Dec)
+
+1. Make run3 green; write `tests/privacy_qr.rs::code_opens_no_private_profile`; fix tests that
+   relied on the QR key.
+2. Freeze the shared interfaces for b, c and d in one spec section and one migration
+   (delivery token, recipient mailbox, profile-blob verifier, event mailbox, key formats,
+   versions). Only then start helpers, one per stage, own worktree, own files:
+   b contacts/private profiles (client-core contacts, social.rs), c sealed sender
+   (chat.rs, relay, calls.rs, message_requests.rs), d events/posts (events, posts, reminders),
+   e recovery key/safety number (crypto, client-core keys). The integrator keeps
+   allowlist, guard, dump test, spec and landing order.
+3. Genesis approval, commit, push workflow, `ci-submit.sh` to dev; rulesets with
+   privacy-guard required (CI chat 617f825f, Marco's yes).
+4. Staging with stage-a switches on, attack review by an independent Opus chat,
+   performance before/after on E2B, migration test, one Apple run at the end, forced update.
+5. One ❓ to Marco for production switch plus deletion of all copies (list in the summary of
+   the owner chat: live DB, nightly pg_dumps 14 days, Hetzner backups, snapshot
+   socialhub-1-pre-cutover, old socialhub-staging stack until 5 Jan, S3 ciphertext, logs).
+   Go/no-go 26 Dec 18:00 Berlin: ship every stage that passes.
+
+## Lockdown mode (Marco, 23 Dec)
+
+Agreed with the lockdown chat (23 Dec): flag `lockdown` in encrypted preferences, always written; core calls `lockdown_set {on, places}` and `lockdown_plan {on}` (each ordinary setting sent separately, spaced, never batched); `met_prompt: Option<bool>` in the peer card (missing = on), added by us at the stage-b format freeze; we write `privacy_dump.rs::lockdown_is_invisible` once they send their main SHA (compare lockdown vs the same settings off by hand). PA-24..PA-27 in the spec: formats for events (d), communities (d) and contacts (b) must allow these. The lockdown chat will contact us about interfaces; agree on them while freezing the shared formats.
+
+## Recovery conflict (Marco's point 5)
+
+Early delete (`relay::early_delete`) already deletes a message only after every recipient
+device acked **and** each recipient has a native copy or a backup. The 30-day recovery for
+free users is kept by making that backup the user's own encrypted message backup (sealed to the
+account master key, stored under the recipient's mailbox with no sender or chat in clear):
+the server holds one opaque blob per user, not per-message sender metadata. No real trade-off
+known; ask Marco only if the backup size or the free-tier quota turns into one.
+
+## QR open latency (PA-4 trade-off, measured in `connect_timing`)
+
+Without the key in the QR, About me, the private picture and background open once the owner's
+card arrives: after the owner's next poll (every 3 s while the app is open), not at the scan.
+To keep it instant: on redemption the server sends the owner's devices an opaque wake (no ids,
+PA-10 style) so the owner card is published at once; the scanner's open then costs one owner
+round trip. To do before staging; re-measure with `connect_timing`.
