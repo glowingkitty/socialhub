@@ -182,7 +182,10 @@ struct PostComposer: View {
     private var secondaryPresented: Binding<Bool> {
         Binding(get: {
             switch picker {
-            case .location, .audience, .project, .poll, .scheduled, .publicAudio: true
+            case .location, .audience, .project, .poll, .publicAudio: true
+            // Only the composer view that opened the schedule presents it: Posts holds two views
+            // on one shared composer (inline and the Create post sheet).
+            case .scheduled: schedule != nil
             default: false
             }
         }, set: { if !$0 { closeSecondarySheet() } })
@@ -1343,7 +1346,11 @@ struct PostComposer: View {
                 guard await composer.publish(scheduleAt: date, onPublished: didPublish) else {
                     throw CoreError("scheduled_post_not_approved")
                 }
-                composer.picker = .scheduled
+                // Owner, build 14: scheduled, the sheets close and Posts shows (the list isn't
+                // reopened; reopening it on the shared composer left an empty cover).
+                schedule = nil
+                composer.picker = nil
+                onSent()
             }
         } else {
             create = nil
