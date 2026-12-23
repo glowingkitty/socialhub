@@ -410,6 +410,17 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
       if (!/overpass-api|photon|nominatim|tile\./.test(request.url())) benRequests.push(request.url() + ' ' + (request.postDataBuffer()?.toString('latin1') ?? ''));
     });
     const ana = guestName('ana'), ben = guestName('ben');
+    // The QR answers on both devices (Ana's key registration, Ben's scan and redeem), so a
+    // rare failure to open "Where did you meet?" says which step the server refused.
+    const qrAnswers: string[] = [];
+    for (const [who, page] of [['ana', a], ['ben', b]] as const) {
+      page.on('response', async (response) => {
+        const path = new URL(response.url()).pathname;
+        if (!/\/connections\/(code|qr-keys)/.test(path)) return;
+        const body = response.ok() ? '' : ` ${(await response.text().catch(() => '')).slice(0, 200)}`;
+        qrAnswers.push(`${who} ${response.request().method()} ${path} ${response.status()}${body}`);
+      });
+    }
     for (const [page, name] of [[a, ana], [b, ben]] as const) {
       await page.goto('/#people');
       await opened(page);
@@ -429,7 +440,9 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
 
-    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible();
+    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible().catch((error: Error) => {
+      throw new Error(`${error.message}\nQR requests: ${qrAnswers.join(' | ') || 'none'}`);
+    });
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
     // After a scan the picker may already be open (it tries the location by itself).
     const addPlace = b.getByRole('button', { name: /Add where you met/ });
