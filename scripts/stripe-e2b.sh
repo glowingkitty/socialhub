@@ -12,6 +12,7 @@ revision=(); [[ ${1:-} == --revision ]] && { revision=(--revision "$2"); shift 2
 STRIPE_TEST_SECRET_KEY=$(docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "${SOCIALHUB_VAULT_CONTAINER:-vault}" sh -c \
   'VAULT_TOKEN=$(cat); export VAULT_TOKEN; exec vault kv get -mount=kv -field=stripe_secret_key socialhub/staging' \
   < "$read_token" 2>/dev/null || true)
+STRIPE_TEST_SECRET_KEY="${STRIPE_TEST_SECRET_KEY//[[:space:]]/}" # a pasted key may carry a space or newline
 [[ $STRIPE_TEST_SECRET_KEY == sk_test_* || $STRIPE_TEST_SECRET_KEY == rk_test_* ]] \
   || { echo "no test-mode Stripe key in Vault (scripts/stripe-sandbox-key.sh)" >&2; exit 2; }
 export STRIPE_TEST_SECRET_KEY
