@@ -316,6 +316,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const files = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // A picker opened while writing (its button took the focus) gives it back when it closes (owner, build 14).
+  const typingEndedAt = useRef(0);
+  const refocusAfterPicker = useRef(false);
   const mounted = useRef(false);
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
@@ -714,6 +717,18 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     // Collapsed with a draft: show its beginning, not wherever the caret was.
     if (!state.textEngaged) element.scrollTop = 0;
   }, [state.text, state.textEngaged, showPostText]);
+  const openPicker = state.picker;
+  const lastPicker = useRef(openPicker);
+  useEffect(() => {
+    const previous = lastPicker.current;
+    lastPicker.current = openPicker;
+    if (!previous && openPicker) {
+      refocusAfterPicker.current = document.activeElement === field.current || Date.now() - typingEndedAt.current < 1000;
+    } else if (previous && !openPicker && refocusAfterPicker.current) {
+      refocusAfterPicker.current = false;
+      requestAnimationFrame(() => { if (!state.publishing) field.current?.focus({ preventScroll: true }); });
+    }
+  }, [openPicker]);
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
     state.audio?.id, state.poll]);
   useEffect(() => {
@@ -1537,7 +1552,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
           if (live && !state.standing) void loadStanding();
         }}
         aria-controls={mention ? id + "-mentions" : undefined}
-        onBlur={() => setCaret(null)}
+        onBlur={() => { setCaret(null); typingEndedAt.current = Date.now(); }}
         onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={(event) => {
           if (!mention) return;
