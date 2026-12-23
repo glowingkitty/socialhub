@@ -59,7 +59,7 @@ test("the profile link is copied, stays the same, and Reset in Settings replaces
   const dialog = page.getByRole("dialog", { name: "Reset your profile link?" });
   await expect(dialog).toContainText("stop working right away");
   await dialog.getByRole("button", { name: "Reset link" }).click();
-  await expect(group.getByRole("status")).toHaveText("Profile link reset. Links you shared before no longer work.");
+  await expect(group.getByRole("status").filter({ hasText: "Profile link reset" })).toHaveText("Profile link reset. Links you shared before no longer work.");
   await group.getByRole("button", { name: "Copy profile link" }).click();
   const second = await page.evaluate(() => navigator.clipboard.readText());
   expect(second).not.toBe(first);

@@ -69,7 +69,7 @@ export function SettingsSwitchRow({ checked, onChange, disabled, testId, ...body
 export interface ChoiceOption<T extends string> extends Common { value: T }
 
 /** One choice out of several: real radios, drawn as rows with a check mark. */
-export function SettingsChoiceRows<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: ChoiceOption<T>[]; onChange: (value: T) => void; disabled?: boolean }) {
+export function SettingsChoiceRows<T extends string>({ label, value, options, onChange, disabled, onPick }: { label: string; value: T; options: ChoiceOption<T>[]; onChange: (value: T) => void; disabled?: boolean; /** Any choice made, also the current one (a choices sheet closes). */ onPick?: (value: T) => void }) {
   const name = useId();
   return <div className="settings-rows" role="radiogroup" aria-label={label} data-component="SettingsRow">
     {options.map((option) => {
@@ -79,7 +79,8 @@ export function SettingsChoiceRows<T extends string>({ label, value, options, on
         <Body {...option} labelId={`${detailId}-label`} detailId={option.detail ? detailId : undefined} />
         <span className="settings-row-trailing settings-row-check">
           <input type="radio" className="settings-row-input" name={name} value={option.value} checked={selected} disabled={disabled}
-            aria-labelledby={`${detailId}-label`} aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)} />
+            aria-labelledby={`${detailId}-label`} aria-describedby={option.detail ? detailId : undefined} onChange={() => onChange(option.value)}
+            onClick={() => onPick?.(option.value)} />
           {selected ? check : null}
         </span>
       </label>;
@@ -144,7 +145,7 @@ export function SettingsValueRow<T extends string>({ icon, label, detail, value,
   return <>
     <SettingsRow icon={icon} label={label} detail={detail} value={display ?? current?.label ?? ""} onClick={() => setOpen(true)} disabled={disabled} testId={testId} expanded={open} />
     {open ? <BottomSheet heading={label} onClose={() => setOpen(false)} className="settings-choice-sheet" data-component="SettingsValueRow">
-      <SettingsChoiceRows label={label} value={value} options={options} onChange={(next) => { onChange(next); setOpen(false); }} />
+      <SettingsChoiceRows label={label} value={value} options={options} onChange={onChange} onPick={() => setOpen(false)} />
     </BottomSheet> : null}
   </>;
 }
