@@ -120,6 +120,29 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
     if !claimed {
         return;
     }
+    let (subject, body) = down_text(
+        &s.settings.product_name,
+        provider,
+        problem,
+        &detail,
+        &since.to_string(),
+    );
+    alert(
+        s,
+        &subject,
+        &body,
+        json!({"kind":"provider_down","provider":provider,"problem":problem}),
+    )
+    .await;
+}
+
+pub(crate) fn down_text(
+    product: &str,
+    provider: &str,
+    problem: &str,
+    detail: &str,
+    since: &str,
+) -> (String, String) {
     let effect = if persistent(provider, problem) {
         "This does not heal by itself: someone has to act (for example top up or upgrade the plan, or replace the key in Vault and redeploy)."
     } else {
@@ -132,22 +155,13 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
     } else {
         "While it fails, public posts wait for their check. Profile pictures, backgrounds and group photos don't depend on it (they never go to an outside service)."
     };
-    let body = format!(
-        "{} is failing on {}.\n\nProblem: {problem}\nProvider says: {detail}\nFailing since: {since}\n\n{meanwhile}\n\n{effect}\n\nState: GET /health/providers, or `socialhub-server providers --probe` on the server.\n",
-        what(provider),
-        s.settings.product_name,
-    );
-    alert(
-        s,
-        &format!(
-            "URGENT {}: {} is failing ({problem})",
-            s.settings.product_name,
-            what(provider)
+    let name = what(provider);
+    (
+        format!("URGENT {product}: {name} is failing ({problem})"),
+        format!(
+            "{name} is failing on {product}.\n\nProblem: {problem}\nProvider says: {detail}\nFailing since: {since}\n\n{meanwhile}\n\n{effect}\n\nState: GET /health/providers, or `socialhub-server providers --probe` on the server.\n"
         ),
-        &body,
-        json!({"kind":"provider_down","provider":provider,"problem":problem}),
     )
-    .await;
 }
 
 /// A provider answered: mark it healthy (and tell the owner when it had been failing).
@@ -191,28 +205,42 @@ pub async fn worked(s: &AppState, provider: &str) {
 /// The recovery email of a provider whose queue has been worked off (or after
 /// [`RECOVERY_MAIL_AFTER_MINUTES`]), once: `counts` says what happened to the queued items.
 pub async fn send_recovery(s: &AppState, provider: &str, down_since: Time, counts: &Value) {
-    let body = format!(
-        "{} answers again on {} (it had been failing since {down_since}).\n\nQueued while it was down: {} item(s)\nChecked now: {} (labelled AI-generated: {})\nNo longer needed (edited, replaced or deleted meanwhile): {}\nStill waiting: {}\n\nNothing else to do.\n",
-        what(provider),
-        s.settings.product_name,
-        counts["queued"],
-        counts["done"],
-        counts["ai"],
-        counts["stale"],
-        counts["pending"],
+    let (subject, body) = recovery_text(
+        &s.settings.product_name,
+        provider,
+        &down_since.to_string(),
+        counts,
     );
     alert(
         s,
-        &format!(
-            "{}: {} works again ({} queued item(s) checked)",
-            s.settings.product_name,
-            what(provider),
-            counts["done"]
-        ),
+        &subject,
         &body,
         json!({"kind":"provider_recovered","provider":provider,"counts":counts}),
     )
     .await;
+}
+
+pub(crate) fn recovery_text(
+    product: &str,
+    provider: &str,
+    down_since: &str,
+    counts: &Value,
+) -> (String, String) {
+    let name = what(provider);
+    (
+        format!(
+            "{product}: {name} works again ({} queued item(s) checked)",
+            counts["done"]
+        ),
+        format!(
+            "{name} answers again on {product} (it had been failing since {down_since}).\n\nQueued while it was down: {} item(s)\nChecked now: {} (labelled AI-generated: {})\nNo longer needed (edited, replaced or deleted meanwhile): {}\nStill waiting: {}\n\nNothing else to do.\n",
+            counts["queued"],
+            counts["done"],
+            counts["ai"],
+            counts["stale"],
+            counts["pending"],
+        ),
+    )
 }
 
 /// An operator email: stays English (not in the message catalog, docs/i18n.md).
@@ -221,19 +249,8 @@ async fn alert(s: &AppState, subject: &str, body: &str, meta: Value) {
         eprintln!("provider alert (no SOCIALHUB_ADMIN_EMAIL): {subject}");
         return;
     };
-    let mut mailbox = json!({"email":to,"subject":subject,"body":body});
-    if let (Some(m), Some(extra)) = (mailbox.as_object_mut(), meta.as_object()) {
-        m.extend(extra.clone());
-    }
-    if let Err(e) = crate::api::deliver_email(
-        s,
-        &to,
-        subject,
-        body,
-        &uuid::Uuid::new_v4().to_string(),
-        mailbox,
-    )
-    .await
+    if let Err(e) =
+        crate::email::to_admin(s, &to, (subject.to_owned(), body.to_owned()), meta).await
     {
         eprintln!("provider alert email failed: {} ({subject})", e.detail);
     }

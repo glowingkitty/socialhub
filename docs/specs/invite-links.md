@@ -114,7 +114,7 @@ your invite link") and can be accepted or rejected. Contact invites remain separ
 ## API
 
 - `POST /connections/{id}/reject`, `POST /connections/{id}/restore` (recipient only).
-- `GET|PUT /settings/email {"connection_requests"}` → plus `"native_app"`.
+- `GET|PUT /settings/email {"connection_requests", "message_requests", "plan_reminders"}` → plus `"native_app"`.
 - `PUT|DELETE /push/apns-alert {"token","platform","environment"}`.
 - Core ops: `connection_reject`, `connection_restore`,
   `connection_requests {rejected?}` (rows carry `intro`, `via`), `email_settings`,

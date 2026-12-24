@@ -28,6 +28,7 @@ pub mod csam;
 mod csam_video;
 pub mod diagnostic_reports;
 pub mod directory;
+pub mod email;
 pub mod error;
 pub mod gatherings;
 pub mod group_links;
@@ -152,6 +153,7 @@ pub fn app(state: AppState) -> Router {
         .merge(privacy::router())
         .merge(account_security::router())
         .merge(i18n::router())
+        .merge(email::optional::router())
         .fallback_service(
             tower_http::services::ServeDir::new(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),

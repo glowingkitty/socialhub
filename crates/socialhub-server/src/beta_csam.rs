@@ -54,22 +54,11 @@ async fn send_digest(s: &AppState) -> Result<()> {
         .iter()
         .map(|(post, _)| post.as_str())
         .collect::<Vec<_>>();
-    // Operator email: stays English (not in the message catalog, docs/i18n.md).
-    let subject = format!(
-        "{}: beta media releases awaiting CSAM hash checks",
-        s.settings.product_name
-    );
-    let body = format!(
-        "Jev passed {} public media releases under the staging exception. The releases are recorded for hash recheck. Post IDs:\n\n{}",
-        entries.len(), ids.join("\n")
-    );
-    crate::api::deliver_email(
+    crate::email::to_admin(
         s,
         to,
-        &subject,
-        &body,
-        &uuid::Uuid::new_v4().to_string(),
-        json!({"email":to,"subject":subject,"body":body,"kind":"beta_csam_release","posts":ids}),
+        digest_text(&s.settings.product_name, &ids),
+        json!({"kind":"beta_csam_release","posts":ids}),
     )
     .await?;
     let (posts, hashes): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
@@ -84,6 +73,18 @@ async fn send_digest(s: &AppState) -> Result<()> {
     .await?;
     tx.commit().await?;
     Ok(())
+}
+
+/// Operator email: stays English (not in the message catalog, docs/i18n.md).
+pub(crate) fn digest_text(product: &str, ids: &[&str]) -> (String, String) {
+    (
+        format!("{product}: beta media releases awaiting CSAM hash checks"),
+        format!(
+            "Jev passed {} public media releases under the staging exception. The releases are recorded for hash recheck. Post IDs:\n\n{}",
+            ids.len(),
+            ids.join("\n")
+        ),
+    )
 }
 
 async fn recheck(s: &AppState, post: &str, hash: &str) -> Result<()> {

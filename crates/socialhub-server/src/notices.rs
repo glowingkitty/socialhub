@@ -266,23 +266,24 @@ async fn notify_admin(s: &AppState, id: &str, reason: &str, about: &str) {
     if !first_today(s, &key).await {
         return;
     }
-    let subject = format!(
-        "{}: removal request ({}), review needed",
-        s.settings.product_name,
-        reason.replace('_', " ")
-    );
-    let body = format!(
-        "A removal request (DSA Art. 16 notice) waits for a person ({}).\n\nNotice: {id}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} remove|dismiss --note \"<answer to the sender>\"\n",
-        reason.replace('_', " ")
-    );
+    let (subject, body) = admin_text(&s.settings.product_name, id, reason);
     send(
         s,
         &to,
-        &subject,
-        &body,
+        &crate::email::Email::operator(&s.settings.product_name, &subject, &body),
         json!({"kind":"removal_notice","notice":id}),
     )
     .await;
+}
+
+pub(crate) fn admin_text(product: &str, id: &str, reason: &str) -> (String, String) {
+    let reason = reason.replace('_', " ");
+    (
+        format!("{product}: removal request ({reason}), review needed"),
+        format!(
+            "A removal request (DSA Art. 16 notice) waits for a person ({reason}).\n\nNotice: {id}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} remove|dismiss --note \"<answer to the sender>\"\n"
+        ),
+    )
 }
 
 /// Confirmation of receipt to the sender (DSA Art. 16(4)), at most a few a day per address.
@@ -302,33 +303,60 @@ async fn confirm(s: &AppState, lang: &str, id: &str, email: &str) {
     if !allowed {
         return;
     }
-    let args = [("product", s.settings.product_name.as_str()), ("id", id)];
-    let subject = crate::i18n::t(lang, "email.noticeReceiptSubject", &args);
-    let body = crate::i18n::t(lang, "email.noticeReceiptBody", &args);
     send(
         s,
         email,
-        &subject,
-        &body,
+        &receipt_email(lang, &s.settings.product_name, id),
         json!({"kind":"notice_receipt","notice":id}),
     )
     .await;
 }
 
-async fn send(s: &AppState, to: &str, subject: &str, body: &str, extra: Value) {
-    let mut mailbox = json!({"email":to,"subject":subject,"body":body});
-    if let (Some(m), Some(e)) = (mailbox.as_object_mut(), extra.as_object()) {
-        m.extend(e.clone());
-    }
-    if let Err(e) = crate::api::deliver_email(
-        s,
-        to,
-        subject,
-        body,
-        &uuid::Uuid::new_v4().to_string(),
-        mailbox,
+/// The confirmation that a removal request arrived.
+pub fn receipt_email(lang: &str, product: &str, id: &str) -> crate::email::Email {
+    crate::email::Email::named(lang, "noticeReceipt", &[("product", product)]).text(crate::i18n::t(
+        lang,
+        "email.noticeReference",
+        &[("id", id)],
+    ))
+}
+
+/// The decision on a removal request; the reviewer's note is shown as written.
+pub fn decision_email(
+    lang: &str,
+    product: &str,
+    id: &str,
+    actioned: bool,
+    note: &str,
+) -> crate::email::Email {
+    let m = |key: &str, args: &[(&str, &str)]| crate::i18n::t(lang, &format!("email.{key}"), args);
+    let email = crate::email::Email::new(
+        lang,
+        m("noticeDecisionSubject", &[("product", product)]),
+        m("noticeDecisionHeading", &[]),
+        m("noticeDecisionFooter", &[]),
     )
-    .await
+    .text(m(
+        if actioned {
+            "noticeDecisionActioned"
+        } else {
+            "noticeDecisionDismissed"
+        },
+        &[],
+    ));
+    let email = if note.is_empty() {
+        email
+    } else {
+        email.text(m("noticeDecisionWhy", &[("note", note)]))
+    };
+    email
+        .text(m("noticeReference", &[("id", id)]))
+        .small(m("noticeDecisionNote", &[]))
+}
+
+async fn send(s: &AppState, to: &str, message: &crate::email::Email, extra: Value) {
+    if let Err(e) =
+        crate::email::deliver(s, to, message, &uuid::Uuid::new_v4().to_string(), extra).await
     {
         eprintln!("notices: email failed: {}", e.detail);
     }
@@ -419,36 +447,16 @@ pub async fn decide(
         return Ok(Some(json!({"notice":id,"status":status})));
     };
     let lang = crate::i18n::normalize(language.as_deref().unwrap_or(""));
-    let product = [("product", state.settings.product_name.as_str())];
-    let subject = crate::i18n::t(lang, "email.noticeDecisionSubject", &product);
-    let mut outcome = crate::i18n::t(
-        lang,
-        if status == "actioned" {
-            "email.noticeDecisionActioned"
-        } else {
-            "email.noticeDecisionDismissed"
-        },
-        &[],
-    );
-    if !note.is_empty() {
-        // The reviewer's note is shown as written.
-        outcome.push_str("\n\n");
-        outcome.push_str(&crate::i18n::t(
-            lang,
-            "email.noticeDecisionWhy",
-            &[("note", note)],
-        ));
-    }
-    let body = crate::i18n::t(
-        lang,
-        "email.noticeDecisionBody",
-        &[("outcome", &outcome), ("id", id)],
-    );
     send(
         state,
         &email,
-        &subject,
-        &body,
+        &decision_email(
+            lang,
+            &state.settings.product_name,
+            id,
+            status == "actioned",
+            note,
+        ),
         json!({"kind":"notice_decision","notice":id}),
     )
     .await;

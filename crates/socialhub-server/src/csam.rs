@@ -341,32 +341,38 @@ pub(crate) async fn notify_match(
     outcome: &Outcome,
     id: &str,
 ) {
-    let body = format!(
-        "A {} matched known child sexual abuse material ({}).\n\nThe content was blocked and deleted at once (nothing is stored, only its hashes) and the account was suspended.\nNo content is attached or shown.\n\nReport: {id}\nAccount: {}\nContext: {} {}\n\nNext steps (legally required, see docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
-        subject.context.replace('_', " "),
-        outcome.provider.as_deref().unwrap_or("hash match"),
-        subject.account,
-        subject.context,
-        subject.reference,
-    );
     if let Some(to) = state.settings.moderation.admin_email.clone() {
-        let subject_line = format!(
-            "{}: URGENT CSAM match, report required",
-            state.settings.product_name
-        );
-        if let Err(e) = crate::api::deliver_email(
+        let text = match_text(&state.settings.product_name, subject, outcome, id);
+        if let Err(e) = crate::email::to_admin(
             state,
             &to,
-            &subject_line,
-            &body,
-            &uuid::Uuid::new_v4().to_string(),
-            json!({"email":to,"subject":subject_line,"body":body,"kind":"csam","report":id,"account":subject.account}),
+            text,
+            json!({"kind":"csam","report":id,"account":subject.account}),
         )
         .await
         {
             eprintln!("CSAM admin notification failed: {}", e.detail);
         }
     }
+}
+
+pub(crate) fn match_text(
+    product: &str,
+    subject: &Subject<'_>,
+    outcome: &Outcome,
+    id: &str,
+) -> (String, String) {
+    (
+        format!("{product}: URGENT CSAM match, report required"),
+        format!(
+        "A {} matched known child sexual abuse material ({}).\n\nThe content was blocked and deleted at once (nothing is stored, only its hashes) and the account was suspended.\nNo content is attached or shown.\n\nReport: {id}\nAccount: {}\nContext: {} {}\n\nNext steps (legally required, see docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
+            subject.context.replace('_', " "),
+            outcome.provider.as_deref().unwrap_or("hash match"),
+            subject.account,
+            subject.context,
+            subject.reference,
+        ),
+    )
 }
 
 /// Admin: CSAM reports (metadata only; no content is ever stored).

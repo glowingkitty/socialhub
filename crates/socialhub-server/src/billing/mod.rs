@@ -1146,7 +1146,8 @@ pub async fn reconcile(s: &AppState, stripe: &Stripe) -> Result<Value> {
 }
 
 /// About 7 days before a launch promo ends, one email (owner decision, 14 Dec 2026): what
-/// happens, that nothing is charged, and the price of Plus. Not for accounts that already pay.
+/// happens and that nothing is charged. Not for accounts that already pay or that turned
+/// these reminders off.
 async fn remind_promo_endings(s: &AppState) -> Result<u64> {
     let due: Vec<(String, String, Option<String>, DateTime<Utc>)> = sqlx::query_as(
         "SELECT a.id, a.email, a.language, g.expires_at FROM promo_grants g JOIN accounts a ON a.id=g.account_id
@@ -1172,39 +1173,43 @@ async fn remind_promo_endings(s: &AppState) -> Result<u64> {
         if claimed == 0 {
             continue;
         }
+        let links = match crate::email::optional::links(
+            s,
+            &account,
+            crate::email::optional::Kind::PlanReminders,
+        )
+        .await?
+        {
+            Some(links) => links,
+            None => continue,
+        };
         let lang = language.as_deref().map_or("en", crate::i18n::normalize);
-        let (date, price) = promo_words(lang, ends, s.settings.billing.prices.plus.month);
-        let args = [
-            ("product", s.settings.product_name.as_str()),
-            ("date", date.as_str()),
-            ("price", price.as_str()),
-        ];
-        let subject = crate::i18n::t(lang, "email.promoEndingSubject", &args);
-        let body = crate::i18n::t(lang, "email.promoEndingBody", &args);
+        let message = promo_email(lang, &s.settings, ends).optional(links);
         let id = crate::security::uid();
-        let mailbox =
-            json!({"email": email, "subject": subject, "body": body, "kind": "promo_ending"});
-        match crate::api::deliver_email(s, &email, &subject, &body, &id, mailbox).await {
+        match crate::email::deliver(s, &email, &message, &id, json!({"kind": "promo_ending"})).await
+        {
             Ok(()) => sent += 1,
             Err(e) => eprintln!("billing: promo reminder email failed: {}", e.detail),
         }
     }
     Ok(sent)
 }
-/// The end date and the monthly Plus price as the email's language writes them.
-fn promo_words(lang: &str, ends: DateTime<Utc>, cents: u64) -> (String, String) {
-    let amount = if cents.is_multiple_of(100) {
-        format!("{}", cents / 100)
-    } else {
-        format!("{}.{:02}", cents / 100, cents % 100)
-    };
-    match lang {
-        "de" => (
-            ends.format("%d.%m.%Y").to_string(),
-            format!("{} €", amount.replace('.', ",")),
-        ),
-        _ => (ends.format("%-d %b %Y").to_string(), format!("€{amount}")),
-    }
+/// Facts only (when it ends, what stays, no charge): prices or offers would be advertising, which
+/// needs the person's consent first (docs/specs/emails.md).
+pub fn promo_email(
+    lang: &str,
+    s: &crate::state::Settings,
+    ends: DateTime<Utc>,
+) -> crate::email::Email {
+    let date = crate::i18n::long_date(lang, ends);
+    let args = [
+        ("product", s.product_name.as_str()),
+        ("date", date.as_str()),
+    ];
+    crate::email::Email::named(lang, "promoEnding", &args).button(
+        crate::i18n::t(lang, "email.promoEndingButton", &[]),
+        format!("{}/?settings=plan", s.web_url().trim_end_matches('/')),
+    )
 }
 
 /// Account erasure (privacy.rs): queue the account's live subscriptions for cancellation. The

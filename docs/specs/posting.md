@@ -418,7 +418,7 @@ suspension they caused is active.
 the check confirms breaks the guidelines is hidden for everyone but its author at once and is a
 strike (`source: report`). The author is told, never who reported it:
 
-- **Email** (plain text, the existing mail path `api::deliver_email`): the category, the link to
+- **Email** (`email::deliver`, [emails.md](emails.md)): the category, the link to
   the hidden post and what the strike means next. No content of the post.
 - **Web push** to each subscribed browser: `{"v":1,"moderation":{"notice","post","kind"}}`, ids
   only; the service worker words it ("Your post was hidden") and opens the link.

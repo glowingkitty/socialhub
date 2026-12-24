@@ -963,24 +963,26 @@ async fn notify_review(state: &AppState, id: &str, moderation: &Value) {
     let Some(to) = state.settings.moderation.admin_email.clone() else {
         return;
     };
-    let subject = format!("{}: a post waits for review", state.settings.product_name);
-    let body = format!(
-        "A post is waiting for a person to review it.\n\nPost: {id}\nWhy: {}\n\nReview on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} allow|remove --reason \"…\"\n",
-        moderation["reason"].as_str().unwrap_or("")
-    );
-    let mail = uuid::Uuid::new_v4().to_string();
-    if let Err(e) = crate::api::deliver_email(
+    let why = moderation["reason"].as_str().unwrap_or("");
+    if let Err(e) = crate::email::to_admin(
         state,
         &to,
-        &subject,
-        &body,
-        &mail,
-        json!({"email":to,"subject":subject,"body":body,"kind":"review","post":id}),
+        review_text(&state.settings.product_name, id, why),
+        json!({"kind":"review","post":id}),
     )
     .await
     {
         eprintln!("moderation: review notification failed: {}", e.detail);
     }
+}
+
+pub(crate) fn review_text(product: &str, id: &str, why: &str) -> (String, String) {
+    (
+        format!("{product}: a post waits for review"),
+        format!(
+            "A post is waiting for a person to review it.\n\nPost: {id}\nWhy: {why}\n\nReview on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} allow|remove --reason \"…\"\n"
+        ),
+    )
 }
 
 /// Remove a pending post entirely (its media are unreferenced and expire with maintenance).

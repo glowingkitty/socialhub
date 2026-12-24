@@ -402,6 +402,7 @@ async fn has_native_app(s: &AppState, account: &str) -> Result<bool> {
 async fn email_setting(s: &AppState, account: &str, column: &str) -> Result<bool> {
     let column = match column {
         "message_requests" => "message_requests",
+        "plan_reminders" => "plan_reminders",
         _ => "connection_requests",
     };
     Ok(sqlx::query_scalar::<_, bool>(&format!(
@@ -417,6 +418,7 @@ async fn email_view(s: &AppState, account: &str) -> Result<Value> {
     Ok(json!({
         "connection_requests": email_setting(s, account, "connection_requests").await?,
         "message_requests": email_setting(s, account, "message_requests").await?,
+        "plan_reminders": email_setting(s, account, "plan_reminders").await?,
         "native_app": has_native_app(s, account).await?,
     }))
 }
@@ -430,6 +432,7 @@ async fn email_settings(State(s): State<AppState>, h: HeaderMap) -> Result<Json<
 struct EmailSettings {
     connection_requests: Option<bool>,
     message_requests: Option<bool>,
+    plan_reminders: Option<bool>,
 }
 async fn email_settings_set(
     State(s): State<AppState>,
@@ -437,19 +440,22 @@ async fn email_settings_set(
     ApiJson(d): ApiJson<EmailSettings>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
-    if d.connection_requests.is_none() && d.message_requests.is_none() {
+    if d.connection_requests.is_none() && d.message_requests.is_none() && d.plan_reminders.is_none()
+    {
         return Err(ApiError::invalid("invalid_settings"));
     }
     sqlx::query(
-        "INSERT INTO email_settings(account_id,connection_requests,message_requests)
-         VALUES($1,coalesce($2,true),coalesce($3,true))
+        "INSERT INTO email_settings(account_id,connection_requests,message_requests,plan_reminders)
+         VALUES($1,coalesce($2,true),coalesce($3,true),coalesce($4,true))
          ON CONFLICT (account_id) DO UPDATE SET
            connection_requests=coalesce($2,email_settings.connection_requests),
-           message_requests=coalesce($3,email_settings.message_requests), updated_at=now()",
+           message_requests=coalesce($3,email_settings.message_requests),
+           plan_reminders=coalesce($4,email_settings.plan_reminders), updated_at=now()",
     )
     .bind(&a.id)
     .bind(d.connection_requests)
     .bind(d.message_requests)
+    .bind(d.plan_reminders)
     .execute(&s.pool)
     .await?;
     Ok(Json(email_view(&s, &a.id).await?))
@@ -536,17 +542,15 @@ pub struct Notice {
     pub apns_kind: &'static str,
     /// The push text's message key (`server` namespace), in the recipient's language.
     pub push_key: &'static str,
-    /// The `email_settings` column.
-    pub email_column: &'static str,
-    pub email_body: fn(&str, &str, &str) -> (String, String),
+    /// The kind of email people can turn off, if this notice has one.
+    pub email: Option<crate::email::optional::Kind>,
 }
 impl Notice {
     pub const CONNECTION: Notice = Notice {
         push_flag: "request",
         apns_kind: "connection_request",
         push_key: "server.pushConnectionRequest",
-        email_column: "connection_requests",
-        email_body,
+        email: Some(crate::email::optional::Kind::ConnectionRequests),
     };
 }
 impl Notice {
@@ -557,8 +561,7 @@ impl Notice {
         push_flag: "group_join_request",
         apns_kind: "group_join_request",
         push_key: "server.pushGroupJoinRequest",
-        email_column: "",
-        email_body,
+        email: None,
     };
 }
 pub fn notify(s: &AppState, recipient: &str, notice: Notice) {
@@ -635,15 +638,12 @@ async fn deliver(
     if let Err(e) = crate::apns::alert_pushes(s, recipient, &text, notice.apns_kind, extra).await {
         eprintln!("requests: apns failed: {e:#}");
     }
-    if notice.email_column.is_empty() {
+    let Some(kind) = notice.email else {
         return Ok(());
-    }
+    };
     if has_native_app(s, recipient)
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))?
-        || !email_setting(s, recipient, notice.email_column)
-            .await
-            .map_err(|e| anyhow::anyhow!("{e:?}"))?
     {
         return Ok(());
     }
@@ -653,6 +653,12 @@ async fn deliver(
             .fetch_optional(&s.pool)
             .await?;
     let Some(email) = email else {
+        return Ok(());
+    };
+    let Some(links) = crate::email::optional::links(s, recipient, kind)
+        .await
+        .map_err(|e| anyhow::anyhow!("{e:?}"))?
+    else {
         return Ok(());
     };
     // At most one request email per hour (more requests are waiting in the app anyway).
@@ -670,28 +676,19 @@ async fn deliver(
     {
         return Ok(());
     }
-    let product = &s.settings.product_name;
-    let (subject, body) = (notice.email_body)(lang, product, s.settings.web_url());
+    let message = request_email(lang, &s.settings).optional(links);
     let id = uid();
-    crate::api::deliver_email(
-        s,
-        &email,
-        &subject,
-        &body,
-        &id,
-        json!({"email":email,"kind":notice.apns_kind,"subject":subject,"body":body}),
-    )
-    .await
-    .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    crate::email::deliver(s, &email, &message, &id, json!({"kind":notice.apns_kind}))
+        .await
+        .map_err(|e| anyhow::anyhow!("{e:?}"))?;
     Ok(())
 }
 /// The request email: no name, no photo, no hint who it is from.
-/// The connection request email (subject, body) in `lang`: names no one.
-pub fn email_body(lang: &str, product: &str, web_url: &str) -> (String, String) {
-    let args = [("product", product), ("web", web_url.trim_end_matches('/'))];
-    (
-        crate::i18n::t(lang, "email.connectionRequestSubject", &args),
-        crate::i18n::t(lang, "email.connectionRequestBody", &args),
+pub fn request_email(lang: &str, s: &crate::state::Settings) -> crate::email::Email {
+    let args = [("product", s.product_name.as_str())];
+    crate::email::Email::named(lang, "connectionRequest", &args).button(
+        crate::i18n::t(lang, "email.connectionRequestButton", &[]),
+        format!("{}/#people", s.web_url().trim_end_matches('/')),
     )
 }
 
@@ -737,16 +734,5 @@ mod tests {
         assert!(!valid_token(&"A".repeat(42)));
         assert!(!valid_token(&format!("{}.", "A".repeat(42))));
         assert_eq!(token_hash("abc").len(), 64);
-    }
-
-    #[test]
-    fn the_email_names_no_one() {
-        for lang in crate::i18n::languages() {
-            let (subject, body) = email_body(lang, "SocialHub", "https://app.example.org/");
-            assert!(body.contains("https://app.example.org/#people"), "{lang}");
-            assert!(!subject.contains("from") && !body.contains('{'), "{lang}");
-        }
-        let (subject, _) = email_body("en", "SocialHub", "https://app.example.org/");
-        assert_eq!(subject, "You have a new connection request");
     }
 }

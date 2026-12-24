@@ -389,14 +389,11 @@ pub async fn alert(s: &AppState, what: &str, body: &str) {
         return;
     };
     let subject = format!("{}: {what}", s.settings.product_name);
-    let id = uuid::Uuid::new_v4().to_string();
-    if let Err(e) = crate::api::deliver_email(
+    if let Err(e) = crate::email::to_admin(
         s,
         &to,
-        &subject,
-        body,
-        &id,
-        json!({"email":to,"subject":subject,"body":body,"kind":"push_alert"}),
+        (subject, body.to_owned()),
+        json!({"kind":"push_alert"}),
     )
     .await
     {

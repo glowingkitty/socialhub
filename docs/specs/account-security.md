@@ -92,7 +92,7 @@ protection needs a master-key rotation (same follow-up as above).
 
 ## Security alerts
 
-Short plain-text email plus a push to every device (web push and Apple alert), no IP and no
+Short email ([emails.md](emails.md)) plus a push to every device (web push and Apple alert), no IP and no
 location:
 
 | Event | Text |
@@ -104,7 +104,7 @@ location:
 | Recovery key created, replaced or removed | Your recovery key was changed: … / Your recovery key was removed: … |
 | Recovery key used | Your recovery key was used to sign in: …. The old key no longer works. |
 
-Every alert ends with "Not you? Open Settings > Security." Email subject: "<product>: security
+The table shows the push text; it ends with "Not you? Open Settings > Security." The email says the same with a button to the devices. Email subject: "<product>: security
 alert". The new-device alert is skipped when the same device's key-release alert was just sent.
 
 **Rate limits.** Every event is recorded in `security_events` (kind, platform label, method,

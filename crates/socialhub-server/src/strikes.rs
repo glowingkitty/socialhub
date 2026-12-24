@@ -640,6 +640,28 @@ pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Resu
         .fetch_optional(&s.pool)
         .await?
         .flatten();
+    crate::email::to_admin(
+        s,
+        &to,
+        suspension_text(
+            &s.settings.product_name,
+            s.settings.moderation.strike_days,
+            account,
+            username.as_deref().unwrap_or("?"),
+            standing,
+        ),
+        json!({"kind":"suspension","account":account}),
+    )
+    .await
+}
+
+pub(crate) fn suspension_text(
+    product: &str,
+    strike_days: i64,
+    account: &str,
+    username: &str,
+    standing: &Value,
+) -> (String, String) {
     let mut history = String::new();
     for st in standing["strikes"].as_array().into_iter().flatten() {
         history.push_str(&format!(
@@ -651,28 +673,20 @@ pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Resu
             st["expires_at"].as_str().unwrap_or(""),
         ));
     }
-    let subject = format!("{}: account suspended for review", s.settings.product_name);
-    let body = format!(
+    (
+        format!("{product}: account suspended for review"),
+        format!(
         "An account reached three strikes within {} days and is suspended until {}.\n\nAccount: {} (@{})\n\nStrikes:\n{}\nReview on the server:\n  socialhub-server moderation account {}\n  socialhub-server moderation strike-remove <strike id> --reason \"…\"\n  socialhub-server moderation lift {} --reason \"…\"\n  socialhub-server moderation extend {} --days <n> --reason \"…\"\n",
-        s.settings.moderation.strike_days,
+        strike_days,
         standing["suspended_until"].as_str().unwrap_or("?"),
         account,
-        username.as_deref().unwrap_or("?"),
+        username,
         history,
         account,
         account,
         account,
-    );
-    let id = uuid::Uuid::new_v4().to_string();
-    crate::api::deliver_email(
-        s,
-        &to,
-        &subject,
-        &body,
-        &id,
-        json!({"email":to,"subject":subject,"body":body,"kind":"suspension","account":account}),
+    ),
     )
-    .await
 }
 
 /// Record what the author of a hidden (reported) post or comment is told: the category, the
@@ -710,41 +724,40 @@ pub async fn create_notice(
     Ok(id)
 }
 
-/// The email about a hidden post or comment: plain text, no content of the post, never who
-/// reported it; the category, the link to the hidden post and what the strike means next
-/// (`next`, already in `lang`).
+/// The email about a hidden post or comment: no content of the post, never who reported it; the
+/// category, the link to the hidden post and what the strike means next (`next`, already in
+/// `lang`).
 #[allow(clippy::too_many_arguments)]
 pub fn notice_email(
     lang: &str,
-    product: &str,
-    web_url: &str,
+    s: &crate::state::Settings,
     notice: &str,
     kind: &str,
     post_id: &str,
     category: &str,
     next: &str,
-) -> (String, String) {
-    let (subject, body) = if kind == "comment_hidden" {
-        ("email.hiddenCommentSubject", "email.hiddenCommentBody")
+) -> crate::email::Email {
+    let name = if kind == "comment_hidden" {
+        "hiddenComment"
     } else {
-        ("email.hiddenPostSubject", "email.hiddenPostBody")
+        "hiddenPost"
     };
-    let link = format!(
-        "{}{}",
-        web_url.trim_end_matches('/'),
-        notice_link(notice, kind, post_id)
-    );
     let category = category_label(lang, category);
     let args = [
-        ("product", product),
+        ("product", s.product_name.as_str()),
         ("category", category.as_str()),
-        ("link", link.as_str()),
-        ("next", next),
     ];
-    (
-        crate::i18n::t(lang, subject, &args),
-        crate::i18n::t(lang, body, &args),
-    )
+    crate::email::Email::named(lang, name, &args)
+        .text(next.to_owned())
+        .button(
+            crate::i18n::t(lang, &format!("email.{name}Button"), &[]),
+            format!(
+                "{}{}",
+                s.web_url().trim_end_matches('/'),
+                notice_link(notice, kind, post_id)
+            ),
+        )
+        .small(crate::i18n::t(lang, "email.hiddenAppeal", &[]))
 }
 
 /// After the strike for a hidden post committed: email the author (if the account has an
@@ -773,23 +786,21 @@ async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
             .map_err(|e| anyhow::anyhow!(e.detail))?
     };
     if let Some(email) = email {
-        let (subject, body) = notice_email(
+        let message = notice_email(
             crate::i18n::normalize(language.as_deref().unwrap_or("")),
-            &s.settings.product_name,
-            s.settings.web_url(),
+            &s.settings,
             notice,
             &kind,
             &post_id,
             &category,
             standing["next_step"].as_str().unwrap_or(""),
         );
-        crate::api::deliver_email(
+        crate::email::deliver(
             s,
             &email,
-            &subject,
-            &body,
+            &message,
             &format!("moderation-{notice}"),
-            json!({"email":email,"subject":subject,"body":body,"kind":"moderation_notice","notice":notice}),
+            json!({"kind":"moderation_notice","notice":notice}),
         )
         .await
         .map_err(|e| anyhow::anyhow!(e.detail))?;

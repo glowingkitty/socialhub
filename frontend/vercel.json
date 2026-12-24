@@ -48,6 +48,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/email/:path*",
+      "destination": "https://socialhub-api.glowingkitty.com/api/email/:path*"
+    },
+    {
       "source": "/((?!assets/|pwa/|.*\\.).*)",
       "destination": "/index.html"
     }

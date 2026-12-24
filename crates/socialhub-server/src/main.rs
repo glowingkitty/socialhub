@@ -25,6 +25,13 @@ enum Command {
     CatalogImport,
     /// Import one reviewed photo with attribution and base64-encoded bytes from standard input.
     SpacePhotoImport,
+    /// Send one "[Test]" example of every email (made-up data) to the admin's own address
+    /// (`SOCIALHUB_ADMIN_EMAIL`), never to anyone else (docs/specs/emails.md).
+    EmailSamples {
+        /// Only this one, for example `code-signup`.
+        #[arg(long)]
+        only: Option<String>,
+    },
     /// Manage signup access on this server's database.
     SignupAccess {
         #[command(subcommand)]
@@ -474,6 +481,11 @@ async fn main() -> anyhow::Result<()> {
             println!("Development schema and bucket initialized")
         }
         Command::Migrate => state.migrate().await?,
+        Command::EmailSamples { only } => {
+            let sent =
+                socialhub_server::email::samples::send_to_admin(&state, only.as_deref()).await?;
+            println!("{sent} example emails sent to the admin address");
+        }
         Command::StorageCheck => {
             let key = format!("storage-check/{}", uuid::Uuid::new_v4());
             let body = uuid::Uuid::new_v4().as_bytes().repeat(65_536);

@@ -154,7 +154,7 @@ fn request_email_only_without_a_native_app_and_when_switched_on() {
     .unwrap();
     assert_eq!(
         native.get("/settings/email").unwrap(),
-        json!({"connection_requests":true,"message_requests":true,"native_app":true})
+        json!({"connection_requests":true,"message_requests":true,"plan_reminders":true,"native_app":true})
     );
     ask(&mut native);
     assert!(mails_to(&email(&s, "mail_native"), Duration::from_millis(1500)).is_empty());
@@ -163,7 +163,7 @@ fn request_email_only_without_a_native_app_and_when_switched_on() {
     let mut plain = s.user("mail_plain", false);
     assert_eq!(
         plain.get("/settings/email").unwrap(),
-        json!({"connection_requests":true,"message_requests":true,"native_app":false})
+        json!({"connection_requests":true,"message_requests":true,"plan_reminders":true,"native_app":false})
     );
     ask(&mut plain);
     let mails = mails_to(&email(&s, "mail_plain"), Duration::from_secs(5));
@@ -171,4 +171,61 @@ fn request_email_only_without_a_native_app_and_when_switched_on() {
     assert_eq!(mails[0]["subject"], "You have a new connection request");
     let text = mails[0].to_string();
     assert!(!text.contains("Mailrequester") && !text.contains("mail_requester"));
+
+    // Its unsubscribe link needs no login and names no account (docs/specs/emails.md).
+    let header = mails[0]["List-Unsubscribe"].as_str().unwrap();
+    let link = header.trim_matches(['<', '>']).to_owned();
+    assert_eq!(
+        mails[0]["List-Unsubscribe-Post"],
+        "List-Unsubscribe=One-Click"
+    );
+    assert!(mails[0]["html"].as_str().unwrap().contains(&link));
+    assert!(mails[0]["body"].as_str().unwrap().contains(&link));
+    let account = plain.account["id"].as_str().unwrap().to_owned();
+    assert!(!link.contains(&account) && !link.contains('@') && !link.contains("mail_plain"));
+    let http = reqwest::blocking::Client::new();
+    let mut setting = |name: &str| plain.get("/settings/email").unwrap()[name].clone();
+
+    // A mail scanner that opens every link changes nothing.
+    let page = http.get(&link).send().unwrap();
+    assert_eq!(page.status(), 200);
+    let page = page.text().unwrap();
+    assert!(page.contains("Stop these emails?") && page.contains("method=\"post\""));
+    assert_eq!(setting("connection_requests"), true);
+
+    // The mail app's own button: one POST, at once, and only this kind.
+    let one_click = |body: &'static str| {
+        http.post(&link)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(body)
+            .send()
+            .unwrap()
+    };
+    assert_eq!(one_click("List-Unsubscribe=One-Click").status(), 200);
+    assert_eq!(setting("connection_requests"), false);
+    assert_eq!(setting("plan_reminders"), true);
+    assert_eq!(one_click("on=1").status(), 200);
+    assert_eq!(setting("connection_requests"), true);
+
+    // The page with all email settings, with the same signed link.
+    let token = link.rsplit('/').next().unwrap();
+    let all = format!("{}/email/settings/{token}", s.base);
+    assert_eq!(http.get(&all).send().unwrap().status(), 200);
+    http.post(&all)
+        .body("plan-reminders=off")
+        .send()
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    assert_eq!(setting("plan_reminders"), false);
+    assert_eq!(setting("connection_requests"), true);
+
+    // Any other token opens nothing.
+    let other = format!(
+        "{}/email/unsubscribe/connection-requests/{}",
+        s.base,
+        "A".repeat(43)
+    );
+    assert_eq!(http.post(&other).send().unwrap().status(), 404);
+    assert_eq!(setting("connection_requests"), true);
 }

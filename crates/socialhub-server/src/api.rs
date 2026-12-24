@@ -359,17 +359,13 @@ async fn email_request(
             // reveal which addresses have accounts.
             crate::security::rate_strict(&s, &crate::security::email_key(&email), 5).await?;
             let lang = crate::i18n::email_language(&s, &email, Some(hint)).await;
-            let product = [("product", s.settings.product_name.as_str())];
-            let subject = crate::i18n::t(lang, "email.signupExistingSubject", &product);
-            let body = crate::i18n::t(lang, "email.signupExistingBody", &product);
             let id = uid();
-            deliver_email(
+            crate::email::deliver(
                 &s,
                 &email,
-                &subject,
-                &body,
+                &crate::email::existing_account(lang, &s.settings),
                 &id,
-                json!({"email":email,"existing":true,"subject":subject,"body":body}),
+                json!({"existing":true}),
             )
             .await?;
             return Ok(Json(
@@ -459,27 +455,25 @@ async fn create_email_code(
         let address = email.to_owned();
         let verification = id.clone();
         let send = async move {
-            use crate::key_release::EmailPurpose;
+            use crate::{email::Code, key_release::EmailPurpose};
             let lang = crate::i18n::email_language(&state, &address, hint.as_deref()).await;
-            let (subject_key, body_key) = match kind {
-                EmailPurpose::Login => ("email.codeLoginSubject", "email.codeLoginBody"),
-                EmailPurpose::LegacyLogin => {
-                    ("email.codeLegacyLoginSubject", "email.codeLegacyLoginBody")
-                }
-                EmailPurpose::Recovery => ("email.codeRecoverySubject", "email.codeRecoveryBody"),
-                _ => (
-                    "email.codeVerificationSubject",
-                    "email.codeVerificationBody",
-                ),
+            let kind = match kind {
+                EmailPurpose::Signup => Code::Signup,
+                EmailPurpose::Login => Code::Login,
+                EmailPurpose::LegacyLogin => Code::LegacyLogin,
+                EmailPurpose::Recovery => Code::Recovery,
+                EmailPurpose::Reauth => Code::Security,
+                EmailPurpose::Delete => Code::Delete,
             };
-            let args = [
-                ("product", state.settings.product_name.as_str()),
-                ("code", code.as_str()),
-            ];
-            let subject = crate::i18n::t(lang, subject_key, &args);
-            let body = crate::i18n::t(lang, body_key, &args);
-            let mailbox = json!({"email":address,"code":code,"subject":subject,"body":body});
-            deliver_email(&state, &address, &subject, &body, &verification, mailbox).await
+            let email = crate::email::code(lang, &state.settings.product_name, kind, &code);
+            crate::email::deliver(
+                &state,
+                &address,
+                &email,
+                &verification,
+                json!({"code":code}),
+            )
+            .await
         };
         match delivery {
             CodeDelivery::Required => {
@@ -506,108 +500,6 @@ async fn create_email_code(
         }
     }
     Ok(id)
-}
-/// Send one plain-text email through Brevo, SMTP, or (development only) the local mailbox, where
-/// `mailbox` is written as the file `<id>` instead.
-pub(crate) async fn deliver_email(
-    s: &AppState,
-    email: &str,
-    subject: &str,
-    body: &str,
-    id: &str,
-    mailbox: Value,
-) -> Result<()> {
-    if let Some(key) = &s.settings.brevo_api_key {
-        let unavailable = |_| ApiError::new(503, "email_delivery_unavailable");
-        let mut credential = reqwest::header::HeaderValue::from_str(key)
-            .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
-        credential.set_sensitive(true);
-        crate::http::builder()
-            .timeout(std::time::Duration::from_secs(10))
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(unavailable)?
-            .post("https://api.brevo.com/v3/smtp/email")
-            .header("api-key", credential)
-            .header("content-type", "application/json")
-            .body(
-                json!({
-                    "sender": {"email": s.settings.smtp_from, "name": s.settings.product_name},
-                    "to": [{"email": email}],
-                    "subject": subject,
-                    "textContent": body,
-                })
-                .to_string(),
-            )
-            .send()
-            .await
-            .map_err(unavailable)
-            .and_then(|response| {
-                if response.status().is_success() {
-                    Ok(())
-                } else {
-                    Err(ApiError::new(503, "email_delivery_unavailable"))
-                }
-            })?;
-    } else if let Some(host) = &s.settings.smtp_host {
-        use lettre::{
-            transport::smtp::authentication::Credentials, AsyncSmtpTransport, AsyncTransport,
-            Message, Tokio1Executor,
-        };
-        let message = Message::builder()
-            .from(
-                s.settings
-                    .smtp_from
-                    .parse()
-                    .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?,
-            )
-            .to(email
-                .parse()
-                .map_err(|_| ApiError::invalid("invalid_email"))?)
-            .subject(subject)
-            .body(body.to_string())
-            .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
-        let relay = if s.settings.smtp_tls == "tls" {
-            AsyncSmtpTransport::<Tokio1Executor>::relay(host)
-        } else {
-            AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host)
-        };
-        let mut transport = relay
-            .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?
-            .port(s.settings.smtp_port)
-            .timeout(Some(std::time::Duration::from_secs(10)));
-        if let Some(user) = &s.settings.smtp_user {
-            transport = transport.credentials(Credentials::new(
-                user.clone(),
-                s.settings.smtp_password.clone().unwrap_or_default(),
-            ))
-        }
-        transport
-            .build()
-            .send(message)
-            .await
-            .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
-    } else if !s.settings.development {
-        return Err(ApiError::new(503, "email_delivery_unavailable"));
-    } else {
-        use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-        let dir = std::path::Path::new(".local/development-mailbox");
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
-            .create(dir)
-            .map_err(|_| ApiError::new(500, "internal_error"))?;
-        use std::io::Write;
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(dir.join(id))
-            .map_err(|_| ApiError::new(500, "internal_error"))?;
-        f.write_all(mailbox.to_string().as_bytes())
-            .map_err(|_| ApiError::new(500, "internal_error"))?;
-    }
-    Ok(())
 }
 /// 3–40 characters, starting with a–z, then a–z, 0–9 or `_`.
 pub fn valid_username(name: &str) -> bool {

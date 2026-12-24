@@ -505,14 +505,13 @@ async fn reauth_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used,purpose)VALUES($1,$2,$3,now()+interval '10 minutes',0,false,$4)")
         .bind(&id).bind(&email).bind(purpose.verifier(&id, &code)).bind(purpose.as_str()).execute(&s.pool).await?;
     let lang = crate::i18n::of(&a);
-    let args = [
-        ("product", s.settings.product_name.as_str()),
-        ("code", code.as_str()),
-    ];
-    let subject = crate::i18n::t(lang, "email.securityCodeSubject", &args);
-    let body = crate::i18n::t(lang, "email.securityCodeBody", &args);
-    let mailbox = json!({"email": email, "code": code, "subject": subject, "body": body});
-    crate::api::deliver_email(&s, &email, &subject, &body, &id, mailbox).await?;
+    let message = crate::email::code(
+        lang,
+        &s.settings.product_name,
+        crate::email::Code::Security,
+        &code,
+    );
+    crate::email::deliver(&s, &email, &message, &id, json!({"code": code})).await?;
     Ok(Json(json!({"verification_id": id})))
 }
 
@@ -682,6 +681,77 @@ pub fn text(
     )
 }
 
+/// The alert email: what happened, on which kind of device and when (UTC; no location), and the
+/// way to the devices list.
+pub fn alert_email(
+    lang: &str,
+    s: &crate::state::Settings,
+    alert: Alert,
+    platform: &str,
+    method: Option<&str>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> crate::email::Email {
+    let m = |key: &str| crate::i18n::t(lang, &format!("email.{key}"), &[]);
+    let signed_in = matches!(alert, Alert::NewDevice | Alert::KeyRelease);
+    let heading = match alert {
+        Alert::NewDevice | Alert::KeyRelease => "alertNewDevice",
+        Alert::PasswordChanged => "alertPasswordChanged",
+        Alert::PasskeyAdded => "alertPasskeyAdded",
+        Alert::PasskeyRemoved => "alertPasskeyRemoved",
+        Alert::BackupCodesChanged => "alertBackupCodesChanged",
+        Alert::BackupCodeUsed => "alertBackupCodeUsed",
+        Alert::RecoveryKeyChanged => "alertRecoveryKeyChanged",
+        Alert::RecoveryKeyRemoved => "alertRecoveryKeyRemoved",
+        Alert::RecoveryKeyUsed => "alertRecoveryKeyUsed",
+        Alert::SecondFactorChanged => "alertSecondFactorChanged",
+        Alert::SecondFactorOff => "alertSecondFactorOff",
+    };
+    let detail = match (alert, method) {
+        (Alert::KeyRelease, Some("email_code")) => Some("alertMethodEmailCode"),
+        (Alert::KeyRelease, Some("authenticator")) => Some("alertMethodAuthenticator"),
+        (Alert::KeyRelease, Some("passkey")) => Some("alertMethodPasskey"),
+        (Alert::KeyRelease, Some("pairing")) => Some("alertMethodPairing"),
+        (Alert::KeyRelease, Some("password")) => Some("alertMethodPassword"),
+        (Alert::BackupCodeUsed, _) => Some("alertBackupCodeUsedText"),
+        (Alert::RecoveryKeyUsed, _) => Some("alertRecoveryKeyUsedText"),
+        (Alert::SecondFactorOff, _) => Some("alertSecondFactorOffText"),
+        _ => None,
+    };
+    let mut place = crate::i18n::t(
+        lang,
+        "email.alertWhere",
+        &[
+            ("device", &label(lang, platform)),
+            ("time", &crate::i18n::short_time(lang, at)),
+        ],
+    );
+    if let Some(detail) = detail {
+        place = format!("{place}\n{}", m(detail));
+    }
+    let (button, note) = if signed_in {
+        ("alertDevicesButton", "alertDevicesNote")
+    } else {
+        ("alertSettingsButton", "alertSettingsNote")
+    };
+    crate::email::Email::new(
+        lang,
+        crate::i18n::t(
+            lang,
+            "email.securityAlertSubject",
+            &[("product", s.product_name.as_str())],
+        ),
+        m(heading),
+        m("securityAlertFooter"),
+    )
+    .text(place)
+    .text(m("alertNothingToDo"))
+    .button(
+        m(button),
+        format!("{}/?settings=security", s.web_url().trim_end_matches('/')),
+    )
+    .small(m(note))
+}
+
 /// Record a security event and, within the rate limits, email the account and push to its
 /// devices. Delivery problems are logged; they never fail the caller.
 pub async fn alert(
@@ -746,18 +816,14 @@ async fn deliver(
     }
     let lang = crate::i18n::account_language(s, account_id).await;
     let sentence = text(lang, alert, platform, method, at);
-    let product = [("product", s.settings.product_name.as_str())];
-    let subject = crate::i18n::t(lang, "email.securityAlertSubject", &product);
-    let body = crate::i18n::t(lang, "email.securityAlertBody", &[("alert", &sentence)]);
-    let mailbox = json!({"email": email, "subject": subject, "body": body, "kind": "security_alert", "alert": alert.kind()});
-    if let Err(e) = crate::api::deliver_email(
+    let message = alert_email(lang, &s.settings, alert, platform, method, at);
+    if let Err(e) = crate::email::deliver(
         s,
         &email,
-        &subject,
-        &body,
+        &message,
         // Unique across test schemas too (event ids restart in each one).
         &format!("security-{account_id}-{id}"),
-        mailbox,
+        json!({"kind": "security_alert", "alert": alert.kind()}),
     )
     .await
     {

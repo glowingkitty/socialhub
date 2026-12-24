@@ -953,28 +953,32 @@ async fn notify_priority(s: &AppState, report: &str, kind: &str, target: &str, c
     if !crate::notices::first_today(s, &key).await {
         return;
     }
-    let subject = format!(
-        "{}: priority report ({}), review needed",
-        s.settings.product_name,
-        category.replace('_', " ")
-    );
-    let body = format!(
-        "A priority report waits for a person ({}).\n\nReport: {report}\nReported {}: {target}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {report} dismiss|remove --reason \"…\"\n",
-        category.replace('_', " "),
-        kind.replace('_', " "),
-    );
-    if let Err(e) = crate::api::deliver_email(
+    if let Err(e) = crate::email::to_admin(
         s,
         &to,
-        &subject,
-        &body,
-        &uuid::Uuid::new_v4().to_string(),
-        json!({"email":to,"subject":subject,"body":body,"kind":"priority_report","report":report}),
+        priority_text(&s.settings.product_name, report, kind, target, category),
+        json!({"kind":"priority_report","report":report}),
     )
     .await
     {
         eprintln!("reports: priority notification failed: {}", e.detail);
     }
+}
+
+pub(crate) fn priority_text(
+    product: &str,
+    report: &str,
+    kind: &str,
+    target: &str,
+    category: &str,
+) -> (String, String) {
+    let (kind, category) = (kind.replace('_', " "), category.replace('_', " "));
+    (
+        format!("{product}: priority report ({category}), review needed"),
+        format!(
+            "A priority report waits for a person ({category}).\n\nReport: {report}\nReported {kind}: {target}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {report} dismiss|remove --reason \"…\"\n"
+        ),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

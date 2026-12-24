@@ -133,6 +133,23 @@
     "devices",
     "password-reset"
    ]
+  },
+  {
+   "name": "emails",
+   "paths": [
+    "^crates/socialhub-server/src/email/",
+    "^frontend/src/lib/i18n/messages/[^/]+/email\\.json$"
+   ],
+   "rust": [
+    "language",
+    "account_security",
+    "invite_links",
+    "privacy",
+    "priority_reports",
+    "moderation_attempts",
+    "quotas"
+   ],
+   "web": []
   }
  ],
  "seconds": {

@@ -55,7 +55,7 @@ fn the_account_language_is_validated_stored_and_used_for_emails() {
     assert!(m["body"]
         .as_str()
         .unwrap()
-        .starts_with("Dein Code, um eine Sicherheitsänderung in SocialHub zu bestätigen: "));
+        .starts_with("Dein Sicherheitscode: "));
 
     // The core's setter stores it too; `null` is English again.
     assert_eq!(ada.set_language("en").unwrap()["language"], "en");
@@ -68,7 +68,7 @@ fn the_account_language_is_validated_stored_and_used_for_emails() {
         .unwrap();
     assert_eq!(
         mail(&field(&sent, "verification_id"))["subject"],
-        "SocialHub security code"
+        "Your SocialHub security code"
     );
 
     // Only a signed-in device can set it.
@@ -90,7 +90,7 @@ fn the_signup_code_email_uses_the_requests_language() {
     assert_eq!(c.set_language("de").unwrap(), json!({}));
     let sent = c.request_email_code(&email(&s, "neu")).unwrap();
     let m = mail(&field(&sent, "verification_id"));
-    assert_eq!(m["subject"], "Dein SocialHub-Bestätigungscode");
+    assert_eq!(m["subject"], "Dein SocialHub-Registrierungscode");
     assert!(m["body"]
         .as_str()
         .unwrap()
@@ -104,21 +104,18 @@ fn the_signup_code_email_uses_the_requests_language() {
         )
         .unwrap();
     let m = mail(&field(&sent, "verification_id"));
-    assert_eq!(m["subject"], "SocialHub verification code");
+    assert_eq!(m["subject"], "Your SocialHub sign-up code");
 
-    // An unsupported language writes English, byte for byte as before.
+    // An unsupported language writes English.
     let mut other = s.client();
     other.language = "es".into();
     let sent = other.request_email_code(&email(&s, "nieuw")).unwrap();
     let m = mail(&field(&sent, "verification_id"));
-    assert_eq!(m["subject"], "SocialHub verification code");
-    assert_eq!(
-        m["body"],
-        format!(
-            "Your SocialHub verification code: {}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
-            m["code"].as_str().unwrap()
-        )
-    );
+    assert_eq!(m["subject"], "Your SocialHub sign-up code");
+    assert!(m["body"].as_str().unwrap().starts_with(&format!(
+        "Your sign-up code: {}\n\nEnter it in SocialHub to create your account.\n\nValid for 10 minutes.\n",
+        m["code"].as_str().unwrap()
+    )));
 }
 
 #[test]
@@ -136,7 +133,7 @@ fn the_apps_language_op_reaches_the_account() {
         .call("email_code", &json!({"email": address}), None)
         .unwrap();
     let m = mail(&field(&sent, "verification_id"));
-    assert_eq!(m["subject"], "Dein SocialHub-Bestätigungscode");
+    assert_eq!(m["subject"], "Dein SocialHub-Registrierungscode");
     core.call(
         "signup",
         &json!({"email":address,"username":"lena","password":PASSWORD,

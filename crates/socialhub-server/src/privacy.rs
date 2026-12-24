@@ -184,7 +184,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("link_chats_received", "SELECT sender_id, link_version, created_at FROM link_chats WHERE owner_id=$1"),
         ("group_join_requests", "SELECT conversation_id, state, created_at FROM group_join_requests WHERE account_id=$1"),
         ("group_invite_links_created", "SELECT conversation_id, version, expires_at, max_joins, joins, created_at FROM group_invite_links WHERE created_by=$1"),
-        ("email_settings", "SELECT connection_requests, message_requests, updated_at FROM email_settings WHERE account_id=$1"),
+        ("email_settings", "SELECT connection_requests, message_requests, plan_reminders, updated_at FROM email_settings WHERE account_id=$1"),
         // Message requests: the sealed text stays sealed (only your devices can open it); a
         // request you sent that was declined reads as pending, as it does in the app.
         ("message_requests", "SELECT id, sender_id, recipient_id, CASE WHEN state='declined' AND sender_id=$1 THEN 'pending' ELSE state END AS state, chat_id, created_at, CASE WHEN state='declined' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction, CASE WHEN sender_id=$1 THEN sender_copy ELSE message END AS sealed_message FROM message_requests WHERE sender_id=$1 OR recipient_id=$1"),
@@ -298,20 +298,18 @@ async fn delete_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Js
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used,purpose)VALUES($1,$2,$3,now()+interval '10 minutes',0,false,$4)")
         .bind(&id).bind(&email).bind(purpose.verifier(&id, &code)).bind(purpose.as_str()).execute(&s.pool).await?;
     let lang = crate::i18n::of(&a);
-    let args = [
-        ("product", s.settings.product_name.as_str()),
-        ("code", code.as_str()),
-    ];
-    let body = crate::i18n::t(lang, "email.deleteCodeBody", &args);
-    let subject = crate::i18n::t(lang, "email.deleteCodeSubject", &args);
-    let mailbox = json!({"email": email, "subject": subject, "body": body});
-    crate::api::deliver_email(
+    let message = crate::email::code(
+        lang,
+        &s.settings.product_name,
+        crate::email::Code::Delete,
+        &code,
+    );
+    crate::email::deliver(
         &s,
         &email,
-        &subject,
-        &body,
+        &message,
         &format!("delete-code-{id}"),
-        mailbox,
+        json!({}),
     )
     .await?;
     Ok(Json(json!({"verification_id":id})))
@@ -1333,19 +1331,26 @@ pub async fn send_confirmation(
     email: &str,
     username: &str,
 ) -> Result<()> {
-    let args = [
-        ("product", s.settings.product_name.as_str()),
-        ("username", username),
-    ];
-    let subject = crate::i18n::t(lang, "email.deletedSubject", &args);
-    let body = if username.is_empty() {
-        crate::i18n::t(lang, "email.deletedBody", &args)
-    } else {
-        crate::i18n::t(lang, "email.deletedBodyNamed", &args)
-    };
-    let mailbox = json!({"email": email, "subject": subject, "body": body});
     let name = format!("deleted-{}", security::uid());
-    crate::api::deliver_email(s, email, &subject, &body, &name, mailbox).await
+    let message = deleted_email(lang, &s.settings.product_name, username);
+    crate::email::deliver(s, email, &message, &name, json!({})).await
+}
+
+pub fn deleted_email(lang: &str, product: &str, username: &str) -> crate::email::Email {
+    let args = [("product", product), ("username", username)];
+    let m = |key: &str| crate::i18n::t(lang, &format!("email.{key}"), &args);
+    crate::email::Email::new(
+        lang,
+        m("deletedSubject"),
+        m("deletedHeading"),
+        m("deletedFooter"),
+    )
+    .text(m(if username.is_empty() {
+        "deletedText"
+    } else {
+        "deletedTextNamed"
+    }))
+    .small(m("deletedNote"))
 }
 
 /// Check a sign-in that may belong to a deleted identity: `410 account_deleted`.

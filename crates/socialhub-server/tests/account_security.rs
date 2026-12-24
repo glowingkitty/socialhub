@@ -160,12 +160,10 @@ fn devices_are_listed_and_signed_out_one_by_one_or_all_at_once() {
     assert_eq!(events(&s, &account, "key_release"), (2, 1));
     let mail = alert_mail(&s, &account, "key_release");
     let body = mail["body"].as_str().unwrap();
+    assert!(body.starts_with("New device signed in\n\nMac, "), "{body}");
     assert!(
-        body.starts_with("A new device got access to your account with an email code: Mac, "),
-        "{body}"
-    );
-    assert!(
-        body.contains("UTC. Not you? Open Settings > Security."),
+        body.contains("UTC\nSigned in with an email code.\n")
+            && body.contains("/?settings=security"),
         "{body}"
     );
     assert_eq!(mail["subject"], "SocialHub: security alert");
@@ -337,7 +335,7 @@ fn credential_changes_need_a_recent_reauthentication() {
     assert!(mail["body"]
         .as_str()
         .unwrap()
-        .starts_with("Your password was changed: iPhone, "));
+        .starts_with("Your password was changed\n\niPhone, "));
     // Twice within 10 minutes: recorded, notified once.
     ok(
         &mut core,
