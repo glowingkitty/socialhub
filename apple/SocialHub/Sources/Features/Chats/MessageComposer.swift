@@ -2,7 +2,7 @@
 // keyboard's place), and a Send button that only appears when there is something to send: its
 // slot grows from nothing while the field shrinks, and the button springs in (scale .4 → 1,
 // fade, 200 ms) and eases out (160 ms). Reduce Motion: no movement. Guests see the attach
-// button dimmed; tapping it shows "Create an account to send files".
+// button dimmed; tapping it says that this needs an account.
 //
 // "@" opens the space and event picker above the field (docs/specs/chat-mentions.md, MentionViews.swift).
 //

@@ -103,7 +103,8 @@ public enum CoreErrors {
         ("message_too_large", L10n.Errors.messageTooLarge),
         // Native only: the 4 MiB check before upload (web real.ts throws this sentence).
         ("attachment_too_large", L10n.Errors.attachmentTooLarge),
-        ("account_required", L10n.Errors.accountRequiredFiles),
+        ("account_required", L10n.Errors.accountRequired),
+        ("email_delivery_unavailable", L10n.Errors.emailDeliveryUnavailable),
         ("username_taken", L10n.Errors.usernameTaken),
         ("invalid_username", L10n.Errors.invalidUsername),
         ("guest_daily_call_limit", L10n.Errors.guestDailyCallLimitMinutes),
@@ -154,6 +155,7 @@ public enum CoreErrors {
         ("signup_full", L10n.Errors.signupFull),
         ("signup_email_not_allowed", L10n.Errors.signupEmailNotAllowed),
         ("signup_email_domain_not_allowed", L10n.Errors.signupEmailDomainNotAllowed),
+        ("email_delivery_unavailable", L10n.Errors.emailDeliveryUnavailable),
         ("transport_failed", L10n.Errors.serverUnreachable),
     ] }
 

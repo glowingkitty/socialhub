@@ -1,6 +1,6 @@
 {
   "guestDailyCallLimitMinutes": "Apple app wording of the guest call limit (code guest_daily_call_limit).",
-  "accountRequiredFiles": "Apple app wording of code account_required.",
+  "accountRequired": "Any action a guest cannot do (block someone, send a file): code account_required.",
   "ownConnectionCodeScan": "Apple app wording of code own_connection_code.",
   "connectionCodeExpiredLink": "Apple app wording of code connection_code_expired.",
   "guestDataRequiresSignupDevice": "Apple app wording of code guest_data_requires_signup.",

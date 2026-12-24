@@ -1178,7 +1178,9 @@ final class LiveSessionTests: XCTestCase {
             XCTFail("expected account_required")
         } catch {
             XCTAssertEqual(error as? CoreError, .accountRequired)
-            XCTAssertEqual(CoreErrors.message(error), "Create an account to send files.")
+            XCTAssertEqual(CoreErrors.message(error), "Create a free account to do this.")
+            XCTAssertEqual(CoreErrors.accountMessage(CoreError("503: email_delivery_unavailable")),
+                           "We can’t send emails right now. Please try again in a few minutes.")
         }
         XCTAssertFalse(bridge.ops().contains("chat_send"))
     }

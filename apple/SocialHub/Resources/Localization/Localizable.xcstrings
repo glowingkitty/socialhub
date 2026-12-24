@@ -31395,34 +31395,17 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create a free account to send photos and files."
+            "value": "Create a free account to do this."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erstell ein kostenloses Konto, um Fotos und Dateien zu senden."
-          }
-        }
-      }
-    },
-    "errors.accountRequiredFiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create an account to send files."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erstell ein Konto, um Dateien zu senden."
+            "value": "Dafür brauchst du ein kostenloses Konto."
           }
         }
       },
-      "comment": "Apple app wording of code account_required."
+      "comment": "Any action a guest cannot do (block someone, send a file): code account_required."
     },
     "errors.adminRequired": {
       "extractionState": "manual",
@@ -31710,6 +31693,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese E-Mail wird schon von einem Konto verwendet. Melde dich stattdessen an."
+          }
+        }
+      }
+    },
+    "errors.emailDeliveryUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We can’t send emails right now. Please try again in a few minutes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir können gerade keine E-Mails senden. Versuch es in ein paar Minuten noch einmal."
           }
         }
       }

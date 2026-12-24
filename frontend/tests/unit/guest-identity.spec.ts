@@ -9,7 +9,7 @@ import {
 import { SIGNUP_STEPS, nextSignupStep, signupProgress } from '../../src/lib/signup-steps';
 import { connectionQrText, parseConnectionQr } from '../../src/lib/connection-qr';
 import { banners, clearBanners, dismissBanner, pushBanner } from '../../src/lib/notifications';
-import { errorCode, friendlyError } from '../../src/lib/backend/errors';
+import { errorCode, accountErrorMessage, friendlyError } from '../../src/lib/backend/errors';
 
 const root = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const TOKEN = `v1.dev_abc123.1764240025.${'a'.repeat(64)}.${'B'.repeat(43)}`;
@@ -123,7 +123,8 @@ test('rate-limit and permission errors read as friendly sentences', () => {
   expect(friendlyError(new Error('429: message_rate_limited'))).toBe('You’re sending messages very fast. Try again in a moment.');
   expect(friendlyError(new Error('429: connection_rate_limited'))).toMatch(/connection requests today/);
   expect(friendlyError(new Error('429: qr_rate_limited'))).toMatch(/QR code/);
-  expect(friendlyError(new Error('403: account_required'))).toBe('Create a free account to send photos and files.');
+  expect(friendlyError(new Error('403: account_required'))).toBe('Create a free account to do this.');
+  expect(accountErrorMessage(new Error('503: email_delivery_unavailable'))).toBe('We can’t send emails right now. Please try again in a few minutes.');
   expect(friendlyError(new Error('409: username_taken'))).toBe('That username is already taken.');
   expect(friendlyError(new Error('500: boom'), 'fallback')).toBe('fallback');
   expect(errorCode(new Error('413: message_too_large'))).toBe('message_too_large');

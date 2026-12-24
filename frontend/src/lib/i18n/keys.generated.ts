@@ -1786,7 +1786,6 @@ export interface MessageParams {
   "errors.aboutCheckUnavailable": undefined;
   "errors.aboutGuidelines": undefined;
   "errors.accountRequired": undefined;
-  "errors.accountRequiredFiles": undefined;
   "errors.adminRequired": undefined;
   "errors.alreadyConnected": undefined;
   "errors.attachmentTooLarge": undefined;
@@ -1804,6 +1803,7 @@ export interface MessageParams {
   "errors.deviceEnrollmentPending": undefined;
   "errors.documentTooLarge": undefined;
   "errors.emailAlreadyRegistered": undefined;
+  "errors.emailDeliveryUnavailable": undefined;
   "errors.fallback": undefined;
   "errors.groupCheckRateLimited": undefined;
   "errors.groupFull": undefined;

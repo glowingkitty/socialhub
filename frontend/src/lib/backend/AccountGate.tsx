@@ -29,7 +29,7 @@ import { ReauthDialog } from "../components/SecuritySettings";
 import { ProtectAccountDialog, RecoveryKeySave } from "../components/AccountProtection";
 import { isProtected } from "../protect-account";
 import { t } from "#lib/i18n";
-import type { PlainMessageKey } from "./errors";
+import { accountErrorMessage } from "./errors";
 import { formatTime } from "#lib/i18n/format";
 import "./AccountGate.css";
 
@@ -74,50 +74,6 @@ function useUsernameCheck(value: string) {
   return check;
 }
 
-/**
- * Core error codes → short sentences (`errors.*`, the same keys as the Apple app's
- * `CoreErrors.account`); unknown codes are shown as they are.
- */
-const ACCOUNT_ERRORS: Record<string, PlainMessageKey> = {
-  "invalid_verification": "errors.invalidVerification",
-  wrong_password: "errors.wrongPassword",
-  too_many_attempts: "errors.tooManyAttempts",
-  passkey_unavailable: "errors.passkeyUnavailable",
-  passkey_cancelled: "errors.passkeyCancelled",
-  passkey_prf_unavailable: "errors.passkeyPrfUnavailable",
-  passkey_setup_incomplete: "errors.passkeySetupIncomplete",
-  passkey_unknown: "errors.passkeyUnknown",
-  passkey_verification_failed: "errors.passkeyVerificationFailed",
-  password_too_short: "errors.passwordTooShort",
-  password_too_common: "onboarding.passwordStrengthCommon",
-  password_too_long: "errors.passwordTooLong",
-  invalid_migration_code: "errors.invalidMigrationCode",
-  invalid_credentials: "errors.invalidCredentials",
-  invalid_authenticator_code: "errors.invalidAuthenticatorCode",
-  login_expired: "errors.loginExpired",
-  no_recovery_key: "errors.recoveryFailed",
-  account_not_found: "errors.recoveryFailed",
-  invalid_recovery_key: "errors.invalidRecoveryKey",
-  wrong_recovery_key: "errors.invalidRecoveryKey",
-  invalid_backup_code: "errors.invalidBackupCode",
-  invalid_reset_challenge: "errors.resetExpired",
-  no_recovery_passkey: "errors.noRecoveryPasskey",
-  email_already_registered: "errors.emailAlreadyRegistered",
-  guest_data_requires_signup: "errors.guestDataRequiresSignup",
-  username_taken: "errors.usernameTakenPickAnother",
-  invalid_username: "errors.invalidUsername",
-  signup_full: "errors.signupFull",
-  signup_email_not_allowed: "errors.signupEmailNotAllowed",
-  signup_email_domain_not_allowed: "errors.signupEmailDomainNotAllowed",
-  transport_failed: "errors.serverUnreachable",
-  locked_elsewhere: "errors.lockedElsewhere",
-};
-function message(error: unknown) {
-  const raw = error instanceof Error ? error.message : String(error);
-  for (const [code, key] of Object.entries(ACCOUNT_ERRORS)) if (raw.includes(code)) return t(key);
-  return raw;
-}
-
 function useBusy() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -131,7 +87,7 @@ function useBusy() {
       await task();
     } catch (e) {
       // Declined "Use here": nothing happened, nothing to report.
-      if (!String((e as Error)?.message ?? e).includes("locked_elsewhere")) setError(message(e));
+      if (!String((e as Error)?.message ?? e).includes("locked_elsewhere")) setError(accountErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -422,7 +378,7 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
       await api?.setName(name.trim());
       onNext();
     } catch (error) {
-      setNameError(message(error));
+      setNameError(accountErrorMessage(error));
     } finally {
       setSaving(false);
     }

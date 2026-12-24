@@ -3538,10 +3538,8 @@ extension L10n {
         public static var aboutCheckUnavailable: String { L10n.string("errors.aboutCheckUnavailable", "Public text can’t be checked right now, so it wasn’t saved. Try again later.") }
         /// This text can’t be public: it breaks the community guidelines. Change it or keep it for people you’ve met.
         public static var aboutGuidelines: String { L10n.string("errors.aboutGuidelines", "This text can’t be public: it breaks the community guidelines. Change it or keep it for people you’ve met.") }
-        /// Create a free account to send photos and files.
-        public static var accountRequired: String { L10n.string("errors.accountRequired", "Create a free account to send photos and files.") }
-        /// Create an account to send files.
-        public static var accountRequiredFiles: String { L10n.string("errors.accountRequiredFiles", "Create an account to send files.") }
+        /// Create a free account to do this.
+        public static var accountRequired: String { L10n.string("errors.accountRequired", "Create a free account to do this.") }
         /// Only group admins can do that.
         public static var adminRequired: String { L10n.string("errors.adminRequired", "Only group admins can do that.") }
         /// You’re already connected.
@@ -3576,6 +3574,8 @@ extension L10n {
         public static var documentTooLarge: String { L10n.string("errors.documentTooLarge", "Documents can be up to 10 MB.") }
         /// An account already uses this email. Log in instead.
         public static var emailAlreadyRegistered: String { L10n.string("errors.emailAlreadyRegistered", "An account already uses this email. Log in instead.") }
+        /// We can’t send emails right now. Please try again in a few minutes.
+        public static var emailDeliveryUnavailable: String { L10n.string("errors.emailDeliveryUnavailable", "We can’t send emails right now. Please try again in a few minutes.") }
         /// Something went wrong. Try again.
         public static var fallback: String { L10n.string("errors.fallback", "Something went wrong. Try again.") }
         /// You’ve tried a lot of group names in a short time. Try again in a while.
