@@ -27,6 +27,18 @@
  },
  "areas": [
   {
+   "name": "blocks and message requests",
+   "paths": [
+    "^crates/socialhub-server/src/(message_requests|blocks)\\.rs$"
+   ],
+   "rust": [
+    "blocks"
+   ],
+   "web": [
+    "message-requests"
+   ]
+  },
+  {
    "name": "billing",
    "paths": [
     "^crates/socialhub-server/src/billing/",

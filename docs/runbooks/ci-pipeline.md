@@ -108,3 +108,10 @@ the shared Apple queue in the dev-host connector (`openmates-dev-mcp/apple_ci_qu
 Rollback: every queue change keeps the previous file as
 `~/.local/state/devmcp-apple-ci/apple_ci_queue.before-<change>-<time>.py`; copy it back (the timer
 loads the code fresh each tick). SocialHub changes roll back by reverting their commit.
+
+## A server fix while dev holds app changes
+
+A server-only release refuses app changes, so an urgent server fix is built on `origin/main` (one commit, only
+code and tests of `crates/socialhub-server`). Merge it into dev and land the merge with `scripts/ci-submit.sh`.
+Then, from a clean checkout of `origin/dev`: `node scripts/ci/hotfix-check.mjs FULL_SHA` runs Tier 1 on exactly
+that fix, and `promote-server.mjs FULL_SHA --check` / `--release` go on as for every server release.
