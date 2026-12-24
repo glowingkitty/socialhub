@@ -16,6 +16,9 @@ always mirrors what is live: when a privacy change ships, its sheet changes in t
   in `frontend/src/lib/learn-more-samples.ts` (generated avatars, invented names, no photos).
 - Texts: `learnMore` (page) and `featurePrivacy` (sheets and the data list), EN and DE; the i18n
   build generates them for Apple too.
+- Apple: `apple/SocialHub/Sources/Features/LearnMore/LearnMoreView.swift` with the same topics file
+  bundled as a resource, SocialHubKit `LearnMoreTopics`/`LearnMoreText`/`LearnMoreSamples`; iOS full-screen
+  cover, the window overlay on the Mac. Differences: apple/README.md "Learn more page".
 
 ## Structure
 

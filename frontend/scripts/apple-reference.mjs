@@ -126,6 +126,13 @@ export const STATES = [
   { id: "community-review-local", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0" } },
   { id: "community-review-off", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0", variant: "off" } },
   { id: "community-review-cloud", path: "/dev/preview/CommunityReviewSettings", query: { chrome: "0", variant: "cloud" } },
+  // Learn more (docs/specs/learn-more.md): the layer over People and the chats privacy sheet
+  // (native: LearnMoreUITests `<device>-light-learn-more`, `-learn-more-privacy-chats`).
+  { id: "learn-more", hash: "people", query: { about: "1" },
+    measure: [".lm-back", ".lm-hero", ".lm-eyebrow", ".lm-use", ".lm-screen", ".lm-sample", ".lm-privacy-link"] },
+  { id: "learn-more-privacy-chats", hash: "people", query: { about: "1" },
+    steps: [{ click: '[data-use="chats"] .lm-privacy-link', waitFor: ".lm-sheet" }],
+    measure: [".lm-sheet", ".lm-rows", ".lm-row", ".lm-row-icon", ".lm-technical summary"] },
 
   { id: "chat-tab-returned", hash: "chats", fresh: true, explicit: true, devices: ["iphone", "ipad", "ipad-landscape", "mac"],
     steps: [

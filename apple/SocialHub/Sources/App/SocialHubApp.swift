@@ -311,6 +311,12 @@ struct RootView: View {
                 }
             }
             #endif
+            // Learn more (docs/specs/learn-more.md) over the current screen: a full-screen cover on
+            // iOS, the window overlay on the Mac; closing returns to the same screen.
+            .coverPresentation(isPresented: Binding(get: { model.guest.learnMoreOpen },
+                                                    set: { model.guest.learnMoreOpen = $0 })) {
+                LearnMoreView()
+            }
             #if os(macOS)
             .modifier(PostViewerOverlayHost())
             #endif

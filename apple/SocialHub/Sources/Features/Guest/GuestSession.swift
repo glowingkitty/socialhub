@@ -58,6 +58,9 @@ final class GuestSession {
         legalDoc = nil
         legalSection = nil
     }
+    /// The Learn more explainer over the current screen (docs/specs/learn-more.md; web `?about=1`):
+    /// opened from the top bar's info button, the guest intro and Settings → About.
+    var learnMoreOpen = false
     /// "Export my data" or "Delete account" from the settings menu (Features/Privacy).
     var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.

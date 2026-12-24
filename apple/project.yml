@@ -76,6 +76,9 @@ targets:
         buildPhase: resources
       - path: ../catalog/congress-40c3.json
         buildPhase: resources
+      # Learn more sections and privacy sheets (docs/specs/learn-more.md), shared with the web.
+      - path: ../frontend/src/lib/learn-more-topics.json
+        buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/telegram-sample.json
@@ -352,6 +355,9 @@ targets:
         type: folder
         buildPhase: resources
       - path: ../catalog/congress-40c3.json
+        buildPhase: resources
+      # Learn more sections and privacy sheets (docs/specs/learn-more.md), shared with the web.
+      - path: ../frontend/src/lib/learn-more-topics.json
         buildPhase: resources
       - path: ../frontend/src/lib/signal-import/sample.jsonl
         buildPhase: resources

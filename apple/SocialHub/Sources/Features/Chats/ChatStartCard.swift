@@ -1,6 +1,8 @@
 // Web counterpart: frontend/src/lib/components/ChatStart.tsx.
 // The start of a one-to-one chat: who this is, how you met, encryption and the chat settings.
 // The meeting place is read on this device only (docs/specs/chat-where-met.md).
+// The Learn more page (LearnMoreView.swift) shows it with an invented person and meeting
+// (`sample`), like the web's ChatStart with its own props.
 
 import SocialHubKit
 import SwiftUI
@@ -11,17 +13,23 @@ struct ChatStartCard: View {
     let conversation: Conversation
     let openProfile: () -> Void
     let openSettings: () -> Void
+    /// Learn more: this person and meeting instead of the chat's, the post-quantum note and no
+    /// chat settings (web ChatStart with `meeting`, `encryption: { postQuantum: true }`, no `settings`).
+    var sample: ChatStartSample? = nil
     @State private var navigating = false
 
     private var meeting: MeetingPlace? {
-        ChatMet.meetingPlace(conversation, people: model.state.people, contacts: model.state.contacts)
+        if let sample { return sample.meeting }
+        return ChatMet.meetingPlace(conversation, people: model.state.people, contacts: model.state.contacts)
     }
+
+    private var partner: Person? { sample?.person ?? model.chatPartner(conversation) }
 
     var body: some View {
         VStack(spacing: 12) {
             Button(action: openProfile) {
                 VStack(spacing: 8) {
-                    if let person = model.chatPartner(conversation) {
+                    if let person = partner {
                         PersonPhoto(person: person, size: 104)
                     } else {
                         Avatar(path: nil, size: 104)
@@ -34,7 +42,7 @@ struct ChatStartCard: View {
             .accessibilityIdentifier("chat-start-person")
             if let meeting { metCard(meeting) }
             encryption
-            if conversation.request == nil { settings }
+            if conversation.request == nil && sample == nil { settings }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 8).padding(.bottom, 20)
@@ -58,7 +66,7 @@ struct ChatStartCard: View {
                     Text(city).font(.lexend(11.5)).foregroundStyle(theme.muted)
                 }
                 // The place is an event or space on SocialHub: its page (docs/specs/met-default.md).
-                if let target = model.metTarget(meeting) {
+                if sample == nil, let target = model.metTarget(meeting) {
                     TextLink(title: L10n.Places.metOpen(place: place), size: 12.8) { model.openMetTarget(target) }
                         .accessibilityIdentifier("chat-start-open-met")
                 }
@@ -87,9 +95,10 @@ struct ChatStartCard: View {
             VStack(spacing: 3) {
                 HStack(spacing: 5) {
                     Image(systemName: "lock").accessibilityHidden(true)
-                    Text(!model.guest.isLive ? L10n.Chats.demoNote : pq ? L10n.Privacy.chatStartPq : L10n.Privacy.chatStartClassic)
+                    Text(sample != nil ? L10n.Privacy.chatStartPq
+                         : !model.guest.isLive ? L10n.Chats.demoNote : pq ? L10n.Privacy.chatStartPq : L10n.Privacy.chatStartClassic)
                 }
-                if model.guest.isLive, !pq, conversation.request == nil {
+                if sample == nil, model.guest.isLive, !pq, conversation.request == nil {
                     Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352)
                 }
             }
@@ -98,7 +107,7 @@ struct ChatStartCard: View {
             .multilineTextAlignment(.center)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("chat-encryption")
-            .accessibilityValue(model.guest.isLive ? EncryptionLabel.state(postQuantum: pq) : "demo")
+            .accessibilityValue(sample != nil || model.guest.isLive ? EncryptionLabel.state(postQuantum: pq) : "demo")
         }
     }
 
@@ -134,4 +143,10 @@ struct ChatStartCard: View {
         .accessibilityValue(value)
         .accessibilityIdentifier(identifier)
     }
+}
+
+/// The invented person and meeting of the Learn more picture (SocialHubKit `LearnMoreSamples`).
+struct ChatStartSample {
+    let person: Person
+    let meeting: MeetingPlace
 }

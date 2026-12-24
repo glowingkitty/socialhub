@@ -3,14 +3,44 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
-## Learn more page: Apple pending (24 Dec 2026)
+## Learn more page (24 Dec 2026)
 
-Owner (23 Dec 2026): the Learn more explainer (docs/specs/learn-more.md) ships on production web
-first and on Apple with the next TestFlight build that fits. Pending web change: an Apple
-`LearnMoreView` with the same sections and privacy sheets from
-`frontend/src/lib/learn-more-topics.json` and the generated `L10n.LearnMore` / `L10n.FeaturePrivacy`
-strings, opened from an info button in the top bar, the guest intro and Settings → About, and a
-privacy sheet per section. Until then the Apple guest intro keeps its inline "Or learn more" text.
+The Learn more explainer (docs/specs/learn-more.md) is native: `Features/LearnMore/LearnMoreView.swift`
+with the sections, privacy sheets, code links and data cards read from the bundled
+`frontend/src/lib/learn-more-topics.json` (project.yml resources, both app targets; SocialHubKit
+`LearnMoreTopics`, `LearnMoreText`) and the generated `L10n.LearnMore` / `L10n.FeaturePrivacy` strings.
+The invented sample people and items are SocialHubKit `LearnMoreSamples` (the web's
+learn-more-samples.ts; ids are the web's avatar seeds, so the generated avatars match).
+
+- Opened from the top bar's info button (`more-info`, beside •••, hidden with it), the guest
+  intro's "Or learn more" (`guest-learn-more`, which no longer expands inline text) and Settings →
+  About (`menu-learn-more`). Over the current screen: `coverPresentation` (iOS full-screen cover,
+  the window overlay on the Mac); Close, Escape and the main action return to the same screen.
+  Guests' "Try it" opens the account sheet. "Open the setting" opens Settings → Privacy and closes it.
+- Sections: hero, the seven use cases (large `SectionHeader`), each with a picture of the real
+  components and "Invented example", and the final call to action. Pictures: the Share screen's
+  QR code (`ProfileQRCode`, invented address) beside a `ProfileCardButton`; `ChatStartCard` with
+  its new `sample:` (person and meeting instead of the chat's, post-quantum note, no settings);
+  two `MessageBubble`s and a `CallLineView`; `PostCard`; `GatheringCard`; `HereNowView`;
+  `ProfileProjectCard`. The privacy sheet is the shared `BottomSheet` with the four rows and a
+  "Technical details" `DisclosureGroup` (custom style).
+- Tests: SocialHubKit `LearnMoreTests` (order, EN and DE texts, links on main without line
+  numbers, icons, samples against the web file); `LearnMoreUITests` with the named screenshots
+  `<device>-light-learn-more`, `-learn-more-privacy-chats`, `-learn-more-privacy-chats-technical`
+  and `-learn-more-guest` (web reference states `learn-more`, `learn-more-privacy-chats`).
+
+Differences from the web:
+- Allowed (platform conventions): iOS full-screen cover and the Mac window overlay instead of the
+  web's `?about=1` layer and browser history; no `/learn-more` address (URL routing).
+- Allowed (closest real component without the app's data): the post is drawn by `PostCard` in its
+  shared-link mode (author from the sample, not from the app's people), so it shows no audience,
+  like count or comment and share buttons; the web's `PostCard` shows the liked state and 5 likes.
+- Allowed: the event card's familiar-faces line is the app's own (`Gatherings.cardLabel`, first
+  name only) and the card has no Join button, because the sample event is not in the app's data.
+- Allowed: the Privacy button's VoiceOver label names its topic ("Privacy: Chat and call"); the
+  visible text is "Privacy" like the web.
+- Not yet compared: the screenshots above against the web reference (the Mac comparison runs with
+  the next Apple UI lane); any difference found there is a defect for this list.
 
 ## Signed-out profile sheet
 

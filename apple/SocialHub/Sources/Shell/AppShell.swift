@@ -259,6 +259,7 @@ struct AppShell: View {
                                        animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() }
                                    }
                                },
+                               openInfo: { model.guest.learnMoreOpen = true },
                                showsProfileUtilities: !ownPane,
                                showsMenu: !backAtTop)
                             .environment(\.shellControlInteraction, controlInteraction)

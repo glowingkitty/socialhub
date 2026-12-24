@@ -5,7 +5,7 @@ import SocialHubKit
 
 struct GuestIntro: View {
     @Environment(\.theme) private var theme
-    @State private var expanded = false
+    @Environment(AppModel.self) private var model
     var hasGuestData = false
     let onSignup: () -> Void
 
@@ -47,15 +47,12 @@ struct GuestIntro: View {
                 .accessibilityLabel(L10n.People.a11yGuestDataNote)
                 .accessibilityIdentifier("guest-sync-note")
             }
-            Button(expanded ? L10n.Common.showLess : L10n.People.guestLearnMore) { expanded.toggle() }
+            // The explainer over the app (docs/specs/learn-more.md; web `.guest-learn-more`).
+            Button(L10n.Onboarding.learnMore) { model.guest.learnMoreOpen = true }
                 .font(.lexend(16, .semibold))
                 .foregroundStyle(theme.muted)
                 .buttonStyle(.pressable)
-            if expanded {
-                Text(L10n.People.guestMore)
-                    .font(.lexend(16))
-                    .frame(maxWidth: 464)
-            }
+                .accessibilityIdentifier("guest-learn-more")
         }
         .multilineTextAlignment(.center)
         .foregroundStyle(theme.ink)

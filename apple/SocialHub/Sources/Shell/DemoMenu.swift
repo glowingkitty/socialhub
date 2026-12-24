@@ -378,6 +378,11 @@ struct DemoMenu: View {
         case .about:
             Text(L10n.Settings.aboutText)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
+            // The Learn more explainer over the app (docs/specs/learn-more.md; web `settings.learnMoreLink`).
+            MenuRow(title: L10n.Settings.learnMoreLink, trailing: "") {
+                close(); model.guest.learnMoreOpen = true
+            }
+            .accessibilityIdentifier("menu-learn-more")
             if !model.guest.isLive {
                 ChoiceRow(title: L10n.Settings.samplePopulation, options: model.fixtures.populationOptions.map { ($0, L10n.Settings.populationCount(count: $0)) },
                           selection: bound.settings.nearbyPeople, identifier: "population")

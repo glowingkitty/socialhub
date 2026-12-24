@@ -1,7 +1,7 @@
-// Top bar: ••• menu circle on the left; share tab tucked under the 67pt own-profile avatar
+// Top bar: ••• menu circle and the Learn more info button on the left; share tab tucked under the 67pt own-profile avatar
 // on the right. No bar of its own: a page-coloured fade behind the controls.
 //
-// Web counterparts: frontend/src/lib/components/AppShell.tsx (.app-header, .my-profile-ai), AppShell.css,
+// Web counterparts: frontend/src/lib/components/AppShell.tsx (.app-header, .more-info, .my-profile-ai), AppShell.css,
 // frontend/src/lib/components/PersonIcon.tsx (no-photo glyph),
 // frontend/src/lib/scrollEdges.ts (fade behind fixed controls)
 import SwiftUI
@@ -13,6 +13,8 @@ struct TopBar: View {
     var openMenu: () -> Void
     var openShare: () -> Void
     var openProfile: () -> Void
+    /// Learn more (docs/specs/learn-more.md), beside the menu and hidden with it.
+    var openInfo: () -> Void = {}
     var showsProfileUtilities = true
     /// Off on phone detail screens, where the back button takes the top-left spot.
     var showsMenu = true
@@ -29,13 +31,26 @@ struct TopBar: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             if showsMenu {
-                Button(action: openMenu) {
-                    UtilityCircle { IconView(.more, width: 26, height: 5.2) }
+                HStack(alignment: .top, spacing: 10) {
+                    Button(action: openMenu) {
+                        UtilityCircle { IconView(.more, width: 26, height: 5.2) }
+                    }
+                    .buttonStyle(.pressable)
+                    .shellControlFocus("menu")
+                    .accessibilityLabel(L10n.A11y.openMenu)
+                    .accessibilityIdentifier("open-menu")
+                    // The explainer over the current screen (web `.more-info`, ink colour).
+                    Button(action: openInfo) {
+                        UtilityCircle {
+                            StrokeGlyph(path: LearnMoreGlyph.info, size: 24, lineWidth: 2)
+                                .foregroundStyle(theme.ink)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .shellControlFocus("info")
+                    .accessibilityLabel(L10n.Shell.moreInfo)
+                    .accessibilityIdentifier("more-info")
                 }
-                .buttonStyle(.pressable)
-                .shellControlFocus("menu")
-                .accessibilityLabel(L10n.A11y.openMenu)
-                .accessibilityIdentifier("open-menu")
                 .padding(.top, 16)
             }
 
