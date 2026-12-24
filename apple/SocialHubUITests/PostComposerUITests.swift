@@ -616,6 +616,16 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-composer-basics")
     }
 
+    /// Polls a measured condition; the message says which size or position was wrong.
+    private func waitUntil(_ message: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line,
+                           _ condition: () -> Bool) {
+        let end = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < end else { return XCTFail(message, file: file, line: line) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+    }
+
     /// The empty field is one line and doesn't scroll; it opens when focused and grows with all of
     /// its text. Owner, build 14: post text never scrolls inside the field and is never cut, and
     /// it stays whole when the focus goes elsewhere (it showed one line after the Buffer picker).
@@ -626,6 +636,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         // The drawn field around the text: the text field itself is only as tall as its lines.
         let surface = element(app, "post-text-field")
         waitFor(surface)
+        surface.waitUntilStill()
         let collapsed = surface.frame.height
         XCTAssertLessThanOrEqual(collapsed, 60, "collapsed: one line")
         // A finger dragged from the field scrolls the page. `field.swipeUp()` moves only the field's
@@ -635,23 +646,18 @@ final class PostComposerUITests: SocialHubUITestCase {
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -40)))
         XCTAssertEqual(surface.frame.height, collapsed, accuracy: 1, "an empty field doesn't scroll or change")
         app.swipeDown()
-        let back = expectation(for: NSPredicate(format: "frame.origin.y >= %f", resting - 1), evaluatedWith: surface)
-        wait(for: [back], timeout: 3)
+        waitUntil("the page is back at its top") { surface.frame.minY >= resting - 1 }
         field.tap()
-        let opened = expectation(for: NSPredicate(format: "frame.size.height >= 87"), evaluatedWith: surface)
-        wait(for: [opened], timeout: 3)
+        waitUntil("the field opens") { surface.frame.height >= 87 }
         let open = surface.frame.height
         field.typeText("one\ntwo\nthree\nfour\nfive")
-        let grown = expectation(for: NSPredicate(format: "frame.size.height > %f", open), evaluatedWith: surface)
-        wait(for: [grown], timeout: 3)
+        waitUntil("the field grows with five lines") { surface.frame.height > open }
         field.typeText((0..<12).map { "\nline \($0)" }.joined())
-        let tall = expectation(for: NSPredicate(format: "frame.size.height > 300"), evaluatedWith: surface)
-        wait(for: [tall], timeout: 3)
+        waitUntil("all 17 lines are visible") { surface.frame.height > 300 }
         let focused = surface.frame.height
         // Focus elsewhere: close the keyboard the way a picker or sheet takes it.
         app.buttons["post-audience"].firstMatch.tapWhereShown(in: app)
-        let kept = expectation(for: NSPredicate(format: "frame.size.height >= %f", focused - 1), evaluatedWith: surface)
-        wait(for: [kept], timeout: 3)
+        waitUntil("the field keeps its height without focus") { surface.frame.height >= focused - 1 }
         XCTAssertTrue((field.value as? String ?? "").hasSuffix("line 11"), "the whole text is still there")
     }
 
@@ -668,6 +674,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         for id in top + ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
             XCTAssertTrue(app.buttons[id].waitForNonExistence(timeout: 5), "\(id) covers the text while writing")
         }
+        waitUntil("all 14 lines are visible") { self.element(app, "post-text-field").frame.height > 280 }
         snapshot(app, "\(device)-light-post-writing-long")
         app.swipeUp()
         app.swipeUp()

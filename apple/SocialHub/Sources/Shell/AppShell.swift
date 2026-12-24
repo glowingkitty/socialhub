@@ -253,7 +253,8 @@ struct AppShell: View {
                     }
                 }
 
-                if !chatOwnsTop && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
+                // Removed while writing, not only transparent: the buttons stayed reachable for VoiceOver.
+                if !chatOwnsTop && !writingPost && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) },
                                // A guest first chooses a username and accepts the terms (web `openOwn`).
@@ -278,9 +279,9 @@ struct AppShell: View {
                                 }
                             }
                             .offset(y: hidden && !reduced ? -TopBar.height - proxy.safeAreaInsets.top : 0)
-                            .opacity(hidden || writingPost || model.sectionModalOpen ? 0 : 1)
-                            .allowsHitTesting(!hidden && !writingPost)
-                            .accessibilityHidden(hidden || writingPost || addContactOpen)
+                            .opacity(hidden || model.sectionModalOpen ? 0 : 1)
+                            .allowsHitTesting(!hidden)
+                            .accessibilityHidden(hidden || addContactOpen)
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }

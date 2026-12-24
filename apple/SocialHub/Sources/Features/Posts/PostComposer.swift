@@ -153,6 +153,7 @@ struct PostComposer: View {
     /// Any part of the composer is on screen: the Posts floating buttons hide only while an expanded
     /// composer is visible, so the + can still move a scrolled-away draft into the sheet (web `data-on-screen`).
     @State private var composerVisible = true
+    @State private var scrollVisible = true
     @FocusState private var textFocused: Bool
 
     private typealias Picker = PostComposerModel.Picker
@@ -393,7 +394,13 @@ struct PostComposer: View {
         .onChange(of: focusRequest, initial: true) { _, request in
             if request > 0 { textFocused = true }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { new in
+            frame = new
+            // The visibility report below can come before the last position: then it still looked on
+            // screen, and the + stayed hidden after scrolling away.
+            let shown = scrollVisible || Self.onScreen(new)
+            if composerVisible != shown { composerVisible = shown }
+        }
         .onChange(of: pageTap) { _, tap in
             if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") } // i18n-ignore: debug trace
         }
@@ -401,6 +408,7 @@ struct PostComposer: View {
         // tall picker opening on a phone briefly reports the composer as scrolled away while it is
         // still on screen; that report is ignored.
         .onScrollVisibilityChange(threshold: 0.01) { visible in
+            scrollVisible = visible
             composerVisible = visible || Self.onScreen(frame)
             if !visible, !Self.onScreen(frame) { leaveInput("scrolled away") } // i18n-ignore: debug trace
         }
@@ -694,22 +702,22 @@ struct PostComposer: View {
             }
     }
 
-    /// Web `.post-composer textarea` with its autosize: one line (50pt) collapsed, never
-    /// scrolling; open (88pt) when focused or holding a draft and growing with the text; scrolls
-    /// only past its maximum of 168pt (six 24pt lines + padding). No length cap while typing: the
-    /// counter and Post enforce the 2,200 characters (web removed `maxLength`).
+    /// Web `.post-composer textarea` with its autosize: one line (50pt) while empty and unfocused, open
+    /// (88pt) when focused, then as tall as its text; it never scrolls inside. No length cap while
+    /// typing: the counter and Post enforce the 2,200 characters (web removed `maxLength`).
     private var textArea: some View {
         @Bindable var bindable = composer
         // Owner, build 14: a field with text shows all of it, focused or not, and grows with it;
         // post text never scrolls inside the field and is never cut. Only an empty, unfocused
         // field stays one line.
-        let open = textFocused || composer.audio != nil || !composer.text.isEmpty
         let flagged = composer.textFlagged
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .lineSpacing(4)
             .foregroundStyle(theme.ink)
-            .lineLimit(open ? nil : 1)
+            // The same limit in every state: switching from 1 to none as the field got the focus kept its
+            // one-line height on iPhone, and the text scrolled inside (Tier 1 51605629115).
+            .lineLimit(1...)
             .scrollDisabled(true)
             .focused($textFocused)
             // On the text field itself, before the padding, the hidden measuring text and the
