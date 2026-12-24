@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
-import { acceptProfileSheet, account, cliDevice, guestName, opened, openAccount, startSignUp, type Account } from './backend';
+import { acceptProfileSheet, account, cliDevice, fillPrivateName, guestName, opened, openAccount, startSignUp, type Account } from './backend';
 
 // Profile backgrounds against the real server (WASM core), docs/specs/profile-images.md
 // "Backgrounds". The public background goes only to the (mock) known-CSAM matching, never to an
@@ -85,9 +85,7 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
 }
 async function signUpSkipping(page: Page, a: Account) {
   await startSignUp(page, a);
-  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
-  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
-  await first.getByRole('button', { name: 'Continue' }).click();
+  await fillPrivateName(page, a.username);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
@@ -105,9 +103,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await mockPrivatePhotoChecker(page.context());
   const a = account('bgowner');
   await startSignUp(page, a);
-  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
-  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
-  await first.getByRole('button', { name: 'Continue' }).click();
+  await fillPrivateName(page, a.username);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
 
   // The optional backgrounds step: a private and a public one, each cropped to the header shape.
