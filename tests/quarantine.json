@@ -2627,15 +2627,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/profile-backgrounds.spec.ts › backgrounds: signup step, own-profile sheets, rejections, who sees which background, removal [chromium]",
-   "area": "profile",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/profile-images.spec.ts › crop before upload: only the square crop is checked and stored, without EXIF; circle and full screen show it [chromium]",
    "area": "profile",
    "class": "triage",
