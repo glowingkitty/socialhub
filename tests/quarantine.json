@@ -2060,33 +2060,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/billing-welcome.spec.ts › See plans acknowledges the live launch gift and opens Billing @phone [phone]",
-   "area": "account",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeVisible() failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/onboarding-daily.spec.ts › email signup and guest scan open the profile; Message starts a chat and calls @phone [chromium]",
-   "area": "account",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toMatch(expected)"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/onboarding-daily.spec.ts › email signup and guest scan open the profile; Message starts a chat and calls @phone [phone]",
-   "area": "account",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toMatch(expected)"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/flows/call-transcription.spec.ts › Lena asks, this browser allows: her app transcribes; stopping keeps the section; at the end the transcript and an AI summary arrive [laptop]",
    "area": "calls",
    "class": "triage",
@@ -2138,51 +2111,6 @@
    "deadline": "2026-12-27",
    "since": "6947a0e58",
    "note": "Error: expect(received).toEqual(expected) // deep equality"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/calls.spec.ts › a voice call becomes video both ways mid-call; the answering side hangs up and both screens close [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/calls.spec.ts › met in person: decline, missed, and \"Always relay\" hides the address [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/calls.spec.ts › video: encrypted camera and screen frames, camera off and on, a shared screen, history lines [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/sharing.spec.ts › a guest opens prior revisions from an encrypted share link [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/sharing.spec.ts › the author changes a post’s audience and shares it by link; stopping ends the link [chromium]",
-   "area": "calls",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
   },
   {
    "suite": "web",
@@ -2258,33 +2186,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/flows/chat-scroll.spec.ts › reading older messages is not interrupted; your own message brings you to the newest [laptop]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toBeLessThan(expected)"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/flows/chat-scroll.spec.ts › reading older messages is not interrupted; your own message brings you to the newest [phone]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toBeLessThan(expected)"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/chat-files.spec.ts › a PDF shared through the installed web target arrives in two independent encrypted chats [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeHidden() failed"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/chat-files.spec.ts › a paused voice message resumes and plays for the recipient [chromium]",
    "area": "chats",
    "class": "triage",
@@ -2294,66 +2195,12 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/chat-files.spec.ts › guests cannot send voice messages or files; where you met shows in Chats and never travels [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/chat-link-preview.spec.ts › the locally fetched link preview reaches the recipient inside encrypted chat data [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toMatch(expected)"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/chat-place.spec.ts › the selected place reaches the other device without plaintext or map requests [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toMatch(expected)"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/group-chats.spec.ts › three browsers: create a group, chat, rename, admin rules, remove with a key update, leave [chromium]",
    "area": "chats",
    "class": "triage",
    "deadline": "2026-12-27",
    "since": "6947a0e58",
    "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/group-invite-links.spec.ts › invite link: a guest and an account join end to end; text only for guests; turning it off [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/group-profiles.spec.ts › a group member’s name opens their profile: guest card and one-to-one chat, public profile, report [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/message-requests.spec.ts › People lists public profiles by city distance; message requests: guest blocked, send, decline silently, undo, accept into an encrypted chat [chromium]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toEqual(expected) // deep equality"
   },
   {
    "suite": "web",
@@ -2456,51 +2303,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/community-catalog.spec.ts › guests can open community event and space details @phone [chromium]",
-   "area": "events",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/community-catalog.spec.ts › guests can open community event and space details @phone [phone]",
-   "area": "events",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/community-channels.spec.ts › a Space owner edits the place and starts its official community @phone [chromium]",
-   "area": "events",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeVisible() failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/community-channels.spec.ts › a Space owner edits the place and starts its official community @phone [phone]",
-   "area": "events",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeVisible() failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/community-channels.spec.ts › the Chats creation menu opens a new community with General @phone [phone]",
-   "area": "events",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeChecked() failed"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/community-review.spec.ts › the owner changes moderation and acknowledges cloud review before a checked send @phone [phone]",
    "area": "events",
    "class": "triage",
@@ -2525,69 +2327,6 @@
    "deadline": "2026-12-27",
    "since": "6947a0e58",
    "note": "Error: Expected reference geometry {\"x\":14,\"y\":416.9,\"width\":362}"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/connected.spec.ts › a public event and a saved space survive reload @phone [phone]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: locator.fill: Timeout 15000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/connected.spec.ts › public feed filters, likes and replies work, and close-friend removal rotates the key [chromium]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: page.waitForRequest: Timeout 15000ms exceeded while waiting for event \"request\""
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/connected.spec.ts › two browser users exchange encrypted chat text and a file, then reopen history [chromium]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: page.waitForRequest: Timeout 15000ms exceeded while waiting for event \"request\""
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/contact-invites.spec.ts › @phone contact invite from an imported entry requires consent, links the saved contact, and can be revoked [chromium]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/contact-invites.spec.ts › @phone contact invite from an imported entry requires consent, links the saved contact, and can be revoked [phone]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toHaveAttribute(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/met-connection.spec.ts › QR met connection: both sides see the other's private name, picture, About me, met posts and where they met [chromium]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/people-filters.spec.ts › People setup publishes only the public selection and saves the private selection encrypted [chromium]",
-   "area": "people",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
   },
   {
    "suite": "web",
@@ -2885,51 +2624,6 @@
    "deadline": "2026-12-27",
    "since": "6947a0e58",
    "note": "Error: expect(locator).toHaveCount(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/about-story.spec.ts › About me story: public and private items; a connection sees all, a stranger the public ones [chromium]",
-   "area": "profile",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toEqual(expected) // deep equality"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/circles-private.spec.ts › mutual connections and private messengers between real accounts [chromium]",
-   "area": "profile",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toBeVisible() failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/own-about.spec.ts › every messenger form saves on both versions; a mistake gets its own sentence [chromium]",
-   "area": "profile",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/own-about.spec.ts › own About me is edited in place; met people see the private text, strangers the public one [chromium]",
-   "area": "profile",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/private-name.spec.ts › private name: signup, QR prefill, shown to the connection, edited, never in clear text [chromium]",
-   "area": "profile",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "TimeoutError: locator.click: Timeout 15000ms exceeded."
   },
   {
    "suite": "web",
