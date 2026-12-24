@@ -62,6 +62,27 @@ final class ChatsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["chat-unread-divider"].firstMatch.exists)
     }
 
+    /// Sending right after opening a chat could freeze the app: the message log measured itself in
+    /// a layout pass that never ended (24 Dec 2026, in two of three CI runs of the test below).
+    func testSendingRightAfterOpeningNeverFreezesTheChat() {
+        let app = launch(section: "chats")
+        for round in 1...3 {
+            let row = app.buttons["chat-christopher"]
+            waitFor(row)
+            row.tap()
+            let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
+            waitFor(field)
+            field.tap()
+            typeText(into: field, "Round \(round)")
+            let send = app.buttons["send-message"]
+            waitFor(send)
+            send.tap()
+            waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Round \(round)")).firstMatch)
+            app.buttons["breadcrumb"].tap()
+        }
+        waitFor(app.buttons["chat-christopher"])
+    }
+
     func testOpenSendEmojiStickerAndBack() {
         let app = launch(section: "chats")
         let row = app.buttons["chat-christopher"]
