@@ -218,26 +218,21 @@ run_suite() {
       done
       rust_toolchain; wasm_bindgen
       services  # before browsers: both use apt, which takes a lock
-      # The face and voice WASM build side by side while the browsers download, and end before the server
-      # build starts: with 8 GB, three big builds at once hung the machine (24 Dec 2026, three of eight).
-      # Each has its own Cargo profile folder, so they don't wait for each other.
-      mkdir -p target
-      local builds=() names=() n failed=0
-      background() { # name, command...
-        local name="$1"; shift
-        CARGO_BUILD_JOBS=4 "$@" >"target/build-$name.log" 2>&1 & builds+=("$!"); names+=("$name")
-      }
-      rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
-      if [[ "${SOCIALHUB_PWA_TEST:-}" != 1 ]]; then
-        background face scripts/build-face.sh
-        background vad scripts/build-vad.sh
+      # One big build at a time: with 8 GB, two or three at once hung the machine (24 Dec 2026). Only the
+      # face WASM overlaps with something, the browser download, which needs no memory.
+      if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
+        browsers chromium
+      else
+        mkdir -p target
+        rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+        scripts/build-face.sh >target/build-face.log 2>&1 &
+        local face=$!
+        browsers chromium firefox webkit
+        step "face-match WASM (started before the browsers)"
+        wait "$face" || { tail -n 60 target/build-face.log >&2; return 1; }
+        tail -n 5 target/build-face.log
+        step "VAD WASM (voice pauses)"; scripts/build-vad.sh
       fi
-      if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then browsers chromium; else browsers chromium firefox webkit; fi
-      for n in "${!builds[@]}"; do
-        wait "${builds[$n]}" || { failed=1; echo "build ${names[$n]} failed" >&2; }
-        step "background build: ${names[$n]}"; tail -n 5 "target/build-${names[$n]}.log"
-      done
-      if [[ $failed -ne 0 ]]; then tail -n 60 target/build-*.log >&2; return 1; fi
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
       cargo build --locked -p socialhub-cli --example seed_web_feed
       cargo build --locked -p socialhub-crypto --bin socialhub-crypto  # calls: the frame reference
