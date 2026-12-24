@@ -940,6 +940,34 @@ private struct ChatRowOffsets: PreferenceKey {
     }
 }
 
+// EXPERIMENT, never lands: which part of the log keeps the layout pass going after a send?
+enum LogTrial {
+    static let mode: String = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-SHLogTrial"), index + 1 < arguments.count else { return "" }
+        return arguments[index + 1]
+    }()
+    @MainActor static var lines = 0
+    @MainActor static func note(_ text: String) {
+        guard !mode.isEmpty else { return }
+        lines += 1
+        if lines < 3000 || lines % 2000 == 0 { NSLog("%@", "LOGTRIAL \(mode) \(lines) \(text)") }
+    }
+}
+
+private struct TrialSizeAnchor: ViewModifier {
+    func body(content: Content) -> some View {
+        if LogTrial.mode == "noanchor" { content } else { content.defaultScrollAnchor(.bottom, for: .sizeChanges) }
+    }
+}
+
+private struct TrialStack<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        if LogTrial.mode == "vstack" { VStack(spacing: 0) { content } } else { LazyVStack(spacing: 0) { content } }
+    }
+}
+
 /// Where the message log's rows and its scroll offset are. Nothing is drawn from it, so it is a plain
 /// object and not view state: every layout pass measures again, and as state each measurement asked
 /// for another pass inside the running one. After a send that never ended and froze the app
@@ -1194,7 +1222,7 @@ struct ChatMessageLog: View {
         let senderColors = chatSenderColors(conversation)
         ScrollViewReader { reader in
             ScrollView {
-                LazyVStack(spacing: 0) {
+                TrialStack {
                     let atStart = visibleRows.first?.id == conversation.messages.first?.id
                         && (model.guest.live == nil || visibleRows.count < 40 || exhaustedBefore == visibleRows.first?.id)
                     if !atStart {
@@ -1350,7 +1378,8 @@ struct ChatMessageLog: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             // The keyboard, the composer growing and rotation resize the log: keep the newest message
             // at the bottom edge instead of leaving the offset where the old height put it.
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .modifier(TrialSizeAnchor())
+            .transaction(value: conversation.messages.count) { if LogTrial.mode == "noanimation" { $0.animation = nil; $0.disablesAnimations = true } }
             .task(id: visibleIDs) {
                 guard !visibleRows.isEmpty else { return }
                 let related: [Message]
@@ -1376,6 +1405,7 @@ struct ChatMessageLog: View {
                 if showPageWait { ProgressView().controlSize(.small).padding(5).allowsHitTesting(false) }
             }
             .onPreferenceChange(ChatRowOffsets.self) { offsets in
+                LogTrial.note("rows " + offsets.sorted { $0.key < $1.key }.map { "\($0.key.suffix(6))=\($0.value)" }.joined(separator: " "))
                 measured.rowFrames = offsets
                 guard let anchor = retainedAnchor, let now = offsets[anchor.id] else { return }
                 let shift = now - anchor.y
@@ -1485,6 +1515,7 @@ struct ChatMessageLog: View {
                             distanceFromBottom: g.contentSize.height - g.visibleRect.maxY,
                             underfilled: g.containerSize.height > 0 && g.contentSize.height <= g.containerSize.height + 1)
             } action: { _, geometry in
+                LogTrial.note("scroll top=\(geometry.top) bottom=\(geometry.distanceFromBottom) under=\(geometry.underfilled) latest=\(showLatest) pinned=\(pinnedToBottom) repin=\(measured.repinning)")
                 measured.currentTop = geometry.top
                 measured.lastDistance = geometry.distanceFromBottom
                 // The content grew or shrank under a reader who follows the newest message (a
@@ -1506,7 +1537,7 @@ struct ChatMessageLog: View {
                 let atLatest = visibleRows.last?.id == conversation.messages.last?.id
                 measured.nearBottom = atLatest && geometry.distanceFromBottom < 120
                 let latest = !atLatest || geometry.distanceFromBottom > 24
-                if showLatest != latest { showLatest = latest }
+                if showLatest != latest, LogTrial.mode != "nobutton" { showLatest = latest }
                 if geometry.underfilled && !visibleRows.isEmpty && notificationMessage == nil && firstUnread == nil {
                     loadAdjacent(older: true, fillingViewport: true)
                 } else if started && retainedAnchor == nil && Date() >= stickingUntil {
