@@ -1,0 +1,26 @@
+{
+  "$comment": "Learn more sections and their privacy sheets (docs/specs/learn-more.md). One shared source for web and Apple; texts are learnMore.<id>Title|Body and featurePrivacy.<id>Process|Who|More|Limit. `depends`: code the sheet's claims rest on; when one changes, tests/unit/learn-more.spec.ts fails until the EN and DE texts are reviewed and `node scripts/learn-more-review.mjs <id>` records the new state.",
+  "topics": [
+    { "id": "connect", "glyph": "qr", "setting": "privacy", "dataTypes": ["privateProfile", "met"],
+      "sources": [["app", "crates/socialhub-crypto/src/qr.rs", "Qr"], ["test", "crates/socialhub-server/tests/offline_qr.rs", "Qr"], ["test", "crates/socialhub-server/tests/blocks.rs", "Blocking"]],
+      "depends": ["crates/socialhub-crypto/src/qr.rs", "crates/socialhub-client-core/src/private_profile.rs", "crates/socialhub-server/src/social.rs", "crates/socialhub-server/src/directory.rs"] },
+    { "id": "remember", "glyph": "met", "setting": null, "dataTypes": ["met", "notes"],
+      "sources": [["app", "crates/socialhub-client-core/src/contact_model.rs", "Met"], ["test", "crates/socialhub-server/tests/met_connection.rs", "Met"]],
+      "depends": ["crates/socialhub-client-core/src/contact_model.rs", "crates/socialhub-server/src/social.rs"] },
+    { "id": "chats", "glyph": "chat", "setting": "privacy", "dataTypes": ["chats", "calls", "seen"],
+      "sources": [["app", "crates/socialhub-crypto/src/mls.rs", "Chats"], ["app", "crates/socialhub-crypto/src/calls.rs", "Calls"], ["test", "crates/socialhub-server/tests/message_requests.rs", "Requests"]],
+      "depends": ["crates/socialhub-crypto/src/mls.rs", "crates/socialhub-crypto/src/calls.rs", "crates/socialhub-server/src/chat.rs", "crates/socialhub-server/src/calls.rs", "crates/socialhub-client-core/src/last_seen.rs"] },
+    { "id": "posts", "glyph": "posts", "setting": null, "dataTypes": ["posts"],
+      "sources": [["code", "crates/socialhub-server/src/moderation.rs", "Moderation"], ["app", "crates/socialhub-client-core/src/items.rs", "Posts"]],
+      "depends": ["crates/socialhub-server/src/moderation.rs", "crates/socialhub-server/src/social.rs"] },
+    { "id": "events", "glyph": "events", "setting": "privacy", "dataTypes": ["events"],
+      "sources": [["code", "crates/socialhub-server/src/checkins.rs", "Events"], ["test", "crates/socialhub-server/tests/checkins.rs", "Events"], ["code", "crates/socialhub-server/src/gatherings.rs", "Events"]],
+      "depends": ["crates/socialhub-server/src/checkins.rs", "crates/socialhub-server/src/gatherings.rs"] },
+    { "id": "spaces", "glyph": "community", "setting": "privacy", "dataTypes": ["events"],
+      "sources": [["code", "crates/socialhub-server/src/checkins.rs", "Spaces"]],
+      "depends": ["crates/socialhub-server/src/checkins.rs"] },
+    { "id": "projects", "glyph": "projects", "setting": null, "dataTypes": ["posts"],
+      "sources": [["code", "crates/socialhub-server/src/gatherings.rs", "Projects"], ["test", "crates/socialhub-server/tests/events_projects.rs", "Projects"]],
+      "depends": ["crates/socialhub-server/src/gatherings.rs", "crates/socialhub-server/src/moderation.rs"] }
+  ]
+}

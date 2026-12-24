@@ -1,6 +1,7 @@
 /** Small original stroke glyphs for the profile's section headings, empty tabs and the Invite button. */
 import type { ReactNode } from "react";
-export type ProfileGlyph = "home" | "pin" | "cake" | "notes" | "posts" | "events" | "projects" | "mutual" | "invite" | "pencil" | "share" | "link" | "qr" | "send" | "community" | "met";
+export type ProfileGlyph = "home" | "pin" | "cake" | "notes" | "posts" | "events" | "projects" | "mutual" | "invite" | "pencil" | "share" | "link" | "qr" | "send" | "community" | "met"
+  | "chat" | "phone" | "camera" | "eye" | "check" | "mail" | "key" | "bell" | "server" | "lock" | "scale" | "alert" | "code" | "layers";
 
 const GLYPHS: Record<ProfileGlyph, ReactNode> = {
   home: <path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" />,
@@ -18,6 +19,20 @@ const GLYPHS: Record<ProfileGlyph, ReactNode> = {
   send: <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" />,
   community: <><circle cx="12" cy="7" r="3" /><circle cx="5.5" cy="10" r="2.2" /><circle cx="18.5" cy="10" r="2.2" /><path d="M6.5 20c.4-3.4 2.6-5.2 5.5-5.2s5.1 1.8 5.5 5.2M2.5 17c.3-2 1.5-3.2 3-3.4M21.5 17c-.3-2-1.5-3.2-3-3.4" /></>,
   met: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />,
+  chat: <path d="M4 5h16v11H9l-5 4z" />,
+  phone: <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z" />,
+  camera: <><path d="M3 8h4l2-3h6l2 3h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></>,
+  eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
+  check: <path d="m2 13 4 4 8-9M10 15.5 11.5 17l8-9" />,
+  mail: <path d="M3 5h18v14H3zM3 6l9 7 9-7" />,
+  key: <><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2" /></>,
+  bell: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" />,
+  server: <path d="M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01" />,
+  lock: <><path d="M5 11h14v10H5z" /><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" /></>,
+  scale: <path d="M12 4v16M7 20h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z" />,
+  alert: <path d="M12 3 2 20h20zM12 10v4M12 17h.01" />,
+  code: <path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />,
+  layers: <path d="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5" />,
   pencil: <><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>,
 };
 

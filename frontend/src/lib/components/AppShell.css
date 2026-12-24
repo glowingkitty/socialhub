@@ -1008,3 +1008,6 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   pointer-events: none;
   transition: none;
 }
+/* Learn more button (docs/specs/learn-more.md); hidden with the ••• menu on phone detail screens. */
+.more-info.sc-appshell { color: var(--ink); }
+.more-info.sc-appshell[hidden] { display: none !important; }

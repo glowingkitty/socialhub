@@ -71,7 +71,7 @@ export function installNavigation() {
     const url = new URL(anchor.href);
     if (
       url.origin !== location.origin ||
-      (!shortPostId(url.pathname) && !profileSharePath(url.pathname) && !/^\/(?:$|people$|posts$|events$|spaces$|chats$|profile$|profile\/own\/posts\/[^/]+\/?$|add_contact$|dev\/)/.test(
+      (!shortPostId(url.pathname) && !profileSharePath(url.pathname) && !/^\/(?:$|people$|posts$|events$|spaces$|chats$|profile$|profile\/own\/posts\/[^/]+\/?$|add_contact$|learn-more\/?$|dev\/)/.test(
         url.pathname,
       ))
     )

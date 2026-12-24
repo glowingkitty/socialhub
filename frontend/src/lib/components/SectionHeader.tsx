@@ -13,13 +13,15 @@ interface Props {
   id?: string;
   /** Heading level, default 3. */
   level?: 2 | 3;
+  /** `large`: a bigger icon and title, for landing-style pages (Learn more). */
+  size?: "regular" | "large";
 }
 
-export default function SectionHeader({ glyph, children, id, level = 3 }: Props) {
+export default function SectionHeader({ glyph, children, id, level = 3, size = "regular" }: Props) {
   const Tag = `h${level}` as "h2" | "h3";
   return (
-    <Tag className="section-header" id={id} data-component="SectionHeader">
-      <span className="section-glyph" aria-hidden="true"><Glyph name={glyph} size={22} /></span>
+    <Tag className={size === "large" ? "section-header large" : "section-header"} id={id} data-component="SectionHeader">
+      <span className="section-glyph" aria-hidden="true"><Glyph name={glyph} size={size === "large" ? 30 : 22} /></span>
       {children}
     </Tag>
   );

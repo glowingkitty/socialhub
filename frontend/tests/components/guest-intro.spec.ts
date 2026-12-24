@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-test("the bare guest banner explains how to browse without a signup", async ({ page }) => {
+test("the bare guest banner offers signup and links to the Learn more page", async ({ page }) => {
   await page.goto("/dev/preview/GuestIntro?chrome=0");
   await expect(page.getByRole("heading", { name: "SocialHub" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign up" })).toBeVisible();
-  await page.getByText("Or learn more", { exact: true }).click();
-  await expect(page.getByText(/Browse public profiles and posts as a guest/)).toBeVisible();
+  // "Learn more" opens the explainer as a layer over the current screen (docs/specs/learn-more.md).
+  await expect(page.getByRole("link", { name: "Or learn more" })).toHaveAttribute("href", /[?&]about=1/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

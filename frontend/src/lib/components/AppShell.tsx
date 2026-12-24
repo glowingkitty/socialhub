@@ -74,6 +74,7 @@ import VoiceMiniPlayer from "./VoiceMiniPlayer";
 import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
+import { learnMoreHref, openLearnMore } from "#lib/learn-more";
 import RemovalRequestForm from "./RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
@@ -302,10 +303,11 @@ export default function AppShell({
     state.moderationStatus = true;
     state.menuOpen = true;
   }, [moderationLink]);
-  // `/?settings=security` (a security alert, docs/specs/account-security.md): Settings → Security.
+  // `/?settings=security` (a security alert, docs/specs/account-security.md): Settings → Security;
+  // `privacy` from a Learn more privacy sheet (docs/specs/learn-more.md).
   const settingsLink = page.url.searchParams.get("settings");
   useEffect(() => {
-    if (settingsLink !== "security" && settingsLink !== "plan") return;
+    if (settingsLink !== "security" && settingsLink !== "plan" && settingsLink !== "privacy") return;
     const url = new URL(window.location.href);
     url.searchParams.delete("settings");
     window.history.replaceState(window.history.state, "", url);
@@ -740,6 +742,20 @@ export default function AppShell({
                 <Icon name={"search"}></Icon>
               </button>
             </div>
+            {/* Learn more (docs/specs/learn-more.md): the explainer opens only from here (and the
+                guest screen, Settings → About), as a layer over the current screen. */}
+            <button
+              aria-label={t("shell.moreInfo")}
+              title={t("shell.moreInfo")}
+              hidden={phoneDetail || undefined}
+              onClick={openLearnMore}
+              data-testid="more-info"
+              className={["sc-appshell", "utility more-info"].filter(Boolean).join(" ")}
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><circle cx="12" cy="7.6" r=".6" fill="currentColor" />
+              </svg>
+            </button>
           </div>
           {!panel && section === "people" ? (
             <a className="sc-appshell beta-link" href={testFlightInvite}>
@@ -1056,6 +1072,7 @@ export default function AppShell({
                   id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
                     <p className="sc-appshell">{t("settings.aboutText")}</p>
+                    <p className="sc-appshell"><a href={learnMoreHref()} onClick={(event) => { event.preventDefault(); state.menuOpen = false; openLearnMore(); }}>{t("settings.learnMoreLink")}</a></p>
               {!REAL_BACKEND && <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {t("settings.samplePopulation")}
                 <select

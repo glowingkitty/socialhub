@@ -1,0 +1,34 @@
+{
+  "connect": {
+    "crates/socialhub-crypto/src/qr.rs": "24b0b2f9845bd66dcff83c342a670bd368efb40c3b0aea7184bb182ef576a754",
+    "crates/socialhub-client-core/src/private_profile.rs": "d0a2245c9c317fc98c2528b47774ce13fef1b772f51f063b3f87d9b650d859a9",
+    "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad",
+    "crates/socialhub-server/src/directory.rs": "73100ce91f62d9578409ac56d7ed5a862651f121b8ce118f195289c0f716ab45"
+  },
+  "remember": {
+    "crates/socialhub-client-core/src/contact_model.rs": "1c12861cc48db62008749d324e5c2bcc1870cb283f69e6eb4874b50705823a6a",
+    "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad"
+  },
+  "chats": {
+    "crates/socialhub-crypto/src/mls.rs": "c3e9f760ed1b343df1fcaa751c928048b3910e3a1a374aac586dcb6f711f5d4f",
+    "crates/socialhub-crypto/src/calls.rs": "0f48039322b205b0891413aa11ba80a64c023862f06afa9e639b094194e3fa43",
+    "crates/socialhub-server/src/chat.rs": "dd9aed083f190f1cbed76826bd9fc0064536aaa69a09592c53e1e7c83380de6f",
+    "crates/socialhub-server/src/calls.rs": "8e8a27f5c0046aca921bb4840b2140b4d2bc6e3388796ff4e360984448427f1a",
+    "crates/socialhub-client-core/src/last_seen.rs": "829e79c3a6411d4ef310885bf4fabd884bfc850c278c0e3c45ee5c21b50421ff"
+  },
+  "posts": {
+    "crates/socialhub-server/src/moderation.rs": "465407d1b85e220d5eeecfcbf06edbf2364d99d974a129ce79f8ed45c569eb06",
+    "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad"
+  },
+  "events": {
+    "crates/socialhub-server/src/checkins.rs": "640c2f20c3d04d72e4e1007f7351af14a8c9b95218f46cb67b081e82c22fa8b2",
+    "crates/socialhub-server/src/gatherings.rs": "54125fa65605ed12e3deadda095556c23a02f948a4a8b2ee3cd4775052277bfa"
+  },
+  "spaces": {
+    "crates/socialhub-server/src/checkins.rs": "640c2f20c3d04d72e4e1007f7351af14a8c9b95218f46cb67b081e82c22fa8b2"
+  },
+  "projects": {
+    "crates/socialhub-server/src/gatherings.rs": "54125fa65605ed12e3deadda095556c23a02f948a4a8b2ee3cd4775052277bfa",
+    "crates/socialhub-server/src/moderation.rs": "465407d1b85e220d5eeecfcbf06edbf2364d99d974a129ce79f8ed45c569eb06"
+  }
+}

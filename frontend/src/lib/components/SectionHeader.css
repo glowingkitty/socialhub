@@ -19,3 +19,12 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+.section-header.large[data-component="SectionHeader"] {
+  gap: 14px;
+  font-size: clamp(1.5rem, 3.2vw, 2rem);
+  line-height: 1.15;
+}
+.section-header.large .section-glyph {
+  width: 56px;
+  height: 56px;
+}

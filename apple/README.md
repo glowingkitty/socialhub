@@ -3,6 +3,14 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
+## Learn more page: web only for now (23 Dec 2026)
+
+Owner (23 Dec 2026): the Learn more explainer (`/learn-more`, docs/specs/learn-more.md) ships on
+the web first; native reuse follows after his feedback on the first version. Pending: an Apple
+`LearnMoreView` built from the same `learnMore.*` keys (already generated into `L10n.LearnMore`),
+reached from the guest intro's "Or learn more" and Settings → About. Until then the Apple guest
+intro keeps its inline "Or learn more" text.
+
 ## Signed-out profile sheet
 
 The top-right profile button opens the name and consent sheet. Continue creates a local

@@ -12,6 +12,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Source notes](source-notes.md) | Original product draft; preserve as source material |
 | [Product](product.md) | Scope, user journeys, social features, subscriptions, and candidate later features |
 | [Security and privacy](security-privacy.md) | Identity, E2EE, devices, recovery, audience access, and location |
+| [Learn more](learn-more.md) | The in-app explainer: what it's for, who can read which data, comparison, limits, and how its claims are checked |
 | [Trust and moderation](trust-moderation.md) | Verification, detection, reports, enforcement, and appeals |
 | [Architecture](architecture.md) | Backend, database, cache, media storage, jobs, and realtime delivery |
 | [API and clients](api-clients.md) | Shared API, CLI, web, and Apple clients |
