@@ -58,7 +58,16 @@ test('a test already red on dev is left to its owner unless the change touches i
 test('a core smoke test always runs, even when the limit is full', () => {
   const result = select(['apple/App/PhotoPicker.swift', 'apple/UITests/PhotoPickerUITests.swift']);
   assert.ok(result.tests.includes('ShellUITests/testLaunch'));
-  assert.equal(result.tests.length, 4);
+});
+
+test('the limit only cuts tests found by name, never the change\'s own, fixed or area tests', () => {
+  // Limit 4: five changed cases, the fixed one, the area's and the smoke test are eight; all run.
+  const own = select(['apple/App/PhotoPicker.swift', 'apple/UITests/PhotoPickerUITests.swift'], { fixesRed: ['CallsUITests/testMute'] });
+  assert.equal(own.tests.length, 8);
+  assert.deepEqual(own.deferred, []);
+  const named = select(['apple/App/PhotoPicker.swift']);
+  assert.equal(named.tests.length, 4);
+  assert.ok(named.deferred.every((id) => id.startsWith('PhotoPickerUITests/')));
 });
 
 test('Fixes-Red trailers name the tests a change fixes', () => {

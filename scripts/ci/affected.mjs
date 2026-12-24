@@ -66,16 +66,8 @@ if (platform === 'web' || platform === 'real') {
   const browser = files.filter((p) => new RegExp(`^frontend/tests/${directory}/.*[.]spec[.]ts$`).test(p));
   const sources = changed.filter((p) => /^frontend\/src\//.test(p));
   const shared = changed.some((p) => /^frontend\/(?:[^/]+\.(?:json|yaml|ts)|src\/(?:main\.|lib\/(?:router\.|types\.|backend\/))|tests\/(?!components\/|flows\/|unit\/|real\/))/.test(p));
-  // A shared file (app shell, router, types, config) maps to the specs named after the changed
-  // paths' areas, not to every spec (owner, 23 Dec 2026); the rest is left to the nightly run.
-  const areaSources = shared ? changed.filter((p) => /^frontend\//.test(p)) : sources;
-  const direct = browser.filter((p) => changed.includes(p));
-  const related = browser.filter((p) => !direct.includes(p) && relates(p, areaSources));
-  const smoke = browser.filter((p) => /\/hash-navigation\.spec\.ts$/.test(p) && !direct.includes(p) && !related.includes(p));
-  const limit = Number(process.env.SOCIALHUB_WEB_SPEC_LIMIT ?? 60);
-  const wanted = [...direct, ...related];
-  const specs = [...wanted.slice(0, Math.max(0, limit - 1)), ...((sources.length || shared) && (shared || wanted.length === 0) ? smoke : [])];
-  if (wanted.length > limit - 1) console.error(`${wanted.length - (limit - 1)} more ${platform} spec(s) left to the nightly run`);
+  const specs = browser.filter((p) => (platform === 'web' && shared) || changed.includes(p) || relates(p, sources));
+  if (sources.length && specs.length === 0) specs.push(...browser.filter((p) => /\/hash-navigation\.spec\.ts$/.test(p)));
   for (const spec of specs) console.log(spec.replace(/^frontend\//, ''));
 } else if (platform === 'platforms' || platform !== 'kit') {
   // iPhone, Mac and Watch: the shared selection (scripts/ci/apple-select.mjs, config in

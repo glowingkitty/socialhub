@@ -84,13 +84,16 @@ export function selectTests({ config, platform, changed, files, read, changedMet
     .map((test) => ({ test, owner: knownRed.get(`${platform}:${test}`) }));
   const runnable = ordered.filter((test) => !red.some((entry) => entry.test === test));
   const limit = config.limit ?? 12;
-  // Smoke tests always fit; the closest tests fill the rest of the limit.
-  const smoke = runnable.filter((test) => smokeIds.has(test));
-  const rest = runnable.filter((test) => !smokeIds.has(test));
-  const room = Math.max(0, limit - smoke.length);
+  // The limit only cuts tests found by name. The change's own tests, the ones it fixes, its area's
+  // listed tests and the smoke tests always run.
+  const always = (test) => smokeIds.has(test) || reason.get(test) !== 'related';
+  let room = Math.max(0, limit - runnable.filter(always).length);
+  const tests = [];
+  const deferred = [];
+  for (const test of runnable) (always(test) || room-- > 0 ? tests : deferred).push(test);
   return {
-    tests: [...rest.slice(0, room), ...smoke],
-    deferred: rest.slice(room),
+    tests,
+    deferred,
     red,
     reasons: Object.fromEntries(runnable.map((test) => [test, reason.get(test)])),
   };
