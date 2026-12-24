@@ -51,6 +51,7 @@ dialog.people-filter-setup::backdrop {
 .people-filter-setup .filter-panel-footer { justify-content: flex-end; }
 
 .people-setup-tabs { display: flex; gap: 8px; }
+.people-setup-interests { display: contents; }
 .people-setup-tabs button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .people-filter-age { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .people-filter-age input { min-width: 0; width: 100%; }

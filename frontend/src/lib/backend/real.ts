@@ -3049,6 +3049,23 @@ const realBackend: Backend = {
       return view;
     },
   },
+  filterDetails: {
+    async load() {
+      const { signed_in, account } = session.status ?? {};
+      // Nothing stored yet: a guest without an identity.
+      if (!signed_in) return;
+      const [fields, me, { shared }] = await Promise.all([
+        session.phase === "signed_in" ? core<PublicProfileFields>("public_profile") : null,
+        session.phase === "signed_in" ? core<{ account?: { interests?: CorePerson["interests"] } }>("me") : null,
+        core<{ shared?: SharedProfile }>("profile"),
+      ]);
+      if (session.status?.account?.id !== account?.id) throw new Error("account_changed");
+      if (fields) applyPublicProfile(fields);
+      if (me) demo.me.interests = fromWire(me.account?.interests);
+      demo.me.privateInterests = fromWire(shared?.interests);
+      demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
+    },
+  },
   sharedProfile: {
     async get() {
       return (await core<{ shared?: SharedProfile }>("profile")).shared ?? {};

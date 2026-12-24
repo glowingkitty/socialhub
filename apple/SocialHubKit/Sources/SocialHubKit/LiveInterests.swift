@@ -69,6 +69,29 @@ extension LiveSession {
         return OwnPublicProfile(try await call("public_profile_set", ["filter_profile": .object(fields)]))
     }
 
+    /// The own details People filters by, read again before they can be edited: saving replaces
+    /// what is stored (web `filterDetails.load`). Returns the public ones (accounts only).
+    public func loadFilterDetails() async throws -> OwnPublicProfile? {
+        guard phase == .signedIn else {
+            // A guest may have no identity yet: nothing stored.
+            if let shared = try? await call("profile")["shared"] { applyFilterDetails(shared) }
+            return nil
+        }
+        let fields = try await publicProfile()
+        let me = try await call("me")
+        let shared = try await call("profile")["shared"]
+        guard phase == .signedIn else { throw CancellationError() }
+        ownInterests = Interests.fromWire((me["account"].isNull ? me : me["account"])["interests"])
+        applyFilterDetails(shared)
+        return fields
+    }
+
+    private func applyFilterDetails(_ shared: JSONValue) {
+        ownPrivateInterests = Interests.fromWire(shared["interests"])
+        ownPrivateFilterProfile = PeopleFilterProfile(wire: shared["filter_profile"])
+        onChange?()
+    }
+
     /// Your own interests: public from the account (accounts only), private from your encrypted
     /// private profile. Failures leave none shown.
     public func refreshOwnInterests() async {
