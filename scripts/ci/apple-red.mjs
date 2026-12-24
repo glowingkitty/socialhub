@@ -1,0 +1,40 @@
+// Tier 1 Apple verdicts per platform (owner, 23 Dec 2026: a test already red on dev never blocks a
+// change that did not cause it). Pure helpers; submit.mjs runs the base check.
+import { neverRan } from './apple-capacity.mjs';
+
+export const platforms = ['ios', 'mac', 'watch'];
+export const device = { ios: 'iphone', mac: 'macos', watch: 'watch' };
+const testStep = 'Run affected tests';
+const kitStep = 'Run affected Swift kit tests on the Mac lane';
+
+/** What each platform job of a run proved: passed, failed (it ran and failed), or missing (dropped, cancelled, unfinished). */
+export function outcomes(jobs) {
+  return Object.fromEntries(platforms.map((platform) => {
+    const job = jobs.find((item) => item.name === `tier1 (${platform})`);
+    const state = job?.status !== 'completed' || neverRan(job) ? 'missing'
+      : job.conclusion === 'success' ? 'passed' : job.conclusion === 'failure' ? 'failed' : 'missing';
+    return [platform, { state, job }];
+  }));
+}
+
+/** Failing UI tests named in a Tier 1 job log ("Failed XCTest: Class/testName"). */
+export function failingAppleTests(text) {
+  return [...new Set([...text.matchAll(/Failed XCTest: ([\w.]+\/\w+)/g)].map((match) => match[1]))];
+}
+
+/**
+ * Whether a failed job may be judged by its named tests alone: only the UI test step failed, and
+ * every later check still ran. A compile, kit or smoke failure names no UI test and always blocks.
+ */
+export function onlyTestsFailed(platform, job) {
+  const steps = job.steps ?? [];
+  const failed = steps.filter((step) => step.conclusion === 'failure').map((step) => step.name);
+  if (failed.length !== 1 || failed[0] !== testStep) return false;
+  return platform !== 'mac' || steps.some((step) => step.name === kitStep && step.conclusion === 'success');
+}
+
+/** The failures the base does not have. A test that is only flaky on the base stays blocking. */
+export function notRedOnBase(failures, summary) {
+  const red = new Set(summary.failed_tests.map((entry) => `${entry.area}: ${entry.id}`));
+  return failures.filter(({ platform, id }) => !red.has(`apple-${device[platform]}: ${id}`));
+}

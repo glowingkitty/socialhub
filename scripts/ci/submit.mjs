@@ -4,12 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, sha,
-  state, status, tier1, waiter,
+  ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, repo, sha,
+  state, status, tier1, waiter, watch,
 } from './github.mjs';
-import { admit, labels as runnerLabels, watchCapacity } from './apple-capacity.mjs';
+import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 import { failingTests } from './web-red.mjs';
+import { device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms } from './apple-red.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
@@ -161,6 +162,56 @@ try {
     }
     return {};
   };
+  // Same rule as for web below: only the failing tests run on the base, and only tests that fail
+  // there too are left to their owner. A test this change says it fixes is never excused.
+  const redOnBase = async (failed) => {
+    const failures = failed.flatMap(([platform, { job }]) => {
+      const names = onlyTestsFailed(platform, job)
+        ? failingAppleTests(execFileSync('gh', ['api', `repos/${repo}/actions/jobs/${job.id}/logs`],
+          { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 })) : [];
+      log(`Tier 1 Apple: ${platform} ran and failed${names.length ? `: ${names.join(', ')}` : ' outside its UI tests'}`);
+      return names.length ? names.map((id) => ({ platform, id })) : [{ platform, id: null }];
+    });
+    record.apple_failures = failures;
+    save();
+    const claimed = git('log', '--format=%B', `${base}..${revision}`).split('\n').filter((line) => line.startsWith('Fixes-Red:')).join('\n');
+    if (failures.some(({ id }) => !id || claimed.includes(id.split('/')[1]))) return false;
+    const only = failures.map(({ platform, id }) => `${device[platform]}:${id}`).join(',');
+    const date = `base-${randomUUID().slice(0, 8)}`;
+    const inputs = { source_commit: base, date, only };
+    const baseTitle = `Apple daily ${date} ${base}`;
+    log(`Tier 1 Apple: checking ${failures.length} failing test(s) on the base ${base.slice(0, 12)}`);
+    const dir = mkdtempSync(join(tmpdir(), 'tier1-apple-base-'));
+    try {
+      const id = await admit({ ref: 'dev', inputs }, { action: 'dispatch-nightly', maxMinutes: 90 })
+        ?? await dispatch('apple-daily.yml', 'dev', inputs, baseTitle);
+      record.apple_base_check = id;
+      save();
+      await watch(id, baseTitle, 90);
+      execFileSync('gh', ['run', 'download', String(id), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
+      const summary = JSON.parse(readFileSync(join(dir, 'apple-daily-summary.json'), 'utf8'));
+      if (summary.source_sha !== base) throw new Error('the report covers another revision');
+      const own = notRedOnBase(failures, summary);
+      if (own.length) {
+        log(`Tier 1 Apple: not red on dev, so this change must fix them: ${own.map(({ platform, id }) => `${platform} ${id}`).join(', ')}`);
+        return false;
+      }
+    } catch (error) {
+      log(`Tier 1 Apple: the base check gave no evidence (${error.message}); the failures block`);
+      return false;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    for (const [platform] of failed) proven[platform].red_on_dev = true;
+    record.apple_red_on_dev = failures;
+    save();
+    log(`Tier 1 Apple: already red on dev, left to its owner, not blocking: ${only}`);
+    return true;
+  };
+  // Runs the platforms, repeating only those GitHub never ran, until each has a real result.
+  const proven = {};
+  const missing = () => platforms.filter((platform) => !proven[platform]);
+  const partial = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('tier1_platforms:');
   const attempt = async () => {
     for (let n = 0; n < 6; n++) {
       const label = pools[n % pools.length];
@@ -174,6 +225,7 @@ try {
       const inputs = {
         mode: 'tier1', source_commit: revision, base_commit: base, dispatch_token: attemptToken, candidate_slot: slot,
         ...(label === runnerLabels[0] ? {} : { runner_label: label }), ...native,
+        ...(partial && missing().length < platforms.length ? { tier1_platforms: JSON.stringify(missing()) } : {}),
       };
       const queued = Date.now();
       const id = await admit({ ref, inputs, priority: urgent ? 'urgent' : 'normal' }, {
@@ -185,10 +237,23 @@ try {
       record.apple_attempts = [...(record.apple_attempts ?? []), { id, label, at: Date.now() }];
       save();
       const outcome = await watchCapacity(id, attemptTitle, 90);
-      if (outcome.run) return { id, run: outcome.run };
-      record.apple_attempts.at(-1).dropped = outcome.retry;
+      if (outcome.run && workflowRevision && outcome.run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
+      const results = outcomes(gh(`actions/runs/${id}/jobs?per_page=100`).jobs);
+      for (const [platform, result] of Object.entries(results)) {
+        if (result.state !== 'missing') proven[platform] ??= { ...result, run: id };
+      }
+      // A real failure decides now: repeating the dropped platforms first could not make it green.
+      const failed = Object.entries(proven).filter(([, result]) => result.state === 'failed' && !result.red_on_dev);
+      if (failed.length && !await redOnBase(failed)) return { conclusion: 'failure', html_url: record.apple };
+      if (!missing().length) return { conclusion: 'success', html_url: record.apple };
+      // Finished without GitHub dropping a platform: the shared build failed or the run was cancelled.
+      if (outcome.run && !missing().some((platform) => results[platform].job && neverRan(results[platform].job))) {
+        if (outcome.run.conclusion !== 'success') return outcome.run;
+        throw new Error('The run did not pass all three Tier 1 Apple platform jobs');
+      }
+      record.apple_attempts.at(-1).dropped = outcome.retry ?? 'GitHub dropped a platform';
       save();
-      log(`Tier 1 Apple run ${id}: ${outcome.retry}; resubmitting`);
+      log(`Tier 1 Apple run ${id}: ${record.apple_attempts.at(-1).dropped}; repeating ${missing().join(', ')}`);
       if (readFileSync(current, 'utf8') !== token) throw new Error('A newer candidate superseded this submission');
     }
     record.capacity = true;
@@ -217,15 +282,7 @@ try {
   }
   log(appleChanged ? `Tier 1 Apple runs: ${relevance.reason}` : `Tier 1 Apple: no Apple run (${relevance.reason})`);
   const apple = !appleChanged ? Promise.resolve({ conclusion: 'success', html_url: null }) : (async () => {
-    const { id, run } = await attempt();
-    if (workflowRevision && run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
-    if (run.conclusion !== 'success') return run;
-    const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
-    if (!['ios', 'mac', 'watch'].every((platform) => jobs.some((job) =>
-      job.name === `tier1 (${platform})` && job.conclusion === 'success'))) {
-      throw new Error('The run did not pass all three Tier 1 Apple platform jobs');
-    }
-    return run;
+    return attempt();
   })();
   // A large selection runs in parallel E2B sandboxes of about 60 specs each, so a change to a shared
   // file (app shell, fixtures, i18n) still fits the 30 min limit (23 Dec: 4 commits selected all 290

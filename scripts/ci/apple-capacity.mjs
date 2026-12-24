@@ -30,6 +30,9 @@ export function neverRan(job) {
  */
 export function classify(jobs, { now = Date.now(), freeSlots = 0, annotations = () => [], stall = stallMinutes } = {}) {
   const macos = jobs.filter((job) => (job.labels ?? []).some((label) => /^macos/.test(label)));
+  // A platform job that ran and failed is a real result even when GitHub dropped a sibling (24 Dec:
+  // two failed platforms were reported as "no test result" and the same run was repeated).
+  if (macos.some((job) => job.conclusion === 'failure' && job.runner_name && /^tier1 \(/.test(job.name ?? ''))) return 'ok';
   if (macos.some((job) => neverRan(job) && (annotations(job).some((text) => notAcquired.test(text)) || !job.runner_name))) {
     return 'dropped';
   }

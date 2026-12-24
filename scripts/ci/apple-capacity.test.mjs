@@ -35,3 +35,8 @@ test('a stalled sibling never cancels a test job that already runs', () => {
   const prepared = job({ name: 'tier1-prepare', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 4' });
   assert.equal(classify([prepared, waiting], { now, freeSlots: 2 }), 'stalled', 'a finished prepare is reused by the retry');
 });
+
+test('a platform that ran and failed is a result even when a sibling was dropped', () => {
+  const failed = job({ name: 'tier1 (watch)', status: 'completed', conclusion: 'failure', runner_name: 'GitHub Actions 5' });
+  assert.equal(classify([failed, dropped], { now }), 'ok');
+});
