@@ -22,7 +22,7 @@ export type PlaceChooserPurpose = "post" | "chat" | "project" | "event";
 export interface PlaceChooserProps {
   open: boolean;
   purpose: PlaceChooserPurpose;
-  /** The rows offered (default all). Projects: ["event", "space", "place"]. */
+  /** The rows offered (default all). Projects: ["event", "space", "place", "text"]. */
   allow?: readonly PlaceChoiceKind[];
   /** One tap picks; the sheet closes itself right after. */
   onPick: (choice: PlaceChoice) => void;
@@ -45,6 +45,8 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  * Other places from the map search last. Nothing is preselected; one tap chooses and closes.
  * Your position is asked for only when you tap "Show what's near me" (or was granted before),
  * and is compared with the lists here on the device. The map is behind the map button.
+ * For a project the typed words go to the map search only after a tap on "Search the map":
+ * a project's place is often private ("my kitchen"), so typing alone sends nothing.
  */
 export default function PlaceChooser(props: PlaceChooserProps) {
   return props.open ? <PlaceChooserSheet {...props} /> : null;
@@ -60,12 +62,17 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
   const [nearby, setNearby] = useState<OtherPlace[]>([]);
   const [found, setFound] = useState<OtherPlace[]>([]);
   const [searching, setSearching] = useState<"" | "busy" | "failed">("");
+  /** The words the map search was asked for by a tap (projects). */
+  const [asked, setAsked] = useState("");
   const [map, setMap] = useState<GeoPoint | null | false>(false);
   const [naming, setNaming] = useState(false);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   const kinds = new Set<PlaceChoiceKind>(allow ?? ALL_PLACE_KINDS);
   const position = here ?? photoPosition ?? null;
+  const typed = query.trim();
+  const searchOnTap = purpose === "project";
+  const mapWaits = searchOnTap && asked !== typed;
 
   // The lists this device holds; load them once like the Spaces and Events pages do.
   useEffect(() => {
@@ -98,10 +105,10 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
     if (alive.current) setNearby(places);
   }
 
-  // Typed text searches the map too (the same place search as before); the lists filter at once.
+  // Typed text searches the map too (projects: only after a tap); the lists filter at once.
   useEffect(() => {
-    const text = query.trim();
-    if (!kinds.has("place") || text.length < 2) {
+    const text = typed;
+    if (!kinds.has("place") || text.length < 2 || mapWaits) {
       setFound([]);
       setSearching("");
       return;
@@ -117,15 +124,15 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
         })));
         setSearching("");
       }, () => { if (!controller.signal.aborted) setSearching("failed"); });
-    }, SEARCH_DELAY_MS);
+    }, searchOnTap ? 0 : SEARCH_DELAY_MS);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query]);
+  }, [typed, mapWaits]);
 
   const events = source?.events ?? [...demo.events, ...congressEvents];
   const spaces = source?.spaces ?? demo.spaces;
   const sections = useMemo(() => placeSections(query, {
     events, spaces, here: position ?? undefined, city, now: source?.now, allow: [...kinds],
-    places: query.trim().length >= 2 ? found : nearby, meId: source?.meId ?? demo.me.id,
+    places: typed.length >= 2 ? found : nearby, meId: source?.meId ?? demo.me.id,
   }), [query, events, spaces, position?.latitude, position?.longitude, city, found, nearby, allow?.join()]);
   const rows = placeRows(sections);
 
@@ -143,8 +150,9 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
   }
 
   function onSearchKey(event: KeyboardEvent<HTMLInputElement>) {
-    // Enter takes the first row, like the "@" list.
-    if (event.key === "Enter" && rows[0]) {
+    // Enter takes the first row, like the "@" list; the typed words only when nothing else
+    // matches and no search is still running.
+    if (event.key === "Enter" && rows[0] && !(rows[0] === sections.text && searching === "busy")) {
       event.preventDefault();
       choose(rows[0].choice);
     }
@@ -157,7 +165,6 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
     </section>
   ) : null;
 
-  const typed = query.trim();
   const mapCenter = position ?? (typeof city?.latitude === "number" && typeof city.longitude === "number" ? { latitude: city.latitude, longitude: city.longitude } : DEFAULT_CENTER);
 
   return <BottomSheet className="place-chooser" heading={t("places.pickerTitle")} onClose={onClose} data-component="PlaceChooser" data-purpose={purpose}>
@@ -190,10 +197,14 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
           <button type="button" className="place-chooser-near" disabled={locating === "locating"} onClick={() => void locate()}>
             {locating === "locating" ? t("places.pickerSearching") : t("places.pickerNearMe")}
           </button>}
+        {mapWaits && typed.length >= 2 && <button type="button" className="place-chooser-near" data-testid="place-chooser-search-map" onClick={() => setAsked(typed)}>
+          {t("places.pickerSearchMap", { query: typed })}
+        </button>}
         {typed && searching === "busy" && !sections.places.length && <p className="place-chooser-note" role="status">{t("places.pickerSearching")}</p>}
         {typed && searching === "failed" && <p className="place-chooser-note" role="status">{t("places.pickerSearchFailed")}</p>}
       </section>}
-      {typed && !rows.length && searching !== "busy" && <p className="place-chooser-note" role="status">{t("places.pickerNoMatch", { query: typed })}</p>}
+      {sections.text && <section className="place-chooser-section" data-section="text"><ul><li><Row row={sections.text} onPick={choose} /></li></ul></section>}
+      {typed && !rows.some((row) => row !== sections.text) && !(mapWaits && kinds.has("place")) && !searching && <p className="place-chooser-note" role="status">{t("places.pickerNoMatch", { query: typed })}</p>}
     </div>}
   </BottomSheet>;
 }

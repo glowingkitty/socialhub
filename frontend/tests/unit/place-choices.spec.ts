@@ -88,3 +88,13 @@ test("the post's place_ref: links only for public events and spaces, never a URL
   expect(placeRef({ kind: "place", place: { name: "Kiezbäckerei", city: "Berlin", source: "search" } })).toEqual({ kind: "place", name: "Kiezbäckerei", city: "Berlin", public: false });
   expect(JSON.stringify(placeRef(events[0].choice))).not.toContain("http");
 });
+
+test("the typed words are offered only when asked for, always last, as a place without coordinates", () => {
+  const data = { now, events: [], spaces: [space("lab", "My kitchen lab")] };
+  expect(placeSections("my kitchen", data).text).toBeUndefined();
+  const allow = ["event", "space", "place", "text"] as const;
+  expect(placeSections("  ", { ...data, allow }).text).toBeUndefined();
+  const rows = placeRows(placeSections(" my kitchen ", { ...data, allow }));
+  expect(rows.map((row) => row.key)).toEqual(["s:lab", "text"]);
+  expect(rows[1].choice).toEqual({ kind: "place", place: { name: "my kitchen", source: "typed" } });
+});

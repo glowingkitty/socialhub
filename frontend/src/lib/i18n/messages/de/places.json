@@ -134,5 +134,7 @@
   "pickerSpace": "Space",
   "pickerCityOnly": "Nur die Stadt",
   "pickerRemove": "{name} entfernen",
-  "pickerSearchShort": "Suchen"
+  "pickerSearchShort": "Suchen",
+  "pickerUseText": "„{text}“ verwenden",
+  "pickerSearchMap": "Auf der Karte nach „{query}“ suchen"
 }

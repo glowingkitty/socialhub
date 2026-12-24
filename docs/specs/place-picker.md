@@ -20,7 +20,9 @@ replacing the map-first "Where is this post from?" picker in those places (the c
      yours first, then by name match, distance and start. Ended events only when searched for.
   3. Spaces: yours (saved, been there), then by name match and distance.
   4. "Only the city: Berlin" — a row of its own, since it reveals less than an exact place.
-  5. Other places from the map search, always last.
+  5. Other places from the map search.
+  6. Projects only: "Use “my kitchen”" takes the typed words as they are, always last. Enter
+     picks it only when nothing else matches. Opt-in with the kind `text`.
 - The map moves behind the map button, for choosing a point by hand ("Use this point").
 - The choice lands as a card with thumbnail and ×, like photos and projects. In a chat it first
   lands as a card in the message field, so nothing is sent by accident.
@@ -30,6 +32,8 @@ replacing the map-first "Where is this post from?" picker in those places (the c
 - Your position is used only as before: after permission, either granted earlier or when you
   tap "Show what's near me". It is compared with the events and spaces on the device; place
   searches go to the same map search as before and reveal no more than before.
+- For a project, typing searches only the lists on the device. The words go to the map search
+  only after a tap on "Search the map for …", since a project's place is often private.
 - The lists are the ones the device already holds (Spaces and Events pages); no new request
   carries the post, chat or query.
 - Non-public posts keep the place and the event or space link inside the encrypted body.
@@ -45,4 +49,5 @@ core's `crosspost::buffer_text`; the composer's "Also posting via Buffer" panel 
 - Web: `frontend/src/lib/place-choices.ts` (ranking, `placeRef`), `PlaceChooser.tsx`
   (`open`, `purpose`, `allow`, `onPick(PlaceChoice)`, `onClose`, `city`, `photoPosition`).
 - Apple: `SocialHubKit/PlaceChoices.swift` (the same rules), `Features/Common/PlaceChooser.swift`.
-- Tests: `frontend/tests/unit/place-choices.spec.ts`, `PlaceChoicesTests`.
+- Tests: `frontend/tests/unit/place-choices.spec.ts`, `frontend/tests/components/place-chooser.spec.ts`,
+  `PlaceChoicesTests`.

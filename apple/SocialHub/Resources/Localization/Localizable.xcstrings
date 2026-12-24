@@ -74330,6 +74330,23 @@
         }
       }
     },
+    "places.pickerSearchMap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search the map for “%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf der Karte nach „%1$@“ suchen"
+          }
+        }
+      }
+    },
     "places.pickerSearchShort": {
       "extractionState": "manual",
       "localizations": {
@@ -74394,6 +74411,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ort hinzufügen"
+          }
+        }
+      }
+    },
+    "places.pickerUseText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use “%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ verwenden"
           }
         }
       }

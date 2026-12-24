@@ -8408,6 +8408,8 @@ extension L10n {
         public static var pickerSearch: String { L10n.string("places.pickerSearch", "Search events, spaces and places") }
         /// Places couldn’t be searched right now.
         public static var pickerSearchFailed: String { L10n.string("places.pickerSearchFailed", "Places couldn’t be searched right now.") }
+        /// Search the map for “{query}”
+        public static func pickerSearchMap(query: String) -> String { L10n.format("places.pickerSearchMap", "Search the map for “%1$@”", [L10n.Arg.string(query)]) }
         /// Search
         public static var pickerSearchShort: String { L10n.string("places.pickerSearchShort", "Search") }
         /// Searching places…
@@ -8416,6 +8418,8 @@ extension L10n {
         public static var pickerSpace: String { L10n.string("places.pickerSpace", "Space") }
         /// Add a place
         public static var pickerTitle: String { L10n.string("places.pickerTitle", "Add a place") }
+        /// Use “{text}”
+        public static func pickerUseText(text: String) -> String { L10n.format("places.pickerUseText", "Use “%1$@”", [L10n.Arg.string(text)]) }
         /// You’re here
         public static var pickerYoureHere: String { L10n.string("places.pickerYoureHere", "You’re here") }
         /// Yours

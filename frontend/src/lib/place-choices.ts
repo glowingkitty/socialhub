@@ -19,7 +19,9 @@ export type PlaceChoice =
   | { kind: "space"; mention: MessageMention; place?: MeetingPlace; public: boolean }
   | { kind: "place"; place: MeetingPlace }
   | { kind: "city"; place: MeetingPlace };
-export type PlaceChoiceKind = "event" | "space" | "place" | "city" | "map";
+/** "text" (use the typed words as they are, "my kitchen") is opt-in: projects ask for it. */
+export type PlaceChoiceKind = "event" | "space" | "place" | "city" | "map" | "text";
+/** What the picker offers unless the caller says otherwise. */
 export const ALL_PLACE_KINDS: readonly PlaceChoiceKind[] = ["event", "space", "place", "city", "map"];
 
 /**
@@ -42,7 +44,7 @@ export interface PlaceRow {
   image?: string;
 }
 
-export interface PlaceSections { here: PlaceRow[]; events: PlaceRow[]; spaces: PlaceRow[]; city?: PlaceRow; places: PlaceRow[] }
+export interface PlaceSections { here: PlaceRow[]; events: PlaceRow[]; spaces: PlaceRow[]; city?: PlaceRow; places: PlaceRow[]; text?: PlaceRow }
 
 /** Rows per section before anything is typed, and after. */
 export const PLACE_ROWS_IDLE = 3;
@@ -144,7 +146,8 @@ function spaceRow(space: SpaceItem, meId: string | undefined, inside: boolean): 
  * 2. Events: on now (yours, then the others), then soon, then later; within each, yours first,
  *    then by name match, distance and start. Ended events only when searched for, last.
  * 3. Spaces: yours (saved, been there), then by name match and distance.
- * 4. "Only the city", then Other places (map search) last.
+ * 4. "Only the city", then Other places (map search).
+ * 5. With "text" allowed: the typed words as they are, always last.
  */
 export function placeSections(query: string, data: PlaceData & { meId?: string; limit?: number }): PlaceSections {
   const now = data.now ?? Date.now();
@@ -221,7 +224,12 @@ export function placeSections(query: string, data: PlaceData & { meId?: string; 
       icon: "place",
     })) : [];
 
-  return { here: typed ? here : here.slice(0, 3), events: eventRows, spaces: spaceRows, city, places };
+  const words = query.trim();
+  const text: PlaceRow | undefined = allow.has("text") && words
+    ? { key: "text", choice: { kind: "place", place: { name: words, source: "typed" } }, name: t("places.pickerUseText", { text: words }), detail: "", icon: "place" }
+    : undefined;
+
+  return { here: typed ? here : here.slice(0, 3), events: eventRows, spaces: spaceRows, city, places, text };
 }
 
 function stripPlace(place: OtherPlace): MeetingPlace {
@@ -236,7 +244,7 @@ export function distanceLabel(metres: number) {
 
 /** The rows in the order they are shown (keyboard and tests). */
 export function placeRows(sections: PlaceSections): PlaceRow[] {
-  return [...sections.here, ...sections.events, ...sections.spaces, ...(sections.city ? [sections.city] : []), ...sections.places];
+  return [...sections.here, ...sections.events, ...sections.spaces, ...(sections.city ? [sections.city] : []), ...sections.places, ...(sections.text ? [sections.text] : [])];
 }
 
 /** What a post stores for the core's Buffer text (`place_ref`). */

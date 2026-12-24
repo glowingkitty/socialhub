@@ -4193,10 +4193,12 @@ export interface MessageParams {
   "places.pickerSaved": undefined;
   "places.pickerSearch": undefined;
   "places.pickerSearchFailed": undefined;
+  "places.pickerSearchMap": { "query": string | number };
   "places.pickerSearchShort": undefined;
   "places.pickerSearching": undefined;
   "places.pickerSpace": undefined;
   "places.pickerTitle": undefined;
+  "places.pickerUseText": { "text": string | number };
   "places.pickerYoureHere": undefined;
   "places.pickerYours": undefined;
   "places.pinCurrentCity": { "name": string | number; "city": string | number };

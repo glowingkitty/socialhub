@@ -36,6 +36,6 @@ export default { ...base, photoPosition: xhain };
 export const variants = {
   /** No position: joined events that are on now come first. */
   noPosition: { ...base, photoPosition: undefined },
-  /** The project form: no city row. */
-  project: { ...base, purpose: "project", allow: ["event", "space", "place"], photoPosition: xhain },
+  /** The project form: no city row, free text, map search only after a tap. */
+  project: { ...base, purpose: "project", allow: ["event", "space", "place", "text"], photoPosition: xhain },
 };
