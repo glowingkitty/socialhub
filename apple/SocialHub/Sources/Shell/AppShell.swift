@@ -751,6 +751,8 @@ struct ContextPane: View {
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        // Its own element, so the open screen inside keeps its identifier (chat-screen).
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("context-pane")
     }
 }

@@ -369,7 +369,8 @@ public enum ComposerCopy {
     /// After scheduling (owner, build 14): "Scheduled for today at 19:30", tomorrow, or the date
     /// (web `scheduledFor` in post-schedule-copy.ts).
     public static func scheduledFor(_ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
-        let time = date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
+        let time = date.formatted(Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)) // "09:00", like the web
         if calendar.isDate(date, inSameDayAs: now) { return L10n.Composer.scheduledToday(time: time) }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
             return L10n.Composer.scheduledTomorrow(time: time)

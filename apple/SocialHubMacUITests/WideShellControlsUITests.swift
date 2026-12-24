@@ -19,6 +19,7 @@ final class WideShellControlsUITests: XCTestCase {
                                "-SHAppearance", "light", "-SHSection", "chats", "-SHTestReadAloudPlayback",
                                "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         chat.click()
@@ -53,6 +54,7 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
                                "-SHTestSummaryDownload", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         let menu = app.buttons["open-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         menu.click()
@@ -68,6 +70,7 @@ final class WideShellControlsUITests: XCTestCase {
                                "-SHSection", "chats", "-SHTestTranscriber", "-SHTestVoiceSummary",
                                "-SHTestSummaryProgress", "-SHTestSummaryError", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         chat.click()
@@ -87,6 +90,7 @@ final class WideShellControlsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         let menu = app.buttons["open-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         menu.click()
@@ -110,6 +114,7 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHSeed", "apple-reference", "-SHAppearance", "light"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         app.activate()
         if !app.windows.firstMatch.exists {
             app.typeKey("n", modifierFlags: .command)
@@ -157,6 +162,7 @@ final class WideShellControlsUITests: XCTestCase {
                                "-SHAppearance", "light", "-SHSection", "chats",
                                "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         let row = app.buttons["chat-christopher"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.click()
@@ -180,6 +186,7 @@ final class WideShellControlsUITests: XCTestCase {
                                "-SHAppearance", "light", "-SHSection", "chats", "-SHTestTranscriber",
                                "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         chat.click()
@@ -221,6 +228,7 @@ final class WideShellControlsUITests: XCTestCase {
                                    "-SHAppearance", appearance, "-SHSection", "chats",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()
+            XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
             let window = app.windows.firstMatch
             let group = app.buttons["chat-makers"]
             XCTAssertTrue(group.waitForExistence(timeout: 10))
@@ -258,6 +266,7 @@ final class WideShellControlsUITests: XCTestCase {
                                    "-SHAppearance", appearance, "-SHSection", "chats",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()
+            XCTAssertTrue(app.openMainTestWindow().waitForExistence(timeout: 20), "The app opened no window")
             let group = app.buttons["chat-makers"]
             XCTAssertTrue(group.waitForExistence(timeout: 10))
             group.click()
