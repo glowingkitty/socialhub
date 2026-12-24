@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { account, signUp } from "./backend";
+import { account, signedIn, signUp } from "./backend";
 
 test("People setup publishes only the public selection and saves the private selection encrypted", async ({ page }) => {
   const calls: { url: string; body: string }[] = [];
@@ -29,6 +29,9 @@ test("People setup publishes only the public selection and saves the private sel
   expect(calls.every(({ body }) => !body.includes("Finnish"))).toBe(true);
 
   await page.reload();
+  // The app starts on the signed-out page and rebuilds it once the account is open, which
+  // closes a filter panel opened before that.
+  await signedIn(page, person);
   await page.getByRole("button", { name: "Search and filter", exact: true }).click();
   const group = panel.getByRole("group", { name: "Languages", exact: true });
   await group.getByRole("button", { name: "Edit profile details" }).click();
