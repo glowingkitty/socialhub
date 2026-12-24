@@ -65,6 +65,8 @@ interface Props {
   onMediaOpen?: (index: number) => void;
   startsWithComments?: boolean;
 }
+/** From this length the card may grow taller than the screen instead of squeezing its media (PostCard.css). */
+const LONG_TEXT = 500;
 export default function PostCard(props: Props) {
   useStore();
   const { post, query, onAuthor, onMediaOpen, startsWithComments = false } = props;
@@ -237,6 +239,7 @@ export default function PostCard(props: Props) {
         ]
           .filter(Boolean)
           .join(" ")}
+        data-long-text={post.text.length > LONG_TEXT || post.text.split("\n").length > 8 || undefined}
         data-component="PostCard"
       >
         <header data-component="PostCard">
@@ -353,7 +356,7 @@ export default function PostCard(props: Props) {
         {/* Only the author: where this public post was cross-posted through Buffer. */}
         {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
         <p
-          className={["post-text"].filter(Boolean).join(" ")}
+          className="post-text"
           data-component="PostCard"
         >
           <Highlight text={reference?.text ?? gatherings.text} query={query} />

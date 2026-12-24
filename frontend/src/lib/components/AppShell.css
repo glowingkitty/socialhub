@@ -874,6 +874,49 @@
   }
 
 }
+/* Tablets in portrait: the buttons fit beside the centred tab bar, so they share its row (Apple
+   `BottomNav.fitsButtonsBeside`). An open chat's narrow list column keeps them stacked. */
+@media (min-width: 730px) and (max-width: 899px) and (min-height: 500px) {
+  .app-shell.sc-appshell:not(.chat-split) {
+    --row-center: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2);
+    --row-control-bottom: calc(var(--row-center) - 24px);
+  }
+  .app-shell:not(.chat-split) > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
+    inset-inline-start: calc(10px + var(--row-x, 0px));
+    bottom: var(--row-control-bottom);
+  }
+  .app-shell:not(.chat-split):has(> .grid-fab) > .map-fab.sc-appshell { --row-x: 56px; }
+  .app-shell:not(.chat-split):has(> .map-fab:not(.fab-hidden)):not(:has(> .grid-fab)) > .filter-fab.sc-appshell { --row-x: 56px; }
+  .app-shell:not(.chat-split):has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 112px; }
+  .app-shell:not(.chat-split) > .add-fab.sc-appshell { bottom: calc(var(--row-center) - 33.5px); }
+  .app-shell[data-chrome-hidden]:not(.chat-split) > :is(.add-fab, .filter-fab, .map-fab, .view-fab, .grid-fab, .options-fab).sc-appshell {
+    translate: none;
+  }
+  .app-shell:not(.chat-split) .shell-stage .filter-panel:not([data-profile-search]) {
+    --filter-control-bottom: var(--row-control-bottom);
+  }
+  /* The People tip sits above the row, not over the tab bar. */
+  .people-filter-tip { bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
+  /* Detail screens and profiles keep the tab bar: their controls share its row too. */
+  html .context-pane .profile-view-section,
+  html .context-pane .detail-options-fab.sc-appshell {
+    --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - 24px);
+    --bars-drop: 0px;
+  }
+  html .context-pane .detail-options-fab.sc-appshell { bottom: var(--filter-control-bottom); }
+  html .profile-post-compose-fab.sc-appshell {
+    --bars-drop: 0px;
+    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - 33.5px);
+  }
+  html .context-pane .profile-view-section :is(.map-fab, .grid-fab, .view-fab).sc-appshell { bottom: var(--filter-control-bottom); }
+  html .context-pane .profile-view-section .profile-view-controls:has(.grid-fab) .map-fab.sc-appshell,
+  html .context-pane .profile-view-section .profile-view-controls:has(.map-fab):not(:has(.grid-fab)) .filter-fab.sc-appshell {
+    inset-inline-start: calc(var(--profile-controls-left) + 56px);
+  }
+  html .context-pane .profile-view-section .profile-view-controls:has(.grid-fab) .filter-fab.sc-appshell {
+    inset-inline-start: calc(var(--profile-controls-left) + 112px);
+  }
+}
 /* The scroll fades are visible beneath the shell controls only. The gaps
    between the control groups keep their original page contrast. */
 @media (min-width: 900px), (hover: hover) and (pointer: fine) {

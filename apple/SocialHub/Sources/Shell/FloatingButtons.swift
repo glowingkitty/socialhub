@@ -18,6 +18,8 @@ struct FloatingButtons: View {
     let visible: Bool
     let collapsed: Bool
     let wide: Bool
+    /// The buttons share the tab bar's row, left and right of it (BottomNav.fitsButtonsBeside).
+    let besideNav: Bool
     let split: Bool
     let expand: () -> Void
     var addVisible = true
@@ -43,7 +45,7 @@ struct FloatingButtons: View {
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
-                visible: visible && sectionControlsVisible && model.hasSectionItems(section), collapsed: collapsed, horizontal: wide && !split, expand: expand,
+                visible: visible && sectionControlsVisible && model.hasSectionItems(section), collapsed: collapsed, horizontal: besideNav && !split, tipAbove: besideNav && !wide, expand: expand,
                 filterOpen: model.overlay == .filter, filterActive: filterActive, filterCount: filterCount,
                 mapOn: mapOn, gridOn: model.postsGrid,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
@@ -57,7 +59,7 @@ struct FloatingButtons: View {
                 }
             )
             .viewControlsDock(wide: wide)
-            .padding(.bottom, wide ? 9.5 : 0)
+            .padding(.bottom, besideNav ? 9.5 : 0)
             Spacer(minLength: 0)
             FloatingAddButton(label: addLabel, action: onAdd)
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { onAddFrame?($0) }
@@ -140,6 +142,8 @@ struct SectionViewButtons: View {
     var visible = true
     var collapsed = false
     var horizontal = false
+    /// The People tip sits above the row, not over the tab bar beside it.
+    var tipAbove = false
     var expand: (() -> Void)?
     let filterOpen: Bool
     let filterActive: Bool
@@ -159,6 +163,7 @@ struct SectionViewButtons: View {
     static let buttonSize: CGFloat = 48
     static let twoButtons = buttonSize * 2 + spacing
     static let threeButtons = buttonSize * 3 + spacing * 2
+    /// Folding fades every button in its own place; none slides over another (web `data-stack-hidden`).
     private var folded: Bool { collapsed && !filterOpen }
 
     var body: some View {
@@ -203,7 +208,7 @@ struct SectionViewButtons: View {
             if tipVisible, visible, !folded, let dismissTip {
                 PeopleFilterTipView(dismiss: dismissTip, width: tipWidth)
                     .fixedSize()
-                    .offset(x: Self.buttonSize + 6)
+                    .offset(x: tipAbove ? 0 : Self.buttonSize + 6, y: tipAbove ? -(Self.buttonSize + Self.spacing) : 0)
             }
         }
     }
@@ -220,7 +225,6 @@ struct SectionViewButtons: View {
             .accessibilityAddTraits(mapOn ? .isSelected : [])
             .accessibilityIdentifier("toggle-map")
             .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
-            .offset(y: !horizontal && folded && !reduced ? Self.buttonSize + Self.spacing : 0)
             .animation(reveal(at: 1), value: folded)
         }
     }
@@ -238,7 +242,6 @@ struct SectionViewButtons: View {
             .accessibilityLabel(gridOn ? L10n.A11y.showList : L10n.A11y.showGrid)
             .accessibilityIdentifier("toggle-grid")
             .fabVisibility(visible && !filterOpen && !folded, scales: !reduced)
-            .offset(y: !horizontal && folded && !reduced ? Self.twoButtons + Self.spacing : 0)
             .animation(reveal(at: 2), value: folded)
         }
     }
