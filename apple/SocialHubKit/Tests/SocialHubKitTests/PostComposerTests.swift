@@ -272,12 +272,36 @@ final class PostComposerTests: XCTestCase {
                        "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.")
         XCTAssertEqual(ComposerCopy.failure(CoreError("403: account_suspended")), "")
         XCTAssertEqual(ComposerCopy.failure(CoreError("429: post_rate_limited")),
-                       "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.")
+                       "That’s too many posts in a short time. Your draft is still here.")
         XCTAssertEqual(ComposerCopy.failure(CoreError("upload_failed")),
                        "Couldn’t upload your media. Check your connection and press Post to try again.")
         XCTAssertEqual(ComposerCopy.failure(CoreError("transport_failed")), "Couldn’t share this post. Your draft is still here.")
         XCTAssertTrue(ComposerCopy.reloadsStanding(CoreError("403: account_suspended")))
         XCTAssertFalse(ComposerCopy.reloadsStanding(CoreError("429: post_rate_limited")))
+    }
+
+    func testLimitsNameWhatIsFullAndWhenPostingWorksAgain() {
+        let utc = TimeZone(identifier: "UTC")!
+        let now = ISO8601DateFormatter().date(from: "2026-12-23T21:12:00Z")!
+        func text(_ raw: String) -> String? { PostLimitCopy.message(CoreError(raw), now: now, timeZone: utc) }
+        XCTAssertEqual(CoreError(#"429: scheduled_day_full {"day":"2026-12-26","limit":10}"#).code, "scheduled_day_full")
+        XCTAssertEqual(text(#"429: scheduled_day_full {"day":"2026-12-26","limit":10,"period":"day","quota":"posts"}"#),
+                       "26 December already has 10 posts, the daily limit of your plan. Pick another day. Your draft is still here.")
+        XCTAssertEqual(text(#"429: scheduled_day_full {"day":"2026-12-26","period":"month","quota":"public_media","resets_at":"2027-01-01T00:00:00+00:00"}"#),
+                       "Your plan’s limit for that month is used up. Pick 1 January or later. Your draft is still here.")
+        XCTAssertEqual(text(#"429: scheduled_waiting_full {"limit":100}"#),
+                       "You have 100 scheduled posts waiting, the most at once. When one goes out or you delete one, you can schedule more. Your draft is still here.")
+        XCTAssertEqual(text(#"429: quota_posts {"limit":10,"period":"day","retry_after":10080}"#),
+                       "That’s 10 posts today. You can post again tomorrow. Your draft is still here.")
+        let soon = text(#"429: post_rate_limited {"retry_after":60}"#) ?? ""
+        XCTAssertTrue(soon.contains("13"), soon)
+        XCTAssertFalse(soon.contains("December"), soon)
+        let later = text(#"429: post_rate_limited {"retry_after":73680}"#) ?? ""
+        XCTAssertTrue(later.contains("24"), later)
+        for raw in ["429: post_rate_limited", "429: scheduled_post_limit", "429: something_new"] {
+            XCTAssertFalse(text(raw)?.contains("minutes") ?? true, "no time is claimed without one")
+        }
+        XCTAssertNil(text("transport_failed"))
     }
 
     func testPostingBarCoversPreparingUploadingCheckingAndDone() {

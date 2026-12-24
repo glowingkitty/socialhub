@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import BottomSheet from "./BottomSheet";
 import { t } from "#lib/i18n";
 import { formatDateTime } from "#lib/i18n/format";
+import { postLimitMessage } from "#lib/post-limit";
 import type { MessageSchedules, ScheduledMessage } from "#lib/scheduled-messages";
 import "./MessageSchedule.css";
 
@@ -72,9 +73,7 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
       });
       setMode("list");
     } catch (failure) {
-      setError(/scheduled_day_full/.test(String(failure)) ? t("schedule.dayFullError")
-        : /scheduled_too_fast/.test(String(failure)) ? t("schedule.tooFast")
-        : /scheduled_waiting_full/.test(String(failure)) ? t("schedule.waitingFull")
+      setError(/scheduled_(day_full|too_fast|waiting_full)/.test(String(failure)) ? postLimitMessage(failure) ?? t("schedule.rateLimited")
         : /429/.test(String(failure)) ? t("schedule.rateLimited")
         : /scheduled_post_has_buffer_jobs/.test(String(failure)) ? t("schedule.bufferManage")
         : /scheduled_post_not_approved/.test(String(failure)) ? t("schedule.postNotApproved")

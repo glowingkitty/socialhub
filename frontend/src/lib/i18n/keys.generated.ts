@@ -1836,6 +1836,13 @@ export interface MessageParams {
   "errors.invalidStoryAnswer": undefined;
   "errors.invalidUsername": undefined;
   "errors.invalidVerification": undefined;
+  "errors.limitDayFull": { "day": string | number; "limit": number };
+  "errors.limitDayUsed": { "day": string | number };
+  "errors.limitMonthUsed": { "day": string | number };
+  "errors.limitPostsSoon": { "when": string | number };
+  "errors.limitScheduleSoon": { "when": string | number };
+  "errors.limitUploadsUntil": { "when": string | number };
+  "errors.limitWaiting": { "limit": number };
   "errors.lockedElsewhere": undefined;
   "errors.loginExpired": undefined;
   "errors.messageRateLimited": undefined;

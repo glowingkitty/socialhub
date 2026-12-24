@@ -44,6 +44,10 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let mut body = self.extra.unwrap_or_default();
         body.insert("detail".into(), json!(self.detail));
+        // Also in the body: the shared client core reads only the JSON of a refusal.
+        if let Some(seconds) = self.retry_after {
+            body.insert("retry_after".into(), json!(seconds));
+        }
         let mut response = (self.status, Json(body)).into_response();
         if let Some(seconds) = self.retry_after {
             response

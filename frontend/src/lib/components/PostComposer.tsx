@@ -42,6 +42,7 @@ import type { DraftContent, PostDrafts as PostDraftsApi } from "#lib/backend/typ
 import PostDrafts from "./PostDrafts";
 import PostAudioPlayer from "./PostAudioPlayer";
 import { tick } from "#lib/haptics";
+import { postLimitMessage } from "#lib/post-limit";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import { photoGPS } from "#lib/photo-gps";
@@ -1242,7 +1243,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     if (!REAL_BACKEND) return t("composer.errorSaveLocal");
     if (/public_posting_paused/.test(message)) return t("composer.errorPublicPaused");
     if (/account_suspended/.test(message)) return "";
-    if (/post_rate_limited|429/.test(message)) return t("composer.errorRateLimited");
+    const limited = postLimitMessage(error);
+    if (limited) return limited;
     if (/unsupported_public_document/.test(message)) return publicDocumentError();
     if (/document_too_large/.test(message)) return t("errors.documentTooLarge");
     if (/upload|media/.test(message)) return t("composer.errorUpload");

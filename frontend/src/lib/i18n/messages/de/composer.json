@@ -51,7 +51,7 @@
   "errorStorage": "Auf diesem Gerät ist kein Demo-Speicher mehr frei. Entferne einen Anhang oder setz die Demodaten zurück und versuch es noch mal.",
   "errorSaveLocal": "Der Beitrag konnte auf diesem Gerät nicht gespeichert werden. Dein Entwurf ist noch da.",
   "errorPublicPaused": "Öffentliches Posten ist gerade pausiert. Wähl „Getroffen“ oder „Enge Freunde“ oder poste später öffentlich. Dein Entwurf ist noch da.",
-  "errorRateLimited": "Du postest gerade sehr viel. Versuch es in ein paar Minuten noch mal. Dein Entwurf ist noch da.",
+  "errorRateLimited": "Das waren zu viele Beiträge in kurzer Zeit. Dein Entwurf ist noch da.",
   "errorUpload": "Deine Medien konnten nicht hochgeladen werden. Prüf deine Verbindung und tipp auf „Posten“, um es noch mal zu versuchen.",
   "errorShare": "Der Beitrag konnte nicht geteilt werden. Dein Entwurf ist noch da.",
   "errorPublicPausedUntil": "Du kannst ab dem {date} wieder öffentlich posten. Wähl bis dahin „Getroffen“ oder „Enge Freunde“.",

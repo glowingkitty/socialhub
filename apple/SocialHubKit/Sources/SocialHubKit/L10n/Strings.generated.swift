@@ -2858,8 +2858,8 @@ extension L10n {
         public static var errorPublicPaused: String { L10n.string("composer.errorPublicPaused", "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.") }
         /// You can post publicly again on {date}. Choose Met or Close friends meanwhile.
         public static func errorPublicPausedUntil(date: String) -> String { L10n.format("composer.errorPublicPausedUntil", "You can post publicly again on %1$@. Choose Met or Close friends meanwhile.", [L10n.Arg.string(date)]) }
-        /// You’re posting a lot right now. Try again in a few minutes. Your draft is still here.
-        public static var errorRateLimited: String { L10n.string("composer.errorRateLimited", "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.") }
+        /// That’s too many posts in a short time. Your draft is still here.
+        public static var errorRateLimited: String { L10n.string("composer.errorRateLimited", "That’s too many posts in a short time. Your draft is still here.") }
         /// Couldn’t save this post on this device. Your draft is still here.
         public static var errorSaveLocal: String { L10n.string("composer.errorSaveLocal", "Couldn’t save this post on this device. Your draft is still here.") }
         /// Couldn’t share this post. Your draft is still here.
@@ -3640,6 +3640,20 @@ extension L10n {
         public static var invalidUsername: String { L10n.string("errors.invalidUsername", "Use 3–40 lowercase letters, numbers or _, starting with a letter.") }
         /// That code isn’t right or has expired. Check the email and try again.
         public static var invalidVerification: String { L10n.string("errors.invalidVerification", "That code isn’t right or has expired. Check the email and try again.") }
+        /// {day} already has {limit, number} posts, the daily limit of your plan. Pick another day. Your draft is still here.
+        public static func limitDayFull(day: String, limit: Int) -> String { L10n.format("errors.limitDayFull", "%1$@ already has %2$lld posts, the daily limit of your plan. Pick another day. Your draft is still here.", [L10n.Arg.string(day), L10n.Arg.int(limit)]) }
+        /// Your plan’s limit for {day} is used up. Pick another day. Your draft is still here.
+        public static func limitDayUsed(day: String) -> String { L10n.format("errors.limitDayUsed", "Your plan’s limit for %1$@ is used up. Pick another day. Your draft is still here.", [L10n.Arg.string(day)]) }
+        /// Your plan’s limit for that month is used up. Pick {day} or later. Your draft is still here.
+        public static func limitMonthUsed(day: String) -> String { L10n.format("errors.limitMonthUsed", "Your plan’s limit for that month is used up. Pick %1$@ or later. Your draft is still here.", [L10n.Arg.string(day)]) }
+        /// That’s too many posts in a short time. You can post again from {when}. Your draft is still here.
+        public static func limitPostsSoon(when: String) -> String { L10n.format("errors.limitPostsSoon", "That’s too many posts in a short time. You can post again from %1$@. Your draft is still here.", [L10n.Arg.string(when)]) }
+        /// That’s a lot of posts scheduled in a short time. You can schedule the next one from {when}. Your draft is still here.
+        public static func limitScheduleSoon(when: String) -> String { L10n.format("errors.limitScheduleSoon", "That’s a lot of posts scheduled in a short time. You can schedule the next one from %1$@. Your draft is still here.", [L10n.Arg.string(when)]) }
+        /// You’ve reached today’s upload limit. You can upload again from {when}. Your draft is still here.
+        public static func limitUploadsUntil(when: String) -> String { L10n.format("errors.limitUploadsUntil", "You’ve reached today’s upload limit. You can upload again from %1$@. Your draft is still here.", [L10n.Arg.string(when)]) }
+        /// You have {limit, number} scheduled posts waiting, the most at once. When one goes out or you delete one, you can schedule more. Your draft is still here.
+        public static func limitWaiting(limit: Int) -> String { L10n.format("errors.limitWaiting", "You have %1$lld scheduled posts waiting, the most at once. When one goes out or you delete one, you can schedule more. Your draft is still here.", [L10n.Arg.int(limit)]) }
         /// SocialHub is open in another tab or window.
         public static var lockedElsewhere: String { L10n.string("errors.lockedElsewhere", "SocialHub is open in another tab or window.") }
         /// This login has expired. Start over.

@@ -548,13 +548,7 @@ impl<T: Transport> Client<T> {
         }
         let response = self.transport.request(request)?;
         if response.status >= 400 {
-            let detail = response
-                .json
-                .as_ref()
-                .and_then(|v| v.get("detail"))
-                .and_then(Value::as_str)
-                .unwrap_or("request_failed");
-            bail!("{}: {}", response.status, detail);
+            bail!(refusal(&response));
         }
         Ok(response)
     }
@@ -577,13 +571,7 @@ impl<T: Transport> Client<T> {
         for response in self.transport.request_many(requests, PARALLEL_TRANSFERS) {
             let response = response?;
             if response.status >= 400 {
-                let detail = response
-                    .json
-                    .as_ref()
-                    .and_then(|v| v.get("detail"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("request_failed");
-                bail!("{}: {}", response.status, detail);
+                bail!(refusal(&response));
             }
             out.push(response);
         }
@@ -3364,6 +3352,82 @@ fn journal_part_context(base: &Value, write: &str, index: usize, parts: usize) -
     context
 }
 
+/// "<status>: <code>" for a refused request. A posting limit also keeps what the server says about
+/// it (`429: scheduled_day_full {"day":"2026-12-26","limit":10}`), so the apps can name the limit
+/// and when posting works again. Every other code stays bare: callers compare those.
+fn refusal(response: &Response) -> String {
+    let body = response.json.as_ref();
+    let code = body
+        .and_then(|v| v.get("detail"))
+        .and_then(Value::as_str)
+        .unwrap_or("request_failed");
+    let limit = response.status == 429
+        && (code.starts_with("quota_")
+            || code.starts_with("scheduled_")
+            || ["post_rate_limited", "daily_upload_limit"].contains(&code));
+    let mut facts = serde_json::Map::new();
+    if limit {
+        for key in [
+            "day",
+            "limit",
+            "period",
+            "quota",
+            "resets_at",
+            "retry_after",
+        ] {
+            if let Some(value) = body.and_then(|v| v.get(key)).filter(|v| !v.is_null()) {
+                facts.insert(key.into(), value.clone());
+            }
+        }
+    }
+    if facts.is_empty() {
+        return format!("{}: {code}", response.status);
+    }
+    format!("{}: {code} {}", response.status, Value::Object(facts))
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::*;
+
+    fn refused(status: u16, json: Value) -> String {
+        refusal(&Response {
+            status,
+            json: Some(json),
+            body: vec![],
+        })
+    }
+
+    #[test]
+    fn posting_limits_keep_their_facts_and_other_codes_stay_bare() {
+        assert_eq!(
+            refused(
+                429,
+                json!({"detail": "scheduled_day_full", "day": "2026-12-26", "limit": 10, "plan": "plus"})
+            ),
+            r#"429: scheduled_day_full {"day":"2026-12-26","limit":10}"#
+        );
+        assert_eq!(
+            refused(
+                429,
+                json!({"detail": "post_rate_limited", "retry_after": 42})
+            ),
+            r#"429: post_rate_limited {"retry_after":42}"#
+        );
+        assert_eq!(
+            refused(429, json!({"detail": "scheduled_post_limit"})),
+            "429: scheduled_post_limit"
+        );
+        assert_eq!(
+            refused(
+                429,
+                json!({"detail": "message_rate_limited", "retry_after": 42})
+            ),
+            "429: message_rate_limited"
+        );
+        assert_eq!(refused(500, json!({})), "500: request_failed");
+    }
+}
 #[cfg(test)]
 mod tests {
     #[test]

@@ -69,6 +69,12 @@ pub fn daily_upload_allowance(a: &crate::state::Account) -> i64 {
     gib * 1024_i64.pow(3)
 }
 
+/// Seconds until the daily upload allowance starts again (UTC midnight).
+pub fn upload_day_left(now: chrono::DateTime<Utc>) -> u64 {
+    const DAY: i64 = 86_400;
+    (DAY - now.timestamp().rem_euclid(DAY)) as u64
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/media", post(create))
@@ -316,7 +322,9 @@ async fn create(
         .fetch_one(&mut *tx)
         .await?;
     if used + d.size > daily_upload_allowance(&a) {
-        return Err(ApiError::new(429, "daily_upload_limit"));
+        return Err(
+            ApiError::new(429, "daily_upload_limit").retry_after(upload_day_left(Utc::now()))
+        );
     }
     // The plan's storage cap and monthly upload quota (docs/specs/subscriptions.md), on top of
     // the daily cap.
