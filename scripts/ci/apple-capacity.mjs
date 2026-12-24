@@ -12,7 +12,10 @@ const api = (path) => JSON.parse(execFileSync('gh', ['api', path], { encoding: '
 
 export const labels = ['macos-26', 'macos-26-intel'];
 export const accountSlots = 5;
-const stallMinutes = Number(process.env.SOCIALHUB_APPLE_STALL_MINUTES ?? 8);
+// Giving up early only pays when the retry goes to another pool. With Intel off it goes back to the
+// same one and loses its place (23-24 Dec: 23 of the 96 jobs that ran had waited over 8 min, while 74
+// were cancelled at 8-12 min). GitHub drops a job itself after about 12-16 min; 20 catches the rest.
+const stallMinutes = Number(process.env.SOCIALHUB_APPLE_STALL_MINUTES ?? (process.env.SOCIALHUB_APPLE_INTEL === '1' ? 8 : 20));
 const notAcquired = /not acquired by Runner|could not find any runners|no runner/i;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
