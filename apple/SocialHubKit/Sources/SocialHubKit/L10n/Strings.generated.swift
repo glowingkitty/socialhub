@@ -4483,6 +4483,239 @@ extension L10n {
         public static var youreGoing: String { L10n.string("events.youreGoing", "You’re going") }
     }
 
+    public enum FeaturePrivacy {
+        /// We see who writes to which chat and when, and who calls whom.
+        public static var chatsLimit: String { L10n.string("featurePrivacy.chatsLimit", "We see who writes to which chat and when, and who calls whom.") }
+        /// Turn off message requests from strangers and “active today”.
+        public static var chatsMore: String { L10n.string("featurePrivacy.chatsMore", "Turn off message requests from strangers and “active today”.") }
+        /// Your messages and calls, end-to-end encrypted: we can’t read or hear them.
+        public static var chatsProcess: String { L10n.string("featurePrivacy.chatsProcess", "Your messages and calls, end-to-end encrypted: we can’t read or hear them.") }
+        /// The people in the chat or the call.
+        public static var chatsWho: String { L10n.string("featurePrivacy.chatsWho", "The people in the chat or the call.") }
+        /// Someone who photographs your QR code can read your private profile.
+        public static var connectLimit: String { L10n.string("featurePrivacy.connectLimit", "Someone who photographs your QR code can read your private profile.") }
+        /// Hide yourself from People discovery, block or remove a contact any time.
+        public static var connectMore: String { L10n.string("featurePrivacy.connectMore", "Hide yourself from People discovery, block or remove a contact any time.") }
+        /// That you two connected, when, and whether in person.
+        public static var connectProcess: String { L10n.string("featurePrivacy.connectProcess", "That you two connected, when, and whether in person.") }
+        /// Your contacts see your private profile and picture.
+        public static var connectWho: String { L10n.string("featurePrivacy.connectWho", "Your contacts see your private profile and picture.") }
+        /// Who called which chat, when, for how long and whether someone answered (kept 30 days). Calls with people you’ve met in person may connect directly, so both sides can see each other’s IP address.
+        public static var dataCallsServer: String { L10n.string("featurePrivacy.dataCallsServer", "Who called which chat, when, for how long and whether someone answered (kept 30 days). Calls with people you’ve met in person may connect directly, so both sides can see each other’s IP address.") }
+        /// Calls
+        public static var dataCallsTitle: String { L10n.string("featurePrivacy.dataCallsTitle", "Calls") }
+        /// Not recorded. Audio and video are end-to-end encrypted on top of the usual call encryption.
+        public static var dataCallsWhere: String { L10n.string("featurePrivacy.dataCallsWhere", "Not recorded. Audio and video are end-to-end encrypted on top of the usual call encryption.") }
+        /// The people in the call.
+        public static var dataCallsWho: String { L10n.string("featurePrivacy.dataCallsWho", "The people in the call.") }
+        /// Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.
+        public static var dataChatsServer: String { L10n.string("featurePrivacy.dataChatsServer", "Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.") }
+        /// Chats
+        public static var dataChatsTitle: String { L10n.string("featurePrivacy.dataChatsTitle", "Chats") }
+        /// On your devices. Our server keeps the encrypted messages and attachments for up to 30 days, so all your devices can fetch them, then deletes them. Encryption: MLS; new chats use an experimental post-quantum hybrid.
+        public static var dataChatsWhere: String { L10n.string("featurePrivacy.dataChatsWhere", "On your devices. Our server keeps the encrypted messages and attachments for up to 30 days, so all your devices can fetch them, then deletes them. Encryption: MLS; new chats use an experimental post-quantum hybrid.") }
+        /// The people in the chat.
+        public static var dataChatsWho: String { L10n.string("featurePrivacy.dataChatsWho", "The people in the chat.") }
+        /// That you have a contact entry, how big it is and when it changed. Not its content.
+        public static var dataContactsServer: String { L10n.string("featurePrivacy.dataContactsServer", "That you have a contact entry, how big it is and when it changed. Not its content.") }
+        /// Contact book
+        public static var dataContactsTitle: String { L10n.string("featurePrivacy.dataContactsTitle", "Contact book") }
+        /// On your devices, synced through our server, encrypted with your keys.
+        public static var dataContactsWhere: String { L10n.string("featurePrivacy.dataContactsWhere", "On your devices, synced through our server, encrypted with your keys.") }
+        /// Only you.
+        public static var dataContactsWho: String { L10n.string("featurePrivacy.dataContactsWho", "Only you.") }
+        /// Who answered going or interested, also for private events; who checked in at which event and when (deleted when the event ends); and the exact address a public event shows to attendees only.
+        public static var dataEventsServer: String { L10n.string("featurePrivacy.dataEventsServer", "Who answered going or interested, also for private events; who checked in at which event and when (deleted when the event ends); and the exact address a public event shows to attendees only.") }
+        /// Events and check-ins
+        public static var dataEventsTitle: String { L10n.string("featurePrivacy.dataEventsTitle", "Events and check-ins") }
+        /// Public events readable on our server, private events encrypted.
+        public static var dataEventsWhere: String { L10n.string("featurePrivacy.dataEventsWhere", "Public events readable on our server, private events encrypted.") }
+        /// Public events: everyone. Private events: the people invited.
+        public static var dataEventsWho: String { L10n.string("featurePrivacy.dataEventsWho", "Public events: everyone. Private events: the people invited.") }
+        /// In the full data list
+        public static var dataList: String { L10n.string("featurePrivacy.dataList", "In the full data list") }
+        /// Not the place. But our server does know who you’re connected with, when you connected and whether it was in person (by QR code). Connections you end stay stored as inactive until one of the accounts is deleted.
+        public static var dataMetServer: String { L10n.string("featurePrivacy.dataMetServer", "Not the place. But our server does know who you’re connected with, when you connected and whether it was in person (by QR code). Connections you end stay stored as inactive until one of the accounts is deleted.") }
+        /// Where and when you met
+        public static var dataMetTitle: String { L10n.string("featurePrivacy.dataMetTitle", "Where and when you met") }
+        /// Inside your encrypted contact book; the place is shared end-to-end with that person.
+        public static var dataMetWhere: String { L10n.string("featurePrivacy.dataMetWhere", "Inside your encrypted contact book; the place is shared end-to-end with that person.") }
+        /// You, and the person you met.
+        public static var dataMetWho: String { L10n.string("featurePrivacy.dataMetWho", "You, and the person you met.") }
+        /// Nothing beyond the size of the contact entry.
+        public static var dataNotesServer: String { L10n.string("featurePrivacy.dataNotesServer", "Nothing beyond the size of the contact entry.") }
+        /// Notes about a contact
+        public static var dataNotesTitle: String { L10n.string("featurePrivacy.dataNotesTitle", "Notes about a contact") }
+        /// Inside your encrypted contact book.
+        public static var dataNotesWhere: String { L10n.string("featurePrivacy.dataNotesWhere", "Inside your encrypted contact book.") }
+        /// Only you.
+        public static var dataNotesWho: String { L10n.string("featurePrivacy.dataNotesWho", "Only you.") }
+        /// Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes.
+        public static var dataPostsServer: String { L10n.string("featurePrivacy.dataPostsServer", "Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes.") }
+        /// Posts and comments
+        public static var dataPostsTitle: String { L10n.string("featurePrivacy.dataPostsTitle", "Posts and comments") }
+        /// Public posts readable on our server. Posts for people you’ve met are encrypted.
+        public static var dataPostsWhere: String { L10n.string("featurePrivacy.dataPostsWhere", "Public posts readable on our server. Posts for people you’ve met are encrypted.") }
+        /// Public posts: everyone. Posts for people you’ve met: only them.
+        public static var dataPostsWho: String { L10n.string("featurePrivacy.dataPostsWho", "Public posts: everyone. Posts for people you’ve met: only them.") }
+        /// Not the picture. It stores a fingerprint (SHA-256) of each version, so it could confirm a picture someone already has.
+        public static var dataPrivatePhotoServer: String { L10n.string("featurePrivacy.dataPrivatePhotoServer", "Not the picture. It stores a fingerprint (SHA-256) of each version, so it could confirm a picture someone already has.") }
+        /// Private profile picture
+        public static var dataPrivatePhotoTitle: String { L10n.string("featurePrivacy.dataPrivatePhotoTitle", "Private profile picture") }
+        /// Encrypted on our server. Your device checks that it shows a face before upload. On the web, the first few people you meet by QR code are asked whether it looks like you.
+        public static var dataPrivatePhotoWhere: String { L10n.string("featurePrivacy.dataPrivatePhotoWhere", "Encrypted on our server. Your device checks that it shows a face before upload. On the web, the first few people you meet by QR code are asked whether it looks like you.") }
+        /// People you’re connected with.
+        public static var dataPrivatePhotoWho: String { L10n.string("featurePrivacy.dataPrivatePhotoWho", "People you’re connected with.") }
+        /// Not the content. Note: whoever scans or photographs your QR code can read your private profile, even if you never accept them.
+        public static var dataPrivateProfileServer: String { L10n.string("featurePrivacy.dataPrivateProfileServer", "Not the content. Note: whoever scans or photographs your QR code can read your private profile, even if you never accept them.") }
+        /// Private profile
+        public static var dataPrivateProfileTitle: String { L10n.string("featurePrivacy.dataPrivateProfileTitle", "Private profile") }
+        /// Encrypted on our server. The key is in your QR code.
+        public static var dataPrivateProfileWhere: String { L10n.string("featurePrivacy.dataPrivateProfileWhere", "Encrypted on our server. The key is in your QR code.") }
+        /// People you’re connected with, and anyone who scans your QR code.
+        public static var dataPrivateProfileWho: String { L10n.string("featurePrivacy.dataPrivateProfileWho", "People you’re connected with, and anyone who scans your QR code.") }
+        /// Everything in it. Fingerprints (PDQ) of public pictures are checked against a child-abuse image database (Project Arachnid Shield).
+        public static var dataPublicProfileServer: String { L10n.string("featurePrivacy.dataPublicProfileServer", "Everything in it. Fingerprints (PDQ) of public pictures are checked against a child-abuse image database (Project Arachnid Shield).") }
+        /// Public profile and picture
+        public static var dataPublicProfileTitle: String { L10n.string("featurePrivacy.dataPublicProfileTitle", "Public profile and picture") }
+        /// Readable on our server.
+        public static var dataPublicProfileWhere: String { L10n.string("featurePrivacy.dataPublicProfileWhere", "Readable on our server.") }
+        /// Everyone, also without an account.
+        public static var dataPublicProfileWho: String { L10n.string("featurePrivacy.dataPublicProfileWho", "Everyone, also without an account.") }
+        /// Not what they say. It does see roughly when each of your devices was last online (to the hour).
+        public static var dataSeenServer: String { L10n.string("featurePrivacy.dataSeenServer", "Not what they say. It does see roughly when each of your devices was last online (to the hour).") }
+        /// Last active and read receipts
+        public static var dataSeenTitle: String { L10n.string("featurePrivacy.dataSeenTitle", "Last active and read receipts") }
+        /// Sent encrypted through our server.
+        public static var dataSeenWhere: String { L10n.string("featurePrivacy.dataSeenWhere", "Sent encrypted through our server.") }
+        /// Read receipts: people in the chat, if both of you turn them on (off by default). “Active today”: only people you’ve met in person, as a day, never a time. There’s no typing indicator.
+        public static var dataSeenWho: String { L10n.string("featurePrivacy.dataSeenWho", "Read receipts: people in the chat, if both of you turn them on (off by default). “Active today”: only people you’ve met in person, as a day, never a time. There’s no typing indicator.") }
+        /// What our server sees
+        public static var dataServerLabel: String { L10n.string("featurePrivacy.dataServerLabel", "What our server sees") }
+        /// Where it’s stored
+        public static var dataWhereLabel: String { L10n.string("featurePrivacy.dataWhereLabel", "Where it’s stored") }
+        /// Who can read it
+        public static var dataWhoLabel: String { L10n.string("featurePrivacy.dataWhoLabel", "Who can read it") }
+        /// Hosts and our server see who’s going.
+        public static var eventsLimit: String { L10n.string("featurePrivacy.eventsLimit", "Hosts and our server see who’s going.") }
+        /// Check in only if you want to, and tap “I left” when you go.
+        public static var eventsMore: String { L10n.string("featurePrivacy.eventsMore", "Check in only if you want to, and tap “I left” when you go.") }
+        /// Who’s going or interested, also for private events, and check-ins until the event ends.
+        public static var eventsProcess: String { L10n.string("featurePrivacy.eventsProcess", "Who’s going or interested, also for private events, and check-ins until the event ends.") }
+        /// Public events: everyone. Private events: the people invited. Check-ins: others checked in there.
+        public static var eventsWho: String { L10n.string("featurePrivacy.eventsWho", "Public events: everyone. Private events: the people invited. Check-ins: others checked in there.") }
+        /// What we can’t protect against
+        public static var limitRow: String { L10n.string("featurePrivacy.limitRow", "What we can’t protect against") }
+        /// More privacy
+        public static var moreRow: String { L10n.string("featurePrivacy.moreRow", "More privacy") }
+        /// Open the setting
+        public static var openSetting: String { L10n.string("featurePrivacy.openSetting", "Open the setting") }
+        /// We still see who posted when, and who liked a post.
+        public static var postsLimit: String { L10n.string("featurePrivacy.postsLimit", "We still see who posted when, and who liked a post.") }
+        /// Share only with the people you’ve met.
+        public static var postsMore: String { L10n.string("featurePrivacy.postsMore", "Share only with the people you’ve met.") }
+        /// Public posts readable, and checked before they appear. Posts for people you’ve met: end-to-end encrypted.
+        public static var postsProcess: String { L10n.string("featurePrivacy.postsProcess", "Public posts readable, and checked before they appear. Posts for people you’ve met: end-to-end encrypted.") }
+        /// Public posts: everyone. Posts for people you’ve met: only them.
+        public static var postsWho: String { L10n.string("featurePrivacy.postsWho", "Public posts: everyone. Posts for people you’ve met: only them.") }
+        /// What we process
+        public static var processRow: String { L10n.string("featurePrivacy.processRow", "What we process") }
+        /// We still see who posted it and when.
+        public static var projectsLimit: String { L10n.string("featurePrivacy.projectsLimit", "We still see who posted it and when.") }
+        /// Share a project only with the people you’ve met.
+        public static var projectsMore: String { L10n.string("featurePrivacy.projectsMore", "Share a project only with the people you’ve met.") }
+        /// Public projects readable, and checked before they appear. Private projects: end-to-end encrypted.
+        public static var projectsProcess: String { L10n.string("featurePrivacy.projectsProcess", "Public projects readable, and checked before they appear. Private projects: end-to-end encrypted.") }
+        /// Public projects: everyone. Private projects: the people you share them with.
+        public static var projectsWho: String { L10n.string("featurePrivacy.projectsWho", "Public projects: everyone. Private projects: the people you share them with.") }
+        /// We still know when you connected and whether it was in person.
+        public static var rememberLimit: String { L10n.string("featurePrivacy.rememberLimit", "We still know when you connected and whether it was in person.") }
+        /// Leave the place empty, or delete it later.
+        public static var rememberMore: String { L10n.string("featurePrivacy.rememberMore", "Leave the place empty, or delete it later.") }
+        /// The place, the date and your notes, end-to-end encrypted: we can’t read them.
+        public static var rememberProcess: String { L10n.string("featurePrivacy.rememberProcess", "The place, the date and your notes, end-to-end encrypted: we can’t read them.") }
+        /// Only you, and the place also the person you met.
+        public static var rememberWho: String { L10n.string("featurePrivacy.rememberWho", "Only you, and the place also the person you met.") }
+        /// See the app code for {topic}
+        public static func seeApp(topic: String) -> String { L10n.format("featurePrivacy.seeApp", "See the app code for %1$@", [L10n.Arg.string(topic)]) }
+        /// See the server code for {topic}
+        public static func seeCode(topic: String) -> String { L10n.format("featurePrivacy.seeCode", "See the server code for %1$@", [L10n.Arg.string(topic)]) }
+        /// Read the design notes for {topic}
+        public static func seeDoc(topic: String) -> String { L10n.format("featurePrivacy.seeDoc", "Read the design notes for %1$@", [L10n.Arg.string(topic)]) }
+        /// See the server setup for {topic}
+        public static func seeSetup(topic: String) -> String { L10n.format("featurePrivacy.seeSetup", "See the server setup for %1$@", [L10n.Arg.string(topic)]) }
+        /// See the database table for {topic}
+        public static func seeTable(topic: String) -> String { L10n.format("featurePrivacy.seeTable", "See the database table for %1$@", [L10n.Arg.string(topic)]) }
+        /// See the test for {topic}
+        public static func seeTest(topic: String) -> String { L10n.format("featurePrivacy.seeTest", "See the test for %1$@", [L10n.Arg.string(topic)]) }
+        /// Your contacts see where you checked in.
+        public static var spacesLimit: String { L10n.string("featurePrivacy.spacesLimit", "Your contacts see where you checked in.") }
+        /// Check in only when you want to.
+        public static var spacesMore: String { L10n.string("featurePrivacy.spacesMore", "Check in only when you want to.") }
+        /// Nothing about the spaces you save. A check-in at a space travels end-to-end encrypted.
+        public static var spacesProcess: String { L10n.string("featurePrivacy.spacesProcess", "Nothing about the spaces you save. A check-in at a space travels end-to-end encrypted.") }
+        /// Space pages: everyone. Your check-in: your contacts.
+        public static var spacesWho: String { L10n.string("featurePrivacy.spacesWho", "Space pages: everyone. Your check-in: your contacts.") }
+        /// Technical details
+        public static var technical: String { L10n.string("featurePrivacy.technical", "Technical details") }
+        /// the app lock
+        public static var topicAppLock: String { L10n.string("featurePrivacy.topicAppLock", "the app lock") }
+        /// blocking
+        public static var topicBlocking: String { L10n.string("featurePrivacy.topicBlocking", "blocking") }
+        /// calls
+        public static var topicCalls: String { L10n.string("featurePrivacy.topicCalls", "calls") }
+        /// chats
+        public static var topicChats: String { L10n.string("featurePrivacy.topicChats", "chats") }
+        /// your contact book
+        public static var topicContacts: String { L10n.string("featurePrivacy.topicContacts", "your contact book") }
+        /// finding contacts by email
+        public static var topicDiscovery: String { L10n.string("featurePrivacy.topicDiscovery", "finding contacts by email") }
+        /// the account email
+        public static var topicEmail: String { L10n.string("featurePrivacy.topicEmail", "the account email") }
+        /// events and check-ins
+        public static var topicEvents: String { L10n.string("featurePrivacy.topicEvents", "events and check-ins") }
+        /// hiding from People
+        public static var topicHiding: String { L10n.string("featurePrivacy.topicHiding", "hiding from People") }
+        /// contact import
+        public static var topicImport: String { L10n.string("featurePrivacy.topicImport", "contact import") }
+        /// the key backup
+        public static var topicKeys: String { L10n.string("featurePrivacy.topicKeys", "the key backup") }
+        /// where and when you met
+        public static var topicMet: String { L10n.string("featurePrivacy.topicMet", "where and when you met") }
+        /// moderation
+        public static var topicModeration: String { L10n.string("featurePrivacy.topicModeration", "moderation") }
+        /// People nearby
+        public static var topicNearby: String { L10n.string("featurePrivacy.topicNearby", "People nearby") }
+        /// notes
+        public static var topicNotes: String { L10n.string("featurePrivacy.topicNotes", "notes") }
+        /// plans
+        public static var topicPlans: String { L10n.string("featurePrivacy.topicPlans", "plans") }
+        /// posts
+        public static var topicPosts: String { L10n.string("featurePrivacy.topicPosts", "posts") }
+        /// the private profile picture
+        public static var topicPrivatePhoto: String { L10n.string("featurePrivacy.topicPrivatePhoto", "the private profile picture") }
+        /// private profiles
+        public static var topicPrivateProfile: String { L10n.string("featurePrivacy.topicPrivateProfile", "private profiles") }
+        /// projects
+        public static var topicProjects: String { L10n.string("featurePrivacy.topicProjects", "projects") }
+        /// public profiles
+        public static var topicPublicProfile: String { L10n.string("featurePrivacy.topicPublicProfile", "public profiles") }
+        /// notifications
+        public static var topicPush: String { L10n.string("featurePrivacy.topicPush", "notifications") }
+        /// QR codes
+        public static var topicQr: String { L10n.string("featurePrivacy.topicQr", "QR codes") }
+        /// message requests
+        public static var topicRequests: String { L10n.string("featurePrivacy.topicRequests", "message requests") }
+        /// last active and read receipts
+        public static var topicSeen: String { L10n.string("featurePrivacy.topicSeen", "last active and read receipts") }
+        /// spaces
+        public static var topicSpaces: String { L10n.string("featurePrivacy.topicSpaces", "spaces") }
+        /// IP addresses and logs
+        public static var topicTech: String { L10n.string("featurePrivacy.topicTech", "IP addresses and logs") }
+        /// Who can see it
+        public static var whoRow: String { L10n.string("featurePrivacy.whoRow", "Who can see it") }
+    }
+
     public enum Groups {
         /// Accept {name}
         public static func a11yAccept(name: String) -> String { L10n.format("groups.a11yAccept", "Accept %1$@", [L10n.Arg.string(name)]) }
@@ -6336,6 +6569,65 @@ extension L10n {
         public static var system: String { L10n.string("language.system", "System default") }
         /// System default ({language})
         public static func systemWithCurrent(language: String) -> String { L10n.format("language.systemWithCurrent", "System default (%1$@)", [L10n.Arg.string(language)]) }
+    }
+
+    public enum LearnMore {
+        /// Close and go back to the app
+        public static var a11yBack: String { L10n.string("learnMore.a11yBack", "Close and go back to the app") }
+        /// Close
+        public static var back: String { L10n.string("learnMore.back", "Close") }
+        /// Back to the app
+        public static var backToApp: String { L10n.string("learnMore.backToApp", "Back to the app") }
+        /// Write and call the people you’ve met.
+        public static var chatsBody: String { L10n.string("learnMore.chatsBody", "Write and call the people you’ve met.") }
+        /// Chat and call
+        public static var chatsTitle: String { L10n.string("learnMore.chatsTitle", "Chat and call") }
+        /// Scan each other’s QR code.
+        public static var connectBody: String { L10n.string("learnMore.connectBody", "Scan each other’s QR code.") }
+        /// Meet and connect
+        public static var connectTitle: String { L10n.string("learnMore.connectTitle", "Meet and connect") }
+        /// See what’s on nearby and who’s going.
+        public static var eventsBody: String { L10n.string("learnMore.eventsBody", "See what’s on nearby and who’s going.") }
+        /// Find events
+        public static var eventsTitle: String { L10n.string("learnMore.eventsTitle", "Find events") }
+        /// Project SocialHub · name still open
+        public static var eyebrow: String { L10n.string("learnMore.eyebrow", "Project SocialHub · name still open") }
+        /// Open beta, limited places.
+        public static var finalBody: String { L10n.string("learnMore.finalBody", "Open beta, limited places.") }
+        /// Want to try it?
+        public static var finalTitle: String { L10n.string("learnMore.finalTitle", "Want to try it?") }
+        /// A private contact book for the people you meet in person.
+        public static var heroLead: String { L10n.string("learnMore.heroLead", "A private contact book for the people you meet in person.") }
+        /// Stay in touch with the people you meet
+        public static var heroTitle: String { L10n.string("learnMore.heroTitle", "Stay in touch with the people you meet") }
+        /// Open the app
+        public static var openApp: String { L10n.string("learnMore.openApp", "Open the app") }
+        /// Learn more
+        public static var pageTitle: String { L10n.string("learnMore.pageTitle", "Learn more") }
+        /// Share moments with people you’ve met, or everyone.
+        public static var postsBody: String { L10n.string("learnMore.postsBody", "Share moments with people you’ve met, or everyone.") }
+        /// Share posts
+        public static var postsTitle: String { L10n.string("learnMore.postsTitle", "Share posts") }
+        /// Privacy
+        public static var privacy: String { L10n.string("learnMore.privacy", "Privacy") }
+        /// Privacy: {topic}
+        public static func privacyOf(topic: String) -> String { L10n.format("learnMore.privacyOf", "Privacy: %1$@", [L10n.Arg.string(topic)]) }
+        /// Show what you’re making and find people to join.
+        public static var projectsBody: String { L10n.string("learnMore.projectsBody", "Show what you’re making and find people to join.") }
+        /// Start projects
+        public static var projectsTitle: String { L10n.string("learnMore.projectsTitle", "Start projects") }
+        /// The place and date stay with each contact.
+        public static var rememberBody: String { L10n.string("learnMore.rememberBody", "The place and date stay with each contact.") }
+        /// Remember where you met
+        public static var rememberTitle: String { L10n.string("learnMore.rememberTitle", "Remember where you met") }
+        /// Invented example
+        public static var sampleBadge: String { L10n.string("learnMore.sampleBadge", "Invented example") }
+        /// Find places nearby and see who’s there.
+        public static var spacesBody: String { L10n.string("learnMore.spacesBody", "Find places nearby and see who’s there.") }
+        /// Discover spaces
+        public static var spacesTitle: String { L10n.string("learnMore.spacesTitle", "Discover spaces") }
+        /// Try it
+        public static var tryIt: String { L10n.string("learnMore.tryIt", "Try it") }
     }
 
     public enum Legal {
@@ -10558,6 +10850,8 @@ extension L10n {
         public static var largestFiles: String { L10n.string("settings.largestFiles", "Largest files") }
         /// Set a password or add another passkey before removing this one.
         public static var lastPasskeyError: String { L10n.string("settings.lastPasskeyError", "Set a password or add another passkey before removing this one.") }
+        /// Learn more: what you can do with SocialHub
+        public static var learnMoreLink: String { L10n.string("settings.learnMoreLink", "Learn more: what you can do with SocialHub") }
         /// Limited to {size} by the free space on this device.
         public static func limitedMedia(size: String) -> String { L10n.format("settings.limitedMedia", "Limited to %1$@ by the free space on this device.", [L10n.Arg.string(size)]) }
         /// Link a device
@@ -11255,6 +11549,8 @@ extension L10n {
         public static var metAround: String { L10n.string("shell.metAround", "People you've met around") }
         /// People you've met nearby
         public static var metNearby: String { L10n.string("shell.metNearby", "People you've met nearby") }
+        /// More information about SocialHub
+        public static var moreInfo: String { L10n.string("shell.moreInfo", "More information about SocialHub") }
         /// Contact
         public static var navContact: String { L10n.string("shell.navContact", "Contact") }
         /// New chat

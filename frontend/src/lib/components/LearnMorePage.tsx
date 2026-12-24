@@ -54,7 +54,7 @@ function Screen({ id }: { id: Topic["id"] }) {
       {SAMPLE_MESSAGES.map(({ message, own }) => <MessageBubble key={message.id} message={message} own={own} authorName={own ? undefined : mia.name} />)}
       <CallLine message={SAMPLE_CALL} />
     </div>;
-    case "posts": return <PostCard post={SAMPLE_POST} author={ana} />;
+    case "posts": return <PostCard post={SAMPLE_POST} author={ana} onAuthor={noop} />;
     case "events": return <GatheringCard kind="event" item={SAMPLE_EVENT} onOpen={noop} />;
     case "spaces": return <HereNow kind="space" place={SAMPLE_SPACE.title} people={[{ ...ana, met: true }, { ...ole, met: false }, { ...kai, met: false }]} onOpen={noop} />;
     case "projects": return <ProjectCard project={SAMPLE_PROJECT} onOpen={noop} />;

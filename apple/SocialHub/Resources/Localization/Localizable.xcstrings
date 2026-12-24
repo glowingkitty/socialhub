@@ -39486,6 +39486,1961 @@
         }
       }
     },
+    "featurePrivacy.chatsLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We see who writes to which chat and when, and who calls whom."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir sehen, wer wann in welchen Chat schreibt und wer wen anruft."
+          }
+        }
+      }
+    },
+    "featurePrivacy.chatsMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off message requests from strangers and “active today”."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schalte Nachrichtenanfragen von Fremden und „heute aktiv“ ab."
+          }
+        }
+      }
+    },
+    "featurePrivacy.chatsProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your messages and calls, end-to-end encrypted: we can’t read or hear them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Nachrichten und Anrufe, Ende-zu-Ende-verschlüsselt: Wir können sie weder lesen noch hören."
+          }
+        }
+      }
+    },
+    "featurePrivacy.chatsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The people in the chat or the call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Menschen im Chat oder im Anruf."
+          }
+        }
+      }
+    },
+    "featurePrivacy.connectLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone who photographs your QR code can read your private profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer deinen QR-Code fotografiert, kann dein privates Profil lesen."
+          }
+        }
+      }
+    },
+    "featurePrivacy.connectMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide yourself from People discovery, block or remove a contact any time."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blende dich aus „Entdecken“ aus, blockiere oder entferne Kontakte jederzeit."
+          }
+        }
+      }
+    },
+    "featurePrivacy.connectProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That you two connected, when, and whether in person."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dass ihr verbunden seid, seit wann und ob persönlich."
+          }
+        }
+      }
+    },
+    "featurePrivacy.connectWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your contacts see your private profile and picture."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Kontakte sehen dein privates Profil und Bild."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataCallsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who called which chat, when, for how long and whether someone answered (kept 30 days). Calls with people you’ve met in person may connect directly, so both sides can see each other’s IP address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer wann wie lange welchen Chat angerufen hat und ob jemand abgenommen hat (30 Tage gespeichert). Anrufe mit Menschen, die du persönlich getroffen hast, können sich direkt verbinden, dann sehen beide Seiten die IP-Adresse der anderen."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataCallsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataCallsWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not recorded. Audio and video are end-to-end encrypted on top of the usual call encryption."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht aufgezeichnet. Ton und Bild sind zusätzlich zur üblichen Anrufverschlüsselung Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataCallsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The people in the call."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Menschen im Anruf."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataChatsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht, was du schreibst. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataChatsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataChatsWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your devices. Our server keeps the encrypted messages and attachments for up to 30 days, so all your devices can fetch them, then deletes them. Encryption: MLS; new chats use an experimental post-quantum hybrid."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf deinen Geräten. Unser Server hält die verschlüsselten Nachrichten und Anhänge bis zu 30 Tage, damit alle deine Geräte sie abholen können, und löscht sie dann. Verschlüsselung: MLS; neue Chats nutzen ein experimentelles Post-Quanten-Hybridverfahren."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataChatsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The people in the chat."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Menschen im Chat."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataContactsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That you have a contact entry, how big it is and when it changed. Not its content."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dass es einen Kontakteintrag gibt, wie groß er ist und wann er sich geändert hat. Nicht den Inhalt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataContactsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact book"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontaktbuch"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataContactsWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On your devices, synced through our server, encrypted with your keys."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf deinen Geräten, über unseren Server synchronisiert, mit deinen Schlüsseln verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataContactsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataEventsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who answered going or interested, also for private events; who checked in at which event and when (deleted when the event ends); and the exact address a public event shows to attendees only."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer mit „dabei“ oder „interessiert“ geantwortet hat, auch bei privaten Events; wer wann bei welchem Event eingecheckt hat (gelöscht, wenn das Event endet); und die genaue Adresse, die ein öffentliches Event nur Teilnehmenden zeigt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataEventsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events and check-ins"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events und Check-ins"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataEventsWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public events readable on our server, private events encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Events lesbar auf unserem Server, private Events verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataEventsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public events: everyone. Private events: the people invited."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Events: alle. Private Events: die Eingeladenen."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataList": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the full data list"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In der vollständigen Datenliste"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataMetServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not the place. But our server does know who you’re connected with, when you connected and whether it was in person (by QR code). Connections you end stay stored as inactive until one of the accounts is deleted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht den Ort. Unser Server weiß aber, mit wem du verbunden bist, wann ihr euch verbunden habt und ob es persönlich war (per QR-Code). Beendete Verbindungen bleiben als inaktiv gespeichert, bis eines der Konten gelöscht wird."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataMetTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where and when you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo und wann ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataMetWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inside your encrypted contact book; the place is shared end-to-end with that person."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deinem verschlüsselten Kontaktbuch; der Ort wird Ende-zu-Ende-verschlüsselt mit dieser Person geteilt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataMetWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You, and the person you met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du und die Person, die du getroffen hast."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataNotesServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing beyond the size of the contact entry."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts außer der Größe des Kontakteintrags."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataNotesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes about a contact"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen zu einem Kontakt"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataNotesWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inside your encrypted contact book."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deinem verschlüsselten Kontaktbuch."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataNotesWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPostsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge: alles. Bevor sie erscheinen, können Text und Bilder an automatische Prüfungen gehen (TypeSafe, USA; Bilder auch Sightengine, Frankreich) oder an einen Menschen. Verschlüsselte Beiträge: wer, wann, wie groß und Likes."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPostsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts and comments"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge und Kommentare"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPostsWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts readable on our server. Posts for people you’ve met are encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge lesbar auf unserem Server. Beiträge für Menschen, die du getroffen hast, sind verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPostsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts: everyone. Posts for people you’ve met: only them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge: alle. Beiträge für Menschen, die du getroffen hast: nur sie."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivatePhotoServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not the picture. It stores a fingerprint (SHA-256) of each version, so it could confirm a picture someone already has."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht das Bild. Er speichert einen Fingerabdruck (SHA-256) jeder Version und könnte so ein Bild bestätigen, das jemand schon hat."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivatePhotoTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private profile picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privates Profilbild"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivatePhotoWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted on our server. Your device checks that it shows a face before upload. On the web, the first few people you meet by QR code are asked whether it looks like you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselt auf unserem Server. Dein Gerät prüft vor dem Hochladen, dass ein Gesicht zu sehen ist. Im Web werden die ersten paar Menschen, die du per QR-Code triffst, gefragt, ob es dir ähnlich sieht."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivatePhotoWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you’re connected with."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen, mit denen du verbunden bist."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivateProfileServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not the content. Note: whoever scans or photographs your QR code can read your private profile, even if you never accept them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht den Inhalt. Achtung: Wer deinen QR-Code scannt oder fotografiert, kann dein privates Profil lesen, auch wenn du die Person nie annimmst."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivateProfileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privates Profil"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivateProfileWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted on our server. The key is in your QR code."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselt auf unserem Server. Der Schlüssel steckt in deinem QR-Code."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPrivateProfileWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you’re connected with, and anyone who scans your QR code."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen, mit denen du verbunden bist, und alle, die deinen QR-Code scannen."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPublicProfileServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything in it. Fingerprints (PDQ) of public pictures are checked against a child-abuse image database (Project Arachnid Shield)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles darin. Fingerabdrücke (PDQ) öffentlicher Bilder werden mit einer Datenbank bekannter Missbrauchsdarstellungen von Kindern abgeglichen (Project Arachnid Shield)."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPublicProfileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public profile and picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliches Profil und Bild"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPublicProfileWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Readable on our server."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesbar auf unserem Server."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataPublicProfileWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone, also without an account."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle, auch ohne Konto."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataSeenServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not what they say. It does see roughly when each of your devices was last online (to the hour)."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht, was drinsteht. Er sieht aber ungefähr, wann jedes deiner Geräte zuletzt online war (auf die Stunde)."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataSeenTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last active and read receipts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt aktiv und Lesebestätigungen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataSeenWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent encrypted through our server."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselt über unseren Server geschickt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataSeenWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read receipts: people in the chat, if both of you turn them on (off by default). “Active today”: only people you’ve met in person, as a day, never a time. There’s no typing indicator."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lesebestätigungen: die Menschen im Chat, wenn ihr sie beide einschaltet (standardmäßig aus). „Heute aktiv“: nur Menschen, die du persönlich getroffen hast, als Tag, nie als Uhrzeit. Eine Tipp-Anzeige gibt es nicht."
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataServerLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What our server sees"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was unser Server sieht"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataWhereLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where it’s stored"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo es gespeichert ist"
+          }
+        }
+      }
+    },
+    "featurePrivacy.dataWhoLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can read it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer es lesen kann"
+          }
+        }
+      }
+    },
+    "featurePrivacy.eventsLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hosts and our server see who’s going."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastgebende und unser Server sehen, wer kommt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.eventsMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check in only if you want to, and tap “I left” when you go."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check nur ein, wenn du willst, und tippe beim Gehen auf „Ich bin weg“."
+          }
+        }
+      }
+    },
+    "featurePrivacy.eventsProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who’s going or interested, also for private events, and check-ins until the event ends."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer zusagt oder interessiert ist, auch bei privaten Veranstaltungen, und Check-ins bis zum Ende."
+          }
+        }
+      }
+    },
+    "featurePrivacy.eventsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public events: everyone. Private events: the people invited. Check-ins: others checked in there."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Veranstaltungen: alle. Private: die Eingeladenen. Check-ins: andere, die dort eingecheckt sind."
+          }
+        }
+      }
+    },
+    "featurePrivacy.limitRow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What we can’t protect against"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wovor wir nicht schützen können"
+          }
+        }
+      }
+    },
+    "featurePrivacy.moreRow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More privacy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr Privatsphäre"
+          }
+        }
+      }
+    },
+    "featurePrivacy.openSetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the setting"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellung öffnen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.postsLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We still see who posted when, and who liked a post."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir sehen trotzdem, wer wann gepostet hat und wem ein Beitrag gefällt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.postsMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share only with the people you’ve met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile nur mit den Menschen, die du getroffen hast."
+          }
+        }
+      }
+    },
+    "featurePrivacy.postsProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts readable, and checked before they appear. Posts for people you’ve met: end-to-end encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge lesbar und vor dem Erscheinen geprüft. Beiträge für Getroffene: Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.postsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts: everyone. Posts for people you’ve met: only them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge: alle. Beiträge für Getroffene: nur sie."
+          }
+        }
+      }
+    },
+    "featurePrivacy.processRow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What we process"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was wir verarbeiten"
+          }
+        }
+      }
+    },
+    "featurePrivacy.projectsLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We still see who posted it and when."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir sehen trotzdem, wer es wann veröffentlicht hat."
+          }
+        }
+      }
+    },
+    "featurePrivacy.projectsMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share a project only with the people you’ve met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile ein Projekt nur mit den Menschen, die du getroffen hast."
+          }
+        }
+      }
+    },
+    "featurePrivacy.projectsProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public projects readable, and checked before they appear. Private projects: end-to-end encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Projekte lesbar und vor dem Erscheinen geprüft. Private Projekte: Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.projectsWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public projects: everyone. Private projects: the people you share them with."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Projekte: alle. Private Projekte: die Menschen, mit denen du sie teilst."
+          }
+        }
+      }
+    },
+    "featurePrivacy.rememberLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We still know when you connected and whether it was in person."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir wissen trotzdem, wann ihr euch verbunden habt und ob persönlich."
+          }
+        }
+      }
+    },
+    "featurePrivacy.rememberMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave the place empty, or delete it later."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lass den Ort leer oder lösche ihn später."
+          }
+        }
+      }
+    },
+    "featurePrivacy.rememberProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The place, the date and your notes, end-to-end encrypted: we can’t read them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort, Datum und deine Notizen, Ende-zu-Ende-verschlüsselt: Wir können sie nicht lesen."
+          }
+        }
+      }
+    },
+    "featurePrivacy.rememberWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you, and the place also the person you met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du, den Ort auch die Person, die du getroffen hast."
+          }
+        }
+      }
+    },
+    "featurePrivacy.seeApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the app code for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App-Code für %1$@ ansehen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.seeCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the server code for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server-Code für %1$@ ansehen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.seeDoc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the design notes for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Designnotizen für %1$@ lesen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.seeSetup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the server setup for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server-Einrichtung für %1$@ ansehen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.seeTable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the database table for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenbanktabelle für %1$@ ansehen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.seeTest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the test for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test für %1$@ ansehen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.spacesLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your contacts see where you checked in."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Kontakte sehen, wo du eingecheckt hast."
+          }
+        }
+      }
+    },
+    "featurePrivacy.spacesMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check in only when you want to."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check nur ein, wenn du willst."
+          }
+        }
+      }
+    },
+    "featurePrivacy.spacesProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing about the spaces you save. A check-in at a space travels end-to-end encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts über die Orte, die du speicherst. Ein Check-in an einem Ort geht Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
+    "featurePrivacy.spacesWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space pages: everyone. Your check-in: your contacts."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ortsseiten: alle. Dein Check-in: deine Kontakte."
+          }
+        }
+      }
+    },
+    "featurePrivacy.technical": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technical details"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Technische Details"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicAppLock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the app lock"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "die App-Sperre"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicBlocking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "blocking"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "das Blockieren"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicCalls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "calls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufe"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicChats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chats"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicContacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your contact book"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dein Kontaktbuch"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicDiscovery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "finding contacts by email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte per E-Mail finden"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the account email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "die Konto-E-Mail"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "events and check-ins"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltungen und Check-ins"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicHiding": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hiding from People"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "das Ausblenden aus Leute"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicImport": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contact import"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "den Kontaktimport"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicKeys": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the key backup"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "das Schlüssel-Backup"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "where and when you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort und Zeit eures Treffens"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicModeration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "moderation"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moderation"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicNearby": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People nearby"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute in der Nähe"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicNotes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "notes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicPlans": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plans"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarife"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicPrivatePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the private profile picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "das private Profilbild"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicPrivateProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "private profiles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "private Profile"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicPublicProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "public profiles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "öffentliche Profile"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicPush": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benachrichtigungen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicQr": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR codes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Codes"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicRequests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "message requests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenanfragen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicSeen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "last active and read receipts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„zuletzt aktiv“ und Lesebestätigungen"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte"
+          }
+        }
+      }
+    },
+    "featurePrivacy.topicTech": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP addresses and logs"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP-Adressen und Logs"
+          }
+        }
+      }
+    },
+    "featurePrivacy.whoRow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can see it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer es sehen kann"
+          }
+        }
+      }
+    },
     "groups.a11yAccept": {
       "extractionState": "manual",
       "localizations": {
@@ -55850,6 +57805,483 @@
           "stringUnit": {
             "state": "translated",
             "value": "Systemstandard (%1$@)"
+          }
+        }
+      }
+    },
+    "learnMore.a11yBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close and go back to the app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließen und zurück zur App"
+          }
+        }
+      }
+    },
+    "learnMore.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließen"
+          }
+        }
+      }
+    },
+    "learnMore.backToApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur App"
+          }
+        }
+      }
+    },
+    "learnMore.chatsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write and call the people you’ve met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit den Menschen, die du getroffen hast."
+          }
+        }
+      }
+    },
+    "learnMore.chatsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat and call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreiben und telefonieren"
+          }
+        }
+      }
+    },
+    "learnMore.connectBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan each other’s QR code."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scannt gegenseitig eure QR-Codes."
+          }
+        }
+      }
+    },
+    "learnMore.connectTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet and connect"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffen und verbinden"
+          }
+        }
+      }
+    },
+    "learnMore.eventsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See what’s on nearby and who’s going."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieh, was in der Nähe los ist und wer hingeht."
+          }
+        }
+      }
+    },
+    "learnMore.eventsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltungen finden"
+          }
+        }
+      }
+    },
+    "learnMore.eyebrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project SocialHub · name still open"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt SocialHub · Name noch offen"
+          }
+        }
+      },
+      "comment": "Above the Learn more page title. The product name is still open, so it is called “Project SocialHub” for now."
+    },
+    "learnMore.finalBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open beta, limited places."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offene Beta, begrenzte Plätze."
+          }
+        }
+      }
+    },
+    "learnMore.finalTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want to try it?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lust, es auszuprobieren?"
+          }
+        }
+      }
+    },
+    "learnMore.heroLead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A private contact book for the people you meet in person."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein privates Kontaktbuch für die Menschen, die du persönlich triffst."
+          }
+        }
+      }
+    },
+    "learnMore.heroTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay in touch with the people you meet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleib in Kontakt mit den Menschen, die du triffst"
+          }
+        }
+      }
+    },
+    "learnMore.openApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur App"
+          }
+        }
+      }
+    },
+    "learnMore.pageTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr erfahren"
+          }
+        }
+      }
+    },
+    "learnMore.postsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share moments with people you’ve met, or everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teile Momente mit Getroffenen oder mit allen."
+          }
+        }
+      }
+    },
+    "learnMore.postsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge teilen"
+          }
+        }
+      }
+    },
+    "learnMore.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privatsphäre"
+          }
+        }
+      }
+    },
+    "learnMore.privacyOf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privatsphäre: %1$@"
+          }
+        }
+      }
+    },
+    "learnMore.projectsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show what you’re making and find people to join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeig, woran du arbeitest, und finde Leute, die mitmachen."
+          }
+        }
+      }
+    },
+    "learnMore.projectsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte starten"
+          }
+        }
+      }
+    },
+    "learnMore.rememberBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The place and date stay with each contact."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort und Datum bleiben bei jedem Kontakt."
+          }
+        }
+      }
+    },
+    "learnMore.rememberTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wissen, wo ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "learnMore.sampleBadge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invented example"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfundenes Beispiel"
+          }
+        }
+      }
+    },
+    "learnMore.spacesBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find places nearby and see who’s there."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finde Orte in der Nähe und sieh, wer da ist."
+          }
+        }
+      }
+    },
+    "learnMore.spacesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discover spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte entdecken"
+          }
+        }
+      }
+    },
+    "learnMore.tryIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausprobieren"
           }
         }
       }
@@ -92916,6 +95348,23 @@
         }
       }
     },
+    "settings.learnMoreLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn more: what you can do with SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr erfahren: was du mit SocialHub machen kannst"
+          }
+        }
+      }
+    },
     "settings.limitedMedia": {
       "extractionState": "manual",
       "localizations": {
@@ -99010,6 +101459,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leute, die du getroffen hast, in deiner Nähe"
+          }
+        }
+      }
+    },
+    "shell.moreInfo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More information about SocialHub"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr Informationen über SocialHub"
           }
         }
       }
