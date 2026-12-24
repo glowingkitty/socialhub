@@ -25,6 +25,15 @@ export type CallEnd =
 
 /** Ends that mean the network kept the call from connecting (shown with a reason, kept on screen). */
 export const NETWORK_ENDS: ReadonlySet<CallEnd> = new Set<CallEnd>(["network_server", "network_peer"]);
+/** A call this device couldn't start (the server or the browser refused before it rang): a guest
+ * over today's minutes, someone you haven't met, no microphone, no call support. */
+export const REFUSED_ENDS: ReadonlySet<CallEnd> = new Set<CallEnd>(["guest_limit", "not_allowed", "microphone", "unsupported"]);
+/** Ended calls whose screen stays with the reason until closed (every other ended call closes at
+ * once, owner 18 Dec 2026): the network kept it from connecting, or it could not start at all. */
+export function keepsReason(view: CallView | null | undefined): boolean {
+  return !!view && view.phase === "ended" && !view.startedAt && !!view.ended
+    && (NETWORK_ENDS.has(view.ended) || REFUSED_ENDS.has(view.ended));
+}
 
 /**
  * Group call seats (Marco, 6 Dec 2026; the server's `limits.calls.group_video`/`group_audio` and
@@ -412,7 +421,7 @@ export const ENDED_SCREEN_MS = 1500;
  */
 export function keepsEndedScreen(view: CallView | null | undefined): boolean {
   // A call the network kept from connecting stays with its reason on both sides until closed.
-  if (view && view.phase === "ended" && !view.startedAt && view.ended && NETWORK_ENDS.has(view.ended)) return true;
+  if (keepsReason(view)) return true;
   if (!view || view.direction !== "outgoing" || view.phase !== "ended" || view.startedAt) return false;
   if (view.group) {
     return !view.group.participants.some((p) => !p.self) && (view.ended === "nobody_joined" || view.ended === "failed");
