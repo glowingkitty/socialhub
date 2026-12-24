@@ -1,66 +1,57 @@
 # Learn more (in-app explainer)
 
-Owner request: Marco, 23 Dec 2026. First version, web first; native reuse after his feedback.
-
-A privacy-minded person was put off by the face picture and by saving where and when you met.
-The page answers that honestly, not defensively: what SocialHub is for, how it works, per data
-type who can read what and what the server sees, a fair comparison, known limits, and links to
-the exact code behind every technical claim.
+Owner requests (23 Dec 2026, several rounds): an honest, short explainer of what SocialHub does,
+led by the use cases and the real app UI, with privacy one link per section. It is live on
+production web once its checks pass and follows the Apple app in the next TestFlight build. It
+always mirrors what is live: when a privacy change ships, its sheet changes in the same step.
 
 ## Where it lives
 
-- Route `/learn-more`, open to everyone (inside the account gate, so guests can sign up from it;
-  no app lock, like the legal pages). Title "Project SocialHub" (the name is still open).
-- Entry points: the guest intro's "Or learn more" link (`GuestIntro.tsx`) and Settings → About.
-- Main action: guests get "Try it" (opens the signup sheet), signed-in people "Back to the app",
-  the fixture demo "Open the app".
-- Code: `frontend/src/lib/components/LearnMorePage.tsx` (+ `.css`, `.preview.ts`), data and code
-  links in `frontend/src/lib/learn-more.ts`, texts in `messages/<lang>/learnMore.json`.
-- Shared parts: `SectionHeader` (new `size="large"`), `.button` styles, `ProfileGlyphs` (new
-  glyphs). Light and dark through the shared tokens; one column on phones, two from 640 px, three
-  data columns and four steps from 1024 px.
-- Tests: `tests/unit/learn-more.spec.ts` (every text exists in EN and DE, links pinned and files
-  exist, no forbidden claims), `tests/components/learn-more.spec.ts`, `tests/flows/learn-more.spec.ts`,
-  `tests/components/guest-intro.spec.ts`.
+- A layer over the app (`?about=1`), never a start page and never shown by itself. Opened from the
+  header's info button (`AppShell`, `data-testid="more-info"`), the guest intro's "Or learn more"
+  and Settings → About. Closing (button, Escape) returns to exactly where the person was: the app
+  stays mounted underneath. Old `/learn-more` links open the layer over the start screen.
+- `frontend/src/lib/components/LearnMorePage.tsx` (+ `.css`, `.preview.ts`), sections and sheets
+  from `frontend/src/lib/learn-more-topics.json` (shared source for web and Apple), sample people
+  in `frontend/src/lib/learn-more-samples.ts` (generated avatars, invented names, no photos).
+- Texts: `learnMore` (page) and `featurePrivacy` (sheets and the data list), EN and DE; the i18n
+  build generates them for Apple too.
+
+## Structure
+
+1. Hero: title, one sentence, the main action (guests "Try it", otherwise back to the app).
+2. One section per use case, in the order people meet them: meet and connect (QR), remember where
+   you met, chat and call, share posts, events, spaces, projects. Each: large icon heading, at most
+   one sentence, the real app UI with invented sample people ("Invented example"), and one quiet
+   "Privacy" link. No privacy text in the section itself.
+3. Final call to action.
+
+The page outside the sheets stays under 120 words in English (unit test). Long explanations,
+requirement lists, the data table, court-order texts and a lockdown section are not on the page;
+lockdown appears when it exists.
+
+## Privacy sheets
+
+The "Privacy" link opens a `BottomSheet` for that topic with four icon rows: what we process, who
+can see it, more privacy (with "Open the setting" for Settings → Privacy where one exists), and
+what we can't protect against. "Technical details" folds out code links and the matching cards of
+the full data list.
+
+- Code links open the current file on main (`sourceUrl`), never a line number or commit; the link
+  text is plain words ("See the app code for chats").
+- Each topic names the files its claims rest on (`depends`). `frontend/src/lib/learn-more-reviewed.json`
+  holds their SHA-256 at the last review; `tests/unit/learn-more.spec.ts` fails when one changed
+  or a linked file is gone, until the EN and DE texts are checked against the code and
+  `node frontend/scripts/learn-more-review.mjs <topic>` records the review. Agreed with the privacy
+  architecture chat: once `docs/specs/privacy-architecture.md` is on dev, topics also depend on
+  their PA requirements.
 
 ## Accuracy rule
 
-Every statement was checked against the revision production ran on 23 Dec 2026
-(`origin/main` 4879de0e9: web on Vercel, API on the Hetzner server since the 22 Dec cutover),
-and every code link is pinned to that revision (`VERIFIED_REVISION`). When the code changes,
-re-check the affected claims and move the pin in the same commit. Never write that the server
-can see nothing, never claim an outside audit, and say "public source code", not "open source",
-until a licence is chosen. Planned features (a "lockdown mode") appear only as an invitation to
-help shape them.
-
-## Owner decisions for the text (23 Dec 2026)
-
-- Not landed yet: the page stays on a private Vercel preview while the privacy architecture
-  changes (server must not know who knows whom) are built. It is updated as each stage is live on
-  production and may only claim what is live and proven.
-- Public profiles stay visible by default; people can hide themselves from People in Settings →
-  Privacy and security.
-- The private face photo rule stays for now.
-- Lockdown mode stays an idea to discuss, not a feature.
-
-## Later owner decisions (23 Dec 2026)
-
-- Opens only from the header's info button (also the guest screen and Settings → About) as a
-  layer over the current screen (`?about=1`); closing returns to the same spot. Never a start page.
-- Use cases first, shown with real components and invented sample people
-  (`frontend/src/lib/learn-more-samples.ts`), then one privacy section: plain statements, details
-  folded away. Lockdown mode has a placeholder section, marked as being designed.
-- Every feature that touches sensitive data has its own privacy line and "How we protect this",
-  which opens an everyday explanation in place: what is protected and how, who can see it, what
-  protects against misuse, what can be switched off, what stays visible. Code and the matching
-  data card sit one level deeper, with a way back to the same spot. The texts are shared content
-  (`featurePrivacy` messages, registry `frontend/src/lib/feature-privacy.ts`) so feature screens
-  can show them later; app screens are not changed yet.
-- Code links open the current file on main, never a line number or commit; the link text is plain
-  words. `tests/unit/learn-more.spec.ts` fails when a linked file no longer exists.
-- Claims: only what is live on production and proven by a test. Protections of the privacy
-  architecture (PA-1 … PA-23, docs/specs/privacy-architecture.md) are added only once production
-  runs them and their test passes; that chat reports each stage here.
+Only what is live on production and proven by a test is claimed, sentence by sentence, checked
+against the code. Never "the server can't see anything", never an outside audit, "public source
+code" not "open source", no planned feature as existing. A protection of the privacy architecture
+(PA-1 … PA-23) appears only when production runs it and its test passes, in the same step.
 
 ## What the check found (23 Dec 2026)
 
