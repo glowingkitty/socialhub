@@ -36,3 +36,17 @@ export async function verdict(runs, specs, rerun, note = () => {}) {
   const red = new Set(base.code === 1 ? failingTests(base.text) : []);
   return tests.every((id) => red.has(id)) ? { code: 0, red: tests } : { code, red: [] };
 }
+
+const titled = /(?:✘|×)\s+\d+\s+\[([\w-]+)\]\s+›\s+((?:[\w.-]+\/)*[\w.-]+\.spec\.ts):\d+:\d+\s+›\s+(.+?)\s+\([\d.]+(?:ms|s|m|h)\)\s*$/u;
+
+/**
+ * The failing tests of a finished Playwright run under their full-run ids ("frontend/tests/x.spec.ts ›
+ * title [project]"), or null when the run gave no result: a lost sandbox, timeout or failed build is
+ * no evidence that any test failed (24 Dec: such runs blamed a payment fix for tests it never broke).
+ */
+export function failingIds({ code, text }) {
+  if (code === 0) return [];
+  const rows = text.split('\n').map((row) => row.replace(/\x1b\[[0-9;]*m/g, '').match(titled)).filter(Boolean);
+  if (code !== 1 || !rows.length) return null;
+  return [...new Set(rows.map(([, project, file, title]) => `frontend/${file} › ${title} [${project}]`))];
+}
