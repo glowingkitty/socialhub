@@ -736,9 +736,12 @@ impl<T: Transport> Client<T> {
         let mut items = Vec::new();
         for row in crate::array(&listing["items"])? {
             let opened = self.read_post(row)?;
+            // The whole body too: the Posts screen shows a scheduled post like a post (photos,
+            // place, poll), not just its text.
             items.push(json!({
                 "id":row["id"], "scheduled_at":row["scheduled_at"],
                 "status":row["status"], "text":opened["body"]["text"], "revision":row["revision"],
+                "audience":row["header"]["visibility"], "body":opened["body"],
             }));
         }
         Ok(json!({"items":items}))
@@ -759,6 +762,28 @@ impl<T: Transport> Client<T> {
             None,
             BTreeMap::new(),
         )
+    }
+
+    /// "Post now" on a scheduled post: its Buffer jobs are cancelled, the post is published, and
+    /// the same Buffer accounts get it now instead of at the old time.
+    pub fn publish_scheduled_now(&mut self, id: &str) -> Result<Value> {
+        let original = self.get(&format!("/posts/{id}"))?;
+        ensure!(original["status"] == "scheduled", "scheduled_post_changed");
+        let targets = if original["header"]["visibility"] == "public" {
+            self.reset_scheduled_crossposts(id)?
+        } else {
+            vec![]
+        };
+        let result = self.call(
+            "POST",
+            &format!("/scheduled-posts/{id}/publish"),
+            Some(json!({})),
+            BTreeMap::new(),
+        )?;
+        if result["status"] == "published" && !targets.is_empty() {
+            self.crosspost(id, &targets, "now")?;
+        }
+        Ok(result)
     }
 
     pub fn update_scheduled_post(

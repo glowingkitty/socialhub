@@ -5,6 +5,7 @@ pub(super) fn router() -> Router<AppState> {
     Router::new()
         .route("/scheduled-posts", get(list))
         .route("/scheduled-posts/{id}", put(reschedule).delete(cancel))
+        .route("/scheduled-posts/{id}/publish", post(publish_now))
 }
 
 async fn list(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
@@ -112,36 +113,9 @@ pub(crate) async fn release_due(s: &AppState) -> Result<usize> {
     .await?;
     let mut released = 0;
     for (id, author, visibility) in due {
-        let restricted: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM account_restrictions WHERE account_id=$1 AND
-                (review_required OR suspended_until>$2 OR ($3='public' AND public_posts_until>$2)))",
-        )
-        .bind(author).bind(now).bind(visibility).fetch_one(&mut *tx).await?;
-        if restricted {
-            sqlx::query("UPDATE posts SET status='held' WHERE id=$1")
-                .bind(&id)
-                .execute(&mut *tx)
-                .await?;
-            continue;
+        if release(&mut tx, &id, &author, &visibility, now).await? {
+            released += 1;
         }
-        sqlx::query(
-            "UPDATE posts SET status='published',scheduled_at=NULL,created_at=$2,
-               sequence=nextval(pg_get_serial_sequence('posts','sequence')) WHERE id=$1",
-        )
-        .bind(&id)
-        .bind(now)
-        .execute(&mut *tx)
-        .await?;
-        sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-        // Out at its time: it stays counted for this day; nothing is left to give back.
-        sqlx::query("DELETE FROM scheduled_post_charges WHERE post_id=$1")
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-        released += 1;
     }
     sqlx::query("DELETE FROM scheduled_post_creations WHERE created_at<=$1")
         .bind(now - Duration::days(1))
@@ -159,4 +133,74 @@ pub(super) async fn has_buffer_jobs(conn: &mut PgConnection, id: &str) -> Result
     .bind(id)
     .fetch_one(conn)
     .await?)
+}
+
+/// Publishes one scheduled post now (held instead while the author may not post), like the
+/// worker does at its due time. Returns whether it was published.
+async fn release(
+    tx: &mut PgConnection,
+    id: &str,
+    author: &str,
+    visibility: &str,
+    now: DateTime<Utc>,
+) -> Result<bool> {
+    let restricted: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM account_restrictions WHERE account_id=$1 AND
+            (review_required OR suspended_until>$2 OR ($3='public' AND public_posts_until>$2)))",
+    )
+    .bind(author).bind(now).bind(visibility).fetch_one(&mut *tx).await?;
+    if restricted {
+        sqlx::query("UPDATE posts SET status='held' WHERE id=$1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        return Ok(false);
+    }
+    sqlx::query(
+        "UPDATE posts SET status='published',scheduled_at=NULL,created_at=$2,
+           sequence=nextval(pg_get_serial_sequence('posts','sequence')) WHERE id=$1",
+    )
+    .bind(id)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.created',$1)")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    // Out at its time: it stays counted for this day; nothing is left to give back.
+    sqlx::query("DELETE FROM scheduled_post_charges WHERE post_id=$1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    Ok(true)
+}
+
+/// "Post now" on a scheduled post (owner, 23 Dec 2026). Its Buffer jobs must be cancelled first
+/// (the client sends them again as "now"), like for a new time. It then counts for today
+/// instead of its planned day.
+async fn publish_now(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let visibility: String = sqlx::query_scalar(
+        "SELECT visibility FROM posts WHERE id=$1 AND author_id=$2 AND status='scheduled' FOR UPDATE",
+    )
+    .bind(&id).bind(&a.id).fetch_optional(&mut *tx).await?
+    .ok_or_else(|| ApiError::new(409, "scheduled_post_changed"))?;
+    if has_buffer_jobs(&mut tx, &id).await? {
+        return Err(ApiError::new(409, "scheduled_post_has_buffer_jobs"));
+    }
+    let usage = crate::quota::refund_scheduled(&mut tx, &id).await?;
+    if !usage.is_empty() {
+        crate::quota::charge_at(&mut tx, &s, &a, &usage, None).await?;
+    }
+    let published = release(&mut tx, &id, &a.id, &visibility, s.now()).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id":id,"status": if published { "published" } else { "held" }})))
 }
