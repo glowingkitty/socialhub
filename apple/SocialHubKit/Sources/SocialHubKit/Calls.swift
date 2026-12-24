@@ -56,6 +56,11 @@ public enum CallEnd: String, Sendable {
     case networkPeer = "network_peer"
     /// Ends that mean the network kept the call from connecting (a reason, kept on screen).
     public var isNetwork: Bool { self == .networkServer || self == .networkPeer }
+    /// A call this device couldn't start (refused before it rang): a guest over today's minutes,
+    /// someone you haven't met, no microphone. Its reason stays on screen too (web `REFUSED_ENDS`).
+    public var isRefused: Bool { self == .guestLimit || self == .notAllowed || self == .microphone }
+    /// Ended calls whose screen stays with the reason until closed (web `keepsReason`).
+    public var keepsReason: Bool { isNetwork || isRefused }
 }
 /// An answered call that finds no media path within this long ends with a network reason.
 public enum CallConnect { public static let seconds = 20 }
@@ -837,7 +842,8 @@ public final class CallEngine: CallSurface {
             try? await setState(s.view.id, "ended", server)
         }
         // The caller's device writes the history line (an ordinary encrypted chat message).
-        if s.caller, !s.recorded, ![.notAllowed, .microphone].contains(reason) {
+        // A call the server refused before it rang (guest daily minutes) took place nowhere: no line.
+        if s.caller, !s.recorded, ![.notAllowed, .microphone, .guestLimit].contains(reason) {
             s.recorded = true
             // "Started" goes first, so the lines stay in order.
             await s.startedLine?.value
