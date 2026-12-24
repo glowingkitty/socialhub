@@ -9,6 +9,7 @@
  * Closing returns to exactly where the person was: the app stays mounted underneath.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import QRCode from "qrcode";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
 import { loadNamespaces, t, useLanguage, type MessageKey } from "#lib/i18n";
@@ -41,12 +42,29 @@ export const sourceLabel = (source: Source) => fp(KIND_LABEL[source.kind], { top
 
 const noop = () => {};
 
+/** A QR code like the one on the Share screen, for an invented sample address (no real token). */
+function SampleQr({ name }: { name: string }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    let live = true;
+    void QRCode.toDataURL("https://example.org/sample-connect-code", { width: 220, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } })
+      .then((image) => { if (live) setSrc(image); });
+    return () => { live = false; };
+  }, []);
+  return (
+    <div className="lm-qr">
+      {src ? <img src={src} alt="" width={180} height={180} /> : <span className="lm-qr-blank" />}
+      <strong>{name}</strong>
+    </div>
+  );
+}
+
 /** The real app UI for each use case, with invented sample people. */
 function Screen({ id }: { id: Topic["id"] }) {
   const { mia, ole, ana, kai } = SAMPLE_PEOPLE;
   switch (id) {
     case "connect": return <div className="lm-pair">
-      <ProfileCard person={mia} onOpen={noop} compact firstNameOnly />
+      <SampleQr name={mia.name} />
       <ProfileCard person={ole} onOpen={noop} compact firstNameOnly />
     </div>;
     case "remember": return <ChatStart name={mia.name} avatar={mia.avatar} profileHref="#" meeting={SAMPLE_MEETING} encryption={{ postQuantum: true }} />;

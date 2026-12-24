@@ -167,3 +167,6 @@
 @media (min-width: 640px) and (max-width: 899px) {
   .learn-more { padding-inline: 1.5rem; }
 }
+.lm-qr { display: grid; justify-items: center; align-content: center; gap: .5rem; padding: .75rem; border-radius: 20px; background: #fff; color: #111; box-shadow: var(--shadow); }
+.lm-qr img, .lm-qr-blank { width: 100%; max-width: 9rem; height: auto; aspect-ratio: 1; }
+.lm-qr strong { font-size: .875rem; }
