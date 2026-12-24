@@ -465,7 +465,13 @@ try {
       execFileSync('node', ['scripts/ci/rules.mjs', '--apply'], { stdio: 'inherit' });
     } else {
       fetchBranches();
-      if (![base, record.early].includes(sha('origin/dev'))) throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
+      // Stacked candidates: when dev moved to a commit this revision already contains, the tested tree is
+      // exactly what lands. Not when a failure was excused, because it was compared with the older base.
+      const tip = sha('origin/dev');
+      const excused = [record.web_red_on_dev, record.real_red_on_dev, record.apple_red_on_dev].some((list) => list?.length);
+      if (![base, record.early].includes(tip) && (excused || !ancestor(tip, revision))) {
+        throw new Error('Dev advanced. Rebase onto origin/dev and submit the new revision');
+      }
     }
     lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/dev`);
     record.integrated = true;
