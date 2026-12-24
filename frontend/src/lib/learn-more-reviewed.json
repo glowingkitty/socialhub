@@ -29,7 +29,7 @@
     "deps": {
       "crates/socialhub-crypto/src/mls.rs": "c3e9f760ed1b343df1fcaa751c928048b3910e3a1a374aac586dcb6f711f5d4f",
       "crates/socialhub-crypto/src/calls.rs": "0f48039322b205b0891413aa11ba80a64c023862f06afa9e639b094194e3fa43",
-      "crates/socialhub-server/src/chat.rs": "dd9aed083f190f1cbed76826bd9fc0064536aaa69a09592c53e1e7c83380de6f",
+      "crates/socialhub-server/src/chat.rs": "e174cb9c2ab60300f4bf5a3f3bb4bd03b947a318f210c75c702752fbfebe5ead",
       "crates/socialhub-server/src/calls.rs": "8e8a27f5c0046aca921bb4840b2140b4d2bc6e3388796ff4e360984448427f1a",
       "crates/socialhub-client-core/src/last_seen.rs": "829e79c3a6411d4ef310885bf4fabd884bfc850c278c0e3c45ee5c21b50421ff"
     }
