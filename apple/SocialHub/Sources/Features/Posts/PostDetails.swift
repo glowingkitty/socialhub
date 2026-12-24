@@ -37,6 +37,7 @@ struct PostAudienceDetailsButton: View {
     }
 }
 
+/// A small bottom sheet, only as tall as its content (web PostDetails.tsx).
 struct PostDetailsDialog: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -55,23 +56,28 @@ struct PostDetailsDialog: View {
         let audience = AudienceKind(audience: post.audience) ?? .met
         let own = model.isOwnPost(post)
         let rows = own ? (model.crosspostResults[post.id] ?? post.crossposts ?? []) : []
-        PostDialogCard(label: L10n.Posts.details, identifier: "post-audience-details", close: close) {
-            PostDialogTitle(text: L10n.Posts.details)
-            HStack(spacing: 8) {
-                AudienceIconView(kind: audience)
-                Text(audience.postLabel).font(.lexend(15, .semibold))
-            }
-            .foregroundStyle(theme.ink)
-            Text(audienceHint(audience)).font(.lexend(14)).foregroundStyle(theme.muted)
-            if !rows.isEmpty { CrosspostStatusView(postId: post.id, rows: rows) }
-            if let links = post.crosspostLinks, !links.isEmpty { PublicCrosspostLinks(links: links) }
-        } actions: {
-            ChatDialogButton(title: L10n.Common.close, identifier: "post-details-close", action: close)
-            if own && post.poll == nil {
-                ChatDialogButton(title: L10n.Posts.changeAudience, kind: .primary, identifier: "post-details-change") {
-                    model.postDialog = .audience(post.id)
+        BottomSheet(title: L10n.Posts.details, closeIdentifier: "post-details-close", identifier: "post-audience-details",
+                    footer: own && post.poll == nil ? AnyView(change) : nil, close: close) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    AudienceIconView(kind: audience)
+                    Text(audience.postLabel).font(.lexend(15, .semibold))
                 }
+                .foregroundStyle(theme.ink)
+                Text(audienceHint(audience)).font(.lexend(14)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !rows.isEmpty { CrosspostStatusView(postId: post.id, rows: rows) }
+                if let links = post.crosspostLinks, !links.isEmpty { PublicCrosspostLinks(links: links) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .tint(theme.accent)
+        .holdsSectionModal()
+    }
+
+    private var change: some View {
+        ChatDialogButton(title: L10n.Posts.changeAudience, kind: .primary, identifier: "post-details-change") {
+            model.postDialog = .audience(post.id)
         }
     }
 }

@@ -18,6 +18,10 @@ struct BottomNav: View {
     static let height: CGFloat = 59
     static let maxWidth: CGFloat = 374
     static let splitWidth: CGFloat = 256
+    /// From this width (every iPad in portrait) the floating buttons fit beside the centred bar and
+    /// share its row; narrower screens and phones in landscape stack them above it (web
+    /// `@media (min-width: 730px) and (min-height: 500px)`).
+    static func fitsButtonsBeside(_ size: CGSize) -> Bool { size.width >= 730 && size.height >= 500 }
 
     var body: some View {
         let obscured = model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil

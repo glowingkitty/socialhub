@@ -289,7 +289,8 @@ struct AppShell: View {
                 // Every detail screen keeps the tab bar (owner request, 29 Nov 2026; web
                 // `.detail-pane-open .nav-position`).
                 if !shareFull {
-                    bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
+                    bottomChrome(paneOpen: paneOpen, wide: wide, besideNav: wide || (!paneOpen && BottomNav.fitsButtonsBeside(proxy.size)),
+                                 navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen || hideNavForKeyboard)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
                         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -306,7 +307,7 @@ struct AppShell: View {
                     }
                     .padding(.trailing, wide ? 24 : 12)
                     // Above the tab bar while it shows, at the edge while the bars are hidden.
-                    .padding(.bottom, wide ? navBottom - 4 : max(0, chrome.floatingBottom - proxy.safeAreaInsets.bottom))
+                    .padding(.bottom, wide || BottomNav.fitsButtonsBeside(proxy.size) ? navBottom - 4 : max(0, chrome.floatingBottom - proxy.safeAreaInsets.bottom))
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -541,7 +542,8 @@ struct AppShell: View {
             .zIndex(model.sectionModalOpen ? 4 : 0)
     }
 
-    private func bottomChrome(paneOpen: Bool, wide: Bool, navBottom: CGFloat, safeBottom: CGFloat, hidden: Bool) -> some View {
+    private func bottomChrome(paneOpen: Bool, wide: Bool, besideNav: Bool, navBottom: CGFloat, safeBottom: CGFloat,
+                              hidden: Bool) -> some View {
         let section = model.section == .addContact ? .people : model.section
         let phoneDetail = !wide && model.topRoute != nil
         let showFabs = !phoneDetail && model.section != .profile
@@ -570,21 +572,21 @@ struct AppShell: View {
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
-                .padding(.bottom, wide ? 4 : 0)
+                .padding(.bottom, besideNav ? 4 : 0)
             if showFabs {
                 FloatingButtons(section: section, visible: true, collapsed: collapsed,
-                                wide: wide, split: paneOpen,
+                                wide: wide, besideNav: besideNav, split: paneOpen,
                                 expand: revealControls, addVisible: model.section != .posts || model.topRoute?.hasProfileControls != true,
                                 sectionControlsVisible: !peopleProfileOpen,
                                 onAdd: add)
                     .accessibilityHidden(model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil)
-                    .padding(.bottom, wide || hidden ? 0 : BottomNav.height + 12
+                    .padding(.bottom, besideNav || hidden ? 0 : BottomNav.height + 12
                              + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0))
                     .animation(reduced ? nil : Motion.chrome(reduced: false), value: hidden)
             }
         }
         .environment(\.shellControlInteraction, controlInteraction)
-        .padding(.bottom, navBottom - (wide ? 4 : 0))
+        .padding(.bottom, navBottom - (besideNav ? 4 : 0))
         .background(alignment: .bottom) {
             if localizedChromeFade(wide: wide) {
                 ShellEdgeFade(edge: .bottom, split: paneOpen)

@@ -132,6 +132,12 @@ struct SocialHubApp: App {
             let userID = model.state.me.id
             model.state.posts.removeAll { $0.authorId == userID }
         }
+        // UI tests: a long text on a post with a photo (PostTextUITests).
+        if testing, arguments.contains("-SHLongPostText"),
+           let index = model.state.posts.firstIndex(where: { $0.id == "repair-cafe-update" }) {
+            model.state.posts[index].text = (1...120).map { "w\($0)" }.joined(separator: " ")
+                + " https://example.org/a/rather/long/path/to/the/repair-notes #repaircafe #berlin #lastword"
+        }
         if let appearance = value("-SHAppearance").flatMap(DemoSettings.Appearance.init(rawValue:)) { model.settings.appearance = appearance }
         if let palette = value("-SHPalette") { model.settings.palette = palette }
         if let section = value("-SHSection").flatMap(AppSection.init(rawValue:)) { model.select(section) }
