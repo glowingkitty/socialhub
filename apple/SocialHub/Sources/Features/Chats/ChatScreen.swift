@@ -940,6 +940,18 @@ private struct ChatRowOffsets: PreferenceKey {
     }
 }
 
+/// Where the message log's rows and its scroll offset are. Nothing is drawn from it, so it is a plain
+/// object and not view state: every layout pass measures again, and as state each measurement asked
+/// for another pass inside the running one. After a send that never ended and froze the app
+/// (main thread at 100 % in one layout; found 24 Dec 2026).
+@MainActor private final class LogMeasurements {
+    var rowFrames: [String: CGFloat] = [:]
+    var currentTop: CGFloat = 0
+    var lastDistance: CGFloat = 0
+    var nearBottom = true
+    var repinning = false
+}
+
 struct ChatMessageLog: View {
     @Environment(\.chatTextSelection) private var textSelection
     @Environment(AppModel.self) private var model
@@ -971,7 +983,6 @@ struct ChatMessageLog: View {
     /// Disappearing messages: the line at the top of a group's history opens the picker.
     var openDisappearing: () -> Void = {}
     @State private var highlighted: String?
-    @State private var nearBottom = true
     @State private var showLatest = false
     @State private var viewportHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
@@ -990,9 +1001,8 @@ struct ChatMessageLog: View {
     @State private var exhaustedAfter: String?
     @State private var loadingPage = false
     @State private var showPageWait = false
-    @State private var rowFrames: [String: CGFloat] = [:]
+    @State private var measured = LogMeasurements()
     @State private var retainedAnchor: (id: String, y: CGFloat)?
-    @State private var currentTop: CGFloat = 0
     @State private var scrollRequest = 0
     @State private var pendingScroll: (id: String, anchor: UnitPoint)?
     @State private var loadTask: Task<Void, Never>?
@@ -1001,8 +1011,6 @@ struct ChatMessageLog: View {
     // by the reader's own scrolling. While set, any change of the content height (an audio bubble
     // loading its waveform or transcript, a summary, an image) keeps the bottom in view.
     @State private var pinnedToBottom = false
-    @State private var repinning = false
-    @State private var lastDistance: CGFloat = 0
 
     private var page: [Message] {
         guard let pageIDs else { return Array(conversation.messages.suffix(40)) }
@@ -1125,7 +1133,7 @@ struct ChatMessageLog: View {
                 else { exhaustedAfter = rows.last?.id ?? cursor }
             }
             guard !rows.isEmpty else { return }
-            if let lead = rowFrames.filter({ $0.value >= 0 }).min(by: { $0.value < $1.value }) {
+            if let lead = measured.rowFrames.filter({ $0.value >= 0 }).min(by: { $0.value < $1.value }) {
                 retainedAnchor = (lead.key, lead.value)
             }
             let joined = older ? rows + visible : visible + rows
@@ -1368,11 +1376,11 @@ struct ChatMessageLog: View {
                 if showPageWait { ProgressView().controlSize(.small).padding(5).allowsHitTesting(false) }
             }
             .onPreferenceChange(ChatRowOffsets.self) { offsets in
-                rowFrames = offsets
+                measured.rowFrames = offsets
                 guard let anchor = retainedAnchor, let now = offsets[anchor.id] else { return }
                 let shift = now - anchor.y
                 retainedAnchor = nil
-                if abs(shift) > 0.5 { scrollPosition.scrollTo(y: max(0, currentTop + shift)) }
+                if abs(shift) > 0.5 { scrollPosition.scrollTo(y: max(0, measured.currentTop + shift)) }
             }
             .task(id: scrollRequest) {
                 guard let request = pendingScroll else { return }
@@ -1424,7 +1432,7 @@ struct ChatMessageLog: View {
                 viewportHeight = new
                 // Keyboard open/close and a growing composer change the viewport height over an animation:
                 // follow the newest message through it (no ScrollPosition reset: that jumps to the top first).
-                guard started, old > 0, abs(new - old) > 1, pinnedToBottom || nearBottom, retainedAnchor == nil else { return }
+                guard started, old > 0, abs(new - old) > 1, pinnedToBottom || measured.nearBottom, retainedAnchor == nil else { return }
                 pinnedToBottom = true
                 Task { @MainActor in
                     for delay in [0, 150, 400] {
@@ -1477,15 +1485,15 @@ struct ChatMessageLog: View {
                             distanceFromBottom: g.contentSize.height - g.visibleRect.maxY,
                             underfilled: g.containerSize.height > 0 && g.contentSize.height <= g.containerSize.height + 1)
             } action: { _, geometry in
-                currentTop = geometry.top
-                lastDistance = geometry.distanceFromBottom
+                measured.currentTop = geometry.top
+                measured.lastDistance = geometry.distanceFromBottom
                 // The content grew or shrank under a reader who follows the newest message (a
                 // negative distance is an offset past the end: the blank viewport).
-                if pinnedToBottom, started, retainedAnchor == nil, !repinning, abs(geometry.distanceFromBottom) > 2,
+                if pinnedToBottom, started, retainedAnchor == nil, !measured.repinning, abs(geometry.distanceFromBottom) > 2,
                    visibleRows.last?.id == conversation.messages.last?.id {
-                    repinning = true
+                    measured.repinning = true
                     Task { @MainActor in
-                        defer { repinning = false }
+                        defer { measured.repinning = false }
                         for delay in [0, 120] {
                             try? await Task.sleep(for: .milliseconds(delay))
                             guard pinnedToBottom, !Task.isCancelled else { return }
@@ -1496,8 +1504,9 @@ struct ChatMessageLog: View {
                     }
                 }
                 let atLatest = visibleRows.last?.id == conversation.messages.last?.id
-                nearBottom = atLatest && geometry.distanceFromBottom < 120
-                showLatest = !atLatest || geometry.distanceFromBottom > 24
+                measured.nearBottom = atLatest && geometry.distanceFromBottom < 120
+                let latest = !atLatest || geometry.distanceFromBottom > 24
+                if showLatest != latest { showLatest = latest }
                 if geometry.underfilled && !visibleRows.isEmpty && notificationMessage == nil && firstUnread == nil {
                     loadAdjacent(older: true, fillingViewport: true)
                 } else if started && retainedAnchor == nil && Date() >= stickingUntil {
@@ -1506,17 +1515,17 @@ struct ChatMessageLog: View {
                     else if geometry.distanceFromBottom < 360 && !atLatest { loadAdjacent(older: false) }
                 }
                 if started {
-                    let first = rowFrames.filter { $0.value >= 0 }.min { $0.value < $1.value }?.key
+                    let first = measured.rowFrames.filter { $0.value >= 0 }.min { $0.value < $1.value }?.key
                     model.chatScrolls[conversation.id] = (geometry.top, atLatest && geometry.distanceFromBottom <= 2, first)
                 }
             }
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting { pinnedToBottom = false }
-                else if phase == .idle { pinnedToBottom = lastDistance < 24 && visibleRows.last?.id == conversation.messages.last?.id }
+                else if phase == .idle { pinnedToBottom = measured.lastDistance < 24 && visibleRows.last?.id == conversation.messages.last?.id }
             }
             .onChange(of: conversation.messages.last?.id) { old, new in
                 guard playingMessage == nil, notificationTap == handledNotificationTap,
-                      new != old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
+                      new != old, measured.nearBottom || conversation.messages.last?.authorId == "me" else { return }
                 stickToBottom()
             }
             .overlay(alignment: .bottomTrailing) {
@@ -1569,7 +1578,7 @@ struct ChatMessageLog: View {
         .buttonStyle(.pressableFlat)
         .task(id: "\(first ?? "")|\(loadingPage)") {
             try? await Task.sleep(for: .milliseconds(400))
-            if !Task.isCancelled && started && currentTop < 200 { loadAdjacent(older: true) }
+            if !Task.isCancelled && started && measured.currentTop < 200 { loadAdjacent(older: true) }
         }
         .accessibilityIdentifier("older-messages")
     }
