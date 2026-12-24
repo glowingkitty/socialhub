@@ -816,7 +816,6 @@ struct PostDialogCard<Content: View, Actions: View>: View {
                     .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
                 }
                 .frame(maxWidth: min(540, proxy.size.width - 32))
-                .frame(maxHeight: proxy.size.height - 32)
                 .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface))
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
@@ -825,6 +824,8 @@ struct PostDialogCard<Content: View, Actions: View>: View {
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier)
                 .accessibilityAddTraits(.isModal)
+                // Only limits the height: before the background, short dialogs filled the screen.
+                .frame(maxHeight: proxy.size.height - 32)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }

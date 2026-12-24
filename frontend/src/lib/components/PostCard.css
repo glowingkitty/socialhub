@@ -482,14 +482,15 @@ header[data-component="PostCard"]:has(.post-options) {
   .post-card[data-component="PostCard"] > :not(.media-button, .comments-reveal, .post-text) { flex-shrink: 0; }
   .post-card[data-component="PostCard"] > .post-text {
     flex-shrink: 0;
-    max-block-size: min(25dvh, 12rem);
-    overflow-y: auto;
   }
   .post-card[data-component="PostCard"] > .media-button,
   .post-card[data-component="PostCard"] > .comments-reveal {
     min-block-size: 0;
   }
   .post-card[data-component="PostCard"] > .comments-reveal[data-open] { overflow-y: auto; }
+  /* A long text is never cut off: the card grows past the screen and the media keeps its size. */
+  .post-card[data-component="PostCard"][data-long-text] { max-block-size: none; }
+  .post-card[data-component="PostCard"][data-long-text] > .media-button { flex-shrink: 0; max-block-size: 75dvh; }
   .post-card[data-component="PostCard"] .media-button:not(.post-media-pending)::before {
     content: "";
     display: block;

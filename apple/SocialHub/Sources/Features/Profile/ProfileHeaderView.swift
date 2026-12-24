@@ -196,6 +196,8 @@ struct ProfileHeaderView<Actions: View>: View {
     /// Web ≥ 900pt viewport: wider, flatter curve and a taller header.
     var wide = false
     var onMetAt: () -> Void = {}
+    /// The space between the header and the top edge of the screen (status bar, and a pull down).
+    @State private var pull: CGFloat = 0
     /// The background this viewer sees (`ProfileBackgrounds.shown`); nil: the plain accent circle.
     var background: ProfileBackground? = nil
     /// Own profile (accounts): tapping the picture or the background opens its sheet.
@@ -355,8 +357,10 @@ struct ProfileHeaderView<Actions: View>: View {
                                                          contactPhotoId: backgroundContactPhotoId)
                 ProfileBackgroundSurface(display: display, isHeader: true,
                                          placeholderKey: personId.map { "cover/\($0)" })
-                    .frame(width: proxy.size.width, height: visible)
-                    .clipShape(FixedEllipse(rect: rect))
+                    // The picture fills the circle up to the top edge of the screen, also pulled down.
+                    .frame(width: proxy.size.width, height: visible + pull)
+                    .clipShape(FixedEllipse(rect: rect.offsetBy(dx: 0, dy: pull)))
+                    .offset(y: -pull)
                     .accessibilityIdentifier(display == .placeholder(personId ?? name)
                                              ? "profile-header-background-placeholder" : "profile-header-background")
                 if let onEditBackground {
@@ -384,6 +388,7 @@ struct ProfileHeaderView<Actions: View>: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
+        .onGeometryChange(for: CGFloat.self) { max(0, $0.frame(in: .global).minY) } action: { pull = $0 }
         // Landscape: the curve still reaches both screen edges, under the notch.
         .ignoresSafeArea(.container, edges: .horizontal)
     }

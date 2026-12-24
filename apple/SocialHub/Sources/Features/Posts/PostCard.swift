@@ -247,27 +247,22 @@ struct PostCard: View {
             if !shared, model.isOwnPost(item) { ownStatus(item) }
             let gatherings = SharedPostLink.gatheringReferences(in: item.text)
             let reference = SharedPostLink.reference(in: gatherings.text)
-            let postText = VStack(alignment: .leading, spacing: 3) {
+            if let clip = item.audioClip {
+                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
+            }
+            VStack(alignment: .leading, spacing: 3) {
                 let text = reference?.text ?? gatherings.text
-                if !text.isEmpty { Text(SearchHighlight.text(text, query: query, theme: theme)) }
+                if !text.isEmpty {
+                    PostTextBlock(id: item.id, text: SearchHighlight.text(text, query: query, theme: theme))
+                }
                 if let url = reference?.url {
                     Button(L10n.Posts.openOriginal) { model.openPostURL(url) }
                         .buttonStyle(.pressableFlat)
                         .foregroundStyle(theme.accent)
                 }
             }
-                .font(.lexend(DesignTokens.fontBody, .medium))
-                .lineSpacing(metrics.wide ? 6 : 0)
-                .foregroundStyle(theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let clip = item.audioClip {
-                PostAudioPlayer(clip: clip, postID: item.id, autoplay: !shared, covered: fullscreen) { clipPlaying = $0 }
-            }
-            ViewThatFits(in: .vertical) {
-                postText.fixedSize(horizontal: false, vertical: true)
-                ScrollView { postText }
-            }
-            .frame(maxHeight: hasMedia ? 112 : max(64, viewportHeight - 190))
+            .font(.lexend(DesignTokens.fontBody, .medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 19)
             .padding(.top, listScope.profileID != nil && model.isOwnPost(item) ? 3 : (hasMedia ? (metrics.wide ? 16 : 7) : 17))
             .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
