@@ -19,6 +19,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { isCore } from './quarantine.mjs';
 
 export const excusedPath = 'tests/release-excused.json';
@@ -74,6 +75,22 @@ export function exceptionFor(all, release, main) {
     throw new Error(`${exceptionsPath}: bad entry for ${release}`);
   }
   return entry;
+}
+
+/** Whether a text file of the app only gained texts: every old text is still there, unchanged. */
+export function onlyAddsTexts(file, before, after) {
+  if (file.endsWith('.xcstrings')) {
+    const [{ strings: old, ...rest }, { strings: now, ...restNow }] = [before, after].map((text) => JSON.parse(text));
+    return isDeepStrictEqual(rest, restNow) && Object.entries(old).every(([key, value]) => isDeepStrictEqual(value, now[key]));
+  }
+  if (!file.endsWith('/Strings.generated.swift')) return false;
+  const lines = after.split('\n');
+  let at = 0;
+  for (const line of before.split('\n')) {
+    at = lines.indexOf(line, at) + 1;
+    if (!at) return false;
+  }
+  return true;
 }
 
 /** `contains(commit)`: whether the release contains that commit. `exception`: see exceptionFor.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { everFailed, exceptionFor, failures, judge, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, failures, judge, onlyAddsTexts, readRun, validate } from './release-red.mjs';
 
 const row = (mark, title, file = 'calls.spec.ts', project = 'chromium') => `  ${mark}   4 [${project}] › tests/real/${file}:40:1 › ${title} (38.1s)`;
 const run = (rows, code) => readRun({ code, text: [...rows,
@@ -85,4 +85,16 @@ test("Marco's exception covers one exact release and main, and never a new failu
   assert.equal(check([red], [green], [], { mainAlso: new Set(['other']) }).ok, false);
   assert.equal(check([red], [red], [entry('video', { status: 'fixed', fixed_in: fixed })], { contains: () => true }).ok, false, 'the release contains the fix');
   assert.equal(check([red], [readRun({ code: 124, text: row('✘', 'video') })], []).ok, false, 'main gave no complete result');
+});
+
+test('an app text file may only gain texts', () => {
+  const catalog = (strings, version = '1.0') => JSON.stringify({ sourceLanguage: 'en', strings, version });
+  const x = 'apple/Localizable.xcstrings', swift = 'apple/L10n/Strings.generated.swift';
+  assert.equal(onlyAddsTexts(x, catalog({ a: { v: 1 } }), catalog({ b: { v: 2 }, a: { v: 1 } })), true);
+  assert.equal(onlyAddsTexts(x, catalog({ a: { v: 1 } }), catalog({ a: { v: 2 } })), false, 'changed');
+  assert.equal(onlyAddsTexts(x, catalog({ a: { v: 1 } }), catalog({ b: { v: 1 } })), false, 'removed');
+  assert.equal(onlyAddsTexts(x, catalog({}), catalog({}, '1.1')), false);
+  assert.equal(onlyAddsTexts(swift, 'a\nb\n', 'a\nnew\nb\n'), true);
+  assert.equal(onlyAddsTexts(swift, 'a\nb\n', 'a\nB\n'), false);
+  assert.equal(onlyAddsTexts('apple/App.swift', 'a', 'a\nb'), false, 'no other app file');
 });

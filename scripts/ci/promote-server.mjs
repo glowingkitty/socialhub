@@ -1,7 +1,9 @@
 // Targeted promotion of a server-only revision to main (owner, 23 Dec 2026: dev to main uses the
 // last result plus the tests of what changed since, not another full run).
 //
-//   node scripts/ci/promote-server.mjs REV
+//   node scripts/ci/promote-server.mjs REV             check, then release
+//   node scripts/ci/promote-server.mjs REV --check     check only; main and production stay as they are
+//   node scripts/ci/promote-server.mjs REV --release   release what passed --check over the same main
 //
 // Allowed only when nothing between main and REV reaches an app build (scripts/ci/apple-relevant.mjs;
 // otherwise the full run promotes) and REV is an integrated dev revision with Tier 1 success. Then the
@@ -13,7 +15,7 @@
 // Only then: socialhub/promotion success on REV, main fast-forwards to REV through the integration
 // lock and the host hook, and the production backend request is queued, as after a full run.
 import { execFileSync, spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -21,10 +23,10 @@ import {
 } from './github.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 import { loadCore } from './quarantine.mjs';
-import { everFailed, exceptionFor, exceptionsPath, excusedPath, failures, judge, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, judge, readRun, validate } from './release-red.mjs';
 
-const revision = process.argv[2];
-if (!isSha(revision ?? '')) throw new Error('usage: promote-server.mjs FULL_SHA');
+const [revision, mode = '', ...extra] = process.argv.slice(2);
+if (!isSha(revision ?? '') || !['', '--check', '--release'].includes(mode) || extra.length) throw new Error('usage: promote-server.mjs FULL_SHA [--check | --release]');
 fetchBranches();
 const main = sha('origin/main');
 if (!ancestor(revision, sha('origin/dev'))) throw new Error('The revision is not on dev');
@@ -33,10 +35,38 @@ if (checkStatus(revision, tier1) !== 'success') throw new Error(`Missing Tier 1 
 const changed = git('diff', '--name-only', main, revision).split('\n').filter(Boolean);
 const crateToml = (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } };
 const lockAt = (commit) => { try { return git('show', `${commit}:Cargo.lock`); } catch { return ''; } };
-const relevance = appleRelevant({ changed, crateToml, lock: { before: lockAt(main), after: lockAt(revision) } });
+const exception = exceptionFor(JSON.parse(git('show', `origin/dev:${exceptionsPath}`)), revision, main);
+// Marco may allow a release to add texts to the app's text files; everything already there must stay as it is.
+const texts = (exception?.app_texts ?? []).filter((file) => changed.includes(file));
+for (const file of texts) {
+  if (!onlyAddsTexts(file, git('show', `${main}:${file}`), git('show', `${revision}:${file}`))) throw new Error(`${file} changes existing texts`);
+  log(`${file}: only new texts, allowed for this release (receipt ${exception.receipt})`);
+}
+const relevance = appleRelevant({ changed: changed.filter((file) => !texts.includes(file)), crateToml, lock: { before: lockAt(main), after: lockAt(revision) } });
 if (relevance.needed) throw new Error(`Not server-only (${relevance.reason}); the full run promotes this revision`);
 const commits = git('log', '--format=%h %s', `${main}..${revision}`).trim();
 log(`Server-only promotion of ${revision.slice(0, 12)} over main ${main.slice(0, 12)}:\n${commits}`);
+
+const recordFile = join(state, 'promotions', `${revision}.json`);
+const release = (record) => {
+  fetchBranches();
+  if (sha('origin/main') !== main) throw new Error('Main moved during the run; start again');
+  status(revision, promotion, 'success', record.excused.length
+    ? `Server-only release: no new failure; ${record.excused.length} tests broken on main too are excused`
+    : 'Server-only release: rust-test and web-core passed on this revision');
+  lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/main`);
+  fetchBranches();
+  if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');
+  writeFileSync(recordFile, JSON.stringify({ ...record, status: 'promoted', promoted: new Date().toISOString() }, null, 2), { mode: 0o600 });
+  log(`Promoted ${revision} to main (server-only, ${record.seconds}s)`);
+  execFileSync('scripts/production-deploy.sh', ['request', revision], { stdio: 'inherit' });
+};
+if (mode === '--release') {
+  const record = JSON.parse(readFileSync(recordFile, 'utf8'));
+  if (record.status !== 'passed' || record.sha !== revision || record.previous_sha !== main) throw new Error(`No passed check of ${revision} over main ${main}`);
+  release(record);
+  process.exit(0);
+}
 
 const started = Date.now();
 status(revision, promotion, 'pending', 'Server-only release: rust-test and web-core running');
@@ -54,7 +84,6 @@ const suites = jobs.map(([name]) => name);
 const list = JSON.parse(git('show', `origin/dev:${excusedPath}`));
 const wrong = validate(list);
 if (wrong.length) throw new Error(`${excusedPath}: ${wrong.join('; ')}`);
-const exception = exceptionFor(JSON.parse(git('show', `origin/dev:${exceptionsPath}`)), revision, main);
 /** `commit` with the exception's repaired test files and nothing else changed. */
 const withRepairedTests = (commit) => {
   if (!exception) return commit;
@@ -121,7 +150,7 @@ const record = {
   seconds: Math.round((Date.now() - started) / 1000),
 };
 mkdirSync(join(state, 'promotions'), { recursive: true, mode: 0o700 });
-const save = () => writeFileSync(join(state, 'promotions', `${revision}.json`), JSON.stringify(record, null, 2), { mode: 0o600 });
+const save = () => writeFileSync(recordFile, JSON.stringify(record, null, 2), { mode: 0o600 });
 log(`Excused in this release, broken on main ${main.slice(0, 12)} too: ${verdict.excused.length}`);
 for (const entry of verdict.excused) log(`  excused: ${entry.id} (${entry.cause}, ${entry.status}, owner ${entry.owner})`);
 for (const { id, why } of verdict.blocked) log(`  BLOCKS: ${id} (${why})`);
@@ -133,16 +162,7 @@ if (!verdict.ok) {
   log(`Server-only promotion stopped: ${JSON.stringify(record.suites)}`);
   process.exit(1);
 }
-fetchBranches();
-if (sha('origin/main') !== main) throw new Error('Main moved during the run; start again');
-status(revision, promotion, 'success', verdict.excused.length
-  ? `Server-only release: no new failure; ${verdict.excused.length} tests broken on main too are excused`
-  : 'Server-only release: rust-test and web-core passed on this revision');
-lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/main`);
-fetchBranches();
-if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');
-record.status = 'promoted';
-record.promoted = new Date().toISOString();
+record.status = 'passed';
 save();
-log(`Promoted ${revision} to main (server-only, ${record.seconds}s)`);
-execFileSync('scripts/production-deploy.sh', ['request', revision], { stdio: 'inherit' });
+if (mode === '--check') log(`Check passed for ${revision} over main ${main} (${record.seconds}s); nothing released. Release it with --release.`);
+else release(record);

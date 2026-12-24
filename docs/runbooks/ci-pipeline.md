@@ -34,7 +34,10 @@ outdated test), owner chat, status.
   `tests/release-exceptions.json` (with the receipt): the named repaired web tests run on both versions,
   and a failure main has too is excused in any area. New failures still block; a test that failed only on
   the release also runs three times on main, each in its own sandbox. Never add an entry without a
-  verified answer from Marco for exactly that release.
+  verified answer from Marco for exactly that release. `app_texts` names app text files that may gain
+  texts; the script checks that every existing text is unchanged.
+- `--check` runs everything and releases nothing (two versions can be checked side by side);
+  `--release` then releases the one that passed, over the same main.
 - The excused tests are printed with each release and kept in `.local/ci/promotions/`.
 - The list only shrinks. A fix sets status `fixed` and `fixed_in`; from then on the test blocks every
   release that contains the fix. Remove the entry once main contains it. App bugs come first:
