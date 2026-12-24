@@ -83,3 +83,15 @@ export function waiter(action, chat, key, args) {
   const script = join(home, 'projects/OpenMates/scripts/claude_chat_waiters.py');
   execFileSync('python3', [script, action, '--chat', chat, '--key', key, ...args], { stdio: 'inherit', timeout: 20_000 });
 }
+/** Like processResult, and also returns what the command printed. */
+export function processOutput(command, args) {
+  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '';
+  const keep = (stream, out) => stream.on('data', (chunk) => { out.write(chunk); text += chunk; });
+  keep(child.stdout, process.stdout);
+  keep(child.stderr, process.stderr);
+  return new Promise((resolve) => {
+    child.once('error', () => resolve({ code: 1, text }));
+    child.once('exit', (code) => resolve({ code: code ?? 1, text }));
+  });
+}

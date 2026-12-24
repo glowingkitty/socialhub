@@ -14,10 +14,11 @@ import { join } from 'node:path';
 import { evaluateE2B } from './web-gate.mjs';
 import { evaluateApple } from './apple-gate.mjs';
 import { matcher } from './quarantine.mjs';
+import { failingIds } from './web-red.mjs';
 import { admit } from './apple-capacity.mjs';
 import { ownerOfTest, revertCheck } from './revert.mjs';
 import {
-  ancestor, checkStatus, dispatch, fetchBranches, gh, git, lockedGit, log, mainCheckout, processResult,
+  ancestor, checkStatus, dispatch, fetchBranches, gh, git, lockedGit, log, mainCheckout, processOutput, processResult,
   promotion, repo, sha, state, status, tier1, waiter, watch,
 } from './github.mjs';
 
@@ -196,8 +197,14 @@ async function probe(revision, failures, label) {
     const tests = web.filter((failure) => failure.area === area);
     if (!tests.length) continue;
     const files = [...new Set(tests.map((test) => test.id.split(' › ')[0].replace(/^frontend\//, '')))];
-    jobs.push(processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', suite, ...files, '--retries=0'])
-      .then((code) => { if (code) for (const test of tests) failing.add(key(test)); }));
+    jobs.push((async () => {
+      let ids = null;
+      for (let n = 0; n < 3 && !ids; n++) {
+        ids = failingIds(await processOutput('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', suite, ...files, '--retries=0']));
+      }
+      if (!ids) throw new Error('no E2B evidence');
+      for (const test of tests) if (ids.includes(test.id)) failing.add(key(test));
+    })());
   }
   const settled = await Promise.allSettled(jobs);
   if (settled.some((outcome) => outcome.status === 'rejected')) return null;

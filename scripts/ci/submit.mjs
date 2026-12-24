@@ -1,10 +1,10 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID, createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processResult, repo, sha,
+  ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processOutput, processResult, repo, sha,
   state, status, tier1, waiter, watch,
 } from './github.mjs';
 import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
@@ -467,14 +467,3 @@ try {
 }
 
 // Runs a command, shows its output as it comes and keeps it for reading the failing tests.
-function processOutput(command, args) {
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-  let text = '';
-  const keep = (stream, out) => stream.on('data', (chunk) => { out.write(chunk); text += chunk; });
-  keep(child.stdout, process.stdout);
-  keep(child.stderr, process.stderr);
-  return new Promise((resolve) => {
-    child.once('error', () => resolve({ code: 1, text }));
-    child.once('exit', (code) => resolve({ code: code ?? 1, text }));
-  });
-}

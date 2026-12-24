@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { failingTests, verdict } from './web-red.mjs';
+import { failingIds, failingTests, verdict } from './web-red.mjs';
 
 test('failing tests are read from the list reporter, one id per project', () => {
   const out = [
@@ -51,4 +51,16 @@ test('a base check without a result runs again; a finished one never does', asyn
   const gone = answers(lost);
   assert.equal((await verdict(run, specs, gone)).code, 1, 'no evidence after three tries still blocks');
   assert.equal(gone.asked, 3);
+});
+
+test('attribution names only the tests that failed, and a lost run names none', () => {
+  const text = '  ✘   1 [chromium] › tests/real/post-drafts.spec.ts:54:1 › drafts are encrypted, kept apart (1.2m)\n'
+    + '  ✓   2 [chromium] › tests/real/reminders.spec.ts:157:1 › a deleted chat stays gone (9.1s)\n'
+    + '  ✘  957 [phone] › tests/flows/reply-reminders.spec.ts:174:3 › iPhone Safari (no Web Push) › settings explain (30.1s)\n';
+  assert.deepEqual(failingIds({ code: 1, text }), [
+    'frontend/tests/real/post-drafts.spec.ts › drafts are encrypted, kept apart [chromium]',
+    'frontend/tests/flows/reply-reminders.spec.ts › iPhone Safari (no Web Push) › settings explain [phone]']);
+  assert.deepEqual(failingIds({ code: 0, text: '' }), []);
+  assert.equal(failingIds({ code: 124, text }), null);
+  assert.equal(failingIds({ code: 1, text: 'RateLimitException' }), null);
 });
