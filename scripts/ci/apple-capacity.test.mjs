@@ -21,7 +21,7 @@ test('a cancelled job that ran steps (our own cancel, a real timeout) is not a d
 });
 
 test('a long wait counts as stalled only when the account has a free macOS slot', () => {
-  const waiting = job({ created_at: '2026-12-22T18:40:00Z' });
+  const waiting = job({ created_at: '2026-12-22T18:35:00Z' });
   assert.equal(classify([waiting], { now, freeSlots: 2 }), 'stalled');
   assert.equal(classify([waiting], { now, freeSlots: 0 }), 'ok', 'all five slots busy is ordinary queueing');
   assert.equal(classify([job({})], { now, freeSlots: 5 }), 'ok', 'a short wait is fine');
@@ -30,7 +30,7 @@ test('a long wait counts as stalled only when the account has a free macOS slot'
 
 test('a stalled sibling never cancels a test job that already runs', () => {
   const running = job({ name: 'tier1 (ios)', status: 'in_progress', runner_name: 'GitHub Actions 3' });
-  const waiting = job({ name: 'tier1 (mac)', created_at: '2026-12-22T18:40:00Z' });
+  const waiting = job({ name: 'tier1 (mac)', created_at: '2026-12-22T18:35:00Z' });
   assert.equal(classify([running, waiting], { now, freeSlots: 2 }), 'ok');
   const prepared = job({ name: 'tier1-prepare', status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 4' });
   assert.equal(classify([prepared, waiting], { now, freeSlots: 2 }), 'stalled', 'a finished prepare is reused by the retry');
@@ -39,4 +39,10 @@ test('a stalled sibling never cancels a test job that already runs', () => {
 test('a platform that ran and failed is a result even when a sibling was dropped', () => {
   const failed = job({ name: 'tier1 (watch)', status: 'completed', conclusion: 'failure', runner_name: 'GitHub Actions 5' });
   assert.equal(classify([failed, dropped], { now }), 'ok');
+});
+
+test('without a second pool a job keeps its place until GitHub has had time to drop it', () => {
+  const waiting = job({ created_at: '2026-12-22T18:45:00Z' });
+  assert.equal(classify([waiting], { now, freeSlots: 3 }), 'ok');
+  assert.equal(classify([waiting], { now, freeSlots: 3, stall: 8 }), 'stalled');
 });
