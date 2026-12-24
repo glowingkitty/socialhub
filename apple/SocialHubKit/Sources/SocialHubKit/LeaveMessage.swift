@@ -69,7 +69,7 @@ public extension CallView {
     /// like FaceTime. Every other ended call clears itself after 2.5 seconds (web `keepsEndedScreen`).
     var keepsEndedScreen: Bool {
         // A call the network kept from connecting stays with its reason on both sides until closed.
-        if phase == .ended, startedAt == nil, ended?.isNetwork == true { return true }
+        if phase == .ended, startedAt == nil, ended?.keepsReason == true { return true }
         guard !incoming, phase == .ended, startedAt == nil else { return false }
         if let group {
             return !group.participants.contains { !$0.isSelf } && (ended == .nobodyJoined || ended == .failed)
