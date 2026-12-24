@@ -773,7 +773,12 @@ final class PostComposerUITests: SocialHubUITestCase {
         typeText(into: input, "Workshop plans")
         app.buttons["post-more"].tap()
         app.selectComposerAttachment("Choose File", in: "post-more", button: "post-add-media")
+        waitFor(element(app, "post-media-preview"))
+        // An open composer on screen hides the + (owner, 23 Dec 2026); scrolled away, the + moves
+        // the draft into the sheet (web post-documents.spec.ts).
         let create = app.buttons["add-fab"]
+        XCTAssertFalse(create.exists, "the + is hidden while the composer is open")
+        for _ in 0..<4 where !create.exists { app.swipeUp() }
         waitFor(create)
         create.tap()
 

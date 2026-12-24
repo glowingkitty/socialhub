@@ -272,15 +272,17 @@ extension XCUIElement {
 }
 
 extension XCUIElement {
-    /// Waits until the element stopped moving: on the Mac the chat pane slides in, and a click
-    /// aimed at the field's first position landed beside it (Tier 1 51545832331).
+    /// Waits until the element has a real position and stopped moving. On the Mac the chat pane
+    /// slides in, and a click aimed at the field's first position landed beside it; on iPhone the
+    /// actions of a + row that is still opening report an infinite position, and asking whether they
+    /// are hittable then fails the test at once (both Tier 1 51545832331).
     func waitUntilStill(timeout: TimeInterval = 5) {
         let end = Date().addingTimeInterval(timeout)
         var last = frame
         repeat {
             Thread.sleep(forTimeInterval: 0.25)
             let now = frame
-            if now == last { return }
+            if now == last, now.minX.isFinite, now.minY.isFinite, !now.isEmpty { return }
             last = now
         } while Date() < end
     }
@@ -313,6 +315,7 @@ extension XCUIApplication {
             #endif
         }
         XCTAssertTrue(control.waitForExistence(timeout: 10))
+        control.waitUntilStill()
         #if os(macOS)
         control.click()
         #else
