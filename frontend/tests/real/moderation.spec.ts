@@ -65,11 +65,15 @@ test('reports answer at once both ways, human review, the statement of reasons w
     // Met posts are not scanned when posted; a report checks them.
     const spam = 'Buy now: my old bike, limited offer for friends.';
     const calm = 'The bike path along the canal is open again.';
+    // Never reported or hidden: shows that Bob's feed has loaded after his reload below.
+    const kept = 'The lake is warm enough for a swim.';
+    await write(page, kept, 'met');
+    await expect(page.locator('[data-pinned-post]')).toContainText(kept);
     await write(page, calm, 'met');
     await expect(page.locator('[data-pinned-post]')).toContainText(calm);
     await write(page, spam, 'met');
     await expect(page.locator('[data-pinned-post]')).toContainText(spam);
-    captions.endStep('Alice posts two posts for the people she has met.');
+    captions.endStep('Alice posts three posts for the people she has met.');
 
     await b.goto('/#posts');
     await expect(article(b, spam)).toBeVisible();
@@ -127,7 +131,7 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(article(b, calm)).toHaveCount(0);
     await b.reload();
-    await expect(b.locator('[data-post-id]').first()).toBeAttached();
+    await expect(article(b, kept)).toBeVisible();
     await expect(article(b, calm)).toHaveCount(0);
     captions.endStep('A calm post is not removed; Bob hides it for himself.');
 
