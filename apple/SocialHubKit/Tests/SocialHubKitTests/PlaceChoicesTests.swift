@@ -95,4 +95,14 @@ final class PlaceChoicesTests: XCTestCase {
         XCTAssertTrue(encoded.contains("\"public\":true"))
         XCTAssertFalse(encoded.contains("http"))
     }
+
+    func testTheTypedWordsAreOfferedOnlyWhenAskedForAndAlwaysLast() throws {
+        let spaces = [try space("lab", "My kitchen lab")]
+        XCTAssertNil(PlaceChoices.sections("my kitchen", events: [], spaces: spaces, now: now).text)
+        let allow: Set<PlaceChoiceKind> = [.event, .space, .place, .text]
+        XCTAssertNil(PlaceChoices.sections("  ", events: [], spaces: spaces, now: now, allow: allow).text)
+        let rows = PlaceChoices.sections(" my kitchen ", events: [], spaces: spaces, now: now, allow: allow).rows
+        XCTAssertEqual(rows.map(\.key), ["s:lab", "text"])
+        XCTAssertEqual(rows.last?.choice, .place(MeetingPlace(name: "my kitchen", source: "typed")))
+    }
 }

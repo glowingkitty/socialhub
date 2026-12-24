@@ -19,7 +19,7 @@ struct PlaceChooser: View {
     @Environment(\.theme) private var theme
     let purpose: PlaceChooserPurpose
     /// The rows offered (default all). Projects: [.event, .space, .place].
-    var allow: Set<PlaceChoiceKind> = Set(PlaceChoiceKind.allCases)
+    var allow: Set<PlaceChoiceKind> = PlaceChoiceKind.standard
     /// "Only the city": the city the caller already knows (profile or position).
     var city: MeetingPlace?
     /// A position that needs no permission, e.g. where the post's photo was taken.
@@ -34,6 +34,8 @@ struct PlaceChooser: View {
     @State private var nearby: [OtherPlace] = []
     @State private var found: [OtherPlace] = []
     @State private var searching: SearchState = .none
+    /// The words the map search was asked for by a tap (projects).
+    @State private var asked = ""
     @State private var showMap = false
     @State private var mapPin: GeoPoint?
     @State private var camera: MapCameraPosition = .automatic
@@ -47,6 +49,12 @@ struct PlaceChooser: View {
 
     private var position: GeoPoint? { here ?? photoPosition }
     private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// A project's place is often private ("my kitchen"): typing alone sends nothing to the map search.
+    private var searchOnTap: Bool { purpose == .project }
+    private var mapWaits: Bool { searchOnTap && asked != typed }
+
+    private struct SearchKey: Equatable { var text: String; var waits: Bool }
 
     private var sections: PlaceSections {
         PlaceChoices.sections(query, events: model.catalogEvents, spaces: model.catalogSpaces,
@@ -68,7 +76,7 @@ struct PlaceChooser: View {
             if LocationFetcher.isGranted { locate() }
         }
         .onDisappear { open.value = false }
-        .task(id: typed) { await runSearch() }
+        .task(id: SearchKey(text: typed, waits: mapWaits)) { await runSearch() }
     }
 
     // MARK: Search
@@ -83,7 +91,7 @@ struct PlaceChooser: View {
                     .focused($searchFocused)
                     .submitLabel(.go)
                     .autocorrectionDisabled()
-                    .onSubmit { if let first = sections.rows.first { choose(first.choice) } }
+                    .onSubmit(submit)
                     .accessibilityLabel(L10n.Places.pickerSearch)
                     .accessibilityIdentifier("place-chooser-search")
             }
@@ -132,10 +140,22 @@ struct PlaceChooser: View {
                     .disabled(locating == .locating)
                     .accessibilityIdentifier("place-chooser-near")
                 }
+                if mapWaits && typed.count >= 2 {
+                    Button { asked = typed } label: {
+                        Text(L10n.Places.pickerSearchMap(query: typed))
+                            .font(.lexend(14.4, .medium)).foregroundStyle(theme.accent).lineLimit(1)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 8)
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityIdentifier("place-chooser-search-map")
+                }
                 if !typed.isEmpty && searching == .busy && sections.places.isEmpty { note(L10n.Places.pickerSearching) }
                 if !typed.isEmpty && searching == .failed { note(L10n.Places.pickerSearchFailed) }
             }
-            if !typed.isEmpty && sections.rows.isEmpty && searching != .busy { note(L10n.Places.pickerNoMatch(query: typed)) }
+            if let text = sections.text { PlaceChooserRow(row: text) { choose($0) } }
+            if !typed.isEmpty && !sections.rows.contains(where: { $0.key != "text" }) && !(mapWaits && allow.contains(.place))
+                && searching == .none { note(L10n.Places.pickerNoMatch(query: typed)) }
         }
         .accessibilityIdentifier("place-chooser-list")
     }
@@ -211,6 +231,13 @@ struct PlaceChooser: View {
 
     // MARK: Actions
 
+    /// Return takes the first row; the typed words only when nothing else matches and no search
+    /// is still running.
+    private func submit() {
+        guard let first = sections.rows.first, !(first.key == "text" && searching == .busy) else { return }
+        choose(first.choice)
+    }
+
     private func choose(_ choice: PlaceChoice) {
         Haptics.tap()
         onPick(choice)
@@ -256,13 +283,13 @@ struct PlaceChooser: View {
 
     private func runSearch() async {
         let text = typed
-        guard allow.contains(.place), text.count >= 2 else {
+        guard allow.contains(.place), text.count >= 2, !mapWaits else {
             found = []
             searching = .none
             return
         }
         searching = .busy
-        try? await Task.sleep(for: .milliseconds(300))
+        if !searchOnTap { try? await Task.sleep(for: .milliseconds(300)) }
         guard !Task.isCancelled else { return }
         let near = position
         do {

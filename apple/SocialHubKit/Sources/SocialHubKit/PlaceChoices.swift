@@ -33,7 +33,12 @@ public enum PlaceChoice: Hashable, Sendable {
     }
 }
 
-public enum PlaceChoiceKind: String, CaseIterable, Hashable, Sendable { case event, space, place, city, map }
+/// `text` (use the typed words as they are, "my kitchen") is opt-in: projects ask for it.
+public enum PlaceChoiceKind: String, CaseIterable, Hashable, Sendable {
+    case event, space, place, city, map, text
+    /// What the picker offers unless the caller says otherwise.
+    public static let standard: Set<PlaceChoiceKind> = [.event, .space, .place, .city, .map]
+}
 
 /// What a post carries from the picker (`place_ref`), the input of the core's Buffer text. The
 /// link is never sent by the client: the core builds it from kind and id when `isPublic` is true.
@@ -85,9 +90,11 @@ public struct PlaceSections: Hashable, Sendable {
     public var spaces: [PlaceRow] = []
     public var city: PlaceRow?
     public var places: [PlaceRow] = []
+    /// The typed words as they are, always last.
+    public var text: PlaceRow?
 
     /// The rows in the order they are shown (return picks the first; tests).
-    public var rows: [PlaceRow] { here + events + spaces + (city.map { [$0] } ?? []) + places }
+    public var rows: [PlaceRow] { here + events + spaces + (city.map { [$0] } ?? []) + places + (text.map { [$0] } ?? []) }
 }
 
 /// A map or search place offered under "Other places": the picker shows it as given.
@@ -184,10 +191,11 @@ public enum PlaceChoices {
     /// 2. Events: on now (yours, then the others), then soon, then later; within each, yours first,
     ///    then by name match, distance and start. Ended events only when searched for, last.
     /// 3. Spaces: yours (saved, been there), then by name match and distance.
-    /// 4. "Only the city", then Other places (map search) last.
+    /// 4. "Only the city", then Other places (map search).
+    /// 5. With `.text` allowed: the typed words as they are, always last.
     public static func sections(_ query: String, events: [EventItem], spaces: [SpaceItem], places: [OtherPlace] = [],
                                 city: MeetingPlace? = nil, here: GeoPoint? = nil, now: Date = Date(),
-                                allow: Set<PlaceChoiceKind> = Set(PlaceChoiceKind.allCases), meId: String? = nil,
+                                allow: Set<PlaceChoiceKind> = PlaceChoiceKind.standard, meId: String? = nil,
                                 limit: Int? = nil) -> PlaceSections {
         let typed = !query.trimmingCharacters(in: .whitespaces).isEmpty
         let limit = limit ?? (typed ? rowsTyped : rowsIdle)
@@ -275,6 +283,11 @@ public enum PlaceChoices {
                                 .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                              live: false, icon: .place)
                 }
+        }
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if allow.contains(.text), !words.isEmpty {
+            out.text = PlaceRow(key: "text", choice: .place(MeetingPlace(name: words, source: "typed")),
+                                name: L10n.Places.pickerUseText(text: words), detail: "", live: false, icon: .place)
         }
         if !typed { out.here = Array(out.here.prefix(3)) }
         return out
