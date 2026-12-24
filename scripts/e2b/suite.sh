@@ -224,7 +224,8 @@ run_suite() {
       local builds=() names=() n failed=0
       background() { # name, command...
         local name="$1"; shift
-        "$@" >"target/build-$name.log" 2>&1 & builds+=("$!"); names+=("$name")
+        # Fewer jobs: a machine with 8 GB hung when all builds used every core (24 Dec 2026).
+        CARGO_BUILD_JOBS=2 nice -n 10 "$@" >"target/build-$name.log" 2>&1 & builds+=("$!"); names+=("$name")
       }
       rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
       if [[ "${SOCIALHUB_PWA_TEST:-}" != 1 ]]; then

@@ -16,7 +16,7 @@
 // Only then: socialhub/promotion success on REV, main fast-forwards to REV through the integration
 // lock and the host hook, and the production backend request is queued, as after a full run.
 import { execFileSync, spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -111,26 +111,28 @@ const forTesting = (commit) => {
 const testRelease = forTesting(revision);
 const testMain = forTesting(main);
 if (exception) log(`Marco's exception for this release (receipt ${exception.receipt}): ${overlay.length - tooling.length} repaired test files on both versions; a failure main has too does not block, a new one does`);
-// A second check of the same release over the same main runs only what did not pass yet (Marco, 24 Dec
-// 2026: "never repeat a test already green on it"). The proof is the kept log, not the record alone; a
-// web test counts only while its file is the same in both test versions.
-const earlier = (() => { try { return JSON.parse(readFileSync(recordFile, 'utf8')); } catch { return null; } })();
+// A second check of the same release runs only what did not pass yet (Marco, 24 Dec 2026: "never repeat
+// a test already green on it"). The proof is the kept log of a finished part, also when the earlier check
+// was stopped: its last line names the result and the test version, which must be this release plus test
+// files. A web test counts only while every file under frontend/tests is the same in both, except specs
+// other than its own. A part that timed out or never finished has no such line and counts for nothing.
 const passedBefore = { rust: [], web: [], from: [] };
-if (earlier?.sha === revision && earlier.previous_sha === main && earlier.tests && earlier.test_commits?.release) {
-  const logOf = (name) => { try { return readFileSync(join(earlier.logs, `release-${name.replace(/\W+/g, '-')}.log`), 'utf8'); } catch { return ''; } };
-  const sameFile = (file) => { try { return git('rev-parse', `${earlier.test_commits.release}:${file}`) === git('rev-parse', `${testRelease}:${file}`); } catch { return false; } };
-  split(earlier.tests.rust, config.seconds.rust, config.sandboxes.rust).forEach((part, n, all) => {
-    const name = `rust-test ${n + 1}/${all.length}`;
-    if (earlier.suites[name] === 0 && part.every((test) => logOf(name).includes(`Running tests/${test}.rs`))) passedBefore.rust.push(...part);
-  });
-  for (const [name, code] of Object.entries(earlier.suites).filter(([suite]) => suite.startsWith('web-core'))) {
-    passedBefore.web.push(...greenSpecs(readRun({ code, text: logOf(name) })).filter((spec) => sameFile(`frontend/tests/real/${spec}.spec.ts`)));
-  }
-  passedBefore.rust.push(...(earlier.passed_before?.rust ?? []));
-  passedBefore.web.push(...(earlier.passed_before?.web ?? []).filter((spec) => sameFile(`frontend/tests/real/${spec}.spec.ts`)));
-  passedBefore.from = [...(earlier.passed_before?.from ?? []), earlier.logs];
-  if (passedBefore.rust.length + passedBefore.web.length) log(`Already passed on this release, not repeated (${earlier.logs}): ${[...passedBefore.rust, ...passedBefore.web].join(', ')}`);
+const promotions = join(state, 'promotions', revision);
+const oldLogs = (() => { try { return readdirSync(promotions, { recursive: true }).filter((file) => /(^|\/)release-(rust-test|web-core)-[\w-]+\.log$/.test(file)); } catch { return []; } })();
+for (const file of oldLogs) {
+  const text = readFileSync(join(promotions, file), 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
+  const [, suite, result, short] = text.trimEnd().split('\n').reverse().map((line) => line.match(/^E2B (rust-test|web-core) (passed|failed\(1\)) ([0-9a-f]{12}) /)).find(Boolean) ?? [];
+  if (!suite) continue;
+  const parent = (() => { try { return git('rev-parse', `${short}^`); } catch { return ''; } })();
+  if (parent !== revision) continue;
+  const differs = git('diff', '--name-only', short, testRelease).split('\n').filter((name) => name && !tooling.includes(name));
+  if (differs.some((name) => !/^frontend\/tests\/real\/[\w-]+\.spec\.ts$/.test(name))) continue;
+  const green = suite === 'rust-test'
+    ? (result === 'passed' ? [...text.matchAll(/Running tests\/(\w+)\.rs/g)].map((match) => match[1]) : [])
+    : greenSpecs(readRun({ code: result === 'passed' ? 0 : 1, text })).filter((spec) => !differs.includes(`frontend/tests/real/${spec}.spec.ts`));
+  if (green.length) { passedBefore[suite === 'rust-test' ? 'rust' : 'web'].push(...green); passedBefore.from.push(`${file}: ${green.join(', ')}`); }
 }
+for (const line of passedBefore.from) log(`Already passed on this release, not repeated: ${line}`);
 const toRun = { rust: tests.rust.filter((name) => !passedBefore.rust.includes(name)), web: tests.web.filter((name) => !passedBefore.web.includes(name)) };
 log(`Server tests: ${toRun.rust.join(', ') || 'none left'}`);
 log(`Real-backend tests: ${toRun.web.join(', ') || 'none left'}${tests.reused.length ? `; already green on this revision: ${tests.reused.join(', ')}` : ''}`);

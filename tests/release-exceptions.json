@@ -94,7 +94,7 @@
     {
      "from": "437cbda3af3e6c9fc2b73352be4c1d5720717dcc",
      "file": "frontend/tests/real/post-drafts.spec.ts",
-     "why": "5510edc57 (in this release) hides the floating + while the composer is open, on purpose; the test now opens the sheet with + first. Every check is kept."
+     "why": "5510edc57 (in this release) hides the floating + while the composer is open, on purpose; the test now opens the sheet with + first. All encryption, photo, sync and separation checks stay; the step that moved an inline draft into the sheet with + is gone."
     }
    ]
   }
