@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, sameAppleInputs } from './apple-red.mjs';
+import { baseRan, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, sameAppleInputs } from './apple-red.mjs';
 
 const job = (platform, conclusion, extra = {}) => ({
   name: `tier1 (${platform})`, status: 'completed', conclusion, runner_name: 'GitHub Actions 1', labels: ['macos-26'],
@@ -45,4 +45,14 @@ test('Apple results survive a rebase only when no app input and no test selectio
   assert.equal(sameAppleInputs({ ...context, changed: ['.github/workflows/apple.yml'] }), false);
   assert.equal(sameAppleInputs({ ...context, changed: ['tests/quarantine.json'] }), false);
   assert.equal(sameAppleInputs({ ...context, changed: web, after: [['ios', ['A/testC']]] }), false);
+});
+
+test('a base run whose Mac job was dropped proves nothing about dev', () => {
+  const failures = [{ platform: 'ios', id: 'A/testB' }];
+  const dropped = { areas: {}, failed_tests: [], problems: ['UI_RESULT: abandoned', 'Missing Apple result: iphone-rerun'] };
+  const ran = { areas: { 'apple-iphone': { passed: 1, failed: 0, flaky: 0, skipped: 0, not_run: 0, collected: 1 } }, failed_tests: [] };
+  assert.equal(baseRan(failures, dropped), false);
+  assert.equal(baseRan(failures, ran), true);
+  assert.equal(baseRan([...failures, { platform: 'mac', id: 'C/testD' }], ran), false, 'every failing platform must have run');
+  assert.equal(baseRan(failures, { areas: { 'apple-iphone': { ...ran.areas['apple-iphone'], passed: 0, skipped: 1 } } }), false);
 });

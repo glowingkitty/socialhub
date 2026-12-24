@@ -10,7 +10,7 @@ import {
 import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 import { verdict } from './web-red.mjs';
-import { device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
+import { baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
 
 const args = process.argv.slice(2);
@@ -219,7 +219,7 @@ try {
       const names = onlyTestsFailed(platform, job)
         ? failingAppleTests(execFileSync('gh', ['api', `repos/${repo}/actions/jobs/${job.id}/logs`],
           { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 })) : [];
-      log(`Tier 1 Apple: ${platform} ran and failed${names.length ? `: ${names.join(', ')}` : ' outside its UI tests'}`);
+      log(`Tier 1 Apple: ${platform} ran and failed${names.length ? `: ${names.join(', ')}` : ' outside its UI tests, or without a result for its other tests'}`);
       return names.length ? names.map((id) => ({ platform, id })) : [{ platform, id: null }];
     });
     record.apple_failures = failures;
@@ -227,30 +227,38 @@ try {
     const claimed = git('log', '--format=%B', `${base}..${revision}`).split('\n').filter((line) => line.startsWith('Fixes-Red:')).join('\n');
     if (failures.some(({ id }) => !id || claimed.includes(id.split('/')[1]))) return false;
     const only = failures.map(({ platform, id }) => `${device[platform]}:${id}`).join(',');
-    const date = `base-${randomUUID().slice(0, 8)}`;
-    const inputs = { source_commit: base, date, only };
-    const baseTitle = `Apple daily ${date} ${base}`;
     log(`Tier 1 Apple: checking ${failures.length} failing test(s) on the base ${base.slice(0, 12)}`);
-    const dir = mkdtempSync(join(tmpdir(), 'tier1-apple-base-'));
-    try {
-      const id = await admit({ ref: 'dev', inputs }, { action: 'dispatch-nightly', maxMinutes: 90 })
-        ?? await dispatch('apple-daily.yml', 'dev', inputs, baseTitle);
-      record.apple_base_check = id;
-      save();
-      await watch(id, baseTitle, 90);
-      execFileSync('gh', ['run', 'download', String(id), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
-      const summary = JSON.parse(readFileSync(join(dir, 'apple-daily-summary.json'), 'utf8'));
-      if (summary.source_sha !== base) throw new Error('the report covers another revision');
-      const own = notRedOnBase(failures, summary);
-      if (own.length) {
-        log(`Tier 1 Apple: not red on dev, so this change must fix them: ${own.map(({ platform, id }) => `${platform} ${id}`).join(', ')}`);
-        return false;
+    // Only a base run without a result is repeated; a finished one decides.
+    let summary = null;
+    for (let n = 0; n < 3 && !summary; n++) {
+      const date = `base-${randomUUID().slice(0, 8)}`;
+      const inputs = { source_commit: base, date, only };
+      const baseTitle = `Apple daily ${date} ${base}`;
+      const dir = mkdtempSync(join(tmpdir(), 'tier1-apple-base-'));
+      try {
+        const id = await admit({ ref: 'dev', inputs }, { action: 'dispatch-nightly', maxMinutes: 90 })
+          ?? await dispatch('apple-daily.yml', 'dev', inputs, baseTitle);
+        record.apple_base_check = id;
+        save();
+        await watch(id, baseTitle, 90);
+        execFileSync('gh', ['run', 'download', String(id), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
+        const report = JSON.parse(readFileSync(join(dir, 'apple-daily-summary.json'), 'utf8'));
+        if (report.source_sha !== base) throw new Error('the report covers another revision');
+        if (!baseRan(failures, report)) throw new Error(`run ${id} never ran the tests`);
+        summary = report;
+      } catch (error) {
+        log(`Tier 1 Apple: the base check gave no evidence (${error.message})${n < 2 ? '; checking again' : '; the failures block'}`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
       }
-    } catch (error) {
-      log(`Tier 1 Apple: the base check gave no evidence (${error.message}); the failures block`);
+    }
+    record.apple_base_unproven = !summary;
+    save();
+    if (!summary) return false;
+    const own = notRedOnBase(failures, summary);
+    if (own.length) {
+      log(`Tier 1 Apple: not red on dev, so this change must fix them: ${own.map(({ platform, id }) => `${platform} ${id}`).join(', ')}`);
       return false;
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
     }
     for (const [platform] of failed) proven[platform].red_on_dev = true;
     record.apple_red_on_dev = failures;
@@ -262,7 +270,7 @@ try {
   const proven = {};
   // A rebase over changes that reach no app build keeps the platforms this candidate already passed
   // (24 Dec: every web landing threw away finished Mac runs of the candidates behind it).
-  const adoptPassed = () => {
+  const adoptResults = () => {
     const earlier = readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
       .map((name) => { try { return JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')); } catch { return null; } })
       .filter((item) => item?.apple_attempts?.length && item.apple_selection && item.revision !== revision
@@ -277,12 +285,15 @@ try {
           crateToml: (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } },
           lock: { before: git('show', `${item.revision}:Cargo.lock`), after: git('show', `${revision}:Cargo.lock`) },
         })) continue;
+        // A failure whose base check never ran stays a failure here: only that check is repeated.
+        const unproven = item.apple_base_unproven ?? Boolean(item.apple_base_check
+          && gh(`actions/runs/${item.apple_base_check}/jobs?per_page=100`).jobs.some(neverRan));
         for (const { id } of item.apple_attempts) {
           for (const [platform, result] of Object.entries(outcomes(gh(`actions/runs/${id}/jobs?per_page=100`).jobs, required()))) {
-            if (result.state !== 'passed' || proven[platform]) continue;
+            if (proven[platform] || !(result.state === 'passed' || (result.state === 'failed' && unproven))) continue;
             proven[platform] = { ...result, run: id };
             record.apple_reused = { ...record.apple_reused, [platform]: { run: id, revision: item.revision } };
-            log(`Tier 1 Apple: ${platform} already passed in run ${id} on ${item.revision.slice(0, 12)} with the same app inputs and tests`);
+            log(`Tier 1 Apple: ${platform} already ${result.state} in run ${id} on ${item.revision.slice(0, 12)} with the same app inputs and tests`);
           }
         }
       } catch { /* a missing object or an expired run proves nothing */ }
@@ -293,9 +304,11 @@ try {
   const missing = () => required().filter((platform) => !proven[platform]);
   const partial = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('tier1_platforms:');
   const attempt = async () => {
-    adoptPassed();
+    adoptResults();
+    const carried = Object.entries(proven).filter(([, result]) => result.state === 'failed');
+    if (Object.keys(proven).length) record.apple = `https://github.com/${repo}/actions/runs/${(carried[0]?.[1] ?? Object.values(proven).at(-1)).run}`;
+    if (carried.length && !await redOnBase(carried)) return { conclusion: 'failure', html_url: record.apple };
     if (!missing().length) {
-      record.apple = `https://github.com/${repo}/actions/runs/${Object.values(proven).at(-1).run}`;
       return { conclusion: 'success', html_url: record.apple };
     }
     for (let n = 0; n < 6; n++) {

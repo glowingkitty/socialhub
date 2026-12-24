@@ -34,6 +34,17 @@ export function onlyTestsFailed(platform, job) {
   return platform !== 'mac' || steps.some((step) => step.name === kitStep && step.conclusion === 'success');
 }
 
+/**
+ * Whether a base run says anything about these failures: every platform concerned really ran there.
+ * A dropped Mac job leaves an empty report, which is no proof that a test passes on dev (24 Dec).
+ */
+export function baseRan(failures, summary) {
+  return failures.every(({ platform }) => {
+    const area = summary.areas?.[`apple-${device[platform]}`];
+    return area && area.not_run === 0 && area.passed + area.failed + (area.flaky ?? 0) > 0;
+  });
+}
+
 /** The failures the base does not have. A test that is only flaky on the base stays blocking. */
 export function notRedOnBase(failures, summary) {
   const red = new Set(summary.failed_tests.map((entry) => `${entry.area}: ${entry.id}`));
