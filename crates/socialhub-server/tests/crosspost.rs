@@ -857,3 +857,126 @@ fn a_retry_after_a_false_failure_adopts_the_existing_buffer_post() {
     assert_eq!(row(&adopted, MASTO)["status"], "sent");
     assert_eq!(api.posts().len(), 1);
 }
+
+/// Owner report (23 Dec 2026): a scheduled post with a photo, also scheduled on Buffer. The photo
+/// is stored with the post, listed with it, sent to Buffer for the due time, sent again when the
+/// time changes, and published with the post. Mocked Buffer API only.
+#[test]
+fn a_scheduled_photo_post_keeps_its_photo_here_and_on_buffer_through_a_time_change() {
+    let mock = BufferApi::start();
+    let s = system(&mock);
+    let mut alice = s.user("alice", true);
+    alice.buffer_connect(KEY).unwrap();
+    let (media, _) = photo(&mut alice);
+    let at = (chrono::Utc::now() + chrono::Duration::hours(3)).to_rfc3339();
+    let result = alice
+        .post_payload_with_schedule(
+            json!({"text":"Market at 19:30", "media":[media]}),
+            "public",
+            None,
+            None,
+            Some(&at),
+        )
+        .unwrap();
+    assert_eq!(result["status"], "scheduled");
+    let post = id(&result);
+
+    // The list carries the photo, so the Posts screen can show it.
+    let listed = alice.scheduled_posts().unwrap();
+    assert_eq!(
+        listed["items"][0]["body"]["media"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(listed["items"][0]["audience"], "public");
+
+    let channels = ["c_masto".to_owned()];
+    alice.crosspost(&post, &channels, "schedule").unwrap();
+    let first = mock.posts();
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0]["mode"], "customScheduled");
+    assert_eq!(
+        first[0]["assets"].as_array().map(Vec::len),
+        Some(1),
+        "the photo goes to Buffer: {}",
+        first[0]
+    );
+    assert_eq!(mock.seen("/uploads").len(), 1);
+
+    // A new time: the Buffer job is deleted and made again for the new time, photo included.
+    let moved = (chrono::Utc::now() + chrono::Duration::hours(5))
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    alice.update_scheduled_post(&post, &moved, None).unwrap();
+    let deleted = mock
+        .seen("/")
+        .into_iter()
+        .filter(|request| String::from_utf8_lossy(&request.body).contains("deletePost"))
+        .count();
+    assert_eq!(deleted, 1);
+    let again = mock.posts();
+    assert_eq!(again.len(), 2);
+    let latest = &again[1];
+    assert_eq!(latest["assets"].as_array().map(Vec::len), Some(1));
+    assert_eq!(
+        chrono::DateTime::parse_from_rfc3339(latest["dueAt"].as_str().unwrap())
+            .unwrap()
+            .timestamp(),
+        chrono::DateTime::parse_from_rfc3339(&moved)
+            .unwrap()
+            .timestamp(),
+    );
+
+    // Due: published with its photo.
+    s.sql(&format!(
+        "UPDATE posts SET scheduled_at=now()-interval '2 seconds' WHERE id='{post}'"
+    ));
+    assert_eq!(s.maintain()["scheduled_posts"], 1);
+    let published = alice.get(&format!("/posts/{post}")).unwrap();
+    assert_eq!(published["status"], "published");
+    assert_eq!(
+        alice.read_post(&published).unwrap()["body"]["media"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(alice.scheduled_posts().unwrap()["items"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+/// "Post now" on a scheduled post: the Buffer job for the old time is deleted and the post goes
+/// to the same account now; the post is published at once (mocked Buffer API).
+#[test]
+fn post_now_publishes_a_scheduled_post_and_sends_buffer_now() {
+    let mock = BufferApi::start();
+    let s = system(&mock);
+    let mut alice = s.user("alice", true);
+    alice.buffer_connect(KEY).unwrap();
+    let at = (chrono::Utc::now() + chrono::Duration::hours(3)).to_rfc3339();
+    let result = alice
+        .post_payload_with_schedule(json!({"text":"Later, or now"}), "public", None, None, Some(&at))
+        .unwrap();
+    let post = id(&result);
+    alice.crosspost(&post, &["c_masto".to_owned()], "schedule").unwrap();
+    assert_eq!(mock.posts()[0]["mode"], "customScheduled");
+
+    let published = alice.publish_scheduled_now(&post).unwrap();
+    assert_eq!(published["status"], "published");
+    let deleted = mock
+        .seen("/")
+        .into_iter()
+        .filter(|request| String::from_utf8_lossy(&request.body).contains("deletePost"))
+        .count();
+    assert_eq!(deleted, 1);
+    let posts = mock.posts();
+    assert_eq!(posts.len(), 2);
+    assert_ne!(posts[1]["mode"], "customScheduled", "sent now: {}", posts[1]);
+    assert_eq!(alice.get(&format!("/posts/{post}")).unwrap()["status"], "published");
+    assert!(alice.scheduled_posts().unwrap()["items"].as_array().unwrap().is_empty());
+    // Only once: a second "Post now" finds nothing scheduled.
+    assert!(alice.publish_scheduled_now(&post).is_err());
+}
