@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { chatEntries } from "#lib/calls/call-card";
 import type { ChatBackend } from "#lib/backend/types";
 import type { Conversation, Message } from "#lib/types";
@@ -100,6 +101,15 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     }
   }
 
+  /** Draw the page in the same step as noting the reading place: a scroll in between would be undone. */
+  function show(next: Page | undefined, anchor: Position | undefined, minimumSize?: number) {
+    position.current = anchor;
+    flushSync(() => {
+      if (minimumSize && chat) setMinimum({ chatId: chat.id, size: minimumSize });
+      setPage(next);
+    });
+  }
+
   async function refresh() {
     if (!chat || !pageApi || !current?.rows?.length) return;
     const token = generation.current;
@@ -111,8 +121,7 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     // An empty read is not proof the chat is empty: only an empty chat goes back to the newest rows.
     if (!result.length) { if (!chat.messages.length) latest(); return; }
     if (JSON.stringify(result) === JSON.stringify(current.rows)) return;
-    position.current = list && readingPosition(list);
-    setPage({ ...current, rows: result, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id });
+    show({ ...current, rows: result, newer: result.at(-1)?.id !== chat.messages.at(-1)?.id }, list && readingPosition(list));
   }
 
   async function advance(direction: "older" | "newer", fillViewport = false) {
@@ -124,13 +133,14 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
     try {
       const back = direction === "older";
       let next: Page;
+      let grown: number | undefined;
       if (pageApi) {
         const edge = back ? rows[0] : rows.at(-1)!;
         const batch = await pageApi(chat.id, { [back ? "before" : "after"]: edge.id, limit: step });
         if (token !== generation.current) return;
         const merged = back ? [...batch, ...rows] : [...rows, ...batch];
         const capacity = fillViewport ? Math.min(200, size + batch.length) : size;
-        if (capacity > size) setMinimum({ chatId: chat.id, size: capacity });
+        if (capacity > size) grown = capacity;
         next = { chat: chat.id, first: 0, rows: back ? merged.slice(0, capacity) : merged.slice(-capacity),
           // A short batch ends the history only because the read itself succeeded (a failed read throws).
           older: back ? batch.length >= step : older || merged.length > capacity,
@@ -143,8 +153,9 @@ export function useChatWindow(chat: Conversation | undefined, api: ChatBackend |
       const nextRows = next.rows ?? chat.messages.slice(next.first, next.first + size);
       // The user may have reversed direction while a local page was being decrypted.
       if (anchor && !nextRows.some(message => message.id === anchor.id)) return;
-      position.current = anchor;
-      setPage(!back && next.rows?.at(-1)?.id === chat.messages.at(-1)?.id ? undefined : next);
+      // Drawing can ask for the next page at once (a tall window that isn't filled yet).
+      busy.current = false;
+      show(!back && next.rows?.at(-1)?.id === chat.messages.at(-1)?.id ? undefined : next, anchor, grown);
     } finally {
       clearTimeout(timer);
       if (token === generation.current) {
