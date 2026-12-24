@@ -306,17 +306,20 @@ test('crop before upload: only the square crop is checked and stored, without EX
   page.on('request', (r) => { const body = r.postDataBuffer(); if (body) bodies.push({ url: r.url(), body }); });
 
   // A 2400 × 1600 public photo, red | yellow | blue columns, with EXIF (camera and GPS).
-  const data = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 2400;
-    canvas.height = 1600;
-    const g = canvas.getContext('2d')!;
-    [['rgb(220,40,40)', 0], ['rgb(230,200,40)', 800], ['rgb(40,80,220)', 1600]].forEach(([c, x]) => { g.fillStyle = c as string; g.fillRect(x as number, 0, 800, 1600); });
-    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
-  });
-  const jpeg = Buffer.from(data, 'base64');
-  const exif = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), Buffer.from('II*\0\x08\0\0\0\x01\0\x0f\x01\x02\0\x08\0\0\0\x1a\0\0\0\0\0\0\0TestCam\0', 'latin1')]);
-  const original = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 0xff]), exif, jpeg.subarray(2)]);
+  const columns = async (right: string) => {
+    const data = await page.evaluate((right) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2400;
+      canvas.height = 1600;
+      const g = canvas.getContext('2d')!;
+      [['rgb(220,40,40)', 0], ['rgb(230,200,40)', 800], [right, 1600]].forEach(([c, x]) => { g.fillStyle = c as string; g.fillRect(x as number, 0, 800, 1600); });
+      return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+    }, right);
+    const jpeg = Buffer.from(data, 'base64');
+    const exif = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), Buffer.from('II*\0\x08\0\0\0\x01\0\x0f\x01\x02\0\x08\0\0\0\x1a\0\0\0\0\0\0\0TestCam\0', 'latin1')]);
+    return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 0xff]), exif, jpeg.subarray(2)]);
+  };
+  const original = await columns('rgb(40,80,220)');
 
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const details = page.getByRole('region', { name: 'Profile details' });
@@ -359,6 +362,7 @@ test('crop before upload: only the square crop is checked and stored, without EX
     return { size: [bitmap.width, bitmap.height], rgb: [...c.getContext('2d')!.getImageData(bitmap.width >> 1, bitmap.height >> 1, 1, 1).data].slice(0, 3) };
   });
   const blue = (rgb: number[]) => rgb[2] > 180 && rgb[0] < 90;
+  const skin = (rgb: number[]) => rgb[0] > rgb[1] + 25 && rgb[1] > rgb[2] + 25 && rgb[2] > 80;
   const fullView = await centre(full);
   expect(fullView.size).toEqual([800, 800]);
   expect(blue(fullView.rgb)).toBe(true);
@@ -368,9 +372,11 @@ test('crop before upload: only the square crop is checked and stored, without EX
   await viewer.getByRole('button', { name: 'Cancel' }).click();
 
   // The own circle shows what people you've met see: the private photo (every account has one since
-  // signup asks for it). So the same picture, cropped the same way, goes into the private slot too.
+  // signup asks for it). So a picture cropped the same way goes into the private slot too; its right
+  // column is skin-toned, which the stand-in checker takes for the face a private photo must show.
+  const privateOriginal = await columns('rgb(224,172,105)');
   await viewer.getByRole('button', { name: 'Private', exact: true }).click();
-  await viewer.getByLabel('Choose a private photo').setInputFiles({ name: 'columns.jpg', mimeType: 'image/jpeg', buffer: original });
+  await viewer.getByLabel('Choose a private photo').setInputFiles({ name: 'columns.jpg', mimeType: 'image/jpeg', buffer: privateOriginal });
   const privateEditor = viewer.getByRole('group', { name: 'Crop your private photo' });
   await viewer.getByRole('slider', { name: 'Crop your private photo zoom' }).fill('200');
   await privateEditor.focus();
@@ -378,8 +384,9 @@ test('crop before upload: only the square crop is checked and stored, without EX
   await viewer.getByRole('button', { name: 'Use this photo' }).click();
   await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 60_000 });
   // Neither slot ever sends the original picture or its EXIF.
+  const privateProbe = privateOriginal.subarray(privateOriginal.length - 4096, privateOriginal.length - 2048);
   for (const { url, body } of bodies) {
-    expect(body.includes(probe), `original bytes in ${url}`).toBe(false);
+    expect(body.includes(probe) || body.includes(privateProbe), `original bytes in ${url}`).toBe(false);
     expect(body.includes(Buffer.from('TestCam')), `EXIF in ${url}`).toBe(false);
   }
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
@@ -396,6 +403,6 @@ test('crop before upload: only the square crop is checked and stored, without EX
     await expect.poll(() => naturalWidth(portrait), { timeout: 30_000 }).toBe(800);
     const circle = await centre(portrait);
     expect(circle.size).toEqual([800, 800]);
-    expect(blue(circle.rgb)).toBe(true);
+    expect(skin(circle.rgb)).toBe(true);
   }
 });
