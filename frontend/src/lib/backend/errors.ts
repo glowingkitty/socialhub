@@ -99,7 +99,8 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
 
 export function errorCode(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  return raw.replace(/^\d{3}:\s*/, "").trim();
+  // A posting limit carries its facts as JSON behind the code (lib/post-limit.ts).
+  return raw.replace(/^\d{3}:\s*/, "").replace(/^(\w+) \{.*\}$/s, "$1").trim();
 }
 
 export function friendlyError(error: unknown, fallback = t("errors.fallback")): string {
