@@ -6,11 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
 // Now: no layout shift, the image element and its source stay, the fades follow the distance to
 // the edge (no flips), and nothing jumps while you read older messages.
 
-async function chatWithImage(page: Page) {
+/** `each` text messages, a photo, then `each` more. */
+async function chatWithImage(page: Page, each = 8) {
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Christopher/ }).first().click();
   const field = page.getByRole('textbox', { name: 'Message', exact: true });
-  for (let i = 1; i <= 8; i++) { await field.fill(`Text message ${i} with a few words in it`); await field.press('Enter'); }
+  for (let i = 1; i <= each; i++) { await field.fill(`Text message ${i} with a few words in it`); await field.press('Enter'); }
   const data = await page.evaluate(() => {
     const c = Object.assign(document.createElement('canvas'), { width: 800, height: 600 });
     const x = c.getContext('2d')!; x.fillStyle = '#ae5136'; x.fillRect(0, 0, 800, 600);
@@ -20,15 +21,19 @@ async function chatWithImage(page: Page) {
   await page.getByRole('dialog', { name: /^Send to / }).getByRole('button', { name: 'Send', exact: true }).click();
   const log = page.getByRole('log', { name: 'Messages' });
   await expect(log.locator('.cm-upload')).toHaveCount(0, { timeout: 30_000 });
-  for (let i = 9; i <= 16; i++) { await field.fill(`Text message ${i} with a few words in it`); await field.press('Enter'); }
+  for (let i = each + 1; i <= 2 * each; i++) { await field.fill(`Text message ${i} with a few words in it`); await field.press('Enter'); }
   await field.blur();
   return log;
 }
 
 test('scrolling a chat with text and an image: no layout shift, no reloads, no fade flicker', async ({ page }) => {
   test.setTimeout(90_000);
-  const log = await chatWithImage(page);
+  // Short enough to stay within one page of history (use-chat-window.ts mounts at least 16 rows
+  // here): this is about scrolling alone. Loading further pages while keeping the reading
+  // position is checked in long-chat-window.spec.ts.
+  const log = await chatWithImage(page, 5);
   await page.waitForTimeout(500);
+  const height = await log.evaluate((el) => el.scrollHeight);
   await page.evaluate(() => {
     const w = window as unknown as { cls: number; fades: string[][]; img: Element | null; src: string };
     w.cls = 0; w.fades = [];
@@ -55,6 +60,7 @@ test('scrolling a chat with text and an image: no layout shift, no reloads, no f
     return { cls: w.cls, sameImg: img === w.img && img.src === w.src, fades: w.fades };
   });
   expect(r.cls).toBeLessThan(0.01);
+  expect(await log.evaluate((el) => el.scrollHeight), 'the list keeps its height while scrolling').toBe(height);
   expect(r.sameImg).toBe(true);
   // Every fade value is graded (0…1) and moves in small steps, never 0 ↔ 1 in one frame mid-list.
   for (let i = 1; i < r.fades.length; i++)
