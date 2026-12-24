@@ -24,11 +24,18 @@ async function useHereFromLogin(page: Page) {
 test('@engines a second tab browses and opens sign-up freely; Use here takes over and finishes sign-up', async ({ context, page }) => {
   await page.goto('/#people');
   await opened(page);
+  // Its own person in the public directory: on an empty server this passed only when another spec had
+  // left a public profile behind. The rest of the test uses the real server.
+  await context.route('**/api/public/people?*', (route) => route.fulfill({ json: { next_offset: null, people: [{
+    id: 'one', username: 'ana', name: 'Ana', city: 'Berlin', distance_km: 0, photo_version: null,
+    background_version: null, background_crop: null, message_requests: true,
+  }] } }));
   const second = await context.newPage();
   await second.goto('/#people');
   await opened(second);
   // Browsing and the sign-up sheet: no lock message anywhere.
   await expect(second.locator('.people-grid .profile-card').first()).toBeVisible();
+  await context.unroute('**/api/public/people?*');
   await second.goto('/#chats');
   await second.goto('/#people');
   await second.getByRole('button', { name: 'Sign up', exact: true }).click();
