@@ -19,6 +19,10 @@ impl<T: Transport> Client<T> {
             None,
             BTreeMap::new(),
         )?;
+        // Guests have no audience keys (as in `accept_connection`): the server refuses the rotation.
+        if self.is_anonymous() {
+            return Ok(json!([]));
+        }
         self.share_audiences()
     }
 

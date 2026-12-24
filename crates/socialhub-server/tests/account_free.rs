@@ -426,3 +426,18 @@ fn account_free_limits_and_paid_discovery_apply_on_the_server() {
     );
     assert_eq!(device.get("/connections").unwrap()["active_count"], 5);
 }
+
+/// A guest has no audience keys to rotate, so ending a connection is finished once the server
+/// ended it: no error although it worked, for the person who ends it.
+#[test]
+fn a_guest_can_disconnect_without_an_error() {
+    let s = System::new();
+    let mut guest = anonymous(&s);
+    let mut other = anonymous(&s);
+    let request = scan(&mut other, &mut guest);
+    guest.accept_connection(&request).unwrap();
+    assert_eq!(guest.connections_synced().unwrap().len(), 1);
+    guest.disconnect(&id(&other.account)).unwrap();
+    assert_eq!(guest.connections_synced().unwrap().len(), 0);
+    assert_eq!(other.connections_synced().unwrap().len(), 0);
+}
