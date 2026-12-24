@@ -33,11 +33,17 @@ log(`Server-only promotion of ${revision.slice(0, 12)} over main ${main.slice(0,
 
 const started = Date.now();
 status(revision, promotion, 'pending', 'Server-only release: rust-test and web-core running');
-const suites = ['rust-test', 'web-core'];
-const codes = await Promise.all(suites.map((suite) =>
-  // rust-test reached 57-67 min by 24 Dec 2026, so it gets 90 min; web-core keeps 60.
-  processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', suite === 'rust-test' ? '5400' : '3600', suite,
-    ...(suite === 'web-core' ? ['--retries=0'] : []), '--skip-quarantined'])));  // cargo takes no --retries
+// web-core alone takes over 70 min in one sandbox (24 Dec 2026), so three run it: Playwright's shards
+// split the spec files, every test still runs exactly once and every part must pass.
+const parts = 3;
+const jobs = [
+  // rust-test reached 57-67 min by 24 Dec 2026, so it gets 90 min; cargo takes no --retries.
+  ['rust-test', '5400', 'rust-test'],
+  ...Array.from({ length: parts }, (_, n) => [`web-core ${n + 1}/${parts}`, '3600', 'web-core', `--shard=${n + 1}/${parts}`, '--retries=0']),
+];
+const suites = jobs.map(([name]) => name);
+const codes = await Promise.all(jobs.map(([, timeout, ...suite]) =>
+  processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', timeout, ...suite, '--skip-quarantined'])));
 const record = {
   sha: revision, previous_sha: main, kind: 'server-only', started: new Date(started).toISOString(),
   suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])), seconds: Math.round((Date.now() - started) / 1000),
