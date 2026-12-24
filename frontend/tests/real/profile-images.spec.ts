@@ -366,9 +366,25 @@ test('crop before upload: only the square crop is checked and stored, without EX
   await viewer.getByRole('button', { name: 'Reposition public photo' }).click();
   await expect(viewer.getByRole('button', { name: 'Save position' })).toBeVisible({ timeout: 30_000 });
   await viewer.getByRole('button', { name: 'Cancel' }).click();
+
+  // The own circle shows what people you've met see: the private photo (every account has one since
+  // signup asks for it). So the same picture, cropped the same way, goes into the private slot too.
+  await viewer.getByRole('button', { name: 'Private', exact: true }).click();
+  await viewer.getByLabel('Choose a private photo').setInputFiles({ name: 'columns.jpg', mimeType: 'image/jpeg', buffer: original });
+  const privateEditor = viewer.getByRole('group', { name: 'Crop your private photo' });
+  await viewer.getByRole('slider', { name: 'Crop your private photo zoom' }).fill('200');
+  await privateEditor.focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
+  await viewer.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 60_000 });
+  // Neither slot ever sends the original picture or its EXIF.
+  for (const { url, body } of bodies) {
+    expect(body.includes(probe), `original bytes in ${url}`).toBe(false);
+    expect(body.includes(Buffer.from('TestCam')), `EXIF in ${url}`).toBe(false);
+  }
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // The profile circle: the medium size of the same crop (≈1024, here the 800 px crop itself), also after a reload (from the server).
+  // The profile circle: the medium size of that crop (≈1024, here the 800 px crop itself), also after a reload (from the server).
   for (const round of ['saved', 'reloaded']) {
     if (round === 'reloaded') {
       await page.reload();
