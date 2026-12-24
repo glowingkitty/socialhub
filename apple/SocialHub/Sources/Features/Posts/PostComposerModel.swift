@@ -1291,7 +1291,7 @@ final class PostComposerModel {
                 self.error = L10n.Composer.errorSaveLocal
                 return false
             }
-            app.notify(scheduleAt.map { ComposerCopy.scheduledFor($0) } ?? L10n.Schedule.postScheduled)
+            app.notify(ComposerCopy.scheduledFor(scheduleAt))
         } else {
             // The demo's stand-in for the check's paid-promotion hint (public drafts only).
             if audience == "public" && DemoModeration.looksLikePaidPromotion(text) {
