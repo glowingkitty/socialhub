@@ -225,6 +225,7 @@ jobs:
           tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"
           xcodegen generate --spec apple/project.yml
       - name: Compile targets
+        id: compile
         if: matrix.platform != 'kit'
         run: .github/apple-tier1.sh "$PLATFORM" build
       - name: Save reusable Apple build products
@@ -238,11 +239,13 @@ jobs:
           key: ${{ steps.products.outputs.cache-primary-key }}
       - name: Run affected tests
         run: .github/apple-tier1.sh "$PLATFORM" test
+      # Also after a failed UI test: Tier 1 may only leave a UI test that is red on dev to its owner
+      # when every other check of this job has run (scripts/ci/apple-red.mjs).
       - name: Run affected Swift kit tests on the Mac lane
-        if: matrix.platform == 'mac'
+        if: matrix.platform == 'mac' && !cancelled() && steps.compile.outcome == 'success'
         run: .github/apple-tier1.sh kit test
       - name: Run affected Swift bridge smoke tests
-        if: steps.core-smoke.outputs.run == 'true'
+        if: steps.core-smoke.outputs.run == 'true' && !cancelled() && (matrix.platform == 'kit' || steps.compile.outcome == 'success')
         run: |
           if [[ "$PLATFORM" == kit ]]; then tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"; fi
           if ! python3 -I .github/apple-daily.py kit --package CoreSmoke --out "$RUNNER_TEMP/core-smoke"; then
