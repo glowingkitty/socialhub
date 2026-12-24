@@ -57,6 +57,24 @@ test('Tier 1 selects changed tests, related tests and a smoke case for unmatched
   write('frontend/src/lib/other-feature.ts', '// unmatched source edit');
   head = commit();
   assert.equal(run('node', cli, before, head, 'web'), 'tests/flows/hash-navigation.spec.ts');
+  // The server connection and type files: only what imports the connection, plus the start-up spec.
+  write('frontend/src/lib/components/ProfileImages.tsx', 'import { core } from "#lib/backend/real";');
+  write('frontend/src/lib/backend/real.ts', 'export const core = 1;');
+  write('frontend/src/lib/backend/types.ts', 'export interface A { a: 1 }');
+  const beforeConnection = commit();
+  write('frontend/src/lib/backend/real.ts', 'export const core = 2;');
+  write('frontend/src/lib/backend/types.ts', 'export interface A { a: 2 }');
+  head = commit();
+  assert.equal(run('node', cli, beforeConnection, head, 'web'), 'tests/flows/profile-images.spec.ts\ntests/flows/hash-navigation.spec.ts');
+  const beforeTypes = head;
+  write('frontend/src/lib/backend/types.ts', 'export interface A { a: 3 }');
+  head = commit();
+  assert.equal(run('node', cli, beforeTypes, head, 'web'), '');
+  // Running code in a type file is shared code again: every spec.
+  const beforeCode = head;
+  write('frontend/src/lib/backend/types.ts', 'export const a = 3;');
+  head = commit();
+  assert.equal(run('node', cli, beforeCode, head, 'web').split('\n').length, 4);
   const beforeTest = head;
   write('apple/SocialHubUITests/ProfileImagesUITests.swift', tests.replace('\n}', '\n\n    /// Tests the new behavior.\n    func testAdded() {}\n}'));
   head = commit();

@@ -64,10 +64,22 @@ function changedTestMethods(file) {
 if (platform === 'web' || platform === 'real') {
   const directory = platform === 'real' ? 'real' : '(components|flows)';
   const browser = files.filter((p) => new RegExp(`^frontend/tests/${directory}/.*[.]spec[.]ts$`).test(p));
-  const sources = changed.filter((p) => /^frontend\/src\//.test(p));
-  const shared = changed.some((p) => /^frontend\/(?:[^/]+\.(?:json|yaml|ts)|src\/(?:main\.|lib\/(?:router\.|types\.|backend\/))|tests\/(?!components\/|flows\/|unit\/|real\/))/.test(p));
+  // Component and flow specs run on example data. Type files have no running code (the type check, which
+  // always runs, covers them), and the server connection is only loaded there, never started: a change to
+  // it runs the specs of the files that import it plus the start-up spec, not all 291 (24 Dec 2026: four
+  // of seven waiting changes ran every spec for these files). The nightly run still runs all of them.
+  const typesOnly = (p) => p.endsWith('.d.ts') || (/^frontend\/src\/lib\/(?:backend\/)?types\.ts$/.test(p)
+    && !/^export (?:async )?(?:const|let|var|function|class|enum|default)\b/m.test(readFileSync(p, 'utf8')));
+  const connection = /^frontend\/src\/lib\/backend\/(?:real|repeat|core\.worker)\.ts$/;
+  const exists = (p) => files.includes(p);
+  const narrow = (p) => platform === 'web' && exists(p) && (connection.test(p) || typesOnly(p));
+  const importers = platform === 'web' && changed.some((p) => exists(p) && connection.test(p))
+    ? files.filter((p) => /^frontend\/src\/.*\.tsx?$/.test(p) && !p.startsWith('frontend/src/lib/backend/')
+      && /from ["'][^"']*backend\/real["']|import\(["'][^"']*backend\/real["']\)/.test(readFileSync(p, 'utf8'))) : [];
+  const sources = [...changed.filter((p) => /^frontend\/src\//.test(p) && !narrow(p)), ...importers];
+  const shared = changed.some((p) => !narrow(p) && /^frontend\/(?:[^/]+\.(?:json|yaml|ts)|src\/(?:main\.|lib\/(?:router\.|types\.|backend\/))|tests\/(?!components\/|flows\/|unit\/|real\/))/.test(p));
   const specs = browser.filter((p) => (platform === 'web' && shared) || changed.includes(p) || relates(p, sources));
-  if (sources.length && specs.length === 0) specs.push(...browser.filter((p) => /\/hash-navigation\.spec\.ts$/.test(p)));
+  if ((importers.length || (sources.length && specs.length === 0)) && !specs.some((p) => p.endsWith('/hash-navigation.spec.ts'))) specs.push(...browser.filter((p) => /\/hash-navigation\.spec\.ts$/.test(p)));
   for (const spec of specs) console.log(spec.replace(/^frontend\//, ''));
 } else if (platform === 'platforms' || platform !== 'kit') {
   // iPhone, Mac and Watch: the shared selection (scripts/ci/apple-select.mjs, config in
