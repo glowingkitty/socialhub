@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { failingTests } from './web-red.mjs';
+import { failingTests, verdict } from './web-red.mjs';
 
 test('failing tests are read from the list reporter, one id per project', () => {
   const out = [
@@ -10,4 +10,26 @@ test('failing tests are read from the list reporter, one id per project', () => 
     '  ✘  4 [phone] › tests/flows/chat-scroll.spec.ts:28:1 › keeps the layout (retry #1)',
   ].join('\n');
   assert.deepEqual(failingTests(out), ['flows/chat-scroll.spec.ts:28:1@phone', 'flows/chat-scroll.spec.ts:72:1@laptop']);
+});
+
+const row = (file, project = 'chromium') => `  ✘   40 [${project}] › tests/real/${file}:40:1 › title (38.1s)\n`;
+const specs = ['tests/real/chat-receipts.spec.ts', 'tests/real/calls.spec.ts'];
+
+test('real-backend failures that the base has too do not block; any other failure does', async () => {
+  const asked = [];
+  const base = (text, code = 1) => async (files) => { asked.push(files); return { code, text }; };
+  const run = [{ code: 1, text: row('chat-receipts.spec.ts') }];
+  assert.deepEqual(await verdict(run, specs, base(row('chat-receipts.spec.ts'))),
+    { code: 0, red: ['real/chat-receipts.spec.ts:40:1@chromium'] });
+  assert.deepEqual(asked, [['tests/real/chat-receipts.spec.ts']], 'only the failing file runs on the base');
+  assert.equal((await verdict(run, specs, base('', 0))).code, 1, 'green on the base blocks');
+  assert.equal((await verdict([{ code: 1, text: row('chat-receipts.spec.ts') + row('calls.spec.ts') }], specs, base(row('calls.spec.ts')))).code, 1);
+});
+
+test('a timeout, lost sandbox or failed build on either side is never excused', async () => {
+  const never = async () => { throw new Error('the base must not run'); };
+  assert.equal((await verdict([{ code: 124, text: row('calls.spec.ts') }], specs, never)).code, 124);
+  assert.equal((await verdict([{ code: 1, text: 'error: could not compile' }], specs, never)).code, 1);
+  const run = [{ code: 1, text: row('calls.spec.ts') }];
+  assert.equal((await verdict(run, specs, async () => ({ code: 124, text: row('calls.spec.ts') }))).code, 1);
 });

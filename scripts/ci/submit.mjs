@@ -9,7 +9,7 @@ import {
 } from './github.mjs';
 import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
-import { failingTests } from './web-red.mjs';
+import { verdict } from './web-red.mjs';
 import { device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms } from './apple-red.mjs';
 
 const args = process.argv.slice(2);
@@ -305,28 +305,25 @@ try {
   if (shards > 1) log(`Tier 1 web runs ${webSpecs.length} specs in ${shards} parallel sandboxes`);
   const webRun = (commit, specs) => processOutput('scripts/e2b.sh',
     ['--revision', commit, '--timeout', '1800', 'tier1-web', ...specs, '--skip-quarantined']);
-  // Owner, 23 Dec 2026: a test already red on dev never blocks a change that did not cause it. When a
-  // shard fails, its failing tests run on the base alone; tests that fail there too are reported to
-  // their owner and do not block. Any failure the base does not have blocks as before.
-  const web = Promise.all(chunks.map((chunk) => webRun(revision, chunk))).then(async (runs) => {
-    const failed = runs.filter((run) => run.code !== 0);
-    if (!failed.length) return 0;
-    if (failed.some((run) => !failingTests(run.text).length)) return failed[0].code;  // no test named: infra or build
-    const tests = new Set(failed.flatMap((run) => failingTests(run.text)));
-    const files = [...new Set([...tests].map((id) => id.split(':')[0]))];
-    const specs = webSpecs.filter((spec) => files.some((file) => spec.endsWith(file)));
-    if (!specs.length) return failed[0].code;
-    log(`Tier 1 web: ${tests.size} failing test(s); checking them on the base ${base.slice(0, 12)} alone`);
-    const red = new Set(failingTests((await webRun(base, specs)).text));
-    if ([...tests].some((id) => !red.has(id))) return failed[0].code;
-    record.web_red_on_dev = [...tests];
-    log(`Tier 1 web: already red on dev, left to its owner, not blocking: ${[...tests].join(', ')}`);
-    return 0;
-  });
+  const realRun = (commit, specs) => processOutput('scripts/e2b.sh',
+    ['--revision', commit, '--timeout', '3600', 'web-core', ...specs, '--retries=0', '--skip-quarantined']);
+  // Owner, 23 Dec 2026: a test already red on dev never blocks a change that did not cause it. The
+  // failing tests run on the base alone; tests that fail there too are reported to their owner and do
+  // not block. Any failure the base does not have blocks as before. Web and real backend alike.
+  const judge = async (name, field, runs, specs, rerun) => {
+    const { code, red } = await verdict(runs, specs, rerun, (tests) =>
+      log(`Tier 1 ${name}: ${tests.length} failing test(s); checking them on the base ${base.slice(0, 12)} alone`));
+    if (red.length) {
+      record[field] = red;
+      log(`Tier 1 ${name}: already red on dev, left to its owner, not blocking: ${red.join(', ')}`);
+    }
+    return code;
+  };
+  const web = Promise.all(chunks.map((chunk) => webRun(revision, chunk)))
+    .then((runs) => judge('web', 'web_red_on_dev', runs, webSpecs, (specs) => webRun(base, specs)));
   const real = selected('real');
-  const backend = real.length
-    ? processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'web-core', ...real, '--retries=0', '--skip-quarantined'])
-    : Promise.resolve(0);
+  const backend = !real.length ? Promise.resolve(0) : realRun(revision, real)
+    .then((run) => judge('real backend', 'real_red_on_dev', [run], real, (specs) => realRun(base, specs)));
   const existsAt = (commit, spec) => {
     try { git('cat-file', '-e', `${commit}:frontend/${spec.replace(/^frontend\//, '')}`); return true; } catch { return false; }
   };
