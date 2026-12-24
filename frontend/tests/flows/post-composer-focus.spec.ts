@@ -137,3 +137,40 @@ test('a long draft stays whole through the pickers and the focus returns to it',
   await expect(field).not.toBeFocused();
   await kept();
 });
+
+// Owner, 23 Dec 2026: on a phone the menu, share and profile buttons covered the first line while writing.
+test('nothing floats over the text while writing, and the controls come back', async ({ page }) => {
+  await page.goto('/#posts');
+  const form = page.getByRole('form', { name: 'Create a post' });
+  const text = form.getByRole('textbox', { name: 'Your post' });
+  // On both sizes; the menu button itself exists only on phones.
+  const profile = page.locator('.app-header .my-profile');
+  await expect(profile).toBeVisible();
+  await text.click();
+  await text.pressSequentially('A first line that has to stay readable.');
+  await text.press('End');
+  await text.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'));
+  // Any button floating over the page must not sit on the field, wherever the page is scrolled.
+  const covering = () => text.evaluate((field) => {
+    const a = field.getBoundingClientRect();
+    return Array.from(document.querySelectorAll<HTMLElement>('.app-header button, .app-header a, .app-shell > button'))
+      .filter((element) => {
+        const b = element.getBoundingClientRect();
+        return getComputedStyle(element).visibility !== 'hidden' && b.width > 0 && b.height > 0
+          && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+      }).map((element) => element.getAttribute('aria-label') ?? element.className);
+  });
+  const scrollTo = (top: number) => form.evaluate((element, y) => {
+    let scroller = element.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    (scroller ?? document.scrollingElement)!.scrollTop = y;
+  }, top);
+  for (const top of [0, 60, 160]) {
+    await scrollTo(top);
+    await expect.poll(covering).toEqual([]);
+  }
+  await scrollTo(0);
+  await text.fill('');
+  await text.blur();
+  await expect(profile).toBeVisible();
+});

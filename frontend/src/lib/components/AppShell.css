@@ -1051,6 +1051,14 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   pointer-events: none;
   transition: none;
 }
+/* Phones: the menu, share and profile buttons sit over the page there and covered the first line
+   while writing (owner, 23 Dec 2026). Same condition as the buttons above. */
+@media (max-width: 899px) {
+  .app-shell[data-section="posts"]:has(#main-content .posts-composer-slot [data-expanded][data-on-screen]) > .app-header {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
 /* Learn more button (docs/specs/learn-more.md); hidden with the ••• menu on phone detail screens. */
 .more-info.sc-appshell { color: var(--ink); }
 .more-info.sc-appshell[hidden] { display: none !important; }
