@@ -2171,7 +2171,8 @@ async fn attachment_create(
     } else {
         let used:i64=sqlx::query_scalar("SELECT coalesce(sum(size),0)::bigint FROM attachments WHERE owner_id=$1 AND created_at >= $2 AND purpose NOT IN ('contact','sticker')").bind(&a.id).bind(Utc::now().date_naive().and_hms_opt(0,0,0).unwrap().and_utc()).fetch_one(&mut *tx).await?;
         if used + d.size > crate::media::daily_upload_allowance(&a) {
-            return Err(ApiError::new(429, "daily_upload_limit"));
+            return Err(ApiError::new(429, "daily_upload_limit")
+                .retry_after(crate::media::upload_day_left(Utc::now())));
         }
         if d.purpose == "chat" {
             crate::quota::check_storage(&mut tx, &s, &a, d.size as u64).await?;

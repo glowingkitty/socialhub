@@ -51,7 +51,7 @@
   "errorStorage": "This device is out of demo storage. Remove an attachment or reset demo data and try again.",
   "errorSaveLocal": "Couldn’t save this post on this device. Your draft is still here.",
   "errorPublicPaused": "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.",
-  "errorRateLimited": "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.",
+  "errorRateLimited": "That’s too many posts in a short time. Your draft is still here.",
   "errorUpload": "Couldn’t upload your media. Check your connection and press Post to try again.",
   "errorShare": "Couldn’t share this post. Your draft is still here.",
   "errorPublicPausedUntil": "You can post publicly again on {date}. Choose Met or Close friends meanwhile.",

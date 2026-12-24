@@ -25111,13 +25111,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You’re posting a lot right now. Try again in a few minutes. Your draft is still here."
+            "value": "That’s too many posts in a short time. Your draft is still here."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Du postest gerade sehr viel. Versuch es in ein paar Minuten noch mal. Dein Entwurf ist noch da."
+            "value": "Das waren zu viele Beiträge in kurzer Zeit. Dein Entwurf ist noch da."
           }
         }
       }
@@ -32256,6 +32256,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Code stimmt nicht oder ist abgelaufen. Prüf die E-Mail und versuch es noch mal."
+          }
+        }
+      }
+    },
+    "errors.limitDayFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ already has %2$lld posts, the daily limit of your plan. Pick another day. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für den %1$@ sind schon %2$lld Beiträge da, das Tageslimit deines Tarifs. Wähl einen anderen Tag. Dein Entwurf ist noch da."
+          }
+        }
+      }
+    },
+    "errors.limitDayUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan’s limit for %1$@ is used up. Pick another day. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Limit deines Tarifs für den %1$@ ist aufgebraucht. Wähl einen anderen Tag. Dein Entwurf ist noch da."
+          }
+        }
+      }
+    },
+    "errors.limitMonthUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan’s limit for that month is used up. Pick %1$@ or later. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Limit deines Tarifs für diesen Monat ist aufgebraucht. Wähl den %1$@ oder später. Dein Entwurf ist noch da."
+          }
+        }
+      }
+    },
+    "errors.limitPostsSoon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s too many posts in a short time. You can post again from %1$@. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das waren zu viele Beiträge in kurzer Zeit. Du kannst ab %1$@ wieder posten. Dein Entwurf ist noch da."
+          }
+        }
+      }
+    },
+    "errors.limitScheduleSoon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s a lot of posts scheduled in a short time. You can schedule the next one from %1$@. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das waren viele geplante Beiträge in kurzer Zeit. Du kannst den nächsten ab %1$@ planen. Dein Entwurf ist noch da."
+          }
+        }
+      }
+    },
+    "errors.limitUploadsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ve reached today’s upload limit. You can upload again from %1$@. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast das Upload-Limit für heute erreicht. Du kannst ab %1$@ wieder hochladen. Dein Entwurf ist noch da."
+          }
+        }
+      }
+    },
+    "errors.limitWaiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have %1$lld scheduled posts waiting, the most at once. When one goes out or you delete one, you can schedule more. Your draft is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast %1$lld geplante Beiträge, mehr gehen nicht gleichzeitig. Sobald einer rausgeht oder du einen löschst, kannst du weitere planen. Dein Entwurf ist noch da."
           }
         }
       }

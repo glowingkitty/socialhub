@@ -24,6 +24,8 @@ public struct CoreError: Error, Equatable, Sendable, CustomStringConvertible {
         if text.count >= 4, text.prefix(3).allSatisfy(\.isNumber), text.dropFirst(3).first == ":" {
             text = text.dropFirst(4)
         }
+        // A posting limit carries its facts as JSON behind the code (PostLimit.swift).
+        if let facts = text.range(of: " {") { text = text[..<facts.lowerBound] }
         return text.trimmingCharacters(in: .whitespaces)
     }
 

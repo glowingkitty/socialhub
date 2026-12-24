@@ -300,6 +300,7 @@ struct SchedulePanel: View {
                 case "scheduled_message_limit", "scheduled_post_limit": self.error = L10n.Schedule.rateLimited
                 case "scheduled_post_has_buffer_jobs": self.error = L10n.Schedule.bufferManage
                 case "scheduled_post_not_approved": self.error = L10n.Schedule.postNotApproved
+                case let limit where limit.hasPrefix("scheduled_"): self.error = PostLimitCopy.message(error) ?? fallback
                 default: self.error = fallback
                 }
             }

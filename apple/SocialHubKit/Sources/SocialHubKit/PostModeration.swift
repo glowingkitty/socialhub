@@ -313,7 +313,7 @@ public enum ComposerCopy {
         if raw.contains("account_suspended") { return "" }
         if raw.contains("plan_required") { return L10n.Errors.planRequired }
         if raw.contains("quota_storage") { return L10n.Errors.quotaStorage }
-        if raw.contains("post_rate_limited") || raw.contains("429") { return L10n.Composer.errorRateLimited }
+        if let limited = PostLimitCopy.message(error) { return limited }
         if raw.contains("upload") || raw.contains("media") { return L10n.Composer.errorUpload }
         return L10n.Composer.errorShare
     }
