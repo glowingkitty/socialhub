@@ -199,6 +199,9 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
 
 ## Testing and CI
 
+- **A push or release runs only the tests of what changed plus a few core flows**; full suites (rust-test,
+  web-core, Apple) run overnight, once a day. A check over 20 minutes is a defect: fix it, never raise its limit.
+
 Apple builds and tests run on GitHub-hosted macOS. Use Tier 1 before integration and Tier 2
 for the shared full run. Use the existing targeted Apple rerun only for diagnosis. The nightly
 report reads the shared full run rather than scheduling another one. See

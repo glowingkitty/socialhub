@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { releaseTests, split } from './release-tests.mjs';
+
+const config = JSON.parse(readFileSync('tests/release-selection.json', 'utf8'));
+const rust = ['login', 'contacts_sync', 'chat_sync', 'posting', 'billing', 'quotas', 'schema_upgrade', 'privacy', 'legal_kit', 'group_calls', 'calls'];
+const web = ['login', 'account-contacts', 'chat-sending', 'posting', 'billing', 'billing-welcome', 'privacy', 'calls', 'group-calls'];
+const pick = (changed, more = {}) => releaseTests({ config, changed, rust, web, ...more });
+
+test('a release runs the core set, the changed areas and nothing else', () => {
+  assert.deepEqual(pick(['docs/runbooks/x.md']).rust, ['chat_sync', 'contacts_sync', 'login', 'posting']);
+  const billing = pick(['crates/socialhub-server/src/billing/stripe.rs']);
+  assert.deepEqual(billing.rust, ['billing', 'chat_sync', 'contacts_sync', 'login', 'posting', 'quotas']);
+  assert.ok(!billing.web.includes('calls'));
+  assert.ok(pick(['crates/socialhub-server/migrations/0137_quota_posts.sql']).rust.includes('schema_upgrade'));
+  assert.ok(pick(['crates/socialhub-server/tests/group_calls.rs']).rust.includes('group_calls'), 'a changed test');
+  assert.ok(pick(['crates/socialhub-server/src/calls.rs']).rust.includes('calls'), 'named like the module');
+});
+
+test('what no test covers directly is named, and a green result of this revision is not repeated', () => {
+  assert.deepEqual(pick(['crates/socialhub-server/src/state.rs']).uncovered, ['crates/socialhub-server/src/state.rs']);
+  const reused = pick([], { green: ['login'] });
+  assert.ok(!reused.web.includes('login'));
+  assert.deepEqual(reused.reused, ['login']);
+});
+
+test('the parts hold every test once and are balanced', () => {
+  const parts = split(['a', 'b', 'c', 'd'], { a: 100, b: 50, c: 40, d: 10 }, 2);
+  assert.deepEqual(parts, [['a'], ['b', 'c', 'd']]);
+  assert.deepEqual(split(['a'], {}, 3), [['a']]);
+});

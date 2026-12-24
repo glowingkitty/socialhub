@@ -29,7 +29,7 @@ export_out_dir() {
 
 # Corepack resolves pnpm from the package.json in the current directory: always run it in frontend/.
 pn() { (cd "$root/frontend" && corepack pnpm "$@"); }
-step() { printf '\n=== %s ===\n' "$*"; }
+step() { printf '\n=== %s === (%dm%02ds)\n' "$*" $((SECONDS / 60)) $((SECONDS % 60)); }
 proof_speech() {
   # Synthetic speech from the existing Whistle proof. Keep it outside the checkout.
   export SOCIALHUB_PROOF_SPEECH=/tmp/proof-speech.wav
@@ -197,10 +197,15 @@ run_suite() {
       # symbol tables to leave room for every binary and the service data.
       export CARGO_PROFILE_DEV_STRIP=symbols CARGO_PROFILE_TEST_STRIP=symbols
       rust_toolchain; wasm_bindgen
-      step "voice pause fixtures"; vad_fixtures
-      services  # before browsers: both use apt, which takes a lock
-      browsers chromium firefox webkit
-      step "crypto WASM"; scripts/build-crypto.sh
+      if [[ $# -gt 0 && " $* " != *" browser "* && " $* " != *vad* ]]; then
+        # Named tests: browsers, the crypto WASM (browser.rs only) and the voice clips stay out.
+        services; video_fixtures
+      else
+        step "voice pause fixtures"; vad_fixtures
+        services  # before browsers: both use apt, which takes a lock
+        browsers chromium firefox webkit
+        step "crypto WASM"; scripts/build-crypto.sh
+      fi
       step "build CLI + server"; cargo build --locked -p socialhub-cli -p socialhub-server
       if [[ $# -gt 0 ]]; then  # `rust-test -p <crate> --test <file> [filter] [-- --nocapture]`: one target
         step "cargo test $*"; RUST_BACKTRACE=1 cargo test --locked "$@"; return
@@ -213,19 +218,31 @@ run_suite() {
       done
       rust_toolchain; wasm_bindgen
       services  # before browsers: both use apt, which takes a lock
+      # The WASM parts build beside everything else (24 Dec 2026: one after another they took 10 of the
+      # 17 set-up minutes). Each has its own Cargo profile folder, so they don't wait for each other.
+      mkdir -p target
+      local builds=() names=() n failed=0
+      background() { # name, command...
+        local name="$1"; shift
+        "$@" >"target/build-$name.log" 2>&1 & builds+=("$!"); names+=("$name")
+      }
+      rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+      if [[ "${SOCIALHUB_PWA_TEST:-}" != 1 ]]; then
+        background face scripts/build-face.sh
+        background vad scripts/build-vad.sh
+      fi
+      if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then browsers chromium; else browsers chromium firefox webkit; fi
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
       cargo build --locked -p socialhub-cli --example seed_web_feed
       cargo build --locked -p socialhub-crypto --bin socialhub-crypto  # calls: the frame reference
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
-      if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
-        browsers chromium
-      else
-        step "face-match WASM (profile verification)"; scripts/build-face.sh
-        step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh
-        step "VAD WASM (voice pauses)"; scripts/build-vad.sh
-        browsers chromium firefox webkit
-      fi
+      [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]] || { step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh; }
+      for n in "${!builds[@]}"; do
+        wait "${builds[$n]}" || { failed=1; echo "build ${names[$n]} failed" >&2; }
+        step "background build: ${names[$n]}"; tail -n 5 "target/build-${names[$n]}.log"
+      done
+      if [[ $failed -ne 0 ]]; then tail -n 60 target/build-*.log >&2; return 1; fi
       step "Caddy (loopback in E2B)"
       if ! command -v caddy >/dev/null; then
         mkdir -p target/caddy

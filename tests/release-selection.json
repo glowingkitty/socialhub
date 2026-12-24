@@ -1,0 +1,152 @@
+{
+ "purpose": "What a server release to production runs (Marco, 24 Dec 2026, receipt 50fe12acbfa0947b): the tests of the areas changed since main, the migration tests if there is a migration, and this short core set. The full suites run overnight only. rust: test files of crates/socialhub-server/tests; web: frontend/tests/real specs. A changed test file and a test named like a changed module are added by themselves.",
+ "limit_minutes": 20,
+ "sandboxes": {
+  "rust": 3,
+  "web": 3
+ },
+ "core": {
+  "rust": [
+   "login",
+   "contacts_sync",
+   "chat_sync",
+   "posting"
+  ],
+  "web": [
+   "login",
+   "account-contacts",
+   "chat-sending",
+   "posting"
+  ]
+ },
+ "migration": {
+  "rust": [
+   "schema_upgrade"
+  ],
+  "web": []
+ },
+ "areas": [
+  {
+   "name": "billing",
+   "paths": [
+    "^crates/socialhub-server/src/billing/",
+    "^frontend/src/lib/billing\\.ts$",
+    "/(PlansSettings|UpgradeSheet)\\.tsx$"
+   ],
+   "rust": [
+    "billing",
+    "quotas"
+   ],
+   "web": [
+    "billing",
+    "billing-welcome"
+   ]
+  },
+  {
+   "name": "limits",
+   "paths": [
+    "^crates/socialhub-server/src/(limits|quota)\\.rs$",
+    "^frontend/src/lib/post-quota\\.ts$"
+   ],
+   "rust": [
+    "quotas",
+    "scheduled_quotas",
+    "rate_limits",
+    "link_limits"
+   ],
+   "web": [
+    "posting"
+   ]
+  },
+  {
+   "name": "posts",
+   "paths": [
+    "^crates/socialhub-server/src/social\\.rs$",
+    "/(PostComposer|PostComments)\\.tsx$"
+   ],
+   "rust": [
+    "posting",
+    "post_drafts",
+    "post_polls",
+    "post_sharing",
+    "timeline"
+   ],
+   "web": [
+    "posting",
+    "post-drafts",
+    "post-polls"
+   ]
+  },
+  {
+   "name": "scheduling",
+   "paths": [
+    "^crates/socialhub-server/src/social/scheduling\\.rs$"
+   ],
+   "rust": [
+    "scheduled_messages",
+    "scheduled_quotas"
+   ],
+   "web": [
+    "scheduled-delivery"
+   ]
+  },
+  {
+   "name": "privacy",
+   "paths": [
+    "^crates/socialhub-server/src/privacy\\.rs$",
+    "^docs/legal/",
+    "^privacy/",
+    "^frontend/src/lib/legal/"
+   ],
+   "rust": [
+    "privacy",
+    "legal_kit"
+   ],
+   "web": [
+    "privacy"
+   ]
+  },
+  {
+   "name": "sign-in",
+   "paths": [
+    "^crates/socialhub-server/src/(auth|login|session|account)"
+   ],
+   "rust": [
+    "login",
+    "account_security",
+    "account_free"
+   ],
+   "web": [
+    "login",
+    "devices",
+    "password-reset"
+   ]
+  }
+ ],
+ "seconds": {
+  "rust": {
+   "login": 96,
+   "contacts_sync": 75,
+   "chat_sync": 66,
+   "posting": 52,
+   "rate_limits": 49,
+   "quotas": 43,
+   "billing": 41
+  },
+  "web": {
+   "calls": 339,
+   "chat-files": 242,
+   "chat-sending": 102,
+   "account-contacts": 92,
+   "posting": 65,
+   "scheduled-delivery": 41,
+   "post-audio": 31,
+   "post-drafts": 20,
+   "post-polls": 21,
+   "login": 17,
+   "privacy": 13,
+   "billing-welcome": 9,
+   "billing": 5
+  }
+ }
+}

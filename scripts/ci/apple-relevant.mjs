@@ -16,7 +16,7 @@ const outside = [
   // (bundled legal texts live under apple/SocialHub/Resources and still count).
   /^privacy\//, /^apple\/[^/]+\.md$/,
   // Only server releases read this list (scripts/ci/release-red.mjs).
-  /^tests\/release-(excused|exceptions)\.json$/,
+  /^tests\/release-(excused|exceptions|selection)\.json$/,
 ];
 // The crates the Apple apps link: everything they depend on is found from these.
 export const appRoots = ['socialhub-apple-core', 'socialhub-apple-spike-bridge', 'socialhub-signal-import-bridge'];

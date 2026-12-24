@@ -429,6 +429,8 @@ try {
   const web = Promise.all(chunks.map((chunk) => webRun(revision, chunk)))
     .then((runs) => judge('web', 'web_red_on_dev', runs, webSpecs, (specs) => webRun(base, specs)));
   const real = selected('real');
+  record.real_specs = real; // a release of this exact revision does not repeat what is green here
+  save();
   const backend = !real.length ? Promise.resolve(0) : realRun(revision, real)
     .then((run) => judge('real backend', 'real_red_on_dev', [run], real, (specs) => realRun(base, specs)));
   const existsAt = (commit, spec) => {

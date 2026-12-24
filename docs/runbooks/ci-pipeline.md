@@ -23,13 +23,15 @@ Plan and before/after numbers: [fast, green shipping](../plans/fast-green-shippi
 
 ## Server release and tests already broken on production
 
-`node scripts/ci/promote-server.mjs REV` runs rust-test and web-core on REV, and web-core on the current
-main beside it. A real-backend failure does not block when the same test also failed in that run of main
+`node scripts/ci/promote-server.mjs REV` runs only the tests of the areas changed since main, the
+migration tests if there is a migration, and a short core set (`tests/release-selection.json`), and the
+same web tests on the current main beside it. Real-backend tests already green in Tier 1 on REV are not
+repeated. Every part has a hard limit of 20 minutes; never raise it. The full suites run overnight. A real-backend failure does not block when the same test also failed in that run of main
 (Marco, 24 Dec 2026). `tests/release-excused.json` is the one list of these tests: cause (app bug or
 outdated test), owner chat, status.
 
 - Always blocking: a failure only on REV (it is repeated to tell flaky from real), anything about
-  payments, login or privacy, core flows, a missing or timed-out result, any rust-test failure.
+  payments, login or privacy, core flows, a missing or timed-out result, any server test failure.
 - One-time answers from Marco for one exact release over one exact main are in
   `tests/release-exceptions.json` (with the receipt): the named repaired web tests run on both versions,
   and a failure main has too is excused in any area. New failures still block; a test that failed only on
