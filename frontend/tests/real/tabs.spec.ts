@@ -21,21 +21,24 @@ async function useHereFromLogin(page: Page) {
   await useHereDialog(page).getByRole('button', { name: 'Use here' }).click();
 }
 
-test('@engines a second tab browses and opens sign-up freely; Use here takes over and finishes sign-up', async ({ context, page }) => {
+test('@engines a second tab browses and opens sign-up freely; Use here takes over and finishes sign-up', async ({ browser, context, page }) => {
+  test.setTimeout(150_000);
+  // Someone real in the public directory: on an empty server People rightly says no one is here yet.
+  // (A routed answer did not reach the second tab in WebKit.)
+  const listed = await browser.newContext();
+  await signUp(await listed.newPage(), account('tabs-listed'));
+  await listed.close();
+
   await page.goto('/#people');
   await opened(page);
-  // Its own person in the public directory: on an empty server this passed only when another spec had
-  // left a public profile behind. The rest of the test uses the real server.
-  await context.route('**/api/public/people?*', (route) => route.fulfill({ json: { next_offset: null, people: [{
-    id: 'one', username: 'ana', name: 'Ana', city: 'Berlin', distance_km: 0, photo_version: null,
-    background_version: null, background_crop: null, message_requests: true,
-  }] } }));
+  // The first tab must have the device before the second one starts, or that one rightly gets it.
+  await expect.poll(() => page.evaluate(async () =>
+    ((await navigator.locks.query()).held ?? []).some((lock) => lock.name === 'socialhub-device')), { timeout: 30_000 }).toBe(true);
   const second = await context.newPage();
   await second.goto('/#people');
   await opened(second);
   // Browsing and the sign-up sheet: no lock message anywhere.
   await expect(second.locator('.people-grid .profile-card').first()).toBeVisible();
-  await context.unroute('**/api/public/people?*');
   await second.goto('/#chats');
   await second.goto('/#people');
   await second.getByRole('button', { name: 'Sign up', exact: true }).click();
