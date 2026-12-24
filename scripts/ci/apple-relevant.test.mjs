@@ -46,3 +46,10 @@ test('new keys in the generated string catalogs need no Apple run; a removed or 
   assert.equal(appleRelevant({ changed: ['apple/SocialHub/Resources/Localization/Localizable.xcstrings'], crateToml, patch: () => json }).needed, false);
   assert.equal(appleRelevant({ changed: [file], crateToml }).needed, true);
 });
+
+test('the nightly workflow is not used by Tier 1, so changing it needs no Tier 1 Mac run', () => {
+  const needed = (file) => appleRelevant({ changed: [file], crateToml: () => null }).needed;
+  assert.equal(needed('.github/workflows/apple-daily.yml'), false);
+  assert.equal(needed('.github/workflows/apple.yml'), true);
+  assert.equal(needed('.github/apple-daily.py'), true);
+});

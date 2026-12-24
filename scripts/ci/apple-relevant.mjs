@@ -6,10 +6,12 @@
 //   appleRelevant({ changed, crateToml(name) -> text|null, lock: { before, after } }) -> { needed, reason }
 
 // Paths that never reach an app build.
+// Tier 1 runs apple.yml only: apple-daily.yml is the nightly's and the comparison's, so a Tier 1 Mac run
+// would prove nothing about it.
 const outside = [
   /^docs\//, /^infra\//, /^frontend\//, /^web\//, /^scripts\/(?!apple)/, /^\.agents\//, /^\.claude\//,
   /^compose[\w.-]*\.ya?ml$/, /^(LICENSE|THIRD_PARTY_NOTICES|README|SECURITY|HANDOVER|AGENTS|AGENTS\.override|CLAUDE)(\.md)?$/,
-  /^\.github\/workflows\/(?!apple)[\w-]+\.ya?ml$/, /^\.gitignore$/, /^\.disk-policy\.json$/,
+  /^\.github\/workflows\/(?!apple\.)[\w-]+\.ya?ml$/, /^\.gitignore$/, /^\.disk-policy\.json$/,
   // privacy/: proposals and allowlists the server and web read; apple/*.md: docs beside the project
   // (bundled legal texts live under apple/SocialHub/Resources and still count).
   /^privacy\//, /^apple\/[^/]+\.md$/,

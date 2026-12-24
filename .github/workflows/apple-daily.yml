@@ -40,9 +40,13 @@ jobs:
   plan:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       ui: ${{ steps.plan.outputs.ui }}
+      prepared_run: ${{ steps.prepared.outputs.run }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -61,6 +65,32 @@ jobs:
           matrix="$(jq -c '{"include": .["include"]}' <<< "$plan")"
           ui="$(jq -r '.ui' <<< "$plan")"
           printf 'matrix=%s\nui=%s\n' "$matrix" "$ui" >> "$GITHUB_OUTPUT"
+      # The core and the summary runtime of an earlier run are used again while their inputs are
+      # unchanged. GitHub often drops Mac jobs, so a check that needs one Mac instead of two in a row
+      # gets a result far more often (24 Dec: three comparisons in a row lost their build job).
+      # Only artifacts this workflow made itself on dev count; a fork's run can use any name.
+      - id: prepared
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          inputs=(':(glob)Cargo.*' ':(glob)rust-toolchain*' crates apple/CoreHeaders apple/SignalImportHeaders
+            apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh)
+          soon="$(date -u -d '+3 hours' +%Y-%m-%dT%H:%M:%SZ)"
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=prepared&per_page=20" \
+            --jq ".artifacts[] | select((.expired | not) and .expires_at > \"$soon\") | .workflow_run.id")" || runs=""
+          for run in $runs; do
+            read -r event branch repo path head source < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+              --jq '[.event, .head_branch, .head_repository.full_name, .path, .head_sha, (.display_title | split(" ") | last)] | join(" ")') || continue
+            [[ "$event $branch $repo $path" == "workflow_dispatch dev $GITHUB_REPOSITORY .github/workflows/apple-daily.yml" ]] || continue
+            [[ "$head" =~ ^[0-9a-f]{40}$ && "$source" =~ ^[0-9a-f]{40}$ ]] || continue
+            git fetch -q --no-tags --depth=1 origin "$head" "$source" || continue
+            # Same inputs and the same Xcode, or it is built again.
+            git diff --quiet "$source" HEAD -- "${inputs[@]}" || continue
+            git show "$head:.github/workflows/apple-daily.yml" | grep -qxF "  DEVELOPER_DIR: $DEVELOPER_DIR" || continue
+            printf 'run=%s\n' "$run" >> "$GITHUB_OUTPUT"
+            echo "Using the core and summary runtime of run $run (${source:0:12})" | tee -a "$GITHUB_STEP_SUMMARY"
+            break
+          done
 
   # Needs no Rust core: the kit tests use their own test doubles.
   kit:
@@ -84,7 +114,7 @@ jobs:
   # long-chat journal are cached by their Rust inputs, so an unchanged core takes minutes, not ~35.
   prepare:
     needs: plan
-    if: needs.plan.outputs.ui == 'true'
+    if: needs.plan.outputs.ui == 'true' && needs.plan.outputs.prepared_run == ''
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -119,13 +149,16 @@ jobs:
         with:
           name: prepared
           path: ${{ runner.temp }}/share
-          retention-days: 2
+          retention-days: 5
           compression-level: 0
 
   core-smoke:
-    needs: prepare
-    if: inputs.only == ''
+    needs: [plan, prepare]
+    if: ${{ inputs.only == '' && !cancelled() && needs.plan.result == 'success' && (needs.prepare.result == 'success' || (needs.prepare.result == 'skipped' && needs.plan.outputs.prepared_run != '')) }}
     runs-on: macos-26
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -135,6 +168,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: prepared
+          run-id: ${{ needs.plan.outputs.prepared_run || github.run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/share
       - name: Run the Swift bridge smoke tests
         env:
@@ -153,8 +188,11 @@ jobs:
 
   ui:
     needs: [plan, prepare]
-    if: needs.plan.outputs.ui == 'true'
+    if: ${{ needs.plan.outputs.ui == 'true' && !cancelled() && needs.plan.result == 'success' && (needs.prepare.result == 'success' || (needs.prepare.result == 'skipped' && needs.plan.outputs.prepared_run != '')) }}
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 110
     strategy:
       fail-fast: false
@@ -170,6 +208,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: prepared
+          run-id: ${{ needs.plan.outputs.prepared_run || github.run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/share
       - name: Unpack and generate the project
         run: |
@@ -217,7 +257,7 @@ jobs:
           MATRIX: ${{ needs.plan.outputs.matrix }}
           PLAN_RESULT: ${{ needs.plan.result }}
           KIT_RESULT: ${{ needs.kit.result }}
-          PREPARE_RESULT: ${{ needs.prepare.result }}
+          PREPARE_RESULT: ${{ needs.prepare.result == 'skipped' && needs.plan.outputs.prepared_run != '' && 'success' || needs.prepare.result }}
           CORE_SMOKE_RESULT: ${{ needs.core-smoke.result }}
           UI_RESULT: ${{ needs.ui.result }}
           ONLY: ${{ inputs.only }}
