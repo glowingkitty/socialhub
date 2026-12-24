@@ -33,3 +33,22 @@ test('a timeout, lost sandbox or failed build on either side is never excused', 
   const run = [{ code: 1, text: row('calls.spec.ts') }];
   assert.equal((await verdict(run, specs, async () => ({ code: 124, text: row('calls.spec.ts') }))).code, 1);
 });
+
+test('a base check without a result runs again; a finished one never does', async () => {
+  const run = [{ code: 1, text: row('calls.spec.ts') }];
+  const answers = (...list) => { const f = async () => { f.asked++; return list[Math.min(f.asked, list.length) - 1]; }; f.asked = 0; return f; };
+  const lost = { code: 1, text: 'connectrpc.errors.ConnectError: connection reset' };
+  const red = { code: 1, text: row('calls.spec.ts') };
+  const recovered = answers(lost, red);
+  assert.equal((await verdict(run, specs, recovered)).code, 0);
+  assert.equal(recovered.asked, 2);
+  const green = answers({ code: 0, text: '' }, red);
+  assert.equal((await verdict(run, specs, green)).code, 1);
+  assert.equal(green.asked, 1, 'a test that passes on the base is not tried again');
+  const other = answers({ code: 1, text: row('chat-receipts.spec.ts') }, red);
+  assert.equal((await verdict(run, specs, other)).code, 1);
+  assert.equal(other.asked, 1);
+  const gone = answers(lost);
+  assert.equal((await verdict(run, specs, gone)).code, 1, 'no evidence after three tries still blocks');
+  assert.equal(gone.asked, 3);
+});
