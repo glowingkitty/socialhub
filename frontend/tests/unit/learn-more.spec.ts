@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { TOPICS, sourceUrl } from '../../src/lib/learn-more';
-import topicsFile from '../../src/lib/learn-more-topics.json';
-import reviewed from '../../src/lib/learn-more-reviewed.json';
+import topicsFile from '../../src/lib/learn-more-topics.json' with { type: 'json' };
+import reviewed from '../../src/lib/learn-more-reviewed.json' with { type: 'json' };
 
 // Learn more (docs/specs/learn-more.md): every section and privacy sheet has English and German
 // text, code links open the current file on main and the files exist, the page stays short, and

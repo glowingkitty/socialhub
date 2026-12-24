@@ -56,7 +56,7 @@ export function sourceUrl({ path }: Pick<Source, "path">): string {
   return `${REPOSITORY}/${kind}/${BRANCH}/${path.replace(/\/$/, "")}`;
 }
 
-import topicsFile from "./learn-more-topics.json";
+import topicsFile from "./learn-more-topics.json" with { type: "json" };
 
 /** A Learn more section and its privacy sheet (shared with Apple: learn-more-topics.json). */
 export interface Topic {
