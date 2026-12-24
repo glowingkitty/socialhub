@@ -27,7 +27,7 @@ struct CallLayer: View {
     var body: some View {
         Group {
             // An ended call has no screen: it closes at once and the teardown runs behind it.
-            if let calls = model.calls, let call = calls.current, call.phase != .ended || call.ended?.isNetwork == true {
+            if let calls = model.calls, let call = calls.current, call.phase != .ended || call.ended?.keepsReason == true {
                 if calls.minimized {
                     CallPillView()
                 } else if call.group != nil {
@@ -41,7 +41,7 @@ struct CallLayer: View {
         // demo also ring for incoming calls (iPhone and iPad ring through CallKit).
         .onChange(of: model.calls?.current) { old, new in
             CallTonePlayer.shared.update(from: old, to: new, systemRings: Self.systemRings(model.calls))
-            if let new, new.phase == .ended, new.ended?.isNetwork != true { model.callEnded(new) }
+            if let new, new.phase == .ended, new.ended?.keepsReason != true { model.callEnded(new) }
         }
     }
 
