@@ -46,3 +46,9 @@ test('without a second pool a job keeps its place until GitHub has had time to d
   assert.equal(classify([waiting], { now, freeSlots: 3 }), 'ok');
   assert.equal(classify([waiting], { now, freeSlots: 3, stall: 8 }), 'stalled');
 });
+
+test('a dropped platform is repeated only after its running siblings finished', () => {
+  const ios = job({ name: 'tier1 (ios)', status: 'in_progress', runner_name: 'GitHub Actions 6' });
+  assert.equal(classify([ios, dropped], { now }), 'ok');
+  assert.equal(classify([{ ...ios, status: 'completed', conclusion: 'success' }, dropped], { now }), 'dropped');
+});

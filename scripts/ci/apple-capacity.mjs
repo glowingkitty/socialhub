@@ -36,6 +36,9 @@ export function classify(jobs, { now = Date.now(), freeSlots = 0, annotations = 
   // A platform job that ran and failed is a real result even when GitHub dropped a sibling (24 Dec:
   // two failed platforms were reported as "no test result" and the same run was repeated).
   if (macos.some((job) => job.conclusion === 'failure' && job.runner_name && /^tier1 \(/.test(job.name ?? ''))) return 'ok';
+  // While a platform still runs, a sibling's drop waits: retrying cancels the run, and with it the
+  // work in progress (24 Dec: an iPhone build 8 min in was cancelled because the Mac job was dropped).
+  if (macos.some((job) => job.status === 'in_progress' && job.runner_name && /^tier1 \(/.test(job.name ?? ''))) return 'ok';
   if (macos.some((job) => neverRan(job) && (annotations(job).some((text) => notAcquired.test(text)) || !job.runner_name))) {
     return 'dropped';
   }
