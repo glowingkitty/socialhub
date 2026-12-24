@@ -184,9 +184,12 @@ flush_deferred() { # deliver wakes held back by the usage guard, once usage allo
   done < <(jq -r '[.chat, .key, .msg, .keep] | @tsv' "$f")
 }
 
-gate() { # core flows on one exact revision (cached per revision by core-gate.mjs)
-  (cd "$root" && node scripts/ci/core-gate.mjs "$1") > "$dir/core-gate-${1:0:12}.log" 2>&1 \
-    || { say "core flows failed on ${1:0:12} (log $dir/core-gate-${1:0:12}.log)"; return 1; }
+gate() { # core flows on one exact revision; 1 = a flow failed, 3 = no answer (no Mac, time-out)
+  local code=0
+  (cd "$root" && node scripts/ci/core-gate.mjs "$1") > "$dir/core-gate-${1:0:12}.log" 2>&1 || code=$?
+  (( code == 0 )) && return 0
+  (( code == 3 )) && { say "no answer about the core flows of ${1:0:12} (log $dir/core-gate-${1:0:12}.log)"; return 3; }
+  say "core flows failed on ${1:0:12} (log $dir/core-gate-${1:0:12}.log)"; return 1
 }
 
 cmd_run() {
@@ -223,7 +226,12 @@ cmd_run() {
   # 2026): if the newest dev fails, the newest earlier change on dev that still adds something
   # since the last build and passes is released instead (at most two fallbacks per slot).
   local build_dir="$runner" newest="$main" tries=0 candidate
-  if ! gate "$main"; then
+  local answer=0
+  gate "$main" || answer=$?
+  # Without an answer nothing is known to be wrong with this revision: ask it again later instead of
+  # spending Macs on older ones.
+  (( answer != 3 )) || { say "no release this slot; the core flows are asked again in an hour"; return 1; }
+  if (( answer )); then
     main=""
     while read -r candidate; do
       [[ -n "$candidate" && "$candidate" != "$newest" ]] || continue
