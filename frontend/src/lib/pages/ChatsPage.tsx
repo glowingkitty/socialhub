@@ -722,7 +722,8 @@ export default function ChatsPage({
     setUnreadSpoken(undefined);
   }
 
-  async function captureUnread(chat: Conversation) {
+  /** `synced` false: only this device's copy has been read, so finding nothing new decides nothing yet. */
+  async function captureUnread(chat: Conversation, synced = true) {
     if (openingChat.current === chat.id) return;
     openingChat.current = chat.id;
     if (!chat.unread && chat.deviceReadThrough === undefined) { setUnread(undefined); return; }
@@ -738,6 +739,7 @@ export default function ChatsPage({
       if (openingChat.current !== chat.id) return;
       if (match) first = match[0];
     }
+    if (!first && !synced) { openingChat.current = undefined; return; }
     const last = incoming.at(-1);
     const count = chat.unread || (cursor === undefined ? 0 : incoming.filter((row) => (row.sequence ?? 0) > cursor).length);
     setUnread(first && last ? { chatId: chat.id, first: first.id, through: { id: last.id, sequence: last.sequence }, count } : undefined);
@@ -986,7 +988,7 @@ export default function ChatsPage({
           const local = await remoteChats.readLocal?.(chatId);
           if (!active) return;
           const cached = local && demo.conversations.find(chat => chat.id === chatId);
-          if (cached && (cached.unread || cached.deviceReadThrough !== undefined)) await captureUnread(cached);
+          if (cached && (cached.unread || cached.deviceReadThrough !== undefined)) await captureUnread(cached, false);
           if (!active) return;
           await remoteChats.read(chatId);
           // Open and on screen: read up to the newest message (a read receipt only while read
