@@ -39,7 +39,8 @@ export const rotations = 6;
 // Apple UI tests run overnight in slices (owner decision, 22 Dec 2026): one slice an hour from
 // 22:00 to 03:00 UTC, so a night covers every class and the day's macOS slots stay with Tier 1.
 const rotationOf = (time) => `${((new Date(time).getUTCHours() + 2) % 24) % rotations + 1}/${rotations}`;
-const e2bJobs = ['frontend', 'playwright-1', 'playwright-2', 'playwright-3', 'playwright-4', 'motion', 'web-core', 'rust-test', 'rust-lint', 'cli', 'shell-lint'];
+const e2bJobs = ['frontend', 'playwright-1', 'playwright-2', 'playwright-3', 'playwright-4', 'motion',
+  ...[1, 2, 3, 4].map((n) => `web-core-${n}`), ...[1, 2, 3, 4, 5, 6].map((n) => `rust-test-${n}`), 'rust-lint', 'cli', 'shell-lint'];
 const appleWorkflowMinutes = 150;
 
 /** The quarantine and core flows as committed at the tested revision. */

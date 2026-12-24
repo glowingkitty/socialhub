@@ -197,7 +197,13 @@ run_suite() {
       # symbol tables to leave room for every binary and the service data.
       export CARGO_PROFILE_DEV_STRIP=symbols CARGO_PROFILE_TEST_STRIP=symbols
       rust_toolchain; wasm_bindgen
-      if [[ $# -gt 0 && " $* " != *" browser "* && " $* " != *vad* ]]; then
+      # `rust-test --shard=2/6`: this machine's share of the whole workspace (scripts/ci/rust-shard.mjs).
+      local shard="" share=""
+      if [[ "${1:-}" == --shard=* ]]; then
+        shard="${1#--shard=}"; shift
+        share="$(cargo metadata --locked --format-version 1 --no-deps | node scripts/ci/rust-shard.mjs "$shard")"
+      fi
+      if [[ -n "$shard" && "$shard" != 1/* ]] || [[ $# -gt 0 && " $* " != *" browser "* && " $* " != *vad* ]]; then
         # Named tests: browsers, the crypto WASM (browser.rs only) and the voice clips stay out.
         services; video_fixtures
       else
@@ -209,6 +215,18 @@ run_suite() {
       step "build CLI + server"; cargo build --locked -p socialhub-cli -p socialhub-server
       if [[ $# -gt 0 ]]; then  # `rust-test -p <crate> --test <file> [filter] [-- --nocapture]`: one target
         step "cargo test $*"; RUST_BACKTRACE=1 cargo test --locked "$@"; return
+      fi
+      if [[ -n "$shard" ]]; then
+        local failed=0
+        # shellcheck disable=SC2086 # one --test per word on purpose
+        if [[ -n "$share" ]]; then
+          step "cargo test, share $shard"; cargo test --locked --workspace --no-fail-fast $share -- --test-threads=2 || failed=1
+        fi
+        [[ "$shard" == 1/* ]] || return "$failed"
+        step "unit tests"; cargo test --locked --workspace --no-fail-fast --lib --bins -- --test-threads=2 || failed=1
+        step "doc tests"; cargo test --locked --workspace --no-fail-fast --doc -- --test-threads=2 || failed=1
+        step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture || failed=1
+        return "$failed"
       fi
       step "cargo test --workspace"; cargo test --locked --workspace --no-fail-fast -- --test-threads=2
       step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture ;;
