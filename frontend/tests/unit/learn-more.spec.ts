@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { TOPICS, sourceUrl } from '../../src/lib/learn-more';
 import topicsFile from '../../src/lib/learn-more-topics.json' with { type: 'json' };
 import reviewed from '../../src/lib/learn-more-reviewed.json' with { type: 'json' };
+import { dependencyHashes } from '../../scripts/learn-more-deps.mjs';
 
 // Learn more (docs/specs/learn-more.md): every section and privacy sheet has English and German
 // text, code links open the current file on main and the files exist, the page stays short, and
@@ -49,13 +49,14 @@ test('code links open the current file on main, without line numbers, and the fi
     expect(text).not.toMatch(/\b[0-9a-f]{9,40}\b|\blines?\s+\d|Zeilen?\s+\d|\.rs\b|\.tsx?\b|\.sql\b/);
 });
 
-test('each privacy sheet was reviewed against the current code it depends on', () => {
-  const state = reviewed as Record<string, Record<string, string>>;
+test('each privacy sheet was reviewed in English and German against what it depends on now', () => {
+  const state = reviewed as Record<string, { langs: string[]; deps: Record<string, string> }>;
   for (const topic of topicsFile.topics) {
-    for (const path of topic.depends) {
-      const hash = createHash('sha256').update(readFileSync(new URL(path, repo))).digest('hex');
-      expect(state[topic.id]?.[path], `${path} changed since the "${topic.id}" privacy texts were reviewed: check the EN and DE texts against the code, then run node frontend/scripts/learn-more-review.mjs ${topic.id}`).toBe(hash);
-    }
+    const fix = `check the EN and DE "${topic.id}" privacy texts against it, then run node frontend/scripts/learn-more-review.mjs ${topic.id}`;
+    expect(state[topic.id]?.langs?.sort(), `${topic.id}: not reviewed in both languages; ${fix}`).toEqual(['de', 'en']);
+    const now = dependencyHashes(topic) as Record<string, string>;
+    for (const [dep, hash] of Object.entries(now)) expect(state[topic.id].deps[dep], `${dep} changed since the last review: ${fix}`).toBe(hash);
+    expect(Object.keys(state[topic.id].deps).sort(), `${topic.id}: dependencies changed; ${fix}`).toEqual(Object.keys(now).sort());
   }
 });
 

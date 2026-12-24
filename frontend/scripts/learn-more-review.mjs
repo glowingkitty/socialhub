@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Records that the Learn more privacy sheet texts (EN + DE) were reviewed against the current code
-// (docs/specs/learn-more.md). Usage: node scripts/learn-more-review.mjs <topic id>… | --all
-// Writes the SHA-256 of every file the topic `depends` on to src/lib/learn-more-reviewed.json;
-// tests/unit/learn-more.spec.ts fails while a dependency differs from the reviewed state.
-import { createHash } from "node:crypto";
+// Records that the Learn more privacy sheet texts were reviewed, in English and German, against the
+// current code and privacy-architecture rows they depend on (docs/specs/learn-more.md).
+// Usage: node scripts/learn-more-review.mjs <topic id>… | --all
+// Writes {langs, deps: {dependency: sha256}} per topic to src/lib/learn-more-reviewed.json;
+// tests/unit/learn-more.spec.ts fails while a dependency differs or a language is missing.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { dependencyHashes } from "./learn-more-deps.mjs";
 
-const root = new URL("../../", import.meta.url);
 const topicsFile = new URL("../src/lib/learn-more-topics.json", import.meta.url);
 const reviewedFile = new URL("../src/lib/learn-more-reviewed.json", import.meta.url);
 const { topics } = JSON.parse(readFileSync(topicsFile, "utf8"));
@@ -17,7 +17,7 @@ if (!ids.length) { console.error("usage: learn-more-review.mjs <topic id>… | -
 for (const id of ids) {
   const topic = topics.find((entry) => entry.id === id);
   if (!topic) { console.error(`unknown topic: ${id}`); process.exit(2); }
-  reviewed[id] = Object.fromEntries(topic.depends.map((path) => [path, createHash("sha256").update(readFileSync(new URL(path, root))).digest("hex")]));
-  console.log(`reviewed ${id}: ${topic.depends.length} files`);
+  reviewed[id] = { langs: ["en", "de"], deps: dependencyHashes(topic) };
+  console.log(`reviewed ${id} (en, de): ${Object.keys(reviewed[id].deps).length} dependencies`);
 }
 writeFileSync(reviewedFile, `${JSON.stringify(reviewed, null, 2)}\n`);
