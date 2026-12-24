@@ -1,0 +1,12 @@
+[Unit]
+Description=Tell the owner when SocialHub production fails (site, API, email, payment webhook, backup)
+
+[Service]
+Type=oneshot
+# WATCH_SITE, WATCH_API, WATCH_SSH: this server's own file, not in the repo.
+EnvironmentFile=%h/.config/socialhub/watch.env
+Environment=PATH=%h/.local/bin:%h/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/socialhub-watch
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=240

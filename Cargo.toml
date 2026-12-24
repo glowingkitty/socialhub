@@ -14,6 +14,7 @@ members = [
     "crates/socialhub-face",
     "crates/socialhub-whistle",
     "crates/socialhub-vad",
+    "crates/socialhub-watch",
 ]
 default-members = ["crates/socialhub-crypto", "crates/socialhub-media-meta", "crates/socialhub-client-core", "crates/socialhub-cli", "crates/socialhub-server", "crates/socialhub-tui"]
 resolver = "2"

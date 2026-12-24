@@ -6183,6 +6183,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "socialhub-watch"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "socialhub-web-core"
 version = "0.1.0"
 dependencies = [

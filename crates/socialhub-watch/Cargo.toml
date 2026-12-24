@@ -1,0 +1,9 @@
+[package]
+name = "socialhub-watch"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Watches production from another server and tells the owner when the site, API, email, payment webhook or a backup fails."
+
+[dependencies]
+serde_json = "1"
