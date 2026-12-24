@@ -628,8 +628,15 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(surface)
         let collapsed = surface.frame.height
         XCTAssertLessThanOrEqual(collapsed, 60, "collapsed: one line")
-        field.swipeUp()
+        // A finger dragged from the field scrolls the page. `field.swipeUp()` moves only the field's
+        // own 22 pt, which iOS takes as a tap (Tier 1 51545832331).
+        let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let resting = surface.frame.minY
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -40)))
         XCTAssertEqual(surface.frame.height, collapsed, accuracy: 1, "an empty field doesn't scroll or change")
+        app.swipeDown()
+        let back = expectation(for: NSPredicate(format: "frame.origin.y >= %f", resting - 1), evaluatedWith: surface)
+        wait(for: [back], timeout: 3)
         field.tap()
         let opened = expectation(for: NSPredicate(format: "frame.size.height >= 87"), evaluatedWith: surface)
         wait(for: [opened], timeout: 3)

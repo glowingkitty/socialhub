@@ -144,6 +144,10 @@ struct PostComposer: View {
     /// focus) gives the focus back when it closes (owner, build 14).
     @State private var typingEndedAt: Date?
     @State private var refocusAfterPicker = false
+    /// Mac: when this composer appeared. AppKit gives a new window's first text field the focus by
+    /// itself, which opened the composer and hid the Posts buttons before anyone wrote (web: no
+    /// focus on load).
+    @State private var appearedAt: Date?
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
     /// Any part of the composer is on screen: the Posts floating buttons hide only while an expanded
@@ -430,7 +434,10 @@ struct PostComposer: View {
             composer.picker = nil
             return .handled
         }
-        .onAppear { composer.connect(model, shareReference: shareReference) }
+        .onAppear {
+            appearedAt = Date()
+            composer.connect(model, shareReference: shareReference)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Composer.a11yCreatePost)
         .accessibilityValue(pickerTrace)
@@ -725,7 +732,12 @@ struct PostComposer: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-text-field")
             .onChange(of: composer.text) { _, _ in composer.held = false }
-            .onChange(of: textFocused) { _, focused in typingEndedAt = focused ? nil : Date() }
+            .onChange(of: textFocused) { _, focused in
+                #if os(macOS)
+                if focused, focusCameFromTheWindow { textFocused = false; return }
+                #endif
+                typingEndedAt = focused ? nil : Date()
+            }
             .onChange(of: picker) { old, new in
                 if old == nil, new != nil {
                     refocusAfterPicker = typingEndedAt.map { Date().timeIntervalSince($0) < 1 } ?? false
@@ -739,6 +751,15 @@ struct PostComposer: View {
                 }
             }
     }
+
+    #if os(macOS)
+    /// The inline composer on Posts got the focus as it appeared, without a click or a request to write.
+    private var focusCameFromTheWindow: Bool {
+        guard inlineOnPosts, focusRequest == 0, composer.text.isEmpty, let appearedAt, Date().timeIntervalSince(appearedAt) < 1.5 else { return false }
+        let event = NSApp.currentEvent?.type
+        return event != .leftMouseDown && event != .leftMouseUp
+    }
+    #endif
 
     private var toolRow: some View {
         ComposerActionRow(open: $showingMore, identifier: "post-more", actions: moreItems,
