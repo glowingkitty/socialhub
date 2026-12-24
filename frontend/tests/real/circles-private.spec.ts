@@ -1,17 +1,14 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { acceptProfileSheet, guestName, opened, showToCamera } from './backend';
+import { account, opened, showToCamera, signUp, type Account } from './backend';
 
-// Three guests in three browser contexts, connected by QR: "You've both met" shows only real
+// Three accounts in three browser contexts, connected by QR: "You've both met" shows only real
 // shared connections, computed from end-to-end encrypted peer cards; private messengers stay in
 // your own contact data on this device, never reach the other person, the server in clear text
-// or public profiles.
+// or public profiles. (Accounts: a guest's profile has no sections, only the guest note.)
 
-async function startGuest(page: Page, name: string) {
-  await page.goto('/#people');
-  await opened(page);
-  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-  await acceptProfileSheet(page, name);
+async function startAccount(page: Page, person: Account) {
+  await signUp(page, person);
   await page.goto('/#people');
   await opened(page);
 }
@@ -43,9 +40,9 @@ async function openProfile(page: Page, name: string) {
 
 test('mutual connections and private messengers between real accounts', async ({ page, browser }) => {
   test.setTimeout(240_000);
-  const a = guestName('mua');
-  const b = guestName('mub');
-  const c = guestName('muc');
+  const accountA = account('mua'), accountB = account('mub'), accountC = account('muc');
+  // Private names default to the usernames (signUp), so profiles are found by them.
+  const a = accountA.username, b = accountB.username, c = accountC.username;
   const second = await browser.newContext();
   const third = await browser.newContext();
   const requests: Request[] = [];
@@ -54,9 +51,9 @@ test('mutual connections and private messengers between real accounts', async ({
     const pageB = await second.newPage();
     const pageC = await third.newPage();
     pageB.on('request', (request) => requests.push(request));
-    await startGuest(page, a);
-    await startGuest(pageB, b);
-    await startGuest(pageC, c);
+    await startAccount(page, accountA);
+    await startAccount(pageB, accountB);
+    await startAccount(pageC, accountC);
 
     // B shares a Signal number in the private profile; only people who scan B's QR can read it.
     const wire: { url: string; body: string }[] = [];
@@ -88,7 +85,7 @@ test('mutual connections and private messengers between real accounts', async ({
     await expect(pane.locator('.profile-header').getByRole('button', { name: /^Follow(ing)?$/ })).toHaveCount(0);
 
     // Both A and B meet C: B's card now carries salted hints, matched on A's device.
-    // Each guest shows its QR once (a code is single-use until it rotates).
+    // Each person shows their QR once (a code is single-use until it rotates).
     await connect(pageB, pageC, b, c);
     await connect(pageC, page, c, a);
     pane = await openProfile(page, b);
@@ -103,18 +100,18 @@ test('mutual connections and private messengers between real accounts', async ({
     const card = pane.getByRole('region', { name: /^Ways to reach/ });
     // What B shared (from the scan) has no lock.
     await expect(card.locator('[data-field="signal"]:not([data-private])')).toHaveCount(1);
-    await card.getByRole('button', { name: /^Add a way to reach/ }).click();
-    await card.getByRole('combobox', { name: 'Type' }).selectOption('signal');
-    await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
+    // Ways not added yet are greyed tiles in the same row; one opens its field below the row.
+    await card.getByRole('button', { name: 'Add WhatsApp', exact: true }).click();
+    await card.getByRole('textbox', { name: 'WhatsApp' }).fill('+49 151 5550101');
     await card.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toBeVisible();
-    await expect(card.locator('[data-private][data-field="signal"] small')).toHaveText('Signal');
+    await expect(card.locator('[data-private][data-field="whatsapp"] a')).toHaveAttribute('href', 'https://wa.me/491515550101');
+    await expect(card.locator('[data-private][data-field="whatsapp"] small')).toHaveText('WhatsApp');
     await expect(card.locator('.lock-badge')).toHaveCount(0);
     // Saved across reloads (the encrypted record syncs back).
     await page.reload();
     pane = await openProfile(page, b);
     await pane.getByRole('tab', { name: 'About me', exact: true }).click();
-    await expect(pane.getByRole('link', { name: 'Open Signal +491515550101' })).toBeVisible();
+    await expect(pane.locator('[data-private][data-field="whatsapp"] a')).toHaveAttribute('href', 'https://wa.me/491515550101');
     // Not a contact card of its own.
     await page.goto('/#people');
     await expect(page.locator('[data-person-id^="contact:"]')).toHaveCount(0);

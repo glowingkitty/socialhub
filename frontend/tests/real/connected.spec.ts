@@ -327,9 +327,9 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await expect(edit.getByLabel('Location')).toHaveValue('10 Canal Road');
   await edit.getByLabel('Description').fill('A meeting room with tools and tables.');
   await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Space details' }).getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Space details' }).getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await settled(page);
   await page.screenshot({ path: info.outputPath('saved-space.png'), scale: 'css' });
   captions.endStep('Create and save a community space. Reload to verify the saved state.');
