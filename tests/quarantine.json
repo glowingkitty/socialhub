@@ -2465,24 +2465,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/real/moderation.spec.ts › readers open previous end-to-end encrypted post versions [chromium]",
-   "area": "posts",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/real/moderation.spec.ts › reports answer at once both ways, human review, the statement of reasons with an appeal, and the paid partnership question [chromium]",
-   "area": "posts",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Error: expect(locator).toContainText(expected) failed"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/real/passkey-posts.spec.ts › posts from this account appear in its profile across devices [chromium]",
    "area": "posts",
    "class": "triage",
