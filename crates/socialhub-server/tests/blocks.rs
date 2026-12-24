@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 
 fn system() -> System {
     System::configured(|s| {
+        s.anonymous_pow_bits = 0;
         // Calls between people who no longer share an in-person connection go through TURN.
         s.turn_secret = Some("test-turn-secret".into());
         s.calls.turn_urls = vec!["turn:127.0.0.1:3478?transport=udp".into()];
@@ -258,4 +259,77 @@ fn group_chats_are_unaffected_by_a_block() {
     };
     assert_eq!(texts(&mut alice), ["bringing bread", "great"]);
     assert_eq!(texts(&mut carol), ["bringing bread", "great"]);
+}
+
+/// A guest (device account without email) whose device can chat.
+fn guest(s: &System) -> Sdk {
+    let mut g = s.client();
+    g.prepare_anonymous(PASSWORD).unwrap();
+    g.register_anonymous("web").unwrap();
+    g.publish_device().unwrap();
+    g
+}
+
+#[test]
+fn a_guest_blocks_and_unblocks_people_they_can_reach_and_nobody_else() {
+    let s = system();
+    let mut g = guest(&s);
+    let mut bob = s.user_adapter("blh_bobby", false, "openmls-pq");
+    bob.publish_device().unwrap();
+    let stranger = s.user("blh_stranger", false);
+
+    // No connection and no shared chat: refused as before, and nothing is stored.
+    fail(
+        g.block_account(&id(&stranger.account)),
+        "403: account_required",
+    );
+    fail(g.block_account(&id(&bob.account)), "403: account_required");
+    assert_eq!(g.get("/blocks").unwrap()["blocked"], json!([]));
+
+    let code = bob.connection_code().unwrap();
+    let request = id(&g.scan_connection_code(&field(&code, "token")).unwrap());
+    bob.accept_connection(&request).unwrap();
+    let chat = g.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&chat).unwrap();
+    bob.send_chat(&chat, "hi").unwrap();
+    assert_eq!(messages(&mut g, &chat), ["hi"]);
+
+    // The connection ends; a guest has no audience keys, so no rotation is asked for.
+    let blocked = g.block_account(&id(&bob.account)).unwrap();
+    assert_eq!(blocked["disconnected"], true);
+    assert_eq!(blocked["rotation_required"], false);
+    assert!(!active(&s, &g, &bob));
+    assert!(!active(&s, &bob, &g));
+    assert_eq!(
+        g.get("/blocks").unwrap()["blocked"],
+        json!([id(&bob.account)])
+    );
+    bob.send_chat(&chat, "are you there?").unwrap();
+    assert_eq!(messages(&mut g, &chat), ["hi"]);
+    fail(g.send_chat(&chat, "go away"), "blocked");
+
+    // Unblock, then block again: no longer connected, but the shared chat is enough.
+    g.unblock_account(&id(&bob.account)).unwrap();
+    assert_eq!(g.get("/blocks").unwrap()["blocked"], json!([]));
+    bob.send_chat(&chat, "after unblock").unwrap();
+    assert_eq!(messages(&mut g, &chat), ["hi", "after unblock"]);
+    let again = g.block_account(&id(&bob.account)).unwrap();
+    assert_eq!(again["disconnected"], false);
+}
+
+#[test]
+fn a_guest_can_be_blocked_and_blocks_another_guest() {
+    let s = system();
+    let (mut a, mut b) = (guest(&s), guest(&s));
+    let code = b.connection_code().unwrap();
+    let request = id(&a.scan_connection_code(&field(&code, "token")).unwrap());
+    b.accept_connection(&request).unwrap();
+    // Connected without a chat yet.
+    let blocked = a.block_account(&id(&b.account)).unwrap();
+    assert_eq!(blocked["disconnected"], true);
+    assert_eq!(blocked["rotation_required"], false);
+    fail(
+        b.create_chat(&[id(&a.account)]),
+        "in_person_connection_required",
+    );
 }
