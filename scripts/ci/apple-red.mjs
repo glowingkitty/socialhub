@@ -1,6 +1,7 @@
 // Tier 1 Apple verdicts per platform (owner, 23 Dec 2026: a test already red on dev never blocks a
 // change that did not cause it). Pure helpers; submit.mjs runs the base check.
 import { neverRan } from './apple-capacity.mjs';
+import { appleRelevant } from './apple-relevant.mjs';
 
 export const platforms = ['ios', 'mac', 'watch'];
 export const device = { ios: 'iphone', mac: 'macos', watch: 'watch' };
@@ -37,4 +38,17 @@ export function onlyTestsFailed(platform, job) {
 export function notRedOnBase(failures, summary) {
   const red = new Set(summary.failed_tests.map((entry) => `${entry.area}: ${entry.id}`));
   return failures.filter(({ platform, id }) => !red.has(`apple-${device[platform]}: ${id}`));
+}
+
+// Files that build nothing but decide which tests an Apple job runs or skips.
+const steering = /^(tests\/quarantine\.json|scripts\/ci\/quarantine\.mjs)$/;
+
+/**
+ * Whether Apple results of an earlier version of a candidate hold for this one: nothing between the
+ * two trees reaches an app build or changes what an Apple job runs, and both select the same tests.
+ * `changed` compares the two trees directly. No exception for added strings here: they are built in.
+ */
+export function sameAppleInputs({ changed, before, after, ...context }) {
+  if (JSON.stringify(before) !== JSON.stringify(after)) return false;
+  return !changed.some((file) => steering.test(file)) && !appleRelevant({ changed, ...context }).needed;
 }

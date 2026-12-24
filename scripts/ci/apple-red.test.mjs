@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes } from './apple-red.mjs';
+import { failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, sameAppleInputs } from './apple-red.mjs';
 
 const job = (platform, conclusion, extra = {}) => ({
   name: `tier1 (${platform})`, status: 'completed', conclusion, runner_name: 'GitHub Actions 1', labels: ['macos-26'],
@@ -34,4 +34,15 @@ test('a failure blocks unless the same test fails on the same device on the base
   const failures = [{ platform: 'watch', id: 'W/testA' }, { platform: 'ios', id: 'I/testB' }, { platform: 'mac', id: 'W/testA' }];
   const summary = { failed_tests: [{ area: 'apple-watch', id: 'W/testA' }], flaky_tests: [{ area: 'apple-iphone', id: 'I/testB' }] };
   assert.deepEqual(notRedOnBase(failures, summary).map(({ platform }) => platform), ['ios', 'mac']);
+});
+
+test('Apple results survive a rebase only when no app input and no test selection changed', () => {
+  const context = { crateToml: () => null, before: [['ios', ['A/testB']]], after: [['ios', ['A/testB']]] };
+  const web = ['frontend/src/lib/pages/PostsPage.tsx', 'docs/areas.json', 'scripts/ci/web-red.mjs'];
+  assert.equal(sameAppleInputs({ ...context, changed: web }), true);
+  assert.equal(sameAppleInputs({ ...context, changed: [...web, 'apple/SocialHub/Sources/App/AppModel.swift'] }), false);
+  assert.equal(sameAppleInputs({ ...context, changed: ['apple/SocialHub/Resources/Localizable.xcstrings'] }), false);
+  assert.equal(sameAppleInputs({ ...context, changed: ['.github/workflows/apple.yml'] }), false);
+  assert.equal(sameAppleInputs({ ...context, changed: ['tests/quarantine.json'] }), false);
+  assert.equal(sameAppleInputs({ ...context, changed: web, after: [['ios', ['A/testC']]] }), false);
 });

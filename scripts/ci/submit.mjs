@@ -10,7 +10,7 @@ import {
 import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 import { verdict } from './web-red.mjs';
-import { device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms } from './apple-red.mjs';
+import { device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
 
 const args = process.argv.slice(2);
@@ -121,6 +121,7 @@ const kitTests = execFileSync('node', ['scripts/ci/affected.mjs', base, revision
 const applePlatforms = Object.keys(applePlan);
 if (kitTests.length && !applePlatforms.includes('mac')) applePlatforms.push('kit');
 record.apple_selection = {};
+record.kit_tests = kitTests;
 const tier1Tests = { kit: kitTests };
 for (const platform of Object.keys(applePlan)) {
   const report = JSON.parse(select(platform, '--report'));
@@ -259,10 +260,44 @@ try {
   };
   // Runs the platforms, repeating only those GitHub never ran, until each has a real result.
   const proven = {};
+  // A rebase over changes that reach no app build keeps the platforms this candidate already passed
+  // (24 Dec: every web landing threw away finished Mac runs of the candidates behind it).
+  const adoptPassed = () => {
+    const earlier = readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
+      .map((name) => { try { return JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')); } catch { return null; } })
+      .filter((item) => item?.apple_attempts?.length && item.apple_selection && item.revision !== revision
+        && Date.now() - item.started < 20 * 3600_000).sort((a, b) => b.started - a.started);
+    const tests = (selection) => Object.entries(selection).map(([platform, entry]) => [platform, entry.tests]).sort();
+    for (const item of earlier) {
+      try {
+        if (item.kit_tests && JSON.stringify(item.kit_tests) !== JSON.stringify(kitTests)) continue;
+        if (!sameAppleInputs({
+          changed: git('diff', '--name-only', item.revision, revision).split('\n').filter(Boolean),
+          before: tests(item.apple_selection), after: tests(record.apple_selection),
+          crateToml: (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } },
+          lock: { before: git('show', `${item.revision}:Cargo.lock`), after: git('show', `${revision}:Cargo.lock`) },
+        })) continue;
+        for (const { id } of item.apple_attempts) {
+          for (const [platform, result] of Object.entries(outcomes(gh(`actions/runs/${id}/jobs?per_page=100`).jobs, required()))) {
+            if (result.state !== 'passed' || proven[platform]) continue;
+            proven[platform] = { ...result, run: id };
+            record.apple_reused = { ...record.apple_reused, [platform]: { run: id, revision: item.revision } };
+            log(`Tier 1 Apple: ${platform} already passed in run ${id} on ${item.revision.slice(0, 12)} with the same app inputs and tests`);
+          }
+        }
+      } catch { /* a missing object or an expired run proves nothing */ }
+    }
+    save();
+  };
   const required = () => (selectiveWorkflow ? applePlatforms : platforms);
   const missing = () => required().filter((platform) => !proven[platform]);
   const partial = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('tier1_platforms:');
   const attempt = async () => {
+    adoptPassed();
+    if (!missing().length) {
+      record.apple = `https://github.com/${repo}/actions/runs/${Object.values(proven).at(-1).run}`;
+      return { conclusion: 'success', html_url: record.apple };
+    }
     for (let n = 0; n < 6; n++) {
       const label = pools[n % pools.length];
       const attemptToken = n ? `${token}-r${n}` : token;
