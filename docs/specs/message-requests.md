@@ -175,6 +175,8 @@ the blocker knows, the blocked person is never told. When A blocks B:
 - `POST /blocks {"account_id"}` → `{"blocked", "disconnected", "rotation_required"}`
   (`disconnected` and `rotation_required` are `true` when the block ended a connection);
   `DELETE /blocks/{id}` → `{"unblocked"}` (never reconnects); `GET /blocks` → `{"blocked":[ids]}`.
+  Guests can use all three, but block only someone they are connected with or share a chat with
+  (anybody else: `403 account_required`), and never get `rotation_required` (no audience keys).
 - `403 blocked`: the blocker sending into a 1:1 chat with, or calling, the person they blocked.
 - Reports: `target_kind: "message_request"`, `target_id` = request id, evidence `text`.
 - Core ops: `directory {near?, offset?}`, `directory_person {id}`, `public_profile`,
