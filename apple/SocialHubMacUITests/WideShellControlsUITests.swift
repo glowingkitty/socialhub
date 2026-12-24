@@ -295,7 +295,7 @@ final class WideShellControlsUITests: XCTestCase {
             let grid = app.buttons["toggle-grid"].firstMatch
             let plus = app.buttons["add-fab"]
             let restore = app.buttons["show-controls"]
-            app.collapsePostsComposer()
+            // Opening Posts leaves the composer closed, so its buttons are there without a click first.
             XCTAssertTrue(grid.waitForExistence(timeout: 5))
             let row = posts.frame.midY
             let viewport = window.frame

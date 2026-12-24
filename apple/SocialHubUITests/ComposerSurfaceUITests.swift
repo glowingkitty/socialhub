@@ -17,6 +17,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         activate(chat)
         let field = app.descendants(matching: .any)["message-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.waitUntilStill()
         activate(field)
         let message = "I can bring the spare lamp."
         field.typeText(message)
@@ -150,6 +151,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         if prompt.exists { activate(prompt) }
         let field = app.descendants(matching: .any)["message-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.waitUntilStill()
         activate(field)
         field.typeText("Keep this draft")
         activate(app.buttons["chat-add"])
@@ -215,6 +217,7 @@ final class ComposerSurfaceUITests: XCTestCase {
 
         let field = app.descendants(matching: .any)[fieldID].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.waitUntilStill()
         XCTAssertTrue(field.waitForHittable())
         if section == "chats" {
             let add = app.buttons["chat-add"]
@@ -269,6 +272,19 @@ extension XCUIElement {
 }
 
 extension XCUIElement {
+    /// Waits until the element stopped moving: on the Mac the chat pane slides in, and a click
+    /// aimed at the field's first position landed beside it (Tier 1 51545832331).
+    func waitUntilStill(timeout: TimeInterval = 5) {
+        let end = Date().addingTimeInterval(timeout)
+        var last = frame
+        repeat {
+            Thread.sleep(forTimeInterval: 0.25)
+            let now = frame
+            if now == last { return }
+            last = now
+        } while Date() < end
+    }
+
     /// Taps the element where it is drawn, like a finger. In a chat, the + actions are on screen
     /// but XCTest's accessibility hit test never calls them hittable (iOS Tier 1, 22 Dec 2026),
     /// so a plain `tap()` refuses. The caller then checks what the tap did (the picker opened).
