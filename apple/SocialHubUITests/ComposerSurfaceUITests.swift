@@ -19,6 +19,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.waitUntilStill()
         activate(field)
+        waitForKeyboardFocus(field)
         let message = "I can bring the spare lamp."
         field.typeText(message)
         let tip = app.staticTexts["schedule-hold-hint"]
@@ -153,6 +154,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.waitUntilStill()
         activate(field)
+        waitForKeyboardFocus(field)
         field.typeText("Keep this draft")
         activate(app.buttons["chat-add"])
         let sharePlace = app.buttons["chat-share-place"]
@@ -226,17 +228,26 @@ final class ComposerSurfaceUITests: XCTestCase {
             let row = add.frame.union(mic.frame)
             XCTAssertLessThanOrEqual(row.width, 721)
             let pane = app.descendants(matching: .any)["chat-screen"].firstMatch
+            if !pane.waitForExistence(timeout: 5) {
+                self.add(XCTAttachment(string: app.debugDescription))
+                return XCTFail("The open chat pane isn't in the element tree (attached)")
+            }
             XCTAssertEqual(row.midX, pane.frame.midX, accuracy: 3)
         } else {
             XCTAssertLessThanOrEqual(app.descendants(matching: .any)["post-composer"].firstMatch.frame.width, 721)
         }
         snapshot(app, "\(device)-\(appearance)-\(section)-composer-surface")
         activate(field)
-        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        waitForKeyboardFocus(field)
         snapshot(app, "\(device)-\(appearance)-\(section)-composer-surface-focus")
         field.typeText("A brighter place to type.")
         XCTAssertTrue((field.value as? String)?.contains("A brighter place to type.") == true)
+    }
+
+    /// `typeText` right after a click fails when the cursor isn't in the field yet (Mac, Tier 1 51567961155).
+    private func waitForKeyboardFocus(_ field: XCUIElement) {
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed, "no cursor in the field after clicking it")
     }
 
     private func activate(_ element: XCUIElement) {
