@@ -130,7 +130,7 @@ struct ProfilePage: View {
             // The shell hides the top bar in the profile section.
             let topOffset: CGFloat = (own || inPane || model.section == .profile) ? 0 : TopBar.height
             if let person = model.person(personId) {
-                page(person, size: proxy.size, wide: wide, inPane: inPane, topOffset: topOffset)
+                page(person, size: proxy.size, wide: wide, inPane: inPane, topOffset: topOffset, safeBottom: proxy.safeAreaInsets.bottom)
             } else {
                 missing(topOffset: topOffset)
             }
@@ -160,15 +160,18 @@ struct ProfilePage: View {
 
     // MARK: Page
 
-    private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
+    private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat, safeBottom: CGFloat) -> some View {
         let tabs = ProfileTab.order(contact: false, wide: wide, hasMutuals: hasMutuals)
         let contentWidth = min(size.width - 28, 700)
         let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
         let columns = CollectionLayout.columns(for: postsWidth)
         // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
-        let controlBottom: CGFloat = own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
+        let besideNav = !inPane && BottomNav.fitsButtonsBeside(size)
+        // Beside the tab bar: level with its middle, like the sections' buttons (AppShell `bottomChrome`).
+        let besideBottom = max(0, (wide ? 14 : 10) - safeBottom) + (BottomNav.height - SectionViewButtons.buttonSize) / 2
+        let controlBottom: CGFloat = besideNav ? besideBottom : own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
         let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
-        let scrollBottom = hasViewButtons ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
+        let scrollBottom = hasViewButtons && !besideNav ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -291,9 +294,9 @@ struct ProfilePage: View {
                     .transition(reduced ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading)))
             }
             if hasViewButtons {
-                profileViewButtons()
-                    .viewControlsDock()
-                    .padding(.bottom, chrome.hidden ? ScrollChrome.edgeBottom : controlBottom)
+                profileViewButtons(horizontal: besideNav)
+                    .viewControlsDock(wide: wide && besideNav)
+                    .padding(.bottom, chrome.hidden && !besideNav ? ScrollChrome.edgeBottom : controlBottom)
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
             } else if chrome.hidden {
                 ShowControlsButton(action: chrome.restore)
@@ -311,7 +314,7 @@ struct ProfilePage: View {
                         model.itemSheet = tab == .events ? .event(nil) : .project(nil)
                     }
                 }
-                .padding(.trailing, 12).padding(.bottom, controlBottom)
+                .padding(.trailing, besideNav && wide ? 24 : 12).padding(.bottom, besideNav ? controlBottom - 9.5 : controlBottom)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -358,12 +361,12 @@ struct ProfilePage: View {
         return hasViewButtons ? { controlsCollapsed = true } : nil
     }
 
-    private func profileViewButtons() -> some View {
+    private func profileViewButtons(horizontal: Bool) -> some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all || model.hideAiMedia)
                            : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
         return SectionViewButtons(
-            collapsed: controlsCollapsed || chrome.hidden, expand: {
+            collapsed: controlsCollapsed || chrome.hidden, horizontal: horizontal, expand: {
                 controlsCollapsed = false
                 if chrome.hidden { chrome.restore() }
             },

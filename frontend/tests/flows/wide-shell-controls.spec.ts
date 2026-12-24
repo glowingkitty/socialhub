@@ -182,7 +182,7 @@ test.describe('wide shell controls', () => {
 });
 
 for (const [width, height] of [[390, 844], [768, 1024]]) {
-  test(`preserves the previous pixel positions at ${width} × ${height}`, async ({ page, viewport }) => {
+  test(`keeps the exact pixel positions at ${width} × ${height}`, async ({ page, viewport }) => {
     test.skip(viewport!.width >= 900, 'One runner covers both narrow viewport sizes.');
     await page.setViewportSize({ width, height });
     await page.goto('/#posts');
@@ -191,14 +191,17 @@ for (const [width, height] of [[390, 844], [768, 1024]]) {
       return [x, y, width, height];
     }));
     await expect(shellControl(page, '.grid-fab')).toBeVisible();
+    // Phones stack the buttons above the bar; a tablet has room beside it (owner, 24 Dec 2026).
+    const beside = width >= 730;
     expect(await boxes('.nav-position', '.filter-fab', '.map-fab', '.grid-fab', '.add-fab')).toEqual([
-      [(width - 374) / 2, height - 69, 374, 59], [10, height - 129, 48, 48],
-      [10, height - 185, 48, 48], [10, height - 241, 48, 48], [width - 79, height - 148, 67, 67],
+      [(width - 374) / 2, height - 69, 374, 59],
+      ...(beside ? [[122, height - 63.5, 48, 48], [66, height - 63.5, 48, 48], [10, height - 63.5, 48, 48], [width - 79, height - 73, 67, 67]]
+        : [[10, height - 129, 48, 48], [10, height - 185, 48, 48], [10, height - 241, 48, 48], [width - 79, height - 148, 67, 67]]),
     ]);
     await beginScrollGesture(page, 290);
     await expect(hidden(page)).toHaveCount(1);
     expect(await boxes('.options-fab', '.add-fab')).toEqual([
-      [10, height - 58, 48, 48], [width - 79, height - 77, 67, 67],
+      [10, height - (beside ? 63.5 : 58), 48, 48], [width - 79, height - (beside ? 73 : 77), 67, 67],
     ]);
     await endScrollGesture(page);
     await expect(hidden(page)).toHaveCount(0);
