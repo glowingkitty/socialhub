@@ -7,7 +7,7 @@
 // The list comes from Cargo, so a new test file is in a share by itself. Every target is in exactly one
 // share. Share 1 also takes what needs browsers, the crypto WASM or the voice clips: browser.rs, the
 // voice-pause tests and all unit and doc tests. tests/rust-weights.json holds measured seconds; it only
-// balances the shares, a missing entry counts as 15 s.
+// balances the shares, a missing entry counts as 15 s. "unit tests" also carries the longer set-up of share 1.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
