@@ -32,9 +32,10 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
     await expect(filterControl).toBeVisible();
     const mapBox = (await mapControl.boundingBox())!;
     const filterBox = (await filterControl.boundingBox())!;
-    if (width >= 900) {
+    // From 730px the buttons share the tab bar's row (owner, 24 Dec 2026).
+    if (width >= 730) {
       const navBox = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
-      expect(mapBox.x).toBeCloseTo(24, 0);
+      expect(mapBox.x).toBeCloseTo(width >= 900 ? 24 : 10, 0);
       expect(mapBox.x + mapBox.width).toBeLessThan(filterBox.x);
       expect(filterBox.x + filterBox.width).toBeLessThan(navBox.x);
       for (const item of [mapBox, filterBox]) {
@@ -58,10 +59,10 @@ for (const width of [390, 768, 899, 900, 1180, 1200, 1512, 1920, 2560]) {
     await expect(postContent).toHaveCSS('width', `${listWidth}px`);
     await expect(postContent.locator('.post-card').first()).toHaveCSS('width', `${listWidth}px`);
     await expect(postContent.locator('.media-button').first()).toHaveCSS('width', `${listWidth - 2}px`);
-    if (width >= 900) {
+    if (width >= 730) {
       const [left, right, tabs] = cornersInList.map(item => item!);
-      expect(left.x).toBeCloseTo(24, 0);
-      expect(right.x + right.width).toBeCloseTo(width - 24, 0);
+      expect(left.x).toBeCloseTo(width >= 900 ? 24 : 10, 0);
+      expect(right.x + right.width).toBeCloseTo(width - (width >= 900 ? 24 : 12), 0);
       expect(left.y + left.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 0);
       expect(right.y + right.height / 2).toBeCloseTo(tabs.y + tabs.height / 2, 0);
     }
