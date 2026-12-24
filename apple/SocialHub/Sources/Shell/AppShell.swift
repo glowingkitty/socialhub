@@ -150,6 +150,9 @@ struct AppShell: View {
             let shareFull = !wide && model.topRoute == .shareProfile
             let ownPane = model.topRoute?.isOwnProfile == true
             let hidden = chromeHidden && !paneOpen && !keepControlsVisible
+            // Phones: the menu, share and profile buttons sit over the page and covered the first line
+            // while writing (owner, 23 Dec 2026). They go with the other Posts buttons (`showFabs`).
+            let writingPost = !wide && model.section == .posts && model.topRoute == nil && postsComposerExpanded
             // Phones, a detail screen other than a chat or Share: only the back button top left.
             let backAtTop: Bool = {
                 guard !wide, let route = model.topRoute else { return false }
@@ -275,9 +278,9 @@ struct AppShell: View {
                                 }
                             }
                             .offset(y: hidden && !reduced ? -TopBar.height - proxy.safeAreaInsets.top : 0)
-                            .opacity(hidden || model.sectionModalOpen ? 0 : 1)
-                            .allowsHitTesting(!hidden)
-                            .accessibilityHidden(hidden || addContactOpen)
+                            .opacity(hidden || writingPost || model.sectionModalOpen ? 0 : 1)
+                            .allowsHitTesting(!hidden && !writingPost)
+                            .accessibilityHidden(hidden || writingPost || addContactOpen)
                             .animation(Motion.chrome(reduced: reduced), value: hidden)
                         Spacer(minLength: 0)
                     }

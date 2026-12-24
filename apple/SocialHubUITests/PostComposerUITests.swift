@@ -655,6 +655,28 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertTrue((field.value as? String ?? "").hasSuffix("line 11"), "the whole text is still there")
     }
 
+    /// Owner, 23 Dec 2026: while writing on a phone, the menu, share and profile buttons covered the
+    /// first line. They are gone while the composer is open and back once it closes (web post-composer-focus.spec.ts).
+    func testNothingCoversTheTextWhileWriting() throws {
+        let app = launch(section: "posts")
+        let top = ["open-menu", "share-profile", "my-profile"]
+        for id in top { waitFor(app.buttons[id]) }
+        try XCTSkipIf(app.windows.firstMatch.frame.width >= 900, "wide windows have the buttons beside the composer")
+        let field = postInput(app)
+        field.tap()
+        field.typeText((0..<14).map { "line \($0)" }.joined(separator: "\n"))
+        for id in top + ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
+            XCTAssertTrue(app.buttons[id].waitForNonExistence(timeout: 5), "\(id) covers the text while writing")
+        }
+        snapshot(app, "\(device)-light-post-writing-long")
+        app.swipeUp()
+        app.swipeUp()
+        // Scrolled away, the composer closes; scrolling down also hides the bar, so go back up.
+        app.swipeDown()
+        app.swipeDown()
+        for id in top { waitFor(app.buttons[id]) }
+    }
+
     /// From 2,000 characters a counter; above 2,200 an alert and Post waits.
     func testTheCounterAppearsNearTheLimitAndPostIsBlockedAbove() {
         let app = preview("textLimit")
