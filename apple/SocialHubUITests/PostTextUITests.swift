@@ -1,6 +1,7 @@
 // Post text is always shown in full (owner, 24 Dec 2026): a long text with a link and hashtags above
 // a photo has no scroll view, no line limit and no "Show more", in the feed and on a profile.
 //
+// Reported on an iPad, so it runs on the iPad simulator too (.github/apple-daily.py `ipad_classes`).
 // Web counterpart: frontend/tests/flows/post-text.spec.ts
 import XCTest
 
@@ -15,7 +16,11 @@ final class PostTextUITests: SocialHubUITestCase {
 
     private func expectWholeText(_ app: XCUIApplication, _ name: String) {
         let card = element(app, "post-\(id)")
-        for _ in 0..<24 where !card.exists { app.swipeUp() }
+        // The feed ends with "Show more posts"; the post may be on a later page.
+        let more = app.buttons["show-more-posts"]
+        for _ in 0..<40 where !card.exists {
+            if more.exists && more.isHittable { more.tap() } else { app.swipeUp() }
+        }
         waitFor(card)
         let text = element(app, "post-text-\(id)")
         waitFor(text)
@@ -35,11 +40,7 @@ final class PostTextUITests: SocialHubUITestCase {
     }
 
     func testLongTextIsWholeOnTheProfile() {
-        let app = launch(section: "people", extra: ["-SHLongPostText"])
-        let person = app.buttons["person-christopher"]
-        for _ in 0..<8 where !person.isHittable { app.swipeUp() }
-        waitFor(person)
-        person.tap()
+        let app = launch(section: "people", extra: ["-SHLongPostText", "-SHOpenPerson", "christopher"])
         let tab = app.buttons["profile-tab-posts"]
         waitFor(tab)
         tab.tap()
