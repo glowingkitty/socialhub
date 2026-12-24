@@ -27,7 +27,12 @@ export async function verdict(runs, specs, rerun, note = () => {}) {
   const affected = specs.filter((spec) => files.some((file) => spec.endsWith(file)));
   if (!affected.length) return { code, red: [] };
   note(tests);
-  const base = await rerun(affected);
+  // A lost sandbox or connection says nothing about the base, so it runs again, up to twice (24 Dec: a
+  // connection reset after 2 min blocked a candidate). A finished base run is never repeated: a test
+  // that passes there blocks.
+  const noResult = (run) => ![0, 1].includes(run.code) || (run.code === 1 && !failingTests(run.text).length);
+  let base = await rerun(affected);
+  for (let n = 0; n < 2 && noResult(base); n++) base = await rerun(affected);
   const red = new Set(base.code === 1 ? failingTests(base.text) : []);
   return tests.every((id) => red.has(id)) ? { code: 0, red: tests } : { code, red: [] };
 }
