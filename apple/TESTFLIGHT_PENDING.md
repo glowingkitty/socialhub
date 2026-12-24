@@ -30,4 +30,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: A new chat works on all your devices right away, not only after a short wait.
 - fixed: A guest who has used up today's call minutes now sees why the call can't start, and no cancelled call shows up in the chat.
 - fixed: A call that can't start now says why (for example no microphone access) instead of just disappearing.
+- fixed: People filters: your saved details load before you can change them, so an early save no longer replaces them.
 <!-- pending:end -->
