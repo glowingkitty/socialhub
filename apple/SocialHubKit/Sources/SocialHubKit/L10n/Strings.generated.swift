@@ -3197,6 +3197,10 @@ extension L10n {
         public static func alsoPostingDirect(services: String) -> String { L10n.format("crosspost.alsoPostingDirect", "Also posting to %1$@.", [L10n.Arg.string(services)]) }
         /// Also posting to {services} (queue).
         public static func alsoPostingDirectQueue(services: String) -> String { L10n.format("crosspost.alsoPostingDirectQueue", "Also posting to %1$@ (queue).", [L10n.Arg.string(services)]) }
+        /// Also posting via Buffer:
+        public static var alsoVia: String { L10n.string("crosspost.alsoVia", "Also posting via Buffer:") }
+        /// Also posting via Buffer to {names}
+        public static func alsoViaCompact(names: String) -> String { L10n.format("crosspost.alsoViaCompact", "Also posting via Buffer to %1$@", [L10n.Arg.string(names)]) }
         /// {count, plural, one {Also post to: # Buffer channel} other {Also post to: # Buffer channels}}
         public static func buttonCount(count: Int) -> String { L10n.plural("crosspost.buttonCount", count: count, english: L10n.Forms(one: "Also post to: %1$lld Buffer channel", other: "Also post to: %1$lld Buffer channels"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Also post to…
@@ -3205,6 +3209,8 @@ extension L10n {
         public static var cancelAdding: String { L10n.string("crosspost.cancelAdding", "Cancel adding account") }
         /// Channel
         public static var channel: String { L10n.string("crosspost.channel", "Channel") }
+        /// {name}, {service}
+        public static func channelRow(name: String, service: String) -> String { L10n.format("crosspost.channelRow", "%1$@, %2$@", [L10n.Arg.string(name), L10n.Arg.string(service)]) }
         /// Channels updated.
         public static var channelsUpdated: String { L10n.string("crosspost.channelsUpdated", "Channels updated.") }
         /// Checking…
@@ -3327,6 +3333,8 @@ extension L10n {
         public static var noticePlain: String { L10n.string("crosspost.noticePlain", "When you choose Buffer channels for a public post, SocialHub sends the post’s text and its photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the platforms you chose under their own rules. Met and close-friends posts are never sent. Your keys are stored end-to-end encrypted with your settings; SocialHub’s server passes the matching key to Buffer for each request and never stores it.") }
         /// Open
         public static var `open`: String { L10n.string("crosspost.open", "Open") }
+        /// {count, plural, one {{account}: # character too many} other {{account}: # characters too many}}
+        public static func overBy(count: Int, account: String) -> String { L10n.plural("crosspost.overBy", count: count, english: L10n.Forms(one: "%2$@: %1$lld character too many", other: "%2$@: %1$lld characters too many"), [L10n.Arg.int(count), L10n.Arg.string(account)], countIndex: 0) }
         /// Paste from clipboard
         public static var pasteFromClipboard: String { L10n.string("crosspost.pasteFromClipboard", "Paste from clipboard") }
         /// Paste the webhook URL
@@ -3377,6 +3385,8 @@ extension L10n {
         public static var sendTo: String { L10n.string("crosspost.sendTo", "Send to Buffer") }
         /// Your post will be cross-posted once it’s published.
         public static var sendWaiting: String { L10n.string("crosspost.sendWaiting", "Your post will be cross-posted once it’s published.") }
+        /// Sent as:
+        public static var sentAs: String { L10n.string("crosspost.sentAs", "Sent as:") }
         /// {count, plural, one {# channel will be skipped: see Also post to.} other {# channels will be skipped: see Also post to.}}
         public static func skipped(count: Int) -> String { L10n.plural("crosspost.skipped", count: count, english: L10n.Forms(one: "%1$lld channel will be skipped: see Also post to.", other: "%1$lld channels will be skipped: see Also post to."), [L10n.Arg.int(count)], countIndex: 0) }
         /// Failed
@@ -3419,6 +3429,8 @@ extension L10n {
         public static var telegramSetup: String { L10n.string("crosspost.telegramSetup", "Add your Telegram bot to a channel as an administrator with permission to post messages, then enter its token and channel.") }
         /// Telegram bot token
         public static var telegramToken: String { L10n.string("crosspost.telegramToken", "Telegram bot token") }
+        /// Tap an account to leave it out of this post. Your saved choice stays.
+        public static var thisPostOnly: String { L10n.string("crosspost.thisPostOnly", "Tap an account to leave it out of this post. Your saved choice stays.") }
         /// Cross-posting
         public static var title: String { L10n.string("crosspost.title", "Cross-posting") }
         /// {service} turned off: {problem}. Remove photo {number} to post there too.
@@ -8354,6 +8366,60 @@ extension L10n {
         public static var otherPlaces: String { L10n.string("places.otherPlaces", "Other places") }
         /// People nearby
         public static var peopleNearby: String { L10n.string("places.peopleNearby", "People nearby") }
+        /// Been there
+        public static var pickerBeenThere: String { L10n.string("places.pickerBeenThere", "Been there") }
+        /// City only
+        public static var pickerCityOnly: String { L10n.string("places.pickerCityOnly", "City only") }
+        /// Event
+        public static var pickerEvent: String { L10n.string("places.pickerEvent", "Event") }
+        /// Going
+        public static var pickerGoing: String { L10n.string("places.pickerGoing", "Going") }
+        /// Here now
+        public static var pickerHereNow: String { L10n.string("places.pickerHereNow", "Here now") }
+        /// Interested
+        public static var pickerInterested: String { L10n.string("places.pickerInterested", "Interested") }
+        /// {distance} km
+        public static func pickerKilometres(distance: String) -> String { L10n.format("places.pickerKilometres", "%1$@ km", [L10n.Arg.string(distance)]) }
+        /// Live
+        public static var pickerLive: String { L10n.string("places.pickerLive", "Live") }
+        /// Choose a point on the map
+        public static var pickerMap: String { L10n.string("places.pickerMap", "Choose a point on the map") }
+        /// Use this point
+        public static var pickerMapDone: String { L10n.string("places.pickerMapDone", "Use this point") }
+        /// {count} m
+        public static func pickerMetres(count: String) -> String { L10n.format("places.pickerMetres", "%1$@ m", [L10n.Arg.string(count)]) }
+        /// Show what’s near me
+        public static var pickerNearMe: String { L10n.string("places.pickerNearMe", "Show what’s near me") }
+        /// Nothing matches “{query}”.
+        public static func pickerNoMatch(query: String) -> String { L10n.format("places.pickerNoMatch", "Nothing matches “%1$@”.", [L10n.Arg.string(query)]) }
+        /// On now
+        public static var pickerOnNow: String { L10n.string("places.pickerOnNow", "On now") }
+        /// Only the city: {city}
+        public static func pickerOnlyCity(city: String) -> String { L10n.format("places.pickerOnlyCity", "Only the city: %1$@", [L10n.Arg.string(city)]) }
+        /// Shows less than an exact place
+        public static var pickerOnlyCityDetail: String { L10n.string("places.pickerOnlyCityDetail", "Shows less than an exact place") }
+        /// Other places
+        public static var pickerOtherPlaces: String { L10n.string("places.pickerOtherPlaces", "Other places") }
+        /// Remove {name}
+        public static func pickerRemove(name: String) -> String { L10n.format("places.pickerRemove", "Remove %1$@", [L10n.Arg.string(name)]) }
+        /// Saved
+        public static var pickerSaved: String { L10n.string("places.pickerSaved", "Saved") }
+        /// Search events, spaces and places
+        public static var pickerSearch: String { L10n.string("places.pickerSearch", "Search events, spaces and places") }
+        /// Places couldn’t be searched right now.
+        public static var pickerSearchFailed: String { L10n.string("places.pickerSearchFailed", "Places couldn’t be searched right now.") }
+        /// Search
+        public static var pickerSearchShort: String { L10n.string("places.pickerSearchShort", "Search") }
+        /// Searching places…
+        public static var pickerSearching: String { L10n.string("places.pickerSearching", "Searching places…") }
+        /// Space
+        public static var pickerSpace: String { L10n.string("places.pickerSpace", "Space") }
+        /// Add a place
+        public static var pickerTitle: String { L10n.string("places.pickerTitle", "Add a place") }
+        /// You’re here
+        public static var pickerYoureHere: String { L10n.string("places.pickerYoureHere", "You’re here") }
+        /// Yours
+        public static var pickerYours: String { L10n.string("places.pickerYours", "Yours") }
         /// {name}, current city: {city}
         public static func pinCurrentCity(name: String, city: String) -> String { L10n.format("places.pinCurrentCity", "%1$@, current city: %2$@", [L10n.Arg.string(name), L10n.Arg.string(city)]) }
         /// Your latest post: {name}
@@ -10531,16 +10597,46 @@ extension L10n {
         public static var bufferFailed: String { L10n.string("schedule.bufferFailed", "The SocialHub post is scheduled. Check Buffer for destinations that couldn’t be scheduled.") }
         /// Manage this schedule in Buffer before editing or cancelling it here.
         public static var bufferManage: String { L10n.string("schedule.bufferManage", "Manage this schedule in Buffer before editing or cancelling it here.") }
+        /// Your Buffer accounts ({names}) are scheduled for the same time.
+        public static func bufferSameTime(names: String) -> String { L10n.format("schedule.bufferSameTime", "Your Buffer accounts (%1$@) are scheduled for the same time.", [L10n.Arg.string(names)]) }
+        /// Schedule
+        public static var button: String { L10n.string("schedule.button", "Schedule") }
         /// Cancel schedule
         public static var cancel: String { L10n.string("schedule.cancel", "Cancel schedule") }
         /// Couldn’t cancel the schedule.
         public static var cancelError: String { L10n.string("schedule.cancelError", "Couldn’t cancel the schedule.") }
+        /// Change the time: {when}
+        public static func changeTime(when: String) -> String { L10n.format("schedule.changeTime", "Change the time: %1$@", [L10n.Arg.string(when)]) }
+        /// that one goes to other accounts
+        public static var collisionChannels: String { L10n.string("schedule.collisionChannels", "that one goes to other accounts") }
+        /// that one goes to close friends
+        public static var collisionClose: String { L10n.string("schedule.collisionClose", "that one goes to close friends") }
+        /// that one goes to people you’ve met
+        public static var collisionMet: String { L10n.string("schedule.collisionMet", "that one goes to people you’ve met") }
+        /// {count, plural, one {and # more} other {and # more}}
+        public static func collisionMore(count: Int) -> String { L10n.plural("schedule.collisionMore", count: count, english: L10n.Forms(one: "and %1$lld more", other: "and %1$lld more"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {minutes, plural, one {# minute from another of your posts} other {# minutes from another of your posts}}
+        public static func collisionNear(minutes: Int) -> String { L10n.plural("schedule.collisionNear", count: minutes, english: L10n.Forms(one: "%1$lld minute from another of your posts", other: "%1$lld minutes from another of your posts"), [L10n.Arg.int(minutes)], countIndex: 0) }
+        /// Open the other post: {text}
+        public static func collisionOpen(text: String) -> String { L10n.format("schedule.collisionOpen", "Open the other post: %1$@", [L10n.Arg.string(text)]) }
+        /// that one is public
+        public static var collisionPublic: String { L10n.string("schedule.collisionPublic", "that one is public") }
+        /// Another of your posts goes out at this exact time
+        public static var collisionSame: String { L10n.string("schedule.collisionSame", "Another of your posts goes out at this exact time") }
+        /// Use {time} instead
+        public static func collisionUse(time: String) -> String { L10n.format("schedule.collisionUse", "Use %1$@ instead", [L10n.Arg.string(time)]) }
         /// Confirm cancellation
         public static var confirmCancel: String { L10n.string("schedule.confirmCancel", "Confirm cancellation") }
+        /// Date
+        public static var date: String { L10n.string("schedule.date", "Date") }
         /// Choose a date and time within the next 30 days.
         public static var dateRange: String { L10n.string("schedule.dateRange", "Choose a date and time within the next 30 days.") }
         /// Date and time
         public static var dateTime: String { L10n.string("schedule.dateTime", "Date and time") }
+        /// This day is full: {limit} posts a day. Pick another day.
+        public static func dayFull(limit: String) -> String { L10n.format("schedule.dayFull", "This day is full: %1$@ posts a day. Pick another day.", [L10n.Arg.string(limit)]) }
+        /// That day is already full with posts. Pick another day; your post is kept.
+        public static var dayFullError: String { L10n.string("schedule.dayFullError", "That day is already full with posts. Pick another day; your post is kept.") }
         /// Edit schedule
         public static var edit: String { L10n.string("schedule.edit", "Edit schedule") }
         /// No scheduled messages.
@@ -10563,6 +10659,8 @@ extension L10n {
         public static var newMessage: String { L10n.string("schedule.newMessage", "Schedule message") }
         /// Schedule post
         public static var newPost: String { L10n.string("schedule.newPost", "Schedule post") }
+        /// Schedule
+        public static var openSchedule: String { L10n.string("schedule.openSchedule", "Schedule") }
         /// The post hasn’t passed the safety checks yet.
         public static var postNotApproved: String { L10n.string("schedule.postNotApproved", "The post hasn’t passed the safety checks yet.") }
         /// Post scheduled.
@@ -10573,10 +10671,30 @@ extension L10n {
         public static var posts: String { L10n.string("schedule.posts", "Scheduled posts") }
         /// Scheduling limit reached.
         public static var rateLimited: String { L10n.string("schedule.rateLimited", "Scheduling limit reached.") }
+        /// Remove the time
+        public static var removeTime: String { L10n.string("schedule.removeTime", "Remove the time") }
         /// Couldn’t save the schedule.
         public static var saveError: String { L10n.string("schedule.saveError", "Couldn’t save the schedule.") }
+        /// Schedule for {when}
+        public static func scheduleFor(when: String) -> String { L10n.format("schedule.scheduleFor", "Schedule for %1$@", [L10n.Arg.string(when)]) }
+        /// Buffer at the same time
+        public static var scheduledBuffer: String { L10n.string("schedule.scheduledBuffer", "Buffer at the same time") }
+        /// Scheduled · {when}
+        public static func scheduledFor(when: String) -> String { L10n.format("schedule.scheduledFor", "Scheduled · %1$@", [L10n.Arg.string(when)]) }
+        /// Set time
+        public static var setTime: String { L10n.string("schedule.setTime", "Set time") }
+        /// Schedule this post
+        public static var sheetTitle: String { L10n.string("schedule.sheetTitle", "Schedule this post") }
+        /// Time
+        public static var time: String { L10n.string("schedule.time", "Time") }
+        /// That was quick. Wait a minute, then schedule the next one; your post is kept.
+        public static var tooFast: String { L10n.string("schedule.tooFast", "That was quick. Wait a minute, then schedule the next one; your post is kept.") }
+        /// Upcoming
+        public static var upcoming: String { L10n.string("schedule.upcoming", "Upcoming") }
         /// Waiting for the sender to sync
         public static var waiting: String { L10n.string("schedule.waiting", "Waiting for the sender to sync") }
+        /// You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.
+        public static var waitingFull: String { L10n.string("schedule.waitingFull", "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.") }
     }
 
     public enum Settings {

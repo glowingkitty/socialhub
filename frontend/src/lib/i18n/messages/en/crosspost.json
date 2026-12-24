@@ -124,5 +124,11 @@
   "alsoPostingDirectQueue": "Also posting to {services} (queue).",
   "connectCardTitle": "Post once, share everywhere",
   "connectCardBody": "Connect your social accounts and your posts here can go out to them too. No copy and paste.",
-  "connectCardButton": "Connect accounts"
+  "connectCardButton": "Connect accounts",
+  "alsoVia": "Also posting via Buffer:",
+  "alsoViaCompact": "Also posting via Buffer to {names}",
+  "thisPostOnly": "Tap an account to leave it out of this post. Your saved choice stays.",
+  "channelRow": "{name}, {service}",
+  "sentAs": "Sent as:",
+  "overBy": "{count, plural, one {{account}: # character too many} other {{account}: # characters too many}}"
 }

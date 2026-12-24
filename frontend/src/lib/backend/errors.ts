@@ -68,6 +68,10 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   registration_rate_limited: "errors.registrationRateLimited",
   guest_daily_call_limit: "errors.guestDailyCallLimit",
   rate_limited: "errors.rateLimited",
+  // Scheduled posts (owner, 23 Dec 2026): say what is full and what helps.
+  scheduled_day_full: "schedule.dayFullError",
+  scheduled_too_fast: "schedule.tooFast",
+  scheduled_waiting_full: "schedule.waitingFull",
   message_too_large: "errors.messageTooLarge",
   account_required: "errors.accountRequired",
   username_taken: "errors.usernameTaken",
