@@ -1,5 +1,5 @@
 {
- "purpose": "One-time answers from Marco for one exact release over one exact main. In such a release the web tests in `files` come from the commit `tests_from`, on the release and on main alike, and a failure that main has too does not block in any area. New failures, missing results and rust-test block as always. An entry does nothing for any other pair of commits. `app_texts`: the only app files the release may change, and only by adding texts.",
+ "purpose": "One-time answers from Marco for one exact release over one exact main. In such a release the web tests in `files` come from the commit `tests_from` (`more_tests`: further repaired files with their own commit), on the release and on main alike, and a failure that main has too does not block in any area. New failures, missing results and rust-test block as always. An entry does nothing for any other pair of commits. `app_texts`: the only app files the release may change, and only by adding texts.",
  "releases": [
   {
    "release": "afd8b9de5ed55e942b1670c18d3f9c86e9dcd43e",
@@ -89,6 +89,13 @@
     "frontend/tests/real/profile-backgrounds.spec.ts",
     "frontend/tests/real/profile-images.spec.ts",
     "frontend/tests/real/tabs.spec.ts"
+   ],
+   "more_tests": [
+    {
+     "from": "437cbda3af3e6c9fc2b73352be4c1d5720717dcc",
+     "file": "frontend/tests/real/post-drafts.spec.ts",
+     "why": "5510edc57 (in this release) hides the floating + while the composer is open, on purpose; the test now opens the sheet with + first. Every check is kept."
+    }
    ]
   }
  ]

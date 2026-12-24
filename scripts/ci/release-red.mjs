@@ -62,16 +62,29 @@ export const everFailed = (text) => new Set(text.split('\n').flatMap((row) => {
   return test && !['✓', '-'].includes(test[1]) ? [`${test[3]} › ${test[4]} [${test[2]}]`] : [];
 }));
 
+/** Spec names (no folder or extension) that a complete run passed without one failure. */
+export function greenSpecs(run) {
+  if (!run.complete) return [];
+  const specs = new Map();
+  for (const [id, status] of run.results) {
+    const name = id.split('.spec.ts › ')[0].replace(/^.*\//, '');
+    specs.set(name, (specs.get(name) ?? true) && status !== 'failed');
+  }
+  return [...specs].filter(([, green]) => green).map(([name]) => name);
+}
+
 const merge = (runs) => new Map(runs.flatMap((run) => [...run.results]));
 export const failures = (runs) => [...merge(runs)].filter(([, status]) => status === 'failed').map(([id]) => id).sort();
 
+const repairable = (file) => /^frontend\/tests\/real\/[\w.-]+\.ts$/.test(file ?? '');
 /** Marco's exception for exactly this release over exactly this main, or null. */
 export function exceptionFor(all, release, main) {
   const found = all.releases.filter((entry) => entry.release === release && entry.main === main);
   if (!found.length) return null;
   const [entry] = found;
   if (found.length > 1 || !/^[0-9a-f]{16}$/.test(entry.receipt ?? '') || !/^[0-9a-f]{40}$/.test(entry.tests_from ?? '')
-    || !entry.files?.length || !entry.files.every((file) => /^frontend\/tests\/real\/[\w.-]+\.ts$/.test(file))) {
+    || !entry.files?.length || !entry.files.every(repairable)
+    || !(entry.more_tests ?? []).every(({ from, file, why }) => /^[0-9a-f]{40}$/.test(from ?? '') && repairable(file) && why)) {
     throw new Error(`${exceptionsPath}: bad entry for ${release}`);
   }
   return entry;

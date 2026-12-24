@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { everFailed, exceptionFor, failures, judge, onlyAddsTexts, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, failures, greenSpecs, judge, onlyAddsTexts, readRun, validate } from './release-red.mjs';
 
 const row = (mark, title, file = 'calls.spec.ts', project = 'chromium') => `  ${mark}   4 [${project}] › tests/real/${file}:40:1 › ${title} (38.1s)`;
 const run = (rows, code) => readRun({ code, text: [...rows,
@@ -97,4 +97,10 @@ test('an app text file may only gain texts', () => {
   assert.equal(onlyAddsTexts(swift, 'a\nb\n', 'a\nnew\nb\n'), true);
   assert.equal(onlyAddsTexts(swift, 'a\nb\n', 'a\nB\n'), false);
   assert.equal(onlyAddsTexts('apple/App.swift', 'a', 'a\nb'), false, 'no other app file');
+});
+
+test('only specs without any failure in a complete run count as passed', () => {
+  const rows = [row('✓', 'a'), row('✘', 'b'), row('✓', 'c', 'login.spec.ts'), row('-', 'd', 'billing.spec.ts')];
+  assert.deepEqual(greenSpecs(run(rows, 1)), ['login', 'billing']);
+  assert.deepEqual(greenSpecs(readRun({ code: 124, text: rows.join('\n') })), []);
 });

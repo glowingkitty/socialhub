@@ -25,7 +25,7 @@ import {
 import { appleRelevant } from './apple-relevant.mjs';
 import { releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
-import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, judge, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, validate } from './release-red.mjs';
 
 const [revision, mode = '', ...extra] = process.argv.slice(2);
 if (!isSha(revision ?? '') || !['', '--check', '--release'].includes(mode) || extra.length) throw new Error('usage: promote-server.mjs FULL_SHA [--check | --release]');
@@ -82,17 +82,6 @@ const tests = releaseTests({
   green: tier1Record.state === 'success' && tier1Record.backend === 0 && !tier1Record.real_red_on_dev?.length
     ? (tier1Record.real_specs ?? []).map((spec) => spec.replace(/^.*\/|\.spec\.ts$/g, '')) : [],
 });
-log(`Server tests: ${tests.rust.join(', ')}`);
-log(`Real-backend tests: ${tests.web.join(', ')}${tests.reused.length ? `; already green on this revision: ${tests.reused.join(', ')}` : ''}`);
-if (tests.uncovered.length) log(`No direct test, core flows only: ${tests.uncovered.join(', ')}`);
-const rustParts = split(tests.rust, config.seconds.rust, config.sandboxes.rust);
-const webParts = split(tests.web, config.seconds.web, config.sandboxes.web);
-const webArgs = (part) => ['web-core', ...part.map((name) => `tests/real/${name}.spec.ts`), '--retries=0'];
-const jobs = [
-  ...rustParts.map((part, n) => [`rust-test ${n + 1}/${rustParts.length}`, 'rust-test', '-p', 'socialhub-server', ...part.flatMap((name) => ['--test', name]), '--no-fail-fast', '--', '--test-threads=4']),
-  ...webParts.map((part, n) => [`web-core ${n + 1}/${webParts.length}`, ...webArgs(part)]),
-];
-const suites = jobs.map(([name]) => name);
 // The current list on dev decides, also for an older revision: a fixed test never comes back.
 const list = JSON.parse(git('show', `origin/dev:${excusedPath}`));
 const wrong = validate(list);
@@ -100,7 +89,8 @@ if (wrong.length) throw new Error(`${excusedPath}: ${wrong.join('; ')}`);
 // Test tooling always comes from dev, so an older release gets the fast set-up too; an exception adds
 // the repaired tests. Nothing else of `commit` changes.
 const tooling = ['scripts/e2b/suite.sh'];
-const overlay = [...tooling.map((file) => [sha('origin/dev'), file]), ...(exception?.files ?? []).map((file) => [exception.tests_from, file])];
+const overlay = [...tooling.map((file) => [sha('origin/dev'), file]), ...(exception?.files ?? []).map((file) => [exception.tests_from, file]),
+  ...(exception?.more_tests ?? []).map(({ from, file }) => [from, file])];
 const forTesting = (commit) => {
   const folder = mkdtempSync(join(tmpdir(), 'release-tests-'));
   try {
@@ -120,8 +110,40 @@ const forTesting = (commit) => {
 };
 const testRelease = forTesting(revision);
 const testMain = forTesting(main);
-if (exception) log(`Marco's exception for this release (receipt ${exception.receipt}): ${exception.files.length} repaired test files on both versions; a failure main has too does not block, a new one does`);
-const logs = join(state, 'promotions', revision);
+if (exception) log(`Marco's exception for this release (receipt ${exception.receipt}): ${overlay.length - tooling.length} repaired test files on both versions; a failure main has too does not block, a new one does`);
+// A second check of the same release over the same main runs only what did not pass yet (Marco, 24 Dec
+// 2026: "never repeat a test already green on it"). The proof is the kept log, not the record alone; a
+// web test counts only while its file is the same in both test versions.
+const earlier = (() => { try { return JSON.parse(readFileSync(recordFile, 'utf8')); } catch { return null; } })();
+const passedBefore = { rust: [], web: [], from: [] };
+if (earlier?.sha === revision && earlier.previous_sha === main && earlier.tests && earlier.test_commits?.release) {
+  const logOf = (name) => { try { return readFileSync(join(earlier.logs, `release-${name.replace(/\W+/g, '-')}.log`), 'utf8'); } catch { return ''; } };
+  const sameFile = (file) => { try { return git('rev-parse', `${earlier.test_commits.release}:${file}`) === git('rev-parse', `${testRelease}:${file}`); } catch { return false; } };
+  split(earlier.tests.rust, config.seconds.rust, config.sandboxes.rust).forEach((part, n, all) => {
+    const name = `rust-test ${n + 1}/${all.length}`;
+    if (earlier.suites[name] === 0 && part.every((test) => logOf(name).includes(`Running tests/${test}.rs`))) passedBefore.rust.push(...part);
+  });
+  for (const [name, code] of Object.entries(earlier.suites).filter(([suite]) => suite.startsWith('web-core'))) {
+    passedBefore.web.push(...greenSpecs(readRun({ code, text: logOf(name) })).filter((spec) => sameFile(`frontend/tests/real/${spec}.spec.ts`)));
+  }
+  passedBefore.rust.push(...(earlier.passed_before?.rust ?? []));
+  passedBefore.web.push(...(earlier.passed_before?.web ?? []).filter((spec) => sameFile(`frontend/tests/real/${spec}.spec.ts`)));
+  passedBefore.from = [...(earlier.passed_before?.from ?? []), earlier.logs];
+  if (passedBefore.rust.length + passedBefore.web.length) log(`Already passed on this release, not repeated (${earlier.logs}): ${[...passedBefore.rust, ...passedBefore.web].join(', ')}`);
+}
+const toRun = { rust: tests.rust.filter((name) => !passedBefore.rust.includes(name)), web: tests.web.filter((name) => !passedBefore.web.includes(name)) };
+log(`Server tests: ${toRun.rust.join(', ') || 'none left'}`);
+log(`Real-backend tests: ${toRun.web.join(', ') || 'none left'}${tests.reused.length ? `; already green on this revision: ${tests.reused.join(', ')}` : ''}`);
+if (tests.uncovered.length) log(`No direct test, core flows only: ${tests.uncovered.join(', ')}`);
+const rustParts = split(toRun.rust, config.seconds.rust, config.sandboxes.rust);
+const webParts = split(toRun.web, config.seconds.web, config.sandboxes.web);
+const webArgs = (part) => ['web-core', ...part.map((name) => `tests/real/${name}.spec.ts`), '--retries=0'];
+const jobs = [
+  ...rustParts.map((part, n) => [`rust-test ${n + 1}/${rustParts.length}`, 'rust-test', '-p', 'socialhub-server', ...part.flatMap((name) => ['--test', name]), '--no-fail-fast', '--', '--test-threads=4']),
+  ...webParts.map((part, n) => [`web-core ${n + 1}/${webParts.length}`, ...webArgs(part)]),
+];
+const suites = jobs.map(([name]) => name);
+const logs = join(state, 'promotions', revision, new Date().toISOString().replace(/\W/g, ''));
 mkdirSync(logs, { recursive: true, mode: 0o700 });
 /** One E2B run: shown here and kept in a file, so every excuse can be checked later. */
 const run = (name, commit, args) => new Promise((resolve, reject) => {
@@ -171,7 +193,7 @@ if (again) {
 const record = {
   sha: revision, previous_sha: main, kind: 'server-only', started: new Date(started).toISOString(),
   suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])),
-  exception, test_commits: { release: testRelease, main: testMain }, tests, minutes: Object.fromEntries(suites.map((suite, n) => [suite, runs[n].minutes])), main_also_failed: [...mainAlso],
+  exception, test_commits: { release: testRelease, main: testMain }, tests: toRun, passed_before: passedBefore, minutes: Object.fromEntries(suites.map((suite, n) => [suite, runs[n].minutes])), main_also_failed: [...mainAlso],
   main_suites: mainRuns.map(({ code }) => code), problems: verdict.problems, blocked: verdict.blocked, excused: verdict.excused, logs,
   seconds: Math.round((Date.now() - started) / 1000),
 };

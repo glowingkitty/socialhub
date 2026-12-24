@@ -10,7 +10,7 @@ export const state = process.env.SOCIALHUB_CI_STATE ?? join(mainCheckout, '.loca
 export const tier1 = 'socialhub/tier-1';
 export const promotion = 'socialhub/promotion';
 export const log = (message) => console.log(`CI ${message}`);
-export const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+export const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim();
 export const sha = (ref) => git('rev-parse', '--verify', `${ref}^{commit}`);
 export const isSha = (value) => /^[0-9a-f]{40}$/.test(value);
 export const fetchBranches = () => git('fetch', '--quiet', 'origin', 'main', 'dev');
