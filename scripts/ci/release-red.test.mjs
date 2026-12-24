@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { everFailed, failures, judge, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, failures, judge, readRun, validate } from './release-red.mjs';
 
 const row = (mark, title, file = 'calls.spec.ts', project = 'chromium') => `  ${mark}   4 [${project}] › tests/real/${file}:40:1 › ${title} (38.1s)`;
 const run = (rows, code) => readRun({ code, text: [...rows,
@@ -63,4 +63,26 @@ test('the list only gets shorter and a fix cannot be taken back', () => {
   assert.equal(validate({ tests: [entry('c')] }, base).length, 1);
   assert.equal(validate({ tests: [entry('a', { status: 'fixed' })] }, base).length, 1);
   assert.deepEqual(validate(JSON.parse(readFileSync('tests/release-excused.json', 'utf8'))), []);
+});
+
+test("Marco's exception covers one exact release and main, and never a new failure", () => {
+  const all = JSON.parse(readFileSync('tests/release-exceptions.json', 'utf8'));
+  for (const { release, main } of all.releases) {
+    assert.equal(exceptionFor(all, release, main).release, release);
+    assert.equal(exceptionFor(all, release, fixed), null);
+    assert.equal(exceptionFor(all, fixed, main), null);
+  }
+  const bad = { releases: [{ ...all.releases[0], files: ['frontend/src/app.ts'] }] };
+  assert.throws(() => exceptionFor(bad, bad.releases[0].release, bad.releases[0].main), /bad entry/);
+  const exception = all.releases[0];
+  const red = run([row('✘', 'video')], 1), green = run([row('✓', 'video')], 0);
+  const id = 'calls.spec.ts › video [chromium]';
+  const check = (release, main, tests, more = {}) => judge({ release, main, list: { tests }, core: { web: [{ id: 'frontend/tests/real/calls.spec.ts › vid' }] }, contains: () => false, exception, ...more });
+  assert.equal(check([red], [red], [entry('video', { area: 'privacy' })]).ok, true, 'privacy and core, broken on main');
+  assert.deepEqual(check([red], [red], []).excused.map((e) => e.id), [id], 'not listed, still reported');
+  assert.equal(check([red], [green], [entry('video')]).ok, false, 'new');
+  assert.equal(check([red], [green], [], { mainAlso: new Set([id]) }).ok, true, 'main failed it in a repeat');
+  assert.equal(check([red], [green], [], { mainAlso: new Set(['other']) }).ok, false);
+  assert.equal(check([red], [red], [entry('video', { status: 'fixed', fixed_in: fixed })], { contains: () => true }).ok, false, 'the release contains the fix');
+  assert.equal(check([red], [readRun({ code: 124, text: row('✘', 'video') })], []).ok, false, 'main gave no complete result');
 });

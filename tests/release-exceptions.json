@@ -1,0 +1,48 @@
+{
+ "purpose": "One-time answers from Marco for one exact release over one exact main. In such a release the web tests in `files` come from the commit `tests_from`, on the release and on main alike, and a failure that main has too does not block in any area. New failures, missing results and rust-test block as always. An entry does nothing for any other pair of commits.",
+ "releases": [
+  {
+   "release": "afd8b9de5ed55e942b1670c18d3f9c86e9dcd43e",
+   "main": "1955b55ed91b4ef67004248e9b5bafc9017b817a",
+   "receipt": "5715fd63fc48648a",
+   "words": "The posting limit release may be checked with the repaired tests and may go live despite failures that also exist on production today, including those in login and privacy. [...] new failures still block.",
+   "tests_from": "48ad83d135ed47b790b046d0e4c28f7333f980be",
+   "files": [
+    "frontend/tests/real/about-story.spec.ts",
+    "frontend/tests/real/account-contacts.spec.ts",
+    "frontend/tests/real/backend.ts",
+    "frontend/tests/real/billing-welcome.spec.ts",
+    "frontend/tests/real/billing.spec.ts",
+    "frontend/tests/real/calls.spec.ts",
+    "frontend/tests/real/chat-files.spec.ts",
+    "frontend/tests/real/chat-link-preview.spec.ts",
+    "frontend/tests/real/chat-media.spec.ts",
+    "frontend/tests/real/chat-place.spec.ts",
+    "frontend/tests/real/chat-receipts.spec.ts",
+    "frontend/tests/real/chat-sending.spec.ts",
+    "frontend/tests/real/chat-stickers.spec.ts",
+    "frontend/tests/real/circles-private.spec.ts",
+    "frontend/tests/real/community-catalog.spec.ts",
+    "frontend/tests/real/community-channels.spec.ts",
+    "frontend/tests/real/connected.spec.ts",
+    "frontend/tests/real/contact-invites.spec.ts",
+    "frontend/tests/real/disappearing.spec.ts",
+    "frontend/tests/real/group-calls.spec.ts",
+    "frontend/tests/real/group-chats.spec.ts",
+    "frontend/tests/real/group-invite-links.spec.ts",
+    "frontend/tests/real/group-profiles.spec.ts",
+    "frontend/tests/real/message-requests.spec.ts",
+    "frontend/tests/real/message-summaries.spec.ts",
+    "frontend/tests/real/onboarding-daily.spec.ts",
+    "frontend/tests/real/own-about.ts",
+    "frontend/tests/real/people-filters.spec.ts",
+    "frontend/tests/real/post-audio.spec.ts",
+    "frontend/tests/real/posting.spec.ts",
+    "frontend/tests/real/private-name.spec.ts",
+    "frontend/tests/real/profile-backgrounds.spec.ts",
+    "frontend/tests/real/profile-images.spec.ts",
+    "frontend/tests/real/tabs.spec.ts"
+   ]
+  }
+ ]
+}

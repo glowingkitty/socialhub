@@ -8,18 +8,20 @@
 // server, migration and real-backend suites (E2B rust-test and web-core) must pass on exactly REV.
 // A real-backend test that is broken on main too, in a complete web-core run of exactly that main made
 // in the same check, does not block (Marco, 24 Dec 2026; rules and exceptions in release-red.mjs). The
-// excused tests are printed with every release and kept in its record.
+// excused tests are printed with every release and kept in its record. One exact release may have an
+// exception from Marco (tests/release-exceptions.json).
 // Only then: socialhub/promotion success on REV, main fast-forwards to REV through the integration
 // lock and the host hook, and the production backend request is queued, as after a full run.
 import { execFileSync, spawn } from 'node:child_process';
-import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ancestor, checkStatus, fetchBranches, git, isSha, lockedGit, log, promotion, sha, state, status, tier1,
 } from './github.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 import { loadCore } from './quarantine.mjs';
-import { everFailed, excusedPath, judge, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, exceptionsPath, excusedPath, failures, judge, readRun, validate } from './release-red.mjs';
 
 const revision = process.argv[2];
 if (!isSha(revision ?? '')) throw new Error('usage: promote-server.mjs FULL_SHA');
@@ -52,6 +54,25 @@ const suites = jobs.map(([name]) => name);
 const list = JSON.parse(git('show', `origin/dev:${excusedPath}`));
 const wrong = validate(list);
 if (wrong.length) throw new Error(`${excusedPath}: ${wrong.join('; ')}`);
+const exception = exceptionFor(JSON.parse(git('show', `origin/dev:${exceptionsPath}`)), revision, main);
+/** `commit` with the exception's repaired test files and nothing else changed. */
+const withRepairedTests = (commit) => {
+  if (!exception) return commit;
+  const folder = mkdtempSync(join(tmpdir(), 'release-tests-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(folder, 'index') };
+    const plumb = (...args) => execFileSync('git', args, { encoding: 'utf8', env }).trim();
+    plumb('read-tree', commit);
+    for (const file of exception.files) plumb('update-index', '--add', '--cacheinfo', `100644,${plumb('rev-parse', `${exception.tests_from}:${file}`)},${file}`);
+    const made = plumb('commit-tree', plumb('write-tree'), '-p', commit, '-m', `Release check of ${commit}: repaired tests from ${exception.tests_from}`);
+    const other = git('diff', '--name-only', commit, made).split('\n').filter((file) => file && !exception.files.includes(file));
+    if (other.length) throw new Error(`The repaired tests changed other files: ${other.join(', ')}`);
+    return made;
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+};
+const webRelease = withRepairedTests(revision);
+const webMain = withRepairedTests(main);
+if (exception) log(`Marco's exception for this release (receipt ${exception.receipt}): ${exception.files.length} repaired test files on both versions (${webRelease.slice(0, 12)}, ${webMain.slice(0, 12)}); a failure main has too does not block, a new one does`);
 const logs = join(state, 'promotions', revision);
 mkdirSync(logs, { recursive: true, mode: 0o700 });
 /** One E2B run: shown here and kept in a file, so every excuse can be checked later. */
@@ -68,24 +89,34 @@ const run = (name, commit, timeout, args) => new Promise((resolve, reject) => {
 });
 // main runs beside the release, in the same three parts: the comparison is of the same day and setup.
 const [runs, mainRuns] = await Promise.all([
-  Promise.all(jobs.map(([name, timeout, ...args]) => run(`release ${name}`, revision, timeout, args))),
-  Promise.all(Array.from({ length: parts }, (_, n) => run(`main web-core ${n + 1}/${parts}`, main, '3600', shard(n)))),
+  Promise.all(jobs.map(([name, timeout, ...args]) => run(`release ${name}`, name === 'rust-test' ? revision : webRelease, timeout, args))),
+  Promise.all(Array.from({ length: parts }, (_, n) => run(`main web-core ${n + 1}/${parts}`, webMain, '3600', shard(n)))),
 ]);
 const codes = runs.map(({ code }) => code);
-const verdict = judge({ release: runs.slice(1).map(readRun), main: mainRuns.map(readRun), list, core: loadCore(), contains: (commit) => ancestor(commit, revision) });
+const facts = { release: runs.slice(1).map(readRun), main: mainRuns.map(readRun), list, core: loadCore(), contains: (commit) => ancestor(commit, revision), exception };
+let verdict = judge(facts);
+const fresh = verdict.blocked.filter((entry) => entry.new);
+const files = [...new Set(fresh.map(({ id }) => `tests/real/${id.split(' › ')[0]}`))];
+const repeat = (name, commit, ...more) => run(name, commit, '3600', ['web-core', ...files, ...more, '--retries=0']);
+// A failure only on the release blocks in any case; two more runs say whether it is flaky or real.
+// With an exception main repeats it too, each time in its own sandbox: leftovers of an earlier
+// repeat must not make main look broken.
+const [again, ...mainAgain] = fresh.length ? await Promise.all([
+  repeat('release repeat', webRelease, '--repeat-each=2'),
+  ...(exception ? [1, 2, 3].map((n) => repeat(`main repeat ${n}`, webMain)) : []),
+]) : [null];
+const mainAlso = new Set(mainAgain.map(readRun).filter(({ complete }) => complete).flatMap((one) => failures([one])));
+if (mainAlso.size) verdict = judge({ ...facts, mainAlso });
 if (codes[0] !== 0) verdict.problems.push(`rust-test failed (exit ${codes[0]})`);
 verdict.ok &&= codes[0] === 0;
-// A failure only on the release blocks in any case; two more runs say whether it is flaky or real.
-const fresh = verdict.blocked.filter((entry) => entry.new);
-if (fresh.length) {
-  const files = [...new Set(fresh.map(({ id }) => `tests/real/${id.split(' › ')[0]}`))];
-  const again = await run('release repeat', revision, '3600', ['web-core', ...files, '--repeat-each=2', '--retries=0']);
+if (again) {
   const failedAgain = everFailed(again.text);
-  for (const entry of fresh) entry.why += again.code === 0 || (again.code === 1 && failedAgain.size) ? (failedAgain.has(entry.id) ? '; failed again: real' : '; passed twice when repeated: flaky') : '; the repeat gave no result';
+  for (const entry of verdict.blocked.filter((one) => one.new)) entry.why += again.code === 0 || (again.code === 1 && failedAgain.size) ? (failedAgain.has(entry.id) ? '; failed again: real' : '; passed twice when repeated: flaky') : '; the repeat gave no result';
 }
 const record = {
   sha: revision, previous_sha: main, kind: 'server-only', started: new Date(started).toISOString(),
   suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])),
+  exception, web_commits: { release: webRelease, main: webMain }, main_also_failed: [...mainAlso],
   main_suites: mainRuns.map(({ code }) => code), problems: verdict.problems, blocked: verdict.blocked, excused: verdict.excused, logs,
   seconds: Math.round((Date.now() - started) / 1000),
 };

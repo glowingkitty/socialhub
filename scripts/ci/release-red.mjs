@@ -7,6 +7,10 @@
 //   - it is on tests/release-excused.json, which only shrinks, and the release does not contain its fix;
 //   - it is not about payments, login or privacy, and not a core flow (tests/core-flows.json: they gate
 //     every promotion, owner, 22 Dec 2026).
+// One release may differ: tests/release-exceptions.json names an exact release and main with Marco's
+// receipt. There the repaired web tests run on both, and a failure that main has too is excused in any
+// area, listed or not. A test that fails now and then may pass on main by chance, so there main repeats
+// it too; only a real failure of main in a complete run counts.
 // Everything else blocks: a failure only on the release (it is repeated to tell flaky from real, and
 // blocks either way), a missing result, tests that did not run, a timeout, a lost sandbox.
 //
@@ -18,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { isCore } from './quarantine.mjs';
 
 export const excusedPath = 'tests/release-excused.json';
+export const exceptionsPath = 'tests/release-exceptions.json';
 const guarded = new Set(['payments', 'login', 'privacy']);
 const areas = new Set([...guarded, 'other']);
 const causes = new Set(['app bug', 'outdated test', 'unknown']);
@@ -59,8 +64,21 @@ export const everFailed = (text) => new Set(text.split('\n').flatMap((row) => {
 const merge = (runs) => new Map(runs.flatMap((run) => [...run.results]));
 export const failures = (runs) => [...merge(runs)].filter(([, status]) => status === 'failed').map(([id]) => id).sort();
 
-/** `contains(commit)`: whether the release contains that commit. */
-export function judge({ release, main, list, core, contains }) {
+/** Marco's exception for exactly this release over exactly this main, or null. */
+export function exceptionFor(all, release, main) {
+  const found = all.releases.filter((entry) => entry.release === release && entry.main === main);
+  if (!found.length) return null;
+  const [entry] = found;
+  if (found.length > 1 || !/^[0-9a-f]{16}$/.test(entry.receipt ?? '') || !/^[0-9a-f]{40}$/.test(entry.tests_from ?? '')
+    || !entry.files?.length || !entry.files.every((file) => /^frontend\/tests\/real\/[\w.-]+\.ts$/.test(file))) {
+    throw new Error(`${exceptionsPath}: bad entry for ${release}`);
+  }
+  return entry;
+}
+
+/** `contains(commit)`: whether the release contains that commit. `exception`: see exceptionFor.
+ *  `mainAlso`: tests that failed in further complete runs of the same main. */
+export function judge({ release, main, list, core, contains, exception = null, mainAlso = new Set() }) {
   const problems = [];
   release.forEach((run, n) => { if (!run.complete) problems.push(`web-core part ${n + 1} of the release gave no complete result (exit ${run.code})`); });
   const failed = failures(release);
@@ -71,15 +89,16 @@ export function judge({ release, main, list, core, contains }) {
   const blocked = [];
   for (const id of failed) {
     const entry = entries.get(id);
-    const before = onMain.get(id);
+    const before = mainAlso.has(id) ? 'failed' : onMain.get(id);
     const why = before !== 'failed' ? `only on the release (main: ${before ?? 'no result'})`
-      : !entry ? `not on ${excusedPath}`
-        : guarded.has(entry.area) || !areas.has(entry.area) ? `${entry.area ?? 'no area'}: always blocks`
-          : isCore(core, 'web', `frontend/tests/real/${id}`) ? 'core flow: always blocks'
-          : entry.fixed_in && contains(entry.fixed_in) ? `fixed in ${entry.fixed_in}, which this release contains`
-            : null;
+      : entry?.fixed_in && contains(entry.fixed_in) ? `fixed in ${entry.fixed_in}, which this release contains`
+        : exception ? null
+          : !entry ? `not on ${excusedPath}`
+            : guarded.has(entry.area) || !areas.has(entry.area) ? `${entry.area ?? 'no area'}: always blocks`
+              : isCore(core, 'web', `frontend/tests/real/${id}`) ? 'core flow: always blocks'
+                : null;
     if (why) blocked.push({ id, why, new: before !== 'failed' });
-    else excused.push(entry);
+    else excused.push(entry ?? { id, area: 'not listed', cause: 'unknown', owner: 'none yet', status: 'open' });
   }
   return { ok: !problems.length && !blocked.length, problems, blocked, excused };
 }
