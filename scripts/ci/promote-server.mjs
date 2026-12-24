@@ -6,15 +6,20 @@
 // Allowed only when nothing between main and REV reaches an app build (scripts/ci/apple-relevant.mjs;
 // otherwise the full run promotes) and REV is an integrated dev revision with Tier 1 success. Then the
 // server, migration and real-backend suites (E2B rust-test and web-core) must pass on exactly REV.
+// A real-backend test that is broken on main too, in a complete web-core run of exactly that main made
+// in the same check, does not block (Marco, 24 Dec 2026; rules and exceptions in release-red.mjs). The
+// excused tests are printed with every release and kept in its record.
 // Only then: socialhub/promotion success on REV, main fast-forwards to REV through the integration
 // lock and the host hook, and the production backend request is queued, as after a full run.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  ancestor, checkStatus, fetchBranches, git, isSha, lockedGit, log, processResult, promotion, sha, state, status, tier1,
+  ancestor, checkStatus, fetchBranches, git, isSha, lockedGit, log, promotion, sha, state, status, tier1,
 } from './github.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
+import { loadCore } from './quarantine.mjs';
+import { everFailed, excusedPath, judge, readRun, validate } from './release-red.mjs';
 
 const revision = process.argv[2];
 if (!isSha(revision ?? '')) throw new Error('usage: promote-server.mjs FULL_SHA');
@@ -36,22 +41,62 @@ status(revision, promotion, 'pending', 'Server-only release: rust-test and web-c
 // web-core alone takes over 70 min in one sandbox (24 Dec 2026), so three run it: Playwright's shards
 // split the spec files, every test still runs exactly once and every part must pass.
 const parts = 3;
+const shard = (n) => ['web-core', `--shard=${n + 1}/${parts}`, '--retries=0'];
 const jobs = [
   // rust-test reached 57-67 min by 24 Dec 2026, so it gets 90 min; cargo takes no --retries.
   ['rust-test', '5400', 'rust-test'],
-  ...Array.from({ length: parts }, (_, n) => [`web-core ${n + 1}/${parts}`, '3600', 'web-core', `--shard=${n + 1}/${parts}`, '--retries=0']),
+  ...Array.from({ length: parts }, (_, n) => [`web-core ${n + 1}/${parts}`, '3600', ...shard(n)]),
 ];
 const suites = jobs.map(([name]) => name);
-const codes = await Promise.all(jobs.map(([, timeout, ...suite]) =>
-  processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', timeout, ...suite, '--skip-quarantined'])));
+// The current list on dev decides, also for an older revision: a fixed test never comes back.
+const list = JSON.parse(git('show', `origin/dev:${excusedPath}`));
+const wrong = validate(list);
+if (wrong.length) throw new Error(`${excusedPath}: ${wrong.join('; ')}`);
+const logs = join(state, 'promotions', revision);
+mkdirSync(logs, { recursive: true, mode: 0o700 });
+/** One E2B run: shown here and kept in a file, so every excuse can be checked later. */
+const run = (name, commit, timeout, args) => new Promise((resolve, reject) => {
+  const file = createWriteStream(join(logs, `${name.replace(/\W+/g, '-')}.log`), { mode: 0o600 });
+  const child = spawn('scripts/e2b.sh', ['--revision', commit, '--timeout', timeout, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '';
+  for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+    stream.setEncoding('utf8');
+    stream.on('data', (chunk) => { if (stream === child.stdout) text += chunk; out.write(chunk); file.write(chunk); });
+  }
+  child.once('error', reject);
+  child.once('close', (code) => { file.end(); resolve({ code: code ?? 1, text }); });
+});
+// main runs beside the release, in the same three parts: the comparison is of the same day and setup.
+const [runs, mainRuns] = await Promise.all([
+  Promise.all(jobs.map(([name, timeout, ...args]) => run(`release ${name}`, revision, timeout, args))),
+  Promise.all(Array.from({ length: parts }, (_, n) => run(`main web-core ${n + 1}/${parts}`, main, '3600', shard(n)))),
+]);
+const codes = runs.map(({ code }) => code);
+const verdict = judge({ release: runs.slice(1).map(readRun), main: mainRuns.map(readRun), list, core: loadCore(), contains: (commit) => ancestor(commit, revision) });
+if (codes[0] !== 0) verdict.problems.push(`rust-test failed (exit ${codes[0]})`);
+verdict.ok &&= codes[0] === 0;
+// A failure only on the release blocks in any case; two more runs say whether it is flaky or real.
+const fresh = verdict.blocked.filter((entry) => entry.new);
+if (fresh.length) {
+  const files = [...new Set(fresh.map(({ id }) => `tests/real/${id.split(' › ')[0]}`))];
+  const again = await run('release repeat', revision, '3600', ['web-core', ...files, '--repeat-each=2', '--retries=0']);
+  const failedAgain = everFailed(again.text);
+  for (const entry of fresh) entry.why += again.code === 0 || (again.code === 1 && failedAgain.size) ? (failedAgain.has(entry.id) ? '; failed again: real' : '; passed twice when repeated: flaky') : '; the repeat gave no result';
+}
 const record = {
   sha: revision, previous_sha: main, kind: 'server-only', started: new Date(started).toISOString(),
-  suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])), seconds: Math.round((Date.now() - started) / 1000),
+  suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])),
+  main_suites: mainRuns.map(({ code }) => code), problems: verdict.problems, blocked: verdict.blocked, excused: verdict.excused, logs,
+  seconds: Math.round((Date.now() - started) / 1000),
 };
 mkdirSync(join(state, 'promotions'), { recursive: true, mode: 0o700 });
 const save = () => writeFileSync(join(state, 'promotions', `${revision}.json`), JSON.stringify(record, null, 2), { mode: 0o600 });
-if (codes.some((code) => code !== 0)) {
-  status(revision, promotion, 'failure', `Server-only release: ${suites.filter((_, i) => codes[i]).join(', ')} failed`);
+log(`Excused in this release, broken on main ${main.slice(0, 12)} too: ${verdict.excused.length}`);
+for (const entry of verdict.excused) log(`  excused: ${entry.id} (${entry.cause}, ${entry.status}, owner ${entry.owner})`);
+for (const { id, why } of verdict.blocked) log(`  BLOCKS: ${id} (${why})`);
+for (const problem of verdict.problems) log(`  BLOCKS: ${problem}`);
+if (!verdict.ok) {
+  status(revision, promotion, 'failure', `Server-only release: ${verdict.blocked.length} blocking failures, ${verdict.problems.length} problems`);
   record.status = 'failed';
   save();
   log(`Server-only promotion stopped: ${JSON.stringify(record.suites)}`);
@@ -59,7 +104,9 @@ if (codes.some((code) => code !== 0)) {
 }
 fetchBranches();
 if (sha('origin/main') !== main) throw new Error('Main moved during the run; start again');
-status(revision, promotion, 'success', 'Server-only release: rust-test and web-core passed on this revision');
+status(revision, promotion, 'success', verdict.excused.length
+  ? `Server-only release: no new failure; ${verdict.excused.length} tests broken on main too are excused`
+  : 'Server-only release: rust-test and web-core passed on this revision');
 lockedGit(join(state, 'integration.lock'), 'push', 'origin', `${revision}:refs/heads/main`);
 fetchBranches();
 if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');

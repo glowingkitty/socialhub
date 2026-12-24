@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { everFailed, failures, judge, readRun, validate } from './release-red.mjs';
+
+const row = (mark, title, file = 'calls.spec.ts', project = 'chromium') => `  ${mark}   4 [${project}] › tests/real/${file}:40:1 › ${title} (38.1s)`;
+const run = (rows, code) => readRun({ code, text: [...rows,
+  ...['failed', 'passed'].map((word) => [rows.filter((r) => r.includes(word === 'passed' ? '✓' : '✘')).length, word])
+    .filter(([n]) => n).map(([n, word]) => `  ${n} ${word}${word === 'passed' ? ' (3.2m)' : ''}`)].join('\n') });
+const entry = (title, more = {}) => ({ id: `calls.spec.ts › ${title} [chromium]`, area: 'other', cause: 'unknown', owner: 'chat', status: 'open', ...more });
+const fixed = 'a'.repeat(40);
+const verdict = (release, main, tests, contains = () => false, core = { web: [] }) => judge({ release, main, list: { tests }, core, contains });
+
+test('results are read per test and browser; counts must match', () => {
+  const read = run([row('✓', 'rings'), `\x1b[31m${row('✘', 'video › both ways')}\x1b[39m`], 1);
+  assert.equal(read.complete, true);
+  assert.deepEqual(failures([read]), ['calls.spec.ts › video › both ways [chromium]']);
+  assert.equal(readRun({ code: 1, text: `${row('✘', 'rings')}\n  2 failed\n` }).complete, false, 'a failure line is missing');
+  assert.equal(readRun({ code: 1, text: `${row('✘', 'rings')}\n  1 failed\n  3 did not run\n` }).complete, false);
+  assert.equal(readRun({ code: 124, text: `${row('✓', 'rings')}\n  1 passed (3.2m)\n` }).complete, false);
+  assert.equal(readRun({ code: 1, text: 'error: could not compile' }).complete, false);
+  assert.equal(readRun({ code: 0, text: '' }).complete, false);
+});
+
+test('a listed test that is broken on main too is excused; the same test green on main blocks', () => {
+  const red = run([row('✘', 'video'), row('✓', 'rings')], 1);
+  const result = verdict([red], [red], [entry('video')]);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.excused.map((e) => e.id), ['calls.spec.ts › video [chromium]']);
+  const green = run([row('✓', 'video'), row('✓', 'rings')], 0);
+  assert.deepEqual(verdict([red], [green], [entry('video')]).blocked.map((b) => b.new), [true]);
+  assert.equal(verdict([red], [run([row('✓', 'rings')], 0)], [entry('video')]).ok, false, 'no result on main');
+  assert.equal(verdict([red], [red], []).ok, false, 'not on the list');
+  assert.equal(verdict([green], [], []).ok, true, 'a green release needs no comparison');
+});
+
+test('payments, login and privacy always block, and so does a fixed test', () => {
+  const red = run([row('✘', 'video')], 1);
+  for (const area of ['payments', 'login', 'privacy', undefined]) assert.equal(verdict([red], [red], [entry('video', { area })]).ok, false, String(area));
+  const core = { web: [{ id: 'frontend/tests/real/calls.spec.ts › vid' }] };
+  assert.equal(verdict([red], [red], [entry('video')], undefined, core).ok, false, 'core flow');
+  const listed = [entry('video', { status: 'fixed', fixed_in: fixed })];
+  assert.equal(verdict([red], [red], listed, () => true).ok, false, 'the release contains the fix');
+  assert.equal(verdict([red], [red], listed, () => false).ok, true, 'the release is older than the fix');
+});
+
+test('a repeat counts as failed when any of its runs failed', () => {
+  assert.deepEqual([...everFailed(`${row('✘', 'video')}\n${row('✓', 'video')}\n${row('✓', 'rings')}`)], ['calls.spec.ts › video [chromium]']);
+});
+
+test('an incomplete run on either side blocks', () => {
+  const red = run([row('✘', 'video')], 1);
+  const lost = readRun({ code: 124, text: row('✘', 'video') });
+  assert.equal(verdict([red, lost], [red], [entry('video')]).ok, false);
+  assert.equal(verdict([red], [red, lost], [entry('video')]).ok, false);
+});
+
+test('the list only gets shorter and a fix cannot be taken back', () => {
+  const base = { tests: [entry('a'), entry('b', { status: 'fixed', fixed_in: fixed }), entry('c', { area: 'privacy' })] };
+  assert.deepEqual(validate({ tests: [entry('a')] }, base), []);
+  assert.equal(validate({ tests: [entry('new')] }, base).length, 1);
+  assert.equal(validate({ tests: [entry('b')] }, base).length, 1);
+  assert.equal(validate({ tests: [entry('c')] }, base).length, 1);
+  assert.equal(validate({ tests: [entry('a', { status: 'fixed' })] }, base).length, 1);
+  assert.deepEqual(validate(JSON.parse(readFileSync('tests/release-excused.json', 'utf8'))), []);
+});

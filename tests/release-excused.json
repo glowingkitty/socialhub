@@ -1,0 +1,491 @@
+{
+ "purpose": "Real-backend tests that already failed on main (= production) on 24 Dec 2026. A server release (scripts/ci/promote-server.mjs) may carry such a failure only while the same test still fails in a complete run of main, and never for payments, login or privacy (Marco, 24 Dec 2026). The list only gets shorter. When a test is fixed, set status \"fixed\" and fixed_in: it blocks every release that contains the fix. Remove the entry once main contains it. Fix app bugs before outdated tests.",
+ "tests": [
+  {
+   "id": "about-story.spec.ts › About me story: public and private items; a connection sees all, a stranger the public ones [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "account-contacts.spec.ts › @engines signup, add a contact with photo, reload restores it, edit and delete [chromium]",
+   "area": "login",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "account-contacts.spec.ts › @engines signup, add a contact with photo, reload restores it, edit and delete [firefox]",
+   "area": "login",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "account-contacts.spec.ts › @engines signup, add a contact with photo, reload restores it, edit and delete [webkit]",
+   "area": "login",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "ai-preview.spec.ts › a public draft’s photo is checked for AI right after upload and posting reuses it [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "79d51c2f",
+   "status": "open",
+   "note": "fix is in the post audio candidate"
+  },
+  {
+   "id": "billing-welcome.spec.ts › See plans acknowledges the live launch gift and opens Billing @phone [phone]",
+   "area": "payments",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "calls.spec.ts › a voice call becomes video both ways mid-call; the answering side hangs up and both screens close [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "calls.spec.ts › met in person: decline, missed, and \"Always relay\" hides the address [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "calls.spec.ts › met in person: direct voice and video keep flowing without the signaling API [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "calls.spec.ts › remote connections: ring on two devices, answered elsewhere, relay only, encrypted frames, same code, history [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "calls.spec.ts › video: encrypted camera and screen frames, camera off and on, a shared screen, history lines [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "chat-files.spec.ts › guests cannot send voice messages or files; where you met shows in Chats and never travels [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "chat-link-preview.spec.ts › the locally fetched link preview reaches the recipient inside encrypted chat data [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "chat-place.spec.ts › the selected place reaches the other device without plaintext or map requests [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "circles-private.spec.ts › mutual connections and private messengers between real accounts [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "community-catalog.spec.ts › guests can open community event and space details @phone [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "community-catalog.spec.ts › guests can open community event and space details @phone [phone]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "community-channels.spec.ts › a Space owner edits the place and starts its official community @phone [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "community-channels.spec.ts › a Space owner edits the place and starts its official community @phone [phone]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "community-channels.spec.ts › the Chats creation menu opens a new community with General @phone [phone]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "community-review.spec.ts › the owner changes moderation and acknowledges cloud review before a checked send @phone [phone]",
+   "area": "other",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "connected.spec.ts › a public event and a saved space survive reload @phone [phone]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "connected.spec.ts › public feed filters, likes and replies work, and close-friend removal rotates the key [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "connected.spec.ts › two browser users exchange encrypted chat text and a file, then reopen history [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "contact-invites.spec.ts › @phone contact invite from an imported entry requires consent, links the saved contact, and can be revoked [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "contact-invites.spec.ts › @phone contact invite from an imported entry requires consent, links the saved contact, and can be revoked [phone]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "group-invite-links.spec.ts › invite link: a guest and an account join end to end; text only for guests; turning it off [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "group-profiles.spec.ts › a group member’s name opens their profile: guest card and one-to-one chat, public profile, report [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "media-metadata.spec.ts › IPTC AI edits in the original bypass the detector and publish clean bytes @phone [chromium]",
+   "area": "privacy",
+   "cause": "app bug",
+   "owner": "79d51c2f",
+   "status": "open",
+   "note": "fix is in the post audio candidate"
+  },
+  {
+   "id": "media-metadata.spec.ts › IPTC AI edits in the original bypass the detector and publish clean bytes @phone [phone]",
+   "area": "privacy",
+   "cause": "app bug",
+   "owner": "79d51c2f",
+   "status": "open",
+   "note": "fix is in the post audio candidate"
+  },
+  {
+   "id": "media-metadata.spec.ts › a video is stored without its capture date, location or camera [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "media-metadata.spec.ts › an AI-generated public photo carries only the IPTC Digital Source Type marker [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "79d51c2f",
+   "status": "open",
+   "note": "fix is in the post audio candidate"
+  },
+  {
+   "id": "message-requests.spec.ts › People lists public profiles by city distance; message requests: guest blocked, send, decline silently, undo, accept into an encrypted chat [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "met-connection.spec.ts › QR met connection: both sides see the other's private name, picture, About me, met posts and where they met [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "moderation.spec.ts › readers open previous end-to-end encrypted post versions [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "moderation.spec.ts › reports answer at once both ways, human review, the statement of reasons with an appeal, and the paid partnership question [chromium]",
+   "area": "other",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "onboarding-daily.spec.ts › email signup and guest scan open the profile; Message starts a chat and calls @phone [chromium]",
+   "area": "login",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "onboarding-daily.spec.ts › email signup and guest scan open the profile; Message starts a chat and calls @phone [phone]",
+   "area": "login",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "own-about.spec.ts › every messenger form saves on both versions; a mistake gets its own sentence [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "own-about.spec.ts › own About me is edited in place; met people see the private text, strangers the public one [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "passkey-posts.spec.ts › posts from this account appear in its profile across devices [chromium]",
+   "area": "login",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "people-filters.spec.ts › People setup publishes only the public selection and saves the private selection encrypted [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "open",
+   "note": "test fix ready; it also led to an app bug (saving the filter setup could overwrite stored details), fixed in the same candidate"
+  },
+  {
+   "id": "post-image-cache.spec.ts › reloading an encrypted post reuses its full photo without fetching a media chunk [chromium]",
+   "area": "other",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "post-image-unavailable.spec.ts › a post photo that cannot be loaded says so and Try again brings it back [chromium]",
+   "area": "other",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "post-polls.spec.ts › publish and pin a naming poll, then vote and read results from its public link [chromium]",
+   "area": "other",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "post-public-audio.spec.ts › public post audio: asked once, remembered, reset in Settings, and checked by the server [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "79d51c2f",
+   "status": "open",
+   "note": "fix is in the post audio candidate"
+  },
+  {
+   "id": "posting.spec.ts › public PDF and Office posts expose preview images and explicit file downloads [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "posting.spec.ts › three people: met, close-friends and public posts, a photo, moderation, a report and a deletion [chromium]",
+   "area": "other",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "private-name.spec.ts › private name: signup, QR prefill, shown to the connection, edited, never in clear text [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97"
+  },
+  {
+   "id": "profile-backgrounds.spec.ts › backgrounds: signup step, own-profile sheets, rejections, who sees which background, removal [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "376b741a",
+   "status": "open",
+   "note": "test fix ready (5 of 5), same candidate as people-filters"
+  },
+  {
+   "id": "profile-images.spec.ts › crop before upload: only the square crop is checked and stored, without EXIF; circle and full screen show it [chromium]",
+   "area": "privacy",
+   "cause": "outdated test",
+   "owner": "617f825f",
+   "status": "open",
+   "note": "test fix ready (5 of 5), lands after post audio"
+  },
+  {
+   "id": "scheduled-delivery.spec.ts › the web composer schedules and edits a public post for server release while closed [chromium]",
+   "area": "other",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "sharing.spec.ts › a guest opens prior revisions from an encrypted share link [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "sharing.spec.ts › the author changes a post’s audience and shares it by link; stopping ends the link [chromium]",
+   "area": "privacy",
+   "cause": "unknown",
+   "owner": "376b741a",
+   "status": "fixed",
+   "fixed_in": "932769b971846f2815e00e9880dcd8aac0d0a872",
+   "note": "passed in the full run on 932769b97; cause being confirmed"
+  },
+  {
+   "id": "tabs.spec.ts › @engines a second tab browses and opens sign-up freely; Use here takes over and finishes sign-up [webkit]",
+   "area": "login",
+   "cause": "outdated test",
+   "owner": "617f825f",
+   "status": "open",
+   "note": "test fix ready (18 of 18), lands after post audio"
+  }
+ ]
+}

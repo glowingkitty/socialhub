@@ -21,6 +21,20 @@ Plan and before/after numbers: [fast, green shipping](../plans/fast-green-shippi
 - `tests/core-flows.json` (login, chat message, photo post, calls, adding a contact, app launch) can
   never be quarantined. They gate every TestFlight build and every promotion.
 
+## Server release and tests already broken on production
+
+`node scripts/ci/promote-server.mjs REV` runs rust-test and web-core on REV, and web-core on the current
+main beside it. A real-backend failure does not block when the same test also failed in that run of main
+(Marco, 24 Dec 2026). `tests/release-excused.json` is the one list of these tests: cause (app bug or
+outdated test), owner chat, status.
+
+- Always blocking: a failure only on REV (it is repeated to tell flaky from real), anything about
+  payments, login or privacy, core flows, a missing or timed-out result, any rust-test failure.
+- The excused tests are printed with each release and kept in `.local/ci/promotions/`.
+- The list only shrinks. A fix sets status `fixed` and `fixed_in`; from then on the test blocks every
+  release that contains the fix. Remove the entry once main contains it. App bugs come first:
+  `node scripts/ci/release-red.mjs report`.
+
 ## Full run
 
 `infra/dev-host/ci-full-run.sh` (systemd `socialhub-ci-full`, hourly 22:00-03:00 UTC, or a request

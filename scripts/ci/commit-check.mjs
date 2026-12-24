@@ -72,6 +72,13 @@ function preCommit() {
       problems.push('tests/quarantine.json may only shrink and never list a core flow (see the messages above)');
     }
   }
+  if (staged.includes('tests/release-excused.json')) {
+    try {
+      execFileSync('node', ['scripts/ci/release-red.mjs', 'check', 'HEAD'], { stdio: 'inherit' });
+    } catch {
+      problems.push('tests/release-excused.json may only shrink (see the messages above)');
+    }
+  }
   if (problems.length) {
     console.error('Test contract: update or delete the tests in this same commit.');
     for (const problem of problems) console.error(`  - ${problem}`);

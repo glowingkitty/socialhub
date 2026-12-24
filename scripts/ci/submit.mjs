@@ -51,6 +51,7 @@ if (revision === (dev ?? base)) throw new Error('The candidate is already at its
 
 // The quarantine only shrinks and never lists a core flow (checked before any runner is used).
 execFileSync('node', ['scripts/ci/quarantine.mjs', 'check', base], { stdio: 'inherit' });
+execFileSync('node', ['scripts/ci/release-red.mjs', 'check', base], { stdio: 'inherit' });
 // Fix your own red first: a chat whose change broke dev submits only its fix until that is green.
 const culprits = existsSync(join(state, 'culprits.json')) ? JSON.parse(readFileSync(join(state, 'culprits.json'), 'utf8')) : {};
 const ownRed = Object.values(culprits).filter((entry) => chat && entry.chat === chat && !entry.resolved && !entry.reverted && !entry.cleared);

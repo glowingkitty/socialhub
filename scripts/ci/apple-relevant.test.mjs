@@ -51,5 +51,7 @@ test('the nightly workflow is not used by Tier 1, so changing it needs no Tier 1
   const needed = (file) => appleRelevant({ changed: [file], crateToml: () => null }).needed;
   assert.equal(needed('.github/workflows/apple-daily.yml'), false);
   assert.equal(needed('.github/workflows/apple.yml'), true);
+  assert.equal(needed('tests/release-excused.json'), false, 'server releases only');
+  assert.equal(needed('tests/core-flows.json'), true);
   assert.equal(needed('.github/apple-daily.py'), true);
 });

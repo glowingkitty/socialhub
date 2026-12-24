@@ -1,0 +1,132 @@
+// Which real-backend failures may a server release carry? (Marco, 24 Dec 2026, receipt cd7bcb2113460551:
+// "if something already has been broken on production and it's still broken on development, that
+// shouldn't block a new release. But of course, it's important that you actually fix these broken tests.")
+//
+// A failing test is excused only when ALL of this holds:
+//   - the same test also failed in a complete run of the current main (= production) in the same release check;
+//   - it is on tests/release-excused.json, which only shrinks, and the release does not contain its fix;
+//   - it is not about payments, login or privacy, and not a core flow (tests/core-flows.json: they gate
+//     every promotion, owner, 22 Dec 2026).
+// Everything else blocks: a failure only on the release (it is repeated to tell flaky from real, and
+// blocks either way), a missing result, tests that did not run, a timeout, a lost sandbox.
+//
+//   node scripts/ci/release-red.mjs check [BASE]   validate the list, and refuse growth against BASE (git ref)
+//   node scripts/ci/release-red.mjs report         what is still open, app bugs first
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { isCore } from './quarantine.mjs';
+
+export const excusedPath = 'tests/release-excused.json';
+const guarded = new Set(['payments', 'login', 'privacy']);
+const areas = new Set([...guarded, 'other']);
+const causes = new Set(['app bug', 'outdated test', 'unknown']);
+const statuses = new Set(['open', 'fixed']);
+
+const clean = (row) => row.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r$/, '');
+const resultLine = /^\s*(✓|✘|×|-)\s+\d+\s+\[([\w-]+)\]\s+›\s+(?:tests\/real\/)?((?:[\w.-]+\/)*[\w.-]+\.spec\.ts):\d+:\d+\s+›\s+(.*?)(?:\s+\(\d[\d.]*(?:ms|s|m)\))?\s*$/u;
+
+/** Results of one Playwright run (list reporter). `complete`: every planned test has a result. */
+export function readRun({ code, text }) {
+  const results = new Map();
+  const counts = { passed: 0, failed: 0 };
+  const seen = { passed: 0, failed: 0, skipped: 0 };
+  let other = 0;
+  for (const raw of text.split('\n')) {
+    const row = clean(raw);
+    const test = row.match(resultLine);
+    if (test) {
+      const status = test[1] === '✓' ? 'passed' : test[1] === '-' ? 'skipped' : 'failed';
+      results.set(`${test[3]} › ${test[4]} [${test[2]}]`, status);
+      seen[status]++;
+      continue;
+    }
+    const count = row.match(/^\s+(\d+) (passed|failed|flaky|interrupted|did not run)(?: \([\d.]+(?:ms|s|m|h)\))?\s*$/);
+    if (count && count[2] in counts) counts[count[2]] = Number(count[1]);
+    else if (count) other += Number(count[1]);
+  }
+  const complete = (code === 0 || code === 1) && other === 0 && counts.passed + counts.failed > 0
+    && (code === 1) === (counts.failed > 0) && seen.failed === counts.failed && seen.passed === counts.passed;
+  return { code, complete, results };
+}
+
+/** Every test that failed at least once, also when a repeat of it passed. */
+export const everFailed = (text) => new Set(text.split('\n').flatMap((row) => {
+  const test = clean(row).match(resultLine);
+  return test && !['✓', '-'].includes(test[1]) ? [`${test[3]} › ${test[4]} [${test[2]}]`] : [];
+}));
+
+const merge = (runs) => new Map(runs.flatMap((run) => [...run.results]));
+export const failures = (runs) => [...merge(runs)].filter(([, status]) => status === 'failed').map(([id]) => id).sort();
+
+/** `contains(commit)`: whether the release contains that commit. */
+export function judge({ release, main, list, core, contains }) {
+  const problems = [];
+  release.forEach((run, n) => { if (!run.complete) problems.push(`web-core part ${n + 1} of the release gave no complete result (exit ${run.code})`); });
+  const failed = failures(release);
+  if (failed.length) main.forEach((run, n) => { if (!run.complete) problems.push(`web-core part ${n + 1} of main gave no complete result (exit ${run.code})`); });
+  const onMain = merge(main);
+  const entries = new Map(list.tests.map((entry) => [entry.id, entry]));
+  const excused = [];
+  const blocked = [];
+  for (const id of failed) {
+    const entry = entries.get(id);
+    const before = onMain.get(id);
+    const why = before !== 'failed' ? `only on the release (main: ${before ?? 'no result'})`
+      : !entry ? `not on ${excusedPath}`
+        : guarded.has(entry.area) || !areas.has(entry.area) ? `${entry.area ?? 'no area'}: always blocks`
+          : isCore(core, 'web', `frontend/tests/real/${id}`) ? 'core flow: always blocks'
+          : entry.fixed_in && contains(entry.fixed_in) ? `fixed in ${entry.fixed_in}, which this release contains`
+            : null;
+    if (why) blocked.push({ id, why, new: before !== 'failed' });
+    else excused.push(entry);
+  }
+  return { ok: !problems.length && !blocked.length, problems, blocked, excused };
+}
+
+export function validate(list, base = null) {
+  const problems = [];
+  const seen = new Set();
+  for (const entry of list.tests) {
+    const name = entry.id ?? JSON.stringify(entry).slice(0, 120);
+    if (typeof entry.id !== 'string' || !/\.spec\.ts › .+ \[[\w-]+\]$/.test(entry.id)) problems.push(`Bad id: ${name}`);
+    if (seen.has(entry.id)) problems.push(`Listed twice: ${name}`);
+    seen.add(entry.id);
+    if (!areas.has(entry.area)) problems.push(`Area must be one of ${[...areas].join(', ')}: ${name}`);
+    if (!causes.has(entry.cause)) problems.push(`Cause must be one of ${[...causes].join(', ')}: ${name}`);
+    if (!statuses.has(entry.status)) problems.push(`Status must be open or fixed: ${name}`);
+    if (!entry.owner) problems.push(`No owner chat: ${name}`);
+    if ((entry.status === 'fixed') !== /^[0-9a-f]{40}$/.test(entry.fixed_in ?? '')) problems.push(`"fixed" needs the full fixed_in commit, "open" has none: ${name}`);
+  }
+  if (base) {
+    const old = new Map(base.tests.map((entry) => [entry.id, entry]));
+    for (const entry of list.tests) {
+      const before = old.get(entry.id);
+      if (!before) problems.push(`The list only gets shorter; new entry: ${entry.id}`);
+      else {
+        if (before.status === 'fixed' && entry.fixed_in !== before.fixed_in) problems.push(`A fixed test stays fixed: ${entry.id}`);
+        if (guarded.has(before.area) && entry.area !== before.area) problems.push(`${before.area} stays ${before.area}: ${entry.id}`);
+      }
+    }
+  }
+  return problems;
+}
+
+function main() {
+  const [command, ref] = process.argv.slice(2);
+  const list = JSON.parse(readFileSync(excusedPath, 'utf8'));
+  if (command === 'check') {
+    let base = null;
+    try { if (ref) base = JSON.parse(execFileSync('git', ['show', `${ref}:${excusedPath}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch { /* the commit that starts the list */ }
+    const problems = validate(list, base);
+    for (const problem of problems) console.error(`release-excused: ${problem}`);
+    if (problems.length) process.exit(1);
+    console.log(`release-excused: ${list.tests.length} entries${base ? ` (was ${base.tests.length})` : ''}`);
+  } else if (command === 'report') {
+    const open = list.tests.filter((entry) => entry.status === 'open').sort((a, b) => a.cause.localeCompare(b.cause));
+    console.log(`release-excused: ${list.tests.length} listed, ${open.length} open`);
+    for (const entry of open) console.log(`${entry.cause} | ${entry.area} | ${entry.owner} | ${entry.id} | ${entry.note ?? ''}`);
+  } else { console.error('usage: release-red.mjs check [BASE] | report'); process.exit(2); }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
