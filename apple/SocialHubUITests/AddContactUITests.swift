@@ -119,7 +119,11 @@ final class AddContactUITests: SocialHubUITestCase {
 
         // Back in People, the saved contact has a card.
         app.buttons["breadcrumb"].tap()
+        let list = app.scrollViews["people-list"]
+        waitFor(list)
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Robin Example'")).firstMatch
+        // Check-ins and message requests come first; the list builds the cards further down while scrolling.
+        for _ in 0..<20 where !card.exists { list.swipeUp() }
         waitFor(card)
     }
 
