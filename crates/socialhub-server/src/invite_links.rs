@@ -550,6 +550,17 @@ impl Notice {
     };
 }
 impl Notice {
+    /// Someone redeemed this account's QR code (privacy PA-30, Marco's decision B): a push that
+    /// names no one; the app shows the new contact's name and picture with Remove and block.
+    pub const QR_CONNECTED: Notice = Notice {
+        push_flag: "request",
+        apns_kind: "qr_connected",
+        push_key: "server.pushQrConnected",
+        email_column: "",
+        email_body,
+    };
+}
+impl Notice {
     /// Someone asked to join a group through its link (docs/specs/group-invite-links.md): every
     /// active admin gets a push naming no one; the payload carries the chat id so a tap opens
     /// that group's requests. No email (the admin sees the request in the group).

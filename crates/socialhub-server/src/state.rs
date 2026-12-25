@@ -92,6 +92,21 @@ pub struct Settings {
     /// has an acknowledged native copy; reads are then device-scoped. Off by default: phase 1 only collects coverage while the
     /// legacy reads keep working (docs/specs/chat-history.md "Migration").
     pub chat_relay_early_delete: bool,
+    /// Privacy stage a (docs/specs/privacy-architecture.md PA-10): pushes carry no account, chat,
+    /// message, call or post id in clear; every id is sealed to the device's notification key
+    /// (`"r"`), and devices without a key get the generic text only. Off until every app build in
+    /// use reads `"r"` (SOCIALHUB_PRIVACY_PUSH_SEALED).
+    pub privacy_push_sealed: bool,
+    /// Privacy stage a (PA-4): the private profile opens only for active connections, never for
+    /// a code holder or a pending or declined request (SOCIALHUB_PRIVACY_QR_STRICT).
+    pub privacy_qr_strict: bool,
+    /// Privacy stage a (PA-2): an ended connection (disconnect, block) is deleted in both
+    /// directions with the requests and peer cards between the two (SOCIALHUB_PRIVACY_DELETE_ENDED).
+    pub privacy_delete_ended: bool,
+    /// Privacy stage a, Marco's decision B (PA-28..PA-32): every QR code is single-use and may
+    /// carry a one-time key; its sealed profile-key copy lives in Dragonfly until the redemption
+    /// that uses the code (SOCIALHUB_PRIVACY_QR_ONCE).
+    pub privacy_qr_once: bool,
     /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.
     pub apns_url: Option<String>,
     /// Paid plans: catalog and Checkout options (`SOCIALHUB_BILLING` JSON).
@@ -175,6 +190,10 @@ impl Default for Settings {
             apns_url: None,
             apns_team_id: None,
             chat_relay_early_delete: false,
+            privacy_push_sealed: false,
+            privacy_qr_strict: false,
+            privacy_delete_ended: false,
+            privacy_qr_once: false,
             billing: crate::billing::BillingSettings::default(),
             stripe_secret_key: None,
             stripe_publishable_key: None,
@@ -203,7 +222,11 @@ impl Settings {
                     | "beta_public_media_without_csam"
                     | "community_cloud_review"
                     | "chat_relay_early_delete"
-                    | "stripe_live_enabled" => Value::Bool(matches!(
+                    | "stripe_live_enabled"
+                    | "privacy_push_sealed"
+                    | "privacy_qr_strict"
+                    | "privacy_delete_ended"
+                    | "privacy_qr_once" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"
                     )),

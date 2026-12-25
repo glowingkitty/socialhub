@@ -476,10 +476,23 @@ pub struct Alert<'a> {
 /// web ("New message", "Someone liked your post"); the extension replaces it when it can open the
 /// sealed preview.
 pub fn alert_payload(alert: &Alert<'_>, lang: &str, sealed: Option<&str>) -> Value {
+    alert_payload_routed(alert, lang, sealed, None)
+}
+/// [`alert_payload`] for `privacy_push_sealed` (PA-10) when `route` is `Some`: the ids and the
+/// thread travel only inside `route` (sealed to the device), so the payload names nothing; with
+/// `Some(None)` (a device without a notification key) the push is the generic text alone.
+pub fn alert_payload_routed(
+    alert: &Alert<'_>,
+    lang: &str,
+    sealed: Option<&str>,
+    route: Option<Option<String>>,
+) -> Value {
     let title = crate::i18n::t(lang, alert.body, &[]);
     let mut aps = json!({"alert": {"title": title}, "sound": "default", "mutable-content": 1});
-    if let Some(thread) = &alert.thread {
-        aps["thread-id"] = json!(thread);
+    if route.is_none() {
+        if let Some(thread) = &alert.thread {
+            aps["thread-id"] = json!(thread);
+        }
     }
     // Keep the system actions available even when the device skips its service extension.
     if alert.kind == "message" && alert.extra["message_id"].is_string() {
@@ -489,15 +502,33 @@ pub fn alert_payload(alert: &Alert<'_>, lang: &str, sealed: Option<&str>) -> Val
         aps["interruption-level"] = json!("time-sensitive");
     }
     let mut payload = json!({"aps": aps, "kind": alert.kind});
-    if let Some(map) = alert.extra.as_object() {
-        for (k, v) in map {
-            payload[k] = v.clone();
+    match route {
+        None => {
+            if let Some(map) = alert.extra.as_object() {
+                for (k, v) in map {
+                    payload[k] = v.clone();
+                }
+            }
         }
+        Some(Some(r)) => payload["r"] = json!(r),
+        Some(None) => {}
     }
     if let Some(sealed) = sealed {
         payload["sealed"] = json!(sealed);
     }
     payload
+}
+
+/// The route of an [`Alert`] (its ids plus the thread), for [`crate::apns::seal_route`].
+fn route_fields(alert: &Alert<'_>) -> Value {
+    let mut fields = alert.extra.clone();
+    if !fields.is_object() {
+        fields = json!({});
+    }
+    if let Some(thread) = &alert.thread {
+        fields["thread"] = json!(thread);
+    }
+    fields
 }
 /// Whether device `d` gets an [`Alert`]: always on a Mac; on an iPhone or iPad unless its VoIP
 /// push already rang it (`rung`, by device id).
@@ -508,6 +539,15 @@ pub fn fallback_wanted(rung: Option<&[String]>, d: &apns::Device) -> bool {
 
 async fn apple(s: &AppState, account: &str, alert: &Alert<'_>, previews: &Previews) {
     let lang = crate::i18n::account_language(s, account).await;
+    let sealed_ids = s.settings.privacy_push_sealed;
+    let keys = if sealed_ids {
+        apns::notification_keys(s, account)
+            .await
+            .unwrap_or_default()
+    } else {
+        Default::default()
+    };
+    let fields = route_fields(alert);
     let result = apns::push_each(
         s,
         apns::Table::Alert,
@@ -518,11 +558,22 @@ async fn apple(s: &AppState, account: &str, alert: &Alert<'_>, previews: &Previe
             topic: apns::alert_topic(s),
             payload: &Value::Null,
             expiration: alert.expiration.as_deref(),
-            collapse: alert.collapse.as_deref(),
+            // A collapse id would name the message or chat (PA-10).
+            collapse: if sealed_ids {
+                None
+            } else {
+                alert.collapse.as_deref()
+            },
         },
         |d| {
-            fallback_wanted(alert.except_rung.as_deref(), d)
-                .then(|| alert_payload(alert, lang, sealed_for(previews, d.device_id.as_deref())))
+            fallback_wanted(alert.except_rung.as_deref(), d).then(|| {
+                let sealed = sealed_for(previews, d.device_id.as_deref());
+                if !sealed_ids {
+                    return alert_payload(alert, lang, sealed);
+                }
+                let key = d.device_id.as_deref().and_then(|id| keys.get(id));
+                alert_payload_routed(alert, lang, sealed, Some(apns::seal_route(&fields, key)))
+            })
         },
     )
     .await;
@@ -872,5 +923,57 @@ mod tests {
             alert_payload(&alert, "xx", None)["aps"]["alert"]["title"],
             "New message"
         );
+    }
+
+    /// Privacy stage a (PA-10): with sealed ids the payload carries no chat, thread or other id,
+    /// only the sealed route; a device without a notification key gets the generic text alone.
+    #[test]
+    fn sealed_ids_leave_only_the_generic_text_and_ciphertext() {
+        let alert = Alert {
+            kind: "message",
+            body: "server.pushNewMessage",
+            extra: json!({"chat": "c1", "group": false, "person": "a1", "message_id": "m1"}),
+            thread: Some("c1".into()),
+            collapse: Some("m1".into()),
+            time_sensitive: false,
+            except_rung: None,
+            expiration: None,
+        };
+        assert_eq!(
+            alert_payload_routed(&alert, "en", Some("SEALED"), Some(Some("ROUTE".into()))),
+            json!({"aps":{"alert":{"title":"New message"},"sound":"default","mutable-content":1,"category":"socialhub-message"},
+                   "kind":"message","r":"ROUTE","sealed":"SEALED"})
+        );
+        assert_eq!(
+            alert_payload_routed(&alert, "en", None, Some(None)),
+            json!({"aps":{"alert":{"title":"New message"},"sound":"default","mutable-content":1,"category":"socialhub-message"},
+                   "kind":"message"})
+        );
+        let fields = route_fields(&alert);
+        assert_eq!(fields["thread"], "c1");
+        assert_eq!(fields["person"], "a1");
+        let (private, public) = socialhub_crypto::notify::keypair();
+        let sealed = crate::apns::seal_route(&fields, Some(&public)).unwrap();
+        assert!(!sealed.contains("c1") && !sealed.contains("a1"));
+        let opened: Value = serde_json::from_slice(
+            &socialhub_crypto::notify::open(private.as_ref(), &sealed).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(opened["v"], 2);
+        assert_eq!(opened["message_id"], "m1");
+        assert!(crate::apns::seal_route(&fields, None).is_none());
+    }
+
+    /// VoIP with sealed ids: only `"r"`, and no VoIP push at all without a notification key.
+    #[test]
+    fn sealed_voip_routing_hides_the_call_id() {
+        let (_, public) = socialhub_crypto::notify::keypair();
+        let p =
+            crate::apns::voip_routing("call1", ("c1", "video", true), Some(&public), true).unwrap();
+        assert_eq!(p.as_object().unwrap().keys().collect::<Vec<_>>(), ["r"]);
+        assert!(crate::apns::voip_routing("call1", ("c1", "video", true), None, true).is_none());
+        let legacy =
+            crate::apns::voip_routing("call1", ("c1", "voice", false), None, false).unwrap();
+        assert_eq!(legacy["c"], "call1");
     }
 }
