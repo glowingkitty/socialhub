@@ -37,6 +37,7 @@ test("guests can open community event and space details @phone", async ({ page }
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Spaces", exact: true }).click();
   await page.getByRole("button", { name: "View Community Workshop", exact: true }).click();
   const space = page.getByRole("region", { name: "Space details", exact: true });
+  await space.getByRole("tab", { name: "About", exact: true }).click();
   // A space credits its listing with a plain link named after the source (94b701748).
   await expect(space.locator(".gathering-source").getByRole("link", { name: "Community Workshop", exact: true })).toHaveAttribute("href", source.url);
 });

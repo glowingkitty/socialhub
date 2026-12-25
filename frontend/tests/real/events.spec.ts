@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
+import { eventForm } from '../gathering-forms';
 import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
@@ -45,29 +46,26 @@ async function createEvent(page: Page, who: Account, e: { title: string; address
     type: 'Feature', geometry: { type: 'Point', coordinates: [13.41, 52.52] }, properties: { name, city: 'Berlin', country: 'Germany' } }] } }));
   await go(page, '/#events', who);
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
-  const composer = page.getByRole('form', { name: 'Create event' });
-  await composer.getByLabel('Event name').fill(e.title);
-  await composer.getByLabel('Description').fill('Bring gloves and a friend.');
+  const composer = await eventForm(page);
+  await composer.form.getByLabel('Event name').fill(e.title);
+  await composer.form.getByLabel('Description').fill('Bring gloves and a friend.');
   const day = new Date(Date.now() + 6 * 86400_000);
   const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  await composer.getByLabel('Start date').fill(date);
-  await composer.getByLabel('Start time').fill('15:00');
-  await composer.getByLabel('End date').fill(date);
-  await composer.getByLabel('End time').fill('17:00');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await composer.setWhen({ start: date, from: '15:00', until: '17:00' });
   await addEventSpace(page, composer, `Hall ${e.title}`.slice(0, 60), e.address);
-  if (e.external) {
-    await composer.getByLabel('This event is on an external platform').check();
-    await composer.getByLabel('Link to the event page').fill(e.external);
-  }
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByRole('radio', { name: e.audience }).check();
+  if (e.external) await composer.linkTo(e.external);
+  await composer.to('audience');
+  await composer.root.getByRole('radio', { name: e.audience }).check();
   // Public events: these tests show the address to everyone (the sign-up test below hides it).
-  if (String(e.audience) === String(/^Everyone/)) await composer.getByRole('radio', { name: /^Show it to everyone/ }).check();
+  if (String(e.audience) === String(/^Everyone/)) {
+    await composer.to('signup');
+    if (composer.refined) await composer.root.getByRole('switch', { name: 'Address after sign-up' }).uncheck();
+    else await composer.root.getByRole('radio', { name: /^Show it to everyone/ }).check();
+  }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+  await composer.submit();
   const body = (await request).postDataJSON();
-  await expect(composer).toHaveCount(0);
+  await expect(composer.form).toHaveCount(0);
   await expect(pane(page).getByRole('heading', { name: e.title, exact: true })).toBeVisible();
   return body;
 }
@@ -232,13 +230,15 @@ test('creating an event suggests the same public event of someone else: open it 
     // Bob starts creating the same event: the title (and the same day) finds Alice's one.
     await go(b, '/#events', bob);
     await b.getByRole('button', { name: 'Add event', exact: true }).click();
-    const composer = b.getByRole('form', { name: 'Create event' });
+    const composer = await eventForm(b);
     const day = new Date(Date.now() + 6 * 86400_000);
-    await composer.getByLabel('Start date').fill(`${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`);
+    if (composer.refined) await composer.setWhen({ start: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}` });
+    else await composer.form.getByLabel('Start date').fill(`${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`);
+    await composer.to('main');
     const search = b.waitForResponse((res) => res.url().startsWith(API_URL + '/events/similar') && res.ok());
-    await composer.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
+    await composer.form.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
     await search;
-    const similar = composer.getByRole('region', { name: 'Is it one of these?' });
+    const similar = composer.form.getByRole('region', { name: 'Is it one of these?' });
     const suggestion = similar.getByRole('button', { name: `Open ${title}`, exact: true });
     await expect(suggestion).toBeVisible();
     await expect(similar).toContainText('Landwehrkanal, Berlin');
@@ -247,7 +247,7 @@ test('creating an event suggests the same public event of someone else: open it 
     captions.endStep('Bob types the same title: “Is it one of these?” shows Alice’s event.');
 
     await suggestion.click();
-    await expect(composer).toHaveCount(0);
+    await expect(composer.form).toHaveCount(0);
     const event = pane(b);
     await expect(event.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
@@ -294,36 +294,35 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     // Alice: public, the address only for people who sign up (the default), approval and two questions.
     await go(page, '/#events', alice);
     await page.getByRole('button', { name: 'Add event', exact: true }).click();
-    const composer = page.getByRole('form', { name: 'Create event' });
-    await composer.getByLabel('Event name').fill(title);
-    await composer.getByLabel('Description').fill('Music in the courtyard, bring a snack.');
+    const composer = await eventForm(page);
+    await composer.form.getByLabel('Event name').fill(title);
+    await composer.form.getByLabel('Description').fill('Music in the courtyard, bring a snack.');
     const day = new Date(Date.now() + 5 * 86400_000);
     const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-    await composer.getByLabel('Start date').fill(date);
-    await composer.getByLabel('Start time').fill('19:00');
-    await composer.getByLabel('End date').fill(date);
-    await composer.getByLabel('End time').fill('23:00');
-    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+    await composer.setWhen({ start: date, from: '19:00', until: '23:00' });
     await addEventSpace(page, composer, 'Courtyard hall', 'Kastanienallee 12');
-    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(composer.getByRole('radio', { name: /^Only people who sign up/ })).toBeChecked();
-    await composer.getByLabel('Approve each sign-up').check();
-    await composer.getByRole('button', { name: 'Add a question' }).click();
-    await composer.getByRole('textbox', { name: 'Question 1' }).fill('What will you bring?');
-    await composer.getByRole('button', { name: 'Add a question' }).click();
-    await composer.getByRole('textbox', { name: 'Question 2' }).fill('Anything we should know?');
-    await composer.getByRole('group', { name: 'Question 2' }).getByLabel('Required').uncheck();
+    await composer.to('signup');
+    // The address is only for people who sign up unless the host says otherwise.
+    if (composer.refined) await expect(composer.root.getByRole('switch', { name: 'Address after sign-up' })).toBeChecked();
+    else await expect(composer.root.getByRole('radio', { name: /^Only people who sign up/ })).toBeChecked();
+    await composer.root.getByLabel(composer.refined ? 'I confirm everyone' : 'Approve each sign-up').check();
+    const ask = composer.root.getByRole('button', { name: composer.refined ? 'Ask a question' : 'Add a question' });
+    await ask.click();
+    await composer.root.getByRole('textbox', { name: 'Question 1' }).fill('What will you bring?');
+    await ask.click();
+    await composer.root.getByRole('textbox', { name: 'Question 2' }).fill('Anything we should know?');
+    await composer.root.getByRole('group', { name: 'Question 2' }).getByLabel('Required').uncheck();
     await settled(page);
-    await composer.screenshot({ path: info.outputPath('composer-signup.png') });
+    await composer.root.screenshot({ path: info.outputPath('composer-signup.png') });
     const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
-    await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+    await composer.submit();
     const sent = (await request).postDataJSON();
     // The signed payload carries only a digest of the place; the exact place travels apart.
     expect(sent.payload.place.visibility).toBe('attendees');
     expect(JSON.stringify(sent.payload)).not.toContain('Kastanienallee');
     expect(sent.hidden_place.address).toBe('Kastanienallee 12, Berlin');
     expect(sent.payload.signup.questions).toHaveLength(2);
-    await expect(composer).toHaveCount(0);
+    await expect(composer.form).toHaveCount(0);
     await expect(pane(page).getByText('Kastanienallee 12, Berlin')).toBeVisible();
     captions.endStep('Alice creates a house party: the address only for people who sign up, her approval, two questions.');
 

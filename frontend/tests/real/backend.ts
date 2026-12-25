@@ -25,6 +25,7 @@ export async function openAccount(page: Page) {
   return page.getByRole('dialog', { name: 'Account' });
 }
 import { writeFileSync } from 'node:fs';
+import { eventForm, spaceForm } from '../gathering-forms';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 /** The server writes codes here in development mode (`.local/development-mailbox/<id>`). */
@@ -400,16 +401,17 @@ export async function acceptRequest(page: Page, name: string, timeout = 30_000) 
  * Event creation names a space: add a new one on the spot with a real address (found on the
  * map; the first result), which the event then uses.
  */
-export async function addEventSpace(page: Page, composer: ReturnType<Page['locator']>, name: string, query: string) {
-  await composer.getByRole('button', { name: 'Add a new space' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Add space' }).or(page.locator('.space-composer'));
-  await sheet.getByLabel('Space name').fill(name);
-  await sheet.getByLabel('Location', { exact: true }).fill(query);
-  await sheet.getByRole('button', { name: 'Find on the map' }).click();
-  await sheet.locator('.space-place-results button').first().click();
-  await sheet.getByRole('button', { name: 'Add space', exact: true }).click();
-  const chosen = composer.getByRole('group', { name: 'Chosen space' });
-  await chosen.or(sheet.getByRole('alert')).first().waitFor({ timeout: 15_000 });
-  if (await sheet.getByRole('alert').isVisible()) throw new Error(`space was not created: ${await sheet.getByRole('alert').innerText()}`);
-  await expect(chosen).toContainText(name);
+export async function addEventSpace(page: Page, event: Awaited<ReturnType<typeof eventForm>>, name: string, query: string) {
+  await event.to('where');
+  await event.root.getByRole('button', { name: 'Add a new space' }).click();
+  const space = await spaceForm(page);
+  await space.root.getByLabel('Space name').fill(name);
+  await space.to('address');
+  await space.root.getByLabel('Location', { exact: true }).fill(query);
+  await space.root.getByRole('button', { name: 'Find on the map' }).click();
+  await space.root.locator('.space-place-results button, .sheet-rows .sheet-row').first().click();
+  await space.submit();
+  await expect.poll(async () => await space.root.count() === 0 || await space.root.getByRole('alert').isVisible(), { timeout: 15_000 }).toBe(true);
+  if (await space.root.count()) throw new Error(`space was not created: ${await space.root.getByRole('alert').innerText()}`);
+  await event.expectSpace(name);
 }

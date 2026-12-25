@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { spaceForm } from '../gathering-forms';
 import { account, cliDevice, signUp } from './backend';
 import { proofCaptions } from './proof';
 
@@ -14,16 +15,18 @@ test('Add space saves the new space to the signed-in account after a reload', as
   caption.begin();
   const title = `Workshop ${owner.username}`;
   await page.locator('.add-fab').click();
-  const form = page.getByRole('dialog', { name: 'Add space' });
+  const space = await spaceForm(page);
+  const form = space.root;
   await expect(form).not.toContainText('browser demo');
   await form.getByRole('textbox', { name: 'Space name' }).fill(title);
+  await space.to('address');
   await form.getByRole('searchbox', { name: 'Location', exact: true }).fill('Workshop Lane 19');
   await form.getByRole('textbox', { name: 'City', exact: true }).fill('Berlin');
   if (process.env.SOCIALHUB_EXPORT_PROOF === '1') await page.screenshot({ path: info.outputPath('add-space-form.png') });
   caption.endStep('Enter the new space while signed in.');
   const saved = page.waitForResponse((response) =>
     new URL(response.url()).pathname.endsWith('/spaces') && response.request().method() === 'POST');
-  await form.getByRole('button', { name: 'Add space', exact: true }).click();
+  await space.submit();
   expect((await saved).ok()).toBe(true);
   await expect(form).toBeHidden();
   const spaces = cli.run(['spaces', '--city', 'Berlin']) as { title: string; saved: boolean; address: string }[];
