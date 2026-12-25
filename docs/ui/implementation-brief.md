@@ -1,5 +1,8 @@
 # SocialHub UI implementation brief
 
+> **Older design record.** [The refined design](refined/README.md) (25 Dec 2026) is binding for web and
+> Apple and wins wherever this page says something else. Keep this page only as history.
+
 The implementation translates the MySocialHub Figma wireframes into a responsive, browser-local React demo. The user approved realistic sample content, photographs, and three coordinated color palettes while preserving the design’s hierarchy, grouping, rounded cards, large circular portraits, and floating navigation. This is a functional design demonstration, with no backend or account service implied.
 
 ## Design targets

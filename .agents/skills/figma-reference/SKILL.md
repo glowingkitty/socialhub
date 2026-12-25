@@ -5,6 +5,9 @@ description: Resolve an exact Figma frame and inspect visual evidence before imp
 
 # Figma reference
 
+The refined design in `docs/ui/refined/README.md` is binding and replaces the older Figma frames. Use
+this skill only when Marco names a Figma frame that is newer than 25 Dec 2026.
+
 Adapted from OpenMates `.claude/skills/figma-reference/SKILL.md` (read
 2026-10-19). Retains exact-node selection, design interpretation, privacy, and
 visual comparison; omits OpenMates private index scripts and Apple parity.

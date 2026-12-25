@@ -5,7 +5,8 @@ Adapted from OpenMates `apple/AGENTS.md` and `apple/CLAUDE.md` (read 2026-11-22)
 ## What this is
 Native SwiftUI app for iOS, iPadOS and macOS (target `SocialHub_macOS`, same sources) that
 matches the web app in `frontend/` screen for screen and talks to the same API as the live web
-build. The latest web deploy is the visual reference; only the allowed differences in root
+build. [The refined design](../docs/ui/refined/README.md) is the binding visual reference, with its
+own boards for iPhone, iPad, laptop and Apple Watch; only the allowed differences in root
 `AGENTS.md` (camera QR, NFC, MapKit, haptics, …) may differ.
 
 ## Layout

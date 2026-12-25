@@ -366,3 +366,9 @@ input and keeps the attribution and object reference in Postgres.
 The ten SVG studies in [mascot-round2-art](mascot-round2-art/) and the drawings in
 [the concept book](mascot-ideas-round2.pdf) are original project-authored vector paths.
 The PDF embeds the project's Lexend Deca fonts and uses its Terracotta tokens.
+
+## Refined design icons (`docs/ui/refined/icons`)
+
+141 SVG files frozen on 25 Dec 2026 so the design boards build unchanged. They are read only by the
+drawing scripts and never shipped in an app: `lucide/` (130, Lucide 1.96.0, ISC), `simple/` (1,
+Simple Icons 16.36.0, CC0), `crosspost/` (5) and `figma/` (5), copies of the files described above.

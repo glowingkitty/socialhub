@@ -1,5 +1,8 @@
 # Chat, contact and profile Figma reference
 
+> **Older design record.** [The refined design](refined/README.md) (25 Dec 2026) is binding for web and
+> Apple and wins wherever this page says something else. Keep this page only as history.
+
 Source: MySocialHub, file `nKBWFSWbp2shxCYQ8glOk5`. All seven nodes returned full code contexts and inline screenshots (no sparse fallback). Screenshots were visually inspected; full reference code is saved in `.local/ui-design/<node-with-dash>.txt`. The code is React/Tailwind reference only and must be translated into React/TypeScript/CSS.
 
 ## Common styling and components

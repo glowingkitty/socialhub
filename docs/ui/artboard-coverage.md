@@ -1,5 +1,8 @@
 # Saved artboard coverage
 
+> **Older design record.** [The refined design](refined/README.md) (25 Dec 2026) is binding for web and
+> Apple and wins wherever this page says something else. Keep this page only as history.
+
 Open [the local artboard navigator](http://localhost:5187/dev/artboards). It maps the seven main boards to live application routes, isolated page states, and individual component fixtures. All registered component defaults and variants are discovered from their actual `.preview.ts` files; hidden shell fixtures are excluded.
 
 The viewport controls create an actual iframe at **162, 390, 768, or 1512 CSS pixels**. They change media queries and the containing viewport for fixed elements, rather than scaling a desktop screenshot. Default heights are 197, 812, 1024, and 982 pixels respectively. “Tall canvas” increases the frame height for inspecting content below the first screen. The surrounding pane scrolls horizontally when a desktop iframe exceeds the available window width. A palette selector and a direct state link retain the selected width and palette.

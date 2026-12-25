@@ -16,9 +16,11 @@ The source represents colours as sRGB hex, font sizes as logical sizes, dimensio
 
 ## Sheets and action menus
 
-Creation starts in a bottom sheet on phone, tablet and desktop. The sheet rises from the bottom and
-blurs the app behind it. Respect Reduce Motion. Use web `BottomSheet` and SwiftUI `BottomSheet`.
-Use the shared blurred modal or menu backdrop for all other app-owned overlays. System-owned
+The binding design is [the refined design](../../../docs/ui/refined/README.md). Creation starts in a
+sheet that slides up over the dimmed app: a bottom sheet on the phone, a floating card on iPad and
+laptop. The post box is the exception and opens in place at the top of Posts. Respect Reduce Motion.
+Use web `BottomSheet` and SwiftUI `BottomSheet`. Use the shared modal or menu backdrop for all other
+app-owned overlays. System-owned
 pickers and permission prompts follow their platform presentation.
 
 Open the requested destination directly. Add an intermediate chooser only when the owner has
@@ -27,5 +29,5 @@ link opens the contact import flow.
 
 Every labelled action has a glyph from the app's icon set, including message long-press menus,
 other options menus, lists and choosers.
-Preserve existing semantic colours where the design calls for colour. Solid dots can communicate
+Social networks are shown in one colour. Solid dots can communicate
 status, selection or pagination. They cannot represent an action.
