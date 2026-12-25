@@ -210,7 +210,8 @@ final class ComposerSurfaceUITests: XCTestCase {
 
         let field = app.descendants(matching: .any)[fieldID].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        XCTAssertTrue(field.isHittable)
+        // The field exists while the chat still fades in over the list; it can be used once that is done.
+        XCTAssertTrue(field.waitForHittable(timeout: 5))
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]
@@ -295,6 +296,8 @@ extension XCUIApplication {
         #if os(macOS)
         control.click()
         #else
+        // While the row opens, its buttons have no place yet; asking whether one can be tapped then fails the test.
+        control.waitUntilStill()
         // Actions past the screen edge need a swipe; the first ones are on screen.
         if control.frame.maxX > frame.maxX {
             scrollViews["composer-action-options"].firstMatch.swipeLeft()
