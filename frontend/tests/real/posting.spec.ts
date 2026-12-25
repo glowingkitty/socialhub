@@ -4,7 +4,7 @@ import { settled } from '../settle';
 import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account, openAccount } from './backend';
+import { account, signUp, type Account, openAccount, entitle } from './backend';
 import { openLatestOwnPost } from '../latest-own-post';
 import { documentFiles } from '../fixtures/document-attachments.mjs';
 
@@ -48,8 +48,10 @@ async function stripes(page: Page) {
 }
 
 async function publish(page: Page, text: string, audience: 'public' | 'met' | 'close', photo?: Buffer, outcome: 'shown' | 'blocked' = 'shown') {
-  await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
+  // The composer may already be open: inline in the feed on a wide screen, or the Create post
+  // sheet, which stays open after "Discard post" (an empty draft to start over).
+  if (!(await composer.isVisible())) await page.getByRole('button', { name: 'Create post', exact: true }).click();
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   if (photo) {
     const chooser = page.waitForEvent('filechooser');
@@ -92,9 +94,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await signUp(b, bob);
     await signUp(c, carol);
     for (const a of [alice, bob, carol]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, b, alice, bob);
     await connect(page, c, alice, carol);
@@ -123,7 +123,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(sharing).toContainText('No eligible recent chats are available.');
     await expect(sharing.getByRole('textbox', { name: 'Post link' })).toHaveCount(0);
     await b.screenshot({ path: info.outputPath('met-friend-sharing.png'), scale: 'css' });
-    await article(b, metText).getByRole('button', { name: 'Share', exact: true }).click();
+    // Share opens a bottom sheet over the blurred feed; it closes with its own button.
+    await b.getByRole('dialog', { name: 'Share post' }).getByRole('button', { name: 'Close sharing' }).click();
+    await expect(b.getByRole('dialog', { name: 'Share post' })).toHaveCount(0);
     await c.goto('/#posts');
     await expect(article(c, metText)).toBeVisible();
     await expect(article(c, closeText)).toBeVisible();
@@ -196,6 +198,13 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(composer.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await composer.getByRole('button', { name: 'Discard post' }).click();
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');
+    // On a wide screen the composer is also inline in the feed; close the sheet if it is open.
+    const sheet = page.getByRole('dialog', { name: 'Create post' });
+    if (await sheet.isVisible()) {
+      await sheet.getByRole('button', { name: 'Close new item' }).click();
+      await expect(sheet).toHaveCount(0);
+    }
     captions.endStep('A flagged image is marked “Remove this image”; Post waits, and the same image attached again is caught on this device.');
 
     // The threat counted at once (a credible threat of violence); details only in Settings.
@@ -248,9 +257,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
 test('public PDF and Office posts expose preview images and explicit file downloads', async ({ page, request }, info) => {
   const alice = account('publicdocuments');
   await signUp(page, alice);
-  const cli = cliDevice();
-  await cli.login(alice.email);
-  cli.run(['development-entitlement']);
+  await entitle(alice);
   await page.goto('/#posts');
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });

@@ -9,7 +9,9 @@ import { openSettings } from '../settings';
 // an end-to-end encrypted first message; the recipient declines silently, undoes it in Settings
 // and accepts it into a normal chat that starts with that message.
 
-const PUBLIC_FIELDS = ['background_crop', 'background_version', 'city', 'distance_km', 'id', 'message_requests', 'name', 'photo_version', 'signing_public_key', 'username'];
+// interests and filter_profile: the public interests and the public People filter selection
+// (945e31eb6, reciprocal People filters; the private selection stays encrypted).
+const PUBLIC_FIELDS = ['background_crop', 'background_version', 'city', 'distance_km', 'filter_profile', 'id', 'interests', 'message_requests', 'name', 'photo_version', 'signing_public_key', 'username'];
 
 function wiretap(page: Page, wire: string[]) {
   page.on('request', (request) => {
@@ -108,7 +110,7 @@ test('People lists public profiles by city distance; message requests: guest blo
   const faProfile = se.page.getByRole('region', { name: 'Profile details' });
   await expect(faProfile.getByRole('heading', { name: faName }).first()).toBeVisible();
   await expect(faProfile.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0);
-  await expect(faProfile.getByRole('button', { name: /We’ve met/ })).toHaveCount(0);
+  // "We’ve met" stays: it sends a met request the other side confirms (d16ce14fa, 15 Dec 2026).
   await se.page.keyboard.press('Escape');
 
   // Ro: Message opens a normal chat with Ro in Chats (no separate dialog); the first message
