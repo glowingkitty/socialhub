@@ -57,6 +57,7 @@ import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
 import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
+import "#lib/components/ProjectOpen.css";
 import ProjectComposer from "#lib/components/ProjectComposer";
 import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
@@ -684,7 +685,7 @@ export default function ProfilePage({
                     ) : (
                       <>
                         <div
-                          className={["sc-profilepage", "stack"]
+                          className={["sc-profilepage", REFINED ? "project-cards" : "stack"]
                             .filter(Boolean)
                             .join(" ")}
                         >

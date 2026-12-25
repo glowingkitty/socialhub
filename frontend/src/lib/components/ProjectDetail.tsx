@@ -21,15 +21,21 @@ import GatheringShare from "./GatheringShare";
 import GatheringCard from "./GatheringCard";
 import Icon from "./Icon";
 import PaneClose from "./PaneClose";
+import BottomSheet from "./BottomSheet";
+import { MainButton } from "./ActionRow";
+import ProjectOpen from "./ProjectOpen";
+import { REFINED } from "#lib/refined";
 import "./ProjectDetail.css";
 
 interface Props {
   projectId: string;
+  /** The refined design names the page it goes back to. */
+  backLabel?: string;
   onBack: () => void;
   onOpen: (kind: "profile" | "post" | "event" | "space", id: string) => void;
 }
 
-export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
+export default function ProjectDetail({ projectId, backLabel, onBack, onOpen }: Props) {
   useStore();
   useLanguage();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -78,14 +84,46 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   });
   const space = demo.spaces.find(({ id }) => id === project?.spaceId);
 
+  const older = backend().posts.hasOlder?.() && <button className="button outline" type="button" disabled={loadingUpdates}
+            onClick={async () => {
+              setLoadingUpdates(true);
+              try { await backend().posts.loadOlder?.(); }
+              catch { notify(t("events.olderUnavailable")); }
+              finally { setLoadingUpdates(false); }
+            }}>{loadingUpdates ? t("events.loadingOlder") : t("events.olderUpdates")}</button>;
+  const remove = () => {
+    if (project) void backend().projects!.remove(project.id).then(() => { notify(t("events.projectDeleted")); onBack(); }).catch((error) => notify(itemError(error)));
+  };
+  const dialogs = project ? <>
+          {editing ? <ProjectComposer project={project} onClose={() => setEditing(false)} onDelete={REFINED ? () => { setEditing(false); setConfirming(true); } : undefined} onSaved={() => {
+            void backend().projects!.of(project.ownerId === "me" || project.own ? "me" : project.ownerId ?? "").then(refresh).catch(() => {});
+          }} /> : null}
+          {reporting ? (
+            <ReportDialog kind="post" noun="project" encrypted={project.audience !== "public"} onClose={() => setReporting(false)}
+              onSend={async (reason, note) => {
+                await backend().projects!.report?.(project.id, reason, note);
+                notify(t("events.reportProjectThanks"));
+                onBack();
+              }} />
+          ) : null}
+  </> : null;
+
   return (
     <article className="project-detail" data-component="ProjectDetail">
-      <button className="back project-breadcrumb" aria-label={t("events.backToProjects")} onClick={onBack}>
+      <button className="back project-breadcrumb" aria-label={REFINED && backLabel ? t("events.backTo", { label: backLabel }) : t("events.backToProjects")} onClick={onBack}>
         <PaneClose />
         <Icon name="memberBack" width={11} height={20} />
-        {t("events.projects")}
+        <span>{REFINED && backLabel || t("events.projects")}</span>
       </button>
-      {project ? (
+      {project && REFINED ? <>
+        <ProjectOpen project={project} media={media} posts={posts.map(({ post }) => post)} events={events} space={real ? undefined : space} older={older}
+          onOpen={onOpen} onEdit={() => setEditing(true)} onReport={() => setReporting(true)} />
+        {dialogs}
+        {confirming ? <BottomSheet role="alertdialog" heading={t("events.deleteProjectTitle")} onClose={() => setConfirming(false)}
+          footer={<MainButton icon="trash-2" label={t("common.delete")} onClick={() => { setConfirming(false); remove(); }} />}>
+          <p className="project-form-message">{t("events.deleteProjectBody")}</p>
+        </BottomSheet> : null}
+      </> : project ? (
         <div className="project-detail-content">
           <header className="project-header">
             {media.length ? (
@@ -123,13 +161,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
               ))}
             </ul>
           </section>}
-          {backend().posts.hasOlder?.() && <button className="button outline" type="button" disabled={loadingUpdates}
-            onClick={async () => {
-              setLoadingUpdates(true);
-              try { await backend().posts.loadOlder?.(); }
-              catch { notify(t("events.olderUnavailable")); }
-              finally { setLoadingUpdates(false); }
-            }}>{loadingUpdates ? t("events.loadingOlder") : t("events.olderUpdates")}</button>}
+          {older}
           {viewing && <PostMediaViewer post={viewing.post} initialAttachment={viewing.index}
             onAuthor={(id) => { setViewing(null); onOpen("profile", id); }} onClose={() => setViewing(null)} />}
           {media.length > 1 ? (
@@ -160,21 +192,11 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
               <button className="button" onClick={() => setConfirming(false)}>{t("events.keepIt")}</button>
               <button className="button primary danger" onClick={() => {
                 setConfirming(false);
-                void backend().projects!.remove(project.id).then(() => { notify(t("events.projectDeleted")); onBack(); }).catch((error) => notify(itemError(error)));
+                remove();
               }}>{t("common.delete")}</button>
             </div>
           ) : null}
-          {editing ? <ProjectComposer project={project} onClose={() => setEditing(false)} onSaved={() => {
-            void backend().projects!.of(project.ownerId === "me" || project.own ? "me" : project.ownerId ?? "").then(refresh).catch(() => {});
-          }} /> : null}
-          {reporting ? (
-            <ReportDialog kind="post" noun="project" encrypted={project.audience !== "public"} onClose={() => setReporting(false)}
-              onSend={async (reason, note) => {
-                await backend().projects!.report?.(project.id, reason, note);
-                notify(t("events.reportProjectThanks"));
-                onBack();
-              }} />
-          ) : null}
+          {dialogs}
           {!real && space && (
             <button className="project-space" onClick={() => onOpen("space", space.id)}>
               {t("events.exploreSpace")}

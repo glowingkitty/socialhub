@@ -60,3 +60,4 @@ p[data-component="ProjectCard"] {
   aspect-ratio: 4;
   background: linear-gradient(135deg, var(--accent-soft), var(--surface-soft));
 }
+.project-card-audience { display: flex; flex: none; color: var(--muted); }

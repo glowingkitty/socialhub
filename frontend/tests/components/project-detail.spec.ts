@@ -21,7 +21,7 @@ test("project preview exposes related content and supports keyboard navigation",
 
 test("missing project preview has a back control and an empty state", async ({ page }) => {
   await preview(page, "ProjectDetail", "missing");
-  await expect(page.getByText("This project is no longer in the demo.")).toBeVisible();
+  await expect(page.getByText("This project isn’t available. It may have been deleted, or it isn’t shared with you.")).toBeVisible();
   await listen(page);
   await page.getByRole("button", { name: "Back to Projects" }).click();
   await expect.poll(() => events(page)).toEqual(["back"]);

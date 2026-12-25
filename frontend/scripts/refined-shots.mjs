@@ -31,6 +31,9 @@ const SHOTS = {
   "event-new": preview("EventComposer"), "event-edit": preview("EventComposer", "editing"), "event-similar": preview("EventComposer", "similar"),
   "space-new": preview("SpaceComposer"), "space-edit": preview("SpaceComposer", "editing"), checkin: preview("CheckinSheet"), "checkin-space": preview("CheckinSheet", "spaceFirst"),
   person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"),
+  project: preview("ProjectDetail", "art"), "project-about": preview("ProjectDetail", "art"), "project-events": preview("ProjectDetail", "art"), "project-own": preview("ProjectDetail", "own"),
+  "project-new": preview("ProjectComposer"), "project-edit": preview("ProjectComposer", "editing"), "project-links": preview("ProjectComposer", "editing"), "project-card": preview("ProjectCard", "art"),
+  "app-my-projects": "/profile", "app-project": "/people?panel=project:open-sketchbook",
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   requests: preview("PeopleRequests"), filter: preview("PeopleFilterSheet"), "filter-interests": preview("PeopleFilterSheet"), "filter-two": preview("PeopleFilterSheet", "two"), "filter-needs": preview("PeopleFilterSheet", "needs"),
   search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
@@ -147,6 +150,10 @@ try {
         await page.waitForTimeout(1500);
       }
       if (name.startsWith("app-chat-")) await chatStep(page, name);
+      if (name === "app-my-projects") { await page.getByRole("tab", { name: "Projects", exact: true }).click(); await page.waitForTimeout(800); }
+      if (name === "project-about") { await page.getByRole("tab", { name: "About" }).click(); await page.waitForTimeout(600); }
+      if (name === "project-events") { await page.getByRole("tab", { name: "Events" }).click(); await page.waitForTimeout(600); }
+      if (name === "project-links") { await page.getByRole("button", { name: "Links (optional)" }).click(); await page.waitForTimeout(300); }
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
       // The app keeps an unsent recording as a draft; the next picture starts without it.
       if (name === "app-chat-recording") { await page.locator(".voice-cancel").click(); await page.waitForTimeout(500); }

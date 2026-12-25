@@ -1,7 +1,7 @@
 import { publishes, upgradeFromError } from "#lib/upgrade";
 import { LiveUpgradeSheet } from "./UpgradeSheet";
 import BottomSheet from "./BottomSheet";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
@@ -13,14 +13,47 @@ import { MAX_POST_IMAGES } from "#lib/demo-post-media";
 import TagEditor, { useTags } from "./TagEditor";
 import ItemMediaField from "./ItemMediaField";
 import "./ItemComposer.css";
+import "./ProjectOpen.css";
+import { REFINED } from "#lib/refined";
+import { projectCover, useCoverTint } from "#lib/project-look";
+import { postMedia } from "#lib/demo-post-store";
+import { pictureType } from "#lib/type-pictures";
+import type { Post } from "#lib/types";
+import { MainButton } from "./ActionRow";
+import Lucide, { type LucideName } from "./Lucide";
+import RoundButton from "./RoundButton";
+import TypePicture from "./TypePicture";
 import { t, useLanguage } from "#lib/i18n";
 
 const URL_PLACEHOLDER = "https://"; // i18n-ignore: URL scheme
+
+type Panel = "media" | "links" | "tags" | "date" | "place";
+
+/** The picture on top of the form: the first one chosen or kept, else what the project has. */
+function useFormCover(media: ItemMedia[], project?: Project): string | undefined {
+  const first = media[0];
+  const [chosen, setChosen] = useState<string>();
+  const file = first && !("keep" in first) ? first.thumbnail : undefined;
+  useEffect(() => {
+    if (!file) return setChosen(undefined);
+    const url = URL.createObjectURL(file);
+    setChosen(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  if (file) return chosen;
+  if (first && "keep" in first && project) {
+    const kept = postMedia({ id: project.id } as Post)[first.keep];
+    return kept?.feed || kept?.thumbnail || undefined;
+  }
+  return project && !project.mediaCount ? projectCover(project) : undefined;
+}
 
 interface Props {
   project?: Project;
   onClose: () => void;
   onSaved?: (id: string) => void;
+  /** Refined design: deleting starts in the form. */
+  onDelete?: () => void;
   preview?: { audience?: ItemAudience; error?: string };
 }
 
@@ -38,7 +71,7 @@ export default function ProjectComposer(props: Props) {
   return <ProjectComposerForm {...props} />;
 }
 
-function ProjectComposerForm({ project, onClose, onSaved, preview }: Props) {
+function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: Props) {
   useLanguage();
   const id = useId();
   const [step, setStep] = useState(0);
@@ -57,6 +90,10 @@ function ProjectComposerForm({ project, onClose, onSaved, preview }: Props) {
   const [progress, setProgress] = useState<PublishProgress | null>(null);
   const [error, setError] = useState(preview?.error ?? "");
   const editing = !!project;
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const cover = useFormCover(media, project);
+  const tint = useCoverTint(cover, tags.tags);
+  const form = useRef<HTMLFormElement>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -64,11 +101,11 @@ function ProjectComposerForm({ project, onClose, onSaved, preview }: Props) {
     setError("");
     const [day, time] = start.split("T");
     const startsAt = start ? toRfc3339(day, time) : "";
-    if (start && !startsAt) return setError(t("events.projectDateInvalid"));
-    if (!editing && step === 0) { setStep(1); return; }
+    if (start && !startsAt) { setPanel("date"); return setError(t("events.projectDateInvalid")); }
+    if (!editing && !REFINED && step === 0) { setStep(1); return; }
     const kept = links.filter((l) => l.url.trim());
-    if (kept.some((l) => !validHttps(l.url))) return setError(itemError("invalid_link"));
-    if (!editing && step === 1) { setStep(2); return; }
+    if (kept.some((l) => !validHttps(l.url))) { setPanel("links"); return setError(itemError("invalid_link")); }
+    if (!editing && !REFINED && step === 1) { setStep(2); return; }
     if (preview) return;
     const draft: ProjectBody = {
       ...(startsAt ? { starts_at: startsAt } : {}),
@@ -95,6 +132,68 @@ function ProjectComposerForm({ project, onClose, onSaved, preview }: Props) {
       setSaving(false);
       setProgress(null);
     }
+  }
+
+  if (REFINED) {
+    const status = progress ? progress.stage === "checking" ? t("events.progressChecking") : progress.stage === "uploading" ? t("events.progressUploading") : t("events.progressSavingProject") : "";
+    const heading = editing ? t("events.editProject") : t("events.createProject");
+    const tool = (id: Panel, icon: LucideName, label: string, filled: boolean) =>
+      <RoundButton key={id} icon={icon} label={label} aria-expanded={panel === id} data-filled={filled || undefined} onClick={() => {
+        setPanel(panel === id ? null : id);
+        if (id === "links" && !links.length) setLinks([{ url: "", label: "" }]);
+        if (panel !== id) requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[data-panel="${id}"] input`)?.focus());
+      }} />;
+    return <BottomSheet heading={editing ? heading : t("events.projectComposerHeading")} tint={tint} onClose={onClose} closeDisabled={saving} data-component="ProjectComposer"
+      picture={<div className="project-form-picture">
+        {cover ? <img src={cover} alt="" /> : <TypePicture type={pictureType({ interests: tags.tags })} />}
+      </div>}
+      footer={<div className="project-form-end">
+        {onDelete ? <RoundButton icon="trash-2" label={t("events.deleteProject")} tone="soft" size={56} iconSize={26} disabled={saving} onClick={onDelete} /> : null}
+        <MainButton icon="check" type="submit" form={id} label={saving ? t("events.saving") : editing ? t("common.save") : t("events.createProject")} disabled={saving || busy || !title.trim()} />
+        {onDelete ? <span /> : null}
+      </div>}>
+      <form ref={form} id={id} className="project-form" onSubmit={submit} aria-label={heading} noValidate>
+        <button type="button" className="project-form-camera" aria-label={t("events.addPhotosVideos")} aria-expanded={panel === "media"} disabled={saving} onClick={() => {
+          if (media.length) return setPanel(panel === "media" ? null : "media");
+          setPanel("media");
+          form.current?.querySelector<HTMLButtonElement>(".item-media-add")?.click();
+        }}><Lucide name="camera" size={20} />{media.length || null}</button>
+        <div className="project-form-panel" data-panel="media" hidden={panel !== "media"}>
+          <ItemMediaField max={Math.min(10, MAX_POST_IMAGES)} value={media} onChange={setMedia} itemId={project?.id} label={t("events.addPhotosVideos")} disabled={saving} preview={!!preview} onBusy={setBusy} />
+        </div>
+        <input className="project-form-title" required maxLength={200} aria-label={t("events.projectName")} placeholder={t("events.projectName")} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
+        <textarea maxLength={4000} rows={3} aria-label={t("events.fieldDescription")} placeholder={t("events.fieldDescription")} value={text} onChange={(e) => setText(e.currentTarget.value)} />
+        <div className="project-form-bar">
+          <div className="project-form-tools">
+            {tool("links", "link", t("events.linksOptional"), links.some((link) => !!link.url.trim()))}
+            {tool("tags", "tag", t("interests.tags"), tags.tags.length > 0)}
+            {tool("date", "calendar", t("events.projectDateOptional"), !!start)}
+            {tool("place", "map-pin", t("events.projectPlaceOptional"), !!place.trim())}
+          </div>
+          <div className="project-form-audience" role="radiogroup" aria-label={t("events.whoCanSee")}>
+            {[...PROJECT_AUDIENCES].reverse().map(([value, label]) => <label key={value} title={t(label)}>
+              <input type="radio" name={`${id}-audience`} value={value} aria-label={t(label)} checked={audience === value} disabled={editing && audience !== value} onChange={() => setAudience(value)} />
+              {isAudienceKind(value) ? <AudienceIcon kind={value} size={19} /> : null}
+            </label>)}
+          </div>
+        </div>
+        <div className="project-form-panel" data-panel="links" hidden={panel !== "links"} role="group" aria-label={t("events.linksOptional")}>
+          {links.map((link, index) => <div key={index} className="project-form-link">
+            <input type="url" inputMode="url" placeholder={URL_PLACEHOLDER} aria-label={t("events.linkNumber", { number: index + 1 })} value={link.url}
+              onChange={(e) => setLinks(links.map((l, i) => (i === index ? { ...l, url: e.currentTarget.value } : l)))} />
+            <RoundButton icon="x" label={t("events.removeLink", { number: index + 1 })} onClick={() => setLinks(links.filter((_, i) => i !== index))} />
+            <input maxLength={80} placeholder={t("events.linkLabel")} aria-label={t("events.linkLabel")} value={link.label}
+              onChange={(e) => setLinks(links.map((l, i) => (i === index ? { ...l, label: e.currentTarget.value } : l)))} />
+          </div>)}
+          {links.length < 5 ? <button type="button" className="button" onClick={() => setLinks([...links, { url: "", label: "" }])}>{t("events.addLink")}</button> : null}
+        </div>
+        <div className="project-form-panel" data-panel="tags" hidden={panel !== "tags"}><TagEditor {...tags} /></div>
+        <div className="project-form-panel" data-panel="date" hidden={panel !== "date"}><input type="datetime-local" aria-label={t("events.projectDateOptional")} value={start} onChange={(e) => setStart(e.currentTarget.value)} /></div>
+        <div className="project-form-panel" data-panel="place" hidden={panel !== "place"}><input maxLength={300} aria-label={t("events.projectPlaceOptional")} placeholder={t("events.projectPlaceOptional")} value={place} onChange={(e) => setPlace(e.currentTarget.value)} /></div>
+        {status ? <p className="project-form-message" role="status">{status}</p> : null}
+        {error ? <p className="item-field-error project-form-message" role="alert">{error}</p> : null}
+      </form>
+    </BottomSheet>;
   }
 
   const Presentation = editing ? Modal : BottomSheet;

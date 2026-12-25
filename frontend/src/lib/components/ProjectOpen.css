@@ -1,0 +1,92 @@
+/* An opened project (docs/ui/refined, `project`): the picture's colour flows down behind the page. */
+[data-design="refined"] .project-detail:has(.project-open) { position: relative; isolation: isolate; padding-inline: var(--gutter, 16px); }
+.project-open { --project-top: color-mix(in srgb, var(--project-tint) 28%, var(--page)); min-width: 0; }
+[data-theme="dark"] .project-open { --project-top: var(--project-tint); }
+[data-design="refined"] .project-detail .project-breadcrumb { margin-bottom: 14px; }
+@media (min-width: 900px) { [data-design="refined"] .context-pane .project-detail:has(.project-open) { padding-top: 16px; } }
+.project-open::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -64px 0 auto;
+  height: 684px;
+  background: linear-gradient(to bottom, var(--project-top), color-mix(in srgb, var(--project-top) 62%, var(--page)) 32%, transparent);
+  pointer-events: none;
+}
+.project-open-header { display: grid; justify-items: center; gap: 20px; min-width: 0; margin-bottom: 16px; }
+.project-open-picture { position: relative; overflow: hidden; width: min(100%, 440px); aspect-ratio: 2; border-radius: 32px; background: var(--surface); box-shadow: 0 18px 50px rgb(0 0 0 / .45); }
+.project-open-picture > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Above the picture's shadow. */
+.project-open-header h1 { position: relative; max-width: 100%; font-size: 1.75rem; line-height: 36px; font-weight: var(--weight-semibold); text-align: center; overflow-wrap: anywhere; }
+.project-open-people { display: flex; align-items: center; gap: 11px; max-width: 100%; min-height: 52px; padding: 5px 16px 5px 5px; border-radius: 28px; background: color-mix(in srgb, var(--surface) 72%, transparent); font-size: var(--font-button); font-weight: var(--weight-semibold); }
+[data-theme="dark"] .project-open-people { background: rgb(16 14 14 / .45); }
+.project-open-people:not(:has(button)) { padding-inline-start: 16px; }
+.project-open-people > button { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 0; border-radius: 26px; background: none; color: inherit; font: inherit; }
+.project-open-faces { display: flex; flex: none; }
+.project-open-faces > img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--project-top); }
+.project-open-faces > img + img { margin-inline-start: -8px; }
+.project-open-audience { display: flex; color: var(--accent); }
+.project-open-posts { display: grid; gap: 16px; width: min(100%, 560px); margin-inline: auto; }
+.project-open-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.project-open-about { display: grid; gap: 26px; }
+.project-open-about > section { display: grid; gap: 12px; min-width: 0; }
+.project-open-text { line-height: 1.55; overflow-wrap: anywhere; white-space: pre-line; }
+.project-open-links { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.project-open-links a { display: flex; align-items: center; gap: 13px; min-width: 0; padding: 10px 16px 10px 10px; border-radius: 22px; background: var(--surface); color: var(--ink); }
+.project-open-links a > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.project-open-links :is(strong, small) { display: block; }
+.project-open-links strong { font-size: var(--font-button); font-weight: var(--weight-semibold); }
+.project-open-links small { color: var(--muted); font-size: .8125rem; }
+.project-open-links a > svg { flex: none; color: var(--accent); }
+.project-open-round { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.project-open-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.project-open-media img { width: 100%; aspect-ratio: 1; border-radius: var(--radius); object-fit: cover; }
+.project-open-report { justify-self: center; }
+
+/* The list of projects on a profile: one column on the phone, two from iPad on. */
+.project-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+
+/* The project form (`newproj`): fields on the picture's colour, small round buttons for the rest. */
+.project-form { display: grid; gap: 18px; }
+.project-form-picture { position: relative; height: 150px; }
+.project-form-picture > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* On the picture, but after the sheet's own controls: opening the form doesn't focus it. */
+.project-form-camera { position: absolute; z-index: 2; inset-block-start: 14px; inset-inline-start: 14px; display: flex; align-items: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 16px 0 13px; border-radius: 22px; background: rgb(16 14 14 / .6); color: #fff; font-size: var(--font-button); font-weight: var(--weight-semibold); }
+.project-form-camera > svg { color: var(--accent); }
+[data-theme="light"] .project-form-camera > svg { color: #f6b18e; }
+.project-form :is(input:not([type="radio"], [type="checkbox"], [type="file"]), textarea) { width: 100%; min-height: 52px; padding: 14px 18px; border: 0; border-radius: 24px; background: var(--sheet-field); color: var(--ink); font-size: 1rem; line-height: 1.45; }
+form.project-form textarea:not([type]) { min-height: 84px; max-height: 40dvh; resize: none; field-sizing: content; }
+.project-form input.project-form-title { font-size: 1.125rem; font-weight: var(--weight-semibold); }
+.project-form ::placeholder { color: color-mix(in srgb, var(--ink) 78%, transparent); opacity: 1; }
+.project-form-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.project-form-tools { display: flex; gap: 6px; }
+.project-form-tools .round-button { position: relative; color: var(--accent); }
+.project-form-tools .round-button[aria-expanded="true"] { background: var(--accent); color: var(--inverse); }
+.project-form-tools .round-button[data-filled]::after { content: ""; position: absolute; inset-block-start: 1px; inset-inline-end: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.project-form-audience { display: flex; flex: none; padding: 3px; border-radius: 22px; background: var(--surface-strong); }
+.project-form-audience label { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px; color: var(--muted); cursor: pointer; }
+.project-form-audience label:has(input:checked) { background: var(--accent); color: var(--inverse); }
+.project-form-audience label:has(input:disabled:not(:checked)) { opacity: .4; cursor: not-allowed; }
+.project-form-audience label:has(input:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.project-form-audience input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0 !important; cursor: inherit; }
+.project-form-panel { display: grid; gap: 10px; min-width: 0; }
+.project-form-panel[hidden] { display: none; }
+.project-form-link { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.project-form-link > input:nth-of-type(2) { grid-row: 2; }
+.project-form-message { text-align: center; }
+.project-form-end { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.project-form-end .round-button { flex: none; }
+.project-form-end .main-button[data-component="ActionRow"] { flex: 0 1 200px; min-width: 0; }
+.project-form-end > span { flex: none; width: 56px; }
+/* The theme greys a disabled button's background; its label has to stay readable on it. */
+:root[data-design="refined"] .project-form-end .main-button:disabled { color: var(--ink); }
+/* Watch-sized windows (`WProj`): smaller buttons and picture, everything still in one row. */
+@media (max-width: 260px) {
+  .project-open .action-row { gap: 6px; }
+  .project-open .action-row .round-button { width: 44px !important; height: 44px !important; }
+  .project-open .action-row .round-button > svg { width: 20px; height: 20px; }
+  .project-open .action-row .main-button[data-component="ActionRow"] { height: 48px; padding: 0 10px; }
+  .project-open-header { gap: 12px; }
+  .project-open-header h1 { font-size: 1.125rem; line-height: 24px; }
+  .project-form-bar { flex-wrap: wrap; }
+}

@@ -29,7 +29,7 @@ export default function GatheringShare({ kind, id, audience = "public", authorId
   </>;
 }
 
-function GatheringShareSheet({ kind, id, audience, authorId, own, onClose }:
+export function GatheringShareSheet({ kind, id, audience, authorId, own, onClose }:
   { kind: "event" | "project" | "space"; id: string; audience: ItemAudience; authorId?: string; own: boolean; onClose: () => void }) {
   const guest = useGuestAccount();
   const long = longLinkFor(kind, id).href;

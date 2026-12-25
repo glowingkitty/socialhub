@@ -1444,6 +1444,7 @@ export default function AppShell({
                         {panel.kind === "project" ? (
                           <ProjectDetail
                             projectId={panel.id}
+                            backLabel={detailBackLabel}
                             onBack={closePanel}
                             onOpen={(kind, id) => openPanel({ kind, id }, { preserveParent: true })}
                           />
