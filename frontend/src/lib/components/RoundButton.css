@@ -1,0 +1,14 @@
+.round-button[data-component="RoundButton"] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  color: var(--ink);
+}
+.round-button.surface[data-component="RoundButton"] { background: var(--surface); }
+.round-button.soft[data-component="RoundButton"] { background: var(--accent-soft); color: var(--accent); }
+.round-button.primary[data-component="RoundButton"] { background: var(--accent); color: var(--inverse); }
+.round-button.floating[data-component="RoundButton"] { box-shadow: var(--float-shadow); }
+.round-button[data-component="RoundButton"]:disabled { opacity: .45; }

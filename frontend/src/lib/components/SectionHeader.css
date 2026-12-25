@@ -28,3 +28,15 @@
   width: 56px;
   height: 56px;
 }
+.section-header .section-titles { min-width: 0; }
+.section-header .section-kicker { display: block; color: var(--muted); font-size: var(--font-kicker); line-height: 1.4; font-weight: var(--weight-medium); }
+
+[data-design="refined"] .section-header[data-component="SectionHeader"] {
+  gap: 12px;
+  font-size: var(--font-heading);
+  line-height: 26px;
+  font-weight: var(--weight-semibold);
+}
+[data-design="refined"] .section-header .section-glyph { width: var(--round-button); height: var(--round-button); }
+[data-design="refined"] .section-header.large[data-component="SectionHeader"] { font-size: clamp(1.5rem, 3.2vw, 2rem); line-height: 1.25; }
+[data-design="refined"] .section-header.large .section-glyph { width: var(--add-button); height: var(--add-button); }

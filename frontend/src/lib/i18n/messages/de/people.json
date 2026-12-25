@@ -191,5 +191,9 @@
   "reachEditLabel": "Kontaktwege bearbeiten",
   "reachAddLabel": "{platform} hinzufügen",
   "inviteName": "{name} einladen",
-  "notes": "Notizen"
+  "notes": "Notizen",
+  "metHere": "Hier habt ihr euch getroffen",
+  "metHereIn": "Hier getroffen: {when}",
+  "metHereWhen": "Hier getroffen: {when}",
+  "metHereChange": "Ort des Treffens ändern"
 }

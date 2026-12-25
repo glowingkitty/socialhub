@@ -1,0 +1,25 @@
+.action-row[data-component="ActionRow"] {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.main-button[data-component="ActionRow"] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 200px;
+  height: 60px;
+  padding: 0 14px;
+  border-radius: 30px;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: var(--font-button-large);
+  font-weight: var(--weight-semibold);
+}
+.main-button[data-component="ActionRow"] > svg { flex: none; }
+.main-button[data-component="ActionRow"] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

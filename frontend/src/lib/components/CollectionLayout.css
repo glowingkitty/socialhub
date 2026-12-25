@@ -72,3 +72,14 @@
     transition: none;
   }
 }
+
+/* Refined: cards of one size, two beside each other on iPad and three on a laptop (`PadEvents`, `MacEvents`). */
+@media (min-width: 700px) {
+  [data-design="refined"] .collection-card-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+@media (min-width: 1200px) {
+  [data-design="refined"] .app-shell:not(.context-open) .collection-card-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  [data-design="refined"] .app-shell.context-open .collection-card-list { grid-template-columns: minmax(0, 1fr); }
+}

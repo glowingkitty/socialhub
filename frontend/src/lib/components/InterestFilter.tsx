@@ -1,4 +1,7 @@
 import { t, useLanguage } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import { interestIcon } from "#lib/interest-icons";
+import ChoicePills from "./ChoicePills";
 import { interestLabel, isShared, matchKey } from "#lib/interests";
 
 interface Props {
@@ -22,7 +25,9 @@ export default function InterestFilter({ options, selected, onChange, mine, onEd
   return (
     <fieldset className="interest-filter" data-component="InterestFilter">
       <legend>{t("interests.title")}</legend>
-      <div className="interest-options">
+      {REFINED ? <ChoicePills label={t("interests.title")} selected={options.filter((key) => on.has(matchKey(key)))} onChange={onChange}
+        choices={options.map((key) => ({ id: key, label: interestLabel(key), icon: interestIcon(key), hint: isShared(key, mine) ? t("interests.a11yAlsoYoursSuffix") : undefined }))} />
+      : <div className="interest-options">
         {options.map((key) => {
           const checked = on.has(matchKey(key));
           return (
@@ -34,7 +39,7 @@ export default function InterestFilter({ options, selected, onChange, mine, onEd
             </label>
           );
         })}
-      </div>
+      </div>}
       {onEdit ? <button className="button outline" type="button" onClick={onEdit}>{t("people.setupEdit")}</button> : null}
       <p className="filter-hint">{t("interests.filterHint")}</p>
     </fieldset>

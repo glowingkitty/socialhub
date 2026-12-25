@@ -11,7 +11,9 @@ import { setInterested } from "#lib/event-interest";
 import { conferenceLabel, starLocked } from "#lib/conference";
 import { SignupForm } from "./EventDetailParts";
 import { askCalendar } from "#lib/calendar-prompt";
+import { REFINED } from "#lib/refined";
 import ActionIcon from "./ActionIcon";
+import Lucide from "./Lucide";
 import "./JoinButton.css";
 
 /**
@@ -102,7 +104,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     void run(() => set(true), "events.rsvpNoticeGoing", true);
   }
   const label = compact
-    ? t(pending ? RSVP_LABELS.pending : going ? "events.leave" : "events.join")
+    ? t(pending ? RSVP_LABELS.pending : going ? REFINED ? "events.statusGoing" : "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
   const star = !own && !pending && !declined && !over ? (
     <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={!!event.dummy || locked}
@@ -118,11 +120,12 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
       onClick={press}>
       {!compact && <ActionIcon name={going ? "select" : "calendar"} size={20} />}
+      {compact && REFINED ? <Lucide name={going ? "check" : pending ? "clock" : "calendar-plus"} size={18} /> : null}
       {label}
     </button>
   );
   return <>
-    {compact ? <span className="join-actions">{star}{main}</span> : <>{main}{star}</>}
+    {compact ? <span className="join-actions">{REFINED ? null : star}{main}</span> : <>{main}{star}</>}
     {!compact && locked ? <small className="event-muted" role="note">{t("events.starNeedsConference", { name: conferenceLabel(event) })}</small> : null}
     {!compact && declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}
     {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}

@@ -1,0 +1,80 @@
+.item-card[data-component="ItemCard"] {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 306px;
+}
+.item-card-picture { position: relative; display: flex; justify-content: center; height: 168px; background: var(--surface-strong); }
+.item-card-picture > :is(img, svg) { width: 100%; height: 100%; object-fit: cover; }
+.item-card-badges { position: absolute; inset: auto 12px 12px auto; display: flex; gap: 6px; }
+.item-card-body { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.item-card-head { display: flex; align-items: center; gap: 12px; height: 64px; }
+.item-card-tile {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 64px;
+  border-radius: var(--radius-tile, 18px);
+  background: var(--accent-soft);
+}
+.item-card-tile-small { display: grid; place-items: center; min-height: 16px; color: var(--accent); font-size: .8125rem; font-weight: var(--weight-semibold); line-height: 16px; }
+.item-card-tile-large { font-size: 1.625rem; font-weight: var(--weight-semibold); line-height: 30px; }
+.item-card-titles { flex: 1; min-width: 0; }
+.item-card-title { font-size: 1rem; font-weight: var(--weight-semibold); line-height: 21px; }
+.item-card-title > button {
+  display: -webkit-box;
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* The title's button covers the card; the card's own button stays above it. The shared press effect
+   (styles.css) would make the button itself the frame of that cover, so it is off here. */
+.item-card-title > button { filter: none !important; scale: none !important; }
+.item-card-title > button::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.item-card-title > button:focus-visible { outline: none; }
+.item-card-title > button:focus-visible::after { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.item-card-meta, .item-card-people-text { overflow: hidden; color: var(--muted); font-size: .8125rem; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.item-card-foot { display: flex; align-items: center; gap: 8px; height: 40px; }
+.item-card-people { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.item-card-faces { display: flex; flex: none; }
+.item-card-faces > img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--surface); }
+.item-card-faces > img + img { margin-inline-start: -6px; }
+.item-card-action, .item-card .join-button.compact {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: .875rem;
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.item-card .join-actions { display: contents; }
+.item-card-action[aria-pressed="true"], .item-card .join-button.compact:is(.going, .pending) { background: var(--accent-soft); color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { @media (hover: hover) {
+  .item-card { transition: transform .15s; }
+  .item-card:hover { transform: translateY(-2px); }
+} }

@@ -1,0 +1,40 @@
+.choice-pills[data-component="ChoicePills"] {
+  --choice-edge: var(--gutter, 16px);
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+  margin-inline: calc(-1 * var(--choice-edge));
+  padding: 6px var(--choice-edge);
+  scroll-padding-inline: calc(var(--choice-edge) + 24px);
+  mask-image: linear-gradient(to right, transparent, black var(--choice-edge), black calc(100% - 40px), transparent);
+}
+.choice-pills[data-component="ChoicePills"]::-webkit-scrollbar { display: none; }
+/* Room to scroll the last pill clear of the fade. */
+.choice-pills[data-component="ChoicePills"]::after { content: ""; flex: 0 0 24px; }
+.choice-pill {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--choice-height, 42px);
+  padding: 0 16px 0 12px;
+  border-radius: calc(var(--choice-height, 42px) / 2);
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: var(--font-button, .9375rem);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.choice-pill:not(:has(svg)) { padding-inline-start: 16px; }
+.choice-pill > svg { flex: none; color: var(--accent); }
+.choice-pill.on { background: var(--accent); color: var(--inverse); font-weight: var(--weight-semibold); }
+.choice-pill.on > svg { color: inherit; }
+.choice-pill:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.choice-pill > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .choice-pill { transition: background-color var(--duration-feedback) ease, color var(--duration-feedback) ease; }
+}

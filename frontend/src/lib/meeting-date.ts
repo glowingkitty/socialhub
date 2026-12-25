@@ -32,19 +32,22 @@ function calendarDay(date: Date) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
 }
 
-export function meetingSummary(place: { name: string; date?: string }, now = new Date()): string {
-  const partial = partialDate(place.date);
-  if (partial) return t("places.metAtWhen", { place: place.name, when: partial });
-  const date = meetingDate(place.date);
-  if (!date) return t("places.metAt", { place: place.name });
+/** When you met, as words: "June 2025", or `relative` ones that need no "in" ("yesterday", "last week"). */
+export function meetingWhen(value?: string, now = new Date()): { text: string; relative: boolean } | null {
+  const partial = partialDate(value);
+  if (partial) return { text: partial, relative: false };
+  const date = meetingDate(value);
+  if (!date) return null;
   const days = calendarDay(now) - calendarDay(date);
   const relative = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
-  const when = days >= 0 && days < 7
-    ? relative.format(-days, "day")
-    : days >= 7 && days < 28
-      ? relative.format(-Math.floor(days / 7), "week")
-      : formatDate(date, { month: "long", year: "numeric" });
-  return t("places.metAtWhen", { place: place.name, when });
+  if (days >= 0 && days < 7) return { text: relative.format(-days, "day"), relative: true };
+  if (days >= 7 && days < 28) return { text: relative.format(-Math.floor(days / 7), "week"), relative: true };
+  return { text: formatDate(date, { month: "long", year: "numeric" }), relative: false };
+}
+
+export function meetingSummary(place: { name: string; date?: string }, now = new Date()): string {
+  const when = meetingWhen(place.date, now);
+  return when ? t("places.metAtWhen", { place: place.name, when: when.text }) : t("places.metAt", { place: place.name });
 }
 
 export function meetingDetail(value?: string): string {
