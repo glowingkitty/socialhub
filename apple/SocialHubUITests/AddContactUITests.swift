@@ -60,7 +60,9 @@ final class AddContactUITests: SocialHubUITestCase {
     }
 
     func testInstagramLinkIsRecognisedAndTheContactIsSaved() {
-        let app = launch(extra: ["-SHNoLocation"])
+        // The app's fixed place answers: Apple Maps answers "Berlin" by where the test machine stands
+        // ("Berlin, United States" in Tier 1 run 51814747566).
+        let app = launch(extra: ["-SHNoLocation", "-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"])
         waitFor(app.buttons["add-fab"])
         app.buttons["add-fab"].tap()
 
