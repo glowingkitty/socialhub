@@ -4,6 +4,15 @@ import AppKit
 import XCTest
 
 final class WideShellControlsUITests: XCTestCase {
+    /// On the CI Macs the app can start without a window: open one, as a person would.
+    private func launchWithWindow(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        app.launch()
+        app.activate()
+        let window = app.windows.firstMatch
+        if !window.waitForExistence(timeout: 5) { app.typeKey("n", modifierFlags: .command) }
+        XCTAssertTrue(window.waitForExistence(timeout: 20), "The app has no window", file: file, line: line)
+    }
+
     override func setUp() { continueAfterFailure = false }
 
     private func snapshot(_ window: XCUIElement, _ name: String) {
@@ -18,7 +27,7 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats", "-SHTestReadAloudPlayback",
                                "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        launchWithWindow(app)
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         chat.click()
@@ -52,7 +61,7 @@ final class WideShellControlsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
                                "-SHTestSummaryDownload", "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        launchWithWindow(app)
         let menu = app.buttons["open-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         menu.click()
@@ -67,7 +76,7 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
                                "-SHSection", "chats", "-SHTestTranscriber", "-SHTestVoiceSummary",
                                "-SHTestSummaryProgress", "-SHTestSummaryError", "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        launchWithWindow(app)
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         chat.click()
@@ -86,7 +95,7 @@ final class WideShellControlsUITests: XCTestCase {
     func testPrivacyPolicyExplainsPublicHashMatching() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"]
-        app.launch()
+        launchWithWindow(app)
         let menu = app.buttons["open-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
         menu.click()
@@ -109,11 +118,7 @@ final class WideShellControlsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHSeed", "apple-reference", "-SHAppearance", "light"]
-        app.launch()
-        app.activate()
-        if !app.windows.firstMatch.exists {
-            app.typeKey("n", modifierFlags: .command)
-        }
+        launchWithWindow(app)
 
         let window = app.windows.firstMatch
         guard window.waitForExistence(timeout: 20) else {
@@ -156,7 +161,7 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats",
                                "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        launchWithWindow(app)
         let row = app.buttons["chat-christopher"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.click()
@@ -179,7 +184,7 @@ final class WideShellControlsUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats", "-SHTestTranscriber",
                                "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        launchWithWindow(app)
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         chat.click()
@@ -220,7 +225,7 @@ final class WideShellControlsUITests: XCTestCase {
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "chats",
                                    "-ApplePersistenceIgnoreState", "YES"]
-            app.launch()
+            launchWithWindow(app)
             let window = app.windows.firstMatch
             let group = app.buttons["chat-makers"]
             XCTAssertTrue(group.waitForExistence(timeout: 10))
@@ -257,7 +262,7 @@ final class WideShellControlsUITests: XCTestCase {
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "chats",
                                    "-ApplePersistenceIgnoreState", "YES"]
-            app.launch()
+            launchWithWindow(app)
             let group = app.buttons["chat-makers"]
             XCTAssertTrue(group.waitForExistence(timeout: 10))
             group.click()
@@ -282,9 +287,8 @@ final class WideShellControlsUITests: XCTestCase {
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "posts",
                                    "-ApplePersistenceIgnoreState", "YES"]
-            app.launch()
+            launchWithWindow(app)
             let window = app.windows.firstMatch
-            XCTAssertTrue(window.waitForExistence(timeout: 10))
             XCTAssertGreaterThanOrEqual(window.frame.width, 900)
             let prefix = "mac-\(appearance)-wide"
             let posts = app.buttons["tab-posts"]

@@ -42,6 +42,11 @@ final class AddContactUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHAppearance", "light", "-SHSection", "add_contact", "-SHNoLocation"]
         app.launch()
+        app.activate()
+        // On the CI Macs the app can start without a window: open one, as a person would.
+        let window = app.windows.firstMatch
+        if !window.waitForExistence(timeout: 5) { app.typeKey("n", modifierFlags: .command) }
+        XCTAssertTrue(window.waitForExistence(timeout: 20))
         let search = app.textFields["contact-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.click()
