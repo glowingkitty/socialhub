@@ -1,0 +1,40 @@
+/* "Add someone" (docs/ui/refined, `PhAddNo`). */
+[data-design="refined"] { --share-tint: color-mix(in srgb, var(--accent) 60%, var(--accent-soft)); }
+[data-design="refined"][data-theme="dark"] { --share-tint: color-mix(in srgb, var(--accent) 19%, var(--accent-soft)); }
+[data-design="refined"][data-theme="dark"][data-palette="terracotta"] { --share-tint: #6b3a26; }
+.add-someone-top { height: 60px; background: var(--sheet-top); }
+.add-someone .bottom-sheet-content { display: grid; gap: 18px; }
+.add-someone-ways { display: flex; gap: 10px; }
+.add-someone-ways button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 18px 6px 15px;
+  border-radius: 26px;
+  background: var(--sheet-field);
+  color: var(--ink);
+  font-size: .9375rem;
+  line-height: 1.4;
+  font-weight: var(--weight-semibold);
+}
+.add-someone-ways button:not([aria-pressed]) > svg { color: var(--accent); }
+.add-someone-ways button[aria-pressed="true"] { background: var(--accent); color: var(--inverse); }
+.add-someone form { display: grid; gap: 18px; justify-items: center; }
+.add-someone-field { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: 100%; height: 56px; padding: 0 18px; border-radius: 28px; background: var(--sheet-field); }
+.add-someone-field:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.add-someone-field > svg { flex: none; color: var(--accent); }
+.add-someone-field input { flex: 1; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--font-button-large); outline: none; }
+.add-someone-field input::placeholder { color: color-mix(in srgb, var(--ink) 82%, transparent); opacity: 1; }
+.add-someone-results { display: grid; gap: 10px; width: 100%; }
+.add-someone-results:empty { display: none; }
+.add-someone-results > button { display: flex; align-items: center; gap: 12px; padding: 6px 14px 6px 6px; border-radius: 26px; background: var(--sheet-field); text-align: start; }
+.add-someone-results > button > img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.add-someone-results > button > span { display: grid; min-width: 0; line-height: 1.35; }
+.add-someone-results small { color: color-mix(in srgb, var(--ink) 82%, transparent); }
+.add-someone-apps { display: flex; justify-content: center; gap: 14px; }
+.add-someone-apps button { padding: 0; border-radius: 50%; background: none; }
+.add-someone-results p { font-size: var(--font-button); text-align: center; }
+.add-someone .main-button { flex: none; width: 200px; height: 56px; border-radius: 28px; }

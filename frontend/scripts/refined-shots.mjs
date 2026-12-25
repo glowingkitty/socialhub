@@ -34,6 +34,8 @@ const SHOTS = {
   project: preview("ProjectDetail", "art"), "project-about": preview("ProjectDetail", "art"), "project-events": preview("ProjectDetail", "art"), "project-own": preview("ProjectDetail", "own"),
   "project-new": preview("ProjectComposer"), "project-edit": preview("ProjectComposer", "editing"), "project-links": preview("ProjectComposer", "editing"), "project-card": preview("ProjectCard", "art"),
   "app-my-projects": "/profile", "app-project": "/people?panel=project:open-sketchbook",
+  share: preview("ShareProfile", "meeting"), "share-alone": preview("ShareProfile", "alone"), "share-scan": preview("ShareProfile", "scan"), "share-denied": preview("ShareProfile", "meeting"),
+  "share-add": preview("ShareProfile", "meeting"), "share-guest": preview("AddSomeoneSheet", "guest"), "app-share": "/?panel=share#people",
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   requests: preview("PeopleRequests"), filter: preview("PeopleFilterSheet"), "filter-interests": preview("PeopleFilterSheet"), "filter-two": preview("PeopleFilterSheet", "two"), "filter-needs": preview("PeopleFilterSheet", "needs"),
   search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
@@ -77,6 +79,9 @@ const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : Object.keys(SHOTS);
 const server = spawn("pnpm", ["dev"], { stdio: "ignore", detached: true, env: { ...process.env, VITE_SOCIALHUB_TEST: "1" } });
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
+// The scan page needs a camera: Chromium's test picture, which only the full build has.
+const cameraShots = names.some((name) => name.startsWith("share"));
+const browser = await chromium.launch(cameraShots ? { channel: "chromium", args: ["--use-fake-device-for-media-stream"] } : {});
 let failed = 0;
 try {
   for (let tries = 0; ; tries++) {
@@ -93,12 +98,20 @@ try {
       const [path, press] = name.replace("+filter", "").split(":");
       const [view, section] = path.split("@");
       await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
+      if (cameraShots) await page.context().grantPermissions(["camera"]);
+      await page.goto(`${base}${SHOTS[name]}${SHOTS[name].includes("?") ? "&" : "?"}design=refined&theme=${theme}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
       await page.waitForTimeout(name.startsWith("app-") ? 1500 : 250);
       // "app-events+filter": the list with its filter sheet.
       if (name.endsWith("+filter")) { await page.locator("button[popovertarget]:visible").first().click(); await page.waitForTimeout(600); }
+      if (name === "share-denied") {
+        await page.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); }; });
+        await page.locator(".share-switch button").nth(1).click();
+      }
+      if (name === "share-add") await page.locator(".share-actions .round-button").click();
+      if (name.startsWith("share-") || name === "app-share") await page.waitForTimeout(1200);
       if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
       if (name.startsWith("app-settings")) { await page.getByRole("button", { name: "Open menu" }).click(); await page.locator(".settings-me").waitFor(); }
       if (name.startsWith("app-settings-")) await page.locator(`[data-settings-group="${name.slice(13)}"] button`).click();

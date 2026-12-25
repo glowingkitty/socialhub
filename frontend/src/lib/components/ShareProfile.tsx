@@ -13,11 +13,13 @@ import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
 import "./ShareProfile.css";
+import ShareLook from "./ShareLook";
+import { REFINED } from "#lib/refined";
 import Icon from "./Icon";
 import { sectionHref } from "#lib/navigation";
 import QRCode from "qrcode";
 import { demo, saveDemo, ui } from "#lib/demo";
-import type { Person } from "#lib/types";
+import type { MeetingPlace, Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { connectionQrText } from "#lib/connection-qr";
@@ -44,6 +46,9 @@ interface Props {
   onClose: () => void;
   /** Where Back returns to (the screen Share was opened from). */
   backLabel?: string;
+  /** Refined design, previews: a fixed meeting place and the first view. */
+  place?: MeetingPlace | null;
+  start?: "code" | "scan";
 }
 /** When this tab last synced the QR in the background (ShareProfile `sync`). */
 let lastQrSync = 0;
@@ -321,6 +326,10 @@ export default function ShareProfile(props: Props) {
       setInviteBusy(false);
     }
   }
+  if (REFINED) return <ShareLook name={displayName} qr={qrRef.current} qrAlt={t(live ? "profile.qrAltLive" : "profile.qrAltDemo")} qrMs={live ? qrReadyMs.current : undefined}
+    status={statusRef.current} onCopyCode={live ? () => void copy() : undefined}
+    onShare={canInvite ? () => void shareInvite() : live ? undefined : () => void copy()} shareBusy={inviteBusy}
+    pending={pending} onPending={openRequests} onClose={onClose} backLabel={backLabel} place={props.place} start={props.start} />;
   return (
     <>
       <section

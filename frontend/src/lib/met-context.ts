@@ -7,6 +7,7 @@ import { checkinState, loadCheckins, timedEvents } from "./checkin-state";
 import { backend, REAL_BACKEND } from "./backend";
 import { demo, draftFromContact } from "./demo";
 import { currentPosition, locationGranted } from "./places";
+import type { MeetingPlace } from "./types";
 import { defaultMetPlace, encodeMetHint, hintForOwnCode, linkMeetingPlace, parseMetHint, type MetDefault } from "./met-default";
 
 const context = () => ({
@@ -20,6 +21,9 @@ export async function ownCodeMetHint(): Promise<string | null> {
   if (!checkinState.loaded) { void loadCheckins(); return null; }
   return encodeMetHint(hintForOwnCode(context()));
 }
+
+/** Where this device knows you are, for "You're meeting here": your check-in, else the joined event on now. No position. */
+export const ownMeetingPlace = (): MeetingPlace | null => defaultMetPlace(context())?.place ?? null;
 
 /**
  * The default "where we met" for a new contact: check-in, joined event on now, the scanned code's
