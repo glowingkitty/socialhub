@@ -4519,6 +4519,14 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   names, one colour per group, own profile on top, list and page side by side from 900 px
   (`refined-settings/RefinedSettings.tsx`, docs/specs/settings-design.md). iPhone, iPad, Mac and Apple
   Watch follow once the shared Apple parts of the refined design exist. Defect until then.
+- **QR option B and the fast scan (23 Dec 2026).** Built on web and Apple in the same task.
+  Differences:
+  - Allowed: the haptics (web vibrates where the browser supports it), and APNs alerts for
+    `qr_connected` where the web uses Web Push.
+  - Defect to align: Apple shows the "connected with your QR code" notice anywhere in the app
+    (AppShell), while the web shows it on the share screen. Follow-up: the web shows it app-wide
+    too.
+
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
   Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.
 

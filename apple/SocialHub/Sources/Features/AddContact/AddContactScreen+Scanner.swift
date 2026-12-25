@@ -46,6 +46,12 @@ extension AddContactScreen {
                            onRetry: { cameraAttempt += 1 })
                     .offset(y: lift).opacity(fade)
                     .zIndex(1)
+                    // While the camera looks for a code, a guest with a name registers its device
+                    // (speed after a scan, Marco 23 Dec): nothing waits on it after the scan.
+                    .task(id: mode == .scan) {
+                        guard mode == .scan else { return }
+                        await model.guest.live?.prepareForScan()
+                    }
                 header(width: width)
                     .offset(y: lift).opacity(fade)
                     .zIndex(3)
