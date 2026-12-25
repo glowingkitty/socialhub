@@ -3,7 +3,6 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { documentFiles } from "../fixtures/document-attachments.mjs";
 import { openLatestOwnPost } from "../latest-own-post";
-
 test("the Posts plus moves the same draft and attachment into a blurred sheet and back", async ({ page }) => {
   await page.goto("/#posts");
   const composer = page.getByRole("form", { name: "Create a post" });

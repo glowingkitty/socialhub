@@ -71,7 +71,8 @@ for (const lang of ['en', 'de']) {
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) {
       // Delete account acts at once. Prices, plan texts and fees change only with the owner's own yes.
-      if (id === 'delete' || id === 'plan') continue;
+      // "More about SocialHub" closes Settings and opens the explainer (tests: learn-more.spec.ts).
+      if (id === 'delete' || id === 'plan' || id === 'learn-more') continue;
       await menu.locator(`[data-settings-group="${id}"] button`).click();
       const pageBody = menu.locator(`[data-settings-page="${id}"]`);
       await expect(pageBody).toBeVisible();

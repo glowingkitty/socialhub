@@ -71,7 +71,7 @@ test('unanswered chats are highlighted and the filter shows only them', async ({
   await expect(item('Lena')).not.toHaveClass(/unanswered/);
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Filter chats', exact: true });
-  await panel.getByRole('button', { name: 'Unanswered', exact: true }).click();
+  await panel.getByRole('button', { name: 'Unanswered', exact: true }).or(panel.locator('.choice-pill').filter({ hasText: 'Unanswered' })).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
   await expect(page.locator('.filtered-hint')).toContainText('Filtered: Unanswered');
   await expect(item('Lena')).toHaveCount(0);
