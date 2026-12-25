@@ -30,7 +30,8 @@ differs, stop: the design was changed by accident. Read a board's exact sizes, d
 colours from its HTML in `WORK/refined/`. Never commit drawn boards or pictures of them.
 
 `icons/` holds the 144 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
-Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
+Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons. `icons/own` has what the scripts draw themselves (`CUSTOM` in
+`gen.py`: the sticker), for the apps.
 
 ## Checked means
 
