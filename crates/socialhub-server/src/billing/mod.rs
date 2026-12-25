@@ -1232,8 +1232,8 @@ pub async fn reconcile(s: &AppState, stripe: &Stripe) -> Result<Value> {
 }
 
 /// About 7 days before a launch promo ends, one email (owner decision, 14 Dec 2026): what
-/// happens and that nothing is charged. Not for accounts that already pay or that turned
-/// these reminders off.
+/// happens, that nothing is charged, and the price of Plus. Not for accounts that already pay or
+/// that turned these reminders off.
 async fn remind_promo_endings(s: &AppState) -> Result<u64> {
     let due: Vec<(String, String, Option<String>, DateTime<Utc>)> = sqlx::query_as(
         "SELECT a.id, a.email, a.language, g.expires_at FROM promo_grants g JOIN accounts a ON a.id=g.account_id
@@ -1280,8 +1280,20 @@ async fn remind_promo_endings(s: &AppState) -> Result<u64> {
     }
     Ok(sent)
 }
-/// Facts only (when it ends, what stays, no charge): prices or offers would be advertising, which
-/// needs the person's consent first (docs/specs/emails.md).
+/// "€3" or "€3.50"; in German "3 €" or "3,50 €".
+fn monthly_price(lang: &str, cents: u64) -> String {
+    let amount = if cents.is_multiple_of(100) {
+        format!("{}", cents / 100)
+    } else {
+        format!("{}.{:02}", cents / 100, cents % 100)
+    };
+    match lang {
+        "de" => format!("{} €", amount.replace('.', ",")),
+        _ => format!("€{amount}"),
+    }
+}
+/// When it ends, what stays, that nothing is charged, and the price of Plus (owner decision,
+/// 14 Dec 2026; whether the price stays is open, docs/specs/emails.md).
 pub fn promo_email(
     lang: &str,
     s: &crate::state::Settings,
@@ -1292,10 +1304,17 @@ pub fn promo_email(
         ("product", s.product_name.as_str()),
         ("date", date.as_str()),
     ];
-    crate::email::Email::named(lang, "promoEnding", &args).button(
-        crate::i18n::t(lang, "email.promoEndingButton", &[]),
-        format!("{}/?settings=plan", s.web_url().trim_end_matches('/')),
-    )
+    let price = monthly_price(lang, s.billing.prices.plus.month);
+    crate::email::Email::named(lang, "promoEnding", &args)
+        .text(crate::i18n::t(
+            lang,
+            "email.promoEndingPrice",
+            &[("price", price.as_str())],
+        ))
+        .button(
+            crate::i18n::t(lang, "email.promoEndingButton", &[]),
+            format!("{}/?settings=plan", s.web_url().trim_end_matches('/')),
+        )
 }
 
 /// Account erasure (privacy.rs): queue the account's live subscriptions for cancellation. The

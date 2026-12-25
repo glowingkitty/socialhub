@@ -43,9 +43,10 @@ Design approved by the owner on 24 Dec 2026.
 Not sent by us: receipts, invoices and plan changes (Stripe, the seller of record, or Apple send
 them), news, offers, chat or post notifications (push only), appeal results (shown in the app).
 
-**Doubtful, for the owner:** the free-month reminder. A price or "choose a plan" makes it
-advertising, which needs consent first in Germany (UWG § 7). Recommendation, and what is built: facts
-only (the date, what stays, nothing is charged), sent once, and it can be turned off.
+**Doubtful, for the owner:** the free-month reminder names the price of Plus (decided 14 Dec 2026).
+A price or "choose a plan" can make it advertising, which needs consent first in Germany (UWG § 7).
+Recommendation: leave out `email.promoEndingPrice` and keep the facts (the date, what stays, nothing
+is charged). Asked on 26 Dec 2026; until then the price stays. Sent once, and it can be turned off.
 
 A new kind of news or offer email needs its own setting that is **off** until the person turns it on.
 

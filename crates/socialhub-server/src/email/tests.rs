@@ -257,3 +257,16 @@ fn unsubscribe_links_lead_to_the_servers_own_address() {
         assert!(optional::problem(&with(missing, true)).is_none());
     }
 }
+
+#[test]
+fn the_free_month_reminder_names_the_price_of_plus() {
+    let mut s = settings();
+    s.billing.prices.plus.month = 350;
+    for (lang, price) in [
+        ("en", "Plus is €3.50 a month."),
+        ("de", "Plus kostet 3,50 € im Monat."),
+    ] {
+        let text = crate::billing::promo_email(lang, &s, chrono::Utc::now()).plain(&s);
+        assert!(text.contains(price), "{text}");
+    }
+}

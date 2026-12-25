@@ -110,6 +110,7 @@
   "promoEndingSubject": "Your free month of {product} Plus ends on {date}",
   "promoEndingHeading": "Your free month ends on {date}",
   "promoEndingText": "After that, your account goes back to Free. Your chats, contacts and posts stay, and nothing is charged.",
+  "promoEndingPrice": "To keep posting, creating events and hosting communities, choose a plan. Plus is {price} a month.",
   "promoEndingButton": "See my plan",
   "promoEndingFooter": "One reminder before your free month of Plus ends.",
   "imprint": "Imprint",

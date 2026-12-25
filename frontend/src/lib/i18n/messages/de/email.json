@@ -110,6 +110,7 @@
   "promoEndingSubject": "Dein Gratismonat {product} Plus endet am {date}",
   "promoEndingHeading": "Dein Gratismonat endet am {date}",
   "promoEndingText": "Danach ist dein Konto wieder Free. Deine Chats, Kontakte und Beiträge bleiben, und es wird nichts abgebucht.",
+  "promoEndingPrice": "Wenn du weiter posten, Events erstellen und Communities leiten willst, wähle einen Plan. Plus kostet {price} im Monat.",
   "promoEndingButton": "Meinen Plan ansehen",
   "promoEndingFooter": "Eine einmalige Erinnerung, bevor dein Gratismonat Plus endet.",
   "imprint": "Impressum",
