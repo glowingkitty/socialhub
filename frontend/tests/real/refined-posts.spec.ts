@@ -26,7 +26,8 @@ test("a real account can post to everyone from the box, and its comments carry t
   // The own post stands in the "Your latest post" row and opens from there.
   await expect(page.locator("#main-content .latest-own-row")).toContainText("Tea at the workshop on Saturday.", { timeout: 30_000 });
   const card = await openLatestOwnPost(page);
-  await card.locator('[data-post-action="comments"]').click();
+  // The own post opens with its comments already showing.
+  await expect(card.locator('[data-post-action="comments"]')).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("textbox", { name: "Add a comment" }).fill("I bring the cups.");
   const sent = page.waitForResponse((r) => r.url() === API_URL + "/posts" && r.request().method() === "POST");
   await page.getByRole("button", { name: "Post comment" }).click();
