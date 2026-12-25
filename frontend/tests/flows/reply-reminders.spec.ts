@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { inNewLook } from '../refined';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { openSettings as openSettingsGroup } from '../settings';
 import { settled } from '../settle';
 
@@ -45,8 +46,29 @@ async function ticked(page: Page) {
 }
 
 async function openSettings(page: Page) {
-  await openSettingsGroup(page, 'Notifications and reminders');
-  return page.getByRole('group', { name: 'Reply reminders' });
+  const menu = await openSettingsGroup(page, 'Notifications and reminders');
+  return await inNewLook(page) ? menu : page.getByRole('group', { name: 'Reply reminders' });
+}
+/** The delay: a select, in the refined settings a row that opens the choices in a sheet. */
+async function chooseReminder(page: Page, settings: Locator, label: string) {
+  if (!await inNewLook(page)) return void await settings.getByLabel('Reply reminders').selectOption({ label });
+  await settings.getByTestId('reply-reminders').click();
+  const sheet = page.getByRole('dialog', { name: 'Reply reminders' });
+  await sheet.getByRole('radio', { name: label, exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+}
+async function expectReminder(page: Page, settings: Locator, value: string, label: string) {
+  if (await inNewLook(page)) await expect(settings.getByTestId('reply-reminders')).toContainText(label);
+  else await expect(settings.getByLabel('Reply reminders')).toHaveValue(value);
+}
+/** What the settings say about reminders; the refined ones under the section's "Learn more". */
+async function expectNote(page: Page, settings: Locator, note: string) {
+  if (!await inNewLook(page)) return void await expect(settings).toContainText(note);
+  await settings.getByRole('region', { name: 'Reminders' }).getByTestId('settings-more').click();
+  const sheet = page.getByRole('dialog', { name: 'Reminders' });
+  await expect(sheet).toContainText(note);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
 }
 
 test('unanswered chats are highlighted and the filter shows only them', async ({ page }) => {
@@ -59,7 +81,7 @@ test('unanswered chats are highlighted and the filter shows only them', async ({
   await expect(item('Lena')).not.toHaveClass(/unanswered/);
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Filter chats', exact: true });
-  await panel.getByRole('button', { name: 'Unanswered', exact: true }).click();
+  await panel.getByRole('button', { name: 'Unanswered', exact: true }).or(panel.locator('.choice-pill').filter({ hasText: 'Unanswered' })).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
   await expect(page.locator('.filtered-hint')).toContainText('Filtered: Unanswered');
   await expect(item('Lena')).toHaveCount(0);
@@ -74,9 +96,9 @@ test('permission is asked only in context: never on page load, then when reminde
   await page.waitForTimeout(1500);
   expect(await asks(page)).toBe(0);
   const settings = await openSettings(page);
-  await expect(settings.getByText('Allow notifications to get reminders in other tabs.')).toBeVisible();
+  await expectNote(page, settings, 'Allow notifications to get reminders in other tabs.');
   expect(await asks(page)).toBe(0);
-  await settings.getByLabel('Reply reminders').selectOption({ label: 'After 1 day' });
+  await chooseReminder(page, settings, 'After 1 day');
   await expect.poll(() => asks(page)).toBe(1);
 });
 
@@ -103,8 +125,8 @@ test('a waiting chat reminds once after the delay, by name only; off stops it', 
   await page.goto('/chats');
   await ticked(page);
   const settings = await openSettings(page);
-  await expect(settings.getByLabel('Reply reminders')).toHaveValue('2880');
-  await settings.getByLabel('Reply reminders').selectOption({ label: 'After 1 hour' });
+  await expectReminder(page, settings, '2880', 'After 2 days');
+  await chooseReminder(page, settings, 'After 1 hour');
   await page.keyboard.press('Escape');
   await page.clock.fastForward('59:00');
   expect(await notes(page)).toEqual([]);
@@ -121,9 +143,9 @@ test('a waiting chat reminds once after the delay, by name only; off stops it', 
   // Off: a new wait (Lena writes) is not reminded.
   await page.reload();
   const again = await openSettings(page);
-  await expect(again.getByLabel('Reply reminders')).toHaveValue('60');
-  await again.getByLabel('Reply reminders').selectOption({ label: 'Off' });
-  await expect(again).toContainText('No reminders for chats waiting for your reply.');
+  await expectReminder(page, again, '60', 'After 1 hour');
+  await chooseReminder(page, again, 'Off');
+  await expectNote(page, again, 'No reminders for chats waiting for your reply.');
   await page.evaluate(async () => {
     const { demo } = ((await import(/* @vite-ignore */ String('/src/lib/demo.ts'))) as typeof import('../../src/lib/demo'));
     demo.conversations.find((chat) => chat.id === 'lena')!.messages.push({ id: 'n1', authorId: 'lena', text: 'Are you around?', time: 'now', sentAt: new Date().toISOString() });
@@ -138,7 +160,7 @@ test('a chat with a manual reminder gets that reminder, not a reply reminder', a
   await page.goto('/chats');
   await ticked(page);
   const settings = await openSettings(page);
-  await settings.getByLabel('Reply reminders').selectOption({ label: 'After 1 hour' });
+  await chooseReminder(page, settings, 'After 1 hour');
   await page.keyboard.press('Escape');
   for (const id of ['makers', 'sofia']) {
     await page.evaluate(async (chatId) => {
@@ -167,9 +189,9 @@ test.describe('iPhone Safari (no Web Push for websites)', () => {
     await page.goto('/chats');
     await ticked(page);
     const settings = await openSettings(page);
-    await expect(settings).toContainText('On iPhone and iPad, Safari shows reminders only while SocialHub is open. The SocialHub app reminds you even when it’s closed.');
+    await expectNote(page, settings, 'On iPhone and iPad, Safari shows reminders only while SocialHub is open. The SocialHub app reminds you even when it’s closed.');
     await expect(settings.getByRole('button', { name: 'Allow notifications' })).toHaveCount(0);
-    await settings.getByLabel('Reply reminders').selectOption({ label: 'After 1 hour' });
+    await chooseReminder(page, settings, 'After 1 hour');
     await page.keyboard.press('Escape');
     await page.clock.fastForward('01:01:00');
     await expect(page.getByRole('status').filter({ hasText: 'Christopher, Friday Makers and 1 more are waiting for your reply' })).toBeVisible();

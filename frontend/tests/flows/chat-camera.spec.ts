@@ -1,3 +1,4 @@
+import { inNewLook } from '../refined';
 import { expect, test, type Page } from '@playwright/test';
 import { camera, fakeCameraFile } from '../contact-helpers';
 
@@ -10,6 +11,11 @@ import { camera, fakeCameraFile } from '../contact-helpers';
 const fake = fakeCameraFile('chat-camera', 'camera');
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const cameraButton = (page: Page) => page.getByRole('button', { name: 'Take a photo or video' });
+/** The refined design keeps the camera behind the plus. */
+async function openCamera(page: Page) {
+  if (await inNewLook(page)) await page.locator('.composer').getByRole('button', { name: 'Add', exact: true }).click();
+  await cameraButton(page).click();
+}
 async function open(page: Page) {
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Christopher/ }).first().click();
@@ -20,8 +26,19 @@ test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
 
 {
 
-  test('sits left of the microphone and right of the emoji button, and hides while typing', async ({ page }) => {
+  test('stands where the design has it, and stays out of the way while typing', async ({ page }) => {
     await open(page);
+    if (await inNewLook(page)) {
+      // First behind the plus, next to nothing but the field's own buttons; typing leaves it there.
+      const camera = page.locator('.composer-action-options').getByRole('button').first();
+      await expect(cameraButton(page)).toHaveCount(0);
+      await page.locator('.composer').getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(camera).toHaveAccessibleName('Take a photo or video');
+      await page.locator('.composer').getByRole('button', { name: 'Close', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Message' }).fill('hello');
+      await expect(cameraButton(page)).toHaveCount(0);
+      return;
+    }
     const x = async (name: string | RegExp) => (await page.getByRole('button', { name }).boundingBox())!.x;
     await expect(cameraButton(page)).toBeVisible();
     const [emoji, cam, mic] = [await x('Show emoji and stickers'), await x('Take a photo or video'), await x('Record a voice message')];
@@ -36,7 +53,7 @@ test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
   test('a tap takes a photo that opens in the media preview and sends', async ({ page }) => {
     test.setTimeout(90_000);
     await open(page);
-    await cameraButton(page).click();
+    await openCamera(page);
     const cam = page.getByRole('dialog', { name: 'Camera' });
     await expect(cam).toBeVisible();
     const shutter = cam.getByRole('button', { name: 'Take a photo' });
@@ -54,7 +71,7 @@ test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
   test('Video mode records and stops, then goes to the preview', async ({ page }) => {
     test.setTimeout(90_000);
     await open(page);
-    await cameraButton(page).click();
+    await openCamera(page);
     const cam = page.getByRole('dialog', { name: 'Camera' });
     await cam.getByRole('button', { name: 'Video', exact: true }).click();
     const start = cam.getByRole('button', { name: 'Start recording' });
@@ -78,7 +95,7 @@ test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
       };
     });
     await open(page);
-    await cameraButton(page).click();
+    await openCamera(page);
     const cam = page.getByRole('dialog', { name: 'Camera' });
     await expect(cam.getByRole('button', { name: 'Take a photo' })).toBeEnabled({ timeout: 15_000 });
     await cam.getByRole('button', { name: 'Close camera' }).click();
@@ -95,7 +112,7 @@ test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
       navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
     });
     await open(page);
-    await cameraButton(page).click();
+    await openCamera(page);
     const cam = page.getByRole('dialog', { name: 'Camera' });
     await expect(cam.getByRole('alert')).toContainText('Camera access was denied');
     await expect(cam.getByRole('button', { name: 'Take a photo' })).toBeDisabled();

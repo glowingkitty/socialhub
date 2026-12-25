@@ -32,6 +32,6 @@ for (const chat of [/^Open conversation with Christopher/, /^Open conversation w
       await expect(partner).toHaveAccessibleName('Christopher');
       await partner.locator('img').click();
       const profile = page.getByRole('region', { name: 'Profile details' });
-      await expect(profile.getByRole('button', { name: /You met at xHain Hack & Makespace/ })).toBeVisible();
+      await expect(profile.getByRole('button', { name: /^You met (at|here).*xHain Hack & Makespace/ })).toBeVisible();
     }
   });

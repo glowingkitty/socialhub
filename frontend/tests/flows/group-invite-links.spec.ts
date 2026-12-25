@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openInviteLink } from '../refined';
 
 // Marco, 5 Dec 2026 (docs/specs/group-invite-links.md): admins share a group by invite link and
 // QR code, can reset or turn it off and set how long it works and how many may join; opening a
@@ -121,6 +122,7 @@ test('invite people from the top of the chat; approval by default, then open joi
   });
   expect(above).toBe(true);
   await entry.click();
+  await openInviteLink(page);
   const view = page.getByRole('dialog', { name: 'Invite people' });
   await expect(view.getByTestId('group-invite-url')).toHaveAttribute('data-url', /\/g\/[A-Za-z0-9_-]{43}#k=/);
   await expect(view.getByRole('img', { name: 'QR code to join Garden club' })).toBeVisible();
@@ -140,6 +142,7 @@ test('invite people from the top of the chat; approval by default, then open joi
 
   // "Anyone with the link can join": the next person is added without a request.
   await entry.click();
+  await openInviteLink(page);
   await who.selectOption({ label: 'Anyone with the link can join' });
   await expect(who).toHaveValue('0');
   await view.getByRole('button', { name: 'Reset link' }).click();
@@ -154,6 +157,7 @@ test('declining a request removes it without adding anyone', async ({ page }) =>
   await info(page).getByRole('button', { name: 'Close group info' }).click();
   const log = page.getByRole('log', { name: 'Messages' });
   await log.getByRole('button', { name: /Invite people/ }).click();
+  await openInviteLink(page);
   await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Close invite people' }).click();
   const requests = log.getByRole('list', { name: 'Asking to join' });
   await expect(requests.getByText(/wants to join via invite link/)).toBeVisible({ timeout: 10_000 });

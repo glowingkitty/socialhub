@@ -38,3 +38,8 @@ export async function expectBackdrop(surface: Locator) {
   if (await inNewLook(surface.page())) await expect.poll(backdrop).toEqual({ blur: "none", dim: "rgba(8, 5, 3, 0.5)" });
   else await expect.poll(async () => (await backdrop()).blur).toContain("blur(");
 }
+
+/** A group's invite link: in "Invite people" itself, in the refined design behind its QR button. */
+export async function openInviteLink(page: Page) {
+  if (await inNewLook(page)) await page.getByRole("dialog", { name: "Invite people" }).getByRole("button", { name: "Invite via link" }).click();
+}

@@ -21,6 +21,8 @@ async function drag(page: Page, target: Locator, dx: number, { release = true, d
   for (let step = 1; step <= steps; step++) await page.mouse.move(startX + (dx * step) / steps, y + (dy * step) / steps);
   if (release) await page.mouse.up();
 }
+/** Far enough across a row for the lock-in point, however wide the list draws it. */
+const past = async (page: Page, id: string) => Math.max(330, Math.round((await row(page, id).boundingBox())!.width * 0.7));
 /** Which action buttons are uncovered by the sliding row, in order. */
 const uncovered = (page: Page, id: string) =>
   row(page, id).evaluate((node) => {
@@ -83,15 +85,16 @@ test('full swipe right toggles unread; full swipe left archives with Undo', asyn
   await openChats(page);
   await expect(item(page, 'christopher')).toHaveAccessibleName(/unread messages/);
   // Past the lock-in point the Unread button fills the row, and release marks it read.
-  await drag(page, row(page, 'christopher'), 330, { release: false });
+  const far = await past(page, 'christopher');
+  await drag(page, row(page, 'christopher'), far, { release: false });
   await expect(row(page, 'christopher')).toHaveAttribute('data-armed', 'true');
   await page.mouse.up();
   await expect(item(page, 'christopher')).not.toHaveAccessibleName(/unread/);
   await expect(row(page, 'christopher')).not.toHaveAttribute('data-open', 'true');
-  await drag(page, row(page, 'christopher'), 330);
+  await drag(page, row(page, 'christopher'), far);
   await expect(item(page, 'christopher')).toHaveAccessibleName(/1 unread message/);
   // Full swipe left: archived, with "Chat archived · Undo".
-  await drag(page, row(page, 'lena'), -330, { release: false });
+  await drag(page, row(page, 'lena'), -(await past(page, 'lena')), { release: false });
   await expect(row(page, 'lena')).toHaveAttribute('data-armed', 'true');
   await page.mouse.up();
   await expect(row(page, 'lena')).toHaveCount(0);
@@ -100,7 +103,7 @@ test('full swipe right toggles unread; full swipe left archives with Undo', asyn
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(row(page, 'lena')).toBeVisible();
   // Archived chats live behind an entry at the top of the list, and can be unarchived.
-  await drag(page, row(page, 'lena'), -330);
+  await drag(page, row(page, 'lena'), -(await past(page, 'lena')));
   await page.getByRole('button', { name: /Archived chats/ }).click();
   await expect(row(page, 'lena')).toBeVisible();
   await expect(row(page, 'christopher')).toHaveCount(0);

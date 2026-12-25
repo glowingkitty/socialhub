@@ -1,3 +1,4 @@
+import { inNewLook } from '../refined';
 import { expect, test, type Page } from '@playwright/test';
 import { openSettings } from '../settings';
 
@@ -108,7 +109,10 @@ test('Block: confirm, the chat says so (no call, no composer), Settings → Bloc
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toHaveCount(0);
 
   const menu = await openSettings(page, 'Privacy and security');
-  const blocked = menu.getByRole('group', { name: 'Blocked people' });
+  // The refined page opens the list from its row, in a sheet.
+  const refined = await inNewLook(page);
+  if (refined) await menu.getByTestId('blocked-people-row').click();
+  const blocked = refined ? page.getByRole('dialog', { name: 'Blocked people' }) : menu.getByRole('group', { name: 'Blocked people' });
   await expect(blocked.getByText('Lena')).toBeVisible();
   await blocked.getByRole('button', { name: /^Unblock Lena/ }).click();
   await expect(blocked.getByText('No one is blocked.')).toBeVisible();

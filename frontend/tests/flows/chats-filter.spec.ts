@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Request } from '@playwright/test';
+import { test, expect, type Locator, type Page, type Request } from '@playwright/test';
 import { conversations, people } from '../../src/lib/fixtures';
 
 // Marco, 28 Nov: Chats is one list of all chats; the existing filter adds All, Close friends,
@@ -12,10 +12,13 @@ const names = (page: Page) => chatButtons(page).evaluateAll((nodes) =>
 const person = (id: string) => people.find((item) => item.id === id);
 const visible = conversations.filter((chat) => !chat.archived);
 
+/** Pills in the refined sheet (radio buttons and checkboxes), tabs and toggles in the earlier one. */
+const who = (panel: Locator, name: string) => panel.getByRole('tab', { name, exact: true }).or(panel.locator('.choice-pill').filter({ has: panel.page().getByRole('radio', { name, exact: true }) }));
+const unread = (panel: Locator) => panel.getByRole('button', { name: 'Unread only', exact: true }).or(panel.locator('.choice-pill').filter({ hasText: 'Unread' }));
 async function choose(page: Page, label: string) {
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Filter chats', exact: true });
-  await panel.getByRole('tab', { name: label, exact: true }).click();
+  await who(panel, label).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
 }
 
@@ -51,8 +54,8 @@ test('each filter shows the right chats, with a count badge and a clear hint', a
   // Two filters: the badge counts both.
   await trigger.click();
   const panel = page.getByRole('dialog', { name: 'Filter chats', exact: true });
-  await panel.getByRole('tab', { name: 'People you’ve met', exact: true }).click();
-  await panel.getByRole('button', { name: 'Unread only', exact: true }).click();
+  await who(panel, 'People you’ve met').click();
+  await unread(panel).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
   await expect(trigger.locator('.filter-count')).toHaveText('2');
   await expect(page.locator('.filtered-hint')).toContainText('Filtered: People you’ve met · Unread');
