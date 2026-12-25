@@ -193,6 +193,25 @@ test("a chat under Your turn has its actions beside the reply button", async ({ 
   await page.screenshot({ path: "test-results/refined/app/chat-your-turn-reminder.png" });
 });
 
+test("the message field keeps room at watch size, and its hint stays on one line", async ({ page }) => {
+  test.skip(test.info().project.name !== "phone", "sets its own sizes");
+  for (const [width, height, least] of [[162, 197, 27], [208, 248, 60], [320, 640, 110]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/chats?panel=chat%3Amakers&design=refined&theme=dark");
+    const box = (await field(page).boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(least);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await field(page).evaluate((node) => getComputedStyle(node, "::placeholder").whiteSpace)).toBe("nowrap");
+    const mic = (await page.locator(".composer .mic").boundingBox())!;
+    expect(mic.x).toBeGreaterThanOrEqual(box.x + box.width);
+    expect(mic.x + mic.width).toBeLessThanOrEqual(width);
+    // Writing and sending works at this size.
+    await field(page).fill(`Hello at ${width}`);
+    await field(page).press("Enter");
+    await expect(page.getByRole("log", { name: "Messages" }).getByText(`Hello at ${width}`)).toBeVisible();
+  }
+});
+
 test("a pinned chat stands above everything else", async ({ page }) => {
   await page.goto("/chats?design=refined&theme=dark");
   await page.getByRole("button", { name: /^Open conversation with Sofia/ }).click({ button: "right" });
