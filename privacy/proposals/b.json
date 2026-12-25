@@ -1,0 +1,33 @@
+{
+  "$comment": "Privacy stage b (PA-1, PA-3, PA-26): allowlist growth for the integrator's combined approval. Migrations crates/socialhub-server/migrations/0140_privacy_b.sql and 0141_privacy_b_mailbox_min.sql (the minimal mailbox until stage c replaces it). No new log lines, push fields or third-party hosts. New request header SocialHub-Delivery (no session) on POST /v2/mailbox/{id}.",
+  "tables": {
+    "v2_blobs": {
+      "layer": "private",
+      "reason": "The contact list as one master-sealed, padded blob per account (PA-1): owner, blob name, version, padded size, ciphertext. Names no other account.",
+      "columns": ["owner_id", "name", "version", "size", "ciphertext"]
+    },
+    "v2_profiles": {
+      "layer": "private",
+      "reason": "Private profiles (PA-3) by locator = HKDF(profile key, \"locator\") and the Ed25519 write public key; padded ciphertext and version. No account id; written and read without a session.",
+      "columns": ["locator", "write_key", "version", "ciphertext"]
+    },
+    "v2_mailboxes": {
+      "layer": "private",
+      "reason": "Minimal device mailbox (frozen Mailbox (c) format, stage c replaces it): random mailbox id and its owner (the recipient account), so only the owner fetches and acks.",
+      "columns": ["mailbox_id", "owner_id"]
+    },
+    "v2_delivery_tokens": {
+      "layer": "private",
+      "reason": "SHA-256 of a mailbox's delivery tokens, padded with decoys to buckets of 16; one-time QR tokens expire after five minutes and are deleted on use. No sender.",
+      "columns": ["mailbox_id", "token_hash", "one_time", "expires_at"]
+    },
+    "v2_mailbox_items": {
+      "layer": "private",
+      "reason": "Sealed-sender envelopes waiting for the recipient device: random item id, recipient mailbox, day received, padded size, ciphertext. Deleted on ack, unacked after 30 days. No sender.",
+      "columns": ["item_id", "mailbox_id", "received_day", "size", "ciphertext"]
+    }
+  },
+  "logs": [],
+  "push": [],
+  "hosts": []
+}

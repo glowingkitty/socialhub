@@ -1,0 +1,3213 @@
+{
+ "$comment": "Reviewed privacy allowlist (docs/specs/privacy-architecture.md PA-19). Every server table and column, person log line, push field, third-party host and analytics SDK must be listed. Exceptions are today's known violations: they can only shrink. Any growth needs Marco's approval (scripts/privacy/README.md).",
+ "tables": {
+  "account_authenticators": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (account_authenticators)",
+   "columns": [
+    "account_id",
+    "secret",
+    "pending",
+    "pending_expires",
+    "last_step"
+   ]
+  },
+  "account_backup_codes": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (account_backup_codes)",
+   "columns": [
+    "account_id",
+    "id",
+    "verifier",
+    "wrapper"
+   ]
+  },
+  "account_blocks": {
+   "layer": "private",
+   "reason": "Server-side blocks: the blocked person can't send message requests and neither sees the other in the directory. Only the pair of ids.",
+   "columns": [
+    "blocker_id",
+    "blocked_id",
+    "created_at"
+   ]
+  },
+  "account_device_gate": {
+   "layer": "account",
+   "reason": "Set at the first remote sign-out: from then on only known devices renew with keys alone.",
+   "columns": [
+    "account_id",
+    "gated_at"
+   ]
+  },
+  "account_devices": {
+   "layer": "account",
+   "reason": "Account security (docs/specs/account-security.md): signed-in devices, re-authentication, security alerts and the device gate. No IP addresses, locations or user agent strings.",
+   "columns": [
+    "id",
+    "account_id",
+    "secret_hash",
+    "mls_device_id",
+    "platform",
+    "created_at",
+    "last_seen_at",
+    "signed_out_at",
+    "reauth_until"
+   ]
+  },
+  "account_restrictions": {
+   "layer": "moderation",
+   "reason": "Restrictions that follow from strikes: no public posts until `public_posts_until`, and a suspension (no posting of any kind, no new connection requests) until `suspended_until`.",
+   "columns": [
+    "account_id",
+    "public_posts_until",
+    "suspended_until",
+    "note",
+    "updated_at",
+    "review_required",
+    "reviewed_at"
+   ]
+  },
+  "account_tombstones": {
+   "layer": "operations",
+   "reason": "A deleted identity's random id, so its other devices learn to wipe themselves and connected people see \"deleted account\". No other data. Kept 90 days.",
+   "columns": [
+    "id",
+    "deleted_at"
+   ]
+  },
+  "accounts": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (accounts)",
+   "columns": [
+    "id",
+    "email",
+    "username",
+    "bundle",
+    "auth_public_key",
+    "signing_public_key",
+    "receiving_public_key",
+    "revision",
+    "share_met_history",
+    "met_min_version",
+    "close_min_version",
+    "plan",
+    "profile_status",
+    "public_profile",
+    "created_at",
+    "device_origin",
+    "last_seen_at",
+    "discovery_listed",
+    "message_requests_open",
+    "synthetic",
+    "pq_identity",
+    "password_verifier",
+    "second_factor",
+    "expires_at",
+    "language",
+    "contact_discovery",
+    "recovery_prompt_shown"
+   ]
+  },
+  "ai_recheck_queue": {
+   "layer": "moderation",
+   "reason": "AI-generated checks that could not run because Sightengine was down, out of quota or slow (docs/specs/trust-moderation.md \"When Sightengine is down\"). The post or picture is accepted at once; the worker checks these agai",
+   "columns": [
+    "id",
+    "kind",
+    "target_id",
+    "item",
+    "fingerprint",
+    "status",
+    "attempts",
+    "next_attempt_at",
+    "problem",
+    "ai",
+    "created_at",
+    "done_at"
+   ]
+  },
+  "alert_tokens": {
+   "layer": "account",
+   "reason": "APNs device tokens for visible notifications (new connection requests). The push names no one: \"You have a new connection request\".",
+   "columns": [
+    "token",
+    "account_id",
+    "platform",
+    "environment",
+    "created_at",
+    "failures",
+    "last_error",
+    "last_failure_at",
+    "last_success_at",
+    "device_id"
+   ]
+  },
+  "anonymous_daily_usage": {
+   "layer": "operations",
+   "reason": "see docs/legal/data-inventory.md (anonymous_daily_usage)",
+   "columns": [
+    "device_id",
+    "day",
+    "connections",
+    "profile_views"
+   ]
+  },
+  "appeals": {
+   "layer": "moderation",
+   "reason": "Appeals by authors against a strike or a removal, for a person to decide.",
+   "columns": [
+    "id",
+    "account_id",
+    "post_id",
+    "strike_id",
+    "note",
+    "status",
+    "decision",
+    "created_at",
+    "decided_at"
+   ]
+  },
+  "archive_grants": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (archive_grants)",
+   "columns": [
+    "epoch_id",
+    "recipient_id",
+    "packet"
+   ]
+  },
+  "attachments": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (attachments)",
+   "columns": [
+    "id",
+    "owner_id",
+    "conversation_id",
+    "purpose",
+    "size",
+    "digest",
+    "status",
+    "expires_at",
+    "created_at",
+    "record_gc"
+   ]
+  },
+  "audience_epochs": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (audience_epochs)",
+   "columns": [
+    "id",
+    "owner_id",
+    "kind",
+    "version",
+    "owner_envelope",
+    "signed_manifest",
+    "frozen_for"
+   ]
+  },
+  "audience_grants": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (audience_grants)",
+   "columns": [
+    "epoch_id",
+    "recipient_id",
+    "packet"
+   ]
+  },
+  "audience_links": {
+   "layer": "private",
+   "reason": "Audience link keys (docs/reports/post-quantum.md §7): one key per (author, connection), sent once as a hybrid X-Wing grant (`packet`, signed by the author) and kept by the author sealed with their own master key (`owner_",
+   "columns": [
+    "id",
+    "owner_id",
+    "peer_id",
+    "packet",
+    "owner_envelope",
+    "pq",
+    "created_at"
+   ]
+  },
+  "audio_moderation": {
+   "layer": "moderation",
+   "reason": "The independent check of a public post's audio clip (docs/specs/posting.md \"Audio clips\"; owner decision 13 Dec 2026). The author's on-device transcript can be edited or faked by a modified client, so the server transcri",
+   "columns": [
+    "object_id",
+    "status",
+    "manifest",
+    "post_ids",
+    "attempts",
+    "next_attempt_at",
+    "started_at",
+    "verdict",
+    "problem",
+    "audio_ms",
+    "wall_ms",
+    "cpu_ms",
+    "max_rss_kb",
+    "created_at",
+    "done_at"
+   ]
+  },
+  "auth_throttle": {
+   "layer": "operations",
+   "reason": "Key-material release on new devices (docs/specs/account-recovery.md): failed-attempt throttling with backoff, and an audit log of every release (and refusal) per account.",
+   "columns": [
+    "key",
+    "failures",
+    "locked_until",
+    "updated_at"
+   ]
+  },
+  "beta_csam_rechecks": {
+   "layer": "moderation",
+   "reason": "Record a release atomically, including when a paid-partnership answer publishes the post. No foreign key: deletion of a post must not discard a release before the admin is notified.",
+   "columns": [
+    "post_id",
+    "media_hash",
+    "published_at",
+    "notified_at",
+    "due_at",
+    "rechecked_at",
+    "result"
+   ]
+  },
+  "billing_cancellations": {
+   "layer": "operations",
+   "reason": "Subscriptions of erased accounts, cancelled at Stripe by the worker (no account id kept).",
+   "columns": [
+    "subscription_id",
+    "attempts",
+    "next_attempt_at"
+   ]
+  },
+  "billing_customers": {
+   "layer": "account",
+   "reason": "One Stripe customer per account, made by the first Checkout.",
+   "columns": [
+    "account_id",
+    "customer_id",
+    "created_at"
+   ]
+  },
+  "billing_events": {
+   "layer": "operations",
+   "reason": "Webhook events already handled (Stripe delivers at least once). Pruned after 60 days.",
+   "columns": [
+    "event_id",
+    "event_type",
+    "received_at"
+   ]
+  },
+  "billing_subscriptions": {
+   "layer": "account",
+   "reason": "The subscriptions Stripe reported. `accounts.plan` is the highest plan of an entitled one (active, trialing, or past_due while Stripe retries the payment).",
+   "columns": [
+    "subscription_id",
+    "account_id",
+    "customer_id",
+    "source",
+    "plan",
+    "billing_interval",
+    "status",
+    "anchor",
+    "current_period_start",
+    "current_period_end",
+    "cancel_at_period_end",
+    "last_payment",
+    "event_created",
+    "updated_at"
+   ]
+  },
+  "call_participants": {
+   "layer": "private",
+   "reason": "Group calls (docs/specs/calls.md \"Group calls\"): a call in a group chat is a mesh of the members' devices. The server keeps who is in the call (opaque account ids and participant ids, whether they send video) only while ",
+   "columns": [
+    "call_id",
+    "account_id",
+    "participant",
+    "video",
+    "joined_at",
+    "seen_at",
+    "left_at"
+   ]
+  },
+  "call_signals": {
+   "layer": "private",
+   "reason": "Sealed signals (offer, answer, candidates, ringing, accept, decline, hang up), kept for at most two minutes. One row per recipient account; each device reads with its own cursor.",
+   "columns": [
+    "seq",
+    "call_id",
+    "recipient_id",
+    "sender_id",
+    "envelope",
+    "created_at"
+   ]
+  },
+  "calls": {
+   "layer": "private",
+   "reason": "Voice and video calls (docs/specs/calls.md). The server relays opaque, end-to-end encrypted signals and keeps who called whom when, as opaque ids, for 30 days (like delivered messages). It never sees SDP, ICE candidates ",
+   "columns": [
+    "id",
+    "conversation_id",
+    "caller_id",
+    "media",
+    "created_at",
+    "answered_at",
+    "answered_by",
+    "ended_at",
+    "end_reason",
+    "guest_deadline",
+    "push_previews",
+    "kind",
+    "epoch_id"
+   ]
+  },
+  "catalog_map_images": {
+   "layer": "public",
+   "reason": "Shared raster snapshots, addressed by public tile rather than event or account.",
+   "columns": [
+    "tile_key",
+    "png"
+   ]
+  },
+  "challenges": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (challenges)",
+   "columns": [
+    "id",
+    "account_id",
+    "payload",
+    "expires_at",
+    "used"
+   ]
+  },
+  "chat_backup_coverage": {
+   "layer": "account",
+   "reason": "3. When an account last made a backup it owns (a saved local file the user confirmed, or the current cloud backup). Messages created before it are covered for early relay deletion.",
+   "columns": [
+    "account_id",
+    "covered_through",
+    "updated_at"
+   ]
+  },
+  "chat_backups": {
+   "layer": "account",
+   "reason": "The account's current cloud backup. Published only after its blob is complete.",
+   "columns": [
+    "account_id",
+    "blob_id",
+    "covered_through",
+    "published_at",
+    "media_blob_ids"
+   ]
+  },
+  "chat_blob_chunks": {
+   "layer": "account",
+   "reason": "Device-owned chat history (docs/handovers/2026-12-11-device-owned-chat-history.md). The server becomes a relay: each packet is delivered to a snapshot of eligible devices and acknowledged once a device stored it durably.",
+   "columns": [
+    "blob_id",
+    "chunk"
+   ]
+  },
+  "chat_blobs": {
+   "layer": "account",
+   "reason": "4. Chunked, digest-checked encrypted blobs: cloud backups and new-device history transfers. The server sees sizes and digests of ciphertext only. A blob is `pending` until every chunk arrived, then `ready`; a cloud backu",
+   "columns": [
+    "id",
+    "owner_id",
+    "purpose",
+    "size",
+    "chunk_size",
+    "digest",
+    "chunk_digests",
+    "with_media",
+    "status",
+    "created_at",
+    "expires_at"
+   ]
+  },
+  "chat_clears": {
+   "layer": "private",
+   "reason": "\"Clear chat\" for everyone (docs/specs/chat-clear.md). The clear itself is an end-to-end encrypted message; this row only lets the server keep the clear line out of reply reminders and out of the \"someone wrote again\" che",
+   "columns": [
+    "conversation_id",
+    "through_sequence",
+    "clear_sequence",
+    "cleared_at"
+   ]
+  },
+  "chat_deletions": {
+   "layer": "private",
+   "reason": "Deleted chats (docs/specs/chat-reminders.md \"Deleting a chat\"). Deleting a chat removes it from every device of the account until someone else writes again. The server keeps only which conversation the account deleted an",
+   "columns": [
+    "account_id",
+    "conversation_id",
+    "through_sequence",
+    "deleted_at"
+   ]
+  },
+  "chat_deliveries": {
+   "layer": "private",
+   "reason": "2. Per-device deliveries, snapshotted when the server accepts a packet. Rows written before this migration have no snapshot: they stay on the legacy path (readable until their ordinary expiry, never deleted early). `devi",
+   "columns": [
+    "message_id",
+    "account_id",
+    "device_id",
+    "durable",
+    "acked_at"
+   ]
+  },
+  "chat_epochs": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (chat_epochs)",
+   "columns": [
+    "id",
+    "conversation_id",
+    "manifest",
+    "created_at"
+   ]
+  },
+  "chat_media_retirement_objects": {
+   "layer": "account",
+   "reason": "An opaque handle for a set of encrypted objects with a per-recipient delivery lifetime.",
+   "columns": [
+    "retirement_id",
+    "object_id"
+   ]
+  },
+  "chat_media_retirement_recipients": {
+   "layer": "private",
+   "reason": "An opaque handle for a set of encrypted objects with a per-recipient delivery lifetime.",
+   "columns": [
+    "retirement_id",
+    "account_id",
+    "deadline"
+   ]
+  },
+  "chat_media_retirements": {
+   "layer": "account",
+   "reason": "An opaque handle for a set of encrypted objects with a per-recipient delivery lifetime.",
+   "columns": [
+    "id",
+    "conversation_id",
+    "owner_id"
+   ]
+  },
+  "chat_messages": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (chat_messages)",
+   "columns": [
+    "id",
+    "conversation_id",
+    "sequence",
+    "sender_id",
+    "kind",
+    "epoch_id",
+    "destination_id",
+    "packet",
+    "request_hash",
+    "created_at",
+    "expires_at",
+    "scheduled"
+   ]
+  },
+  "chat_mutes": {
+   "layer": "private",
+   "reason": "Muted chats, shared by all the account's devices. `until` NULL means \"always\".",
+   "columns": [
+    "account_id",
+    "conversation_id",
+    "until"
+   ]
+  },
+  "chat_receipts": {
+   "layer": "private",
+   "reason": "Delivered and read receipts (docs/specs/chat-receipts.md): one record per chat and device, signed by the device and sealed with the chat's epoch key, overwritten in place. The server sees only when a device updated it, n",
+   "columns": [
+    "conversation_id",
+    "account_id",
+    "device_id",
+    "epoch_id",
+    "envelope",
+    "updated_at"
+   ]
+  },
+  "chat_send_log": {
+   "layer": "private",
+   "reason": "Keep retry and quota metadata independent of ciphertext. The trigger also covers old server binaries writing during a rolling upgrade. No packet or epoch keys go in this log.",
+   "columns": [
+    "id",
+    "conversation_id",
+    "sender_id",
+    "kind",
+    "sequence",
+    "request_hash",
+    "created_at",
+    "destination_id",
+    "expires_at"
+   ]
+  },
+  "communities": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (communities)",
+   "columns": [
+    "id",
+    "title",
+    "owner_id",
+    "legacy_space_id",
+    "join_mode",
+    "questions",
+    "history_policy",
+    "policy_version",
+    "created_at",
+    "description"
+   ]
+  },
+  "community_channel_adds": {
+   "layer": "private",
+   "reason": "A member admitted to the community but not yet in a channel's MLS group: any current member's device may commit the add (the server admitted them; it cannot add anyone to the MLS group).",
+   "columns": [
+    "conversation_id",
+    "account_id",
+    "admitted_at",
+    "cutover_done",
+    "lease_device",
+    "lease_until",
+    "created_at"
+   ]
+  },
+  "community_cloud_cost": {
+   "layer": "operations",
+   "reason": "No per-message rows, content, identifiers, hashes or provider response JSON.",
+   "columns": [
+    "community_id",
+    "day",
+    "kind",
+    "model",
+    "category",
+    "checks",
+    "images",
+    "input_tokens",
+    "unpriced_checks",
+    "cost_picodollars"
+   ]
+  },
+  "community_cloud_quota": {
+   "layer": "operations",
+   "reason": "Minute counts are rate-limit state only. The day and month ceilings are checked under the community policy lock, including outstanding reservations.",
+   "columns": [
+    "community_id",
+    "minute",
+    "checks"
+   ]
+  },
+  "community_events": {
+   "layer": "public",
+   "reason": "Community events come from public organizers' listings. They have no account, signature, audience keys or SocialHub RSVP. Member events retain their signed posts and attendance.",
+   "columns": [
+    "id",
+    "source_name",
+    "source_url",
+    "starts_at",
+    "ends_at",
+    "interests",
+    "payload",
+    "space_id",
+    "hidden_at",
+    "parent_id",
+    "conference_id",
+    "feed_id",
+    "external_id",
+    "ticket_required",
+    "room",
+    "scheduled",
+    "cancelled_at",
+    "revision",
+    "last_change",
+    "last_change_at",
+    "content_hash",
+    "moderation_hash",
+    "moderation_state",
+    "search_text"
+   ]
+  },
+  "community_history_grants": {
+   "layer": "private",
+   "reason": "Device-to-device history handover for one channel, one admitted member and one destination device, under one policy version. The holder's device seals the permitted records to the destination device; the server sees only",
+   "columns": [
+    "id",
+    "community_id",
+    "conversation_id",
+    "account_id",
+    "destination_device_id",
+    "policy",
+    "policy_version",
+    "admitted_at",
+    "before_sequence",
+    "state",
+    "holder_account_id",
+    "holder_device_id",
+    "lease_until",
+    "attempts",
+    "destination_key",
+    "record_ids",
+    "epoch_ids",
+    "sealed",
+    "created_at",
+    "expires_at"
+   ]
+  },
+  "community_join_requests": {
+   "layer": "private",
+   "reason": "Requests to an approval community. A request reserves no place and grants no channel. Answers are visible to the community's admins only and go with the request.",
+   "columns": [
+    "id",
+    "community_id",
+    "account_id",
+    "answers",
+    "state",
+    "created_at",
+    "decided_at",
+    "decided_by"
+   ]
+  },
+  "community_media_sends": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (community_media_sends)",
+   "columns": [
+    "community_id",
+    "account_id",
+    "sent_at",
+    "items"
+   ]
+  },
+  "community_meeting_places": {
+   "layer": "public",
+   "reason": "Keep existing space IDs and saves. A distinct city/address pair identifies a meeting place.",
+   "columns": [
+    "community_id",
+    "place_key",
+    "address",
+    "city",
+    "lat_e6",
+    "lon_e6",
+    "is_primary"
+   ]
+  },
+  "community_members": {
+   "layer": "private",
+   "reason": "One row per account and community. Several devices and channels count as one member.",
+   "columns": [
+    "community_id",
+    "account_id",
+    "state",
+    "role",
+    "hidden",
+    "admitted_at",
+    "ended_at",
+    "ended_by",
+    "backfill",
+    "restore_on_unban",
+    "cloud_review_version"
+   ]
+  },
+  "community_moderation_policies": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (community_moderation_policies)",
+   "columns": [
+    "community_id",
+    "enabled",
+    "moderators_only",
+    "messages_per_minute",
+    "cloud_scope",
+    "cloud_rules",
+    "review_version"
+   ]
+  },
+  "community_spaces": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (community_spaces)",
+   "columns": [
+    "community_id",
+    "space_id",
+    "approved",
+    "official"
+   ]
+  },
+  "conference_feeds": {
+   "layer": "public",
+   "reason": "Conferences: event venue spaces, parent events with imported sub-events (docs/specs/conference-schedules.md).",
+   "columns": [
+    "conference_id",
+    "feed_id",
+    "last_attempt_at",
+    "last_success_at",
+    "etag",
+    "last_modified",
+    "last_status",
+    "last_error",
+    "items"
+   ]
+  },
+  "conferences": {
+   "layer": "public",
+   "reason": "Conferences: event venue spaces, parent events with imported sub-events (docs/specs/conference-schedules.md).",
+   "columns": [
+    "id",
+    "config",
+    "event_id",
+    "space_id",
+    "updated_at"
+   ]
+  },
+  "connection_codes": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (connection_codes)",
+   "columns": [
+    "issuer_id",
+    "expires_at",
+    "secret",
+    "one_use",
+    "uses"
+   ]
+  },
+  "connection_requests": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (connection_requests)",
+   "columns": [
+    "id",
+    "sender_id",
+    "recipient_id",
+    "state",
+    "signed_request",
+    "signed_acceptance",
+    "code_expires_at",
+    "created_at",
+    "decided_at",
+    "via",
+    "intro",
+    "acceptance_notice_seen",
+    "acceptance_notice_owner"
+   ]
+  },
+  "connection_scan_tickets": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (connection_scan_tickets)",
+   "columns": [
+    "digest",
+    "issuer_id",
+    "code_expires_at",
+    "expires_at",
+    "request_id",
+    "qr_key_id",
+    "qr_nonce"
+   ]
+  },
+  "connections": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (connections)",
+   "columns": [
+    "owner_id",
+    "peer_id",
+    "active",
+    "close",
+    "min_met_version",
+    "min_close_version",
+    "request_id",
+    "revision"
+   ]
+  },
+  "contact_invites": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (contact_invites)",
+   "columns": [
+    "token_hash",
+    "owner_id",
+    "expires_at",
+    "request_id"
+   ]
+  },
+  "conversation_members": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (conversation_members)",
+   "columns": [
+    "conversation_id",
+    "account_id",
+    "active",
+    "role",
+    "joined_at",
+    "pending_removal",
+    "removed_by_admin"
+   ]
+  },
+  "conversations": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (conversations)",
+   "columns": [
+    "id",
+    "owner_id",
+    "adapter",
+    "sequence",
+    "epoch_id",
+    "kind",
+    "info",
+    "info_version",
+    "photo_objects",
+    "created_at",
+    "invite_links",
+    "messages_per_minute",
+    "community_id"
+   ]
+  },
+  "crossposts": {
+   "layer": "public",
+   "reason": "Cross-posting a public post to the author's other social media through Buffer (docs/specs/crossposting.md). One row per post and Buffer channel: what the author chose and what happened. Never the Buffer API key: the auth",
+   "columns": [
+    "post_id",
+    "author_id",
+    "channel_id",
+    "organization_id",
+    "service",
+    "label",
+    "notification",
+    "mode",
+    "status",
+    "message",
+    "remote_id",
+    "remote_url",
+    "due_at",
+    "attempts",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "csam_reports": {
+   "layer": "moderation",
+   "reason": "Known CSAM matches: what is needed for the legally required report. The images themselves are kept only as objects encrypted with the evidence key; no reviewer tool decrypts them.",
+   "columns": [
+    "id",
+    "account_id",
+    "context",
+    "reference",
+    "provider",
+    "detail",
+    "image_hashes",
+    "objects",
+    "status",
+    "created_at",
+    "retain_until",
+    "reported_at",
+    "authority_reference",
+    "verified",
+    "related_account_id"
+   ]
+  },
+  "deletion_log": {
+   "layer": "operations",
+   "reason": "One row per completed deletion, without personal data: no account id, email or username, only the kind and how many rows and objects went. Kept 1 year for accountability (Art. 5(2)).",
+   "columns": [
+    "id",
+    "kind",
+    "deleted_at",
+    "counts"
+   ]
+  },
+  "device_packages": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (device_packages)",
+   "columns": [
+    "id",
+    "account_id",
+    "device_id",
+    "claimed_by",
+    "adapter",
+    "package"
+   ]
+  },
+  "device_pairs": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (device_pairs)",
+   "columns": [
+    "id",
+    "receiving_public_key",
+    "poll_token_hash",
+    "account_id",
+    "approved_packet",
+    "expires_at",
+    "claimed",
+    "match_code"
+   ]
+  },
+  "diagnostic_reports": {
+   "layer": "operations",
+   "reason": "see docs/legal/data-inventory.md (diagnostic_reports)",
+   "columns": [
+    "id",
+    "received_at",
+    "payload",
+    "fingerprint",
+    "notified_at",
+    "notify_after"
+   ]
+  },
+  "email_settings": {
+   "layer": "account",
+   "reason": "Email notifications: only sent when the account has no Apple device registered for pushes.",
+   "columns": [
+    "account_id",
+    "connection_requests",
+    "updated_at",
+    "message_requests"
+   ]
+  },
+  "email_verifications": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (email_verifications)",
+   "columns": [
+    "id",
+    "email",
+    "verifier",
+    "expires_at",
+    "attempts",
+    "used",
+    "purpose"
+   ]
+  },
+  "encrypted_records": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (encrypted_records)",
+   "columns": [
+    "owner_id",
+    "id",
+    "purpose",
+    "revision",
+    "envelope",
+    "updated_at",
+    "seq",
+    "deleted",
+    "write_id",
+    "object_refs"
+   ]
+  },
+  "event_attendance": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (event_attendance)",
+   "columns": [
+    "event_id",
+    "account_id"
+   ]
+  },
+  "event_checkins": {
+   "layer": "private",
+   "reason": "Event check-ins (\"I'm here\", docs/specs/check-ins.md): one per account at a time, written only after the tap, dropped when the event ends. The event id is plain text: an account event, a community listing or an event bun",
+   "columns": [
+    "account_id",
+    "event_id",
+    "checked_in_at",
+    "ends_at"
+   ]
+  },
+  "event_index": {
+   "layer": "public",
+   "reason": "Plain index of PUBLIC events only (time and place for the list, map and filters). Private events have no row: their time and place exist only inside the encrypted payload.",
+   "columns": [
+    "post_id",
+    "starts_at",
+    "ends_at",
+    "online",
+    "lat_e6",
+    "lon_e6",
+    "interests",
+    "space_id"
+   ]
+  },
+  "event_rsvps": {
+   "layer": "private",
+   "reason": "RSVPs. The server sees who answered (also for private events: that metadata is the price of plain counts and of telling connections who goes). Strangers only ever get the counts.",
+   "columns": [
+    "post_id",
+    "account_id",
+    "status",
+    "updated_at",
+    "approval",
+    "answers",
+    "answers_expire_at"
+   ]
+  },
+  "event_settings": {
+   "layer": "public",
+   "reason": "Event privacy and sign-ups (docs/specs/events-projects.md \"Address and sign-ups\"). Per event, only when something differs from the defaults: whether sign-ups need the host's approval, whether the sign-up form has require",
+   "columns": [
+    "post_id",
+    "approval",
+    "answers_required",
+    "place",
+    "area_lat_e6",
+    "area_lon_e6",
+    "area_radius_m"
+   ]
+  },
+  "events": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (events)",
+   "columns": [
+    "id",
+    "owner_id",
+    "title",
+    "description",
+    "starts_at",
+    "ends_at",
+    "external_url"
+   ]
+  },
+  "events_without_space": {
+   "layer": "public",
+   "reason": "Every in-person event happens at an existing space (docs/specs/events-projects.md \"Spaces\"). Existing events are matched to spaces once more (id, OSM identity, or a unique name/address match within 75 m); the ones that s",
+   "columns": [
+    "(view)"
+   ]
+  },
+  "expired_post_report_receipts": {
+   "layer": "moderation",
+   "reason": "Minimal receipts left after the report and its evidence expire. The lookup key is scoped to one reporter and one signed post version; it contains no account identifier.",
+   "columns": [
+    "receipt_key",
+    "post_id",
+    "reported_at",
+    "outcome"
+   ]
+  },
+  "follow_edges": {
+   "layer": "private",
+   "reason": "Follows: the follower is a keyed hash of their account id; the followed account stays plain (follower counts are public). A database copy shows how many people follow someone, not who.",
+   "columns": [
+    "owner_key",
+    "peer_id",
+    "created_at"
+   ]
+  },
+  "follows": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (follows)",
+   "columns": [
+    "owner_id",
+    "peer_id"
+   ]
+  },
+  "group_invite_links": {
+   "layer": "account",
+   "reason": "Group invite links (docs/specs/group-invite-links.md). One link per group. The token in the link's path is random; the server keeps only its SHA-256 hash. The link's secret key lives only in the URL fragment and in the g",
+   "columns": [
+    "conversation_id",
+    "version",
+    "token_hash",
+    "preview",
+    "expires_at",
+    "max_joins",
+    "joins",
+    "created_by",
+    "created_at",
+    "approval"
+   ]
+  },
+  "group_join_requests": {
+   "layer": "private",
+   "reason": "A device asking to join through a link. `packet` is signed by the joiner and carries a proof that only someone holding the link's secret can make; members' devices check it before one of them adds the joiner in an MLS co",
+   "columns": [
+    "id",
+    "conversation_id",
+    "account_id",
+    "link_version",
+    "packet",
+    "state",
+    "lease_device",
+    "lease_until",
+    "created_at",
+    "approved"
+   ]
+  },
+  "history_transfers": {
+   "layer": "account",
+   "reason": "5. New-device history transfers: requested by the new device (signed, with its ephemeral public key), approved on a specific signed-in device, downloaded only by the requester.",
+   "columns": [
+    "id",
+    "account_id",
+    "to_device",
+    "platform",
+    "request",
+    "from_device",
+    "offer",
+    "blob_id",
+    "status",
+    "created_at",
+    "expires_at"
+   ]
+  },
+  "image_checks": {
+   "layer": "moderation",
+   "reason": "Results of the stateless image check (no image is stored): who, which kind, the SHA-256 of each checked variant and the outcome. Recipients of a private image verify its hash here.",
+   "columns": [
+    "id",
+    "account_id",
+    "kind",
+    "sha256s",
+    "ok",
+    "result",
+    "created_at"
+   ]
+  },
+  "interest_checks": {
+   "layer": "moderation",
+   "reason": "Results of the stateless custom-tag check: who, which kind, the SHA-256 of the normalized tag and the outcome. The tag text is kept only for a rejected public tag (for appeals, like a rejected public post); private tag t",
+   "columns": [
+    "id",
+    "account_id",
+    "kind",
+    "tag_sha256",
+    "ok",
+    "category",
+    "tag",
+    "created_at"
+   ]
+  },
+  "invite_links": {
+   "layer": "account",
+   "reason": "Personal invite links and connection requests through them (docs/specs/invite-links.md). The link's token is derived on the owner's devices from their master key and the link version; the server keeps only its SHA-256 ha",
+   "columns": [
+    "owner_id",
+    "version",
+    "token_hash",
+    "expires_at",
+    "created_at"
+   ]
+  },
+  "item_notices": {
+   "layer": "private",
+   "reason": "In-app banners: invited, changed (time/place/details edited) and cancelled. Only the id and the kind; the client reads the title from the event itself (cancelled: public title only).",
+   "columns": [
+    "id",
+    "account_id",
+    "post_id",
+    "kind",
+    "title",
+    "created_at",
+    "seen_at"
+   ]
+  },
+  "key_material_audit": {
+   "layer": "account",
+   "reason": "Key-material release on new devices (docs/specs/account-recovery.md): failed-attempt throttling with backoff, and an audit log of every release (and refusal) per account.",
+   "columns": [
+    "id",
+    "account_id",
+    "method",
+    "outcome",
+    "client",
+    "created_at"
+   ]
+  },
+  "legal_hold_objects": {
+   "layer": "moderation",
+   "reason": "Storage objects of a deleted held account: not deleted until the hold ends.",
+   "columns": [
+    "key",
+    "account_id"
+   ]
+  },
+  "legal_hold_preserved": {
+   "layer": "moderation",
+   "reason": "What an account deletion would have removed while a hold was active: the same rows as the person's own export, kept until the hold ends.",
+   "columns": [
+    "id",
+    "account_id",
+    "preserved_at",
+    "rows"
+   ]
+  },
+  "legal_holds": {
+   "layer": "moderation",
+   "reason": "2. Legal hold: set only on a valid order for a named account (docs/legal/data-requests.md). While it is active, retention jobs keep the account's existing server data; nothing new is collected. The account id is not a fo",
+   "columns": [
+    "account_id",
+    "order_reference",
+    "set_by",
+    "created_at",
+    "expires_at"
+   ]
+  },
+  "like_pushes": {
+   "layer": "account",
+   "reason": "Grouped likes: the first like on a post pushes at once; likes in the following window are counted and one push follows when it ends. `previews` holds the latest liker's sealed previews (opaque to the server) only until t",
+   "columns": [
+    "post_id",
+    "author_id",
+    "last_push_at",
+    "pending",
+    "previews"
+   ]
+  },
+  "link_chats": {
+   "layer": "private",
+   "reason": "Someone who opened a profile link and started a chat with its owner. It allows that pair's 1:1 chat (guests included) and peer cards without an in-person connection; it never makes them connected (\"met\"). Unique per pair",
+   "columns": [
+    "sender_id",
+    "owner_id",
+    "link_version",
+    "created_at"
+   ]
+  },
+  "login_sessions": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (login_sessions)",
+   "columns": [
+    "token_hash",
+    "account_id",
+    "expires_at",
+    "device_id",
+    "reauth_until"
+   ]
+  },
+  "login_tickets": {
+   "layer": "account",
+   "reason": "Login with a password proof and a per-account second step on new devices (docs/specs/login.md), and an expiry for review demo accounts (docs/specs/test-accounts.md).",
+   "columns": [
+    "id_hash",
+    "account_id",
+    "method",
+    "verification_id",
+    "migration",
+    "attempts",
+    "expires_at"
+   ]
+  },
+  "media_acks": {
+   "layer": "account",
+   "reason": "Media sync (docs/specs/media-sync.md): the server only relays chat media. Devices register themselves and acknowledge each object once it is stored on the device; an object is deleted once every counting device of every ",
+   "columns": [
+    "object_id",
+    "account_id",
+    "device_id",
+    "acked_at"
+   ]
+  },
+  "media_ai_checks": {
+   "layer": "moderation",
+   "reason": "AI-generated checks at upload (owner decision, 29 Nov 2026; docs/specs/posting.md \"AI labels\"): the composer asks for a public draft's media to be checked as soon as they are uploaded, so the author sees the label before",
+   "columns": [
+    "object_id",
+    "owner_id",
+    "fingerprint",
+    "score",
+    "ai",
+    "calls",
+    "checked_at"
+   ]
+  },
+  "media_chunks": {
+   "layer": "account",
+   "reason": "Chunked, end-to-end encrypted media for chats and private posts. The server stores ciphertext chunks (one S3 object per chunk), their sizes and SHA-256 digests, and the routing metadata needed for authorization and reten",
+   "columns": [
+    "object_id",
+    "chunk_index",
+    "size",
+    "digest"
+   ]
+  },
+  "media_devices": {
+   "layer": "account",
+   "reason": "Media sync (docs/specs/media-sync.md): the server only relays chat media. Devices register themselves and acknowledge each object once it is stored on the device; an object is deleted once every counting device of every ",
+   "columns": [
+    "account_id",
+    "device_id",
+    "native",
+    "first_seen",
+    "last_seen"
+   ]
+  },
+  "media_objects": {
+   "layer": "account",
+   "reason": "Chunked, end-to-end encrypted media for chats and private posts. The server stores ciphertext chunks (one S3 object per chunk), their sizes and SHA-256 digests, and the routing metadata needed for authorization and reten",
+   "columns": [
+    "id",
+    "owner_id",
+    "purpose",
+    "conversation_id",
+    "size",
+    "chunk_count",
+    "status",
+    "created_at",
+    "completed_at",
+    "expires_at",
+    "owner_device",
+    "for_device"
+   ]
+  },
+  "message_requests": {
+   "layer": "private",
+   "reason": "A first message from someone the recipient hasn't met. `message` is sealed to the recipient's receiving key, `sender_copy` to the sender's own; the server never sees the text. One row per sender and recipient, ever: a de",
+   "columns": [
+    "id",
+    "sender_id",
+    "recipient_id",
+    "state",
+    "message",
+    "sender_copy",
+    "chat_id",
+    "created_at",
+    "decided_at"
+   ]
+  },
+  "moderation_holds": {
+   "layer": "moderation",
+   "reason": "Moderation restrictions that must outlive a deleted account so that deleting and signing up again does not lift an active suspension (Art. 17(3)(e), legitimate interest in abuse prevention). Keyed by a hash of the normal",
+   "columns": [
+    "email_hash",
+    "suspended_until",
+    "public_posts_until",
+    "retain_until"
+   ]
+  },
+  "moderation_notices": {
+   "layer": "moderation",
+   "reason": "What the author is told when a published or reported post or comment is hidden: no content and never who reported it, only the category and the post it is about. Shown in the app until seen, kept 90 days.",
+   "columns": [
+    "id",
+    "account_id",
+    "kind",
+    "post_id",
+    "root_id",
+    "strike_id",
+    "category",
+    "reason",
+    "created_at",
+    "seen_at",
+    "emailed_at",
+    "pushed_at"
+   ]
+  },
+  "moderator_audit": {
+   "layer": "moderation",
+   "reason": "Minimal legal kit (owner decision 7 Dec 2026, docs/legal/README.md \"Operations\"). 1. Moderator audit log: one append-only row per operator action through the server CLI (decisions, strike removals, suspensions, CSAM repo",
+   "columns": [
+    "id",
+    "at",
+    "operator",
+    "action",
+    "target_kind",
+    "target_id",
+    "account_id",
+    "reason",
+    "detail",
+    "retain_until"
+   ]
+  },
+  "notification_keys": {
+   "layer": "account",
+   "reason": "One X25519 public key per device (the private key never leaves the device).",
+   "columns": [
+    "device_id",
+    "account_id",
+    "public_key",
+    "created_at"
+   ]
+  },
+  "notification_settings": {
+   "layer": "account",
+   "reason": "Per-type switches; no row means all on.",
+   "columns": [
+    "account_id",
+    "messages",
+    "groups",
+    "calls",
+    "likes",
+    "comments",
+    "updated_at"
+   ]
+  },
+  "object_deletions": {
+   "layer": "operations",
+   "reason": "Object storage keys still to delete after an account deletion. Holds no personal data, only opaque storage keys; the worker deletes each object and then the row (idempotent).",
+   "columns": [
+    "key",
+    "created_at"
+   ]
+  },
+  "outbox": {
+   "layer": "operations",
+   "reason": "see docs/legal/data-inventory.md (outbox)",
+   "columns": [
+    "id",
+    "topic",
+    "object_id",
+    "created_at",
+    "delivered_at"
+   ]
+  },
+  "passkeys": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (passkeys)",
+   "columns": [
+    "id",
+    "account_id",
+    "public_key",
+    "sign_count",
+    "prf_salt",
+    "wrapper",
+    "verified",
+    "encrypted_name"
+   ]
+  },
+  "peer_cards": {
+   "layer": "private",
+   "reason": "End-to-end encrypted peer cards: a person's chosen name, sealed to one peer's receiving key. The server stores the signed packet only; it never sees the name. Connection requests may now also be 'declined' by their recip",
+   "columns": [
+    "owner_id",
+    "peer_id",
+    "version",
+    "packet",
+    "updated_at"
+   ]
+  },
+  "peer_removals": {
+   "layer": "private",
+   "reason": "For each surviving person: a connection that ended because the peer deleted their account. Read by incremental connection sync (`GET /connections?since=N` returns `removed`). Belongs to the survivor; kept 90 days.",
+   "columns": [
+    "owner_id",
+    "peer_id",
+    "removed_at",
+    "revision"
+   ]
+  },
+  "post_edit_history": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (post_edit_history)",
+   "columns": [
+    "post_id",
+    "revision",
+    "version_at",
+    "record"
+   ]
+  },
+  "post_hides": {
+   "layer": "account",
+   "reason": "What a reader hid (every report hides its post for the reporter at once).",
+   "columns": [
+    "account_id",
+    "post_id",
+    "created_at"
+   ]
+  },
+  "post_invites": {
+   "layer": "private",
+   "reason": "Private events for specifically invited connections: the item's content key sealed (HPKE) to each invitee's receiving key, signed by the host. The server cannot open it.",
+   "columns": [
+    "post_id",
+    "recipient_id",
+    "packet",
+    "signature",
+    "created_at"
+   ]
+  },
+  "post_likes": {
+   "layer": "private",
+   "reason": "Post likes (readers who can open the post body) and Spaces: public places people meet at, like makerspaces and community gardens, with per-account saves.",
+   "columns": [
+    "post_id",
+    "account_id",
+    "created_at"
+   ]
+  },
+  "post_media": {
+   "layer": "public",
+   "reason": "Chunked, end-to-end encrypted media for chats and private posts. The server stores ciphertext chunks (one S3 object per chunk), their sizes and SHA-256 digests, and the routing metadata needed for authorization and reten",
+   "columns": [
+    "post_id",
+    "object_id"
+   ]
+  },
+  "post_poll_votes": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (post_poll_votes)",
+   "columns": [
+    "post_id",
+    "account_id",
+    "answers"
+   ]
+  },
+  "post_share_links": {
+   "layer": "public",
+   "reason": "Share links for single posts (docs/specs/posting.md \"Share links\"). A link is `/s/<token>#k=<content key>`: the server stores only a hash of the token and never sees the key (the URL fragment is not sent to servers). Sto",
+   "columns": [
+    "token_hash",
+    "post_id",
+    "created_at"
+   ]
+  },
+  "post_tombstones": {
+   "layer": "public",
+   "reason": "Posts shared into a chat (docs/specs/chat-shared-items.md): a recipient whose card asks for a deleted post learns that it was deleted. Only the opaque post id and the time are kept, for 30 days; no author, audience or co",
+   "columns": [
+    "id",
+    "deleted_at"
+   ]
+  },
+  "post_version_checks": {
+   "layer": "moderation",
+   "reason": "One answer per post version. `version_key` is a keyed hash (HMAC with the server's identifier key) of the post id, its revision and the digest of its signed body, so the row holds no content and cannot be matched against",
+   "columns": [
+    "version_key",
+    "post_id",
+    "result",
+    "category",
+    "reason",
+    "verdict",
+    "strike_id",
+    "calls",
+    "checked_at"
+   ]
+  },
+  "posts": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (posts)",
+   "columns": [
+    "id",
+    "sequence",
+    "author_id",
+    "parent_id",
+    "root_id",
+    "epoch_id",
+    "visibility",
+    "header",
+    "signature",
+    "notice_signature",
+    "payload",
+    "wrapped_key",
+    "status",
+    "request_hash",
+    "created_at",
+    "moderation",
+    "deleted_at",
+    "labels",
+    "kind",
+    "revision",
+    "updated_at",
+    "previous",
+    "edited_at",
+    "paid_partnership",
+    "profile_pinned_at",
+    "engagement_edit_locked",
+    "scheduled_at"
+   ]
+  },
+  "previous_private_images": {
+   "layer": "account",
+   "reason": "Changing a verified private picture (docs/specs/profile-verification.md \"Changing the picture\"). When a verified person replaces their private picture and their device can't confirm the new one shows the same person, the",
+   "columns": [
+    "account_id",
+    "image_sha256",
+    "verification",
+    "saved_at",
+    "expires_at"
+   ]
+  },
+  "private_photo_attest_challenges": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (private_photo_attest_challenges)",
+   "columns": [
+    "id",
+    "account_id",
+    "device_hash",
+    "key_id",
+    "challenge",
+    "expires_at"
+   ]
+  },
+  "private_photo_attest_keys": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (private_photo_attest_keys)",
+   "columns": [
+    "key_id",
+    "account_id",
+    "device_hash",
+    "public_key",
+    "assertion_counter"
+   ]
+  },
+  "private_profiles": {
+   "layer": "account",
+   "reason": "End-to-end encrypted private profiles (docs/specs/private-profile.md): the details a person shares with people who scan their QR code, sealed with a key the server never sees. One signed packet per owner; the version onl",
+   "columns": [
+    "owner_id",
+    "version",
+    "packet",
+    "updated_at"
+   ]
+  },
+  "profile_images": {
+   "layer": "public",
+   "reason": "The current profile images. Public: plaintext objects (thumb, large). Private: the ids of the end-to-end encrypted media objects; their keys travel only in peer cards and owner records.",
+   "columns": [
+    "account_id",
+    "kind",
+    "check_id",
+    "objects",
+    "ai_generated",
+    "ai",
+    "version",
+    "updated_at",
+    "crop",
+    "medium_edge"
+   ]
+  },
+  "profile_photo_questions": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (profile_photo_questions)",
+   "columns": [
+    "check_id",
+    "subject_id",
+    "voter_id",
+    "due_at",
+    "notified_at",
+    "answer",
+    "unsure_at"
+   ]
+  },
+  "profile_picture_likes": {
+   "layer": "private",
+   "reason": "Likes: who liked which picture (the owner sees who; everyone who can see it the count).",
+   "columns": [
+    "picture_id",
+    "account_id",
+    "created_at"
+   ]
+  },
+  "profile_pictures": {
+   "layer": "public",
+   "reason": "Profile picture likes and history (docs/specs/profile-picture-history.md). One row per profile picture ever set (kind 'public' or 'private'). The current picture of a kind has `retired_at` NULL; its files stay where prof",
+   "columns": [
+    "id",
+    "account_id",
+    "kind",
+    "set_at",
+    "retired_at",
+    "check_id",
+    "objects",
+    "encrypted",
+    "ai",
+    "visibility"
+   ]
+  },
+  "profile_verifications": {
+   "layer": "account",
+   "reason": "Optional profile verification (docs/specs/profile-verification.md). The liveness check and the face match run only on the owner's device. The server keeps only the signed result: that the owner verified, when, and the SH",
+   "columns": [
+    "account_id",
+    "image_sha256",
+    "check_id",
+    "method",
+    "verified_at",
+    "expires_at",
+    "packet"
+   ]
+  },
+  "project_index": {
+   "layer": "public",
+   "reason": "Curated interest ids of PUBLIC projects (filters). Private projects have none here.",
+   "columns": [
+    "post_id",
+    "interests"
+   ]
+  },
+  "promo_counters": {
+   "layer": "operations",
+   "reason": "How many promo grants were ever handed out (never decremented, so deleting an account and signing up again cannot raise the total above the configured number of slots).",
+   "columns": [
+    "name",
+    "granted"
+   ]
+  },
+  "promo_grants": {
+   "layer": "account",
+   "reason": "Launch promo: only the account, when it was granted and when it ends. No email or other personal data; the row goes with the account.",
+   "columns": [
+    "account_id",
+    "granted_at",
+    "expires_at",
+    "welcomed_at",
+    "reminded_at"
+   ]
+  },
+  "provider_status": {
+   "layer": "operations",
+   "reason": "Health of external check providers (Sightengine, Jev, CSAM hash lookups): the last outcome, since when it holds and when the owner was last alerted (docs/specs/profile-images.md \"Provider outages\"). One row per provider;",
+   "columns": [
+    "provider",
+    "ok",
+    "problem",
+    "detail",
+    "since",
+    "checked_at",
+    "alerted_at",
+    "alerted_problem",
+    "recovery_due_since"
+   ]
+  },
+  "push_server_key": {
+   "layer": "operations",
+   "reason": "The VAPID signing key when `SOCIALHUB_VAPID_PRIVATE_KEY` is not configured (one row).",
+   "columns": [
+    "id",
+    "private_key"
+   ]
+  },
+  "push_subscriptions": {
+   "layer": "account",
+   "reason": "Chat reminders without content (docs/specs/chat-reminders.md). The server never learns message text, names or notification wording. It keeps only: * browser push subscriptions (the push service address and its public enc",
+   "columns": [
+    "id",
+    "account_id",
+    "endpoint",
+    "p256dh",
+    "auth",
+    "created_at",
+    "last_sent_at",
+    "failures",
+    "last_error",
+    "last_failure_at",
+    "last_success_at",
+    "device_id"
+   ]
+  },
+  "qr_redemptions": {
+   "layer": "private",
+   "reason": "One row per redeemed code (key id + nonce) until its window has passed: replays and uses.",
+   "columns": [
+    "key_id",
+    "nonce",
+    "issuer_id",
+    "code_expires_at",
+    "one_use",
+    "uses"
+   ]
+  },
+  "qr_signing_keys": {
+   "layer": "account",
+   "reason": "Offline in-person QR (docs/specs/offline-qr.md): each device registers a QR signing key once; codes are made on the device and checked here at redemption.",
+   "columns": [
+    "key_id",
+    "account_id",
+    "device_id",
+    "public_key",
+    "tag_secret",
+    "created_at",
+    "expires_at",
+    "revoked_at"
+   ]
+  },
+  "quota_prepaid": {
+   "layer": "account",
+   "reason": "The upload-time AI check of a public draft's item takes it from the plan's quota at once; posting the item later does not count it again (quota.rs `prepay_check`). Rows of items never posted go with the media object.",
+   "columns": [
+    "object_id",
+    "account_id",
+    "metric",
+    "amount",
+    "created_at"
+   ]
+  },
+  "quota_usage": {
+   "layer": "account",
+   "reason": "Usage per account, quota and period: `m` rows start on the first day of a UTC month, `d` rows on a UTC day. Counted when a post or upload is accepted; deleting a post does not give it back. The worker drops rows older th",
+   "columns": [
+    "account_id",
+    "metric",
+    "period",
+    "period_start",
+    "used"
+   ]
+  },
+  "record_sync": {
+   "layer": "account",
+   "reason": "Multi-device sync for owner-encrypted records (contacts first). The server still stores only ciphertext. New metadata: a per-owner change sequence, a tombstone flag, the last client write id (idempotent retries) and the ",
+   "columns": [
+    "owner_id",
+    "seq",
+    "pruned_seq"
+   ]
+  },
+  "rejected_attempts": {
+   "layer": "moderation",
+   "reason": "Rejected attempts, minimal: account, time and category (the content stays in the admin-only `rejected_posts` record under its own retention). `post_id` is the attempted post's opaque id (null for an interest tag) so an u",
+   "columns": [
+    "id",
+    "account_id",
+    "post_id",
+    "category",
+    "created_at",
+    "strike_id"
+   ]
+  },
+  "rejected_posts": {
+   "layer": "moderation",
+   "reason": "Public posts the automatic check rejected. They are never published and leave the posts table; this admin-only record keeps the content, its media and the model's verdict for review of false positives. Retention: `modera",
+   "columns": [
+    "id",
+    "account_id",
+    "header",
+    "payload",
+    "object_refs",
+    "verdict",
+    "category",
+    "created_at",
+    "rejected_at"
+   ]
+  },
+  "reminder_wakes": {
+   "layer": "account",
+   "reason": "Chat reminders without content (docs/specs/chat-reminders.md). The server never learns message text, names or notification wording. It keeps only: * browser push subscriptions (the push service address and its public enc",
+   "columns": [
+    "id",
+    "account_id",
+    "due_at",
+    "sent_at"
+   ]
+  },
+  "removal_notices": {
+   "layer": "moderation",
+   "reason": "Removal requests from anyone, with or without an account (DSA Art. 16 notice and action; docs/specs/removal-requests.md). The contact email is used only to confirm receipt and to answer. Kept like reports: 183 days after",
+   "columns": [
+    "id",
+    "about",
+    "reason",
+    "explanation",
+    "email",
+    "status",
+    "decision",
+    "created_at",
+    "decided_at",
+    "language",
+    "target_kind",
+    "target_id",
+    "target_revision",
+    "discord_notified_at",
+    "discord_notify_after"
+   ]
+  },
+  "reply_reminder_settings": {
+   "layer": "account",
+   "reason": "Chat reminders without content (docs/specs/chat-reminders.md). The server never learns message text, names or notification wording. It keeps only: * browser push subscriptions (the push service address and its public enc",
+   "columns": [
+    "account_id",
+    "delay_minutes",
+    "updated_at"
+   ]
+  },
+  "reply_reminder_state": {
+   "layer": "account",
+   "reason": "Chat reminders without content (docs/specs/chat-reminders.md). The server never learns message text, names or notification wording. It keeps only: * browser push subscriptions (the push service address and its public enc",
+   "columns": [
+    "account_id",
+    "conversation_id",
+    "notified_sequence",
+    "held_sequence"
+   ]
+  },
+  "reports": {
+   "layer": "moderation",
+   "reason": "Reports on posts, profiles and chat messages. Evidence for an end-to-end encrypted post is the reporter's disclosure of that one post's content key (verified against the author's signature); chat messages and profiles ca",
+   "columns": [
+    "id",
+    "reporter_id",
+    "target_kind",
+    "target_id",
+    "subject_id",
+    "reason",
+    "note",
+    "evidence",
+    "verified",
+    "verdict",
+    "status",
+    "decision",
+    "created_at",
+    "decided_at",
+    "category",
+    "version_key",
+    "review_requested_at",
+    "review_note",
+    "post_revision"
+   ]
+  },
+  "revoked_sessions": {
+   "layer": "operations",
+   "reason": "Sessions of a deleted identity, as token hashes only, until they would have expired (at most one day): a device that still uses one is told `410 account_deleted` and wipes itself.",
+   "columns": [
+    "token_hash",
+    "expires_at"
+   ]
+  },
+  "scheduled_messages": {
+   "layer": "private",
+   "reason": "see docs/legal/data-inventory.md (scheduled_messages)",
+   "columns": [
+    "id",
+    "chat_id",
+    "sender_id",
+    "due_at",
+    "created_at",
+    "expires_at",
+    "next_attempt_at",
+    "revision",
+    "status",
+    "request",
+    "sender_copy",
+    "device_bound",
+    "needs_refresh",
+    "message_id",
+    "write_hash"
+   ]
+  },
+  "scheduled_post_creations": {
+   "layer": "account",
+   "reason": "see docs/legal/data-inventory.md (scheduled_post_creations)",
+   "columns": [
+    "id",
+    "author_id",
+    "created_at"
+   ]
+  },
+  "security_events": {
+   "layer": "account",
+   "reason": "Security alerts sent (or held back by the rate limit); kept 90 days.",
+   "columns": [
+    "id",
+    "account_id",
+    "kind",
+    "platform",
+    "method",
+    "notified",
+    "created_at"
+   ]
+  },
+  "short_links": {
+   "layer": "public",
+   "reason": "Stable short links for sharing spaces, events, posts and profiles (docs/specs/short-links.md). A code is never reassigned, even if the target's title changes.",
+   "columns": [
+    "code",
+    "kind",
+    "target_id",
+    "created_at"
+   ]
+  },
+  "signup_allowed": {
+   "layer": "operations",
+   "reason": "Signup approval by keyed hash of the email, never the address.",
+   "columns": [
+    "email_key",
+    "added_at"
+   ]
+  },
+  "signup_allowlist": {
+   "layer": "operations",
+   "reason": "see docs/legal/data-inventory.md (signup_allowlist)",
+   "columns": [
+    "email",
+    "added_at"
+   ]
+  },
+  "space_photos": {
+   "layer": "public",
+   "reason": "see docs/legal/data-inventory.md (space_photos)",
+   "columns": [
+    "id",
+    "space_id",
+    "object_key",
+    "mime",
+    "source_url",
+    "author",
+    "licence",
+    "licence_url",
+    "attribution",
+    "position",
+    "hidden_at"
+   ]
+  },
+  "space_saves": {
+   "layer": "public",
+   "reason": "Post likes (readers who can open the post body) and Spaces: public places people meet at, like makerspaces and community gardens, with per-account saves.",
+   "columns": [
+    "space_id",
+    "account_id",
+    "created_at"
+   ]
+  },
+  "spaces": {
+   "layer": "public",
+   "reason": "Post likes (readers who can open the post body) and Spaces: public places people meet at, like makerspaces and community gardens, with per-account saves.",
+   "columns": [
+    "id",
+    "owner_id",
+    "title",
+    "category",
+    "description",
+    "address",
+    "hours",
+    "city",
+    "lat_e6",
+    "lon_e6",
+    "created_at",
+    "interests",
+    "source_name",
+    "source_url",
+    "source_licence",
+    "sources",
+    "website",
+    "country",
+    "hidden_at",
+    "kind",
+    "active_from",
+    "active_until"
+   ]
+  },
+  "strikes": {
+   "layer": "moderation",
+   "reason": "Strikes for public posts the automatic check blocked (docs/specs/posting.md \"Strikes\"). Each strike counts for 30 days. Met and close-friends posts never create strikes.",
+   "columns": [
+    "id",
+    "account_id",
+    "post_id",
+    "category",
+    "reason",
+    "created_at",
+    "expires_at",
+    "revoked_at",
+    "revoked_note",
+    "version_key",
+    "source"
+   ]
+  },
+  "transparency_counts": {
+   "layer": "moderation",
+   "reason": "3. Yearly transparency counts (no personal data): numbers only, kept after the rows they count are deleted by retention. Triggers count new rows; `socialhub-server legal transparency --year YYYY` prints them.",
+   "columns": [
+    "year",
+    "metric",
+    "n"
+   ]
+  },
+  "voip_tokens": {
+   "layer": "account",
+   "reason": "Apple PushKit VoIP tokens (incoming calls while the app is closed). The push carries only the call and chat ids.",
+   "columns": [
+    "token",
+    "account_id",
+    "platform",
+    "environment",
+    "created_at",
+    "failures",
+    "last_error",
+    "last_failure_at",
+    "last_success_at",
+    "device_id"
+   ]
+  },
+  "v2_blobs": {
+   "layer": "private",
+   "reason": "The contact list as one master-sealed, padded blob per account (PA-1): owner, blob name, version, padded size, ciphertext. Names no other account.",
+   "columns": [
+    "owner_id",
+    "name",
+    "version",
+    "size",
+    "ciphertext"
+   ]
+  },
+  "v2_profiles": {
+   "layer": "private",
+   "reason": "Private profiles (PA-3) by locator = HKDF(profile key, \"locator\") and the Ed25519 write public key; padded ciphertext and version. No account id; written and read without a session.",
+   "columns": [
+    "locator",
+    "write_key",
+    "version",
+    "ciphertext"
+   ]
+  },
+  "v2_mailboxes": {
+   "layer": "private",
+   "reason": "Minimal device mailbox (frozen Mailbox (c) format, stage c replaces it): random mailbox id and its owner (the recipient account), so only the owner fetches and acks.",
+   "columns": [
+    "mailbox_id",
+    "owner_id",
+    "device_id",
+    "public_key"
+   ]
+  },
+  "v2_delivery_tokens": {
+   "layer": "private",
+   "reason": "SHA-256 of a mailbox's delivery tokens, padded with decoys to buckets of 16; one-time QR tokens expire after five minutes and are deleted on use. No sender.",
+   "columns": [
+    "mailbox_id",
+    "token_hash",
+    "one_time",
+    "expires_at"
+   ]
+  },
+  "v2_mailbox_items": {
+   "layer": "private",
+   "reason": "Sealed-sender envelopes waiting for the recipient device: random item id, recipient mailbox, day received, padded size, ciphertext. Deleted on ack, unacked after 30 days. No sender.",
+   "columns": [
+    "item_id",
+    "mailbox_id",
+    "received_day",
+    "size",
+    "ciphertext"
+   ]
+  },
+  "message_backups": {
+   "layer": "private",
+   "reason": "the account's own message backup for 30-day recovery after delete-on-ack: one padded blob sealed to the account master key, no message metadata in clear (PA-6)",
+   "columns": [
+    "account_id",
+    "revision",
+    "size",
+    "blob",
+    "updated_at"
+   ]
+  },
+  "v2_boxes": {
+   "layer": "private",
+   "reason": "Event and community boxes (PA-11, PA-25, PA-27): address derived from a key the server never sees, SHA-256 of the write token, creation and expiry day. No account, no event.",
+   "columns": [
+    "box_id",
+    "write_hash",
+    "created_on",
+    "expires_on"
+   ]
+  },
+  "v2_box_records": {
+   "layer": "private",
+   "reason": "Sealed, padded RSVPs, check-ins, hidden-attendance and hidden-member records (PA-11, PA-25, PA-27). Written and read without a session; the slot is random per account and box, or a contact tag; the SHA-256 of the slot token guards replacement. Day received, no account.",
+   "columns": [
+    "box_id",
+    "slot",
+    "slot_hash",
+    "seq",
+    "received_on",
+    "record"
+   ]
+  },
+  "v2_public_event_boxes": {
+   "layer": "public",
+   "reason": "Public events only (PA-25): the event's public box key and the host's HPKE public key, so hidden attendees can seal their answer to the host; the host's private half sealed to the host's master key. Tied to the public event post, which is public by choice.",
+   "columns": [
+    "post_id",
+    "event_key",
+    "box_public",
+    "host_sealed"
+   ]
+  },
+  "v2_posts": {
+   "layer": "private",
+   "reason": "Private posts and their media sealed once (PA-13) under random ids; written, read and deleted without a session; SHA-256 of the delete token, kind, day created, expiry day, padded size, sealed body (media ciphertext in object storage under v2-<id>). No author, audience or reader.",
+   "columns": [
+    "post_id",
+    "kind",
+    "delete_hash",
+    "created_on",
+    "expires_on",
+    "size",
+    "body"
+   ]
+  },
+  "v2_public_rsvps": {
+   "layer": "public",
+   "reason": "Open public events (PA-11): \"going\" counted by the SHA-256 of a device-derived nullifier, written without a session; no account id. Day of the last change. Duplicate-proof across accounts only with PA-17 tokens (per-address limits until then).",
+   "columns": [
+    "post_id",
+    "nullifier_hash",
+    "updated_on"
+   ]
+  },
+  "billing_refs": {
+   "layer": "private",
+   "reason": "random per-account references sent to Stripe (billing_ref) and Apple (apple_token) instead of the account id",
+   "columns": [
+    "account_id",
+    "billing_ref",
+    "apple_token",
+    "created_at"
+   ]
+  },
+  "billing_sync": {
+   "layer": "operations",
+   "reason": "when the worker last reconciled with Stripe; no account",
+   "columns": [
+    "name",
+    "ran_at"
+   ]
+  },
+  "scheduled_post_charges": {
+   "layer": "account",
+   "reason": "What a scheduled post of the account's own took from its daily and monthly quota, so moving or deleting it gives it back. One account and its own post in the public posts table; names no other person.",
+   "columns": [
+    "post_id",
+    "account_id",
+    "metric",
+    "period",
+    "period_start",
+    "amount"
+   ]
+  }
+ },
+ "logs": [
+  {
+   "file": "crates/socialhub-server/src/account_security.rs",
+   "text": "security alert email: {}",
+   "reason": "names the failing email step, not the address"
+  },
+  {
+   "file": "crates/socialhub-server/src/api.rs",
+   "text": "anonymous email-code delivery failed",
+   "reason": "names the failing email step, not the address"
+  },
+  {
+   "file": "crates/socialhub-server/src/apns.rs",
+   "text": "push: admin alert email failed: {}",
+   "reason": "names the failing email step, not the address"
+  },
+  {
+   "file": "crates/socialhub-server/src/billing/mod.rs",
+   "text": "billing: cancelling an erased account's subscription failed: {e}",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/billing/mod.rs",
+   "text": "billing: promo reminder email failed: {}",
+   "reason": "names the failing email step, not the address"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "Allowed {email}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "Removed {email}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{email}: {}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/main.rs",
+   "text": "{}",
+   "reason": "admin command output on the operator's terminal, not a server log"
+  },
+  {
+   "file": "crates/socialhub-server/src/notices.rs",
+   "text": "notices: email failed: {}",
+   "reason": "names the failing email step, not the address"
+  },
+  {
+   "file": "crates/socialhub-server/src/notifications.rs",
+   "text": "notifications: members failed: {e:#}",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/profile_image_backfill.rs",
+   "text": "profile image backfill: {account}: public picture has the current sizes",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/profile_image_backfill.rs",
+   "text": "profile image backfill: {account}: {problem}",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/provider_health.rs",
+   "text": "provider alert (no SOCIALHUB_ADMIN_EMAIL): {subject}",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/provider_health.rs",
+   "text": "provider alert email failed: {} ({subject})",
+   "reason": "names the failing email step, not the address",
+   "not_a_pair": "\"subject\" is the email subject line"
+  },
+  {
+   "file": "crates/socialhub-server/src/worker.rs",
+   "text": "expired demo accounts: {}",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/worker.rs",
+   "text": "demo account expiry: {}",
+   "reason": "error context without a second person"
+  },
+  {
+   "file": "crates/socialhub-server/src/mailbox.rs",
+   "text": "mailbox wake failed: {e:#}",
+   "reason": "push transport error, no person identifier"
+  },
+  {
+   "file": "crates/socialhub-server/src/mailbox.rs",
+   "text": "mailbox web wake failed: {e:#}",
+   "reason": "web push transport error, no person identifier"
+  },
+  {
+   "file": "crates/socialhub-server/src/worker.rs",
+   "text": "mailbox sweep: {e:#}",
+   "reason": "database error of the expiry sweep, no person identifier"
+  },
+  {
+   "file": "crates/socialhub-server/src/billing/mod.rs",
+   "text": "billing: Stripe {} mode, on",
+   "reason": "one startup line about configuration; no account"
+  },
+  {
+   "file": "crates/socialhub-server/src/billing/mod.rs",
+   "text": "billing: Stripe {} mode, off ({reason})",
+   "reason": "one startup line about configuration, a reason code; no account"
+  }
+ ],
+ "push": {
+  "files": [
+   "crates/socialhub-server/src/apns.rs",
+   "crates/socialhub-server/src/notifications.rs",
+   "crates/socialhub-server/src/reminders.rs",
+   "crates/socialhub-server/src/webpush.rs"
+  ],
+  "fields": {
+   "account_id": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "alert": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "alg": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "aps": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "aud": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "body": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "c": {
+    "identifier": true,
+    "note": "call id (VoIP)"
+   },
+   "call": {
+    "identifier": true,
+    "note": "call id"
+   },
+   "category": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "chat": {
+    "identifier": true,
+    "note": "chat id"
+   },
+   "comment": {
+    "identifier": true,
+    "note": "comment id"
+   },
+   "content-available": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "count": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "delay_minutes": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "deleted": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "device_id": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "devices": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "due_at": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "email": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "exp": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "g": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "group": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "grouped_likes": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "held": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "iat": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "id": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "interruption-level": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "iss": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "k": {
+    "identifier": true,
+    "note": "chat id (VoIP fallback without a notification key)"
+   },
+   "kid": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "kind": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "m": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "manual": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "media": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "message_id": {
+    "identifier": true,
+    "note": "message id"
+   },
+   "mutable-content": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "muted_until": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "ok": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "person": {
+    "identifier": true,
+    "note": "sender account id"
+   },
+   "post": {
+    "identifier": true,
+    "note": "post id"
+   },
+   "public_key": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "pushes_sent": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "r": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "reason": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "remind": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "removed": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "reply": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "s": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "sealed": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "sound": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "status": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "sub": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "subject": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "subscriptions_gone": {
+    "identifier": false,
+    "note": "API response or JWT/email field in a push file, never sent to a push service"
+   },
+   "thread": {
+    "identifier": false,
+    "note": "chat id inside the sealed route \"r\" only (PA-10)"
+   },
+   "thread-id": {
+    "identifier": true,
+    "note": "chat id as thread"
+   },
+   "title": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "v": {
+    "identifier": false,
+    "note": "generic push field"
+   },
+   "mailbox": {
+    "identifier": false,
+    "note": "web push flag 1, no ids"
+   }
+  }
+ },
+ "hosts": {
+  "api.appstoreconnect.apple.com": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "api.brevo.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "email delivery (processor)"
+  },
+  "api.buffer.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "cross-posting public posts by the author"
+  },
+  "api.push.apple.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "APNs pushes"
+  },
+  "api.sandbox.push.apple.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "APNs pushes (development)"
+  },
+  "api.sightengine.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "AI/nudity check of public images (processor)"
+  },
+  "api.storekit-sandbox.itunes.apple.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "App Store purchases (sandbox)"
+  },
+  "api.storekit.itunes.apple.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "App Store purchases"
+  },
+  "api.stripe.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "payments (processor, sandbox)"
+  },
+  "api.telegram.org": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "sticker import"
+  },
+  "api.typesafe.ai": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "moderation of public text (processor)"
+  },
+  "apps.apple.com": {
+   "areas": [
+    "apple",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "bsky.app": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "calendar.google.com": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "creativecommons.org": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "desertant.com": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "private-photo SDK"
+  },
+  "discord.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "operator alerts (problem reports, removal ids)"
+  },
+  "events.desertant.com": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "private-photo SDK licence telemetry (random install id)"
+  },
+  "github.com": {
+   "areas": [
+    "server",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "huggingface.co": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "on-device model download"
+  },
+  "instagram.com": {
+   "areas": [
+    "apple",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "leafletjs.com": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "lu.ma": {
+   "areas": [
+    "apple",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "maps.apple.com": {
+   "areas": [
+    "apple",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "mastodon.social": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "openapi.vercel.sh": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "openrouter.ai": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "moderation fallback for public text (processor)"
+  },
+  "overpass-api.de": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "place lookup (web)"
+  },
+  "photon.komoot.io": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "reverse geocoding (web)"
+  },
+  "publish.buffer.com": {
+   "areas": [
+    "apple",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "raw.githubusercontent.com": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "s3.amazonaws.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "S3 API default endpoint"
+  },
+  "schemas.openxmlformats.org": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "shield.projectarachnid.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "CSAM hash matching (hashes only)"
+  },
+  "signal.me": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "socialhub-api.glowingkitty.com": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "own API"
+  },
+  "socialhub-ui-demo.vercel.app": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "own demo"
+  },
+  "socialhub.glowingkitty.com": {
+   "areas": [
+    "apple"
+   ],
+   "purpose": "own web app"
+  },
+  "t.me": {
+   "areas": [
+    "apple",
+    "core",
+    "server",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "testflight.apple.com": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "tile.openstreetmap.org": {
+   "areas": [
+    "server",
+    "web"
+   ],
+   "purpose": "map tiles"
+  },
+  "uploads.buffer.com": {
+   "areas": [
+    "server"
+   ],
+   "purpose": "cross-posting media"
+  },
+  "wa.me": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.google.com": {
+   "areas": [
+    "apple",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.instagram.com": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.linkedin.com": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.lu.ma": {
+   "areas": [
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.openstreetmap.org": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "map attribution link"
+  },
+  "www.tiktok.com": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.w3.org": {
+   "areas": [
+    "apple",
+    "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  }
+ },
+ "analytics": [],
+ "exceptions": {
+  "tables": {
+   "account_blocks": {
+    "stage": "c",
+    "why": "blocker and blocked in plaintext"
+   },
+   "archive_grants": {
+    "stage": "c",
+    "why": "recipient per chat epoch: who is in which chat"
+   },
+   "audience_grants": {
+    "stage": "d",
+    "why": "recipient per audience epoch, and the epoch names its author"
+   },
+   "audience_links": {
+    "stage": "d",
+    "why": "one key per (author, connection): the met graph again"
+   },
+   "call_participants": {
+    "stage": "c",
+    "why": "group call participants, kept 30 days"
+   },
+   "call_signals": {
+    "stage": "c",
+    "why": "sender and recipient of call signals, 2 minutes"
+   },
+   "calls": {
+    "stage": "c",
+    "why": "caller, chat, answered_by, 30 days"
+   },
+   "chat_clears": {
+    "stage": "c",
+    "why": "chat id and time"
+   },
+   "chat_deletions": {
+    "stage": "c",
+    "why": "account and chat"
+   },
+   "chat_deliveries": {
+    "stage": "a",
+    "why": "per message and device ack, kept after delivery"
+   },
+   "chat_epochs": {
+    "stage": "c",
+    "why": "chat epoch manifests tie a chat to its members"
+   },
+   "chat_media_retirement_recipients": {
+    "stage": "c",
+    "why": "recipients of chat media"
+   },
+   "chat_messages": {
+    "stage": "c",
+    "why": "sender_id, chat, time and size of every message, 30 days even when delivered"
+   },
+   "chat_mutes": {
+    "stage": "c",
+    "why": "account and chat"
+   },
+   "chat_receipts": {
+    "stage": "c",
+    "why": "per chat and device receipt times"
+   },
+   "chat_send_log": {
+    "stage": "c",
+    "why": "sender, chat and time of every send, 30 days"
+   },
+   "community_channel_adds": {
+    "stage": "d",
+    "why": "account and channel"
+   },
+   "community_history_grants": {
+    "stage": "d",
+    "why": "account and the member device holding history for them"
+   },
+   "community_join_requests": {
+    "stage": "d",
+    "why": "account and community"
+   },
+   "community_members": {
+    "stage": "d",
+    "why": "hidden memberships are plaintext too"
+   },
+   "connection_codes": {
+    "stage": "a",
+    "why": "QR/NFC codes link the issuer to the request that used them"
+   },
+   "connection_requests": {
+    "stage": "b",
+    "why": "sender, recipient, via (qr/link/contact) and times of every request"
+   },
+   "connection_scan_tickets": {
+    "stage": "b",
+    "why": "links the issuer to a request"
+   },
+   "connections": {
+    "stage": "b",
+    "why": "plaintext contact pairs (owner, peer), kept after the connection ended"
+   },
+   "contact_invites": {
+    "stage": "b",
+    "why": "links the owner to a request"
+   },
+   "conversation_members": {
+    "stage": "c",
+    "why": "plaintext chat membership"
+   },
+   "conversations": {
+    "stage": "c",
+    "why": "group owner"
+   },
+   "device_packages": {
+    "stage": "c",
+    "why": "claimed_by records who claimed whose key package: who started a chat with whom"
+   },
+   "event_attendance": {
+    "stage": "d",
+    "why": "legacy attendance table"
+   },
+   "event_checkins": {
+    "stage": "d",
+    "why": "who is at which event"
+   },
+   "event_rsvps": {
+    "stage": "d",
+    "why": "who goes to which event, also for private events"
+   },
+   "follow_edges": {
+    "stage": "d",
+    "why": "keyed hash of follower plus followed account: the running server can recompute it"
+   },
+   "follows": {
+    "stage": "b",
+    "why": "legacy follow pairs; dropped at server start (state.rs), migration cleanup pending"
+   },
+   "group_join_requests": {
+    "stage": "c",
+    "why": "account and group"
+   },
+   "item_notices": {
+    "stage": "d",
+    "why": "account and private item"
+   },
+   "link_chats": {
+    "stage": "c",
+    "why": "profile-link visitor and owner"
+   },
+   "message_requests": {
+    "stage": "c",
+    "why": "both parties of every first message, kept until account deletion"
+   },
+   "peer_cards": {
+    "stage": "b",
+    "why": "owner and peer of every sealed peer card"
+   },
+   "peer_removals": {
+    "stage": "b",
+    "why": "owner and peer of ended connections, 90 days"
+   },
+   "post_invites": {
+    "stage": "d",
+    "why": "host to invitee for private events"
+   },
+   "post_likes": {
+    "stage": "d",
+    "why": "who liked which post, also private ones"
+   },
+   "post_poll_votes": {
+    "stage": "d",
+    "why": "who voted on which post"
+   },
+   "profile_photo_questions": {
+    "stage": "b",
+    "why": "subject and voter (first five met by QR)"
+   },
+   "profile_picture_likes": {
+    "stage": "d",
+    "why": "who liked which picture"
+   },
+   "qr_redemptions": {
+    "stage": "a",
+    "why": "redeemed QR codes per issuer"
+   },
+   "scheduled_messages": {
+    "stage": "c",
+    "why": "sender and chat of scheduled sends"
+   }
+  },
+  "logs": [
+   {
+    "file": "crates/socialhub-server/src/apns.rs",
+    "text": "push: apns kind={} type={} platform={} env={} device={} account={} -> {} {}{}",
+    "stage": "a",
+    "why": "logs an account id prefix per push"
+   },
+   {
+    "file": "crates/socialhub-server/src/push_test.rs",
+    "text": "push: test account={} devices={} delivered={}",
+    "stage": "a",
+    "why": "logs an account id prefix per push"
+   }
+  ],
+  "push_fields": [
+   "c",
+   "call",
+   "chat",
+   "comment",
+   "k",
+   "message_id",
+   "person",
+   "post",
+   "thread-id",
+   "header:apns-collapse-id"
+  ]
+ }
+}
