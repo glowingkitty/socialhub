@@ -30,6 +30,24 @@ Camera, location, audience and "+" on the left, Post on the right. Once there is
 camera gives its place to a clock button, so the row keeps its width and Post is never pushed
 out, even at 375 pt (owner, 23 Dec 2026; replaces the "press-and-hold only" rule of 11 Dec).
 
+### Refined design's post box
+
+Behind the refined design's switch (`docs/ui/refined`, `PostBox.tsx`, web first; Apple follows). The
+behaviour is the composer's own; only what differs is listed here.
+- Closed: one line of text, +, microphone, who can see it (Close friends, Met, Everyone; one tap), the
+  place, and the chosen Buffer profiles as small icons. Open: the text always shows all of itself; ×
+  closes the box and keeps the draft.
+- Everyone: one round button per connected profile. A tap turns it on or off for this post only (the
+  saved choice stays) and shows its username, which opens the profile. A problem is marked on its
+  profile and explained below; the text over 2,200 characters is marked inside the text.
+- + opens "Add to your post": camera, photo, file, project, event, poll, sketch, later, drafts.
+- "Post later" (Later, press and hold on Post, or a tap on the time): Tonight, Tomorrow or a date and
+  time, then the waiting posts. The time stands in the box with its own × and Post reads "Schedule".
+  Another own post within 2 hours is pointed out and never blocks.
+- The place comes from the shared picker (`place-picker.md`); country only is no longer offered.
+- Post never leaves the row: where the three audience buttons don't fit they become one, which opens
+  "Who can see it?".
+
 ### Scheduling
 
 - One sheet for everything (`PostScheduleSheet`, Apple `PostScheduleSheet`): "Schedule this

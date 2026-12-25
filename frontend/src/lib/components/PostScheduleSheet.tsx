@@ -1,8 +1,12 @@
 import { useId, useState } from "react";
 import MessageSchedule from "./MessageSchedule";
 import { t } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import { MainButton } from "./ActionRow";
+import { PostBoxChoices } from "./PostBox";
+import { SkyArt } from "./SheetArt";
 import type { MessageSchedules } from "#lib/scheduled-messages";
-import { clampScheduleTime, dayFull, defaultScheduleTime, joinLocal, scheduleCollision, scheduleLabel, splitLocal, type NearbyPost } from "#lib/post-schedule";
+import { clampScheduleTime, dayFull, defaultScheduleTime, joinLocal, scheduleCollision, scheduleLabel, splitLocal, suggestedTimes, type NearbyPost } from "#lib/post-schedule";
 import { formatTime } from "#lib/i18n/format";
 import "./PostScheduleSheet.css";
 
@@ -47,7 +51,10 @@ function elsewhere(other: NearbyPost, audience?: string, channels: string[] = []
  */
 export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNames, onSetTime, onClose, nearby = [], self, audience, channels, dayLimit, onOpenPost }: PostScheduleSheetProps) {
   const ids = useId();
-  const [value, setValue] = useState(() => splitLocal(at ? new Date(at) : defaultScheduleTime(new Date())));
+  const suggested = suggestedTimes(new Date());
+  const [value, setValue] = useState(() => splitLocal(at ? new Date(at) : REFINED ? suggested.tonight ?? suggested.tomorrow : defaultScheduleTime(new Date())));
+  /** Refined: date and time fields only after "Pick a time" (or when the time is no suggestion). */
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
   const now = new Date();
   const limits = { min: splitLocal(now).date, max: splitLocal(new Date(now.getTime() + 30 * 86_400_000)).date };
@@ -66,8 +73,19 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
     onClose();
   }
 
+  const same = (time: Date | null) => !!time && joinLocal(value)?.getTime() === time.getTime();
+  const tonight = !picking && same(suggested.tonight);
+  const tomorrow = !picking && same(suggested.tomorrow);
+  const fields = !REFINED || !(tonight || tomorrow);
+  const choose = (time: Date) => { setError(""); setPicking(false); setValue(splitLocal(time)); };
+
   const top = canSchedule ? <div className="post-schedule-time" data-component="PostScheduleSheet">
-    <div className="post-schedule-fields">
+    {REFINED && <PostBoxChoices label={t("schedule.postLater")} choices={[
+      ...(suggested.tonight ? [{ key: "tonight", icon: "sunset" as const, label: t("schedule.tonight"), on: tonight, choose: () => choose(suggested.tonight!) }] : []),
+      { key: "tomorrow", icon: "sunrise", label: t("schedule.tomorrow"), on: tomorrow, choose: () => choose(suggested.tomorrow) },
+      { key: "pick", icon: "calendar-clock", label: t("schedule.pickTime"), on: fields, choose: () => setPicking(true) },
+    ]} />}
+    {fields && <div className="post-schedule-fields">
       <label htmlFor={`${ids}-date`}>{t("schedule.date")}
         <input id={`${ids}-date`} type="date" value={value.date} min={limits.min} max={limits.max} required
           onChange={(event) => { setError(""); setValue({ ...value, date: event.currentTarget.value }); }} />
@@ -76,7 +94,7 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
         <input id={`${ids}-time`} type="time" value={value.time} step={300} required
           onChange={(event) => { setError(""); setValue({ ...value, time: event.currentTarget.value }); }} />
       </label>
-    </div>
+    </div>}
     {full && <p className="post-schedule-day-full" role="status" data-day-full>{t("schedule.dayFull", { limit: dayLimit ?? 0 })}</p>}
     {collision && <div className="post-schedule-collision" role="status" data-collision={collision.sameMinute ? "same" : "near"}>
       <button type="button" className="post-schedule-collision-post" onClick={() => onOpenPost?.(collision.closest.id)}
@@ -95,9 +113,14 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
     </div>}
     {bufferNames.length > 0 && <p className="post-schedule-buffer">{t("schedule.bufferSameTime", { names: bufferNames.join(", ") })}</p>}
     {error && <p role="alert">{error}</p>}
-    <button type="button" className="button primary" onClick={set}>{t("schedule.setTime")}</button>
+    {!REFINED && <button type="button" className="button primary" onClick={set}>{t("schedule.setTime")}</button>}
   </div> : undefined;
 
   return <MessageSchedule kind="post" schedules={schedules} compose={false} canCompose={false}
-    onCompose={async () => undefined} onClose={onClose} top={top} />;
+    onCompose={async () => undefined} onClose={onClose} top={top} sheet={REFINED ? {
+      heading: t(canSchedule ? "schedule.postLater" : "schedule.posts"), picture: <SkyArt />, tint: "#7d4468",
+      note: !canSchedule || !chosen ? undefined : tonight ? t("schedule.tonightAt", { time: formatTime(chosen.toISOString()) })
+        : tomorrow ? t("schedule.tomorrowAt", { time: formatTime(chosen.toISOString()) }) : scheduleLabel(chosen.toISOString()),
+      footer: canSchedule ? <MainButton icon="clock" label={t("schedule.setTime")} onClick={set} /> : undefined,
+    } : undefined} />;
 }

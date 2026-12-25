@@ -9,7 +9,7 @@ import "./OverLimitMark.css";
  * background, so the mark lines up with what is typed. Put it in a `.over-limit-host` wrapper
  * whose field has the class `over-limit-field`.
  */
-export function OverLimitBackdrop({ text, overflow }: { text: string; overflow: TextOverflow | null }) {
+export function OverLimitBackdrop({ text, overflow }: { text: string; overflow: Pick<TextOverflow, "from"> | null }) {
   if (!overflow) return null;
   return <div className="over-limit-backdrop" aria-hidden="true" data-component="OverLimitMark">
     {text.slice(0, overflow.from)}<mark>{text.slice(overflow.from)}</mark>{"​"}
@@ -25,36 +25,37 @@ export function OverLimitNote({ id, overflow }: { id: string; overflow: TextOver
 
 /** A text field with the over-limit mark behind it and the note under it. The mark copies the
  * field's box (padding, border width, type) and follows its scrolling, so it stays under the
- * same characters. */
-export default function OverLimitField({ text, overflow, noteId, children }: { text: string; overflow: TextOverflow | null; noteId: string; children: ReactNode }) {
+ * same characters. With `from` instead of `overflow` only the mark: the caller says why. */
+export default function OverLimitField({ text, overflow = null, from = null, noteId, children }: { text: string; overflow?: TextOverflow | null; from?: number | null; noteId: string; children: ReactNode }) {
+  const mark = overflow ?? (from === null ? null : { from });
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const box = host.current;
     const field = box?.querySelector<HTMLElement>(".over-limit-field");
-    const mark = box?.querySelector<HTMLElement>(".over-limit-backdrop");
-    if (!field || !mark) return;
+    const backdrop = box?.querySelector<HTMLElement>(".over-limit-backdrop");
+    if (!field || !backdrop) return;
     const copy = () => {
       const style = getComputedStyle(field);
       for (const key of ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
         "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "wordSpacing", "textIndent", "boxSizing"] as const) {
-        mark.style[key] = style[key];
+        backdrop.style[key] = style[key];
       }
-      mark.style.borderStyle = "solid";
-      mark.style.borderColor = "transparent";
-      mark.scrollTop = field.scrollTop;
+      backdrop.style.borderStyle = "solid";
+      backdrop.style.borderColor = "transparent";
+      backdrop.scrollTop = field.scrollTop;
     };
     copy();
-    const sync = () => { mark.scrollTop = field.scrollTop; };
+    const sync = () => { backdrop.scrollTop = field.scrollTop; };
     field.addEventListener("scroll", sync);
     const resize = new ResizeObserver(copy);
     resize.observe(field);
     return () => { field.removeEventListener("scroll", sync); resize.disconnect(); };
-  }, [overflow, text]);
+  }, [mark?.from, text]);
   return <>
-    <div ref={host} className="over-limit-host" data-over={overflow ? "" : undefined}>
-      <OverLimitBackdrop text={text} overflow={overflow} />
+    <div ref={host} className="over-limit-host" data-over={mark ? "" : undefined}>
+      <OverLimitBackdrop text={text} overflow={mark} />
       {children}
     </div>
-    <OverLimitNote id={noteId} overflow={overflow} />
+    {from === null && <OverLimitNote id={noteId} overflow={overflow} />}
   </>;
 }

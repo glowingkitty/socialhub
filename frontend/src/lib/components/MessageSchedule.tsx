@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import BottomSheet from "./BottomSheet";
 import { t } from "#lib/i18n";
 import { formatDateTime } from "#lib/i18n/format";
@@ -14,6 +14,8 @@ interface Props {
   onClose: () => void;
   /** Posts: "Schedule this post" with its date and time above the list (PostScheduleSheet). */
   top?: ReactNode;
+  /** The refined design's sheet around the list: picture, colour, note and main button. */
+  sheet?: Pick<ComponentProps<typeof BottomSheet>, "heading" | "picture" | "tint" | "note" | "footer">;
 }
 
 const day = 86_400_000;
@@ -27,7 +29,7 @@ function showDate(value: string) {
   return formatDateTime(value, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export default function MessageSchedule({ kind = "message", schedules, compose, canCompose, onCompose, onClose, top }: Props) {
+export default function MessageSchedule({ kind = "message", schedules, compose, canCompose, onCompose, onClose, top, sheet }: Props) {
   const titleId = useId();
   const post = kind === "post";
   const listLabel = t(post ? "schedule.posts" : "schedule.messages");
@@ -100,10 +102,10 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
   const content = <>
       {mode === "list" ? <>
         {top}
-        {top && <h3 className="message-schedule-upcoming">{t("schedule.upcoming")}</h3>}
+        {top && !(sheet && !items.length) && <h3 className="message-schedule-upcoming">{t("schedule.upcoming")}</h3>}
         {items.length > 0 ? <ul>
           {items.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} data-schedule={item.id}>
               {item.body?.text && <p>{item.body.text}</p>}
               <time dateTime={item.due_at}>{showDate(item.due_at)}</time>
               {item.status === "waiting_for_sender" && <small>{t("schedule.waiting")}</small>}
@@ -123,7 +125,7 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
                 </div>}
             </li>
           ))}
-        </ul> : <p>{t(post ? "schedule.emptyPosts" : "schedule.emptyMessages")}</p>}
+        </ul> : sheet && top ? null : <p>{t(post ? "schedule.emptyPosts" : "schedule.emptyMessages")}</p>}
         <div className="message-schedule-actions">
           {canCompose && <button type="button" className="button primary" onClick={() => { setError(""); setMode("new"); }}>{newLabel}</button>}
         </div>
@@ -149,6 +151,6 @@ export default function MessageSchedule({ kind = "message", schedules, compose, 
       {error && <p role="alert">{error}</p>}
     </>;
   const heading = mode === "new" ? newLabel : mode === "edit" ? t("schedule.edit") : top ? t("schedule.sheetTitle") : listLabel;
-  return <BottomSheet className="message-schedule" heading={heading} closeDisabled={busy} onClose={onClose}
+  return <BottomSheet className="message-schedule" heading={heading} {...(mode === "list" ? sheet : { tint: sheet?.tint })} closeDisabled={busy} onClose={onClose}
     data-component="MessageSchedule">{content}</BottomSheet>;
 }

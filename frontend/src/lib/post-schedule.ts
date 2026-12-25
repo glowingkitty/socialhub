@@ -27,6 +27,12 @@ export function defaultScheduleTime(now: Date): Date {
   return at;
 }
 
+/** One-tap times: this evening (20:00, later 22:00, then none) and tomorrow morning at 9:00. */
+export function suggestedTimes(now: Date): { tonight: Date | null; tomorrow: Date } {
+  const at = (days: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, hour);
+  return { tonight: [at(0, 20), at(0, 22)].find((time) => time.getTime() - now.getTime() > 5 * 60_000) ?? null, tomorrow: at(1, 9) };
+}
+
 /** The time when it can be used: more than a minute ahead and at most 30 days away. */
 export function clampScheduleTime(at: Date, now: Date): Date | null {
   const ms = at.getTime() - now.getTime();

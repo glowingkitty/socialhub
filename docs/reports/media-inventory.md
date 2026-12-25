@@ -45,6 +45,7 @@ name mapping `/images/marco.jpg → photo-marco`, `/stickers/hello/wave.svg → 
 | Path | Kind | Origin | Class | Action |
 | --- | --- | --- | --- | --- |
 | [mascot-ideas.pdf](mascot-ideas.pdf) | PDF with embedded vector artwork | Original SVG paths drawn for the mascot brainstorm using SocialHub palette tokens. Includes illustrative UI mock-ups and the existing Lexend Deca font. | generated-by-project-code | keep |
+| `frontend/src/lib/components/SheetArt.tsx` | inline SVG | Simple drawings on the refined design's sheets (evening sky, bars, stripes, small map), written in this project's own code. | generated-by-project-code | keep |
 
 ## 1. Photos and video
 

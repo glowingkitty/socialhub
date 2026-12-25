@@ -27,6 +27,8 @@ export interface PlaceChooserProps {
   /** One tap picks; the sheet closes itself right after. */
   onPick: (choice: PlaceChoice) => void;
   onClose: () => void;
+  /** Instead of "Add a place", e.g. when only events are offered. */
+  heading?: string;
   /** "Only the city": the city the caller already knows (profile or position). */
   city?: MeetingPlace;
   /** A position that needs no permission, e.g. where the post's photo was taken. */
@@ -52,7 +54,7 @@ export default function PlaceChooser(props: PlaceChooserProps) {
   return props.open ? <PlaceChooserSheet {...props} /> : null;
 }
 
-function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPosition, source }: PlaceChooserProps) {
+function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, photoPosition, source }: PlaceChooserProps) {
   useStore();
   useLanguage();
   const ids = useId();
@@ -167,7 +169,7 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, city, photoPositio
 
   const mapCenter = position ?? (typeof city?.latitude === "number" && typeof city.longitude === "number" ? { latitude: city.latitude, longitude: city.longitude } : DEFAULT_CENTER);
 
-  return <BottomSheet className="place-chooser" heading={t("places.pickerTitle")} onClose={onClose} data-component="PlaceChooser" data-purpose={purpose}>
+  return <BottomSheet className="place-chooser" heading={heading ?? t("places.pickerTitle")} tint="#24707a" onClose={onClose} data-component="PlaceChooser" data-purpose={purpose}>
     <div className="place-chooser-search">
       <label className="place-chooser-field">
         <span className="sr-only">{t("places.pickerSearch")}</span>

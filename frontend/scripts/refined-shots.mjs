@@ -20,8 +20,18 @@ const SHOTS = {
   view: preview("ViewControls"), "view-people": preview("ViewControls", "people"), "view-small": preview("ViewControls", "collapsed"),
   card: preview("ItemCard"), "card-going": preview("ItemCard", "going"), "card-space": preview("ItemCard", "space"), "card-long": preview("ItemCard", "long"),
   "card-event": preview("GatheringCard"), "card-saved": preview("GatheringCard", "space"),
-  "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
+  "post-empty": preview("PostComposer", "refinedEmpty"), "post-writing": preview("PostComposer", "refinedWriting"),
+  "post-later": preview("PostComposer", "refinedLater"), "post-too-long": preview("PostComposer", "refinedTooLong"),
+  "post-add": preview("PostComposer", "refinedWriting"), "post-place": preview("PostComposer", "refinedWriting"), "post-poll": preview("PostComposer", "refinedWriting"),
+  "post-audience": preview("PostBoxAudienceSheet"), "post-time": preview("PostScheduleSheet"), "post-time-near": preview("PostScheduleSheet", "collision"),
+  "app-post-writing": "/posts", "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   "app-person": "/people", "app-scrolled": "/spaces",
+};
+/** Pressed one after another before the picture is taken. */
+const PRESS = {
+  "post-too-long": ["textarea"], "post-writing": ["textarea", "[data-channel=ch_mastodon]", "[data-channel=ch_mastodon]"], "post-later": ["textarea"],
+  "post-add": ["button[aria-label='Add to your post']"], "post-place": [".post-box-place"],
+  "post-poll": ["button[aria-label='Add to your post']", ".post-box-tiles button:nth-child(6)"], "app-post-writing": ["[data-post-composer] textarea"],
 };
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : Object.keys(SHOTS);
@@ -47,6 +57,7 @@ try {
       await page.waitForTimeout(name.startsWith("app-") ? 1500 : 250);
       if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
       if (name === "app-scrolled") { await page.mouse.move(195, 500); await page.mouse.wheel(0, 260); await page.waitForTimeout(800); }
+      for (const target of PRESS[name] ?? []) { await page.locator(target).first().click(); await page.waitForTimeout(400); }
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
     }
     await page.close();
