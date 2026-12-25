@@ -86,7 +86,8 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     captions.endStep('Start a conversation and send a message through the encrypted chat.');
 
     await recipient.goto('/#chats');
-    await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
+    // Notifications carry the name too: open the chat itself.
+    await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${a.username}`) }).click();
     await expect(messages(recipient).getByText(text)).toBeVisible();
     const fileText = 'Only the conversation can read this document.';
     // Files go up as encrypted chunks (`/media/{id}/chunks/{n}`, b80cbb58), which can start as
@@ -295,8 +296,11 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await event.submit();
   // The new event opens right away.
   await expect(page.getByRole('heading', { name: eventName, exact: true })).toBeVisible();
+  // The button says Going at once; a reload before the server's answer would cut the request off.
+  const joined = page.waitForResponse((response) => /\/events\/[^/]+\/rsvp$/.test(new URL(response.url()).pathname) && response.request().method() !== 'GET');
   await page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Join event' }).click();
   await expect(page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect((await joined).ok()).toBeTruthy();
   await page.reload();
   await expect(page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await settled(page);
@@ -339,9 +343,15 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await expect(edit.root.getByLabel('Location')).toHaveValue('10 Canal Road');
   await edit.to('main');
   await edit.root.getByLabel('Description').fill('A meeting room with tools and tables.');
+  // The open form holds the new text too: only the server's answer says that it is saved.
+  const changed = page.waitForResponse((response) => /\/spaces\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PATCH');
   await edit.submit();
+  expect((await changed).ok()).toBeTruthy();
+  await expect(edit.root).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Space details' }).getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await page.reload();
+  // Until the account is back the page shows the signed-out view, then it is built anew on its first tab.
+  await expect(opened.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'About', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Space details' }).getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await settled(page);
