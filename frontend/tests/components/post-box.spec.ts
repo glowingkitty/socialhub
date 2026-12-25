@@ -118,3 +118,9 @@ test("Post never leaves the row on small phones; the audience becomes one button
   await page.getByRole("dialog", { name: "Who can see it?" }).getByRole("button", { name: "Close friends" }).click();
   await expect(tools(page).getByRole("button", { name: "Audience: Close friends" })).toBeVisible();
 });
+
+test("Met is the bottom bar's filled people icon, and the place button has its filled pin", async ({ page }) => {
+  await openRefined(page, "PostComposer", "refinedEmpty");
+  await expect(tools(page).getByRole("button", { name: "Met", exact: true }).locator("[data-component=Icon].artwork")).toBeVisible();
+  await expect(tools(page).getByRole("button", { name: "Add location" }).locator("[data-art=place]")).toBeVisible();
+});

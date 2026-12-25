@@ -69,3 +69,27 @@ test("press and hold on Post opens Post later; the scheduled post then waits und
   await expect(sheet.locator("[data-collision=same]")).toContainText("Goes out tomorrow");
   await expect(sheet.getByRole("button", { name: "Set time" })).toBeEnabled();
 });
+
+test("nothing floats over the text while writing, and the controls come back", async ({ page }) => {
+  const { box, field } = await open(page);
+  await field.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n"));
+  const covering = () => field.evaluate((element) => {
+    const a = element.getBoundingClientRect();
+    return Array.from(document.querySelectorAll<HTMLElement>(".app-header button, .app-header a, .app-shell > button")).filter((item) => {
+      const b = item.getBoundingClientRect();
+      return getComputedStyle(item).visibility !== "hidden" && b.width > 0 && b.height > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+    }).map((item) => item.getAttribute("aria-label") ?? item.className);
+  });
+  for (const top of [0, 60, 160]) {
+    await box.evaluate((element, y) => {
+      let scroller = element.parentElement;
+      while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+      (scroller ?? document.scrollingElement)!.scrollTop = y;
+    }, top);
+    await expect(field).toBeFocused();
+    await expect.poll(covering).toEqual([]);
+  }
+  await field.fill("");
+  await field.blur();
+  await expect(page.locator(".app-header .my-profile")).toBeVisible();
+});

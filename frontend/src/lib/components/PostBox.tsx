@@ -10,6 +10,7 @@ import { textOverflow, overflowAccount } from "#lib/text-overflow";
 import BottomSheet from "./BottomSheet";
 import { channelHandle } from "./BufferChannels";
 import CrosspostPlatformIcon from "./CrosspostPlatformIcon";
+import Icon from "./Icon";
 import Lucide, { type LucideName } from "./Lucide";
 import OverLimitField from "./OverLimitMark";
 import RoundButton from "./RoundButton";
@@ -139,7 +140,11 @@ export function PostBoxNetworks({ id, channels, selected, problems, mode, disabl
 }
 
 export interface PostBoxAudience { value: PublishAudience; label: string; paused?: boolean }
-export const AUDIENCE_ICONS: Record<PublishAudience, LucideName> = { close: "heart", met: "users", public: "globe" };
+/** Filled heart, the bottom bar's filled people, globe (boards `aud` and S4PhAudience). */
+export function ReachIcon({ value, size }: { value: PublishAudience; size: number }) {
+  if (value === "met") return <Icon name="people" width={size} height={size} />;
+  return <Lucide name={value === "close" ? "heart" : "globe"} size={size} filled={value === "close"} />;
+}
 /** Close friends, Met, Everyone: from the smallest circle to the largest. */
 export const byReach = (audiences: PostBoxAudience[]) => (["close", "met", "public"] as const).flatMap((value) => audiences.filter((item) => item.value === value));
 
@@ -196,15 +201,15 @@ export function PostBoxTools({ open, audiences, audience, onAudience, onAudience
     <span className="post-box-audience" role="group" aria-label={t("posts.audienceLegend")}>
       {byReach(audiences).map(({ value, label, paused }) => <button key={value} type="button" aria-pressed={audience === value} aria-label={label} title={label}
         disabled={disabled} onMouseDown={keepCursor} onClick={() => { if (paused) onAudienceSheet(); else onAudience(value); }}>
-        <Lucide name={AUDIENCE_ICONS[value]} size={19} filled={value === "close"} />
+        <ReachIcon value={value} size={value === "met" ? 20 : 18} />
       </button>)}
     </span>
-    <RoundButton className="post-box-audience-one" icon={AUDIENCE_ICONS[audience]} filled={audience === "close"} label={t("composer.a11yAudience", { audience: current?.label ?? "" })}
-      size={size} iconSize={19} aria-haspopup="dialog" disabled={disabled} onMouseDown={keepCursor} onClick={onAudienceSheet} />
+    <button type="button" className="round-button raised post-box-audience-one" data-component="RoundButton" style={{ width: size, height: size }} aria-haspopup="dialog" disabled={disabled}
+      aria-label={t("composer.a11yAudience", { audience: current?.label ?? "" })} title={current?.label} onMouseDown={keepCursor} onClick={onAudienceSheet}><ReachIcon value={audience} size={19} /></button>
     <button type="button" className="post-box-place" data-chosen={placeLabel ? "" : undefined} style={{ width: size, height: size }} aria-haspopup="dialog" disabled={disabled}
       aria-label={placeLabel ? t("composer.a11yChangeLocation", { place: placeLabel }) : t("composer.a11yAddLocation")}
       title={placeLabel ?? t("composer.a11yAddLocation")} onMouseDown={keepCursor} onClick={onPlace}>
-      {placeImage ? <img src={placeImage} alt="" /> : <><MapArt /><Lucide name="map-pin" size={19} /></>}
+      {placeImage ? <img src={placeImage} alt="" /> : <MapArt />}
     </button>
     {submit && (({ label, ...button }) => <button type="submit" {...button} className="post-box-submit">{label}</button>)(submit)}
   </div>;
@@ -225,10 +230,10 @@ export function PostBoxAddSheet({ tiles, more = [], onClose }: { tiles: PostBoxT
 }
 
 /** Three large choices in a sheet; the chosen one is filled. */
-export function PostBoxChoices({ label, choices }: { label: string; choices: { key: string; icon: LucideName; filled?: boolean; label: string; on: boolean; disabled?: boolean; choose: () => void }[] }) {
+export function PostBoxChoices({ label, choices }: { label: string; choices: { key: string; icon: ReactNode; label: string; on: boolean; disabled?: boolean; choose: () => void }[] }) {
   return <div className="post-box-choices" role="group" aria-label={label}>
     {choices.map((choice) => <button key={choice.key} type="button" aria-pressed={choice.on} disabled={choice.disabled} onClick={choice.choose}>
-      <Lucide name={choice.icon} size={28} filled={choice.filled} /><span>{choice.label}</span>
+      {choice.icon}<span>{choice.label}</span>
     </button>)}
   </div>;
 }

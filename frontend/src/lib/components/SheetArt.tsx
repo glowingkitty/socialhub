@@ -34,11 +34,11 @@ export function StripesArt() {
   </svg>;
 }
 
-/** The small map with a pin on the place button while no place is chosen. */
+/** The small map with its filled pin on the place button. */
 export function MapArt() {
-  return <svg viewBox="0 0 42 42" aria-hidden="true">
-    <rect width="42" height="42" fill="#24707a" />
-    <path d="M-2 33C10 25 17 29 24 21S36 9 44 11" stroke="#4aa0ab" strokeWidth="4" fill="none" />
-    <path d="M10-2V44M30-2C27 11 33 25 29 44M-2 12H44" stroke="#3a8993" strokeWidth="2" fill="none" />
+  return <svg viewBox="0 0 48 48" aria-hidden="true" data-art="place">
+    <rect width="48" height="48" fill="#24707a" />
+    <g stroke="#4a9aa4" fill="none"><path d="M-4 34C12 24 20 34 32 24S44 12 54 14" strokeWidth="5" /><path d="M12 -4L18 52M-4 12H52M36 -4L38 52" strokeWidth="2.5" /></g>
+    <path d="M24 9c-6 0-10.5 4.5-10.5 10.3C13.5 27 24 36.5 24 36.5S34.5 27 34.5 19.3C34.5 13.5 30 9 24 9Z" fill="#f6b18e" /><circle cx="24" cy="19.5" r="4" fill="#3a1606" />
   </svg>;
 }

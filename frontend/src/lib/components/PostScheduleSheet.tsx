@@ -3,6 +3,7 @@ import MessageSchedule from "./MessageSchedule";
 import { t } from "#lib/i18n";
 import { REFINED } from "#lib/refined";
 import { MainButton } from "./ActionRow";
+import Lucide from "./Lucide";
 import { PostBoxChoices } from "./PostBox";
 import { SkyArt } from "./SheetArt";
 import type { MessageSchedules } from "#lib/scheduled-messages";
@@ -81,9 +82,9 @@ export default function PostScheduleSheet({ schedules, canSchedule, at, bufferNa
 
   const top = canSchedule ? <div className="post-schedule-time" data-component="PostScheduleSheet">
     {REFINED && <PostBoxChoices label={t("schedule.postLater")} choices={[
-      ...(suggested.tonight ? [{ key: "tonight", icon: "sunset" as const, label: t("schedule.tonight"), on: tonight, choose: () => choose(suggested.tonight!) }] : []),
-      { key: "tomorrow", icon: "sunrise", label: t("schedule.tomorrow"), on: tomorrow, choose: () => choose(suggested.tomorrow) },
-      { key: "pick", icon: "calendar-clock", label: t("schedule.pickTime"), on: fields, choose: () => setPicking(true) },
+      ...(suggested.tonight ? [{ key: "tonight", icon: <Lucide name="sunset" size={28} />, label: t("schedule.tonight"), on: tonight, choose: () => choose(suggested.tonight!) }] : []),
+      { key: "tomorrow", icon: <Lucide name="sunrise" size={28} />, label: t("schedule.tomorrow"), on: tomorrow, choose: () => choose(suggested.tomorrow) },
+      { key: "pick", icon: <Lucide name="calendar-clock" size={28} />, label: t("schedule.pickTime"), on: fields, choose: () => setPicking(true) },
     ]} />}
     {fields && <div className="post-schedule-fields">
       <label htmlFor={`${ids}-date`}>{t("schedule.date")}
