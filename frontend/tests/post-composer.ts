@@ -39,6 +39,8 @@ export async function chooseAudience(composer: Locator, choice: AudienceChoice) 
   const page = composer.page();
   const button = composer.getByRole("button", { name: SHORT[choice], exact: true });
   if (await isRefined(page)) {
+    // Right after opening the page the row may not be drawn yet.
+    await expect(button.or(composer.getByRole("button", { name: /^Audience:/ })).filter({ visible: true }).first()).toBeVisible();
     if (await button.isVisible()) await button.click();
     else {
       await composer.getByRole("button", { name: /^Audience:/ }).click();
