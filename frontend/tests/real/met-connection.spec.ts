@@ -98,6 +98,11 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await place.fill('Zebra Loft Testplace');
     await place.press('Enter');
     await b.getByRole('button', { name: 'Save and share' }).click();
+    // The sheet closes once the place is sent. Open gap in the app (seen 25 Dec 2026): reloading while
+    // it still says "Sharing…" keeps the place on this device only, and it isn't sent afterwards
+    // (reconcile_meeting_places in the core takes it for an older private note). Fix that in the
+    // core, then test the interrupted case on its own.
+    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toHaveCount(0, { timeout: 30_000 });
     await showToCamera(b, null);
     captions.endStep('A new guest scans the QR code and saves where they met');
 
