@@ -401,20 +401,7 @@ struct CallScreenView: View {
                         .accessibilityValue(EncryptionLabel.state(postQuantum: call.postQuantum))
                     Spacer()
                     if !ended, call.code != nil {
-                        Menu {
-                            Button { verifying = true } label: { Label(CallText.verify, systemImage: "lock") }
-                                .accessibilityIdentifier("call-verify")
-                        } label: {
-                            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
-                                .frame(width: 44, height: 44)
-                                .background(Circle().fill(theme.surface))
-                                .overlay(Circle().strokeBorder(theme.line))
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.pressable)
-                        .foregroundStyle(theme.ink)
-                        .accessibilityLabel(L10n.Calls.a11yOptions)
-                        .accessibilityIdentifier("call-options")
+                        CallOptionsMenu(verifying: $verifying).equatable()
                     } else { Color.clear.frame(width: 44, height: 44) }
                 }
                 if call.screen, !ended {
@@ -636,6 +623,33 @@ private struct CallPulse: ViewModifier {
                 guard active else { return }
                 withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) { on = true }
             }
+    }
+}
+
+/// The call screens' ••• menu. The screen around it is rebuilt every second for the running time;
+/// a menu rebuilt under a finger drops the tap (Tier 1 run 51809825035), so this view never changes
+/// with it: it only sets `verifying`.
+struct CallOptionsMenu: View, Equatable {
+    @Environment(\.theme) private var theme
+    @Binding var verifying: Bool
+
+    nonisolated static func == (_: Self, _: Self) -> Bool { true }
+
+    var body: some View {
+        Menu {
+            Button { verifying = true } label: { Label(CallText.verify, systemImage: "lock") }
+                .accessibilityIdentifier("call-verify")
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(theme.surface))
+                .overlay(Circle().strokeBorder(theme.line))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.pressable)
+        .foregroundStyle(theme.ink)
+        .accessibilityLabel(L10n.Calls.a11yOptions)
+        .accessibilityIdentifier("call-options")
     }
 }
 
