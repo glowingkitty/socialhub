@@ -28,7 +28,7 @@ test("the shell's bars sit where the boards draw them", async ({ page }) => {
   const pill = (await page.locator(".view-pill").boundingBox())!;
   expect(pill).toMatchObject({ x: wide(page) ? 24 : 16, width: 148, height: 48 });
   const add = (await page.locator(".add-fab").boundingBox())!;
-  expect(add).toMatchObject({ width: 56, height: 56 });
+  expect(add).toMatchObject({ x: width - (wide(page) ? 24 : 16) - 56, width: 56, height: 56 });
   // The view buttons and the add button share one line.
   expect(pill.y + pill.height / 2).toBe(add.y + add.height / 2);
 });
@@ -146,4 +146,60 @@ test("an open item: back on phone and upright tablet, a round close button besid
   expect(reply.x + reply.width).toBeLessThanOrEqual(400);
   await back.click();
   await expect(back).toHaveCount(0);
+});
+
+test("the list fades into the page behind the bar, and is clear once the bar has left", async ({ page }) => {
+  await page.goto("/posts?design=refined&theme=dark");
+  await expect(page.locator(".post-card").first()).toBeVisible();
+  const fade = () => page.locator(".app-shell").evaluate((shell) => {
+    const style = getComputedStyle(shell, "::after");
+    return { height: style.height, bottom: style.bottom, image: style.backgroundImage, opacity: style.opacity, taps: style.pointerEvents };
+  });
+  // Ends in the page's own colour (dark: #15100d), so nothing shows a second edge.
+  expect(await fade()).toEqual({ height: wide(page) ? "140px" : "176px", bottom: "0px",
+    image: "linear-gradient(rgba(0, 0, 0, 0), rgb(21, 16, 13) 72%)", opacity: "1", taps: "none" });
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-chrome-hidden", "true");
+  await expect.poll(async () => (await fade()).opacity).toBe("0");
+});
+
+test("an opened profile: its view buttons get small while it moves, back is there again at rest", async ({ page }) => {
+  test.skip(wide(page), "phone layout");
+  await page.goto("/?design=refined&panel=profile:lena&person=lena#people");
+  const pane = page.locator("#context-pane");
+  const back = pane.getByRole("button", { name: "Back to people" });
+  await expect(back).toBeVisible();
+  await expect(pane.getByRole("button", { name: "Search and filter" })).toBeVisible();
+  await pane.evaluate((element) => element.scrollTo(0, 500));
+  await expect(pane.locator(".view-pill")).toHaveAttribute("data-collapsed", "true");
+  await expect(back).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".app-shell")).not.toHaveAttribute("data-chrome-hidden");
+});
+
+test("an opened profile keeps the shell's margins: view buttons on the left, add button on the bar's middle line", async ({ page }) => {
+  await page.goto("/?design=refined#posts");
+  await page.getByRole("button", { name: "Your profile", exact: true }).click();
+  const pane = page.locator("#context-pane");
+  const add = pane.getByRole("button", { name: "Create post", exact: true });
+  await expect(add).toBeVisible();
+  const { width } = page.viewportSize()!;
+  if (wide(page)) {
+    const middle = async (part: typeof add) => { const box = (await part.boundingBox())!; return box.y + box.height / 2; };
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect.poll(async () => Math.abs(await middle(add) - await middle(nav))).toBeLessThan(1);
+  } else {
+    await expect.poll(async () => (await pane.locator(".view-pill").boundingBox())!.x).toBe(16);
+    await expect.poll(async () => { const box = (await add.boundingBox())!; return width - box.x - box.width; }).toBe(16);
+  }
+});
+
+test("spaces and events stand at the same margin", async ({ page }) => {
+  const left: number[] = [];
+  for (const route of ["events", "spaces"]) {
+    await page.goto(`/${route}?design=refined`);
+    const card = page.locator(".item-card").first();
+    await expect(card).toBeVisible();
+    left.push((await card.boundingBox())!.x);
+  }
+  expect(left).toEqual(Array(2).fill(wide(page) ? 80 : 16));
 });
