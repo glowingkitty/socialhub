@@ -87,3 +87,18 @@ test("search row: close, field and filter in one line", async ({ page }) => {
   expect(await events(page)).toEqual(["search:Len", "done", "close"]);
   await healthy(page);
 });
+
+test("filter sheet on a short phone: every row keeps its height and can be reached", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto("/people?design=refined&theme=dark");
+  await page.getByRole("button", { name: "Search and filter", exact: true }).click();
+  const rows = page.locator(".filter-panel button.filter-list-row");
+  await expect(rows.first()).toBeVisible();
+  for (const row of await rows.all()) {
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 1 });
+    expect((await row.boundingBox())!.height).toBe(54);
+  }
+  await rows.filter({ hasText: /^Sort/ }).click();
+  await expect(page.getByRole("radio", { name: "Name (A–Z)" })).toBeVisible();
+});

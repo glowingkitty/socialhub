@@ -129,7 +129,7 @@
 .filter-sheet-header > button:first-child { justify-self: start; display: flex; align-items: center; gap: 6px; min-width: 72px; height: 44px; padding: 0; background: none; color: var(--accent); font-size: 1rem; font-weight: var(--weight-medium); }
 .filter-sheet-header > .round-button { justify-self: end; }
 /* The rows' own scrolling keeps clear of focus rings and lets the pills run to the sheet's edge. */
-.filter-sheet-content { --gutter: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; margin: -4px -18px; padding: 4px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.filter-sheet-content { --gutter: 18px; display: grid; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; margin: -4px -18px; padding: 4px 18px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .filter-sheet-content .choice-pills { margin-block: -6px; }
 [data-design="refined"] .filter-panel > .main-button[data-component="ActionRow"] { justify-self: stretch; width: 100%; max-width: none; height: 56px; border-radius: 28px; font-size: 1rem; }
 @media (min-width: 700px) {
