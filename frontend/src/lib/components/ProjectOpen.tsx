@@ -45,7 +45,7 @@ interface Props {
 
 const TABS: Record<string, { title: () => string; icon: LucideName }> = {
   posts: { title: () => t("common.posts"), icon: "layout-grid" },
-  about: { title: () => t("spaces.tabAbout"), icon: "sparkles" },
+  about: { title: () => t("events.projectAbout"), icon: "sparkles" },
   events: { title: () => t("common.events"), icon: "calendar" },
 };
 

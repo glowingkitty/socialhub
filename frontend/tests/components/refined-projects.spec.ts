@@ -107,3 +107,9 @@ test("creating, opening, editing and deleting a project in the app", async ({ pa
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("button", { name: "View project Repair café Kreuzberg", exact: true })).toHaveCount(0);
 });
+
+test("in German the info section is about the project, not about a place", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("socialhub-language", "de"));
+  await openRefined(page, "ProjectDetail", "art");
+  await expect(page.getByRole("tab", { name: "Über das Projekt", exact: true })).toBeVisible();
+});
