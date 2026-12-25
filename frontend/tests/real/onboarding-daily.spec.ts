@@ -93,7 +93,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible({ timeout: 30_000 });
     await expect(guest.getByRole("log", { name: "Messages" })).toHaveCount(0);
     const beforeBio = await methods.evaluate((element) => {
-      const bio = element.parentElement?.querySelector(".panel.stack");
+      const bio = element.parentElement?.querySelector(".panel.stack, .refined-about");
       return bio ? Boolean(element.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) : false;
     });
     expect(beforeBio).toBe(true);
