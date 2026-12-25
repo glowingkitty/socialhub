@@ -103,7 +103,9 @@ async function expectFree(page: Page, place: Place, way: Way, over: boolean) {
   await page.waitForTimeout(100);
   await expect.poll(() => liveTracks(page), { ...quick, message: "microphone off" }).toBe(0);
   // Discard, and a tap elsewhere in the list, give the field back; every other way closes the comments.
-  const stays = way === "discard" || (way === "outside" && place === "feed") || (over && way === "escape" && place === "feed");
+  const stays = way === "discard" || (way === "outside" && place === "feed") || (over && way === "escape" && place === "feed")
+    // On a laptop the open post stays beside the other list (lib/panels.ts switchTab): only the recording ends.
+    || (way === "tab" && place === "page" && page.viewportSize()!.width >= 900);
   if (stays) {
     await expect(field(page), "field back").toHaveValue("", quick);
     await field(page).fill("Typed", quick);
@@ -114,18 +116,21 @@ async function expectFree(page: Page, place: Place, way: Way, over: boolean) {
   // The post's own page is still open after these two.
   if (place === "page" && (way === "x" || way === "discard")) await page.goBack();
   await expect(page.locator("dialog[open]"), "no dialog left").toHaveCount(0, quick);
-  const page_ = await page.evaluate(async () => {
+  // Repeated: after Back the browser first puts the list where it was.
+  await expect.poll(() => page.evaluate(async () => {
     const root = document.documentElement;
     const locked = [root, document.body].some((node) => getComputedStyle(node).overflowY === "hidden") || !!document.querySelector(".app-shell[inert]");
     const from = root.scrollTop;
     scrollTo(0, from > 200 ? 0 : 400);
     await new Promise((resolve) => setTimeout(resolve, 100));
     return { locked, scrolls: root.scrollTop !== from || root.scrollHeight <= innerHeight, modal: root.dataset.modalOpen };
-  });
-  expect(page_, "page scrolls").toEqual({ locked: false, scrolls: true, modal: undefined });
+  }), { ...quick, message: "page scrolls" }).toEqual({ locked: false, scrolls: true, modal: undefined });
   if (way !== "tab") {
-    await page.evaluate(() => scrollTo(0, 0));
-    await tab(page, "Spaces").click(quick);
+    // Closing the post brings the list back to it, which can hide the bar again: scroll up until it is there.
+    await expect(async () => {
+      await page.evaluate(() => scrollTo(0, 0));
+      await tab(page, "Spaces").click({ timeout: 1000 });
+    }).toPass({ timeout: 8000 });
     await expect(page, "taps work").toHaveURL(/#communities/, quick);
   }
 }
@@ -166,3 +171,36 @@ for (const place of ["viewer", "feed", "page"] as const) for (const moment of MO
     expect(failed).toEqual([]);
   });
 }
+
+test("play, pause and resume in the recorder keep the recording; a tap beside the comments ends it", async ({ page }) => {
+  await openComments(page, "viewer");
+  await comments(page).getByRole("button", { name: "Record audio clip" }).click();
+  await recording(page);
+  await page.waitForTimeout(600);
+  await recorder(page).getByRole("button", { name: "Pause recording" }).click();
+  await recorder(page).getByRole("button", { name: "Play recording" }).click();
+  await recorder(page).getByRole("button", { name: /^(Play recording|Pause playback)$/ }).click();
+  await recorder(page).getByRole("button", { name: "Resume recording" }).click();
+  await expect(recorder(page).getByRole("button", { name: "Pause recording" })).toBeVisible();
+  expect(await liveTracks(page)).toBe(1);
+  await leave(page, "viewer", "outside");
+  await expectFree(page, "viewer", "outside", false);
+});
+
+test("a chat voice message longer than a minute is sent and the microphone goes off", async ({ page, browserName }) => {
+  test.skip(!everywhere, "Records for over a minute.");
+  test.setTimeout(180_000);
+  await page.goto("/#chats");
+  await page.getByRole("button", { name: /^Open conversation with Christopher/ }).first().click();
+  const voices = page.getByRole("log", { name: "Messages" }).locator(".cf-voice");
+  await page.getByRole("log", { name: "Messages" }).waitFor();
+  const before = await voices.count();
+  await page.getByRole("button", { name: "Record a voice message" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("timer", { name: "Recording time" })).toContainText("1:05", { timeout: 90_000 });
+  await page.locator(".composer .send").click();
+  await expect(voices).toHaveCount(before + 1, { timeout: 30_000 });
+  // The stand-in recorder of WebKit hands out one second.
+  if (browserName === "chromium") await expect(voices.nth(before)).toContainText(/1:0\d/);
+  await expect.poll(() => liveTracks(page)).toBe(0);
+});
