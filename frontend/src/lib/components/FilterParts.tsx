@@ -72,6 +72,12 @@ export function FilterListRow({ icon, title, value, onOpen }: { icon: LucideName
   </button>;
 }
 
+/** An on/off row: the switch stands at the end, so both states show. Drawn like SheetToggle (FormSheet). */
+export function FilterSwitch({ icon, title, checked, onChange }: { icon: LucideName; title: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return <label className="filter-list-row filter-switch"><Lucide name={icon} size={20} /><span className="filter-list-title">{title}</span>
+    <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.currentTarget.checked)} /></label>;
+}
+
 export interface FilterOption { id: string; label: string; icon?: LucideName; hint?: string }
 interface OptionsProps {
   label: string;

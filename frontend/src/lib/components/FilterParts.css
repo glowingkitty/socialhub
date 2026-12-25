@@ -31,6 +31,13 @@ button.filter-list-row > svg:last-child { color: var(--muted); }
 .filter-options .filter-list-title { flex: 1; max-width: none; }
 .filter-options .filter-list-row > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 :is(.filter-list-row, .filter-list-row:has(:focus-visible)):focus-visible, .filter-list-row:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: -3px; border-radius: 22px; }
+.filter-switch > input { appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 28%, transparent); cursor: pointer; transition: background 160ms; }
+.filter-switch > input::before { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--page); transition: translate 160ms; }
+.filter-switch > input:checked { background: var(--accent); }
+.filter-switch > input:checked::before { translate: 20px 0; }
+[dir="rtl"] .filter-switch > input:checked::before { translate: -20px 0; }
+.filter-switch > input:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) { .filter-switch > input, .filter-switch > input::before { transition: none; } }
 .filter-options-search { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--page); color: var(--muted); cursor: text; }
 .filter-options-search > svg { flex: none; }
 .filter-options-search:focus-within { outline: 2px solid var(--accent); }

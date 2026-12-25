@@ -112,7 +112,7 @@ try {
       }
       if (name === "app-post-tall") { await page.locator('.post-card.portrait .media-button').first().click(); await page.waitForTimeout(800); }
       if (name === "app-posts-grid") { await page.locator('.view-pill button').nth(1).click(); await page.waitForTimeout(800); }
-      if (name === "app-posts-filter") { await page.locator(".view-pill button").nth(3).click(); await page.waitForTimeout(500); }
+      if (name === "app-posts-filter") { await page.locator(".view-pill button").nth(3).click(); await page.waitForTimeout(500); await page.getByRole("switch").first().click(); await page.waitForTimeout(300); }
       if (name.startsWith("app-plus")) {
         if (name === "app-plus-over") { await page.evaluate(() => window.scrollTo(0, 560)); await page.waitForTimeout(300); }
         await page.locator(".add-fab").evaluate((button) => button.click());

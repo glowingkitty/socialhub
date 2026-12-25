@@ -168,9 +168,16 @@ test("filter: whose posts, who can see them, the order, and media, all in the sh
   await sheet.getByRole("radio", { name: "Public posts" }).check({ force: true });
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet.getByRole("button", { name: /^Post visibility/ })).toContainText("Public posts");
-  const ai = sheet.getByRole("checkbox", { name: "Hide AI-generated media" });
-  await ai.check({ force: true });
+  const ai = sheet.getByRole("switch", { name: "Hide AI-generated media" });
+  const loud = sheet.getByRole("switch", { name: "Loud mode" });
+  // Off is visible too: the switch stands at the end of its row either way.
+  const [box, row] = [(await ai.boundingBox())!, (await sheet.locator(".filter-switch").first().boundingBox())!];
+  expect([box.width, box.height]).toEqual([52, 32]);
+  expect(Math.round(row.x + row.width - box.x - box.width)).toBe(14);
+  await sheet.getByText("Hide AI-generated media").click();
+  await loud.click();
   await expect(ai).toBeChecked();
+  await expect(loud).toBeChecked();
   await sheet.getByRole("button", { name: "Reset" }).click();
   await expect(ai).not.toBeChecked();
   await expect(sheet.getByRole("radio", { name: "Nearby" })).toBeChecked();
