@@ -35,7 +35,7 @@
 [data-design="refined"] .post-composer .composer-media-preview > button:not(.composer-tile-open, .composer-tile-flag-remove) {
   top: 5px; inset-inline-end: 5px; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; background: rgb(0 0 0 / .65); box-shadow: none;
 }
-[data-design="refined"] .post-composer .composer-media-preview > button:not(.composer-tile-open, .composer-tile-flag-remove)::after { content: ""; position: absolute; inset: -5px -5px -13px -13px; }
+[data-design="refined"] .post-composer .composer-media-preview > button:not(.composer-tile-open, .composer-tile-flag-remove)::after { content: ""; position: absolute; inset: -5px -5px -9px -9px; } /* 40px: the middle of the picture opens it */
 [data-design="refined"] .post-composer .composer-media-preview > .composer-tile-ai { inset-inline: 5px auto; }
 
 /* Place, time and linked event */
