@@ -17,7 +17,8 @@ import { pictureType, typePictureColour } from "#lib/type-pictures";
 import type { EventItem, Post, SpaceItem } from "#lib/types";
 import { useEffect } from "react";
 import { MainButton } from "./ActionRow";
-import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
+import { isAudienceKind } from "./AudienceIcon";
+import { ReachIcon } from "./PostBox";
 import BottomSheet from "./BottomSheet";
 import type { EventForm, EventFormPage } from "./EventComposer";
 import { MonthCalendar, SheetIcon, SheetRow, SheetToggle } from "./FormSheet";
@@ -139,7 +140,7 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
         <div className="sheet-audience" role="radiogroup" aria-label={t("events.whoCanSee")}>
           {(["close", "met", "public"] as const).map((value) => {
             const [, label, hint] = EVENT_AUDIENCES.find(([known]) => known === value)!;
-            return <label key={value} title={t(label)}><AudienceIcon kind={value} size={20} />
+            return <label key={value} title={t(label)}><ReachIcon value={value} size={value === "met" ? 22 : 20} />
               <input type="radio" name={`${id}-audience`} value={value} aria-label={t(label)} aria-description={t(hint)} checked={form.audience === value} disabled={editing && form.audience !== value}
                 onChange={() => { form.setAudience(value); form.setInvitees([]); }} /></label>;
           })}
