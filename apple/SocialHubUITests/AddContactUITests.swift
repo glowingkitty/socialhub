@@ -11,6 +11,16 @@
 import XCTest
 
 final class AddContactUITests: SocialHubUITestCase {
+    /// The first start on a cold simulator took 92 of the 180 seconds a test may take (Tier 1 run
+    /// 51846880013). It happens here, before the first test's clock runs; every test still starts the app itself.
+    override class func setUp() {
+        super.setUp()
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHNoLocation"]
+        app.launch()
+        app.terminate()
+    }
+
     override func setUp() {
         continueAfterFailure = false
     }
@@ -117,13 +127,16 @@ final class AddContactUITests: SocialHubUITestCase {
         waitForLabel(app.buttons["profile-met-at"], containing: "You met at Café Kranzler")
         waitFor(app.buttons["profile-message"])
 
-        // Back in People, the saved contact has a card.
+        // Back in People, the saved contact has a card. It is far down the list, so search for it,
+        // as a person would; swiping could pass the card before the list had built it.
         app.buttons["breadcrumb"].tap()
-        let list = app.scrollViews["people-list"]
-        waitFor(list)
+        waitFor(app.scrollViews["people-list"])
+        app.buttons["open-filter"].tap()
+        let find = app.textFields["filter-search"]
+        waitFor(find)
+        typeText(into: find, "Robin")
+        app.buttons["filter-apply"].tap()
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Robin Example'")).firstMatch
-        // Check-ins and message requests come first; the list builds the cards further down while scrolling.
-        for _ in 0..<20 where !card.exists { list.swipeUp() }
         waitFor(card)
     }
 
