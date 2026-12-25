@@ -2,11 +2,10 @@ import { postGatherings } from "#lib/post-gatherings";
 import { postCreatedAt } from "#lib/post-time";
 import { reducedMotion } from "#lib/motion";
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { circleContext } from "#lib/circles";
+import { shownAround } from "#lib/shown-around";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { fillerEvents, fillerPeople, fillerSpaces, withFiller } from "#lib/demo-filler";
 import { demo, notify, personById, ui } from "#lib/demo";
-import { knownCity } from "#lib/places";
 import { avatarSrc } from "#lib/media";
 import { openPanel } from "#lib/panels";
 import { postMedia } from "#lib/demo-post-store";
@@ -280,7 +279,7 @@ export default function PostsOverview({
       </button>
     </div>
   ) : null;
-  const here = circleContext(demo.me).city;
+  const around = shownAround();
   const pageBreak = (end: number) => {
     // A break only where more posts follow (on screen, or behind the button).
     if (end >= shownCount && !hasMore) return null;
@@ -288,7 +287,7 @@ export default function PostsOverview({
     return (
       <Fragment key={`break-${end}`}>
         <AroundYou
-          {...aroundYouPicks({ me: demo.me, city: here,
+          {...aroundYouPicks({ me: demo.me, city: around.city, point: around.point,
             // Fixture people still explain connection circles. Live gathering recommendations use the catalog.
             people: REAL_BACKEND ? withFiller(demo.people.filter((person) => person.id.startsWith("acct:")), fillerPeople) : demo.people,
             events: REAL_BACKEND ? demo.events.filter(event => !!event.body && (!dummy || event.audience === "public")) : withFiller(demo.events, fillerEvents),
@@ -341,7 +340,7 @@ export default function PostsOverview({
             <PostsMap
               active={map}
               pins={pins}
-              center={profile ? undefined : knownCity(circleContext(demo.me).city)}
+              center={profile ? undefined : around.point}
               label={t("posts.mapOfPosts")}
               noun="posts"
               onOpen={onPins ? (id) => onPins([id]) : onOpen}
