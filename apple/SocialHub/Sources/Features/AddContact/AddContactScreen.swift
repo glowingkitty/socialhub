@@ -85,6 +85,7 @@ struct AddContactScreen: View {
     /// The sheet read "Back to editing contact" when the transition started.
     @State var sheetBackToForm = false
     @State private var revealTask: Task<Void, Never>?
+    @State private var formAtTop = true
 
     /// UI tests only: a released drag stays where it is (so intermediate positions can be read).
     static let holdsReveal = ProcessInfo.processInfo.arguments.contains("-SHUITest")
@@ -187,10 +188,12 @@ struct AddContactScreen: View {
             metPrefilled: $metPrefilled,
             onAddPlatform: addPlatform,
             onSave: save,
-            onOpenContact: { id in model.closeAddContact(reduced: reduced, showing: id) }
+            onOpenContact: { id in model.closeAddContact(reduced: reduced, showing: id) },
+            onAtTopChange: { formAtTop = $0 }
         )
         .overlay(alignment: .top) {
-            if editingId == nil {
+            // Only at the top: over a scrolled form the band swallowed taps on the fields under it.
+            if editingId == nil, formAtTop {
                 // The band above the photo circle: pull down to go back to the scanner.
                 Color.clear
                     .frame(height: 88)

@@ -39,7 +39,8 @@ test('Post is the clear main action once the draft has content', async ({ page }
   expect(Number(style.weight)).toBeGreaterThanOrEqual(600);
 });
 
-test('the empty field never scrolls; it grows with the text and scrolls only past its maximum', async ({ page }) => {
+// Owner, build 14: post text never scrolls inside the field and is never cut, with or without focus.
+test('the empty field never scrolls; it grows with all of its text and keeps it visible without focus', async ({ page }) => {
   const text = page.getByRole('form', { name: 'Create a post' }).getByRole('textbox', { name: 'Your post' });
   const scrollable = () => text.evaluate((element) => element.scrollHeight > element.clientHeight + 1 && getComputedStyle(element).overflowY !== 'hidden');
   expect(await scrollable()).toBe(false);
@@ -52,14 +53,14 @@ test('the empty field never scrolls; it grows with the text and scrolls only pas
   await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(open);
   expect(await scrollable()).toBe(false);
   await text.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'));
-  if (await isRefined(page)) {
-    // The refined box shows the whole text, however long, and never scrolls it.
-    await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(30 * 20);
-    expect(await scrollable()).toBe(false);
-    return;
-  }
-  await expect.poll(async () => (await text.boundingBox())!.height).toBeLessThanOrEqual(169);
-  await expect(text).toHaveAttribute('data-overflow', '');
+  await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(30 * 20);
+  expect(await scrollable()).toBe(false);
+  const focused = (await text.boundingBox())!.height;
+  // Focus leaves (a picker, a sheet, a tap elsewhere): the whole text stays, nothing collapses.
+  await text.evaluate((element) => (element as HTMLTextAreaElement).blur());
+  await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThanOrEqual(focused - 1);
+  expect(await scrollable()).toBe(false);
+  await expect(text).toHaveValue(/line 29$/);
 });
 
 test('the counter appears near 2,200 characters and Post is blocked above it', async ({ page }) => {

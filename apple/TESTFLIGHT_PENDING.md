@@ -10,4 +10,8 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: iPad: the round buttons sit beside the tab bar and no longer overlap while scrolling.
 - fixed: Post details opens as a small sheet from the bottom, and the profile picture fills its shape up to the top edge.
 - fixed: Calls: Verify encryption in the … menu now always reacts to the first tap.
+- fixed: While you write a long post, the page follows, so the last line and the buttons stay above the keyboard.
+- fixed: VoiceOver reads the suggested address in the contact form instead of only “Address suggestions”.
+- fixed: Contact form: fields near the top edge react to taps again while the form is scrolled.
+- new: Record audio for a post: what you say lands in the post text, where you can edit it, and one tap removes the audio.
 <!-- pending:end -->

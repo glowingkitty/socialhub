@@ -11,7 +11,17 @@ test("the Posts plus moves the same draft and attachment into a blurred sheet an
   const formNode = (await composer.elementHandle())!;
   await composer.locator("input[data-post-attachment]").setInputFiles(documentFiles[0]);
 
+  // The floating + stays out of the way while the expanded composer is on screen; once the draft
+  // is scrolled away it moves the same draft into the sheet.
   const create = page.getByRole("button", { name: "Create post", exact: true });
+  await expect(composer.getByAltText("Photo preview")).toBeVisible();
+  await expect(create).toBeHidden();
+  await page.locator("#main-content").evaluate((main) => {
+    let scroller: Element | null = main.querySelector(".posts-composer-slot");
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    (scroller ?? document.scrollingElement!).scrollBy(0, 4000);
+  });
+  await expect(composer).not.toBeInViewport();
   await create.click();
   const sheet = page.getByRole("dialog", { name: "Create post", exact: true });
   await expect(sheet.getByRole("form", { name: "Create a post" })).toBeVisible();
