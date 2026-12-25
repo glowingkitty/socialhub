@@ -18,13 +18,16 @@ const subscribe = (listener: () => void) => {
 };
 const getLoud = () => loud;
 
+export const usePostsLoud = () => useSyncExternalStore(subscribe, getLoud);
+export function setPostsLoud(value: boolean) {
+  loud = value;
+  listeners.forEach((listener) => listener());
+}
+
 export function PostsLoudMode() {
-  const enabled = useSyncExternalStore(subscribe, getLoud);
+  const enabled = usePostsLoud();
   return <button type="button" className="button outline posts-loud-mode" aria-label={t("composer.loudMode")}
-    title={t("composer.loudMode")} aria-pressed={enabled} onClick={() => {
-      loud = !loud;
-      listeners.forEach((listener) => listener());
-    }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    title={t("composer.loudMode")} aria-pressed={enabled} onClick={() => setPostsLoud(!loud)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 9h4l5-4v14l-5-4H3z" />
       {enabled ? <path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /> : <path d="m16 10 5 5m0-5-5 5" />}

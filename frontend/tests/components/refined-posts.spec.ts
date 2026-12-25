@@ -156,3 +156,23 @@ test("plus at the top opens the box in place, further down it comes from the top
   expect(await cardTop()).toBe(before);
   await expect(page.locator("#main-content .posts-composer-slot [data-post-composer]")).toHaveCount(1);
 });
+
+test("filter: whose posts, who can see them, the order, and media, all in the shared sheet", async ({ page }) => {
+  await page.goto("/posts?design=refined&theme=dark");
+  await expect(page.locator(".post-card").first()).toBeVisible();
+  await page.locator(".view-pill button").nth(3).click();
+  const sheet = page.getByRole("dialog", { name: "Filter posts" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("radio", { name: "Close friends" }).check({ force: true });
+  await sheet.getByRole("button", { name: /^Post visibility/ }).click();
+  await sheet.getByRole("radio", { name: "Public posts" }).check({ force: true });
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet.getByRole("button", { name: /^Post visibility/ })).toContainText("Public posts");
+  const ai = sheet.getByRole("checkbox", { name: "Hide AI-generated media" });
+  await ai.check({ force: true });
+  await expect(ai).toBeChecked();
+  await sheet.getByRole("button", { name: "Reset" }).click();
+  await expect(ai).not.toBeChecked();
+  await expect(sheet.getByRole("radio", { name: "Nearby" })).toBeChecked();
+  await expect(sheet.getByRole("button", { name: /^Post visibility/ })).toContainText("All visible posts");
+});

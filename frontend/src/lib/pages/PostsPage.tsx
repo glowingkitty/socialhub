@@ -49,6 +49,7 @@ import { bufferState, crosspostApi } from "#lib/crosspost";
 import { useGuestAccount } from "#lib/backend/guest";
 import type { PlainKey } from "../moderation-copy";
 import { REFINED } from "#lib/refined";
+import PostsFilterSheet from "#lib/components/PostsFilterSheet";
 import ComposerOverlay from "#lib/components/ComposerOverlay";
 
 export default function PostsPage({ guestPreview, connectCardPreview }: {
@@ -284,10 +285,13 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
       </div>
     </>
   );
+  const filterCount = floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length;
   return (
     <>
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
-      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
+      {REFINED ? <PostsFilterSheet relation={state.filter} visibility={state.visibility} count={filterCount}
+        onRelation={(value) => { state.filter = value; }} onVisibility={(value) => { state.visibility = value; }} />
+        : <FilterPanel section="posts" count={filterCount} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>}
       {openPosts.length ? (
         <PostSheet
           label={openPosts.length === 1 ? t("posts.sheetPost") : t("posts.sheetPostsFrom", { count: openPosts.length, place: openPosts[0]!.location?.label ?? t("posts.here") })}

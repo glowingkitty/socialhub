@@ -26,7 +26,7 @@ const SHOTS = {
   "post-audience": preview("PostBoxAudienceSheet"), "post-time": preview("PostScheduleSheet"), "post-time-near": preview("PostScheduleSheet", "collision"),
   "app-post-writing": "/posts", "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   "app-person": "/people", "app-scrolled": "/spaces",
-  "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
+  "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-posts-filter": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };
 /** Pressed one after another before the picture is taken. */
 const PRESS = {
@@ -66,6 +66,7 @@ try {
       }
       if (name === "app-post-tall") { await page.locator('.post-card.portrait .media-button').first().click(); await page.waitForTimeout(800); }
       if (name === "app-posts-grid") { await page.locator('.view-pill button').nth(1).click(); await page.waitForTimeout(800); }
+      if (name === "app-posts-filter") { await page.locator(".view-pill button").nth(3).click(); await page.waitForTimeout(500); }
       if (name.startsWith("app-plus")) {
         if (name === "app-plus-over") { await page.evaluate(() => window.scrollTo(0, 560)); await page.waitForTimeout(300); }
         await page.locator(".add-fab").evaluate((button) => button.click());
