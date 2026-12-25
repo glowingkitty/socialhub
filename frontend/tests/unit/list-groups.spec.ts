@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DEMO_TODAY, cityNear, eventDate, flatList, groupByNewest, groupByPlace, groupByUpcoming, postDate, sortsFor, validSort } from '../../src/lib/list-groups';
+import { DEMO_TODAY, cityNear, eventDate, flatList, groupByNewest, groupByPlace, groupByUpcoming, groupIcon, postDate, sortsFor, validSort } from '../../src/lib/list-groups';
 
 // One grouping logic for People, Posts, Events and Spaces.
 
@@ -93,4 +93,11 @@ test('other sorts: a flat list without headings; sort options per section', () =
   expect(sortsFor('people')[0].label).toBe('Nearby first');
   expect(validSort('posts', 'upcoming')).toBe('nearby');
   expect(validSort('events', 'upcoming')).toBe('upcoming');
+});
+
+test('refined headings: a pin for a city, a globe without a place, the other lists keep their icons', () => {
+  const [berlin, elsewhere] = groupByPlace('people', [{ city: 'Berlin' }, {}], (item) => ('city' in item ? item as { city: string } : null), 'Berlin', () => 'Around the world');
+  expect([berlin, elsewhere].map(({ key }) => groupIcon(key))).toEqual(['map-pin', 'globe']);
+  expect(['circle-b:city:berlin', 'circle-b:unplaced'].map(groupIcon)).toEqual(['map-pin', 'globe']);
+  expect(['in-town', 'mine', 'saved', 'time:2026-10-24'].map(groupIcon)).toEqual(['plane-landing', 'calendar-check', 'bookmark', 'calendar']);
 });

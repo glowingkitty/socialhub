@@ -51,11 +51,13 @@ export interface ListHeading {
   kicker?: string;
   title: string;
 }
-/** The round icon of a group's heading in the refined design: a pin for places, else by its kind. */
+/** The round icon of a group's heading in the refined design: a pin for places, a globe without one, else by its kind. */
 export function groupIcon(key: string): LucideName {
   if (key === "in-town") return "plane-landing";
   if (key === "mine") return "calendar-check";
   if (key === "saved") return "bookmark";
+  // No city ("Around the world").
+  if (key.startsWith("other:") || key.endsWith(":unplaced")) return "globe";
   return key.startsWith("time:") ? "calendar" : "map-pin";
 }
 export interface ListGroup<T> {
