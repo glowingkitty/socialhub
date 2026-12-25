@@ -24,6 +24,15 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    private func postInput(_ root: XCUIElement) -> XCUIElement {
+        let input = root.textViews["post-text-input"].firstMatch
+        let singleLine = root.textFields["post-text-input"].firstMatch
+        let available = NSPredicate { _, _ in input.exists || singleLine.exists }
+        let ready = XCTNSPredicateExpectation(predicate: available, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+        return input.exists ? input : singleLine
+    }
+
     private func preview(_ variant: String, appearance: String = "light") -> XCUIApplication {
         let app = launch(appearance: appearance, section: "posts", extra: ["-SHComposerPreview", variant])
         waitFor(element(app, "post-composer"))
@@ -67,16 +76,36 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testAudioClipDraft() {
         snapshots("audioClip") { app in
-            let include = element(app, "post-include-audio")
-            let transcript = element(app, "post-audio-transcript")
-            waitFor(transcript)
-            XCTAssertTrue(include.isSelected)
-            include.tap()
-            XCTAssertFalse(include.isSelected)
-            XCTAssertEqual(transcript.value as? String, "The first seedlings are ready to move outside.")
-            include.tap()
-            XCTAssertTrue(include.isSelected)
+            waitFor(app.buttons["post-remove-audio"])
+            XCTAssertEqual(postInput(app).value as? String, "Notes from the garden.\n\nThe first seedlings are ready to move outside.")
         }
+    }
+
+    func testRecordingAppendsPostTextAndRemovalKeepsIt() {
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        waitFor(app.buttons["add-fab"])
+        waitFor(app.buttons["open-filter"])
+        typeText(into: postInput(app), "Notes from the garden.")
+        app.buttons["post-record-audio"].tap()
+        waitFor(element(app, "voice-timer"))
+        app.buttons["post-audio-done"].tap()
+
+        let remove = app.buttons["post-remove-audio"]
+        waitFor(remove)
+        waitFor(app.buttons["post-audio-play"])
+        waitFor(element(app, "post-audio-waveform"))
+        let expected = "Notes from the garden.\n\nBring the drill to the workshop on Saturday."
+        XCTAssertEqual(postInput(app).value as? String, expected)
+        for id in ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
+            XCTAssertFalse(app.buttons[id].exists, "\(id) must not obscure the expanded composer")
+        }
+        snapshot(app, "\(device)-light-post-audio-draft-inline")
+
+        remove.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["post-audio-play"].exists)
+        XCTAssertEqual(postInput(app).value as? String, expected)
+        snapshot(app, "\(device)-light-post-audio-draft-removed")
     }
 
     /// The first post for Everyone with a clip asks once in a bottom sheet: audio, transcript only,
@@ -92,7 +121,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-composer-public-audio")
         element(app, "public-audio-cancel").tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        XCTAssertTrue(app.buttons["post-remove-audio"].exists)
         post.tap()
         waitFor(sheet)
         element(app, "public-audio-transcript-only").tap()
@@ -108,11 +137,11 @@ final class PostComposerUITests: SocialHubUITestCase {
     }
 
     func testRecordPostAudioAndPlayFromTheFeed() {
-        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber", "-SHTestPostPhoto"])
-        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
-        waitFor(element(app, "post-media-preview"))
-        let field = element(app, "post-text-input")
-        typeText(into: field, "The spring garden is open.")
+        let app = launch(section: "posts", extra: ["-SHTestVoice", "-SHTestTranscriber",
+                                                   "-SHComposerPreview", "photoLocation"])
+        let photo = app.buttons["Remove photo"].firstMatch
+        waitFor(photo)
+        typeText(into: postInput(app), "The spring garden is open.")
         let record = element(app, "post-record-audio")
         waitFor(record)
         record.tap()
@@ -121,12 +150,11 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-audio-recorder")
         waitFor(element(app, "voice-timer"))
         start.tap()
-        waitFor(element(app, "post-audio-transcript"))
-        XCTAssertTrue(element(app, "post-include-audio").isSelected)
+        waitFor(app.buttons["post-remove-audio"])
         let wave = element(app, "post-audio-waveform")
         waitFor(wave)
-        XCTAssertLessThanOrEqual(wave.frame.maxY, field.frame.minY)
-        XCTAssertTrue(element(app, "post-media-preview").exists)
+        XCTAssertLessThanOrEqual(wave.frame.maxY, postInput(app).frame.minY)
+        XCTAssertTrue(photo.exists)
         element(app, "share-post").tap()
         let play = element(app, "post-audio-play")
         waitFor(play)
@@ -187,7 +215,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertTrue(element(app, "composer-schedule").waitForNonExistence(timeout: 5))
         XCTAssertEqual(toggle.label, "Add")
 
-        let text = element(app, "post-text-input")
+        let text = postInput(app)
         text.tap()
         typeText(into: text, "A draft")
         XCTAssertTrue(post.isEnabled)
@@ -200,7 +228,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     /// Open switches back, Delete asks first.
     func testDemoKeepsSeveralDraftsAndSwitchesBetweenThem() {
         let app = launch(section: "posts")
-        let input = element(app, "post-text-input")
+        let input = postInput(app)
         waitFor(input)
         input.tap()
         input.typeText("First idea for the weekend")
@@ -242,20 +270,22 @@ final class PostComposerUITests: SocialHubUITestCase {
         waitFor(start)
         waitFor(element(app, "voice-timer"))
         start.tap()
-        waitFor(element(app, "post-audio-transcript"))
+        waitFor(app.buttons["post-remove-audio"])
         element(app, "share-post").tap()
-        let row = element(app, "latest-own-row")
-        let play = element(app, "post-audio-play")
+        let card = element(app, "latest-own-post")
+        let row = card.buttons["latest-own-row"].firstMatch
+        let play = card.buttons["post-audio-play"].firstMatch
         waitFor(play)
         waitFor(row)
         XCTAssertLessThanOrEqual(play.frame.maxY, row.frame.minY, "the clip sits above the text inside the card")
-        XCTAssertGreaterThanOrEqual(play.frame.minX, row.frame.minX)
+        XCTAssertGreaterThanOrEqual(play.frame.minX, card.frame.minX)
+        XCTAssertLessThanOrEqual(play.frame.maxX, card.frame.maxX)
     }
 
     func testOutsideTapCollapsesComposerAndKeepsDraft() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
-            let input = element(app, "post-text-input")
+            let input = postInput(app)
             waitFor(input)
             let surface = element(app, "post-text-field")
             let collapsedHeight = surface.frame.height
@@ -280,7 +310,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     #if os(iOS)
     func testScrollingPastThePostInputDismissesTheKeyboardAndKeepsDraft() {
         let app = launch(section: "posts")
-        let input = element(app, "post-text-input")
+        let input = postInput(app)
         waitFor(input)
         input.tap()
         typeText(into: input, "Keep this draft")
@@ -357,7 +387,7 @@ final class PostComposerUITests: SocialHubUITestCase {
             waitFor(element(app, "post-blocked"))
             waitFor(app.staticTexts["This post violates the community guidelines: threat of violence"])
             waitFor(app.staticTexts["It wasn’t published. Change the highlighted text and post again."])
-            XCTAssertEqual(element(app, "post-text-input").value as? String, "I know where you live.")
+            XCTAssertEqual(postInput(app).value as? String, "I know where you live.")
             let note = element(app, "post-text-flag")
             waitFor(note)
             XCTAssertTrue(note.label.contains("This text breaks the community guidelines: threat of violence."))
@@ -411,7 +441,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testFlagTextOnPostUntilItChanges() {
         let app = preview("flagTextOnPost")
         app.buttons["share-post"].tap()
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         waitFor(element(app, "post-text-flag"))
         XCTAssertEqual(field.value as? String, "I know where you live.")
         XCTAssertFalse(app.buttons["share-post"].isEnabled)
@@ -443,7 +473,7 @@ final class PostComposerUITests: SocialHubUITestCase {
             waitFor(restriction)
             XCTAssertTrue(restriction.label.hasPrefix("Posting is paused for your account. You can post again on "))
             waitFor(app.staticTexts["You can still read posts and chat. Details are in Settings → Account and profile → Moderation status."])
-            XCTAssertFalse(element(app, "post-text-input").isEnabled)
+            XCTAssertFalse(postInput(app).isEnabled)
             XCTAssertFalse(app.buttons["post-add-media"].isEnabled)
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
             XCTAssertNoStrikeText(app)
@@ -482,7 +512,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     func testPlentyLeftShowsNoCounterAtAll() {
         for variant in ["quotaPlenty", "quotaPromo"] {
             snapshots(variant) { app in
-                waitFor(element(app, "post-text-input"))
+                waitFor(postInput(app))
                 XCTAssertFalse(element(app, "post-quota").exists)
                 XCTAssertFalse(text(app, containing: " left today").exists)
                 XCTAssertFalse(text(app, containing: " left this month").exists)
@@ -551,7 +581,7 @@ final class PostComposerUITests: SocialHubUITestCase {
     /// says nothing about it, before or after sharing (web tests/flows/post-quota.spec.ts).
     func testDemoComposerCountsTheFreePlanQuietly() {
         let app = launch(section: "posts")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         waitFor(field)
         XCTAssertFalse(element(app, "post-quota").exists, "no quota note until a post is started")
         field.tap()
@@ -572,7 +602,7 @@ final class PostComposerUITests: SocialHubUITestCase {
         let post = app.buttons["share-post"]
         XCTAssertFalse(post.exists)
         snapshot(app, "\(device)-light-post-composer-basics-empty")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         typeText(into: field, "Hello")
         waitFor(post)
         XCTAssertTrue(post.isEnabled)
@@ -582,34 +612,85 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-post-composer-basics")
     }
 
-    /// The empty field is one line and doesn't scroll; it opens when focused, grows with the text
-    /// and stops at its maximum height (168pt), where it scrolls.
-    func testTheFieldGrowsWithTheTextAndStopsAtItsMaximum() {
+    /// Polls a measured condition; the message says which size or position was wrong.
+    private func waitUntil(_ message: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line,
+                           _ condition: () -> Bool) {
+        let end = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < end else { return XCTFail(message, file: file, line: line) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+    }
+
+    /// The empty field is one line and doesn't scroll; it opens when focused and grows with all of
+    /// its text. Owner, build 14: post text never scrolls inside the field and is never cut, and
+    /// it stays whole when the focus goes elsewhere (it showed one line after the Buffer picker).
+    func testTheFieldGrowsWithAllOfItsTextAndKeepsItWithoutFocus() {
         let app = preview("basics")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         waitFor(field)
         // The drawn field around the text: the text field itself is only as tall as its lines.
         let surface = element(app, "post-text-field")
         waitFor(surface)
+        surface.waitUntilStill()
         let collapsed = surface.frame.height
         XCTAssertLessThanOrEqual(collapsed, 60, "collapsed: one line")
-        field.swipeUp()
+        // A finger dragged from the field scrolls the page. `field.swipeUp()` moves only the field's
+        // own 22 pt, which iOS takes as a tap (Tier 1 51545832331).
+        let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let resting = surface.frame.minY
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -40)))
         XCTAssertEqual(surface.frame.height, collapsed, accuracy: 1, "an empty field doesn't scroll or change")
+        app.swipeDown()
+        waitUntil("the page is back at its top") { surface.frame.minY >= resting - 1 }
         field.tap()
-        let opened = expectation(for: NSPredicate(format: "frame.size.height >= 87"), evaluatedWith: surface)
-        wait(for: [opened], timeout: 3)
+        waitUntil("the field opens") { surface.frame.height >= 87 }
         let open = surface.frame.height
         field.typeText("one\ntwo\nthree\nfour\nfive")
-        let grown = expectation(for: NSPredicate(format: "frame.size.height > %f", open), evaluatedWith: surface)
-        wait(for: [grown], timeout: 3)
-        field.typeText((0..<30).map { "\nline \($0)" }.joined())
-        XCTAssertLessThanOrEqual(surface.frame.height, 169)
+        waitUntil("the field grows with five lines") { surface.frame.height > open }
+        field.typeText((0..<12).map { "\nline \($0)" }.joined())
+        waitUntil("the field is as tall as its 17 lines") { surface.frame.height > 300 }
+        let focused = surface.frame.height
+        // The page follows while writing: the last line and the buttons stay above the keyboard.
+        let audience = app.buttons["post-audience"].firstMatch
+        if app.keyboards.firstMatch.exists {
+            waitUntil("the last line and the buttons are above the keyboard") {
+                surface.frame.maxY <= audience.frame.minY && audience.frame.maxY <= app.keyboards.firstMatch.frame.minY
+            }
+        }
+        // Focus elsewhere: close the keyboard the way a picker or sheet takes it.
+        audience.tapWhereShown(in: app)
+        waitUntil("the field keeps its height without focus") { surface.frame.height >= focused - 1 }
+        XCTAssertTrue((field.value as? String ?? "").hasSuffix("line 11"), "the whole text is still there")
+    }
+
+    /// Owner, 23 Dec 2026: while writing on a phone, the menu, share and profile buttons covered the
+    /// first line. They are gone while the composer is open and back once it closes (web post-composer-focus.spec.ts).
+    func testNothingCoversTheTextWhileWriting() throws {
+        let app = launch(section: "posts")
+        let top = ["open-menu", "share-profile", "my-profile"]
+        for id in top { waitFor(app.buttons[id]) }
+        try XCTSkipIf(app.windows.firstMatch.frame.width >= 900, "wide windows have the buttons beside the composer")
+        let field = postInput(app)
+        field.tap()
+        field.typeText((0..<14).map { "line \($0)" }.joined(separator: "\n"))
+        for id in top + ["add-fab", "open-filter", "toggle-map", "toggle-grid"] {
+            XCTAssertTrue(app.buttons[id].waitForNonExistence(timeout: 5), "\(id) covers the text while writing")
+        }
+        waitUntil("all 14 lines are visible") { self.element(app, "post-text-field").frame.height > 280 }
+        snapshot(app, "\(device)-light-post-writing-long")
+        app.swipeUp()
+        app.swipeUp()
+        // Scrolled away, the composer closes; scrolling down also hides the bar, so go back up.
+        app.swipeDown()
+        app.swipeDown()
+        for id in top { waitFor(app.buttons[id]) }
     }
 
     /// From 2,000 characters a counter; above 2,200 an alert and Post waits.
     func testTheCounterAppearsNearTheLimitAndPostIsBlockedAbove() {
         let app = preview("textLimit")
-        let field = element(app, "post-text-input")
+        let field = postInput(app)
         let post = app.buttons["share-post"]
         waitFor(field)
         XCTAssertFalse(element(app, "post-text-count").exists, "1,999 characters: no counter")
@@ -694,7 +775,7 @@ final class PostComposerUITests: SocialHubUITestCase {
 
     func testCreatePostSheetSharesTheInlineDraftAndAttachment() {
         let app = launch(section: "posts", extra: ["-SHTestPostDocument"])
-        let input = element(app, "post-text-input")
+        let input = postInput(app)
         waitFor(input)
         // One "Your post" for VoiceOver: a second, frameless copy could not be tapped (22 Dec 2026).
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "post-text-input").count, 1)
@@ -702,13 +783,18 @@ final class PostComposerUITests: SocialHubUITestCase {
         typeText(into: input, "Workshop plans")
         app.buttons["post-more"].tap()
         app.selectComposerAttachment("Choose File", in: "post-more", button: "post-add-media")
+        waitFor(element(app, "post-media-preview"))
+        // An open composer on screen hides the + (owner, 23 Dec 2026); scrolled away, the + moves
+        // the draft into the sheet (web post-documents.spec.ts).
         let create = app.buttons["add-fab"]
+        XCTAssertFalse(create.exists, "the + is hidden while the composer is open")
+        for _ in 0..<4 where !create.exists { app.swipeUp() }
         waitFor(create)
         create.tap()
 
         let sheet = element(app, "post-create-sheet")
         waitFor(sheet)
-        let sheetInput = sheet.descendants(matching: .any).matching(identifier: "post-text-input").firstMatch
+        let sheetInput = postInput(sheet)
         XCTAssertEqual(sheetInput.value as? String, "Workshop plans")
         waitFor(element(app, "post-media-preview"))
         snapshot(app, "\(device)-light-post-create-sheet")
@@ -740,4 +826,18 @@ final class PostComposerUITests: SocialHubUITestCase {
         snapshot(app, "post-document-viewer")
     }
 
+}
+
+extension XCUIElement {
+    /// Waits until the element has a real position and stopped moving.
+    func waitUntilStill(timeout: TimeInterval = 5) {
+        let end = Date().addingTimeInterval(timeout)
+        var last = frame
+        repeat {
+            Thread.sleep(forTimeInterval: 0.25)
+            let now = frame
+            if now == last, now.minX.isFinite, now.minY.isFinite, !now.isEmpty { return }
+            last = now
+        } while Date() < end
+    }
 }
