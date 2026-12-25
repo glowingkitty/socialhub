@@ -20,25 +20,28 @@ import { t } from "#lib/i18n";
 type Scan = NonNullable<ReturnType<typeof backend>["connectionCodes"]>;
 type Preview = Awaited<ReturnType<Scan["preview"]>>;
 
-/** Waits between tries of a code the server doesn't know yet (six seconds, three more requests). */
-const UNKNOWN_CODE_WAITS_MS = [1_000, 2_000, 3_000];
+/** Waits before asking again about a code the server doesn't know yet: two more requests, 4.5 s. */
+const UNKNOWN_CODE_WAITS_MS = [1_500, 3_000];
 
 /**
  * A new person's code shows at once, while their device still registers its key with the server
  * (docs/specs/offline-qr.md): someone scanning in that moment is told the code is unknown. It
- * counts as soon as the key is there, so ask again for a few seconds before giving up.
+ * counts as soon as the key is there, so ask again briefly before giving up. The first answer
+ * stays the message: a code that grows too old meanwhile must not blame someone's clock.
  */
 async function openScanned(scan: Scan, code: Parameters<Scan["preview"]>[0], wanted: () => boolean): Promise<Preview> {
-  for (const wait of UNKNOWN_CODE_WAITS_MS) {
-    try {
-      return await scan.preview(code);
-    } catch (failure) {
-      if ((failure as Error).message !== "404: unavailable") throw failure;
+  try {
+    return await scan.preview(code);
+  } catch (unknown) {
+    if ((unknown as Error).message !== "404: unavailable") throw unknown;
+    for (const wait of UNKNOWN_CODE_WAITS_MS) {
       await new Promise((resolve) => setTimeout(resolve, wait));
-      if (!wanted()) throw failure;
+      if (!wanted()) break;
+      const opened = await scan.preview(code).catch(() => null);
+      if (opened) return opened;
     }
+    throw unknown;
   }
-  return scan.preview(code);
 }
 
 export default function ConnectionScanSheet() {
