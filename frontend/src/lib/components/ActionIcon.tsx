@@ -1,3 +1,7 @@
+import { REFINED } from "#lib/refined";
+import { ACTION_ICONS } from "#lib/refined-icons";
+import Lucide from "./Lucide";
+
 const paths = {
   unread: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   pin: <path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z" />,
@@ -47,6 +51,8 @@ const paths = {
 export type ActionIconName = keyof typeof paths;
 
 export default function ActionIcon({ name, size = 20 }: { name: ActionIconName; size?: number }) {
+  const refined = REFINED && ACTION_ICONS[name];
+  if (refined) return <Lucide name={refined} size={size} />;
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none"
     stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" data-action-icon={name}>
     {paths[name]}

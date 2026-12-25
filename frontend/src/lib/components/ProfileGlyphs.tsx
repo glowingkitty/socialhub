@@ -1,5 +1,8 @@
 /** Small original stroke glyphs for the profile's section headings, empty tabs and the Invite button. */
 import type { ReactNode } from "react";
+import { REFINED } from "#lib/refined";
+import { GLYPH_ICONS } from "#lib/refined-icons";
+import Lucide from "./Lucide";
 export type ProfileGlyph = "home" | "pin" | "cake" | "notes" | "posts" | "events" | "projects" | "mutual" | "invite" | "pencil" | "share" | "link" | "qr" | "send" | "community" | "met"
   | "chat" | "phone" | "camera" | "eye" | "check" | "mail" | "key" | "bell" | "server" | "lock" | "scale" | "alert" | "code" | "layers";
 
@@ -37,6 +40,8 @@ const GLYPHS: Record<ProfileGlyph, ReactNode> = {
 };
 
 export default function Glyph({ name, size = 22 }: { name: ProfileGlyph; size?: number }) {
+  const refined = REFINED && GLYPH_ICONS[name];
+  if (refined) return <Lucide name={refined} size={size} />;
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-glyph={name}>
       {GLYPHS[name]}

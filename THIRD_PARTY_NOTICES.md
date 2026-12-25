@@ -48,6 +48,10 @@ Famicons, WeUI (MIT), Elusive Icons (SIL OFL 1.1), Font Awesome Free (icons: CC 
 "Font Awesome Free by @fontawesome, https://fontawesome.com") and Gridicons (GPL-2.0-or-later).
 Their exact versions are not verified; see `docs/reports/media-inventory.md` section 3b.
 
+The refined design uses Lucide 1.96.0 (ISC, Copyright (c) 2026 Lucide Icons and Contributors; some
+icons from Feather, MIT, Copyright (c) 2013-present Cole Bemis). Full text:
+`docs/ui/refined/icons/lucide/LICENSE`.
+
 ## Trademarks
 
 Names and logos of other services (for example Signal, Telegram, WhatsApp, Instagram, Apple Maps
