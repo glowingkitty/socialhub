@@ -82,6 +82,8 @@ require_promoted_tip
 [[ "$(cutover_host)" == "$host" ]] || die 'cutover approval changed'
 [[ -f "$state/$revision.verified" ]] && { verify_live; exit; }
 api_ready || die 'public API is not healthy on the approved host'
+# Privacy (AGENTS.md "Privacy"): required check and dump test on this exact revision.
+"$root/scripts/privacy/release-gate.sh" "$revision" || die 'privacy release gate failed'
 arch="$("${ssh_vm[@]}" docker version -f '{{.Server.Arch}}')"
 [[ "$arch" =~ ^(amd64|arm64)$ ]] || die 'unsupported production architecture'
 export SOCIALHUB_BUILD_REV="$revision" SOCIALHUB_TARGET_PLATFORM="linux/$arch"
@@ -101,6 +103,15 @@ require_promoted_tip
 [[ "$(cutover_host)" == "$host" ]] || die 'cutover approval changed during upload'
 "${ssh_vm[@]}" bash -s -- "$revision" < "$root/infra/hetzner/deploy-backend.sh"
 verify_live
+# Every table and column of the migrated schema must be in this release's allowlist. The comparison
+# runs on the server (scripts/privacy/schema-verify.sh through the deploy's own session); only
+# "match" or "differs" comes back (Marco, 23 Dec: compare locally, no new access, user or key).
+release_allowlist="$(mktemp)"
+git -C "$root" show "$revision:privacy/allowlist.json" > "$release_allowlist"
+allowed_schema="$(node "$root/scripts/privacy/schema-list.mjs" --allowlist="$release_allowlist" | base64 -w0)"
+rm -f "$release_allowlist"
+"${ssh_vm[@]}" bash -c "$(printf '%q ' "$(cat "$root/scripts/privacy/schema-verify.sh")")" -- "$allowed_schema" \
+  < "$root/scripts/privacy/schema-query.sql" >/dev/null || die "production schema has a table or column the release's privacy allowlist doesn't list"
 umask 077
 printf '%s\n' "$(date -u +%FT%TZ)" > "$state/$revision.verified.tmp"
 mv "$state/$revision.verified.tmp" "$state/$revision.verified"
