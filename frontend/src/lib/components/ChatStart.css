@@ -21,7 +21,9 @@
 @keyframes older-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .older-row i { animation: none; } }
 .chat-start.refined { gap: 12px; padding: 8px 0 12px; }
-.chat-start.refined .met-card { margin: 0; }
+.chat-start-meeting { display: flex; align-items: center; gap: 10px; }
+.chat-start.refined .met-card { flex: 1; min-width: 0; margin: 0; }
+.chat-start-meeting .navigate-round { flex: none; }
 .chat-start.refined .met-card-picture .map-preview { height: 100%; min-height: 0; margin: 0; border: 0; border-radius: 0; }
 .chat-start.refined .met-card-picture .place-pin { scale: .5; transform-origin: 50% 100%; }
 .chat-start.refined .met-card-picture :is(.map-attribution, .map-label) { display: none; }

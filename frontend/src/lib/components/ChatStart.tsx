@@ -42,8 +42,9 @@ export default function ChatStart({ name, avatar, profileHref, onProfile, meetin
   // The refined start: where you met and how the chat is encrypted. The name stands in the header,
   // the settings behind "…"; a disappearing chat still says so here.
   if (REFINED) return <section className="chat-start refined" data-testid="chat-start" data-component="ChatStart">
-    {place ? <div data-system="meeting"><MetCard place={{ name: place, date: meeting?.date }} onEdit={onMeeting}
-      picture={point ? <MapPreview {...point} zoom={15} small passive description={t("places.mapOfMeetingPlace")} /> : undefined} /></div> : null}
+    {place ? <div className="chat-start-meeting" data-system="meeting"><MetCard place={{ name: place, date: meeting?.date }} onEdit={onMeeting}
+      picture={point ? <MapPreview {...point} zoom={15} small passive description={t("places.mapOfMeetingPlace")} /> : undefined} />
+      {point ? <NavigateAction round={44} place={{ name: place, address: city ?? "", ...point }} /> : null}</div> : null}
     {encryption ? <p className="chat-start-lock device-note">
       <span data-encryption={encryption.postQuantum ? "post-quantum" : "classical"}>
         <Lucide name="lock" size={14} />{encryption.postQuantum ? t("privacy.chatStartPq") : t("privacy.chatStartClassic")}
