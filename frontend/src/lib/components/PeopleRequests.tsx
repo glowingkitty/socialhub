@@ -25,6 +25,8 @@ import { t, useLanguage } from "#lib/i18n";
 /** The message request card's copy; the getters read the current language when the cards render. */
 export const MESSAGE_COPY: RequestCardsCopy = {
   id: "message-request-card",
+  icon: "mail",
+  acceptIcon: "reply",
   get title() { return t("chats.reqTitle"); },
   get roleDescription() { return t("chats.reqRole"); },
   detail: (request) => {

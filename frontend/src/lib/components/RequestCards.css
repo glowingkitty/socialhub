@@ -203,3 +203,45 @@
 .message-request-confirm { display: grid; gap: 8px; max-width: 360px; text-align: center; font-size: .9rem; }
 .message-request-confirm > div { display: flex; gap: 8px; justify-content: center; }
 
+
+/* Refined (docs/ui/refined, `R2People`): the heading with "1 of 4", the waiting cards showing above
+   the open one, and the two buttons with their words at the page's edges. */
+[data-design="refined"] .people-requests { justify-items: stretch; margin: 0; }
+[data-design="refined"] .request-cards { --request-card: 206px; justify-items: center; gap: 12px; margin: 0; }
+[data-design="refined"] .request-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+[data-design="refined"] .request-heading .request-position { flex: none; margin: 0; font-size: .875rem; }
+[data-design="refined"] .request-stage { grid-template-columns: 64px var(--request-card) 64px; justify-content: space-between; gap: 0; width: 100%; max-width: 390px; margin: 0; }
+[data-design="refined"] .request-pile { padding-top: 24px; }
+[data-design="refined"] .request-pile > .request-card { width: 100%; border-radius: var(--radius); box-shadow: none; }
+[data-design="refined"] .request-peek { inset: 11px 14px auto; height: 60px; border: 0; border-radius: 22px; background: #7a4f8f; opacity: .8; box-shadow: none; }
+[data-design="refined"] .request-peek[data-depth="2"] { inset: 0 28px auto; border-radius: 20px; background: #40619a; opacity: .55; }
+[data-design="refined"] .request-stage:has(.request-peek) { margin-bottom: 0; }
+[data-design="refined"] .request-action { margin-top: 24px; }
+[data-design="refined"] .request-button { border: 0; box-shadow: none; }
+[data-design="refined"] .request-button.reject { background: var(--surface-strong); color: var(--ink); }
+[data-design="refined"] .request-button.accept { background: var(--accent); color: var(--inverse); }
+[data-design="refined"] .request-caption { position: static; inline-size: auto; max-width: 76px; color: var(--ink); font-size: .8125rem; font-weight: var(--weight-medium); }
+[data-design="refined"] .request-identity { inset-inline: 16px; bottom: 14px; gap: 1px; text-shadow: none; }
+[data-design="refined"] .request-identity strong { font-size: 1.25rem; font-weight: var(--weight-semibold); }
+[data-design="refined"] .request-identity small { font-size: .8125rem; }
+[data-design="refined"] .request-shade { background: linear-gradient(transparent 45%, #0009); }
+[data-design="refined"] .request-stamp { top: 14px; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border: 0; border-radius: 20px; font-size: .9375rem; font-weight: var(--weight-semibold); transition: none; }
+[data-design="refined"] .request-stamp.accept { inset-inline-start: 14px; background: var(--accent); color: var(--inverse); transform: none; }
+[data-design="refined"] .request-stamp.reject { inset-inline-end: 14px; background: var(--surface-strong); color: var(--ink); transform: none; }
+/* The words take the menu button's corner while the card moves. */
+[data-design="refined"] .request-options { transition: opacity 120ms ease; box-shadow: none; }
+[data-design="refined"] .request-card.moving .request-options { opacity: 0; }
+[data-design="refined"] .message-request-text { width: 100%; max-width: 390px; margin: 0; padding: 12px 16px; border-radius: 20px; background: var(--surface); font-size: .9375rem; line-height: 1.45; }
+[data-design="refined"] .request-met-where { margin: 0; }
+[data-design="refined"] .request-follow-up { max-width: 390px; border-radius: 20px; background: var(--surface); }
+@media (min-width: 700px) {
+  [data-design="refined"] .request-cards { --request-card: 200px; }
+}
+@media (max-width: 340px) and (min-width: 261px) {
+  [data-design="refined"] .request-cards { --request-card: calc(100vw - 184px); }
+}
+@media (max-width: 260px) {
+  [data-design="refined"] .request-stage { grid-template-columns: 1fr 1fr; justify-items: center; }
+  [data-design="refined"] .request-pile { width: 150px; }
+  [data-design="refined"] .request-action { margin-top: 0; }
+}

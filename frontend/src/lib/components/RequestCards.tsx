@@ -4,6 +4,9 @@ import { reducedMotion } from "#lib/motion";
 import ActionsMenu, { type MenuAction } from "./ActionsMenu";
 import "./RequestCards.css";
 import { t } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import Lucide, { type LucideName } from "./Lucide";
+import SectionHeader from "./SectionHeader";
 
 /** What a stack of request cards needs of each request. */
 export interface RequestCardItem { id: string; personId: string; name: string; avatar: string; photo?: string; via?: string }
@@ -15,6 +18,9 @@ export interface RequestCardsCopy {
   /** The card's kind, above it ("Wants to message you", "Says you've met"). */
   title: string;
   roleDescription: string;
+  /** Refined design: the heading's icon and the one on the accept button. */
+  icon?: LucideName;
+  acceptIcon?: LucideName;
   /** The line under the name on the card. */
   detail(request: RequestCardItem): string;
   label(request: RequestCardItem): string;
@@ -31,6 +37,8 @@ const viaText = (request: RequestCardItem) =>
 /** Getters: the words are read in the current UI language each time they are shown. */
 export const MEET_COPY: RequestCardsCopy = {
   id: "request-card",
+  icon: "heart-handshake",
+  acceptIcon: "check",
   get title() { return t("requests.meetTitle"); },
   get roleDescription() { return t("requests.meetRole"); },
   detail: viaText,
@@ -184,22 +192,35 @@ export default function RequestCards<T extends RequestCardItem>({ requests, onAc
 
   const leaving = leavingCard?.id === current.id ? leavingCard.kind : "";
   const offset = leaving === "accept" ? 520 : leaving === "reject" ? -520 : dx;
-  const tilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, offset * 0.07));
+  const tilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, offset * (REFINED ? 1 / 16 : 0.07)));
   const lean = leaving || (dx > 40 ? "accept" : dx < -40 ? "reject" : "");
   const photo = current.photo || current.avatar || generatedAvatarSrc(current.personId);
   const titleId = `${copy.id}s-title`;
+  const position = count > 1 ? (
+      <p className="request-position" data-testid="request-position" data-component="RequestCards">
+        <span aria-hidden="true">{t("requests.position", { index: 1, count })}</span>
+        <span className="sr-only" aria-live="polite">{t("requests.a11yPosition", { index: 1, count })}</span>
+      </p>
+    ) : null;
+  /** Refined design: the word on the card comes up with the drag, not at a step. */
+  const stamp = (side: number) => REFINED ? { opacity: leaving ? Number(leaving === (side > 0 ? "accept" : "reject")) : Math.max(0, Math.min(1, (dx * side) / 60)) } : undefined;
   const hide = () => setHidden((list) => [...list, current.id]);
   const actions = menu ? menu(current, hide) : [];
   return (
     <section className={["request-cards", copy.id === MEET_COPY.id ? "" : copy.id + "s"].filter(Boolean).join(" ")}
       aria-label={label} aria-labelledby={label ? undefined : titleId} data-kind={copy.id} data-component="RequestCards">
-      <h2 id={titleId} className="request-title" data-component="RequestCards">{copy.title}</h2>
+      {REFINED ? <div className="request-heading">
+        <SectionHeader id={titleId} icon={copy.icon ?? "message-circle"} level={2}>{copy.title}</SectionHeader>
+        {position}
+      </div> : <h2 id={titleId} className="request-title" data-component="RequestCards">{copy.title}</h2>}
       <div className="request-stage" data-component="RequestCards">
         <div className="request-action reject" data-component="RequestCards">
           <button type="button" className="request-button reject" disabled={busy} onClick={() => void decide("reject")}
             aria-label={copy.rejectLabel(current)} title={copy.rejectTitle} data-component="RequestCards">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+            {REFINED ? <Lucide name="x" size={26} stroke={2.4} />
+            : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>}
           </button>
+          {REFINED ? <span className="request-caption" aria-hidden="true">{t("profile.notNow")}</span> : null}
         </div>
         <div className="request-pile" data-component="RequestCards">
         {count > 2 ? <span className="request-peek" data-depth="2" aria-hidden="true" data-component="RequestCards" /> : null}
@@ -228,8 +249,8 @@ export default function RequestCards<T extends RequestCardItem>({ requests, onAc
         >
           <img src={photo} alt="" draggable={false} className="request-photo" data-component="RequestCards" />
           <span className="request-shade" aria-hidden="true" data-component="RequestCards" />
-          <span className="request-stamp accept" aria-hidden="true" data-component="RequestCards">{copy.accept}</span>
-          <span className="request-stamp reject" aria-hidden="true" data-component="RequestCards">{copy.rejectStamp}</span>
+          <span className="request-stamp accept" style={stamp(1)} aria-hidden="true" data-component="RequestCards">{REFINED ? <Lucide name={copy.acceptIcon ?? "check"} size={18} stroke={2.6} /> : null}{copy.accept}</span>
+          <span className="request-stamp reject" style={stamp(-1)} aria-hidden="true" data-component="RequestCards">{REFINED ? <><Lucide name="x" size={18} stroke={2.6} />{t("profile.notNow")}</> : copy.rejectStamp}</span>
           <span className="request-identity" data-component="RequestCards">
             <strong data-component="RequestCards">{current.name}</strong>
             <small data-component="RequestCards">{copy.detail(current)}</small>
@@ -249,18 +270,14 @@ export default function RequestCards<T extends RequestCardItem>({ requests, onAc
         <div className="request-action accept" data-component="RequestCards">
           <button type="button" className="request-button accept" disabled={busy} onClick={() => void decide("accept")}
             aria-label={copy.acceptLabel(current)} data-component="RequestCards">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            {REFINED ? <Lucide name={copy.acceptIcon ?? "check"} size={26} stroke={2.4} />
+            : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
           </button>
           <span className="request-caption" aria-hidden="true" data-component="RequestCards">{copy.accept}</span>
         </div>
       </div>
       {body ? body(current) : null}
-      {count > 1 ? (
-        <p className="request-position" data-testid="request-position" data-component="RequestCards">
-          <span aria-hidden="true">{t("requests.position", { index: 1, count })}</span>
-          <span className="sr-only" aria-live="polite">{t("requests.a11yPosition", { index: 1, count })}</span>
-        </p>
-      ) : null}
+      {REFINED ? null : position}
       {after}
       {menuAt ? <ActionsMenu label={t("requests.a11yOptions", { name: current.name })} anchor={menuAt} opener={menuAt.opener}
         onClose={() => setMenuAt(null)} actions={actions} /> : null}

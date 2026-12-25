@@ -1,0 +1,102 @@
+/* "Where are you" (docs/ui/refined, `R2WhereB`, `MacWhere`, `R2Pull`). The dialog is as tall as the
+   part of the map that shows; the page below it moves down by the same amount. */
+dialog.people-where {
+  --where-centre: 300px;
+  position: fixed;
+  z-index: 60;
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: var(--where-y, 0px);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--map);
+  color: var(--ink);
+}
+dialog.people-where:focus { outline: none; }
+dialog.people-where::backdrop { background: transparent !important; }
+/* The page's rounded upper edge while it is on its way. */
+dialog.people-where::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 32px;
+  border-radius: 32px 32px 0 0;
+  background: var(--page);
+  opacity: calc((1 - var(--where-p, 0)) * 40);
+  pointer-events: none;
+}
+.where-screen { position: relative; height: 100vh; height: 100dvh; }
+.where-map { position: absolute; inset: 0; overflow: hidden; touch-action: none; translate: 0 calc((1 - var(--where-p, 0)) * -210px); scale: calc(1.16 - var(--where-p, 0) * .16); }
+.where-map .map-preview { position: absolute; inset-inline: 0; top: calc(2 * var(--where-centre) - 100dvh); height: calc(2 * (100dvh - var(--where-centre))); border-radius: 0; background-color: var(--map); }
+.where-here { position: absolute; z-index: 2; top: var(--where-centre); left: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 48px); height: 44px; padding: 0 18px 0 12px; border-radius: 22px; background: var(--accent); color: var(--inverse); font-size: 1.0625rem; font-weight: var(--weight-semibold); white-space: nowrap; pointer-events: none; }
+.where-here > svg { flex: none; }
+.where-here > span { overflow: hidden; text-overflow: ellipsis; }
+.where-map .map-attribution { inset-inline: auto 12px; top: calc(100dvh - 2 * var(--where-centre) + 74px); font-size: .6875rem; }
+:is(.where-top, .where-card) { opacity: calc((var(--where-p, 0) - .45) * 2.5); }
+.where-top { position: absolute; z-index: 2; inset: 16px 16px auto; display: flex; gap: 10px; }
+.where-top .round-button { flex: none; }
+.where-search { position: relative; flex: 1; min-width: 0; }
+.where-field { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 18px; border-radius: 26px; background: var(--surface); color: var(--muted); cursor: text; }
+.where-field:focus-within { outline: 2px solid var(--accent); }
+.where-field > svg { flex: none; }
+.where-field input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; }
+.where-field input::placeholder { color: var(--muted); opacity: 1; }
+.where-panel { position: absolute; z-index: 3; inset: calc(100% + 8px) 0 auto; margin: 0; max-height: 50dvh; overflow: auto; border-radius: 26px; background: var(--surface); box-shadow: var(--float-shadow); }
+.where-options { list-style: none; padding: 8px; }
+.where-options button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border-radius: 18px; background: none; color: var(--ink); font-size: 1rem; font-weight: var(--weight-medium); text-align: start; }
+.where-options button:is(:hover, :focus-visible) { background: var(--surface-strong); }
+.where-options small { color: var(--muted); font-size: .8125rem; font-weight: 400; }
+.where-about { display: grid; gap: 10px; padding: 16px 18px; color: var(--muted); font-size: .875rem; line-height: 1.5; }
+.where-about p { margin: 0; }
+.where-about a { color: var(--accent); }
+.where-locate.round-button { position: absolute; inset-inline-end: 0; top: calc(100dvh - 312px - 56px - 16px); color: var(--accent); }
+.where-card { position: absolute; z-index: 1; inset: auto 16px 24px; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 16px; border-radius: 32px; background: var(--surface); box-shadow: var(--float-shadow); }
+.where-card h2 { margin: 0; text-align: center; font-size: 1.75rem; line-height: 1.25; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.where-card h2 > small { display: block; color: var(--muted); font-size: .875rem; line-height: 1.4; font-weight: 400; }
+.where-card h2 > span { display: block; }
+.where-note { margin: 0; text-align: center; color: var(--muted); font-size: .875rem; }
+.where-cities { display: flex; justify-content: center; gap: 8px; }
+.where-cities button { display: flex; align-items: center; gap: 8px; min-width: 0; height: 44px; padding: 0 14px 0 12px; border-radius: 22px; background: var(--surface-strong); color: var(--ink); font-size: .875rem; font-weight: var(--weight-medium); white-space: nowrap; }
+.where-cities button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.where-auto { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 6px 12px; cursor: pointer; }
+.where-auto-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-strong); color: var(--accent); }
+.where-auto-text { flex: 1; min-width: 0; font-size: 1rem; font-weight: var(--weight-medium); }
+.where-auto input { appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 16px; background: var(--surface-strong); cursor: pointer; transition: background-color 160ms; }
+.where-auto input::before { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--muted); transition: inset-inline-start 160ms, background-color 160ms; }
+.where-auto input:checked { background: var(--accent); }
+.where-auto input:checked::before { inset-inline-start: 24px; background: var(--inverse); }
+.where-card .main-button[data-component] { flex: none; width: 100%; max-width: none; height: 56px; min-height: 56px; font-size: 1rem; }
+@media (min-width: 700px) {
+  dialog.people-where { --where-centre: 360px; }
+  .where-here { height: 52px; padding: 0 22px 0 16px; border-radius: 26px; font-size: 1.25rem; }
+  .where-top { inset: 24px auto auto 50%; width: min(520px, 100% - 48px); translate: -50% 0; }
+  .where-locate.round-button { position: static; }
+  .where-card { inset: auto auto 32px 50%; width: 440px; gap: 16px; padding: 22px 20px 20px; border-radius: 36px; translate: -50% 0; }
+  .where-card h2 { font-size: 1.875rem; }
+  .where-card h2 > small { font-size: .9375rem; }
+  .where-card .main-button[data-component] { align-self: center; width: auto; min-width: 200px; }
+}
+@media (min-width: 700px) and (min-height: 1000px) {
+  dialog.people-where { --where-centre: 40dvh; }
+}
+/* A low window (a phone on its side): the card may be taller than the map, so it scrolls. */
+@media (max-height: 560px) {
+  dialog.people-where { --where-centre: 40dvh; }
+  .where-card { max-height: calc(100dvh - 100px); overflow: auto; }
+}
+
+/* The page moves down with the finger, the bar and its buttons leave first. */
+html[data-where] { overscroll-behavior-y: none; }
+html[data-where] .app-shell > :is(.shell-stage, .top-bar) { translate: 0 var(--where-y); }
+html[data-where] .app-shell > :is(.nav-position, .view-pill, .add-fab) { translate: 0 min(180px, calc(var(--where-p) * 450px)); transition: none; }
+html[data-where="moving"] .app-shell > :is(.shell-stage, .top-bar, .nav-position, .view-pill, .add-fab) { transition: translate 420ms cubic-bezier(.32, .72, 0, 1); }
+html[data-where="moving"] dialog.people-where { transition: height 420ms cubic-bezier(.32, .72, 0, 1); }
+html[data-where="moving"] .where-map { transition: translate 420ms cubic-bezier(.32, .72, 0, 1), scale 420ms cubic-bezier(.32, .72, 0, 1); }
+html[data-where="moving"] :is(.where-top, .where-card) { transition: opacity 420ms; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-where] :is(.app-shell > *, .people-where, .where-map, .where-top, .where-card, .where-auto input, .where-auto input::before) { transition: none !important; }
+}

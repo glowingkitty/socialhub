@@ -66,6 +66,8 @@ import SectionList from "#lib/components/SectionList";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import { flatList, type ListGroup } from "#lib/list-groups";
 import { filterPanelId, floating, setMapView, sortOf } from "#lib/floating";
+import PeopleFilterSheet from "#lib/components/PeopleFilterSheet";
+import { REFINED } from "#lib/refined";
 import PeopleFilterFields from "#lib/components/PeopleFilterFields";
 import PeopleFilterSetup, { type SetupField } from "#lib/components/PeopleFilterSetup";
 import {
@@ -78,7 +80,7 @@ import { bySharedInterests, interestKeysOf, interestLabel, interestOptions, matc
 // Leaflet loads only when the map view is first shown.
 import PeopleMap from "#lib/components/PeopleMap";
 import { translateCircleGroup } from "#lib/components/PeopleGroup";
-import { peopleDefaultGroups, whereaboutsOf } from "#lib/people-order";
+import { homeOf, nearby, peopleDefaultGroups, whereaboutsOf } from "#lib/people-order";
 import { countVisit, discovery, enterPeople, freshenNewPeople, openDiscovery, recordEngaged, recordShown, setTip, shownNewPeople, tipVisible } from "#lib/people-discovery";
 import PeopleFilterTip from "#lib/components/PeopleFilterTip";
 import PeopleLocation from "#lib/components/PeopleLocation";
@@ -313,7 +315,7 @@ export default function PeoplePage({
       ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city).map(translateCircleGroup))];
   };
   const listGroups: ListGroup<Person>[] = searching
-    ? shown.length + filler.length ? [{ key: "discover", heading: { title: query ? t("people.matching", { query }) : t("people.toDiscover") }, items: [...shown, ...filler] }] : []
+    ? shown.length + filler.length ? [{ key: REFINED && query ? "results" : "discover", heading: REFINED && query ? { kicker: t("people.resultsFor"), title: t("people.resultsQuery", { query }) } : { title: query ? t("people.matching", { query }) : t("people.toDiscover") }, items: [...shown, ...filler] }] : []
     : sort === "name"
       ? [...flatList(shown, byName), ...fillerGroups(flatList(filler, byName))]
       : nearbyGroups();
@@ -364,12 +366,18 @@ export default function PeoplePage({
     state.localSelection = id;
   }
 
+  /** Refined design: where someone lives, when that isn't around you (the heading says the rest). */
+  const noteOf = (person: Person) => {
+    const home = homeOf(person);
+    return home && !nearby(home, where.here) ? home : undefined;
+  };
+
   function cards(people: Person[]) {
     return <div className="collection-grid-container">
       <div className="sc-peoplepage collection-grid people-grid" data-compact={compact || undefined}>
         {people.map((person) => (
           <div key={person.id} data-person-id={person.id} className="sc-peoplepage">
-            <ProfileCard person={person} firstNameOnly compact={compact} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
+            <ProfileCard person={person} note={noteOf(person)} firstNameOnly compact={compact} query={query} dummy={showFiller && isDemoFiller(person)} onOpen={() => open(person.id)} />
           </div>
         ))}
       </div>
@@ -427,6 +435,8 @@ export default function PeoplePage({
         }}
       >
         {!guestPreview && !mapOn && !selected && tipVisible(filterCount > 0) ? <PeopleFilterTip /> : null}
+        {REFINED ? <PeopleFilterSheet filters={activeFilters} profile={myProfile} languages={languages} interests={interests} mine={mine}
+          count={(mapOn ? located : entries).length} onChange={changeFilters} /> :
         <FilterPanel section="people" count={(mapOn ? located : entries).length} activeCount={filterCount}
           active={filterCount > 0} onReset={() => changeFilters(emptyPeopleFilters)}>
           <div>
@@ -442,7 +452,7 @@ export default function PeoplePage({
           <PeopleFilterFields filters={activeFilters} profile={myProfile} languages={languages}
             onChange={(next) => changeFilters(next)} onSetup={setSetup} />
           {setup ? <PeopleFilterSetup field={setup} onClose={() => setSetup(null)} /> : null}
-        </FilterPanel>
+        </FilterPanel>}
         <div ref={gridSurface} className="sc-peoplepage people-overview" data-people-density={!mapOn && !selected ? (compact ? "compact" : "regular") : undefined}>
           <SectionOverview
             section="people"
@@ -472,7 +482,7 @@ export default function PeoplePage({
             {!state.locationFilter && !guestPreview && !searching ? <PeopleLocation /> : null}
             {/* One request stack (docs/specs/message-requests.md, docs/specs/invite-links.md): "Wants
                 to message you" (never for guests) and "Says you've met", one card at a time. */}
-            {!state.locationFilter && <PeopleRequests
+            {!state.locationFilter && !(REFINED && query) && <PeopleRequests
               messages={guestPreview ? [] : undefined}
               meet={!REAL_BACKEND || connections ? incomingRequests : null}
               onAcceptMeet={acceptRequest}

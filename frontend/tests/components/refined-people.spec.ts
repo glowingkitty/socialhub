@@ -60,3 +60,17 @@ test("a person's pictures: rounded tiles, two on the phone, three from iPad on",
     expect(second.x - first.x - first.width).toBeCloseTo(10, 0);
   }
 });
+
+test("requests: a heading, one card on a stack, named buttons on both sides", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRefined(page, "PeopleRequests");
+  await expect(page.getByRole("heading", { name: "Wants to message you" })).toBeVisible();
+  await expect(page.getByTestId("request-position")).toContainText("1 of 4");
+  const card = (await page.getByTestId("message-request-card").boundingBox())!;
+  const [no, yes] = [page.getByRole("button", { name: "Decline message request from Jonas" }), page.getByRole("button", { name: "Accept message request from Jonas" })];
+  expect((await no.boundingBox())!.x).toBeLessThan(card.x);
+  expect((await yes.boundingBox())!.x).toBeGreaterThan(card.x + card.width - 1);
+  await healthy(page);
+  await yes.click();
+  await expect(page.getByTestId("message-request-card")).toHaveAccessibleName(/^Mika/);
+});

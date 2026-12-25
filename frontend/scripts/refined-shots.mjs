@@ -28,6 +28,9 @@ const SHOTS = {
   met: preview("MetCard"), "met-long": preview("MetCard", "long"),
   person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"), "post-grid": preview("PostGrid"), "post-grid-badges": preview("PostGrid", "ai"),
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
+  requests: preview("PeopleRequests"), filter: preview("PeopleFilterSheet"), "filter-interests": preview("PeopleFilterSheet"), "filter-two": preview("PeopleFilterSheet", "two"), "filter-needs": preview("PeopleFilterSheet", "needs"),
+  search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
+  "app-where": "/people", "app-people-swipe": "/people", "app-people-pull": "/people", "app-people-down": "/people",
   "app-person": "/people", "app-scrolled": "/spaces",
   "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-posts-filter": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };
@@ -76,6 +79,24 @@ try {
         await page.waitForTimeout(800);
       }
       if (name === "app-card-comments") { await page.locator(".post-card footer .counts").first().click(); await page.waitForTimeout(800); }
+      if (name.startsWith("filter")) {
+        await page.evaluate(() => document.querySelector(".filter-panel").showPopover());
+        if (name === "filter-interests") await page.locator("button.filter-row-head").click();
+        await page.waitForTimeout(500);
+      }
+      if (name === "app-search") { await page.locator(".search-fab").click(); await page.locator(".search-bar input").fill("Le"); await page.waitForTimeout(600); }
+      if (name === "app-filter") { await page.locator(".view-pill .filter-fab").click(); await page.waitForTimeout(600); }
+      if (name === "app-where") { await page.getByTestId("people-location-line").click(); await page.waitForTimeout(1500); }
+      if (name === "app-people-down") { await page.mouse.move(195, 500); await page.mouse.wheel(0, 520); await page.waitForTimeout(800); }
+      if (name === "app-people-swipe") {
+        const box = await page.locator(".request-card").boundingBox();
+        await page.mouse.move(box.x + 100, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 170, box.y + 104, { steps: 6 }); await page.waitForTimeout(250);
+      }
+      if (name === "app-people-pull") await page.evaluate(async () => {
+        const touch = (type, y) => document.querySelector(".people-location").dispatchEvent(new TouchEvent(type, { bubbles: true, touches: y === null ? [] : [new Touch({ identifier: 1, target: document.body, clientX: 180, clientY: y })] }));
+        touch("touchstart", 200); for (let y = 220; y <= 460; y += 40) { touch("touchmove", y); await new Promise((done) => setTimeout(done, 40)); }
+        await new Promise((done) => setTimeout(done, 900));
+      });
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
     }
     await page.close();

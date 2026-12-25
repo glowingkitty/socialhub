@@ -26,3 +26,10 @@
 .people-location-auto span { flex: 1; min-width: 0; }
 .people-location-auto small { display: block; color: var(--muted); font-size: .8rem; }
 @media (prefers-reduced-motion: reduce) { .people-location-pull, .people-location-chevron { transition: none; } }
+
+/* Refined (docs/ui/refined, `R2People`): a pill in the middle; its map is PeopleWhere. */
+[data-design="refined"] .people-location[data-component="PeopleLocation"] { display: grid; justify-items: center; gap: 6px; margin: 0; }
+.people-location-pill { display: flex; align-items: center; gap: 8px; max-width: 100%; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface); color: var(--ink); font-size: .875rem; font-weight: var(--weight-medium); }
+.people-location-pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-location-pill > svg { flex: none; color: var(--accent); }
+[data-design="refined"] .people-location-hint { margin: 0; font-size: .8125rem; opacity: 1; }

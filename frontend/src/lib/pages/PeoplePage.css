@@ -140,3 +140,27 @@
 @container (min-width: 48rem) {
   .people-grid[data-compact] { --collection-columns: 6; }
 }
+
+/* Refined (docs/ui/refined, `R2People`, `PadPeople`, `MacPeople`). */
+[data-design="refined"] .people-list.section-card-width { --collection-gutter: 16px; padding-top: 12px; }
+[data-design="refined"] .people-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+[data-design="refined"] .people-list > .sr-only { position: absolute; }
+[data-design="refined"] .section-list[data-section="people"] { gap: 24px; }
+[data-design="refined"] .section-list[data-section="people"] .group-heading { margin: 0 0 12px; }
+[data-design="refined"] .people-list > :is(.people-requests, .people-checkins):not(:has(*)) { display: none; }
+@media (min-width: 700px) {
+  [data-design="refined"] .people-list.section-card-width { --collection-gutter: 24px; padding-top: 14px; }
+  [data-design="refined"] .people-list, [data-design="refined"] .section-list[data-section="people"] { gap: 30px; }
+  [data-design="refined"] .section-list[data-section="people"] .group-heading { margin-bottom: 14px; }
+  [data-design="refined"] .people-grid { --collection-gap: 14px; }
+  [data-design="refined"] .people-list .people-requests { width: 390px; max-width: 100%; justify-self: center; }
+  /* The pill sits in the top bar's row while the list has the whole width. */
+  [data-design="refined"] .app-shell[data-section="people"]:not(.context-open) > .top-bar { pointer-events: none; }
+  [data-design="refined"] .app-shell[data-section="people"]:not(.context-open) > .top-bar > * { pointer-events: auto; }
+  [data-design="refined"] .app-shell:not(.context-open) .people-location[data-component="PeopleLocation"] { margin-top: -72px; }
+  [data-design="refined"] .app-shell:not(.context-open) .people-location-pill { height: 48px; padding: 0 16px; border-radius: 24px; background: var(--surface-strong); font-size: .9375rem; }
+  [data-design="refined"] .top-bar .beta-link { margin-inline: 10px auto; }
+}
+@media (min-width: 1200px) {
+  [data-design="refined"] .app-shell:not(.context-open) .people-grid { --collection-gap: 14px; }
+}
