@@ -258,7 +258,8 @@ export async function stopRecording(): Promise<VoicePreview | null> {
 export function cancelRecording() {
   const live = state.live;
   if (!live) return;
-  if (live.phase !== "finishing") recording?.cancel();
+  // Also while finishing: the microphone goes off now, not when the browser reports the stop.
+  recording?.cancel();
   endLive();
   void dropDraft(live.chatId);
 }

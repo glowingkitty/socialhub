@@ -17,6 +17,7 @@ import { FILLER_HINT } from "#lib/demo-filler";
 import { DummyHint } from "./DummyLabel";
 import ActionsMenu from "./ActionsMenu";
 import Modal from "#lib/Modal";
+import PostAudioRecorder from "./PostAudioRecorder";
 import ReportSheet from "./ReportSheet";
 import StatementOfReasons from "./StatementOfReasons";
 import { blockPerson, isBlocked } from "#lib/blocks";
@@ -25,7 +26,6 @@ import { limitMessage, quotaError } from "#lib/post-quota";
 import { dayFirstDate } from "#lib/moderation-copy";
 
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
-const PostAudioRecorder = lazy(() => import("./PostAudioRecorder"));
 
 interface Props {
   post: Post;
@@ -79,6 +79,7 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
   const field = useRef<HTMLInputElement>(null);
   const [emoji, setEmoji] = useState(false);
   const [recording, setRecording] = useState(false);
+  const section = useRef<HTMLElement>(null);
   const guestAccount = useGuestAccount();
   const inputId = useId();
   const replyRef = useLocalValue("");
@@ -123,6 +124,31 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
     }, (error: Error) => { if (active) notify(error.message); });
     return () => { active = false; };
   }, [guestAccount, dummy, post, closed]);
+
+  // A recording never keeps you here (owner, 25 Dec 2026): taking the recorder away discards it
+  // and turns the microphone off, so every way out does that first, also during a closing motion.
+  function close() {
+    setRecording(false);
+    onClose?.();
+  }
+  const closeNow = useRef(close);
+  closeNow.current = close;
+  useEffect(() => {
+    if (!recording) return;
+    const outside = (event: MouseEvent) => { if (!section.current?.contains(event.target as Node)) setRecording(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      // The open post closes itself on Escape; in the list the comments do.
+      if (section.current?.closest("dialog")) setRecording(false);
+      else closeNow.current();
+    };
+    document.addEventListener("click", outside, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("click", outside, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [recording]);
 
   function comment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -178,10 +204,10 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
   ];
 
   return (
-    <section aria-label={t("posts.a11yComments")} className="comments" data-component="PostComments">
+    <section ref={section} aria-label={t("posts.a11yComments")} className="comments" data-component="PostComments">
       {REFINED ? <header className="comments-head">
         <SectionHeader icon="message-circle">{t("posts.commentsHeading")}</SectionHeader>
-        {onClose ? <RoundButton icon="x" label={t("posts.a11yCloseComments")} onClick={onClose} /> : null}
+        {onClose ? <RoundButton icon="x" label={t("posts.a11yCloseComments")} onClick={close} /> : null}
       </header> : <h3 data-component="PostComments">{comments ? t("posts.commentsHeadingCount", { count: comments.length }) : t("posts.commentsHeading")}</h3>}
       <CommentList>
       {comments?.map((reply) => {
@@ -242,15 +268,14 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
       ) : dummy ? (
         <DummyHint>{FILLER_HINT.post}</DummyHint>
       ) : closed ? null : REFINED ? <>
-        {recording ? <Suspense fallback={null}>
-          {/* A comment is text: the words go into the field, the recording itself isn't sent. */}
+        {recording ? /* A comment is text: the words go into the field, the recording itself isn't sent. */
           <PostAudioRecorder onClose={() => setRecording(false)} onRecorded={(clip, failed) => {
             setRecording(false);
             if (failed) { notify(t("posts.noSpeech")); return; }
             replyRef.current = [replyRef.current.trim(), clip.transcript.text].filter(Boolean).join(" ").slice(0, 1000);
             requestAnimationFrame(() => field.current?.focus());
           }} />
-        </Suspense> : <form onSubmit={comment} className="comment-form">
+        : <form onSubmit={comment} className="comment-form">
           <span className="comment-field">
             <label htmlFor={inputId} className="sr-only">{t("posts.addComment")}</label>
             <input ref={field} id={inputId} placeholder={t("posts.addComment")} maxLength={1000} value={replyRef.current} autoComplete="off"

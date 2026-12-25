@@ -269,6 +269,9 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const canUsePiP = !!clip && typeof document !== "undefined" && document.pictureInPictureEnabled === true;
 
   function toggleFocus() {
+    // A tap beside the open comments closes them; hiding them with the controls left a black
+    // screen without a way out and a recording running (owner, 25 Dec 2026).
+    if (drawerOpen) { closeDrawer(); return; }
     setFocused((hidden) => !hidden);
     gesture.stage.current?.focus({ preventScroll: true });
   }
