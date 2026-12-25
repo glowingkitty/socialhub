@@ -41,6 +41,7 @@ const PRESS = {
   "post-add": ["button[aria-label='Add to your post']"], "post-place": [".post-box-place"],
   "post-poll": ["button[aria-label='Add to your post']", ".post-box-tiles button:nth-child(6)"], "app-post-writing": ["[data-post-composer] textarea"],
   "app-event": "/?panel=event:crafting#events", "app-space": "/?panel=space:xhain#spaces",
+  // An opened item's sections: "app-event@People" presses that section first.
 };
 const look = (path, theme) => { const url = new URL(path, base); url.searchParams.set("design", "refined"); url.searchParams.set("theme", theme); return url.pathname + url.search + url.hash; };
 const wanted = process.argv.slice(2);
@@ -60,7 +61,8 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "en-US" });
     page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
     for (const name of names) {
-      await page.goto(`${base}${look(SHOTS[name], theme)}`, { waitUntil: "domcontentloaded" });
+      const [view, section] = name.split("@");
+      await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
@@ -103,6 +105,11 @@ try {
         touch("touchstart", 200); for (let y = 220; y <= 460; y += 40) { touch("touchmove", y); await new Promise((done) => setTimeout(done, 40)); }
         await new Promise((done) => setTimeout(done, 900));
       });
+      if (section) {
+        await page.locator(".opened-item").getByRole("tab", { name: section, exact: true }).click();
+        await page.locator(".opened-section").first().evaluate((node) => node.scrollIntoView({ block: "center" }));
+        await page.waitForTimeout(700);
+      }
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
     }
     await page.close();

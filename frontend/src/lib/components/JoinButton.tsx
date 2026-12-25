@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { tick } from "#lib/haptics";
 import { backend } from "#lib/backend";
 import { demo, notify, saveDemo } from "#lib/demo";
@@ -13,6 +13,7 @@ import { SignupForm } from "./EventDetailParts";
 import { askCalendar } from "#lib/calendar-prompt";
 import { REFINED } from "#lib/refined";
 import ActionIcon from "./ActionIcon";
+import ActionRow from "./ActionRow";
 import Lucide from "./Lucide";
 import "./JoinButton.css";
 
@@ -21,7 +22,9 @@ import "./JoinButton.css";
  * account's private list; a member's event answers "going". Joining opens the calendar entry.
  * Apple: JoinButton.swift.
  */
-export default function JoinButton({ event, compact = false }: { event: EventItem; compact?: boolean }) {
+export default function JoinButton({ event, compact = false, row }: { event: EventItem; compact?: boolean;
+  /** The refined design's three-button row: `start` stands where the star would be when there is none (your own event). */
+  row?: { start?: ReactNode; end: ReactNode } }) {
   const guest = !!useGuestAccount();
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(false);
@@ -124,8 +127,15 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
       {label}
     </button>
   );
+  const wide = row ? <ActionRow
+    start={!own && !pending && !declined && !over ? { icon: "star", label: t(RSVP_LABELS.interested), filled: interested, "aria-pressed": interested, disabled: !!event.dummy || locked, onClick: toggleInterest } : row.start}
+    main={{
+      icon: going ? "check" : pending ? "clock" : "calendar-plus", className: going || pending ? "chosen" : undefined, "aria-pressed": going || pending, disabled: over || declined || !!event.dummy || locked, onClick: press,
+      label: t(over ? "events.overShort" : pending ? "events.waitingShort" : going ? "events.statusGoing" : asks ? RSVP_LABELS.ask : RSVP_LABELS.join),
+    }}
+    end={row.end} /> : null;
   return <>
-    {compact ? <span className="join-actions">{REFINED ? null : star}{main}</span> : <>{main}{star}</>}
+    {wide ?? (compact ? <span className="join-actions">{REFINED ? null : star}{main}</span> : <>{main}{star}</>)}
     {!compact && locked ? <small className="event-muted" role="note">{t("events.starNeedsConference", { name: conferenceLabel(event) })}</small> : null}
     {!compact && declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}
     {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}

@@ -56,6 +56,7 @@ import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem } from "#lib/types";
 import { REFINED } from "#lib/refined";
+import EventOpen from "#lib/components/EventOpen";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
@@ -251,6 +252,20 @@ export default function EventsPage({
   // Opened by id (a chat mention) but not in this account's list: say so instead of a list.
   if (panel && initialSelectedId && !selected)
     return <GatheringUnavailable kind="event" backLabel={backLabel} onBack={onClose || closePanel} />;
+
+  if (REFINED && selected) {
+    const event = selected;
+    // Still to come: at the same space or by the same host, soonest first.
+    const more = allItems.filter((item) => item.id !== event.id && !item.dummy && !item.parentEventId && startOf(item) >= now &&
+      (!!event.spaceId && item.spaceId === event.spaceId || !!event.hostId && item.hostId === event.hostId)).sort((a, b) => startOf(a) - startOf(b)).slice(0, 6);
+    return <>
+      {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
+      <EventOpen key={event.id} event={event} sessions={sessions} hasConference={!!event.parentEventId && visibleParentIds.has(event.parentEventId)}
+        interested={interestedMet} more={more} hosts={matchingHosts} query={query} mine={mine} sample={sample} backLabel={backLabel}
+        onBack={() => select("")} onSpace={venue} onEvent={openScheduleItem}
+        onPerson={(id) => panel ? void openPanel({ kind: "profile", id }) : goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }))} />
+    </>;
+  }
 
   return (
     <>

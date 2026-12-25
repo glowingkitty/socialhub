@@ -713,7 +713,7 @@ export default function AppShell({
           inert={chromeHidden || (covered && panel?.kind === "share")}
           menuOpen={state.menuOpen}
           onMenu={phoneDetail ? undefined : () => (state.menuOpen = !state.menuOpen)}
-          onShare={panel?.kind === "space" || panel?.kind === "event" ? undefined : () => void openOwn({ kind: "share" }, "share")}
+          onShare={() => void openOwn({ kind: "share" }, "share")}
           shareOpen={panel?.kind === "share"}
           ownProfile={ownProfile}
           onProfile={() => void openOwn({ kind: "profile", id: "me" }, "profile")}

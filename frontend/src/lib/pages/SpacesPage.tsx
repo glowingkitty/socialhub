@@ -25,6 +25,8 @@ import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
 import Lucide from "#lib/components/Lucide";
 import { REFINED } from "#lib/refined";
+import SpaceOpen, { type SpaceSection } from "#lib/components/SpaceOpen";
+import { goto } from "#lib/router";
 import { SECTION_ICONS } from "#lib/refined-icons";
 import { listingAttribution } from "#lib/listing-attribution";
 import NavigateAction from "#lib/components/NavigateAction";
@@ -101,7 +103,7 @@ export default function SpacesPage({
     filter: "all",
     interests: [] as string[],
     editingSpace: null as SpaceItem | null,
-    detailTab: "about" as "about" | "events" | "communities" | "met",
+    detailTab: (REFINED ? "events" : "about") as "about" | "events" | "communities" | "met" | "people" | "pictures",
     creatingEvent: false,
   }));
   // The shell's map button expands the overview map to full screen (list mode only).
@@ -171,7 +173,7 @@ export default function SpacesPage({
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
   function select(id: string) {
-    state.detailTab = "about";
+    state.detailTab = REFINED ? "events" : "about";
     state.editingSpace = null;
     if (inShell || panel) {
       if (id) openPanel({ kind: "space", id });
@@ -187,8 +189,23 @@ export default function SpacesPage({
   if (panel && initialSelectedId && !selected)
     return <GatheringUnavailable kind="space" backLabel={backLabel} onBack={onClose || closePanel} />;
 
-  return (
-    <>
+  const eventsSection = selected && <div className="sc-spacespage space-linked-events">
+                  <SpaceExplainer glyph="events" title={t("spaces.eventsTitle")}
+                    action={!selected.dummy && !sample ? <button className="button primary" type="button" onClick={() => { state.creatingEvent = true; }}>
+                      <Icon name="add" width={18} height={18} /> {t("spaces.createEventHere")}
+                    </button> : undefined}>
+                    {t("spaces.eventsExplainer")}
+                  </SpaceExplainer>
+                  {linkedEvents.map(event => (
+                    <GatheringCard key={event.id} kind="event" item={event} compact query=""
+                      onOpen={() => openLinkedEvent(event)} />
+                  ))}
+                  {result?.error && <p role="alert">{result.error}</p>}
+                  {!linkedEvents.length && (!REAL_BACKEND || result?.events) && <p>{t("spaces.noLinkedEvents")}</p>}
+                </div>;
+  const communitiesSection = selected && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
+                  onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />;
+  const dialogs = <>
       {editingSpace && editingSpace.id === selected?.id && (
         <SpaceComposer key={editingSpace.id} space={editingSpace} onClose={() => { state.editingSpace = null; }}
           onSave={async (draft) => { await backend().spaces!.update(editingSpace.id, draft); }} />
@@ -197,6 +214,20 @@ export default function SpacesPage({
         <EventComposer spaceId={selected.id} onClose={() => { state.creatingEvent = false; }}
           onSaved={(id) => { state.creatingEvent = false; void openPanel({ kind: "event", id }, { preserveParent: true }); }} />
       )}
+  </>;
+  if (REFINED && selected) return <>
+    {dialogs}
+    {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
+    <SpaceOpen key={selected.id} space={selected} section={state.detailTab as SpaceSection} onSection={(tab) => { state.detailTab = tab; }}
+      events={eventsSection} communities={communitiesSection} metHere={<MetHere space={selected} spaces={allItems} panel={panel} />}
+      hosts={matchingHosts} query={query} mine={mine} sample={sample} backLabel={backLabel} onBack={() => select("")}
+      onEdit={() => { state.editingSpace = selected!; }}
+      onPerson={(id) => panel ? void openPanel({ kind: "profile", id }) : goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }))} />
+  </>;
+
+  return (
+    <>
+      {dialogs}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
         className={[
@@ -337,23 +368,9 @@ export default function SpacesPage({
                   title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : tab === "met" ? t("spaces.tabMet") : t("groups.communityTab")}
                   select={tab => { state.detailTab = tab as typeof state.detailTab; }}>
                   {tab => <>
-                {tab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
-                  onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
+                {tab === "communities" && communitiesSection}
                 {tab === "met" && <MetHere space={selected} spaces={allItems} panel={panel} />}
-                {tab === "events" && <div className="sc-spacespage space-linked-events">
-                  <SpaceExplainer glyph="events" title={t("spaces.eventsTitle")}
-                    action={!selected.dummy && !sample ? <button className="button primary" type="button" onClick={() => { state.creatingEvent = true; }}>
-                      <Icon name="add" width={18} height={18} /> {t("spaces.createEventHere")}
-                    </button> : undefined}>
-                    {t("spaces.eventsExplainer")}
-                  </SpaceExplainer>
-                  {linkedEvents.map(event => (
-                    <GatheringCard key={event.id} kind="event" item={event} compact query=""
-                      onOpen={() => openLinkedEvent(event)} />
-                  ))}
-                  {result?.error && <p role="alert">{result.error}</p>}
-                  {!linkedEvents.length && (!REAL_BACKEND || result?.events) && <p>{t("spaces.noLinkedEvents")}</p>}
-                </div>}
+                {tab === "events" && eventsSection}
                 {tab === "about" &&
                 <div
                   className={["sc-spacespage", "information"]

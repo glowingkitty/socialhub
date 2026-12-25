@@ -8,6 +8,10 @@ import CommunityDetailSheet from "./CommunityDetailSheet";
 import CommunityCreateSheet from "./CommunityCreateSheet";
 import Icon from "./Icon";
 import SpaceExplainer from "./SpaceExplainer";
+import { REFINED } from "#lib/refined";
+import ItemCard from "./ItemCard";
+import TypePicture from "./TypePicture";
+import { pictureType } from "#lib/type-pictures";
 import { canCreateGroups } from "#lib/group-chats";
 
 interface Props {
@@ -68,7 +72,11 @@ export default function SpaceCommunities({ space, spaces, onCreated, api: inject
     </SpaceExplainer>
     {error && <p role="alert">{t("groups.communityListError")}</p>}
     {!loading && !error && !links.length && <p>{t("groups.communityLinksEmpty")}</p>}
-    {links.map(link => <article key={link.id}>
+    {links.map(link => REFINED && link.approved !== false ? <ItemCard key={link.id} title={link.title} openLabel={t("events.viewTitle", { title: link.title })} onOpen={() => setOpened(link.id)}
+      picture={<TypePicture type={pictureType(space)} />} meta={link.official ? t("groups.communityOfficial") : undefined}
+      action={managing ? <button className="button outline" type="button" onClick={() => void changeLink(link.id, false)}>{t("groups.communityRemoveLink")}</button> : undefined}>
+      {link.description ? <p>{link.description}</p> : null}
+    </ItemCard> : <article key={link.id}>
       {link.approved === false ? <strong>{link.title}</strong> :
         <button className="button outline" type="button" onClick={() => setOpened(link.id)}>{link.title}</button>}
       {link.official && <small>{t("groups.communityOfficial")}</small>}

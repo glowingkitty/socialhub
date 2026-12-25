@@ -23,3 +23,5 @@
 }
 .main-button[data-component="ActionRow"] > svg { flex: none; }
 .main-button[data-component="ActionRow"] > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.main-button.chosen[data-component="ActionRow"] { background: var(--accent-soft); color: var(--accent); }
+.main-button[data-component="ActionRow"]:disabled { opacity: .5; }

@@ -28,7 +28,8 @@ import { saveSpace } from "#lib/space-save";
 import ItemCard from "./ItemCard";
 import Lucide from "./Lucide";
 import TypePicture from "./TypePicture";
-import { pictureType } from "#lib/type-pictures";
+import { useItemPicture } from "#lib/item-picture";
+import { distanceOf, starsOf } from "#lib/space-facts";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -65,6 +66,7 @@ export default function GatheringCard(props: Props) {
     observer.observe(actions);
     return () => observer.disconnect();
   });
+  const picture = useItemPicture(item);
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const photo = !catalogPhotosOff ? item.photos?.[0] : undefined;
   const photoSrc = photo && spacePhotoUrl(photo);
@@ -76,18 +78,18 @@ export default function GatheringCard(props: Props) {
   if (REFINED) {
     const name = familiar[0]?.name.split(" ")[0];
     const start = isEvent(item) ? item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time) : null;
-    const rating = isEvent(item) ? undefined : /^\d+(?:[.,]\d+)?/.exec(item.rating)?.[0];
-    const image = !source ? <TypePicture type={pictureType(item)} /> : <img key={source} src={source} loading="lazy" decoding="async"
-      alt={showSnapshot ? isEvent(item) && item.body?.place?.visibility === "attendees" ? t("places.mapOfArea") : t("places.mapOfLocation") : ""}
-      onError={() => setFailedSources((failed) => [...failed, source])} />;
+    const rating = isEvent(item) ? undefined : starsOf(item);
+    const image = !picture.src ? <TypePicture type={picture.type} /> : <img key={picture.src} src={picture.src} loading="lazy" decoding="async"
+      alt={picture.map ? isEvent(item) && item.body?.place?.visibility === "attendees" ? t("places.mapOfArea") : t("places.mapOfLocation") : ""}
+      onError={picture.onError} />;
     return <div className="gathering-slot" data-component="GatheringCard">
       <ItemCard title={<Highlight text={item.title} query={query} />} onOpen={onOpen}
         openLabel={props.dummy ? t("events.viewDummy", { title: item.title }) : t("events.viewTitle", { title: item.title })}
-        picture={<>{image}{photo && source === photoSrc ? <span className="gathering-map-credit">{photo.attribution}</span> : null}</>}
-        badges={props.dummy || isEvent(item) && (item.ticketRequired || item.ai && cover && source === cover) ? <>
+        picture={<>{image}{picture.credit ? <span className="gathering-map-credit">{picture.credit}</span> : null}</>}
+        badges={props.dummy || isEvent(item) && (item.ticketRequired || item.ai && picture.own) ? <>
           {props.dummy ? <DummyLabel /> : null}
           {isEvent(item) && item.ticketRequired ? <TicketBadge /> : null}
-          {isEvent(item) && item.ai && cover && source === cover ? <MediaBadges ai compact /> : null}
+          {isEvent(item) && item.ai && picture.own ? <MediaBadges ai compact /> : null}
         </> : undefined}
         tile={isEvent(item)
           ? start ? { small: formatDate(start, { month: "short" }), large: start.getDate(), label: formatDate(start, { dateStyle: "full" }) } : { small: <Lucide name="calendar" size={24} /> }
@@ -95,7 +97,7 @@ export default function GatheringCard(props: Props) {
         meta={isEvent(item)
           ? item.cancelled ? <span className="event-cancelled">{t("events.cancelled")}</span>
             : [start && item.startsAt ? formatTime(start) : item.time.split("–")[0], item.parentEventId && item.conference ? item.conference.shortName : item.venue].filter(Boolean).join(" · ")
-          : [item.category, item.distance].filter(Boolean).join(" · ")}
+          : [item.category, distanceOf(item) ?? item.distance].filter(Boolean).join(" · ")}
         faces={item.listingSource ? [] : familiar.map(avatarSrc)}
         people={item.listingSource ? kind === "space" ? t("places.spaceListing") : item.listingSource.name
           : name ? familiar.length > 1 ? `${name} +${familiar.length - 1}` : name
