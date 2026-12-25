@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { API_URL } from '../../playwright.real.config';
 import { closeSettings, openSettings } from '../settings';
 import { account, opened, openInPeopleFilter, signUp, skipProfilePhotos, startSignUp } from './backend';
 import { editAbout, openOwnAbout, showAudience } from './own-about';
@@ -21,15 +22,23 @@ async function fresh(page: Page, address: string) {
   await opened(page);
 }
 
+/** One answer of the public directory, asked again when it isn't there (a busy test server). */
+async function ask<T>(page: Page, path: string): Promise<T> {
+  let answer: T | undefined;
+  await expect(async () => {
+    const response = await page.request.get(`${API_URL}/public/people${path}`);
+    expect(response.status()).toBe(200);
+    answer = await response.json() as T;
+  }).toPass({ ...LONG, intervals: [1_000, 5_000] });
+  return answer!;
+}
+
 /** What the server gives anyone about this person: their entry in the list and their single profile. */
 async function given(page: Page, name: string) {
-  const listing = page.waitForResponse((response) => response.url().includes('/public/people?') && response.ok(), LONG);
-  await fresh(page, '/#people');
-  const base = (await listing).url().split('/public/people?')[0];
   for (let offset: number | null = 0; offset !== null;) {
-    const list = await (await page.request.get(`${base}/public/people?offset=${offset}`)).json() as { people: Entry[]; next_offset: number | null };
+    const list: { people: Entry[]; next_offset: number | null } = await ask(page, `?offset=${offset}`);
     const entry = list.people.find((person) => person.name === name);
-    if (entry) return JSON.stringify([entry, await (await page.request.get(`${base}/public/people/${entry.id}`)).json()]);
+    if (entry) return JSON.stringify([entry, await ask(page, `/${entry.id}`)]);
     offset = list.next_offset;
   }
   throw new Error(`${name} is not listed`);
@@ -46,11 +55,12 @@ function answersAbout(page: Page, name: string) {
   return answers;
 }
 
-/** Save one public People filter field: the city from its button, the languages from their row. */
-async function publicFilterField(page: Page, opener: RegExp, dialog: string, value: string) {
+/** Save one People filter field, public or private, from its button or its rows in the filter. */
+async function publicFilterField(page: Page, steps: RegExp[], dialog: string, value: string, audience: 'Public' | 'Private' = 'Public') {
   await fresh(page, '/#people');
   const setup = page.getByRole('dialog', { name: dialog, exact: true });
-  await openInPeopleFilter(page, [opener], setup);
+  await openInPeopleFilter(page, steps, setup);
+  await setup.getByRole('button', { name: audience, exact: true }).click();
   await setup.locator('input').fill(value);
   await setup.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(setup).not.toBeVisible(LONG);
@@ -92,7 +102,7 @@ test('a removed public city is gone from the list, the distance filter, the prof
   await share.getByRole('button', { name: /^Share (profile )?link$/ }).click();
   await expect(share.getByRole('status')).toContainText('Profile link copied', LONG);
   const link = await page.evaluate(() => navigator.clipboard.readText());
-  await publicFilterField(page, /^(Languages|Add your languages first)/, 'Languages', 'Danish');
+  await publicFilterField(page, [/^Languages/], 'Languages', 'Danish');
 
   // Before: everyone sees the city, and the person is found near it.
   const visitor = await browser.newPage({ viewport: size });
@@ -149,7 +159,7 @@ test('a city stored only for the People filters is shown to its owner, who can r
   test.setTimeout(300_000);
   const a = account('citycopy');
   await signUp(page, a);
-  await publicFilterField(page, /^Add your approximate location first/, 'Distance', CITY);
+  await publicFilterField(page, [/^Add your approximate location first/], 'Distance', CITY);
   const visitor = await browser.newPage();
   // The public name was never set: the list shows the username.
   expect(await given(visitor, a.username)).toContain(CITY);
@@ -163,4 +173,31 @@ test('a city stored only for the People filters is shown to its owner, who can r
   await editAbout(page, 'city-public', '');
   await expect(await row(page)).toContainText('None');
   expect(await given(visitor, a.username)).not.toContain(CITY);
+});
+
+test('public languages: others get the changed ones, nothing after they are removed, and never the private ones', async ({ page, browser }) => {
+  test.setTimeout(300_000);
+  const a = account('languages');
+  await signUp(page, a);
+  const visitor = await browser.newPage();
+  await publicFilterField(page, [/^Languages/], 'Languages', 'Danish');
+  expect(await given(visitor, a.username)).toContain('Danish');
+  // Saved ones are changed and removed under "What you share".
+  const share = [/^What you share/, /^Languages/];
+  await publicFilterField(page, share, 'Languages', 'Finnish', 'Private');
+  expect(await given(visitor, a.username)).not.toContain('Finnish');
+  await publicFilterField(page, share, 'Languages', 'Icelandic');
+  const changed = await given(visitor, a.username);
+  expect(changed).toContain('Icelandic');
+  expect(changed).not.toMatch(/Danish|Finnish/);
+  await publicFilterField(page, share, 'Languages', '');
+  expect(await given(visitor, a.username)).not.toMatch(/Danish|Finnish|Icelandic/);
+
+  // Privately they are still there for the owner.
+  await fresh(page, '/#people');
+  const setup = page.getByRole('dialog', { name: 'Languages', exact: true });
+  await openInPeopleFilter(page, share, setup);
+  await expect(setup.locator('input')).toHaveValue('');
+  await setup.getByRole('button', { name: 'Private', exact: true }).click();
+  await expect(setup.locator('input')).toHaveValue('Finnish');
 });

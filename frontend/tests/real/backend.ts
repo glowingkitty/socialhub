@@ -29,6 +29,9 @@ export async function openInPeopleFilter(page: Page, steps: (string | RegExp)[],
   const panel = page.getByRole('dialog', { name: 'Filter people', exact: true });
   await expect(async () => {
     if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Search and filter', exact: true }).click({ timeout: 2_000 });
+    // A new try begins at the filters, not on the page the last one had reached.
+    const back = panel.getByRole('button', { name: 'Back', exact: true });
+    if (await back.isVisible()) await back.click({ timeout: 2_000 });
     for (const name of steps) await panel.getByRole('button', { name }).click({ timeout: 2_000 });
     await expect(then).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
