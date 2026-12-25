@@ -5,9 +5,12 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   const composer = page.locator("#main-content").getByRole("form", { name: "Create a post" });
   const field = composer.getByRole("textbox", { name: "Your post" });
   await field.fill("Two studies for the sketchbook.");
-  await composer.getByRole("button", { name: "Add", exact: true }).click();
-  await composer.getByRole("button", { name: "Reference a project", exact: true }).click();
-  await composer.getByRole("button", { name: "An open sketchbook", exact: true }).click();
+  const refined = await page.evaluate(() => document.documentElement.dataset.design === "refined");
+  // The refined design's post box opens its choices as sheets over the page.
+  await composer.getByRole("button", { name: refined ? "Add to your post" : "Add", exact: true }).click();
+  const choices = refined ? page.getByRole("dialog") : composer;
+  await choices.getByRole("button", { name: refined ? "Project" : "Reference a project", exact: true }).click();
+  await choices.getByRole("button", { name: "An open sketchbook", exact: true }).click();
   const first = await generatedPostPhoto(page);
   const second = await page.evaluate(() => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 300 });
@@ -39,6 +42,9 @@ export default async function steps(page, { caption = () => {}, checkpoint = asy
   caption("Both photos appear side by side in the published post.");
   await checkpoint("post-grid");
   await page.getByRole("button", { name: "Open project An open sketchbook" }).filter({ visible: true }).first().click();
+  // The refined design keeps the gallery in the About section.
+  await expect(page.locator(".project-detail h1")).toBeVisible();
+  if (refined) await page.locator(".project-detail").getByRole("tab", { name: "About", exact: true }).click();
   const gallery = page.getByRole("region", { name: "Project updates" });
   const galleryPhotos = gallery.getByRole("button", { name: "Open project update photo" });
   await expect(galleryPhotos.first()).toBeVisible();
