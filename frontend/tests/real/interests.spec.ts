@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { showResults } from '../list-filter';
 import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 
 // Interests against the real server and the WASM core (docs/specs/interests.md), three browser
@@ -127,7 +128,7 @@ test('public vs private interests between real accounts', async ({ page, browser
   await bPage.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const filter = bPage.getByRole('dialog', { name: 'Filter people', exact: true });
   await filter.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Climbing/ }).check();
-  await filter.getByRole('button', { name: 'Show results', exact: true }).click();
+  await showResults(filter).click();
   await expect(bPage.getByRole('button', { name: 'Search and filter', exact: true }).locator('.filter-count')).toHaveText('1');
   await expect(bPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first()).toBeVisible();
   await second.close();
