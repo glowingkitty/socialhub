@@ -97,6 +97,8 @@
   translate: none;
 }
 [data-design="refined"] .view-pill > .sc-appshell:is(.search-fab[data-active], .map-fab[data-map-on], .grid-fab[data-grid-on], .filter-fab[data-active]) { outline: 0; color: var(--accent); }
+/* No filled circle behind the map icon: that is the earlier look (AppShell.css), and hides an icon in the same colour. */
+:root[data-design="refined"] .view-pill > .map-fab.sc-appshell[aria-pressed="true"] { background: none; color: var(--accent); }
 /* Small: only the button that opens the row again; the others wait behind it. */
 [data-design="refined"] .view-pill[data-collapsed] > .sc-appshell:not(.options-fab) { opacity: 0; translate: -40px 0; }
 [data-design="refined"] .view-pill > .sc-appshell:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -2px; }

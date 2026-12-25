@@ -36,6 +36,9 @@ for (const { section, field, query, only } of [
   await mapButton(page).click();
   await expect(mapButton(page)).toHaveAttribute("aria-pressed", "true");
   await expect(pins(page).first()).toBeVisible();
+  // The icon of the open map can be seen: not in the colour behind it.
+  const look = await mapButton(page).evaluate((node) => { const style = getComputedStyle(node); return [style.color, style.backgroundColor]; });
+  expect(look[0]).not.toBe(look[1]);
   if (only) await expect.poll(() => pinNames(page)).toEqual(only);
   const found = await pinNames(page);
   expect(all).not.toEqual(found);
