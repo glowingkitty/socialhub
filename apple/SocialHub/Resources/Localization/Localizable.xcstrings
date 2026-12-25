@@ -38307,6 +38307,24 @@
         }
       }
     },
+    "events.projectAbout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über das Projekt"
+          }
+        }
+      },
+      "comment": "Section of an opened project: tags, description, links, place"
+    },
     "events.projectBlocked": {
       "extractionState": "manual",
       "localizations": {

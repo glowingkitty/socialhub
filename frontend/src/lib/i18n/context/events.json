@@ -61,5 +61,6 @@
   "filterImGoing": "Filter switch",
   "filterImInterested": "Filter switch: events marked with the star",
   "showEvents": "Main button of the filter sheet; closes it",
-  "sectionAbout": "Section of an opened event: description, tags, host"
+  "sectionAbout": "Section of an opened event: description, tags, host",
+  "projectAbout": "Section of an opened project: tags, description, links, place"
 }

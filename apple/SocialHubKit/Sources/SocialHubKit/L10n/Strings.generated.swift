@@ -4325,6 +4325,8 @@ extension L10n {
         public static func progressUploadingCover(percent: String) -> String { L10n.format("events.progressUploadingCover", "Uploading the cover… %1$@%%", [L10n.Arg.string(percent)]) }
         /// Uploading file {file} of {files}… {percent}%
         public static func progressUploadingFile(file: String, files: String, percent: String) -> String { L10n.format("events.progressUploadingFile", "Uploading file %1$@ of %2$@… %3$@%%", [L10n.Arg.string(file), L10n.Arg.string(files), L10n.Arg.string(percent)]) }
+        /// About
+        public static var projectAbout: String { L10n.string("events.projectAbout", "About") }
         /// This project wasn’t published: it breaks the community guidelines.
         public static var projectBlocked: String { L10n.string("events.projectBlocked", "This project wasn’t published: it breaks the community guidelines.") }
         /// This project wasn’t published: {reason}

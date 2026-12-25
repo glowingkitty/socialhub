@@ -2256,6 +2256,7 @@ export interface MessageParams {
   "events.progressUploading": undefined;
   "events.progressUploadingCover": { "percent": string | number };
   "events.progressUploadingFile": { "file": string | number; "files": string | number; "percent": string | number };
+  "events.projectAbout": undefined;
   "events.projectBlocked": undefined;
   "events.projectBlockedReason": { "reason": string | number };
   "events.projectComposerHeading": undefined;
