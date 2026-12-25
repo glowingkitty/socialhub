@@ -31,6 +31,7 @@ const SHOTS = {
   requests: preview("PeopleRequests"), filter: preview("PeopleFilterSheet"), "filter-interests": preview("PeopleFilterSheet"), "filter-two": preview("PeopleFilterSheet", "two"), "filter-needs": preview("PeopleFilterSheet", "needs"),
   search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
   "app-where": "/people", "app-people-swipe": "/people", "app-people-pull": "/people", "app-people-down": "/people",
+  "settings-networks": preview("RefinedSettingsMenu"), "app-settings": "/people", ...Object.fromEntries(["account", "plan", "connected", "privacy", "security", "notifications", "appearance", "ai", "storage", "backups", "report-problem", "legal"].map((id) => [`app-settings-${id}`, "/people"])),
   "app-person": "/people", "app-scrolled": "/spaces",
   "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-posts-filter": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };
@@ -63,6 +64,9 @@ try {
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
       await page.waitForTimeout(name.startsWith("app-") ? 1500 : 250);
       if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
+      if (name.startsWith("app-settings")) { await page.getByRole("button", { name: "Open menu" }).click(); await page.locator(".settings-me").waitFor(); }
+      if (name.startsWith("app-settings-")) await page.locator(`[data-settings-group="${name.slice(13)}"] button`).click();
+      if (name.startsWith("app-settings")) { await page.mouse.move(0, 0); await page.waitForTimeout(600); }
       if (name === "app-scrolled") { await page.mouse.move(195, 500); await page.mouse.wheel(0, 260); await page.waitForTimeout(800); }
       for (const target of PRESS[name] ?? []) { await page.locator(target).first().click(); await page.waitForTimeout(400); }
       if (name === "app-post" || name === "app-comments") {

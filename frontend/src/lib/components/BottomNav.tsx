@@ -10,7 +10,7 @@ import { switchTab } from "#lib/panels";
 import { t } from "#lib/i18n";
 import { REFINED } from "#lib/refined";
 interface Props {
-  active: Section;
+  active: Section | null;
   palette?: string;
 }
 

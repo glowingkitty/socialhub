@@ -108,6 +108,7 @@ import ProfileLinkSettings from "./ProfileLinkSettings";
 import InviteSheet from "./InviteSheet";
 import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
+import RefinedSettings from "./refined-settings/RefinedSettings";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import ReportProblem, { DiagnosticSettings } from "./Diagnostics";
 import { sendDiagnosticReport } from "#lib/diagnostics/submit";
@@ -395,7 +396,8 @@ export default function AppShell({
   useMount(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (event.key === "Escape" && state.menuOpen) {
+      // A sheet opened from the refined settings closes itself first (its own dialog handles Escape).
+      if (event.key === "Escape" && state.menuOpen && !(REFINED && document.querySelector("dialog[open]"))) {
         event.preventDefault();
         event.stopPropagation();
         state.menuOpen = false;
@@ -835,7 +837,11 @@ export default function AppShell({
             </button>
           </div>
         </header>}
-        {state.menuOpen ? (
+        {state.menuOpen && REFINED ? <RefinedSettings key={`settings-${settingsRequest}`} signedIn={signedIn} guestAccount={guestAccount} avatar={ownAvatar}
+          initialOpen={state.settingsGroup} moderation={state.moderationStatus} onModerationShown={() => { state.moderationStatus = false; }}
+          onClose={() => { state.menuOpen = false; }} onSearch={() => { state.searchOpen = !state.searchOpen; }}
+          onProfile={() => void openOwn({ kind: "profile", id: "me" }, "profile")} onPalette={palette} onLegal={setLegalDoc} onPrivacyDialog={setPrivacyDialog} />
+        : state.menuOpen ? (
           <>
             <div className="settings-backdrop" aria-hidden="true" />
             <SettingsMenu
@@ -1258,10 +1264,11 @@ export default function AppShell({
         <div
           aria-hidden={chromeHidden || undefined}
           inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
+          onClickCapture={REFINED ? () => { state.menuOpen = false; } : undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
           <VoiceMiniPlayer />
-          <BottomNav active={section} palette={ui.palette} scrollRootToTop={scrollRootToTop} />
+          <BottomNav active={REFINED && state.menuOpen ? null : section} palette={ui.palette} scrollRootToTop={scrollRootToTop} />
         </div>
         {(filterVisible || mapVisible) && <ViewControls
           filterId={filterPanelId(section)}

@@ -203,6 +203,11 @@
   --bottom-nav-height: 64px;
   --button-label-size: 0.9375rem;
   --button-label-weight: 600;
+  --settings-you: #8a5a2b;
+  --settings-safety: #2f6d72;
+  --settings-app: #6b4f96;
+  --settings-help: #4d6a35;
+  --settings-tile-ink: #ffffff;
 }
 [data-design="refined"][data-palette="terracotta"], [data-design="refined"]:not([data-palette]) {
   --page: #fbf5ee;

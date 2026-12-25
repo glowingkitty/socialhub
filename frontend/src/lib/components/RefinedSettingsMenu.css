@@ -1,0 +1,101 @@
+/* The refined design's settings (docs/ui/refined, R2Settings and R2Privacy). Sizes from gen2.py. */
+.refined-settings.settings-menu.menu.sc-appshell {
+  position: fixed;
+  z-index: 75;
+  inset: 0;
+  display: block;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--page);
+  box-shadow: none;
+  color: var(--ink);
+}
+.refined-settings-list, .refined-settings-pane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--page); }
+.refined-settings-column {
+  box-sizing: border-box;
+  display: grid;
+  gap: 22px;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.refined-settings-column > * { min-width: 0; }
+.refined-settings-head { display: flex; align-items: center; gap: 12px; }
+.refined-settings-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.75rem; line-height: 36px; font-weight: 600; overflow-wrap: anywhere; }
+.refined-settings-list .refined-settings-head h2 { margin-inline: 4px; }
+
+.settings-me {
+  box-sizing: border-box; min-height: 107px;
+  display: flex; align-items: center; gap: 16px; width: 100%; padding: 16px;
+  border: 0; border-radius: 28px; background: var(--accent-soft); color: var(--ink); text-align: start;
+}
+.settings-me > svg { flex: none; color: var(--muted); }
+.settings-me-picture { display: grid; place-items: center; flex: none; width: 72px; height: 72px; overflow: hidden; border-radius: 50%; background: var(--settings-you); color: var(--settings-tile-ink); font-size: 1.75rem; font-weight: 600; }
+.settings-me-picture img { width: 100%; height: 100%; object-fit: cover; }
+.settings-me-text { display: grid; flex: 1; min-width: 0; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere; }
+.settings-me-text strong { font-size: 1.375rem; line-height: 1.25; font-weight: 600; color: var(--ink); }
+.settings-me-plan { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .8125rem; font-weight: 600; color: var(--accent); }
+
+.refined-settings .settings-menu-section { display: grid; gap: 8px; }
+.refined-settings .settings-page { display: grid; gap: 22px; animation: none; }
+.refined-settings ul.settings-groups { margin: 0; padding: 4px 0; list-style: none; animation: none; }
+.refined-settings .settings-menu-caption { margin: 0 4px; font-size: .875rem; line-height: 19px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+
+/* Rows and headings, on the menu, on every settings page and in the sheets they open. */
+[data-design="refined"] .settings-section { gap: 8px; }
+[data-design="refined"] .settings-section-title { margin: 0 4px; font-size: .875rem; line-height: 1.25; font-weight: 500; color: var(--muted); }
+[data-design="refined"] .settings-section-glyph { display: none; }
+[data-design="refined"] .settings-rows[data-grouped] { padding: 4px 0; border-radius: 24px; background: var(--surface); box-shadow: none; }
+[data-design="refined"] .settings-rows[data-grouped] > * + *, [data-design="refined"] .settings-rows[data-grouped] > .settings-rows > * + * { border-top: 0; }
+[data-design="refined"] .settings-row { min-height: 68px; padding: 8px 14px 8px 12px; column-gap: 14px; box-shadow: none; }
+[data-design="refined"] .settings-groups .settings-row { min-height: 60px; }
+[data-design="refined"] .settings-row-icon { border-radius: 13px; background: var(--settings-hue, var(--settings-safety)); color: var(--settings-tile-ink); }
+[data-design="refined"] .settings-row-icon[data-tone="danger"] { background: color-mix(in srgb, var(--error) 18%, transparent); color: var(--error); }
+[data-design="refined"] .settings-row-icon > svg { width: 21px; height: 21px; stroke-width: 2; }
+[data-design="refined"] .settings-row-label { font-weight: 500; }
+[data-design="refined"] .settings-row-detail { font-size: .8125rem; line-height: 1.25; }
+[data-design="refined"] .settings-row-arrow { justify-content: flex-end; gap: 14px; }
+[data-design="refined"] .settings-row-arrow > svg { width: 20px; height: 20px; }
+[data-design="refined"] .settings-row-value { max-width: 11em; font-size: .875rem; }
+[data-design="refined"] .settings-row-switch { width: 52px; height: 32px; background: var(--surface-strong); }
+[data-design="refined"] .settings-row-switch::after { top: 4px; left: 4px; width: 24px; height: 24px; background: var(--muted); box-shadow: none; }
+[data-design="refined"] .settings-row-input:checked + .settings-row-switch { background: var(--accent); }
+[data-design="refined"] .settings-row-input:checked + .settings-row-switch::after { background: var(--inverse); transform: translateX(20px); }
+.settings-networks { display: flex; gap: 6px; }
+.settings-networks > span { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.settings-networks .crosspost-platform-icon { width: 13px; height: 13px; }
+
+/* Laptop and iPad sideways, with a page open: the list and its bar on the left, the page beside it. */
+@media (min-width: 900px) {
+  .refined-settings[data-page] .refined-settings-list { inset-inline-end: auto; width: var(--list-column); }
+  .refined-settings[data-page] .refined-settings-list .refined-settings-column { padding-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 32px); }
+  .refined-settings[data-page] .refined-settings-pane {
+    inset-block: 16px; inset-inline: var(--list-column) 16px; border-radius: 32px;
+    background: color-mix(in srgb, var(--surface) 50%, var(--page));
+  }
+  .refined-settings[data-page] .refined-settings-pane .refined-settings-column { width: min(100%, 600px); }
+  /* The list fades into the page above the bar. */
+  .refined-settings[data-page]::after {
+    content: ""; position: absolute; inset: auto auto 0 0; width: var(--list-column); height: 120px;
+    background: linear-gradient(to bottom, transparent, var(--page) 72%); pointer-events: none;
+  }
+  :root[data-design="refined"] .app-shell:has(> .refined-settings[data-page]) > .nav-position.sc-appshell {
+    z-index: 76; inset-inline-start: 12px; width: calc(var(--list-column) - 24px); transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .refined-settings-pane { animation: refined-settings-in 180ms ease-out; }
+}
+@keyframes refined-settings-in { from { opacity: 0; transform: translateX(12px); } }
+/* A notice inside a card keeps clear of its edge. */
+[data-design="refined"] .settings-rows[data-grouped] > .settings-notice { margin: 8px 12px; }
+/* One thing at a time below 900 px: the menu behind an open page is out of reach, also for a
+   keyboard or screen reader. */
+@media (max-width: 899.98px) {
+  .refined-settings[data-page] .refined-settings-list { visibility: hidden; }
+}
