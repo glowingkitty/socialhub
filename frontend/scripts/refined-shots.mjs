@@ -43,6 +43,8 @@ const SHOTS = {
   "app-where": "/people", "app-people-swipe": "/people", "app-people-pull": "/people", "app-people-down": "/people",
   "settings-networks": preview("RefinedSettingsMenu"), "app-settings": "/people", ...Object.fromEntries(["account", "plan", "connected", "privacy", "security", "notifications", "appearance", "ai", "storage", "backups", "report-problem", "legal"].map((id) => [`app-settings-${id}`, "/people"])),
   "app-chat": CHAT, "app-chat-emoji": CHAT, "app-chat-stickers": CHAT, "app-chat-recording": CHAT, "app-chat-project": CHAT, "app-chats-catchup": "/chats", "app-events-chat": "/events?panel=chat%3Alena",
+  "app-event": "/?panel=event:crafting#events", "app-space": "/?panel=space:xhain#spaces",
+  // An opened item's sections: "app-event@People" presses that section first.
   "app-person": "/people", "app-scrolled": "/spaces",
   "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-posts-filter": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };
@@ -51,8 +53,6 @@ const PRESS = {
   "post-too-long": ["textarea"], "post-writing": ["textarea", "[data-channel=ch_mastodon]", "[data-channel=ch_mastodon]"], "post-later": ["textarea"],
   "post-add": ["button[aria-label='Add to your post']"], "post-place": [".post-box-place"],
   "post-poll": ["button[aria-label='Add to your post']", ".post-box-tiles button:nth-child(6)"], "app-post-writing": ["[data-post-composer] textarea"],
-  "app-event": "/?panel=event:crafting#events", "app-space": "/?panel=space:xhain#spaces",
-  // An opened item's sections: "app-event@People" presses that section first.
 };
 const look = (path, theme) => { const url = new URL(path, base); url.searchParams.set("design", "refined"); url.searchParams.set("theme", theme); return url.pathname + url.search + url.hash; };
 /** What stands open in an open chat before the picture. */
