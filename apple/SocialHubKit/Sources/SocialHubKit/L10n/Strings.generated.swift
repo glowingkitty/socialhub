@@ -1409,6 +1409,8 @@ extension L10n {
         public static var a11yCancelRecording: String { L10n.string("chats.a11yCancelRecording", "Cancel recording") }
         /// Caption
         public static var a11yCaption: String { L10n.string("chats.a11yCaption", "Caption") }
+        /// More choices for {name}
+        public static func a11yCatchUpMore(name: String) -> String { L10n.format("chats.a11yCatchUpMore", "More choices for %1$@", [L10n.Arg.string(name)]) }
         /// Chat info
         public static var a11yChatInfo: String { L10n.string("chats.a11yChatInfo", "Chat info") }
         /// Chat info for {name}
@@ -1555,6 +1557,8 @@ extension L10n {
         public static func a11yRemoveVideo(number: String) -> String { L10n.format("chats.a11yRemoveVideo", "Remove video %1$@", [L10n.Arg.string(number)]) }
         /// Remove your {emoji} reaction ({count})
         public static func a11yRemoveYourReaction(emoji: String, count: String) -> String { L10n.format("chats.a11yRemoveYourReaction", "Remove your %1$@ reaction (%2$@)", [L10n.Arg.string(emoji), L10n.Arg.string(count)]) }
+        /// Reply to {name}
+        public static func a11yReplyTo(name: String) -> String { L10n.format("chats.a11yReplyTo", "Reply to %1$@", [L10n.Arg.string(name)]) }
         /// Resume recording
         public static var a11yResumeRecording: String { L10n.string("chats.a11yResumeRecording", "Resume recording") }
         /// , call in progress
@@ -1707,6 +1711,8 @@ extension L10n {
         public static var cameraRecordingFailed: String { L10n.string("chats.cameraRecordingFailed", "Couldn’t record the video. Try again.") }
         /// Add a caption
         public static var captionPlaceholder: String { L10n.string("chats.captionPlaceholder", "Add a caption") }
+        /// Time to catch up?
+        public static var catchUpHeading: String { L10n.string("chats.catchUpHeading", "Time to catch up?") }
         /// chat
         public static var chatFallbackName: String { L10n.string("chats.chatFallbackName", "chat") }
         /// This conversation is no longer on this device.
@@ -1729,6 +1735,8 @@ extension L10n {
         public static var clearForEveryone: String { L10n.string("chats.clearForEveryone", "Clear for everyone") }
         /// Write a message…
         public static var composerPlaceholder: String { L10n.string("chats.composerPlaceholder", "Write a message…") }
+        /// Message {name}
+        public static func composerTo(name: String) -> String { L10n.format("chats.composerTo", "Message %1$@", [L10n.Arg.string(name)]) }
         /// {count, plural, one {# conversations} other {# conversations}}
         public static func conversationCount(count: Int) -> String { L10n.plural("chats.conversationCount", count: count, english: L10n.Forms(one: "%1$lld conversations", other: "%1$lld conversations"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Couldn’t copy the message.
@@ -2297,6 +2305,8 @@ extension L10n {
         public static var saveEdit: String { L10n.string("chats.saveEdit", "Save edit") }
         /// Saving…
         public static var saving: String { L10n.string("chats.saving", "Saving…") }
+        /// Say hi
+        public static var sayHi: String { L10n.string("chats.sayHi", "Say hi") }
         /// People can still take screenshots or screen recordings in a browser.
         public static var screenshotWarning: String { L10n.string("chats.screenshotWarning", "People can still take screenshots or screen recordings in a browser.") }
         /// Search chats
@@ -2477,6 +2487,8 @@ extension L10n {
         public static func youMetAt(place: String) -> String { L10n.format("chats.youMetAt", "You met at %1$@", [L10n.Arg.string(place)]) }
         /// You met at {place} · {when}
         public static func youMetAtWhen(place: String, when: String) -> String { L10n.format("chats.youMetAtWhen", "You met at %1$@ · %2$@", [L10n.Arg.string(place), L10n.Arg.string(when)]) }
+        /// Your turn
+        public static var yourTurn: String { L10n.string("chats.yourTurn", "Your turn") }
     }
 
     public enum Checkins {

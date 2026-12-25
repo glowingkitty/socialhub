@@ -12266,6 +12266,23 @@
         }
       }
     },
+    "chats.a11yCatchUpMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More choices for %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Möglichkeiten für %1$@"
+          }
+        }
+      }
+    },
     "chats.a11yChatInfo": {
       "extractionState": "manual",
       "localizations": {
@@ -13553,6 +13570,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deine %1$@-Reaktion entfernen (%2$@)"
+          }
+        }
+      }
+    },
+    "chats.a11yReplyTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ antworten"
           }
         }
       }
@@ -14897,6 +14931,24 @@
         }
       }
     },
+    "chats.catchUpHeading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time to catch up?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mal wieder melden?"
+          }
+        }
+      },
+      "comment": "heading above one person you haven't talked to for a while"
+    },
     "chats.chatFallbackName": {
       "extractionState": "manual",
       "localizations": {
@@ -15085,6 +15137,24 @@
           }
         }
       }
+    },
+    "chats.composerTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht an %1$@"
+          }
+        }
+      },
+      "comment": "placeholder of the message field; {name} is a first name or a group's name"
     },
     "chats.conversationCount": {
       "extractionState": "manual",
@@ -20222,6 +20292,24 @@
         }
       }
     },
+    "chats.sayHi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say hi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hallo sagen"
+          }
+        }
+      },
+      "comment": "short button that opens the chat with that person"
+    },
     "chats.screenshotWarning": {
       "extractionState": "manual",
       "localizations": {
@@ -21844,6 +21932,24 @@
         }
       },
       "comment": "when: a formatted date"
+    },
+    "chats.yourTurn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your turn"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dran"
+          }
+        }
+      },
+      "comment": "heading above chats waiting for your reply"
     },
     "checkins.alsoNotify": {
       "extractionState": "manual",

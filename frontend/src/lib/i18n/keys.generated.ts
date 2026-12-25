@@ -697,6 +697,7 @@ export interface MessageParams {
   "chats.a11yCameraPreview": undefined;
   "chats.a11yCancelRecording": undefined;
   "chats.a11yCaption": undefined;
+  "chats.a11yCatchUpMore": { "name": string | number };
   "chats.a11yChatInfo": undefined;
   "chats.a11yChatInfoFor": { "name": string | number };
   "chats.a11yChatVideo": undefined;
@@ -770,6 +771,7 @@ export interface MessageParams {
   "chats.a11yRemovePhoto": { "number": string | number };
   "chats.a11yRemoveVideo": { "number": string | number };
   "chats.a11yRemoveYourReaction": { "emoji": string | number; "count": string | number };
+  "chats.a11yReplyTo": { "name": string | number };
   "chats.a11yResumeRecording": undefined;
   "chats.a11yRowCall": undefined;
   "chats.a11yRowGroup": undefined;
@@ -846,6 +848,7 @@ export interface MessageParams {
   "chats.cameraPossiblyInUse": undefined;
   "chats.cameraRecordingFailed": undefined;
   "chats.captionPlaceholder": undefined;
+  "chats.catchUpHeading": undefined;
   "chats.chatFallbackName": undefined;
   "chats.chatNoLongerOnDevice": undefined;
   "chats.checkBeforeOpening": undefined;
@@ -857,6 +860,7 @@ export interface MessageParams {
   "chats.clearFilter": undefined;
   "chats.clearForEveryone": undefined;
   "chats.composerPlaceholder": undefined;
+  "chats.composerTo": { "name": string | number };
   "chats.conversationCount": { "count": number };
   "chats.copyError": undefined;
   "chats.couldntLoad": undefined;
@@ -1141,6 +1145,7 @@ export interface MessageParams {
   "chats.roughTranscriptHint": undefined;
   "chats.saveEdit": undefined;
   "chats.saving": undefined;
+  "chats.sayHi": undefined;
   "chats.screenshotWarning": undefined;
   "chats.searchChats": undefined;
   "chats.searchEmoji": undefined;
@@ -1231,6 +1236,7 @@ export interface MessageParams {
   "chats.you": undefined;
   "chats.youMetAt": { "place": string | number };
   "chats.youMetAtWhen": { "place": string | number; "when": string | number };
+  "chats.yourTurn": undefined;
   "checkins.alsoNotify": undefined;
   "checkins.alsoNotifyHint": undefined;
   "checkins.areYouAt": { "place": string | number };

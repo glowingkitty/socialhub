@@ -124,5 +124,9 @@
   "loadingOlder": "Row at the top of a chat while older messages load",
   "startNotifications": "Chat start settings row",
   "startOn": "Notifications are on",
-  "startMuted": "Notifications are muted"
+  "startMuted": "Notifications are muted",
+  "catchUpHeading": "heading above one person you haven't talked to for a while",
+  "yourTurn": "heading above chats waiting for your reply",
+  "sayHi": "short button that opens the chat with that person",
+  "composerTo": "placeholder of the message field; {name} is a first name or a group's name"
 }
