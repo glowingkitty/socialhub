@@ -16,7 +16,11 @@ export const openDevices = (page: Page) => behindRow(page, 'security-devices-row
 /** Where the recovery key is created, replaced and removed. */
 export const openRecoveryKey = (page: Page) => behindRow(page, 'security-recovery', 'Recovery key');
 
-/** Back from one of the two to the Security page. */
+/** Where backup codes are made and counted, and where passkeys are renamed and removed. */
+export const openBackupCodes = (page: Page) => behindRow(page, 'security-backup-codes', 'Backup codes');
+export const openPasskeys = (page: Page) => behindRow(page, 'security-passkeys', 'Passkeys');
+
+/** Back from one of these to the Security page. */
 export async function closePart(page: Page, part: Locator) {
   if (!(await inNewLook(page))) return;
   await page.keyboard.press('Escape');
