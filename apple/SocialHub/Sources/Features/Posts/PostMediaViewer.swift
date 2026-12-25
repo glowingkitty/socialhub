@@ -76,6 +76,9 @@ struct PostMediaViewer: View {
     @GestureState private var drag: CGSize = .zero
     @FocusState private var keyboardFocused: Bool
 
+    /// Refined design: the colour of the picture on screen.
+    @State private var tint: UInt32?
+
     static let stageColor = Color.hex(0x151515)
     private var pinchFactor: CGFloat { pinch * touchPinch }
     private var currentIndex: Int { index ?? initialIndex }
@@ -111,8 +114,14 @@ struct PostMediaViewer: View {
             let item = post
             let pull = pullProgress(in: proxy.size)
             ZStack(alignment: .topLeading) {
-                Self.stageColor.opacity(1 - pull * 0.85).ignoresSafeArea()
-                stage(item, size: proxy.size)
+                if RefinedDesign.isOn {
+                    RefinedViewerBackdrop(tint: tint).opacity(1 - pull * 0.85).ignoresSafeArea()
+                } else {
+                    Self.stageColor.opacity(1 - pull * 0.85).ignoresSafeArea()
+                }
+                let room = mediaRoom(proxy)
+                stage(item, size: room.size)
+                    .offset(y: room.minY)
                     .focusable()
                     .focused($keyboardFocused)
                     .focusEffectDisabled()
@@ -122,7 +131,7 @@ struct PostMediaViewer: View {
                         .padding(.leading, 16)
                         .allowsHitTesting(false)
                 }
-                chrome(item, size: proxy.size)
+                anyChrome(item, proxy: proxy)
                     .opacity(immersive ? 0 : 1 - pull)
                     .allowsHitTesting(!immersive)
                     .accessibilityHidden(immersive)
@@ -146,7 +155,7 @@ struct PostMediaViewer: View {
         }
         // The comments drawer's options menu, report sheet and delete dialog show over the viewer
         // (the shell's layers sit under the cover; web ActionsMenu/ReportSheet inside the viewer).
-        .modifier(PostActionsHost(onPostHidden: { if $0 == post.id { leave() } }))
+        .modifier(PostActionsHost(onPostHidden: { if $0 == post.id { leave() } }, details: RefinedDesign.isOn))
         .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
         .interactiveDismissDisabled()
@@ -551,6 +560,7 @@ struct PostMediaViewer: View {
         }
         loadedVideo = nil
         loadVideoIfReady()
+        loadTint()
     }
 
     /// Plays a local or live video once its file is on this device (a live one arrives after
@@ -603,6 +613,129 @@ struct PostMediaViewer: View {
         withAnimation(Motion.page(reduced: reduced), completionCriteria: .logicallyComplete) {
             shown = false
         } completion: { complete() }
+    }
+
+    // MARK: Refined design
+
+    private func layout(_ proxy: GeometryProxy) -> RefinedViewerLayout {
+        RefinedViewerLayout(size: proxy.size, safe: proxy.safeAreaInsets, comments: commentsOpen)
+    }
+
+    /// The picture's room: all of it, or what the comments leave (refined).
+    private func mediaRoom(_ proxy: GeometryProxy) -> CGRect {
+        RefinedDesign.isOn ? layout(proxy).media : CGRect(origin: .zero, size: proxy.size)
+    }
+
+    @ViewBuilder private func anyChrome(_ item: Post, proxy: GeometryProxy) -> some View {
+        if RefinedDesign.isOn {
+            refinedChrome(item, layout: layout(proxy))
+        } else {
+            chrome(item, size: proxy.size)
+        }
+    }
+
+    private func loadTint() {
+        guard RefinedDesign.isOn, draft == nil else { return }
+        let item = post, attachment = local, store = model.postMedia
+        Task { @MainActor in
+            let found = await PictureLook.tint(of: item, attachment: attachment, store: store)
+            if post.id == item.id, local?.id == attachment?.id { tint = found }
+        }
+    }
+
+    private func refinedChrome(_ item: Post, layout: RefinedViewerLayout) -> some View {
+        let faded = overlaysFaded ? 0.0 : 1.0
+        return ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                footer(item, height: layout.size.height, layout: layout)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("media-footer-\(item.id)")
+            }
+            .modifier(GivesWay(hidden: layout.covered, opacity: faded))
+            if draft == nil {
+                refinedActions(item)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("media-actions-\(item.id)")
+                    .padding(.bottom, layout.wide ? 40 : layout.bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.wide ? .trailing : .bottomTrailing)
+                    .padding(.trailing, RefinedViewerLayout.side + layout.panelRoom)
+                    .modifier(GivesWay(hidden: layout.covered, opacity: faded))
+            }
+            if layout.wide { refinedArrows(item, layout: layout).opacity(faded) }
+            refinedTop(item, layout: layout, faded: faded)
+            if commentsOpen {
+                RefinedViewerComments(post: item, layout: layout, close: closeComments)
+                    .environment(\.colorScheme, theme.isDark ? .dark : .light)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .transition(reduced ? .opacity : .move(edge: layout.wide ? .trailing : .bottom))
+                    .zIndex(3)
+            }
+        }
+    }
+
+    private func refinedTop(_ item: Post, layout: RefinedViewerLayout, faded: Double) -> some View {
+        HStack(spacing: 10) {
+            RefinedViewerButton(icon: .x, label: L10n.Posts.a11yCloseFullscreen, size: 52, iconSize: 24, identifier: "close-media") { leave() }
+            Spacer(minLength: 0)
+            if draft == nil, !layout.covered, PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel().opacity(faded) }
+            if showsPostOptions(item) { PostOptionsButton(post: item, viewer: true).opacity(faded) }
+        }
+        .padding(.top, layout.top)
+        .padding(.leading, RefinedViewerLayout.side)
+        .padding(.trailing, RefinedViewerLayout.side + layout.panelRoom)
+    }
+
+    private func refinedActions(_ item: Post) -> some View {
+        VStack(spacing: 12) {
+            PostLikeButton(liked: item.liked, likes: item.likes, fullscreen: true) {
+                if !item.liked { Haptics.like() }
+                model.togglePostLike(item.id)
+            }
+            .id(item.id)
+            .disabled(model.guest.active)
+            .accessibilityIdentifier("media-like")
+            RefinedViewerButton(icon: .messageCircle, label: L10n.Posts.a11yShowComments, count: item.comments.count,
+                                identifier: "media-comments") {
+                if commentsOpen { closeComments() } else { openComments() }
+            }
+            .accessibilityValue(L10n.Posts.a11yCommentCount(count: item.comments.count))
+            if model.showsShareAction(item) {
+                RefinedViewerButton(icon: .share2, label: L10n.Posts.share, identifier: "media-share") { shareOpen = true }
+                    .background { if shareOpen { PostShare(post: item, close: { shareOpen = false }) } }
+            }
+        }
+    }
+
+    /// Wide windows only: on phone and iPad a swipe changes the post.
+    private func refinedArrows(_ item: Post, layout: RefinedViewerLayout) -> some View {
+        let forward = canGoForward || endsHere
+        let away = layout.arrow(buttons: draft != nil ? 0 : model.showsShareAction(item) ? 3 : 2)
+        return ZStack {
+            if canGoBack {
+                RefinedViewerButton(icon: .chevronUp, label: L10n.Posts.a11yPreviousMedia, size: 48, iconSize: 22,
+                                    identifier: "media-previous") { move(-1, size: layout.media.size) }
+                    .offset(y: -away)
+            }
+            if forward {
+                RefinedViewerButton(icon: .chevronDown, label: L10n.Posts.a11yNextMedia, size: 48, iconSize: 22,
+                                    identifier: "media-next") { move(1, size: layout.media.size) }
+                    .offset(y: away)
+            }
+        }
+        .padding(.bottom, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .padding(.trailing, RefinedViewerLayout.side + 4 + layout.panelRoom)
+    }
+
+    /// Hidden for the eye, the finger and VoiceOver while the comments cover it.
+    private struct GivesWay: ViewModifier {
+        let hidden: Bool
+        let opacity: Double
+
+        func body(content: Content) -> some View {
+            content.opacity(hidden ? 0 : opacity).allowsHitTesting(!hidden).accessibilityHidden(hidden)
+        }
     }
 
     // MARK: Chrome
@@ -700,9 +833,9 @@ struct PostMediaViewer: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(theme.accent)
+                .foregroundStyle(RefinedDesign.isOn ? Color.white : theme.accent)
                 .frame(width: 44, height: 44)
-                .background(theme.surface, in: Circle())
+                .background(RefinedDesign.isOn ? RefinedViewerColors.round : theme.surface, in: Circle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
@@ -767,7 +900,9 @@ struct PostMediaViewer: View {
     }
 
     private func showsPostOptions(_ item: Post) -> Bool {
-        draft == nil && !model.guest.active && !model.isOwnPost(item) && model.canManagePost(item)
+        // Refined: always, it also has the post's details.
+        if RefinedDesign.isOn { return draft == nil }
+        return draft == nil && !model.guest.active && !model.isOwnPost(item) && model.canManagePost(item)
     }
 
     private func actionTile(icon: ShIcon, count: Int) -> some View {
@@ -780,8 +915,17 @@ struct PostMediaViewer: View {
         .background(theme.surface, in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func footer(_ item: Post, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    @ViewBuilder private func footer(_ item: Post, height: CGFloat, layout: RefinedViewerLayout? = nil) -> some View {
+        if let layout {
+            footerContent(item, height: height, layout: layout)
+                .modifier(RefinedViewerFooterSurface(insets: layout.text(draft: draft != nil)))
+        } else {
+            currentFooter(item, height: height)
+        }
+    }
+
+    private func footerContent(_ item: Post, height: CGFloat, layout: RefinedViewerLayout?) -> some View {
+        VStack(alignment: .leading, spacing: layout == nil ? 8 : 14) {
             if playback.active {
                 if draft == nil, !captionOpen { audioSubtitles }
                 playbackControls
@@ -797,7 +941,12 @@ struct PostMediaViewer: View {
                         .padding(.horizontal, -14)
                 }
                 if !SharedPostLink.gatheringReferences(in: item.text).text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    caption(item, height: height)
+                    if let layout {
+                        RefinedViewerText(text: captionText(item), size: layout.middle ? 18 : 16, maximum: height * 0.38)
+                            .id(item.id)
+                    } else {
+                        caption(item, height: height)
+                    }
                 }
                 if let document = local?.document {
                     HStack(spacing: 10) {
@@ -818,6 +967,10 @@ struct PostMediaViewer: View {
                 authorRow(item)
             }
         }
+    }
+
+    private func currentFooter(_ item: Post, height: CGFloat) -> some View {
+        footerContent(item, height: height, layout: nil)
         .foregroundStyle(.white)
         .padding(.horizontal, 18)
         .padding(.top, 16)
@@ -1007,8 +1160,41 @@ struct PostMediaViewer: View {
 
     private func authorRow(_ item: Post) -> some View {
         TimelineView(.periodic(from: .now, by: 60)) { _ in
-            authorRow(item, time: PostTime.label(item, now: Date()))
+            if RefinedDesign.isOn {
+                refinedAuthorRow(item, time: PostTime.label(item, now: Date()))
+            } else {
+                authorRow(item, time: PostTime.label(item, now: Date()))
+            }
         }
+    }
+
+    private func openAuthor(_ item: Post) {
+        dismiss {
+            close()
+            closeContainer?()
+            animate(reduced, Motion.page(reduced:)) { model.openPostAuthor(item.authorId) }
+        }
+    }
+
+    private func refinedAuthorRow(_ item: Post, time: String) -> some View {
+        let author = model.person(item.authorId)
+        let name = author.map { DisplayName.postAuthor($0, post: item, own: model.isOwnPost(item)) } ?? ""
+        return HStack(spacing: 12) {
+            RefinedViewerAuthor(post: item, author: author, name: name, time: time) { openAuthor(item) }
+            if onPost != nil {
+                Button { leave(postId: item.id) } label: {
+                    Text(L10n.Posts.viewPost).font(RefinedText.smallStrong)
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(RefinedViewerColors.round, in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("media-view-post")
+            }
+        }
+    }
+
+    private func captionText(_ item: Post) -> AttributedString {
+        SearchHighlight.text(SharedPostLink.gatheringReferences(in: item.text).text, query: query, theme: theme)
     }
 
     private func authorRow(_ item: Post, time: String) -> some View {

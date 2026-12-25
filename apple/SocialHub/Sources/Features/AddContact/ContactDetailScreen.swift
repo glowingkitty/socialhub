@@ -29,6 +29,7 @@ struct ContactDetailScreen: View {
     @State private var menuOpen = false
     @State private var metRequest = 0
     @State private var pendingMet = false
+    @State private var changingMet = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -37,6 +38,7 @@ struct ContactDetailScreen: View {
             let topOffset: CGFloat = inPane ? 0 : TopBar.height
             if let contact = model.savedContact(contactId) {
                 page(contact, width: proxy.size.width, wide: wide, inPane: inPane, topOffset: topOffset)
+                    .background(theme.profileGround(beside: inPane))
             } else {
                 missing(top: inPane ? 20 : 70)
             }
@@ -59,13 +61,14 @@ struct ContactDetailScreen: View {
     // MARK: Page
 
     private func page(_ contact: SavedContact, width: CGFloat, wide: Bool, inPane: Bool, topOffset: CGFloat) -> some View {
-        let tabs = ProfileTab.order(contact: true, wide: wide)
-        let contentWidth = max(0, min(width - 28, 700))
+        let tabs = ProfileTab.order(contact: true, wide: wide && !RefinedDesign.isOn)
+        let contentWidth = max(0, !RefinedDesign.isOn ? min(width - 28, 700) : width >= 700 ? min(width - 48, 640) : width - 32)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
-                    header(contact, wide: wide, topOffset: topOffset)
+                    header(contact, wide: RefinedDesign.isOn ? inPane || width >= 700 : wide, topOffset: topOffset, ground: theme.profileGround(beside: inPane))
                     ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth, width: width,
+                                        icon: RefinedDesign.isOn ? { RefinedIcons.section[$0.rawValue] ?? .sparkles } : nil,
                                         title: { $0.label }, identifier: { "profile-tab-" + $0.rawValue },
                                     select: { next in
                                         Haptics.tap()
@@ -92,14 +95,19 @@ struct ContactDetailScreen: View {
         }
         .overlayPreferenceValue(ProfileRelationAnchorKey.self) { anchor in
             GeometryReader { proxy in
-                if menuOpen, let anchor {
+                if menuOpen, !RefinedDesign.isOn, let anchor {
                     relationMenu(contact, trigger: proxy[anchor], size: proxy.size)
                 }
             }
         }
+        .refinedSheet(isPresented: Binding(get: { RefinedDesign.isOn && menuOpen }, set: { menuOpen = $0 })) { relationSheet(contact) }
+        .refinedSheet(isPresented: $changingMet) {
+            MetSheet(name: ProfileInfo.firstName(ContactBook.displayName(contact)), place: contact.meetingPlace,
+                     save: { model.saveMetPlace($0, contact: contact) }) { changingMet = false }
+        }
     }
 
-    private func header(_ contact: SavedContact, wide: Bool, topOffset: CGFloat) -> some View {
+    private func header(_ contact: SavedContact, wide: Bool, topOffset: CGFloat, ground: Color) -> some View {
         _ = model.contactPhotoRevision
         let name = ContactBook.displayName(contact)
         let photo = ContactPhotoStore.shared.data(contact.photoId)
@@ -107,16 +115,102 @@ struct ContactDetailScreen: View {
         let metAt = contact.meetingPlace.flatMap { $0.name.isEmpty ? nil : MeetingDate.summary($0) }
         return ProfileHeaderView(name: name, photo: nil, personId: ContactBook.person(contact).id, photoData: photo,
                                  portraitLabel: photo == nil ? name : L10n.People.photoOf(name: name),
-                                 lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,
-                                 onMetAt: { openMet(contact.meetingPlace) },
+                                 lives: lives, metAt: metAt, metPlace: contact.meetingPlace.flatMap { $0.name.isEmpty ? nil : $0 }, topOffset: topOffset, wide: wide,
+                                 onMetAt: { if RefinedDesign.isOn { changingMet = true } else { openMet(contact.meetingPlace) } },
                                  backgroundContactPhotoId: contact.backgroundId,
                                  onEditPicture: { origin in
                                      if contact.photoId == nil { choosingPhoto = true }
                                      else { model.contactMedia = .init(contactId: contact.id, kind: .picture, origin: origin) }
                                  },
-                                 onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }, badges: true) {
-            actions(contact, name: name)
+                                 onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }, badges: true, ground: ground) {
+            if RefinedDesign.isOn { refinedActions(contact, name: name) } else { actions(contact, name: name) }
         }
+    }
+
+    /// Message between Call and how you know them (web ProfileHeader `refinedActions`).
+    private func refinedActions(_ contact: SavedContact, name: String) -> some View {
+        let first = ProfileInfo.firstName(name)
+        let messenger = ContactInvite.messageTarget(contact)
+        let dial = contact.phone.filter { $0.isNumber || $0 == "+" }
+        return VStack(spacing: 8) {
+            ProfileActionRow {
+                RefinedRoundButton(icon: .phone, label: L10n.Profile.callPerson, tone: .soft, size: RefinedTokens.actionButton, iconSize: 28,
+                                   filled: true, identifier: "profile-call") {
+                    Haptics.tap()
+                    if let url = URL(string: "tel:" + dial) { openURL(url) }
+                }
+                .disabled(dial.isEmpty)
+            } main: {
+                RefinedMainButton(title: L10n.Profile.message, icon: .messageCircle, iconFilled: true, name: L10n.Profile.a11yMessage(name: first),
+                                  minWidth: 120, identifier: "profile-message") {
+                    Haptics.tap()
+                    model.contactMessage(contact.id, reduced: reduced)
+                }
+                .accessibilityHint(messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger)
+            } trailing: {
+                if !ContactBook.importedWithoutMeeting(contact) {
+                    ProfileRelationButton(relation: relation(contact)) { menuOpen = true }
+                }
+            }
+            if model.canInviteContact(contact) {
+                Button {
+                    Haptics.tap()
+                    Task { await model.inviteContact(contact) }
+                } label: {
+                    HStack(spacing: 8) {
+                        RefinedIcon(.userPlus, size: 18)
+                        Text(L10n.People.a11yInviteName(name: first)).font(.lexend(15, .medium))
+                    }
+                    .foregroundStyle(theme.accent)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityIdentifier("contact-invite")
+            }
+            if dial.isEmpty { addPhone(contact) }
+        }
+    }
+
+    private func relationSheet(_ contact: SavedContact) -> some View {
+        let name = ContactBook.displayName(contact)
+        let first = ProfileInfo.firstName(name)
+        let key = CatchUp.contactKey(contact.id)
+        let never = CatchUpScheduler.shared.isNever(key)
+        let portrait: AnyView = if let image = PlatformImage.image(ContactPhotoStore.shared.data(contact.photoId)) {
+            AnyView(image.resizable().aspectRatio(contentMode: .fill))
+        } else {
+            AnyView(PersonPhoto(person: ContactBook.person(contact), size: 104))
+        }
+        return ProfileRelationSheet(portrait: portrait, name: first, relation: relation(contact), actions: [
+            RefinedAction(icon: .bell, label: never ? L10n.Notifications.catchUpResumeName(name: first) : L10n.Notifications.catchUpStopName(name: first),
+                          identifier: "relation-catch-up") { CatchUpScheduler.shared.setNever(key, !never) }
+        ], choose: { setRelation(contact, $0) }, close: { menuOpen = false })
+    }
+
+    private func setRelation(_ contact: SavedContact, _ value: ProfileRelation) {
+        guard value != relation(contact) else { return }
+        let first = ProfileInfo.firstName(ContactBook.displayName(contact))
+        Haptics.tap()
+        model.contactSetRelation(contact.id, value)
+        AccessibilityNotification.Announcement(value == .closeFriend ? L10n.People.nowCloseFriend(name: first) : L10n.People.nowMet(name: first)).post()
+    }
+
+    /// Opens the phone field in About me.
+    private func addPhone(_ contact: SavedContact) -> some View {
+        Button {
+            Haptics.tap()
+            if tab != .aboutMe { tab = .aboutMe }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 80_000_000)
+                NotificationCenter.default.post(name: .reachAddPhone, object: contact.id)
+            }
+        } label: {
+            Text(L10n.Profile.noPhoneAdd).font(.lexend(13)).underline().foregroundStyle(theme.accent)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier("profile-call-add-phone")
     }
 
     private func actions(_ contact: SavedContact, name: String) -> some View {
@@ -151,20 +245,7 @@ struct ContactDetailScreen: View {
                 }
             }
         }
-        if dial.isEmpty {
-            Button {
-                Haptics.tap()
-                if tab != .aboutMe { tab = .aboutMe }
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 80_000_000)
-                    NotificationCenter.default.post(name: .reachAddPhone, object: contact.id)
-                }
-            } label: {
-                Text(L10n.Profile.noPhoneAdd).font(.lexend(13)).underline().foregroundStyle(theme.accent)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityIdentifier("profile-call-add-phone")
-        }
+        if dial.isEmpty { addPhone(contact) }
         }
         .frame(maxWidth: 360)
     }
@@ -214,11 +295,7 @@ struct ContactDetailScreen: View {
             OverlayBackdrop { menuOpen = false }
             ProfileRelationMenu(relation: current, canRemove: false, choose: { value in
                 menuOpen = false
-                guard value != current else { return }
-                Haptics.tap()
-                model.contactSetRelation(contact.id, value)
-                let note = value == .closeFriend ? L10n.People.nowCloseFriend(name: first) : L10n.People.nowMet(name: first)
-                AccessibilityNotification.Announcement(note).post()
+                setRelation(contact, value)
             }, remove: {
                 menuOpen = false
             }, catchUp: (key: CatchUp.contactKey(contact.id), name: first))

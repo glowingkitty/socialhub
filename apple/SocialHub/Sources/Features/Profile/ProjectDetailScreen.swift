@@ -23,6 +23,22 @@ struct ProjectDetailScreen: View {
     enum Lookup { case idle, loading, missing }
 
     var body: some View {
+        page.task(id: projectId) {
+            guard model.project(projectId) == nil, model.liveItems != nil else { return }
+            lookup = .loading
+            lookup = await model.loadProject(projectId) ? .idle : .missing
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        if RefinedDesign.isOn, let project = model.project(projectId) {
+            RefinedProjectPage(project: project)
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         GatheringDetailPage(identifier: "project-detail", breadcrumb: L10n.Events.projects) {
             if let project = model.project(projectId) {
                 detail(project)
@@ -32,11 +48,6 @@ struct ProjectDetailScreen: View {
             } else {
                 GatheringMissing(text: L10n.Events.projectUnavailable)
             }
-        }
-        .task(id: projectId) {
-            guard model.project(projectId) == nil, model.liveItems != nil else { return }
-            lookup = .loading
-            lookup = await model.loadProject(projectId) ? .idle : .missing
         }
     }
 

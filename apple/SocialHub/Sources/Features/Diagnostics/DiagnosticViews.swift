@@ -233,7 +233,7 @@ struct DiagnosticSettingsView: View {
     }
 }
 
-private struct DiagnosticEntries: View {
+struct DiagnosticEntries: View {
     @Environment(\.theme) private var theme
     let entries: [[UInt64]]
 

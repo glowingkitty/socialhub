@@ -15,15 +15,37 @@ struct BottomNav: View {
     var widthLimit: CGFloat = Self.maxWidth
     let select: (AppSection) -> Void
 
-    static let height: CGFloat = 59
-    static let maxWidth: CGFloat = 374
+    static let height: CGFloat = RefinedDesign.isOn ? RefinedBottomBar.height : 59
+    static let maxWidth: CGFloat = RefinedDesign.isOn ? RefinedBottomBar.maxWidth : 374
     static let splitWidth: CGFloat = 256
     /// From this width (every iPad in portrait) the floating buttons fit beside the centred bar and
     /// share its row; narrower screens and phones in landscape stack them above it (web
     /// `@media (min-width: 730px) and (min-height: 500px)`).
-    static func fitsButtonsBeside(_ size: CGSize) -> Bool { size.width >= 730 && size.height >= 500 }
+    static func fitsButtonsBeside(_ size: CGSize) -> Bool {
+        // The refined bar and its row of view buttons are wider.
+        size.width >= (RefinedDesign.isOn ? 800 : 730) && size.height >= 500
+    }
 
     var body: some View {
+        if RefinedDesign.isOn { refined } else { current }
+    }
+
+    private var refined: some View {
+        let obscured = model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil
+        let requests = model.guest.requests.count
+        let items = AppSection.tabs.map { item in
+            let count = item == .people ? requests : 0
+            return RefinedBarItem(id: item.rawValue, icon: icon(for: item), title: item.title, badge: PendingRequest.badge(count),
+                                  badgeLabel: count > 0 ? PendingRequest.badgeAccessibility(count) : nil)
+        }
+        return RefinedBottomBar(items: items, current: active.rawValue, widthLimit: widthLimit) { id in
+            if let section = AppSection(rawValue: id) { select(section) }
+        }
+        .accessibilityHidden(obscured)
+        .allowsHitTesting(!obscured)
+    }
+
+    private var current: some View {
         let obscured = model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil
         HStack(spacing: 0) {
             ForEach(AppSection.tabs) { item in

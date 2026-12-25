@@ -83,6 +83,9 @@ struct RequestCardsCopy<Item: RequestCardItem> {
     var rejectHint: String
     var accepted: (Item) -> String
     var rejected: (Item) -> String
+    /// Refined design: the heading's round icon and the sign on the accept button.
+    var icon: LucideIcon = .messageCircle
+    var acceptIcon: LucideIcon = .check
 }
 
 extension RequestCardsCopy where Item == PeopleRequestItem {
@@ -95,7 +98,8 @@ extension RequestCardsCopy where Item == PeopleRequestItem {
                          accept: L10n.Requests.meetAccept, acceptLabel: { RequestCopy.acceptLabel($0.name) },
                          rejectLabel: { RequestCopy.rejectLabel($0.name) }, rejectStamp: L10n.Requests.rejectStamp,
                          rejectHint: L10n.Requests.mrDeclineHint,
-                         accepted: { RequestCopy.connected($0.name) }, rejected: { RequestCopy.rejected($0.name) })
+                         accepted: { RequestCopy.connected($0.name) }, rejected: { RequestCopy.rejected($0.name) },
+                         icon: .heartHandshake)
     }
 
     /// "Wants to message you" (web MESSAGE_COPY).
@@ -106,7 +110,8 @@ extension RequestCardsCopy where Item == PeopleRequestItem {
                          accept: MessageRequestCopy.accept, acceptLabel: { MessageRequestCopy.acceptLabel($0.name) },
                          rejectLabel: { MessageRequestCopy.declineLabel($0.name) }, rejectStamp: MessageRequestCopy.rejectStamp,
                          rejectHint: MessageRequestCopy.declineHint,
-                         accepted: { MessageRequestCopy.accepted($0.name) }, rejected: { MessageRequestCopy.declined($0.name) })
+                         accepted: { MessageRequestCopy.accepted($0.name) }, rejected: { MessageRequestCopy.declined($0.name) },
+                         icon: .mail, acceptIcon: .reply)
     }
 
     static func of(_ item: PeopleRequestItem) -> RequestCardsCopy<PeopleRequestItem> {
@@ -183,6 +188,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: Vi
         Group {
             if let current = visible.first {
                 let copy = copyOf(current)
+                if RefinedDesign.isOn { refined(current, copy) } else {
                 VStack(spacing: 10) {
                     Text(copy.title)
                         .font(.lexend(16, .semibold))
@@ -212,20 +218,23 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: Vi
                 }
                 .padding(.top, 16)
                 .padding(.bottom, 26)
-                .onChange(of: current.id) { _, _ in
-                    dx = 0
-                    leaving = nil
-                    menuOpen = false
-                    guard !reduced else { return }
-                    arriving = true
-                    withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.24)) { arriving = false }
-                    AccessibilityNotification.Announcement(PeopleRequestStack.positionLabel(count: visible.count)).post()
                 }
             } else if !status.isEmpty || rejected != nil {
                 after.padding(.top, 12).padding(.bottom, 18)
             }
         }
         .frame(maxWidth: .infinity)
+        .onChange(of: visible.first?.id) { previous, next in
+            if next != nil {
+                dx = 0
+                leaving = nil
+                menuOpen = false
+                guard previous != nil, !reduced else { return }
+                arriving = true
+                withAnimation(.timingCurve(0.215, 0.61, 0.355, 1, duration: 0.24)) { arriving = false }
+                AccessibilityNotification.Announcement(PeopleRequestStack.positionLabel(count: visible.count)).post()
+            }
+        }
         .onChange(of: requests.map(\.id)) { _, ids in
             hidden.removeAll { !ids.contains($0) }
         }
@@ -253,19 +262,97 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: Vi
         }
     }
 
+    // MARK: Refined design
+
+    /// Heading with "1 of 3", then not now, the card and yes in one row.
+    private func refined(_ current: Item, _ copy: RequestCardsCopy<Item>) -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                RefinedSectionHeader(icon: copy.icon, title: copy.title)
+                    .accessibilityIdentifier("\(copy.id)-cards-title")
+                if let position = PeopleRequestStack.position(count: visible.count) {
+                    Text(position).font(RefinedText.value).monospacedDigit().foregroundStyle(theme.muted)
+                        .accessibilityLabel(PeopleRequestStack.positionLabel(count: visible.count))
+                        .accessibilityIdentifier("request-position")
+                }
+            }
+            HStack(spacing: 0) {
+                choice(.x, caption: L10n.Profile.notNow, primary: false, label: copy.rejectLabel(current), hint: copy.rejectHint,
+                       identifier: "\(copy.id)-reject") { decide(.reject, current) }
+                Spacer(minLength: 0)
+                pile(current, copy)
+                Spacer(minLength: 0)
+                choice(copy.acceptIcon, caption: copy.accept, primary: true, label: copy.acceptLabel(current), hint: "",
+                       identifier: "\(copy.id)-accept") { decide(.accept, current) }
+            }
+            .frame(maxWidth: 390)
+            .zIndex(1)
+            detail(current)
+            after
+        }
+        .padding(.bottom, 24)
+    }
+
+    private func choice(_ icon: LucideIcon, caption: String, primary: Bool, label: String, hint: String, identifier: String,
+                        action: @escaping () -> Void) -> some View {
+        VStack(spacing: 6) {
+            RefinedRoundButton(icon: icon, label: label, tone: primary ? .primary : .raised, size: RequestCardsStyle.buttonSize, iconSize: 26,
+                               lineWidth: 2.4, identifier: identifier, action: action)
+                .disabled(busy)
+                .accessibilityHint(hint)
+            Text(caption).font(RefinedText.small).foregroundStyle(theme.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+        // The words may be a little wider than the button's column.
+        .frame(width: 76)
+        .padding(.horizontal, -6)
+        .padding(.top, 24)
+    }
+
+    /// The next two cards look out above this one.
+    private func refinedPeek(depth: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: depth == 1 ? 22 : 20, style: .continuous)
+            .fill(Color.hex(depth == 1 ? 0x7a4f8f : 0x40619a))
+            .opacity(depth == 1 ? 0.8 : 0.55)
+            .frame(width: side - 28 * depth, height: 60)
+            .frame(width: side, height: side + 24, alignment: .top)
+            .offset(y: depth == 1 ? -1 : -12)
+            .accessibilityHidden(true)
+    }
+
+    /// The word on the card comes up with the drag, not at a step.
+    private func refinedStamp(_ icon: LucideIcon, _ text: String, _ kind: RequestSwipe.Decision) -> some View {
+        let along = Double(kind == .accept ? dx : -dx) / 60
+        return HStack(spacing: 6) {
+            RefinedIcon(icon, size: 18, lineWidth: 2.6)
+            Text(text).font(.lexend(15, .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(kind == .accept ? theme.inverse : theme.ink)
+        .padding(.horizontal, 16)
+        .frame(height: 40)
+        .background(Capsule().fill(kind == .accept ? theme.accent : theme.surfaceStrong))
+        .padding(14)
+        .opacity(leaving.map { $0 == kind ? 1 : 0 } ?? min(1, max(0, along)))
+        .accessibilityHidden(true)
+    }
+
     // MARK: Card
 
     private var side: CGFloat {
-        min(260, max(168, availableWidth - 2 * RequestCardsStyle.buttonSize - 2 * RequestCardsStyle.gap - 40))
+        if RefinedDesign.isOn { return min(availableWidth >= 700 ? 200 : 206, max(140, availableWidth - 136)) }
+        return min(260, max(168, availableWidth - 2 * RequestCardsStyle.buttonSize - 2 * RequestCardsStyle.gap - 40))
     }
 
     /// The card with the next requests peeking out under it (web .request-peek), and its "…" menu.
     private func pile(_ request: Item, _ copy: RequestCardsCopy<Item>) -> some View {
         let count = visible.count
         return ZStack {
-            if count > 2 { peek(depth: 2) }
-            if count > 1 { peek(depth: 1) }
+            if count > 2 { if RefinedDesign.isOn { refinedPeek(depth: 2) } else { peek(depth: 2) } }
+            if count > 1 { if RefinedDesign.isOn { refinedPeek(depth: 1) } else { peek(depth: 1) } }
             card(request, copy)
+                .padding(.top, RefinedDesign.isOn ? 24 : 0)
                 .scaleEffect(arriving ? 0.94 : 1)
                 .offset(y: arriving ? 10 : 0)
                 .opacity(arriving ? 0.6 : 1)
@@ -279,7 +366,7 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: Vi
                     items.first { $0.id == chosen.id }?.run()
                 }
                 .frame(width: PostActionsMenu.width)
-                .offset(x: 8, y: 52)
+                .offset(x: 8, y: RefinedDesign.isOn ? 76 : 52)
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
             }
         }
@@ -322,36 +409,45 @@ struct RequestCardsView<Item: RequestCardItem, Detail: View, FollowUp: View>: Vi
             photo(request)
                 .frame(width: side, height: side)
                 .clipped()
-            LinearGradient(stops: [.init(color: .clear, location: 0.4), .init(color: RequestCardsStyle.shade, location: 1)],
+            LinearGradient(stops: [.init(color: .clear, location: RefinedDesign.isOn ? 0.45 : 0.4),
+                                   .init(color: RefinedDesign.isOn ? .black.opacity(0.6) : RequestCardsStyle.shade, location: 1)],
                            startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 2) {
                 Text(request.name)
-                    .font(.lexend(18.4, .bold))
+                    .font(RefinedDesign.isOn ? .lexend(20, .semibold) : .lexend(18.4, .bold))
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(copy.detail(request))
-                    .font(.lexend(12))
+                    .font(.lexend(RefinedDesign.isOn ? 13 : 12))
                     .foregroundStyle(Color.white.opacity(0.85))
             }
             .foregroundStyle(Color.white)
-            .shadow(color: .black.opacity(0.53), radius: 1.5, x: 0, y: 1)
-            .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+            .shadow(color: RefinedDesign.isOn ? .clear : .black.opacity(0.53), radius: 1.5, x: 0, y: 1)
+            .padding(.horizontal, RefinedDesign.isOn ? 16 : 12)
+            .padding(.bottom, RefinedDesign.isOn ? 14 : 10)
         }
         .overlay(alignment: .topLeading) {
-            stamp(copy.accept, color: theme.success, angle: -10)
-                .padding(.leading, 12).padding(.top, 52)
-                .opacity(lean == .accept ? 1 : 0)
+            if RefinedDesign.isOn {
+                refinedStamp(copy.acceptIcon, copy.accept, .accept)
+            } else {
+                stamp(copy.accept, color: theme.success, angle: -10)
+                    .padding(.leading, 12).padding(.top, 52)
+                    .opacity(lean == .accept ? 1 : 0)
+            }
         }
         .overlay(alignment: .topTrailing) {
-            stamp(copy.rejectStamp, color: RequestCardsStyle.rejectRed, angle: 10)
-                .padding(.trailing, 12).padding(.top, 52)
-                .opacity(lean == .reject ? 1 : 0)
+            if RefinedDesign.isOn {
+                refinedStamp(.x, L10n.Profile.notNow, .reject)
+            } else {
+                stamp(copy.rejectStamp, color: RequestCardsStyle.rejectRed, angle: 10)
+                    .padding(.trailing, 12).padding(.top, 52)
+                    .opacity(lean == .reject ? 1 : 0)
+            }
         }
         .frame(width: side, height: side)
         .background(theme.surfaceStrong)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .clipShape(RoundedRectangle(cornerRadius: RefinedDesign.isOn ? RefinedTokens.radius : 14, style: .continuous))
+        .shadow(color: RefinedDesign.isOn ? .clear : theme.shadow, radius: 9, x: 0, y: 5)
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .rotationEffect(.degrees(reduced && leaving != nil ? 0 : RequestSwipe.tilt(offset: Double(offset))))
         .offset(x: reduced && leaving != nil ? 0 : offset)

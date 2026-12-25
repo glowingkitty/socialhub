@@ -23,6 +23,16 @@ import AppKit
 
 // MARK: Pending edit
 
+/// What the refined "Share my profile" page (scan, add someone) hands to the add-contact screen (web
+/// add-handoff.ts).
+enum AddHandoff {
+    case form
+    case importing
+    case code(String, via: String)
+    case account(ParsedContactLink, via: String)
+    case person(Person)
+}
+
 /// "Edit contact" from a saved contact opens the add-contact screen with that contact's form
 /// (web `?edit=<id>`). Kept here because AppModel extensions cannot add stored properties.
 @MainActor
@@ -34,6 +44,7 @@ final class AddContactLaunch {
     /// accepted-contact.ts `handOverAccepted`), read once by the screen.
     var accepted: AcceptedContact?
     var recoverContacts = false
+    var handoff: AddHandoff?
 }
 
 // MARK: Photos

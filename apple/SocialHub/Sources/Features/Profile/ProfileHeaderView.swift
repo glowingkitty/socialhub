@@ -190,6 +190,8 @@ struct ProfileHeaderView<Actions: View>: View {
     var photoAi = false
     var lives = ""
     var metAt: String?
+    /// Refined design: the place on the card "You met here in June 2025".
+    var metPlace: MeetingPlace? = nil
     var bio = ""
     /// Space above the header (under the 80pt top bar on phones, 0 in the context pane).
     var topOffset: CGFloat = 0
@@ -213,16 +215,25 @@ struct ProfileHeaderView<Actions: View>: View {
     /// Below the top bar's back button (72, or 118 under a top offset); the background's "AI generated"
     /// icon sits 46 higher, level with the back button (web `.header-ai` top 26 px).
     var cornerTop: CGFloat = 72
+    /// Refined design: the page's colour, seen as the ring around the portrait.
+    var ground: Color? = nil
     @ViewBuilder var actions: () -> Actions
 
     private var compact: Bool { screen.shortLandscape }
+    private var refined: Bool { RefinedDesign.isOn }
+    private var portraitSize: CGFloat { compact ? 110 : refined ? (wide ? 172 : 156) : 170 }
+    private var topPadding: CGFloat {
+        if compact { return CGFloat(LandscapeLayout.compactProfileHeader(width: 0).topPadding) }
+        return refined ? (wide ? 130 : 118) : topOffset + (wide ? 269 : 82)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             // Short landscape: the 170pt photo at 110pt (LandscapeLayout.compactProfileHeader).
             portrait
-                .scaleEffect(compact ? 110.0 / 170.0 : 1)
-                .frame(width: compact ? 110 : 170, height: compact ? 110 : 170)
+                .scaleEffect(portraitSize / 170)
+                .frame(width: portraitSize, height: portraitSize)
+                .background { if refined { Circle().fill(ground ?? theme.page).padding(wide ? -6 : -5) } }
                 .overlay(alignment: .bottomTrailing) {
                     if let onShare {
                         Button(action: onShare) {
@@ -255,7 +266,7 @@ struct ProfileHeaderView<Actions: View>: View {
                 // Profile verification (web VerifiedBadge in ProfileHeader's h1).
                 if photoConfirmed { VerifiedBadgeView(size: 21) }
             }
-            .padding(.top, wide ? 18 : 13)
+            .padding(.top, refined ? 14 : wide ? 18 : 13)
             .padding(.horizontal, 14)
             if let tag {
                 // Web `.profile-tag`: a small muted pill, 0.8rem semibold.
@@ -275,8 +286,8 @@ struct ProfileHeaderView<Actions: View>: View {
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
-                    .padding(.top, -6)
-                    .padding(.bottom, 2)
+                    .padding(.top, refined ? 0 : -6)
+                    .padding(.bottom, refined ? 0 : 2)
                     .padding(.horizontal, 24)
                     .accessibilityIdentifier("profile-handle")
             }
@@ -286,12 +297,14 @@ struct ProfileHeaderView<Actions: View>: View {
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
-                    .padding(.top, -4)
-                    .padding(.bottom, 2)
+                    .padding(.top, refined ? 0 : -4)
+                    .padding(.bottom, refined ? 0 : 2)
                     .padding(.horizontal, 24)
                     .accessibilityIdentifier("profile-last-seen")
             }
-            if !lives.isEmpty {
+            if !lives.isEmpty && refined {
+                home
+            } else if !lives.isEmpty {
                 Text(L10n.Profile.livesIn(place: lives))
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
@@ -299,7 +312,9 @@ struct ProfileHeaderView<Actions: View>: View {
                     .padding(.top, 6)
                     .padding(.horizontal, 24)
             }
-            if let metAt {
+            if refined, let metPlace {
+                RefinedMetCard(place: metPlace, edit: onMetAt).padding(.top, 14).padding(.horizontal, 16)
+            } else if !refined, let metAt {
                 Button(action: onMetAt) {
                     Text(metAt)
                         .font(.lexend(13.6))
@@ -312,7 +327,7 @@ struct ProfileHeaderView<Actions: View>: View {
                 .padding(.horizontal, 24)
                 .accessibilityIdentifier("profile-met-at")
             }
-            if !bio.isEmpty {
+            if !bio.isEmpty && !refined {
                 Text(bio)
                     .font(.lexend(12, .bold))
                     .foregroundStyle(theme.ink)
@@ -322,18 +337,32 @@ struct ProfileHeaderView<Actions: View>: View {
                     .padding(.top, 12)
             }
             actions()
-                .padding(.top, wide ? 13 : 18)
-                .padding(.horizontal, 14)
+                .padding(.top, refined ? 20 : wide ? 13 : 18)
+                .padding(.horizontal, refined ? 16 : 14)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, compact ? CGFloat(LandscapeLayout.compactProfileHeader(width: 0).topPadding) : topOffset + (wide ? 269 : 82))
-        .padding(.bottom, wide ? 28 : 25)
+        .padding(.top, topPadding)
+        .padding(.bottom, refined ? 14 : wide ? 28 : 25)
         .background(alignment: .top) { curve }
+    }
+
+    /// The house already says that they live there.
+    private var home: some View {
+        HStack(spacing: 7) {
+            RefinedIcon(.house, size: 19).foregroundStyle(theme.accent)
+            Text(lives.components(separatedBy: ", ").first ?? lives).font(RefinedText.bodyMedium).foregroundStyle(theme.ink)
+        }
+        .padding(.top, 6)
+        .padding(.horizontal, 24)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.Profile.livesIn(place: lives))
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityIdentifier("profile-lives")
     }
 
     private var nameText: some View {
         Text(name)
-            .font(.lexend(25, .bold, relativeTo: .title))
+            .font(refined ? .lexend(32, .semibold, relativeTo: .title) : .lexend(25, .bold, relativeTo: .title))
             .foregroundStyle(theme.ink)
             .multilineTextAlignment(.center)
             .lineSpacing(2)
@@ -343,8 +372,9 @@ struct ProfileHeaderView<Actions: View>: View {
     /// in its visible part and, on your own profile, the background's tap target.
     private var curve: some View {
         return GeometryReader { proxy in
-            let circle = compact ? Self.compactCircle(width: proxy.size.width) : wide ? ProfileHeaderCircle.wide : ProfileHeaderCircle.phone
-            let offset = compact ? 0 : topOffset
+            let circle = compact ? Self.compactCircle(width: proxy.size.width) : wide ? (refined ? ProfileHeaderCircle.refinedWide : .wide)
+                : refined ? .refinedPhone : .phone
+            let offset = compact || refined ? 0 : topOffset
             let rect = circle.rect(boxWidth: proxy.size.width, topOffset: offset)
             let visible = CGFloat(circle.visibleHeight(topOffset: offset))
             ZStack(alignment: .topLeading) {
@@ -430,7 +460,7 @@ struct ProfileHeaderView<Actions: View>: View {
         .overlay(alignment: .topLeading) {
             if dummy { GuestPreviewLabel(overlay: true).padding(10) }
         }
-        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        .shadow(color: refined ? .clear : theme.shadow, radius: 9, x: 0, y: 5)
         .accessibilityElement(children: .combine)
         .accessibilityLabel((portraitLabel ?? name) + (dummy ? L10n.Profile.a11yDummySuffix : ""))
         .overlay(alignment: .bottomTrailing) {

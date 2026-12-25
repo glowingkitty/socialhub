@@ -8,6 +8,8 @@ struct SpaceCommunitiesView: View {
     let space: String
     let create: () -> Void
     let open: (String) -> Void
+    /// None inside a section of the refined page, which has its own.
+    var inset: CGFloat = 16
     @State private var rows: [JSONValue] = []
     @State private var managing = false
     @State private var busy = true
@@ -56,7 +58,7 @@ struct SpaceCommunitiesView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
+        .padding(inset)
         .task(id: space) { await refresh() }
     }
 

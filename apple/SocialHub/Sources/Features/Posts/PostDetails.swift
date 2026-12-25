@@ -6,6 +6,10 @@ struct PostAudienceDetailsButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let post: Post
+    /// In the small line under the name (refined design).
+    var small = false
+    /// Another colour than the page's, on a picture.
+    var ink: Color? = nil
 
     var body: some View {
         let kind = AudienceKind(audience: post.audience) ?? .met
@@ -15,7 +19,7 @@ struct PostAudienceDetailsButton: View {
             model.postMenu = nil
             model.postDialog = .details(post.id)
         } label: {
-            AudienceIconView(kind: kind)
+            AudienceIconView(kind: kind, size: small ? 14 : 18)
                 .overlay(alignment: .bottomTrailing) {
                     if crossposted {
                         Image(systemName: "plus")
@@ -25,15 +29,26 @@ struct PostAudienceDetailsButton: View {
                             .offset(x: 2, y: 2)
                     }
                 }
-                .foregroundStyle(kind == .close ? theme.accent : theme.muted)
-                .frame(width: 36, height: 36)
-                .contentShape(Circle())
+                .foregroundStyle(ink ?? (kind == .close && !small ? theme.accent : theme.muted))
+                .modifier(PostAudienceTarget(small: small))
         }
         .buttonStyle(.pressable)
         .help(kind.postLabel)
         .accessibilityLabel(L10n.Posts.details)
         .audienceGlyphHook(kind)
         .accessibilityIdentifier("post-audience-icon-\(post.id)")
+    }
+}
+
+private struct PostAudienceTarget: ViewModifier {
+    let small: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if small {
+            content.modifier(PostLineTarget())
+        } else {
+            content.frame(width: 36, height: 36).contentShape(Circle())
+        }
     }
 }
 

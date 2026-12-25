@@ -242,7 +242,7 @@ final class InterestsUITests: SocialHubUITestCase {
         let save = app.buttons["event-save"]
         reveal(save, in: app.scrollViews.firstMatch)
         save.tap()
-        typeText(into: app.textFields["event-address"], "Ostbahnhof, Berlin")
+        chooseEventSpace(app)
         reveal(app.buttons["item-tag-climbing"], in: app.scrollViews.firstMatch)
         reveal(save, in: app.scrollViews.firstMatch)
         save.tap()

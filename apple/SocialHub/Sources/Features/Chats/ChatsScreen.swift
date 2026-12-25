@@ -68,10 +68,14 @@ struct ChatsScreen: View {
                     if model.historyBannerDue, model.history != nil, !showArchived { HistoryBannerView() }
                     filteredHint
                     archiveBar
-                    rows(recent, now: now)
-                    if !earlier.isEmpty {
-                        olderHeading
-                        rows(earlier, now: now)
+                    if RefinedDesign.isOn {
+                        refinedSections(ChatSections(entries, archived: showArchived, now: now), now: now)
+                    } else {
+                        rows(recent, now: now)
+                        if !earlier.isEmpty {
+                            olderHeading
+                            rows(earlier, now: now)
+                        }
                     }
                     if !showArchived && !model.chatFilter.isActive {
                         ForEach(joinedCommunities.filter { community in
@@ -93,7 +97,11 @@ struct ChatsScreen: View {
                 }
             }
 
-            if model.overlay == .filter {
+            if model.overlay == .filter && RefinedDesign.isOn {
+                RefinedChatFilter()
+                    .holdsSectionModal()
+                    .zIndex(1)
+            } else if model.overlay == .filter {
                 FilterPanel(section: .chats, onReset: clearFilter) {
                     ChatsFilterOptions(count: entries.count)
                 }
@@ -154,7 +162,19 @@ struct ChatsScreen: View {
 
     // MARK: Headings
 
-    private var listHeading: some View {
+    @ViewBuilder private var listHeading: some View {
+        if RefinedDesign.isOn {
+            // Only for VoiceOver.
+            Color.clear.frame(height: 1)
+                .accessibilityElement()
+                .accessibilityLabel(L10n.Chats.listHeading)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            currentListHeading
+        }
+    }
+
+    private var currentListHeading: some View {
         Text(L10n.Chats.listHeading)
             .font(.lexend(22, .bold, relativeTo: .title2))
             .lineSpacing(0)
@@ -208,6 +228,50 @@ struct ChatsScreen: View {
 
     // MARK: Rows
 
+    /// Pinned chats, "Your turn", this week and earlier (web ChatsPage, refined).
+    @ViewBuilder
+    private func refinedSections(_ sections: ChatSections, now: Date) -> some View {
+        if !sections.pinned.isEmpty {
+            refinedRows(sections.pinned, spacing: 10, now: now).padding(.top, large ? 16 : 8)
+        }
+        if !sections.yourTurn.isEmpty {
+            sectionHeader(.reply, L10n.Chats.yourTurn, first: sections.pinned.isEmpty)
+            refinedRows(sections.yourTurn, turn: true, spacing: 10, now: now)
+        }
+        if !sections.recent.isEmpty {
+            if !showArchived {
+                sectionHeader(.messageCircle, L10n.Shell.thisWeek, first: sections.pinned.isEmpty && sections.yourTurn.isEmpty)
+            }
+            refinedRows(sections.recent, now: now)
+        }
+        if !sections.earlier.isEmpty {
+            sectionHeader(.history, L10n.Shell.earlier, first: false)
+            refinedRows(sections.earlier, now: now)
+        }
+    }
+
+    private func sectionHeader(_ icon: LucideIcon, _ title: String, first: Bool) -> some View {
+        let above: CGFloat = large ? 30 : 24
+        return RefinedSectionHeader(icon: icon, title: title)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, first ? (large ? 16 : 8) : above)
+            .padding(.bottom, large ? 14 : 10)
+    }
+
+    @ViewBuilder
+    private func refinedRows(_ chats: [ChatList.Row], turn: Bool = false, spacing: CGFloat = 0, now: Date) -> some View {
+        if large {
+            let column = GridItem(.flexible(), spacing: 16, alignment: .top)
+            LazyVGrid(columns: [column, column], spacing: 14) {
+                ForEach(chats) { entry in listRow(entry, now: now, turn: turn) }
+            }
+        } else {
+            LazyVStack(spacing: spacing) {
+                ForEach(chats) { entry in listRow(entry, now: now, turn: turn) }
+            }
+        }
+    }
+
     @ViewBuilder
     private func rows(_ chats: [ChatList.Row], now: Date) -> some View {
         if large {
@@ -222,7 +286,7 @@ struct ChatsScreen: View {
     }
 
     @ViewBuilder
-    private func listRow(_ entry: ChatList.Row, now: Date) -> some View {
+    private func listRow(_ entry: ChatList.Row, now: Date, turn: Bool = false) -> some View {
         if let community = entry.chat.community {
             let unread = entry.channels.reduce(0) { $0 + $1.unread }
             CommunityChatRow(community: community, unread: unread, initiallyExpanded: isOpen(entry.channels),
@@ -232,7 +296,7 @@ struct ChatsScreen: View {
                 ForEach(entry.channels) { channel in row(channel, now: now) }
             }
         } else {
-            row(entry.chat, now: now)
+            row(entry.chat, now: now, turn: turn)
         }
     }
 
@@ -241,10 +305,11 @@ struct ChatsScreen: View {
         return channels.contains { $0.id == id }
     }
 
-    private func row(_ chat: Conversation, now: Date) -> some View {
+    private func row(_ chat: Conversation, now: Date, turn: Bool = false) -> some View {
         let muted = ChatActions.isMuted(chat, now: now)
         return ChatSwipeRow(
             chat: chat, now: now, isOpen: openRow == chat.id,
+            cornerRadius: RefinedDesign.isOn ? RefinedChatRow.radius(turn: turn) : 23,
             onOpenChange: { open in
                 if open { openRow = chat.id } else if openRow == chat.id { openRow = nil }
             },
@@ -260,7 +325,7 @@ struct ChatsScreen: View {
             menuShown: menuChat == chat.id
         ) {
             ChatListItem(conversation: chat, partner: model.chatPartner(chat),
-                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted, inCall: model.calls?.callRunning(in: chat.id) ?? false) {
+                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted, inCall: model.calls?.callRunning(in: chat.id) ?? false, turn: turn) {
                 // While a row is open or the menu shows, a tap only closes them.
                 if openRow != nil { closeOpenRow(); return }
                 if menuChat != nil { return }
@@ -270,12 +335,27 @@ struct ChatsScreen: View {
             .overlay(alignment: .bottomLeading) {
                 if let reminder = chat.reminder {
                     ReminderChip(label: ChatActions.reminderLabel(reminder, now: now)) { act(.remind, on: chat.id) }
-                        .padding(.leading, 12).padding(.bottom, 6)
+                        .padding(.leading, turn ? 80 : 12).padding(.bottom, turn ? 9 : 6)
                 }
+            }
+            .overlay(alignment: .trailing) {
+                if turn { replyButton(chat) }
             }
         }
         .anchorPreference(key: ChatMenuAnchorKey.self, value: .bounds) { menuChat == chat.id ? $0 : nil }
         .zIndex(openRow == chat.id ? 1 : 0)
+    }
+
+    /// "Your turn": opens the chat with the message field ready.
+    private func replyButton(_ chat: Conversation) -> some View {
+        RefinedRoundButton(icon: .reply, label: L10n.Chats.a11yReplyTo(name: chat.title), tone: .primary, size: 48, iconSize: 22,
+                           identifier: "chat-reply-\(chat.id)") {
+            if openRow != nil { closeOpenRow(); return }
+            Haptics.tap()
+            model.widgetComposeChat = chat.id
+            animate(reduced, Motion.page(reduced:)) { model.openChat(chat.id) }
+        }
+        .padding(.trailing, large ? 14 : 12)
     }
 
     // MARK: Chat actions
@@ -554,6 +634,8 @@ struct ChatListItem: View {
     var muted = false
     /// A call is running in this chat (web `.row-call`).
     var inCall = false
+    /// Refined list, "Your turn": a card with room for the round reply button beside it.
+    var turn = false
     let open: () -> Void
 
     /// Someone else wrote last: a slim bar on the leading edge and a reply arrow by the time, in
@@ -580,20 +662,7 @@ struct ChatListItem: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: large ? 14.4 : 12) {
-                if GroupChats.isGroup(conversation) {
-                    GroupAvatar(conversation: conversation, size: large ? 80.4 : 67)
-                } else {
-                    Avatar(path: partner?.avatar, size: large ? 80.4 : 67, id: partner?.id, name: partner?.name)
-                        .overlay(alignment: .bottomTrailing) { if inCall { ChatRowCallIndicator() } }
-                }
-                copy
-            }
-            .padding(.vertical, large ? 14 : 12)
-            .padding(.horizontal, large ? 14 : 13.6)
-            .frame(maxWidth: .infinity, minHeight: large ? 111.6 : 93, alignment: .leading)
-            .background(card)
-            .overlay(alignment: .bottomTrailing) { badge }
+            if RefinedDesign.isOn { refined } else { current }
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen(open)
@@ -602,6 +671,32 @@ struct ChatListItem: View {
         // The last message's line (web `aria-describedby` on the excerpt).
         .accessibilityValue(ChatList.previewLoading(conversation) ? "" : previewText)
         .accessibilityIdentifier("chat-\(conversation.id)")
+    }
+
+    private var refined: some View {
+        RefinedChatRow(conversation: conversation, partner: partner, preview: previewText, selected: selected, large: large,
+                       muted: muted, unanswered: unanswered, inCall: inCall, turn: turn)
+            .padding(.bottom, turn && conversation.reminder != nil ? 26 : 0)
+            .background(turn ? theme.surface : .clear, in: RoundedRectangle(cornerRadius: RefinedChatRow.radius(turn: turn), style: .continuous))
+            .task(id: voiceKey) { await loadVoiceTranscript() }
+            .onChange(of: previewText) { model.scheduleChatListSave() }
+    }
+
+    private var current: some View {
+        HStack(spacing: large ? 14.4 : 12) {
+            if GroupChats.isGroup(conversation) {
+                GroupAvatar(conversation: conversation, size: large ? 80.4 : 67)
+            } else {
+                Avatar(path: partner?.avatar, size: large ? 80.4 : 67, id: partner?.id, name: partner?.name)
+                    .overlay(alignment: .bottomTrailing) { if inCall { ChatRowCallIndicator() } }
+            }
+            copy
+        }
+        .padding(.vertical, large ? 14 : 12)
+        .padding(.horizontal, large ? 14 : 13.6)
+        .frame(maxWidth: .infinity, minHeight: large ? 111.6 : 93, alignment: .leading)
+        .background(card)
+        .overlay(alignment: .bottomTrailing) { badge }
     }
 
     private var copy: some View {

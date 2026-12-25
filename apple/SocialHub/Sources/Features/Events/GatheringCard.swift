@@ -29,6 +29,8 @@ struct GatheringCardModel: Identifiable, Hashable {
     /// "Ticket required" badge on the photo; a cancelled session is struck through.
     var ticket = false
     var cancelled = false
+    /// What the refined design's card is built from.
+    var source: GatheringSource? = nil
 }
 
 extension AppModel {
@@ -47,7 +49,7 @@ extension AppModel {
                                   ai: event.ai == true,
                                   mapImage: CatalogMapImages.url(api: publicAPI, event: event),
                                   approximateLocation: event.body?.place?.visibility == .attendees, live: event.live == true,
-                                  ticket: ConferenceCopy.isTicketed(event), cancelled: event.cancelled == true)
+                                  ticket: ConferenceCopy.isTicketed(event), cancelled: event.cancelled == true, source: .event(event))
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
@@ -58,7 +60,7 @@ extension AppModel {
                            faces: space.visitors.prefix(3).compactMap { person($0) },
                            label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : L10n.Places.spaceListing,
                            searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }, space.listingSource?.name].compactMap { $0 },
-                           mapImage: CatalogMapImages.url(api: publicAPI, space: space), live: space.live == true)
+                           mapImage: CatalogMapImages.url(api: publicAPI, space: space), live: space.live == true, source: .space(space))
     }
 }
 

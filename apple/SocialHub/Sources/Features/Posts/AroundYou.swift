@@ -22,25 +22,30 @@ struct AroundYouSection: View {
         if !picks.isEmpty {
             VStack(alignment: .leading, spacing: 18) {
                 Text(L10n.Places.aroundYou)
-                    .font(.lexend(22, .bold))
+                    .font(RefinedDesign.isOn ? RefinedText.title : .lexend(22, .bold))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 if !picks.people.isEmpty {
                     row("people", title: L10n.AddContact.peopleNearby, link: L10n.Places.seePeople, section: .people) {
                         ForEach(picks.people) { person in
-                            ProfileCardButton(person: person, portraitReveal: false) { model.openPostAuthor(person.id) }
-                                .frame(width: personWidth)
+                            personCard(person).frame(width: personWidth)
                         }
                     }
                 }
                 if !picks.events.isEmpty {
                     row("events", title: L10n.Events.nearby, link: L10n.Places.seeEvents, section: .events) {
-                        ForEach(picks.events) { event in gathering(model.gatheringCard(event), route: .event(event.id)) }
+                        ForEach(picks.events) { event in
+                            if RefinedDesign.isOn { refined(.event(event), route: .event(event.id)) }
+                            else { gathering(model.gatheringCard(event), route: .event(event.id)) }
+                        }
                     }
                 }
                 if !picks.spaces.isEmpty {
                     row("spaces", title: L10n.Shell.spacesNearby, link: L10n.Places.seeSpaces, section: .spaces) {
-                        ForEach(picks.spaces) { space in gathering(model.gatheringCard(space), route: .space(space.id)) }
+                        ForEach(picks.spaces) { space in
+                            if RefinedDesign.isOn { refined(.space(space), route: .space(space.id)) }
+                            else { gathering(model.gatheringCard(space), route: .space(space.id)) }
+                        }
                     }
                 }
             }
@@ -66,25 +71,19 @@ struct AroundYouSection: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Text(title)
-                    .font(.lexend(16, .bold))
+                    .font(RefinedDesign.isOn ? RefinedText.bodyStrong : .lexend(16, .bold))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                Button {
-                    animate(reduced, Motion.page(reduced:)) { model.select(section) }
-                } label: {
-                    Text(link)
-                        .font(.lexend(13, .medium))
-                        .foregroundStyle(theme.ink)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 36)
-                        .background(Capsule().fill(theme.surface))
-                        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
-                        .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+                if RefinedDesign.isOn {
+                    RefinedSmallButton(title: link, identifier: "around-see-\(key)") {
+                        animate(reduced, Motion.page(reduced:)) { model.select(section) }
+                    }
+                    .fixedSize()
+                    .accessibilityAddTraits(.isLink)
+                } else {
+                    currentLink(link, key: key, section: section)
                 }
-                .buttonStyle(.pressable)
-                .accessibilityAddTraits(.isLink)
-                .accessibilityIdentifier("around-see-\(key)")
             }
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 10) { cards() }
@@ -102,6 +101,40 @@ struct AroundYouSection: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("around-\(key)")
+    }
+
+    private func currentLink(_ title: String, key: String, section: AppSection) -> some View {
+        Button {
+            animate(reduced, Motion.page(reduced:)) { model.select(section) }
+        } label: {
+            Text(title)
+                .font(.lexend(13, .medium))
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(theme.surface))
+                .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(.isLink)
+        .accessibilityIdentifier("around-see-\(key)")
+    }
+
+    @ViewBuilder private func personCard(_ person: Person) -> some View {
+        if RefinedDesign.isOn {
+            RefinedPersonTile(person: person) { model.openPostAuthor(person.id) }
+        } else {
+            ProfileCardButton(person: person, portraitReveal: false) { model.openPostAuthor(person.id) }
+        }
+    }
+
+    /// The events and spaces card of the refined design, with its own join or save button.
+    private func refined(_ source: GatheringSource, route: Route) -> some View {
+        RefinedGatheringCard(source: source) {
+            animate(reduced, Motion.page(reduced:)) { model.push(route) }
+        }
+        .frame(width: gatheringWidth)
     }
 
     private func gathering(_ card: GatheringCardModel, route: Route) -> some View {
@@ -126,9 +159,28 @@ struct ShowMorePostsButton: View {
     let loading: Bool
     let action: () -> Void
 
+    private var title: String { loading ? L10n.Posts.loadingPosts : L10n.Posts.showMorePosts }
+
     var body: some View {
+        look
+            .disabled(loading)
+            .accessibilityValue(loading ? "Loading" : "")
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
+            .padding(.bottom, 26)
+    }
+
+    @ViewBuilder private var look: some View {
+        if RefinedDesign.isOn {
+            RefinedSmallButton(title: title, wide: true, identifier: "show-more-posts", action: action).frame(width: 220)
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Button(action: action) {
-            Text(loading ? L10n.Posts.loadingPosts : L10n.Posts.showMorePosts)
+            Text(title)
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(theme.ink)
                 .padding(.horizontal, 20)
@@ -138,11 +190,6 @@ struct ShowMorePostsButton: View {
                 .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
         .buttonStyle(.pressable)
-        .disabled(loading)
-        .accessibilityValue(loading ? "Loading" : "")
         .accessibilityIdentifier("show-more-posts")
-        .frame(maxWidth: .infinity)
-        .padding(.top, 4)
-        .padding(.bottom, 26)
     }
 }

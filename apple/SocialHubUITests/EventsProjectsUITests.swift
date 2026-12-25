@@ -65,9 +65,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         fresh.buttons["event-similar-dismiss"].tap()
         XCTAssertTrue(any(fresh, "event-similar").waitForNonExistence(timeout: 2))
         advance(fresh, "event")
-        let address = fresh.textFields["event-address"]
-        reveal(fresh, address)
-        typeText(into: address, "Grünberger Straße 16, Berlin")
+        chooseEventSpace(fresh)
         advance(fresh, "event")
         let save = fresh.buttons["event-save"]
         reveal(fresh, save)
@@ -93,7 +91,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.staticTexts["People who meet face to face get to know each other far better. Could this happen somewhere you can all meet? If it really has to be online, add the link people use to join."].exists)
         app.buttons["event-meet-in-person"].tap()
         XCTAssertTrue(app.staticTexts["Events work noticeably better in person"].waitForNonExistence(timeout: 3))
-        waitFor(app.textFields["event-address"])
+        waitFor(app.textFields["event-space-search"])
     }
 
     func testCommunityListingsHaveSourceWithoutHostActions() {
@@ -177,7 +175,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         openComposer(app)
         typeText(into: app.textFields["event-title"], "Riverside clean-up")
         advance(app, "event")
-        typeText(into: app.textFields["event-address"], "Spreeufer, Berlin")
+        chooseEventSpace(app)
         let external = app.buttons["event-external"]
         reveal(app, external)
         external.tap()
@@ -224,7 +222,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         let entry = any(app, "event-calendar-entry")
         waitFor(entry)
         XCTAssertTrue(entry.label.hasPrefix("Riverside clean-up | "), entry.label)
-        XCTAssertTrue(entry.label.hasSuffix(" | Spreeufer, Berlin"), entry.label)
+        XCTAssertTrue(entry.label.hasSuffix("Grünberger Straße 16, Berlin"), entry.label)
 
         let navigate = app.buttons["event-navigate"]
         reveal(app, navigate, in: any(app, "event-detail"))
@@ -255,7 +253,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         openComposer(app)
         typeText(into: app.textFields["event-title"], "House party")
         advance(app, "event")
-        typeText(into: app.textFields["event-address"], "Kastanienallee 12, Berlin")
+        chooseEventSpace(app)
         advance(app, "event")
         let hidden = app.buttons["event-address-attendees"]
         reveal(app, hidden)
@@ -283,7 +281,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, close)
         close.tap()
         XCTAssertFalse(app.buttons["event-address-attendees"].exists)
-        app.buttons["audience-everyone"].tap()
+        app.buttons["audience-public"].tap()
         reveal(app, save)
         save.tap()
         waitFor(app.staticTexts["Event created."])
@@ -306,6 +304,10 @@ final class EventsProjectsUITests: SocialHubUITestCase {
     func testInvitedAudienceListsConnectionsAndEditingKeepsIt() {
         let app = launch(section: "events")
         openComposer(app)
+        typeText(into: app.textFields["event-title"], "Board games")
+        advance(app, "event")
+        chooseEventSpace(app)
+        advance(app, "event")
         let invited = app.buttons["audience-invited"]
         reveal(app, invited)
         invited.tap()
@@ -405,7 +407,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
             typeText(into: app.textFields["event-title"], "Riverside clean-up")
             typeText(into: app.textFields["event-description"], "Gloves and bags provided.")
             advance(app, "event")
-            typeText(into: app.textFields["event-address"], "Spreeufer, Berlin")
+            chooseEventSpace(app)
             let external = app.buttons["event-external"]
             reveal(app, external)
             external.tap()

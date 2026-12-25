@@ -319,6 +319,8 @@ struct ItemMediaField: View {
     let max: Int
     @Binding var entries: [ItemMediaEntry]
     @Binding var busy: Bool
+    /// On the picture of a refined sheet: one dark pill, or the buttons for the chosen cover.
+    var onPicture = false
     private struct Editing: Identifiable {
         let media: PreparedPostMedia
         let origin: PhotoEditOrigin
@@ -333,7 +335,9 @@ struct ItemMediaField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !entries.isEmpty || preparing > 0 {
+            if onPicture {
+                cover
+            } else if !entries.isEmpty || preparing > 0 {
                 ScrollView(.horizontal) {
                     HStack(spacing: 10) {
                         ForEach(entries) { entry in tile(entry) }
@@ -347,10 +351,12 @@ struct ItemMediaField: View {
                 }
                 .scrollIndicators(.hidden)
             }
-            if entries.count + preparing < max {
+            if !onPicture, entries.count + preparing < max {
                 ItemButton(title: label, kind: .outline, identifier: "item-media-add", upload: true) { pick() }
             }
-            if !error.isEmpty { ItemError(text: error) }
+            if !error.isEmpty {
+                if onPicture { CoverPill(title: error) } else { ItemError(text: error) }
+            }
         }
         .coverPresentation(item: $editing) { target in
             PhotoEditorView(source: target.origin.source, initial: target.origin.edit, initialTool: .draw,
@@ -368,6 +374,25 @@ struct ItemMediaField: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("item-media")
+    }
+
+    @ViewBuilder private var cover: some View {
+        if preparing > 0 {
+            CoverPill(title: L10n.Chats.preparing)
+        } else if let entry = entries.first {
+            HStack(spacing: 8) {
+                if case .new(let media) = entry, !media.isVideo {
+                    CoverButton(icon: .pencil, label: L10n.Composer.photoEditTitle, identifier: "item-media-edit") { openEditor(media) }
+                        .disabled(busy)
+                }
+                CoverButton(icon: .x, label: entry.isVideo ? L10n.Composer.a11yRemoveVideo : L10n.AddContact.removePhoto,
+                            identifier: "item-media-remove") { remove(entry) }
+            }
+        } else {
+            Button { pick() } label: { CoverPill(icon: .camera, title: label) }
+                .buttonStyle(.pressableFlat)
+                .accessibilityIdentifier("item-media-add")
+        }
     }
 
     private func tile(_ entry: ItemMediaEntry) -> some View {
@@ -491,5 +516,44 @@ struct ItemMediaField: View {
             model.postDraft.remove([media.id])
         }
         entries.removeAll { $0.id == entry.id }
+    }
+}
+
+/// White on a dark ground, readable on every picture.
+struct CoverPill: View {
+    var icon: LucideIcon? = nil
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon { RefinedIcon(icon, size: 20) }
+            Text(title).font(RefinedText.value).multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 13)
+        .padding(.trailing, 16)
+        .padding(.vertical, 6)
+        .frame(minHeight: 44)
+        .background(Color.rgba(0x100e0e9e), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+private struct CoverButton: View {
+    let icon: LucideIcon
+    let label: String
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            RefinedIcon(icon, size: 20)
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(Color.rgba(0x100e0e9e), in: Circle())
+        }
+        .buttonStyle(.pressableFlat)
+        .refinedTooltip(label)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }

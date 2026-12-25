@@ -117,7 +117,7 @@ struct PeopleRequestsView: View {
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .multilineTextAlignment(.center)
-                    .padding(.top, 4)
+                    .padding(.top, RefinedDesign.isOn ? 0 : 4)
                     .accessibilityIdentifier("request-met-where")
             }
         }
@@ -125,16 +125,12 @@ struct PeopleRequestsView: View {
 
     private func firstMessageText(_ request: MessageRequest) -> some View {
         Text(request.text ?? MessageRequestCopy.unreadable)
-            .font(.lexend(15.2))
+            .font(RefinedDesign.isOn ? RefinedText.body : .lexend(15.2))
             .lineSpacing(3)
             .foregroundStyle(request.text == nil ? theme.muted : theme.ink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, 10).padding(.horizontal, 14)
-            .background(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 4, bottomTrailingRadius: 14,
-                                               topTrailingRadius: 14, style: .continuous).fill(theme.surfaceStrong))
-            .frame(maxWidth: min(360, availableWidth))
-            .padding(.top, 6)
+            .modifier(FirstMessageSurface(availableWidth: availableWidth))
             .accessibilityLabel(request.text.map { L10n.Requests.mrMessagePreview(message: $0) } ?? MessageRequestCopy.unreadable)
             .accessibilityIdentifier("message-request-text")
     }
@@ -161,8 +157,9 @@ struct PeopleRequestsView: View {
             }
         }
         .padding(.vertical, 12).padding(.horizontal, 16)
-        .frame(maxWidth: 360)
-        .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(maxWidth: RefinedDesign.isOn ? 390 : 360)
+        .background(RefinedDesign.isOn ? theme.surface : theme.surfaceSoft,
+                    in: RoundedRectangle(cornerRadius: RefinedDesign.isOn ? 20 : 14, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(PeopleRequestStack.followUpLabel(item.name))
         .accessibilityIdentifier("request-follow-up")
@@ -212,6 +209,29 @@ struct PeopleRequestsView: View {
             }
             withAnimation(Motion.fade) { blockAsk = nil }
             AccessibilityNotification.Announcement(status).post()
+        }
+    }
+}
+
+/// The first message under its card: a bubble today, a full-width field in the refined design.
+private struct FirstMessageSurface: ViewModifier {
+    @Environment(\.theme) private var theme
+    let availableWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        if RefinedDesign.isOn {
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12).padding(.horizontal, 16)
+                .background(theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .frame(maxWidth: 390)
+        } else {
+            content
+                .padding(.vertical, 10).padding(.horizontal, 14)
+                .background(UnevenRoundedRectangle(topLeadingRadius: 14, bottomLeadingRadius: 4, bottomTrailingRadius: 14,
+                                                   topTrailingRadius: 14, style: .continuous).fill(theme.surfaceStrong))
+                .frame(maxWidth: min(360, availableWidth))
+                .padding(.top, 6)
         }
     }
 }
