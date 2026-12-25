@@ -18,5 +18,8 @@
   "storageUsedBy": "size is like “4.2 MB”",
   "deleteChatBodyWeb": "files is like “3 files” (settings.storageFiles)",
   "deleteChatBodyApple": "files is like “3 files” (settings.storageFiles)",
-  "earlierChat": "Name shown for stored media of a chat that no longer exists"
+  "earlierChat": "Name shown for stored media of a chat that no longer exists",
+  "refinedCallsMet": "Value of the Calls row: who can call you",
+  "refinedPlanLine": "plan is a plan name such as “Free” or “Plus”",
+  "refinedShownIn": "Row whose value is your own home city"
 }
