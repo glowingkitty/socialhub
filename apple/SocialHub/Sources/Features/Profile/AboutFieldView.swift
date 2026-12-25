@@ -28,7 +28,7 @@ struct AboutFieldView: View {
     private enum Status { case idle, saving, saved }
 
     @State private var editing = false
-    @State private var draft = ""
+    @State private var draft = AboutDraft()
     @State private var status = Status.idle
     @State private var error = ""
     @State private var options: [CityOption] = []
@@ -43,8 +43,10 @@ struct AboutFieldView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+        // The value may arrive after the field was opened (the private profile loads late).
+        .onChange(of: value) { _, late in if editing { draft.follow(late) } }
         .task(id: startRequest) { if startRequest > 0 { start() } }
-        .task(id: city && editing ? draft : nil) { await lookUp() }
+        .task(id: city && editing ? draft.text : nil) { await lookUp() }
     }
 
     // MARK: Showing
@@ -71,8 +73,8 @@ struct AboutFieldView: View {
 
     private var editor: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField(label, text: Binding(get: { draft }, set: { next in
-                draft = String(next.prefix(maxLength))
+            TextField(label, text: Binding(get: { draft.text }, set: { next in
+                draft.enter(String(next.prefix(maxLength)))
                 error = ""
             }), prompt: fieldPrompt(placeholder, theme), axis: multiline ? .vertical : .horizontal)
                 .lineLimit(multiline ? 4...12 : 1...1)
@@ -99,10 +101,10 @@ struct AboutFieldView: View {
                 .accessibilityIdentifier("\(identifier)-input")
             if city && !options.isEmpty { suggestions }
             HStack(spacing: 8) {
-                Text(verbatim: "\(draft.count)/\(maxLength)") // i18n-ignore: character count
+                Text(verbatim: "\(draft.text.count)/\(maxLength)") // i18n-ignore: character count
                     .font(.lexend(12).monospacedDigit())
                     .foregroundStyle(theme.muted)
-                    .accessibilityLabel(L10n.Story.a11yCharCount(count: draft.count, max: maxLength))
+                    .accessibilityLabel(L10n.Story.a11yCharCount(count: draft.text.count, max: maxLength))
                     .accessibilityIdentifier("\(identifier)-count")
                 Spacer(minLength: 0)
                 Button {
@@ -137,7 +139,7 @@ struct AboutFieldView: View {
         VStack(spacing: 4.8) {
             ForEach(options, id: \.label) { option in
                 Button {
-                    draft = option.label
+                    draft.pick(option.label)
                     options = []
                     save(picked: option)
                 } label: {
@@ -181,7 +183,7 @@ struct AboutFieldView: View {
     // MARK: Actions
 
     private func start() {
-        draft = value
+        draft.begin(value)
         error = ""
         status = .idle
         cancelling = false
@@ -190,7 +192,7 @@ struct AboutFieldView: View {
     }
 
     private func cancel() {
-        draft = value
+        draft.begin(value)
         error = ""
         options = []
         editing = false
@@ -198,8 +200,7 @@ struct AboutFieldView: View {
 
     private func save(picked: CityOption? = nil) {
         guard status != .saving else { return }
-        let next = OwnAbout.cleaned(draft)
-        if next == value.trimmingCharacters(in: .whitespacesAndNewlines) {
+        guard let next = draft.change(from: value) else {
             editing = false
             options = []
             return
@@ -224,7 +225,7 @@ struct AboutFieldView: View {
 
     /// Suggestions after a short pause (web: 300 ms, at least two letters, not the saved city).
     private func lookUp() async {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard city, editing, text.count >= 2, text != value else { options = []; return }
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
