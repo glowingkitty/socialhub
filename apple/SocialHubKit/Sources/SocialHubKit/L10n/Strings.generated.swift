@@ -4672,8 +4672,8 @@ extension L10n {
         public static var dataNotesWhere: String { L10n.string("featurePrivacy.dataNotesWhere", "Inside your encrypted contact book.") }
         /// Only you.
         public static var dataNotesWho: String { L10n.string("featurePrivacy.dataNotesWho", "Only you.") }
-        /// Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes.
-        public static var dataPostsServer: String { L10n.string("featurePrivacy.dataPostsServer", "Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes.") }
+        /// Public posts: everything. Each one is checked before it appears, automatically or by a person. Outside services may get text and pictures for this. Encrypted posts: author, time, size and likes.
+        public static var dataPostsServer: String { L10n.string("featurePrivacy.dataPostsServer", "Public posts: everything. Each one is checked before it appears, automatically or by a person. Outside services may get text and pictures for this. Encrypted posts: author, time, size and likes.") }
         /// Posts and comments
         public static var dataPostsTitle: String { L10n.string("featurePrivacy.dataPostsTitle", "Posts and comments") }
         /// Public posts readable on our server. Posts for people you’ve met are encrypted.

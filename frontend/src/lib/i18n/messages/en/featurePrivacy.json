@@ -69,7 +69,7 @@
   "dataPostsTitle": "Posts and comments",
   "dataPostsWho": "Public posts: everyone. Posts for people you’ve met: only them.",
   "dataPostsWhere": "Public posts readable on our server. Posts for people you’ve met are encrypted.",
-  "dataPostsServer": "Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes.",
+  "dataPostsServer": "Public posts: everything. Each one is checked before it appears, automatically or by a person. Outside services may get text and pictures for this. Encrypted posts: author, time, size and likes.",
   "dataEventsTitle": "Events and check-ins",
   "dataEventsWho": "Public events: everyone. Private events: the people invited.",
   "dataEventsWhere": "Public events readable on our server, private events encrypted.",

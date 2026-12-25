@@ -41308,13 +41308,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public posts: everything. Before they appear, text and pictures may be sent to automatic checks (TypeSafe, USA; pictures also Sightengine, France) or go to a person. Encrypted posts: author, time, size and likes."
+            "value": "Public posts: everything. Each one is checked before it appears, automatically or by a person. Outside services may get text and pictures for this. Encrypted posts: author, time, size and likes."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Öffentliche Beiträge: alles. Bevor sie erscheinen, können Text und Bilder an automatische Prüfungen gehen (TypeSafe, USA; Bilder auch Sightengine, Frankreich) oder an einen Menschen. Verschlüsselte Beiträge: wer, wann, wie groß und Likes."
+            "value": "Öffentliche Beiträge: alles. Jeder wird vor dem Erscheinen geprüft, automatisch oder von einem Menschen. Externe Dienste können dafür Text und Bilder bekommen. Verschlüsselte Beiträge: wer, wann, wie groß und Likes."
           }
         }
       }
