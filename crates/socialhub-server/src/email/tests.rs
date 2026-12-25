@@ -242,19 +242,18 @@ fn write_the_examples() {
 
 #[test]
 fn unsubscribe_links_lead_to_the_servers_own_address() {
-    let link = |own: Option<&str>| {
-        let s = Settings {
-            web_url: Some("https://app.example.org".into()),
-            email_links_url: own.map(Into::into),
-            development: false,
-            ..Default::default()
-        };
-        optional::Links::example(&s, optional::Kind::PlanReminders).unsubscribe
+    let with = |own: Option<&str>, development| Settings {
+        email_links_url: own.map(Into::into),
+        development,
+        ..settings()
     };
-    let path = "email/unsubscribe/plan-reminders/";
-    assert!(link(Some("https://api.example.org/api"))
-        .starts_with(&format!("https://api.example.org/api/{path}")));
-    for unset in [None, Some("")] {
-        assert!(link(unset).starts_with(&format!("https://app.example.org/api/{path}")));
+    let s = with(Some("https://api.example.org/api"), false);
+    assert!(optional::problem(&s).is_none());
+    let link = optional::Links::example(&s, optional::Kind::PlanReminders).unsubscribe;
+    assert!(link.starts_with("https://api.example.org/api/email/unsubscribe/plan-reminders/"));
+    // The web app's address would show the app and unsubscribe nobody: nothing is sent instead.
+    for missing in [None, Some(""), Some("/api")] {
+        assert!(optional::problem(&with(missing, false)).is_some());
+        assert!(optional::problem(&with(missing, true)).is_none());
     }
 }

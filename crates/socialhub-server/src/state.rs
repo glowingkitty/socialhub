@@ -63,7 +63,7 @@ pub struct Settings {
     pub web_url: Option<String>,
     /// Where the unsubscribe links in emails lead (`SOCIALHUB_EMAIL_LINKS_URL`): this server's own
     /// public address with its path, so the link's token doesn't pass through the web app's host.
-    /// Unset or empty: `/api` on the web app's origin.
+    /// Without it (outside development) optional emails aren't sent: nobody could unsubscribe.
     pub email_links_url: Option<String>,
     pub anonymous_pow_bits: u8,
     /// Shared secret that test runs send as `X-SocialHub-Test-Account: <secret>`

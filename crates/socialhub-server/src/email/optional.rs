@@ -77,22 +77,33 @@ impl Links {
     }
     /// Links for the example emails: they open the "link doesn't work" page.
     pub(crate) fn example(s: &Settings, kind: Kind) -> Self {
-        Self::new(&base(s), kind, &"0".repeat(43))
+        let base = base(s).unwrap_or_else(|| s.web_url().trim_end_matches('/').to_owned());
+        Self::new(&base, kind, &"0".repeat(43))
     }
 }
 
-/// Where the pages are reachable: the server's own address in production; on staging one host
-/// serves the web app and `/api`; a local server has no prefix.
-fn base(s: &Settings) -> String {
-    if let Some(own) = s.email_links_url.as_deref().filter(|url| !url.is_empty()) {
-        return own.trim_end_matches('/').to_owned();
-    }
-    let web = s.web_url().trim_end_matches('/');
-    if s.development {
-        web.to_owned()
+/// Where the pages are reachable: the server's own address (`SOCIALHUB_EMAIL_LINKS_URL`); a local
+/// server has no prefix. `None`: nobody could unsubscribe, so optional emails aren't sent.
+fn base(s: &Settings) -> Option<String> {
+    let own = s
+        .email_links_url
+        .as_deref()
+        .unwrap_or("")
+        .trim_end_matches('/');
+    if own.starts_with("https://") {
+        Some(own.to_owned())
+    } else if s.development {
+        Some(s.web_url().trim_end_matches('/').to_owned())
     } else {
-        format!("{web}/api")
+        None
     }
+}
+
+/// Said in the log when the server starts.
+pub fn problem(s: &Settings) -> Option<&'static str> {
+    base(s).is_none().then_some(
+        "email: ERROR SOCIALHUB_EMAIL_LINKS_URL is missing or not https: optional emails are NOT sent, because nobody could unsubscribe",
+    )
 }
 
 /// The account's token: signed, always the same, 43 URL-safe characters.
@@ -102,8 +113,12 @@ fn token(account: &str) -> String {
     URL_SAFE_NO_PAD.encode(mac)
 }
 
-/// The links for one email of `kind`, or `None` when the person turned that kind off.
+/// The links for one email of `kind`, or `None` when it must not be sent: the person turned that
+/// kind off, or the links would lead nowhere.
 pub(crate) async fn links(s: &AppState, account: &str, kind: Kind) -> Result<Option<Links>> {
+    let Some(base) = base(&s.settings) else {
+        return Ok(None);
+    };
     let token = token(account);
     let on: bool = sqlx::query_scalar(&format!(
         "INSERT INTO email_settings(account_id,link_hash) VALUES($1,$2)
@@ -115,7 +130,7 @@ pub(crate) async fn links(s: &AppState, account: &str, kind: Kind) -> Result<Opt
     .bind(token_hash(&token))
     .fetch_one(&s.pool)
     .await?;
-    Ok(on.then(|| Links::new(&base(&s.settings), kind, &token)))
+    Ok(on.then(|| Links::new(&base, kind, &token)))
 }
 
 async fn set(s: &AppState, account: &str, kind: Kind, on: bool) -> Result<()> {
@@ -355,7 +370,7 @@ fn page(s: &Settings, lang: &str, up: &str, body: &str, note: &str) -> Response 
     let product = escape(&s.product_name);
     let web = escape(s.web_url().trim_end_matches('/'));
     let style = if up.is_empty() {
-        format!("{}/email/style.css", escape(&base(s)))
+        format!("{}/email/style.css", escape(&base(s).unwrap_or_default()))
     } else {
         format!("{up}style.css")
     };

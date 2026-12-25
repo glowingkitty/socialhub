@@ -63,8 +63,8 @@ Optional emails carry "Unsubscribe" and "Email settings" in the footer and the h
 - The token is an HMAC of the account with the server's identifier key. It names no account; the
   database keeps its SHA-256 only (`link_hash`). It can change these switches and nothing else.
 - The links lead straight to the server (`SOCIALHUB_EMAIL_LINKS_URL`, in production the API's own
-  address), so the token doesn't pass through the web app's host. Unset, they use `/api` on the web
-  app's origin, as on staging.
+  address), so the token doesn't pass through the web app's host. Without a valid address
+  the server logs an error at the start and sends no optional email: nobody could unsubscribe.
 
 ## Pictures and examples
 
