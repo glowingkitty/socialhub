@@ -311,4 +311,47 @@ final class OwnProfileStoreTests: XCTestCase {
         XCTAssertEqual(session.ownPrivateHomeCity, "Berlin")
         XCTAssertEqual(bridge.args(of: "profile_shared_set")?["shared"]["note"], "Hello friends")
     }
+
+    // MARK: A field while it is edited (AboutDraft)
+
+    func testAnUntouchedFieldFollowsALateValueAndSavesNothing() {
+        var draft = AboutDraft()
+        draft.begin("")
+        XCTAssertNil(draft.change(from: ""))
+        draft.follow("Robin Example")
+        XCTAssertEqual(draft.text, "Robin Example")
+        // The text field reports the text it was given.
+        draft.enter("Robin Example")
+        XCTAssertFalse(draft.typed)
+        XCTAssertNil(draft.change(from: "Robin Example"))
+        // Even before the late value was taken over, the empty text is never saved over it.
+        draft.begin("")
+        XCTAssertNil(draft.change(from: "Robin Example"))
+    }
+
+    func testTypedTextIsKeptAndSavedWhenTheValueArrivesLate() {
+        var draft = AboutDraft()
+        draft.begin("")
+        draft.enter("Robin Typed  ")
+        draft.follow("Robin Example")
+        XCTAssertEqual(draft.text, "Robin Typed  ")
+        XCTAssertEqual(draft.change(from: "Robin Example"), "Robin Typed")
+        // Emptying the field by hand clears the value.
+        draft.begin("Robin Example")
+        draft.enter("")
+        XCTAssertEqual(draft.change(from: "Robin Example"), "")
+        // Typing back what is saved needs no save; editing again starts untouched.
+        draft.enter("Robin Example")
+        XCTAssertNil(draft.change(from: "Robin Example"))
+        draft.begin("Robin Example")
+        XCTAssertFalse(draft.typed)
+    }
+
+    func testAPickedCityCountsLikeTyping() {
+        var draft = AboutDraft()
+        draft.begin("")
+        draft.pick("Berlin, Germany")
+        draft.follow("Hamburg, Germany")
+        XCTAssertEqual(draft.change(from: "Hamburg, Germany"), "Berlin, Germany")
+    }
 }
