@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { readBarcodes } from 'zxing-wasm/reader';
 import { openLatestOwnPost } from '../latest-own-post';
+import { chooseAudience } from '../post-composer';
+import { inNewLook } from '../refined';
 
 // Changing who can see a post afterwards and share links for single posts (fixture demo; the
 // live path with the core and server is covered by crates/socialhub-server/tests/post_sharing.rs).
@@ -57,6 +59,18 @@ test('other people see the audience; its icon matches the composer picker', asyn
   await expect(other.getByText(/Close friends|People you have met|Public/)).toHaveCount(0);
   // One icon language: the composer picker and the post icons use the same icon per audience.
   const composer = page.getByRole('form', { name: 'Create a post' });
+  if (await inNewLook(page)) {
+    // The box has its audience buttons in the row: the people for Met, the filled heart for close friends.
+    const audience = composer.getByRole('group', { name: 'Audience', exact: true });
+    await expect(audience.getByRole('button', { name: 'Close friends', exact: true }).locator('svg')).toHaveAttribute('fill', 'currentColor');
+    await chooseAudience(composer, 'Close friends');
+    await chooseAudience(composer, "People I've met");
+    const met = audience.getByRole('button', { name: 'Met', exact: true });
+    await expect(met).toHaveAttribute('aria-pressed', 'true');
+    await expect(met.locator(':scope > *').first()).toBeVisible();
+    await expect((await openLatestOwnPost(page)).locator('[data-post-action="audience"] [data-audience-icon="people"]')).toBeVisible();
+    return;
+  }
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   const picker = composer.getByRole('dialog', { name: 'Choose audience' });
   for (const [label, icon] of [['People I’ve met', 'people'], ['Close friends', 'star']]) {
@@ -215,7 +229,8 @@ for (const [kind, id, section] of [['event', 'crafting', 'events'], ['space', 'x
   test(`sharing someone else’s ${kind} offers recent chats in a bottom sheet, with no repost or quote`, async ({ page }) => {
     await page.goto(`/?panel=${kind}%3A${id}#${section}`);
     const detail = kind === 'project' ? page.getByRole('region', { name: 'Project details' }) : page;
-    await detail.getByRole('button', { name: 'Share', exact: true }).click();
+    // A project's own posts have their Share buttons further down.
+    await detail.getByRole('button', { name: 'Share', exact: true }).and(detail.locator(':not([data-post-action])')).first().click();
     const sharing = page.getByRole('dialog', { name: `Share ${kind}` });
     await expect(sharing.getByRole('button', { name: 'Friday Makers, group' })).toBeVisible();
     await expect(sharing).toHaveClass(/bottom-sheet/);
