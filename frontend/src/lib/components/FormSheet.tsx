@@ -22,7 +22,7 @@ export function SheetToggle({ icon, children, checked, onChange, note, disabled 
 
 /** Round icon buttons for the optional things; `on` marks the ones in use. */
 export function SheetIcon({ icon, label, on, count, onClick }: { icon: LucideName; label: string; on?: boolean; count?: number; onClick: () => void }) {
-  return <button type="button" className={on ? "sheet-icon on" : "sheet-icon"} title={label} aria-label={count ? `${label}, ${count}` : label} onClick={onClick}>
+  return <button type="button" className={on ? "sheet-icon on" : "sheet-icon"} title={label} aria-label={count ? [label, count].join(", ") : label} onClick={onClick}>
     <Lucide name={icon} size={20} />{count ? <span aria-hidden="true">{count}</span> : null}
   </button>;
 }
