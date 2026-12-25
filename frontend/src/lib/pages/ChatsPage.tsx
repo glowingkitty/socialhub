@@ -9,6 +9,9 @@ import "./ChatsRefined.css";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
+import { saveMetPlace } from "#lib/met-place";
+import { useMetOpening } from "#lib/met-opening";
+import MetSheet from "#lib/components/MetSheet";
 import { chatMeetingPlace, chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { errorCode, friendlyError } from "#lib/backend/errors";
@@ -222,6 +225,8 @@ export default function ChatsPage({
     chatInfo: false,
     /** Disappearing messages picker (chat info or the line at the top of the chat). */
     disappearingPicker: false,
+    /** "Where you met" (the pencil at the start of the chat). */
+    metSheet: false,
     groupInvite: false,
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean; gallery?: Message[] },
@@ -312,6 +317,7 @@ export default function ChatsPage({
   // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
   const listLoading = chatListLoading(demo.conversations.filter((chat) => !chat.request).length);
   const meetingPlace = selected && chatMeetingPlace(selected);
+  const metOpening = useMetOpening(meetingPlace);
   // Real connections only (no demo filler), the newest not-yet-chatted first (lib/chat-candidates.ts).
   const people = state.chooserOpen
     ? chatCandidates(demo.people, demo.conversations, { search: state.peopleSearch, live: !!remoteChats })
@@ -1711,7 +1717,8 @@ export default function ChatsPage({
                   profileHref={sectionHref("people", { query: { person: selected.personIds[0], panel: `profile:${selected.personIds[0]}` } })}
                   onProfile={panel ? event => { event.preventDefault(); openPanel({ kind: "profile", id: selected!.personIds[0] }); } : undefined}
                   meeting={meetingPlace}
-                  onMeeting={panel || inShell ? () => openPanel({ kind: "profile", id: selected!.personIds[0] }) : undefined}
+                  metOpening={metOpening}
+                  onEditMeeting={() => (state.metSheet = true)}
                   encryption={remoteChats && selected.community?.moderation?.tier !== "cloud_review" ? { postQuantum: selected.postQuantum, hint: !selected.postQuantum && !selected.request ? UPGRADE_HINT : undefined } : null}
                   demoNote={remoteChats ? undefined : t("chats.demoNote")}
                   settings={selected.request ? undefined : { disappearing: selected.disappearing, muted: isMuted(selected, now), onOpen: () => (state.chatInfo = true) }} />
@@ -2215,6 +2222,10 @@ export default function ChatsPage({
           state.messageDialog = null;
         }}
       />}
+      {selected && state.metSheet && personById(selected.personIds[0]) ? (
+        <MetSheet name={personById(selected.personIds[0]).name.split(" ")[0]} value={meetingPlace}
+          onSave={(place) => saveMetPlace({ person: personById(selected!.personIds[0]) }, place)} onClose={() => (state.metSheet = false)} />
+      ) : null}
       {selected && state.disappearingPicker ? (
         <DisappearingPicker seconds={selected.disappearing ?? 0} canChange={canChangeDisappearing(selected)}
           onClose={() => (state.disappearingPicker = false)}
