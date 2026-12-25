@@ -11,7 +11,7 @@ import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
-import MediaBadges from "./MediaBadges";
+import MediaBadges, { AiLabel } from "./MediaBadges";
 import "./ProjectCard.css";
 import { AUDIENCE_BADGE } from "#lib/gatherings";
 import { t } from "#lib/i18n";
@@ -40,7 +40,7 @@ export default function ProjectCard(props: Props) {
     const detail = project.body?.starts_at || project.body?.location ? mentionDetail(projectMention(project)) : "";
     return <ItemCard title={project.title} openLabel={t("events.viewProject", { title: project.title })} onOpen={onOpen}
       picture={picture ? <img src={picture} alt="" loading="lazy" decoding="async" /> : <TypePicture type={pictureType(project)} />}
-      badges={picture && project.ai ? <MediaBadges ai compact /> : undefined}
+      badges={picture && project.ai ? <AiLabel compact /> : undefined}
       meta={detail || project.description || undefined} faces={people.map((person) => avatarSrc(person))} people={peopleLine(people)}
       action={project.audience && isAudienceKind(project.audience) ? <span className="project-card-audience" title={t(AUDIENCE_BADGE[project.audience])}>
         <ReachIcon value={project.audience} size={18} /><span className="sr-only">{t(AUDIENCE_BADGE[project.audience])}</span></span> : undefined} />;

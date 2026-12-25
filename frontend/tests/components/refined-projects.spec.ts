@@ -151,3 +151,18 @@ test("in German the info section is about the project, not about a place", async
   await openRefined(page, "ProjectDetail", "art");
   await expect(page.getByRole("tab", { name: "Über das Projekt", exact: true })).toBeVisible();
 });
+
+test("the AI mark lies completely inside the picture of a project's and an event's card", async ({ page }, info) => {
+  for (const component of ["ProjectCard", "GatheringCard"]) {
+    await openRefined(page, component, "ai");
+    const mark = page.locator('.item-card-picture [data-media-badge="ai"]');
+    await expect(mark).toBeVisible();
+    const outer = (await page.locator(".item-card-picture").boundingBox())!, inner = (await mark.boundingBox())!;
+    expect(inner.width, component).toBeGreaterThan(0);
+    expect(inner.x, component).toBeGreaterThanOrEqual(outer.x);
+    expect(inner.y, component).toBeGreaterThanOrEqual(outer.y);
+    expect(inner.x + inner.width, component).toBeLessThanOrEqual(outer.x + outer.width);
+    expect(inner.y + inner.height, component).toBeLessThanOrEqual(outer.y + outer.height);
+    await page.screenshot({ path: `test-results/refined/app/ai-${component}-${info.project.name}.png` });
+  }
+});

@@ -14,7 +14,7 @@ import { personById } from "#lib/demo";
 import { avatarSrc, catalogPhotosOff, picturePlaceholder, pictureSrc } from "#lib/media";
 import { API_URL } from "#lib/backend/mode";
 import { postMedia } from "#lib/demo-post-store";
-import MediaBadges from "./MediaBadges";
+import MediaBadges, { AiLabel } from "./MediaBadges";
 import TicketBadge from "./TicketBadge";
 import JoinButton from "./JoinButton";
 import { goingPeople } from "#lib/event-people";
@@ -90,7 +90,7 @@ export default function GatheringCard(props: Props) {
         badges={props.dummy || isEvent(item) && (item.ticketRequired || item.ai && picture.own) ? <>
           {props.dummy ? <DummyLabel /> : null}
           {isEvent(item) && item.ticketRequired ? <TicketBadge /> : null}
-          {isEvent(item) && item.ai && picture.own ? <MediaBadges ai compact /> : null}
+          {isEvent(item) && item.ai && picture.own ? <AiLabel compact /> : null}
         </> : undefined}
         tile={isEvent(item)
           ? start ? { small: formatDate(start, { month: "short" }), large: start.getDate(), label: formatDate(start, { dateStyle: "full" }) } : { small: <Lucide name="calendar" size={24} /> }
