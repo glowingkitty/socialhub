@@ -1,11 +1,22 @@
 import { expect, type Page } from '@playwright/test';
+import { inNewLook } from './refined';
+import { openSettings as openRefinedSettings, type SettingsGroup as RefinedGroup } from './refined-settings';
 
 /** Settings groups (SettingsMenu.tsx): where each former menu item lives now. */
 export type SettingsGroup = 'Account and profile' | 'Billing' | 'Privacy and security' | 'Security' | 'Notifications and reminders' | 'Connected accounts' | 'Appearance'
   | 'AI' | 'Storage & data' | 'Backups' | 'Data: export and import' | 'Legal' | 'Request removal of content' | 'About';
 
+/** The page that holds each group's settings in the refined design. */
+const REFINED_PAGE: Record<SettingsGroup, RefinedGroup> = {
+  'Account and profile': 'Account', Billing: 'Plan and billing', 'Privacy and security': 'Privacy', Security: 'Security',
+  'Notifications and reminders': 'Notifications', 'Connected accounts': 'Cross-posting', Appearance: 'Appearance', AI: 'AI',
+  'Storage & data': 'Storage and data', Backups: 'Backups', 'Data: export and import': 'Export and import', Legal: 'Legal',
+  'Request removal of content': 'Request removal', About: 'About',
+};
+
 /** Open Settings (••• top left) and, when given, one of its groups. Returns the menu. */
 export async function openSettings(page: Page, group?: SettingsGroup) {
+  if (await inNewLook(page)) return openRefinedSettings(page, group && REFINED_PAGE[group]);
   const menu = page.getByRole('dialog', { name: 'Settings' });
   if (!(await menu.isVisible())) {
     const opener = page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible');
