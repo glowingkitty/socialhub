@@ -44,7 +44,9 @@ test('a web release is dev’s whole web app with main’s embedded files, and n
   assert.match(check({ release: { ...release, 'frontend/gone.ts': 'g1' } }).join(), /gone\.ts is not dev's version/);
   const { 'frontend/new.ts': _, ...part } = release;
   assert.match(check({ release: part }).join(), /new\.ts is not dev's version/);
-  for (const file of ['crates/socialhub-server/src/api.rs', 'infra/x', 'apple/SocialHub/Sources/App/AppModel.swift', 'scripts/ci/submit.mjs']) {
+  assert.deepEqual(check({ changed: [...changed, 'docs/ui/refined/gen.py'], dev: { ...dev, 'docs/ui/refined/gen.py': 'b' }, release: { ...release, 'docs/ui/refined/gen.py': 'b' } }), []);
+  assert.match(check({ dev: { ...dev, 'docs/ui/refined/gen.py': 'b' } }).join(), /gen\.py is not dev's version/);
+  for (const file of ['docs/uix', 'docs/legal/imprint.md', 'crates/socialhub-server/src/api.rs', 'infra/x', 'apple/SocialHub/Sources/App/AppModel.swift', 'scripts/ci/submit.mjs']) {
     assert.match(check({ changed: [...changed, file] }).join(), /not part of the web app/, file);
   }
 });

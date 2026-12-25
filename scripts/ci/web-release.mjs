@@ -25,8 +25,11 @@ export const generated = [
   'apple/SocialHubKit/Sources/SocialHubKit/L10n/Strings.generated.swift',
 ];
 const messages = 'frontend/src/lib/i18n';
+/** The web app: its code, the approved boards its tests compare it with, and the licences of what it ships. */
+export const webFiles = ['frontend', 'docs/ui', 'THIRD_PARTY_NOTICES.md'];
+const isWeb = (path) => webFiles.some((root) => path === root || path.startsWith(`${root}/`));
 
-/** The files of frontend/ the crates embed. `sources`: path -> text of every Rust file; `files`: every path of the
+/** The files of the web app the crates embed. `sources`: path -> text of every Rust file; `files`: every path of the
  * same commit. A way of embedding it does not know stops it. */
 export function embedded(sources, files) {
   const found = new Set();
@@ -44,19 +47,19 @@ export function embedded(sources, files) {
     for (const { index } of text.matchAll(/include(?:_str|_bytes|_dir)?!\s*\(/g)) {
       const inside = text.slice(index).split(';', 1)[0];
       const literal = inside.match(/^\w+!\s*\(\s*"([^"]+)"\s*,?\s*\)/)?.[1];
-      if (!literal) { if (/frontend/.test(inside)) throw new Error(`${file} embeds a web file in a way this check does not know`); continue; }
+      if (!literal) { if (/frontend|docs\/ui|THIRD_PARTY/.test(inside)) throw new Error(`${file} embeds a web file in a way this check does not know`); continue; }
       const path = posix.normalize(posix.join(posix.dirname(file), literal));
-      if (path.startsWith('frontend/')) found.add(path);
+      if (isWeb(path)) found.add(path);
     }
   }
   return [...found].sort();
 }
 
-/** What is wrong with a release. Each tree: path -> blob id, for frontend/ and the generated files; `changed`: every
+/** What is wrong with a release. Each tree: path -> blob id, for the web app and the generated files; `changed`: every
  * path that differs between main and the release; `kept`: the embedded files. */
 export function problems({ changed, main, dev, release, kept }) {
   const wrong = [];
-  for (const file of changed) if (!file.startsWith('frontend/') && !generated.includes(file)) wrong.push(`${file} is not part of the web app`);
+  for (const file of changed) if (!isWeb(file) && !generated.includes(file)) wrong.push(`${file} is not part of the web app`);
   for (const file of new Set([...Object.keys(main), ...Object.keys(dev), ...Object.keys(release)])) {
     if (generated.includes(file)) continue;
     if (kept.includes(file)) { if (release[file] !== main[file]) wrong.push(`${file} is built into the server and must stay main's`); }
@@ -66,7 +69,7 @@ export function problems({ changed, main, dev, release, kept }) {
 }
 
 const trailer = /^Web-From: ([0-9a-f]{40})$/m;
-const treeOf = (commit) => Object.fromEntries(git('ls-tree', '-r', '-z', commit, '--', 'frontend', ...generated).split('\0').filter(Boolean)
+const treeOf = (commit) => Object.fromEntries(git('ls-tree', '-r', '-z', commit, '--', ...webFiles, ...generated).split('\0').filter(Boolean)
   .map((line) => line.match(/^\d+ \w+ ([0-9a-f]+)\t(.+)$/s)).map(([, blob, path]) => [path, blob]));
 const languages = (tree) => [...new Set(Object.keys(tree).map((path) => path.match(/\/i18n\/messages\/([\w-]+)\//)?.[1]).filter(Boolean))].sort().join(' ');
 function embeddedAt(commit) {
@@ -128,8 +131,9 @@ function prepare(from) {
     const env = { ...process.env, GIT_INDEX_FILE: join(folder, 'index') };
     const plumb = (...args) => execFileSync('git', args, { encoding: 'utf8', env, maxBuffer: 1 << 28 }).trim();
     plumb('read-tree', main);
-    plumb('rm', '-r', '-q', '-f', '--cached', '--', 'frontend'); // only in this temporary index
-    plumb('read-tree', '--prefix=frontend/', `${from}:frontend`);
+    // Only in this temporary index: main's web app out, dev's in.
+    plumb('rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', ...webFiles);
+    execFileSync('git', ['update-index', '-z', '--index-info'], { env, input: git('ls-tree', '-r', '-z', from, '--', ...webFiles) });
     for (const file of kept) {
       if (old[file]) plumb('update-index', '--add', '--cacheinfo', `100644,${old[file]},${file}`);
       else plumb('update-index', '--force-remove', '--', file);

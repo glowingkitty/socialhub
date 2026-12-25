@@ -121,8 +121,8 @@ byte for byte) on top of the fix. They then have to pass on the release; no exce
 
 ## The web app alone, while dev holds server or app changes
 
-From a clean checkout of `origin/dev`: `node scripts/ci/web-release.mjs prepare [DEV_SHA]` puts dev's web app on
-main as one commit and prints it. Files the server embeds (its texts and emails, story prompts, interests) stay
+From a clean checkout of `origin/dev`: `node scripts/ci/web-release.mjs prepare [DEV_SHA]` puts dev's web app (`frontend/`,
+its boards in `docs/ui/` and `THIRD_PARTY_NOTICES.md`) on main as one commit and prints it. Files the server embeds (its texts and emails, story prompts, interests) stay
 main's, because dev's emails belong to dev's server. Merge it into dev with `git merge -s ours RELEASE_SHA` and land
 that with `scripts/ci-submit.sh`. `web-release.mjs check RELEASE_SHA` runs types, unit tests, the build and the
 affected specs (`--rehearsal`: before landing, releases nothing). Then `promote-server.mjs RELEASE_SHA --check` tests dev's web app against main's server.
