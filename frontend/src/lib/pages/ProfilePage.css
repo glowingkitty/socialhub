@@ -299,7 +299,8 @@
 }
 
 /* Refined (docs/ui/refined, `PhPerson`): one column, the sections under their round icons. */
-[data-design="refined"] .profile-page .profile-section-pane > .page-content { box-sizing: border-box; width: 100%; max-width: none; padding: 0 var(--gutter, 16px) 24px; }
+/* The space at the end lets the last button (Save interests) scroll clear of the bottom bar. */
+[data-design="refined"] .profile-page .profile-section-pane > .page-content { box-sizing: border-box; width: 100%; max-width: none; padding: 0 var(--gutter, 16px) calc(var(--bottom-nav-bottom, 20px) + var(--bottom-nav-height, 64px) + 24px); }
 .refined-about.sc-profilepage { display: grid; gap: 26px; margin-top: 26px; }
 .refined-about.sc-profilepage > section { display: grid; gap: 12px; }
 .refined-about p { margin: 0; font-size: 1rem; line-height: 1.55; }
