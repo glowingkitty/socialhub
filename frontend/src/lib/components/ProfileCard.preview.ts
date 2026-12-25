@@ -11,4 +11,7 @@ export const variants={
   contactInitials: { person: { ...contact, avatar: placeholderAvatar("Robin"), cover: people[0].cover }, mode: 'portrait' },
   // A public directory entry without photo or background: generated avatar and background.
   directoryNoPicture: { person: { ...structuredClone(people[3]), id: "author:sample", name: "Sam", avatar: "", cover: "" }, mode: 'portrait' },
+  // Refined design (docs/ui/refined): the small line under the name.
+  note: { person: { ...contact, name: 'Christopher Lee' }, mode: 'portrait', firstNameOnly: true, note: 'Host' },
+  noteLong: { person: { ...contact, name: 'Christopher Lee' }, mode: 'portrait', firstNameOnly: true, note: 'Neighbourhood Garden and Repair Café Kreuzberg' },
   dummy:{dummy:true},public:{person:structuredClone(people[3])},private:{variant:'private'},portrait:{variant:'portrait'},portraitReveal:{mode:'portrait'},privateReveal:{variant:'private',mode:'portrait'},nickname:{person:{...structuredClone(people[3]),name:'Moss'}},chosenName:{person:{...structuredClone(people[4]),name:'Jo & the bicycles'}}};

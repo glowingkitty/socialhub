@@ -25,6 +25,9 @@ const SHOTS = {
   "post-add": preview("PostComposer", "refinedWriting"), "post-place": preview("PostComposer", "refinedWriting"), "post-poll": preview("PostComposer", "refinedWriting"),
   "post-audience": preview("PostBoxAudienceSheet"), "post-time": preview("PostScheduleSheet"), "post-time-near": preview("PostScheduleSheet", "collision"),
   "app-post-writing": "/posts", "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
+  met: preview("MetCard"), "met-long": preview("MetCard", "long"),
+  person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"),
+  "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   "app-person": "/people", "app-scrolled": "/spaces",
   "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-posts-filter": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };

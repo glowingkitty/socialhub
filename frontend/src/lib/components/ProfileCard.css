@@ -189,3 +189,36 @@
   font-size: 0.75rem;
   text-shadow: 0 1px 3px #000;
 }
+
+/* Refined (docs/ui/refined, `personTile`): the picture, a dark edge at the bottom, the name and one
+   small line. The type grows with the card: 173 on the phone, about 250 on iPad, 416 on a laptop. */
+[data-design="refined"] .profile-card[data-component="ProfileCard"] { border-radius: var(--radius); }
+[data-design="refined"] .profile-card :is(.shade, .portrait-shade)[data-component="ProfileCard"] { display: none; }
+[data-design="refined"] .profile-card[data-component="ProfileCard"] .identity[data-component="ProfileCard"] {
+  inset: auto 0 0;
+  gap: 0;
+  padding: 28px 14px 12px;
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / .62));
+  text-shadow: none;
+}
+[data-design="refined"] .profile-card[data-component="ProfileCard"] .identity strong[data-component="ProfileCard"] { font-size: 1.0625rem; line-height: 1.4; font-weight: var(--weight-semibold); }
+[data-design="refined"] .profile-card :is(.card-note, .card-guest-status)[data-component="ProfileCard"] { color: #fff; font-size: var(--font-small); line-height: 1.4; text-shadow: none; }
+@container (min-width: 230px) {
+  [data-design="refined"] .profile-card[data-component="ProfileCard"] .identity[data-component="ProfileCard"] { padding: 48px 20px 18px; }
+  [data-design="refined"] .profile-card[data-component="ProfileCard"] .identity strong[data-component="ProfileCard"] { font-size: 1.25rem; }
+  [data-design="refined"] .profile-card :is(.card-note, .card-guest-status)[data-component="ProfileCard"] { font-size: .875rem; }
+}
+@container (min-width: 340px) {
+  [data-design="refined"] .profile-card[data-component="ProfileCard"] .identity strong[data-component="ProfileCard"] { font-size: 1.5rem; }
+  [data-design="refined"] .profile-card :is(.card-note, .card-guest-status)[data-component="ProfileCard"] { font-size: 1rem; }
+}
+/* Four or more beside each other: the name alone. */
+[data-design="refined"] .profile-card.people-card-compact[data-component="ProfileCard"] { border-radius: 16px; }
+[data-design="refined"] .profile-card.people-card-compact[data-component="ProfileCard"] .identity[data-component="ProfileCard"] { padding: 16px 8px 7px; }
+[data-design="refined"] .profile-card.people-card-compact[data-component="ProfileCard"] .identity strong[data-component="ProfileCard"] { font-size: clamp(.8rem, 13cqi, 1.0625rem); }
+[data-design="refined"] .profile-card.people-card-compact .card-note { display: none; }
+
+/* People beside each other in a section of an opened person, event or space: two on the phone, three from iPad on. */
+.person-grid { container-type: inline-size; }
+.person-grid > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+@container (min-width: 36rem) { .person-grid > ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
