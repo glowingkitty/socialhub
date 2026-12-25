@@ -399,5 +399,13 @@
   "scanFromPhoto": "From a photo",
   "scanPhotoNoCode": "No code found that SocialHub can open. Try another photo.",
   "scanCameraDenied": "Camera access was denied. Allow it in your browser settings, or use a photo of the code.",
-  "scanCameraBusy": "The camera is in use by another app. Close it and try again."
+  "scanCameraBusy": "The camera is in use by another app. Close it and try again.",
+  "scanConnected": "{name} connected with your QR code",
+  "scanConnectedSomeone": "Someone connected with your QR code",
+  "scanRemoveNote": "Removing stops future updates. What they already saw can't be taken back.",
+  "scanKeep": "Keep",
+  "scanRemoveBlock": "Remove and block",
+  "scanRemoving": "Removing…",
+  "scanRemoved": "{name} was removed and blocked.",
+  "scanRemoveFailed": "Couldn't remove them. Try again."
 }

@@ -399,5 +399,13 @@
   "scanFromPhoto": "Aus einem Foto",
   "scanPhotoNoCode": "Kein Code gefunden, den SocialHub öffnen kann. Versuch es mit einem anderen Foto.",
   "scanCameraDenied": "Der Kamerazugriff wurde verweigert. Erlaube ihn in den Browsereinstellungen oder nimm ein Foto des Codes.",
-  "scanCameraBusy": "Die Kamera wird von einer anderen App verwendet. Schließ sie und versuch es noch mal."
+  "scanCameraBusy": "Die Kamera wird von einer anderen App verwendet. Schließ sie und versuch es noch mal.",
+  "scanConnected": "{name} hat sich über deinen QR-Code verbunden",
+  "scanConnectedSomeone": "Jemand hat sich über deinen QR-Code verbunden",
+  "scanRemoveNote": "Entfernen beendet künftige Updates. Was die Person schon gesehen hat, lässt sich nicht zurücknehmen.",
+  "scanKeep": "Behalten",
+  "scanRemoveBlock": "Entfernen und blockieren",
+  "scanRemoving": "Wird entfernt …",
+  "scanRemoved": "{name} wurde entfernt und blockiert.",
+  "scanRemoveFailed": "Entfernen hat nicht geklappt. Versuch es noch einmal."
 }
