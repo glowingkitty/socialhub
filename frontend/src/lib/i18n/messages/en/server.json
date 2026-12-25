@@ -1,4 +1,5 @@
 {
+  "pushQrConnected": "Someone connected with your QR code",
   "pushConnectionRequest": "You have a new connection request",
   "pushGroupJoinRequest": "Someone asked to join your group",
   "pushNewMessage": "New message",
