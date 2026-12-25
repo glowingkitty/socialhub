@@ -1,3 +1,5 @@
+import { searchList } from '../gatherings';
+import { inNewLook } from '../refined';
 import { expect, test } from '@playwright/test';
 
 // Conferences (docs/specs/conference-schedules.md) in the browser demo: the programme on the parent
@@ -35,14 +37,16 @@ test('the parent page shows the programme by day and room with its source', asyn
 
 test('searching finds sessions marked with their conference and ticket', async ({ page }) => {
   await page.goto('/#events');
-  await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Search events' }).fill('Opening Ceremony');
+  await searchList(page, 'events', 'Opening Ceremony');
   const session = page.getByRole('button', { name: /^View 40C3: Opening Ceremony/ });
   await expect(session).toBeVisible();
-  await expect(session.getByText('At 40C3 · ticket required')).toBeVisible();
-  await page.getByRole('dialog', { name: 'Filter events' }).getByRole('button', { name: 'Close filters' }).click();
+  if (await inNewLook(page)) {
+    const card = page.locator('.item-card').filter({ has: session });
+    await expect(card.getByText(/· 40C3$/)).toBeVisible();
+    await expect(card.getByText('Ticket required')).toBeVisible();
+  } else await expect(session.getByText('At 40C3 · ticket required')).toBeVisible();
   await session.click();
-  await expect(page.getByRole('heading', { name: '40C3: Opening Ceremony' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Event details', exact: true }).getByRole('heading', { name: '40C3: Opening Ceremony' })).toBeVisible();
 });
 
 test('a starred session that came back is announced on its page', async ({ page }) => {

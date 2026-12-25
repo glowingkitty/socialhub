@@ -75,12 +75,13 @@ export async function eventForm(page: Page, name: 'Create event' | 'Edit event' 
     await root.getByLabel('This event is on an external platform').check();
     await root.getByLabel('Link to the event page').fill(url);
   }
-  /** Invite one of the people you know: the nth of the list. */
+  /** Invite one of the people you know, the nth of the list; again takes them out. */
   async function invite(nth = 0) {
     await to('invite');
     const people = root.getByRole('group', { name: 'Invite', exact: true });
     if (refined) return people.getByRole('button').nth(nth).click();
-    await root.getByRole('radio', { name: /^Only people I invite/ }).check();
+    const invited = root.getByRole('radio', { name: /^Only people I invite/ });
+    if (!(await invited.isChecked())) await invited.check();
     await people.getByRole('checkbox').nth(nth).click();
   }
   /** Press the form's main button. */

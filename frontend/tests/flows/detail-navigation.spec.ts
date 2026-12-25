@@ -1,10 +1,11 @@
+import { showPeople } from '../gatherings';
 import { beginScrollGesture, endScrollGesture } from '../scroll-gesture';
 // Detail screens (owner request 29 Nov 2026): the bottom tab bar stays on every detail screen
 // (profile, event, space, chat) and keeps hiding while scrolling and coming back; on phones only
 // the back button sits top left (labelled with where it goes), on wide screens the ••• menu stays;
 // Back follows the real navigation history (Share from your profile returns to your profile), with
 // the parent or the section as the fallback after a deep link. Native: DetailNavigationUITests.
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
 const phone = (page: Page) => page.viewportSize()!.width < 900;
 const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' });
@@ -18,6 +19,11 @@ async function tabBarUsable(page: Page) {
     const box = bar.getBoundingClientRect();
     return !!document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('.nav-position') && !bar.closest('[inert]') && !bar.hasAttribute('inert');
   })).toBe(true);
+}
+
+/** The close button says where it goes: in its text, or as its description where it is only an x. */
+async function expectBackTo(close: Locator, where: string) {
+  await expect.poll(async () => `${await close.innerText()} ${await close.getAttribute('aria-description') ?? ''}`).toContain(where);
 }
 
 const DETAILS: [string, string, (page: Page) => Promise<void>, string][] = [
@@ -84,9 +90,11 @@ test('Share opened from your profile goes back to your profile', async ({ page }
   await page.goto('/#posts');
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
-  await page.getByRole('button', { name: 'Share your profile' }).first().click();
+  // Beside the list the open profile has the Share button; the top bar's own steps back.
+  const inPane = page.locator('#context-pane').getByRole('button', { name: 'Share your profile' });
+  await (await inPane.count() ? inPane : page.getByRole('button', { name: 'Share your profile' })).first().click();
   const close = page.getByRole('button', { name: 'Close share profile' });
-  await expect(close).toContainText('Profile');
+  await expectBackTo(close, 'Profile');
   await close.click();
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
   expect(new URL(page.url()).searchParams.get('panel')).toBe('profile:me');
@@ -100,7 +108,7 @@ test('Share opened from a section goes back to that section, labelled with it', 
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Share your profile' }).first().click();
   const close = page.getByRole('button', { name: 'Close share profile' });
-  await expect(close).toContainText('Events');
+  await expectBackTo(close, 'Events');
   await close.click();
   await expect(page.getByRole('region', { name: 'Share your profile' })).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe('#events');
@@ -110,7 +118,8 @@ test('a profile opened from an event goes back to the event, then to Events', as
   await page.goto('/#events');
   await page.getByRole('button', { name: /^View / }).first().click();
   const pane = page.getByRole('region', { name: 'Event details' });
-  await pane.getByRole('link', { name: /Christopher|Marco|Lena/ }).first().click();
+  await showPeople(pane);
+  await pane.getByRole('link', { name: /Christopher|Marco|Lena/ }).or(pane.getByRole('button', { name: /Christopher|Marco|Lena/ })).filter({ visible: true }).first().click();
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
   await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: /^Back to event$/i }).click();
   await expect(page.getByRole('region', { name: 'Event details' })).toBeVisible();
@@ -122,7 +131,7 @@ test('a profile opened from an event goes back to the event, then to Events', as
 test('after a deep link, Back falls back to the section', async ({ page }) => {
   await page.goto('/?panel=share#posts');
   const close = page.getByRole('button', { name: 'Close share profile' });
-  await expect(close).toContainText('Posts');
+  await expectBackTo(close, 'Posts');
   await close.click();
   await expect(page.locator('#context-pane')).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe('#posts');

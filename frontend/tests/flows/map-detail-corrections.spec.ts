@@ -1,3 +1,6 @@
+import { cards, clearSearch, mapButton, searchList } from '../gatherings';
+import { chooseAppearance } from '../refined-settings';
+import { inNewLook } from '../refined';
 import { test, expect, type Locator, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import { openSettings } from '../settings';
@@ -35,11 +38,15 @@ test('every map follows dark mode live, and dark-background layouts too', async 
   await expect(page.locator('html')).toHaveAttribute('data-map-theme', 'dark');
   expect(await tileFilter(map)).toContain('invert(1)');
   // Switching the appearance restyles the open map at once (no reload).
-  await openSettings(page, 'Appearance');
-  await page.getByRole('combobox', { name: 'Appearance' }).selectOption('light');
+  const appearance = async (theme: 'light' | 'dark') => {
+    if (await inNewLook(page)) return chooseAppearance(page, theme);
+    await openSettings(page, 'Appearance');
+    await page.getByRole('combobox', { name: 'Appearance' }).selectOption(theme);
+  };
+  await appearance('light');
   await expect(page.locator('html')).toHaveAttribute('data-map-theme', 'light');
   expect(await tileFilter(map)).toBe('none');
-  await page.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
+  await appearance('dark');
   await expect(page.locator('html')).toHaveAttribute('data-map-theme', 'dark');
   await page.keyboard.press('Escape');
   // People and Posts maps use the same style (profiles show places as rows, without maps).
@@ -59,7 +66,7 @@ test('mini map: a drag pans without expanding; a tap expands it like the map but
   await page.goto('/#events');
   const map = page.getByRole('region', { name: 'Map of events' }).first();
   await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
-  const toggle = page.locator('.view-fab');
+  const toggle = mapButton(page);
   const before = await panOffset(map);
   const spot = await emptySpot(map);
   await page.mouse.move(spot.x, spot.y);
@@ -138,6 +145,9 @@ test('detail pages slide in as one piece; the fade sits behind the top bar', { t
   expect(await header.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   // Scrolling the list: the fade is at the very top, behind the top bar's controls.
   await page.evaluate(() => scrollTo(0, 500));
+  // Moving back up shows the bars again (the refined ones step away while reading on).
+  await page.waitForTimeout(300);
+  await page.evaluate(() => scrollTo(0, 300));
   const fade = page.locator('[data-scroll-edge="top"]').first();
   await expect.poll(() => fade.evaluate((element) => getComputedStyle(element).opacity)).toBe('1');
   const fadeStyle = await fade.evaluate((element) => ({ top: element.getBoundingClientRect().top, height: element.getBoundingClientRect().height, z: Number(getComputedStyle(element).zIndex) }));
@@ -147,7 +157,7 @@ test('detail pages slide in as one piece; the fade sits behind the top bar', { t
   expect(fadeStyle.z).toBeLessThan(Number(await header.evaluate((element) => getComputedStyle(element).zIndex)));
   await page.evaluate(() => scrollTo(0, 0));
   // Opening an event: during the slide the page reaches the very top (no separate block).
-  await page.locator('.list .gathering').first().click();
+  await cards(page).first().click();
   const pane = page.locator('.context-pane');
   const during = await pane.evaluate(async (element) => {
     await new Promise(requestAnimationFrame);
@@ -158,10 +168,11 @@ test('detail pages slide in as one piece; the fade sits behind the top bar', { t
   });
   // Phones: the page reaches the very top; desktop: the side panel's own inset, the one
   // --pane-gap (14px) it keeps to the top, right and bottom edges (08d6118b).
-  expect(during.top).toBe(phone(page) ? 0 : 14);
+  expect(during.top).toBe(phone(page) ? 0 : await inNewLook(page) ? 16 : 14);
   expect(during.header).toBe('rgba(0, 0, 0, 0)');
   if (phone(page)) expect(during.left, 'still sliding in').toBeGreaterThan(0);
-  await expect.poll(() => pane.evaluate((element) => element.getBoundingClientRect().left)).toBe(phone(page) ? 0 : 430);
+  const left = phone(page) ? 0 : await inNewLook(page) ? 400 : 430;
+  await expect.poll(() => pane.evaluate((element) => element.getBoundingClientRect().left)).toBe(left);
   // The pane's own fade appears at its top once it scrolls (it slides with the pane).
   await pane.evaluate((element) => element.scrollTo(0, 400));
   await expect(pane).toHaveAttribute('data-scroll-above', 'true');
@@ -204,7 +215,7 @@ test('an open chat is a detail page: the tab bar stays usable and only the chat 
     await expect(page).toHaveURL(/#people|\/people/);
   } else {
     // Desktop: side by side with the list.
-    expect((await pane.boundingBox())!.x).toBeGreaterThan(400);
+    expect((await pane.boundingBox())!.x).toBeGreaterThanOrEqual(400);
     await expect(nav).toBeVisible();
   }
 });
@@ -212,12 +223,19 @@ test('an open chat is a detail page: the tab bar stays usable and only the chat 
 test('profile: "You met at" scrolls to the We met here row; the place is a row with a small map', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/dev/preview/SocialContactDetail?chrome=0');
-  const met = page.getByRole('button', { name: 'You met at xHain Hack & Makespace' }).first();
+  const met = page.getByRole('button', { name: /^You met (at|here).*xHain Hack & Makespace/ }).first();
   await expect(met).toBeVisible();
   const card = page.locator('.met-here').first();
   await met.click();
-  await expect(card).toBeInViewport();
-  await expect(card).toBeFocused();
+  if (await inNewLook(page)) {
+    // The refined card changes where you met; the row with the place stays in its section.
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  } else {
+    await expect(card).toBeInViewport();
+    await expect(card).toBeFocused();
+  }
   // Simple rows (Marco, 28 Nov): the place opens in Maps. Since 2805acc5 (Apple 1d7117ec) the
   // row also has one small map below it that opens the same place; no other map cards.
   await expect(page.getByRole('heading', { name: 'We met here' }).first()).toBeVisible();
@@ -233,30 +251,29 @@ test('posts map opens with zero, one and many located posts, never crashing', as
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/#posts');
-  const search = async (text: string) => {
-    await page.getByRole('button', { name: 'Search and filter' }).click();
-    await page.getByRole('textbox', { name: 'Search posts' }).fill(text);
-    await page.getByRole('button', { name: 'Show results' }).click();
-  };
+  const search = (text: string) => text ? searchList(page, 'posts', text) : clearSearch(page, 'posts');
   const map = page.getByRole('region', { name: 'Map of posts' });
   const pins = map.locator('.people-map-marker');
   // Zero: nothing matches; the map still opens (centred on the city).
+  const showMap = () => page.getByRole('button', { name: 'Show map' }).click();
+  const hideMap = () => page.getByRole('button', { name: 'Hide map' }).click();
   await search('zzzz no such post');
-  await page.getByRole('button', { name: 'Show map' }).click();
+  await showMap();
   await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
   await expect(pins).toHaveCount(0);
   await expect(page.getByText('The map couldn’t be shown.')).toHaveCount(0);
   // Icon-only toggle on Posts too: the list icon while the map is shown.
-  await expectIconToggle(page.locator('.view-fab'), true);
+  if (await inNewLook(page)) await expect(mapButton(page)).toHaveAccessibleName('Hide map');
+  else await expectIconToggle(mapButton(page), true);
   // One located post.
-  await page.getByRole('button', { name: 'Hide map' }).click();
+  await hideMap();
   await search('half-finished ideas');
-  await page.getByRole('button', { name: 'Show map' }).click();
+  await showMap();
   await expect(pins).toHaveCount(1);
   // Many: every located post (some cluster).
-  await page.getByRole('button', { name: 'Hide map' }).click();
+  await hideMap();
   await search('');
-  await page.getByRole('button', { name: 'Show map' }).click();
+  await showMap();
   await expect.poll(() => pins.count()).toBeGreaterThan(1);
   await expect(page.getByText('The map couldn’t be shown.')).toHaveCount(0);
   expect(errors).toEqual([]);

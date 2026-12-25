@@ -5,6 +5,7 @@ import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { eventForm } from '../gathering-forms';
+import { calendarButton, deleteEvent, showPeople } from '../gatherings';
 import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
@@ -114,6 +115,7 @@ test('three people: public and private events, RSVP and connections going, notic
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     event = await openEvent(c, carol, walk);
+    await showPeople(event);
     await expect(event.getByText('1 going')).toBeVisible();
     // The server no longer lists who is going: people you met show up from their sealed cards
     // (docs/specs/events-projects.md "Interested and who sees it"); strangers never.
@@ -123,7 +125,7 @@ test('three people: public and private events, RSVP and connections going, notic
     captions.endStep('Bob joins. Carol sees the plain count, never a list of strangers.');
 
     const download = c.waitForEvent('download');
-    await event.getByRole('button', { name: 'Add to calendar', exact: true }).click();
+    await calendarButton(event).click();
     const ics = await readFile((await (await download).path())!, 'utf8');
     expect(ics).toContain(`SUMMARY:${walk}`);
     expect(ics).toContain('URL:https://lu.ma/canal');
@@ -146,6 +148,31 @@ test('three people: public and private events, RSVP and connections going, notic
     await expect(c.getByRole('button', { name: `View ${dinner}`, exact: true })).toHaveCount(0);
     captions.endStep('A private dinner for people Alice has met: encrypted, Bob sees it, Carol does not.');
 
+    // Only people she invites: taking the last one out never makes the event public. Nothing is
+    // sent without anyone invited, and what is sent then is private.
+    await go(page, '/#events', alice);
+    await page.getByRole('button', { name: 'Add event', exact: true }).click();
+    const party = await eventForm(page);
+    const surprise = 'Surprise for Carol';
+    await party.form.getByLabel('Event name').fill(surprise);
+    await party.chooseSpace('Hall', /Oranienstraße 10/);
+    const posted: string[] = [];
+    page.on('request', (req) => { if (req.url() === API_URL + '/posts' && req.method() === 'POST') posted.push(req.postData() ?? ''); });
+    await party.invite();
+    await party.invite();
+    await party.submit();
+    await expect(party.root.getByRole('alert')).toHaveText('Choose at least one person to invite.');
+    expect(posted).toEqual([]);
+    await party.invite();
+    await party.submit();
+    await expect(pane(page).getByRole('heading', { name: surprise, exact: true })).toBeVisible();
+    expect(posted).toHaveLength(1);
+    expect(JSON.parse(posted[0]).header.visibility).toBe('private');
+    expect(posted[0]).not.toContain(surprise);
+    await go(c, '/#events', carol);
+    await expect(c.getByRole('button', { name: `View ${surprise}`, exact: true })).toHaveCount(0);
+    captions.endStep('An event for invited people stays private, also after everyone was taken out once.');
+
     // The host edits; Bob, who answered, gets a banner.
     event = await openEvent(page, alice, dinner);
     await event.getByRole('button', { name: 'Edit event', exact: true }).click();
@@ -162,8 +189,7 @@ test('three people: public and private events, RSVP and connections going, notic
     captions.endStep('Alice edits her dinner; Bob gets a banner. Only Alice sees who is coming.');
 
     // Delete the public event: Bob gets "cancelled".
-    await event.getByRole('button', { name: 'Delete event', exact: true }).click();
-    await page.getByRole('alertdialog', { name: 'Delete this event?' }).getByRole('button', { name: 'Delete', exact: true }).click();
+    await deleteEvent(page, event);
     await expect(page.getByText('Event deleted. People who answered were told.')).toBeVisible();
     await go(b, '/#events', bob);
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`${walk} was cancelled.`);

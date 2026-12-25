@@ -1,3 +1,4 @@
+import { cards, mapButton } from '../gatherings';
 import { test, expect, type Locator, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 
@@ -34,7 +35,7 @@ async function sampleFrames(page: Page, frames = 40) {
         return Number(getComputedStyle(tile).opacity) > 0 && rect.right > 0 && rect.left < innerWidth && rect.bottom > 0 && rect.top < innerHeight;
       }).length;
       const list = document.querySelector('[data-map-expanded], .list');
-      const card = list?.querySelector('.gathering');
+      const card = list?.querySelector('.gathering, .item-card');
       store.__frames.push({
         tag: map?.dataset.tag ?? null,
         loaded,
@@ -64,7 +65,7 @@ for (const [section, label] of SECTIONS) {
       const zoom = zoomOf([...before][0]);
       const background = theme === 'dark' ? 'rgb(29, 33, 36)' : 'rgb(242, 239, 233)';
       await page.locator('.map-wrap .community-leaflet-map').evaluate((element: HTMLElement) => (element.dataset.tag = 'first'));
-      const toggle = page.locator('.view-fab');
+      const toggle = mapButton(page);
 
       // Expand.
       const expanding = sampleFrames(page);
@@ -77,7 +78,7 @@ for (const [section, label] of SECTIONS) {
       }
       // The list stays under the growing map until the reveal has covered it.
       expect(grow.slice(0, 10).every((frame) => frame.listVisible === true), JSON.stringify(grow.slice(0, 12).map((frame) => frame.listVisible))).toBe(true);
-      await expect(page.locator('.gathering').first()).toBeHidden();
+      await expect(cards(page).first()).toBeHidden();
       // No tile was fetched again, and no other zoom level was loaded.
       const fetched = requested.filter((path) => !before.has(path) || requested.indexOf(path) !== requested.lastIndexOf(path));
       expect(fetched.every((path) => zoomOf(path) === zoom), `only zoom ${zoom} tiles: ${fetched.join(' ')}`).toBe(true);
@@ -94,7 +95,7 @@ for (const [section, label] of SECTIONS) {
         expect(frame.loaded).toBeGreaterThan(0);
         expect(frame.background).toBe(background);
       }
-      await expect(page.locator('.gathering').first()).toBeVisible();
+      await expect(cards(page).first()).toBeVisible();
       await page.waitForTimeout(500);
       expect(requested.slice(afterExpand), 'collapsing loads nothing').toEqual([]);
     });
@@ -158,7 +159,7 @@ for (const [section, label, noun] of SECTIONS) {
     await page.goto(`/#${section}`);
     const map = page.getByRole('region', { name: label }).first();
     await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
-    await page.locator('.view-fab').click();
+    await mapButton(page).click();
     await expect(map.getByRole('button', { name: 'Zoom out', exact: true })).toBeVisible();
     await bubblesSplit(map, new RegExp(`^\\d+ ${noun} here\\. Zoom in$`));
   });
@@ -197,14 +198,14 @@ test('+/- only on the full map: on the left, centred between the top bar and the
     await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
     // Mini map: none (it still pans and zooms by gesture).
     await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
-    await page.locator('.view-fab').click();
+    await mapButton(page).click();
     await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
     await expect.poll(async () => (await map.boundingBox())!.height).toBe(page.viewportSize()!.height);
     await expect.poll(async () => Math.abs((await zoomCentring(map)).actual - (await zoomCentring(map)).expected)).toBeLessThanOrEqual(1);
     const placed = await zoomCentring(map);
     expect(placed.left).toBeLessThan(placed.mapWidth / 4);
     // Back to the list: the buttons go again.
-    await page.locator('.view-fab').click();
+    await mapButton(page).click();
     await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toHaveCount(0);
   }
   // People and Posts maps follow the same rule.

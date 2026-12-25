@@ -1,3 +1,6 @@
+import { eventForm } from '../gathering-forms';
+import { showAbout } from '../gatherings';
+import { inNewLook } from '../refined';
 import { expect, test } from '@playwright/test';
 import { healthy } from '../helpers';
 
@@ -5,33 +8,33 @@ const pane = (page: import('@playwright/test').Page) => page.getByRole('region',
 
 test('a space has About, Events, Communities and People met here in that order', async ({ page }) => {
   await page.goto('/?panel=space:xhain#spaces');
-  const tabs = pane(page).getByRole('tablist', { name: 'Spaces' });
-  await expect(tabs.getByRole('tab')).toHaveText(['About', 'Events', 'Communities', 'People met here']);
+  const tabs = pane(page).getByRole('tablist');
+  await expect(tabs.getByRole('tab')).toHaveText(await inNewLook(page) ? ['Events', 'About', 'People', 'Communities'] : ['About', 'Events', 'Communities', 'People met here']);
   await healthy(page);
 });
 
 test('Request removal is a small link at the very bottom of About, after the map and familiar faces', async ({ page }) => {
   await page.goto('/?panel=space:xhain#spaces');
   const space = pane(page);
+  await showAbout(space);
   const removal = space.getByRole('button', { name: 'Request removal', exact: true });
   await expect(removal).toHaveCount(1);
   // Not in the overview above the tabs.
-  await expect(space.locator('.overview').getByRole('button', { name: 'Request removal' })).toHaveCount(0);
-  const faces = space.getByRole('heading', { name: 'Familiar faces' });
-  const map = space.locator('.information').getByRole('region').first();
+  await expect(space.locator('.overview, .opened-head').getByRole('button', { name: 'Request removal' })).toHaveCount(0);
+  // The refined design has the familiar faces in People; the place with its map is the last block here.
+  const faces = space.getByRole('heading', { name: await inNewLook(page) ? 'Place' : 'Familiar faces' });
   await removal.scrollIntoViewIfNeeded();
   const [removalBox, facesBox] = [(await removal.boundingBox())!, (await faces.boundingBox())!];
   expect(removalBox.y).toBeGreaterThan(facesBox.y);
   expect(await removal.evaluate((node) => ({ shadow: getComputedStyle(node).boxShadow, size: parseFloat(getComputedStyle(node).fontSize), background: getComputedStyle(node).backgroundColor })))
     .toMatchObject({ shadow: 'none', background: 'rgba(0, 0, 0, 0)' });
-  void map;
   await healthy(page);
 });
 
 test('People met here lists who you met at the space, on this device, and opens their profile', async ({ page }) => {
   await page.goto('/?panel=space:xhain#spaces');
   const space = pane(page);
-  await space.getByRole('tab', { name: 'People met here', exact: true }).click();
+  await space.getByRole('tab', { name: /^People( met here)?$/ }).click();
   const met = space.locator('[data-component="SpaceMetHere"]');
   await expect(met.getByRole('heading', { name: 'People you met here' })).toBeVisible();
   await expect(met).toContainText('Only you can see this');
@@ -45,11 +48,11 @@ test('People met here lists who you met at the space, on this device, and opens 
 
 test('People met here shows when you met, and explains an empty list', async ({ page }) => {
   await page.goto('/?panel=space:garden#spaces');
-  await pane(page).getByRole('tab', { name: 'People met here', exact: true }).click();
+  await pane(page).getByRole('tab', { name: /^People( met here)?$/ }).click();
   const met = pane(page).locator('[data-component="SpaceMetHere"]');
   await expect(met.getByRole('link', { name: /Lena/ })).toContainText('2025');
   await page.goto('/?panel=space:cafe#spaces');
-  await pane(page).getByRole('tab', { name: 'People met here', exact: true }).click();
+  await pane(page).getByRole('tab', { name: /^People( met here)?$/ }).click();
   const empty = pane(page).locator('[data-component="SpaceMetHere"]');
   await expect(empty.getByRole('link')).toHaveCount(0);
   await expect(empty).toContainText('Only you can see this list');
@@ -64,10 +67,10 @@ test('the Events tab explains organising and Create event here preselects the sp
   await expect(explainer).toContainText('check with the Space’s organisers first');
   await expect(space.getByRole('button', { name: 'View Neurodivergent Crafting Night' })).toBeVisible();
   await explainer.getByRole('button', { name: 'Create event here' }).click();
-  const form = page.getByRole('form', { name: 'Create event' });
-  await form.getByLabel('Event name').fill('Soldering evening');
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(form.getByRole('group', { name: 'Chosen space' })).toContainText('xHain Hack');
+  const event = await eventForm(page);
+  await event.form.getByLabel('Event name').fill('Soldering evening');
+  await event.to('where');
+  await event.expectSpace('xHain Hack');
 });
 
 test('Share opens the shared bottom sheet with the short link, QR and recipients, without Repost or Quote', async ({ page }) => {

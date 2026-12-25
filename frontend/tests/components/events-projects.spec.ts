@@ -1,3 +1,4 @@
+import { eventForm } from '../gathering-forms';
 import { expect, test } from '@playwright/test';
 import { events, listen, preview } from '../helpers';
 import { inNewLook } from '../refined';
@@ -8,7 +9,7 @@ test('a community listing has a map card and an accessible source link', async (
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="white"/></svg>',
   }));
   await preview(page, 'GatheringCard', 'community');
-  const card = page.getByRole('button', { name: /^View / });
+  const card = page.locator('.gathering-slot');
   await expect(card).not.toContainText('Community listing');
   await expect(card.getByRole('img', { name: 'Map of the location' })).toBeVisible();
   await expect(card).not.toContainText('Be the first to go');
@@ -29,48 +30,57 @@ test('a community listing has a map card and an accessible source link', async (
 // Bare previews of the event and project composers and the event notices banner.
 test('event composer: address by default, online nudge, external link, invited picker', async ({ page }) => {
   await preview(page, 'EventComposer');
-  const form = page.getByRole('form', { name: 'Create event' });
-  await expect(form.getByText(/^Times are in /)).toBeVisible();
-  await expect(form.getByRole('button', { name: 'Continue', exact: true })).toBeDisabled();
-  await form.getByLabel('Event name').fill('Community repair night');
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(form.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
-  await form.getByLabel('Space', { exact: true }).fill('xHain');
-  await form.getByRole('button', { name: /xHain Hack/ }).click();
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(form.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
-  await expect(form.getByRole('radio', { name: /Only people who sign up/ })).toBeChecked();
+  let event = await eventForm(page);
+  await expect(event.root.getByRole('button', { name: event.refined ? 'Create event' : 'Continue', exact: true })).toBeDisabled();
+  await event.to('when');
+  await expect(event.root.getByText(/^Times are in /)).toBeVisible();
+  await event.to('main');
+  await event.form.getByLabel('Event name').fill('Community repair night');
+  await event.to('where');
+  if (!event.refined) await expect(event.root.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
+  await event.chooseSpace('xHain', /xHain Hack/);
+  await event.to('audience');
+  await expect(event.root.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
+  await event.to('signup');
+  if (event.refined) await expect(event.root.getByRole('switch', { name: 'Address after sign-up' })).toBeChecked();
+  else await expect(event.root.getByRole('radio', { name: /Only people who sign up/ })).toBeChecked();
 
   await preview(page, 'EventComposer', 'online');
-  const note = page.getByRole('note', { name: 'Events work noticeably better in person' });
-  await expect(note).toBeVisible();
+  event = await eventForm(page);
+  await event.to('where');
+  await expect(event.root.getByRole('note').filter({ hasText: 'People who meet face to face' })).toBeVisible();
   await expect(page.getByLabel('Link to join online')).toBeVisible();
-  await expect(page.getByLabel('Space', { exact: true })).toHaveCount(0);
+  if (event.refined) await expect(event.root.getByRole('button', { name: 'Online', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  else await expect(page.getByLabel('Space', { exact: true })).toHaveCount(0);
 
   await preview(page, 'EventComposer', 'external');
+  event = await eventForm(page);
+  await event.to('link');
   await expect(page.getByLabel('Link to the event page')).toBeVisible();
   await expect(page.getByText('SocialHub never opens or copies that page')).toBeVisible();
 
   await preview(page, 'EventComposer', 'invited');
-  await expect(page.getByRole('group', { name: 'Invite' })).toBeVisible();
+  event = await eventForm(page);
+  await event.to('invite');
+  await expect(page.getByRole('group', { name: 'Invite', exact: true })).toBeVisible();
 
   await preview(page, 'EventComposer', 'editing');
-  const edit = page.getByRole('form', { name: 'Edit event' });
-  await expect(edit.getByLabel('Event name')).toHaveValue('Picnic on the field');
-  await expect(edit.getByRole('group', { name: 'Chosen space' })).toContainText('xHain Hack');
-  await expect(edit.getByRole('radio', { name: /^Close friends/ })).toBeDisabled();
+  event = await eventForm(page, 'Edit event');
+  await expect(event.form.getByLabel('Event name')).toHaveValue('Picnic on the field');
+  await event.expectSpace('xHain Hack');
+  await expect(event.form.getByRole('radio', { name: /^Close friends/ })).toBeDisabled();
 });
 
 test('a shared page exposes date, place and creation in one event form', async ({ page }) => {
   await preview(page, 'EventComposer', 'shared');
-  const form = page.getByRole('form', { name: 'Create event' });
-  await expect(form.getByLabel('Event name')).toHaveValue('Sample meetup');
-  await expect(form.getByLabel('Link to the event page')).toHaveValue('https://lu.ma/sample-meetup');
-  await expect(form.getByRole('radio', { name: /^Close friends/ })).toBeChecked();
-  await form.getByLabel('Space', { exact: true }).fill('xHain');
-  await form.getByRole('button', { name: /xHain Hack/ }).click();
-  await expect(form.getByRole('button', { name: 'Create event', exact: true })).toBeEnabled();
-  await expect(form.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
+  const event = await eventForm(page);
+  await expect(event.form.getByLabel('Event name')).toHaveValue('Sample meetup');
+  if (event.refined) await expect(event.form).toContainText('https://lu.ma/sample-meetup');
+  else await expect(event.form.getByLabel('Link to the event page')).toHaveValue('https://lu.ma/sample-meetup');
+  await expect(event.form.getByRole('radio', { name: /^Close friends/ })).toBeChecked();
+  await event.chooseSpace('xHain', /xHain Hack/);
+  await expect(event.root.getByRole('button', { name: 'Create event', exact: true })).toBeEnabled();
+  await expect(event.root.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
 });
 
 test('project composer: links and audiences without an invited option', async ({ page }) => {

@@ -1,8 +1,10 @@
+import { eventForm } from '../gathering-forms';
+import { calendarButton, deleteEvent, showAbout, showPeople } from '../gatherings';
+import { inNewLook } from '../refined';
 import { openEventRsvp, closeEventRsvp } from "../event-rsvp";
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { healthy } from '../helpers';
-import { inNewLook } from '../refined';
 
 // Events and projects in the browser demo (docs/specs/events-projects.md): the composer with
 // its mandatory address and online nudge, an external event whose link is never fetched,
@@ -11,39 +13,39 @@ import { inNewLook } from '../refined';
 async function openComposer(page: Page) {
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
-  return page.getByRole('form', { name: 'Create event' });
+  return eventForm(page);
 }
 
 test('create an external event: address required, online nudge, link never fetched, RSVP, calendar, edit and delete', async ({ page }) => {
   const external: string[] = [];
   page.on('request', (request) => { if (request.url().includes('lu.ma')) external.push(request.url()); });
   const composer = await openComposer(page);
-  await composer.getByLabel('Event name').fill('Riverside clean-up');
-  await composer.getByLabel('Description').fill('Gloves and bags provided.');
-  await composer.getByLabel('Start time').fill('10:00');
-  await composer.getByLabel('End time').fill('12:30');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await composer.form.getByLabel('Event name').fill('Riverside clean-up');
+  await composer.form.getByLabel('Description').fill('Gloves and bags provided.');
+  await composer.setWhen({ from: '10:00', until: '12:30' });
   // The address is required by default.
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(composer.getByRole('alert')).toHaveText('Pick the space where the event happens, or add a new space with its address.');
+  const goOn = () => composer.refined ? composer.submit() : composer.form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await composer.to('where');
+  await goOn();
+  await expect(composer.root.getByRole('alert')).toHaveText('Pick the space where the event happens, or add a new space with its address.');
   // Online first suggests meeting in person, then asks for a link instead.
-  await composer.getByRole('radio', { name: 'Online', exact: true }).check();
-  const nudge = composer.getByRole('note', { name: 'Events work noticeably better in person' });
-  await expect(nudge).toContainText('People who meet face to face get to know each other far better.');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(composer.getByRole('alert')).toHaveText('Add the link people use to join online (starting with https://).');
-  await nudge.getByRole('button', { name: 'Meet in person instead' }).click();
-  await expect(composer.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
-  await composer.getByLabel('Space', { exact: true }).fill('xHain');
-  await composer.getByRole('button', { name: /xHain Hack/ }).click();
+  if (composer.refined) await composer.root.getByRole('button', { name: 'Online', exact: true }).click();
+  else await composer.goOnline();
+  await expect(composer.root.getByRole('note').filter({ hasText: 'People who meet face to face get to know each other far better.' })).toBeVisible();
+  await goOn();
+  await expect(composer.root.getByRole('alert')).toHaveText('Add the link people use to join online (starting with https://).');
+  if (!composer.refined) {
+    await composer.form.getByRole('button', { name: 'Meet in person instead' }).click();
+    await expect(composer.form.getByRole('radio', { name: 'At an address', exact: true })).toBeChecked();
+  }
+  await composer.chooseSpace('xHain', /xHain Hack/);
   // External platform: the pasted link is kept, nothing is fetched.
-  await composer.getByLabel('This event is on an external platform').check();
-  await composer.getByLabel('Link to the event page').fill('https://lu.ma/riverside');
-  await expect(composer.getByText('SocialHub never opens or copies that page')).toBeVisible();
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(composer.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
-  await expect(composer).toHaveCount(0);
+  await composer.linkTo('https://lu.ma/riverside');
+  await expect(composer.root.getByText('SocialHub never opens or copies that page')).toBeVisible();
+  await composer.to('audience');
+  await expect(composer.root.getByRole('radio', { name: /^Everyone/ })).toBeChecked();
+  await composer.submit();
+  await expect(composer.form).toHaveCount(0);
 
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
   await expect(pane.getByRole('heading', { name: 'Riverside clean-up', exact: true })).toBeVisible();
@@ -51,15 +53,21 @@ test('create an external event: address required, online nudge, link never fetch
   await expect(link).toHaveAttribute('href', 'https://lu.ma/riverside');
   await expect(link).toHaveAttribute('rel', /noopener/);
   await expect(pane.getByText('Public', { exact: true })).toBeVisible();
-  await expect(pane.getByText('Grünberger Straße 16, Berlin')).toBeVisible();
+  if (composer.refined) await pane.getByRole('tab', { name: 'Place', exact: true }).click();
+  await expect(pane.getByText('Grünberger Straße 16, Berlin').filter({ visible: true }).first()).toBeVisible();
 
   // RSVP: going, interested, not going and leave, with plain counts.
   await pane.getByRole('button', { name: 'Join event', exact: true }).click();
   await expect(pane.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await showPeople(pane);
   await expect(pane.getByText('1 going', { exact: true })).toBeVisible();
+  await showAbout(pane);
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await closeEventRsvp(page);
+  await showPeople(pane);
   await expect(pane.getByText('0 going', { exact: true })).toBeVisible();
+  await showAbout(pane);
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Not going', exact: true }).click();
@@ -69,7 +77,7 @@ test('create an external event: address required, online nudge, link never fetch
 
   // Add to calendar: an .ics file with the event.
   const download = page.waitForEvent('download');
-  await pane.getByRole('button', { name: 'Add to calendar', exact: true }).click();
+  await calendarButton(pane).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('riverside-clean-up.ics');
   const ics = await readFile((await file.path())!, 'utf8');
@@ -80,33 +88,31 @@ test('create an external event: address required, online nudge, link never fetch
   await pane.getByRole('button', { name: 'See who’s coming', exact: true }).click();
   await expect(pane.getByRole('region', { name: 'Who’s coming' })).toContainText('Nobody has answered yet.');
   await pane.getByRole('button', { name: 'Edit event', exact: true }).click();
-  const edit = page.getByRole('form', { name: 'Edit event' });
-  await expect(edit.getByLabel('Link to the event page')).toHaveValue('https://lu.ma/riverside');
-  await expect(edit.getByRole('radio', { name: /^People you’ve met/ })).toBeDisabled();
-  await edit.getByLabel('Event name').fill('Riverside clean-up (moved)');
-  await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
+  const edit = await eventForm(page, 'Edit event');
+  await edit.to('link');
+  await expect(edit.root.getByLabel('Link to the event page')).toHaveValue('https://lu.ma/riverside');
+  await edit.to('audience');
+  await expect(edit.root.getByRole('radio', { name: /^People you’ve met/ })).toBeDisabled();
+  await edit.form.getByLabel('Event name').fill('Riverside clean-up (moved)');
+  await edit.submit();
   await expect(pane.getByRole('heading', { name: 'Riverside clean-up (moved)', exact: true })).toBeVisible();
   await healthy(page);
-  await pane.getByRole('button', { name: 'Delete event', exact: true }).click();
-  await page.getByRole('alertdialog', { name: 'Delete this event?' }).getByRole('button', { name: 'Delete', exact: true }).click();
+  await deleteEvent(page, pane);
   await expect(page.getByRole('button', { name: 'View Riverside clean-up (moved)', exact: true })).toHaveCount(0);
   expect(external, 'the external event page must never be fetched').toEqual([]);
 });
 
 test('an invited-only event lists connections to pick and needs at least one', async ({ page }) => {
   const composer = await openComposer(page);
-  await composer.getByLabel('Event name').fill('Birthday dinner');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByLabel('Space', { exact: true }).fill('xHain');
-  await composer.getByRole('button', { name: /xHain Hack/ }).click();
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByRole('radio', { name: /^Only people I invite/ }).check();
-  const invite = composer.getByRole('group', { name: 'Invite' });
-  await expect(invite.getByRole('checkbox').first()).toBeVisible();
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
-  await expect(composer.getByRole('alert')).toHaveText('Choose at least one person to invite.');
-  await invite.getByRole('checkbox').first().check();
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+  await composer.form.getByLabel('Event name').fill('Birthday dinner');
+  await composer.chooseSpace('xHain', /xHain Hack/);
+  // Invited and taken out again: still nobody else sees it, and it can't be created like that.
+  await composer.invite();
+  await composer.invite();
+  await composer.submit();
+  await expect(composer.root.getByRole('alert')).toHaveText('Choose at least one person to invite.');
+  await composer.invite();
+  await composer.submit();
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
   await expect(pane.getByText('Invited only', { exact: true })).toBeVisible();
   await healthy(page);
@@ -119,11 +125,16 @@ test('the event list filters going and interested', async ({ page }) => {
   await (await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true }).click();
   await expect((await openEventRsvp(page, pane)).getByRole('button', { name: 'Interested', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // Familiar faces stay: the people you know who are going.
-  await expect(pane.getByText(/are going/).first()).toBeVisible();
+  await expect(pane.getByText(/(are|is) going/).first()).toBeVisible();
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
-  await page.getByRole('button', { name: 'Interested', exact: true }).click();
-  await page.getByRole('button', { name: 'Show results', exact: true }).click().catch(() => {});
+  if (await inNewLook(page)) {
+    await page.getByRole('switch', { name: 'I’m interested' }).check();
+    await page.getByRole('button', { name: 'Show 1 event', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: 'Interested', exact: true }).click();
+    await page.getByRole('button', { name: 'Show results', exact: true }).click().catch(() => {});
+  }
   await expect(page.getByRole('button', { name: 'View Neurodivergent Crafting Night', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View Small Zine Fair', exact: true })).toHaveCount(0);
 });
@@ -172,15 +183,15 @@ test('create, edit and delete a project on the own profile', async ({ page }) =>
 test('creating an event suggests existing ones: picking opens it to join, or create anyway', async ({ page }) => {
   let composer = await openComposer(page);
   // Under 3 characters nothing is suggested.
-  await composer.getByLabel('Event name').fill('Cr');
-  const similar = composer.getByRole('region', { name: 'Is it one of these?' });
+  await composer.form.getByLabel('Event name').fill('Cr');
+  const similar = composer.form.getByRole('region', { name: 'Is it one of these?' });
   await expect(similar).toHaveCount(0);
-  await composer.getByLabel('Event name').fill('Crafting night');
+  await composer.form.getByLabel('Event name').fill('Crafting night');
   await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
   await expect(similar).toContainText('xHain Hack & Makespace');
   // Picking one opens that event instead of creating a duplicate; you can join it there.
   await similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' }).click();
-  await expect(composer).toHaveCount(0);
+  await expect(composer.form).toHaveCount(0);
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
   await expect(pane.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
   await pane.getByRole('button', { name: 'Join event', exact: true }).click();
@@ -190,21 +201,18 @@ test('creating an event suggests existing ones: picking opens it to join, or cre
 
   // Create anyway: dismiss the suggestions and keep going.
   composer = await openComposer(page);
-  await composer.getByLabel('Event name').fill('Crafting night');
+  await composer.form.getByLabel('Event name').fill('Crafting night');
   await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
   await similar.getByRole('button', { name: 'None of these, create mine' }).click();
   await expect(similar).toHaveCount(0);
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByLabel('Space', { exact: true }).fill('xHain');
-  await composer.getByRole('button', { name: /xHain Hack/ }).click();
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
-  await expect(composer).toHaveCount(0);
+  await composer.chooseSpace('xHain', /xHain Hack/);
+  await composer.submit();
+  await expect(composer.form).toHaveCount(0);
   await expect(pane.getByRole('heading', { name: 'Crafting night', exact: true })).toBeVisible();
 
   // One's own event is never suggested back.
   composer = await openComposer(page);
-  await composer.getByLabel('Event name').fill('Crafting');
+  await composer.form.getByLabel('Event name').fill('Crafting');
   await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
   await expect(similar.getByRole('button', { name: 'Open Crafting night', exact: true })).toHaveCount(0);
   await healthy(page);

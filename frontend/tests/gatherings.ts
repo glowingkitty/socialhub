@@ -31,16 +31,20 @@ export async function deleteEvent(page: Page, pane: Locator) {
 
 /** Ends a search and shows the whole list again. */
 export async function clearSearch(page: Page, section: 'people' | 'posts' | 'events' | 'spaces') {
-  if (await inNewLook(page)) await page.getByRole('button', { name: 'Close search' }).click();
-  else await searchList(page, section, '');
+  if (await inNewLook(page)) {
+    const close = page.getByRole('button', { name: 'Close search' });
+    if (!(await close.isVisible())) await page.getByRole('button', { name: 'Search this section' }).filter({ visible: true }).click();
+    await close.click();
+  } else await searchList(page, section, '');
 }
 
-/** Search a section's list. The refined search bar narrows while typing and stays until `closeSearch`. */
+/** Search a section's list. In the refined design Enter closes the search bar and keeps the search. */
 export async function searchList(page: Page, section: 'people' | 'posts' | 'events' | 'spaces', text: string) {
   if (await inNewLook(page)) {
     const field = page.getByRole('searchbox', { name: `Search ${section}` });
     if (!(await field.isVisible())) await page.getByRole('button', { name: 'Search this section' }).filter({ visible: true }).click();
-    return field.fill(text);
+    await field.fill(text);
+    return field.press('Enter');
   }
   await page.getByRole('button', { name: 'Search and filter', exact: true }).first().click();
   const panel = page.getByRole('dialog', { name: `Filter ${section}` });

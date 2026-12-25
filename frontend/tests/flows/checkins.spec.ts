@@ -6,6 +6,9 @@ test.use({ timezoneId: 'Europe/Berlin', geolocation: { latitude: 52.4839, longit
 /** The sample "Neurodivergent Crafting Night" runs Fri, Oct 23, 18:00–21:00. */
 const DURING = new Date('2026-10-23T18:30:00+02:00');
 
+/** The sheet's button: "I'm here", in the refined design "Check in". */
+const checkIn = /^(I'm here|Check in)$/;
+
 async function people(page: Page) {
   // The interest is saved; open People fresh (on a phone the event pane would cover it).
   await page.goto('/#people');
@@ -24,11 +27,11 @@ test('event check-in: banner, sheet, who is here (met first), I left', async ({ 
   await expect(banner).toContainText('Neurodivergent Crafting Night');
   await banner.getByRole('button', { name: 'Check in' }).click();
 
-  const sheet = page.getByRole('dialog', { name: 'Neurodivergent Crafting Night' });
+  const sheet = page.getByRole('dialog').filter({ hasText: 'Neurodivergent Crafting Night' });
   await expect(sheet).toContainText("People at this event can see you're here; people you've met see it first.");
   // No audience question for events: the event decides who sees it.
   await expect(sheet.getByRole('radio')).toHaveCount(0);
-  await sheet.getByRole('button', { name: "I'm here" }).click();
+  await sheet.getByRole('button', { name: checkIn }).click();
   await expect(sheet).toBeHidden();
 
   const here = page.locator('[data-component="HereNow"][data-kind="event"]');
@@ -64,14 +67,14 @@ test('space check-in: near a saved space, ask once with Nobody preselected, save
   await expect(page.getByText('At Neighbourhood Garden now')).toHaveCount(0);
 
   await banner.getByRole('button', { name: 'Check in' }).click();
-  const sheet = page.getByRole('dialog', { name: 'The Open Studio' });
+  const sheet = page.getByRole('dialog').filter({ hasText: 'The Open Studio' });
   await expect(sheet.getByRole('radio', { name: /Nobody/ })).toBeChecked();
   const notify = sheet.getByRole('switch', { name: /Also send a notification/ });
   await expect(notify).toBeDisabled();
   await sheet.getByRole('radio', { name: /People I've met/ }).check();
   await expect(notify).not.toBeChecked();
   await notify.check();
-  await sheet.getByRole('button', { name: "I'm here" }).click();
+  await sheet.getByRole('button', { name: checkIn }).click();
   await expect(sheet).toBeHidden();
   await expect(studio).toContainText(/You're checked in until (21:30|9:30\sPM)/);
   await expect(banner).toBeHidden();
@@ -79,7 +82,7 @@ test('space check-in: near a saved space, ask once with Nobody preselected, save
   // The answer is the default now: the next check-in doesn't ask again.
   await studio.getByRole('button', { name: 'I left' }).click();
   await banner.getByRole('button', { name: 'Check in' }).click();
-  await expect(page.getByRole('dialog', { name: 'The Open Studio' }).getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('dialog').filter({ hasText: 'The Open Studio' }).getByRole('radio')).toHaveCount(0);
   const stored = await page.evaluate(() => JSON.parse((globalThis as any).__shStored('socialhub-demo-checkins') ?? '{}'));
   expect(stored.settings).toMatchObject({ audience: 'met', notify: true, asked: true });
   // Nothing stored or sent carries a position.
