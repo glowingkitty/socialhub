@@ -1,3 +1,5 @@
+// First: the design choice is on <html> before any style or component loads.
+import "#lib/refined";
 import "#lib/design/generated/tokens.css";
 import "@fontsource/lexend-deca/400.css";
 import "@fontsource/lexend-deca/500.css";
