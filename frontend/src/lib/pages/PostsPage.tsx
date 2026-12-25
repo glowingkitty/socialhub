@@ -319,8 +319,9 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
           </div>
           <div ref={sheetComposer} />
         </BottomSheet>}
-        {createPortal(<PostComposer keepOpen={REFINED && composerInSheet} onClose={() => { if (REFINED && composerInSheet) setComposerClosing(true); }} onPublished={(_, scheduled) => {
-          if (!scheduled) { if (REFINED && composerInSheet) setComposerClosing(true); else closeComposer(); }
+        {/* Scheduled as well: the sheets close with a notice of when it goes out (owner, build 14). */}
+        {createPortal(<PostComposer keepOpen={REFINED && composerInSheet} onClose={() => { if (REFINED && composerInSheet) setComposerClosing(true); }} onPublished={() => {
+          if (REFINED && composerInSheet) setComposerClosing(true); else closeComposer();
         }} />, composerHost)}
       </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}
