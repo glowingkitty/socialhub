@@ -101,8 +101,9 @@ final class CallsUITests: SocialHubUITestCase {
             // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
             let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
             waitFor(header, timeout: 6)
-            XCTAssertTrue(header.label.hasPrefix("Voice call · "))
-            XCTAssertTrue(header.label.hasSuffix(" s") || header.label.contains("min"))
+            // The card keeps each part on one line with no-break spaces ("29\u{00A0}s").
+            let line = header.label.replacingOccurrences(of: "\u{00A0}", with: " ")
+            XCTAssertNotNil(line.range(of: #"^Voice call · \d{1,2}:\d{2}.* · (\d+ s|\d+ min( \d+ s)?)$"#, options: .regularExpression), line)
             XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists)
             XCTAssertFalse(app.staticTexts["Voice call started"].exists)
             app.terminate()
