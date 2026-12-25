@@ -13,12 +13,8 @@ final class ImageCropGestureUITests: XCTestCase {
     private func launch(_ arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"] + arguments
-        app.launch()
+        app.launchWithWindow()
         #if os(macOS)
-        app.activate()
-        if !app.windows.firstMatch.exists {
-            app.typeKey("n", modifierFlags: .command)
-        }
         let window = app.windows.firstMatch
         guard window.waitForExistence(timeout: 10) else {
             print(app.debugDescription)

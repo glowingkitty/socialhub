@@ -16,11 +16,7 @@ final class BillingMacUITests: XCTestCase {
             continueAfterFailure = false
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance",
                                    appearance, "-SHBillingWelcome", "-SHBillingStoreUnavailable"]
-            app.launch()
-            app.activate()
-            if !app.windows.firstMatch.exists {
-                app.typeKey("n", modifierFlags: .command)
-            }
+            app.launchWithWindow()
             XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
             let plans = app.buttons["billing-welcome-plans"]
             XCTAssertTrue(plans.waitForExistence(timeout: 20))

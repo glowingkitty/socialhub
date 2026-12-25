@@ -178,7 +178,7 @@ final class ChatMessageMenuUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats", "-ApplePersistenceIgnoreState", "YES"]
-        app.launch()
+        app.launchWithWindow()
         let chat = app.buttons["chat-christopher"]
         XCTAssertTrue(chat.waitForExistence(timeout: 10))
         activate(chat)
