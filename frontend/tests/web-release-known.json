@@ -125,7 +125,7 @@
   },
   {
     "test": "flows/section-layout.spec.ts:82:",
-    "reason": "\"Newest\" is in another place (judged by the message)"
+    "reason": "sorting is a row of its own in the filter; \"Newest\" and the others are behind it (checked in the running app)"
   },
   {
     "test": "flows/section-layout.spec.ts:116:",
