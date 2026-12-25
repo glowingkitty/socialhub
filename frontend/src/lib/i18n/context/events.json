@@ -34,5 +34,21 @@
   "knownAndOthers": "Above \"Going\": people you know, then everyone else",
   "moreEvents": "Section with other events at this place or by this host",
   "waitingShort": "Button while the host has not decided",
-  "overShort": "Disabled button of an event in the past"
+  "overShort": "Disabled button of an event in the past",
+  "newEvent": "Heading of the sheet that creates an event",
+  "create": "Main button that creates the event or space",
+  "whatHappens": "Placeholder of the description of a new event",
+  "addCoverShort": "Button with a camera icon on the picture of a new event: add a photo or video",
+  "whenDate": "Screen reader: button that opens the calendar",
+  "whenTime": "Screen reader: button that opens date and time",
+  "severalDays": "Switch: the event ends on another day",
+  "previousMonth": "Screen reader: calendar button",
+  "nextMonth": "Screen reader: calendar button",
+  "chooseSpace": "Small line on the Where row while nothing is chosen",
+  "spaceSearchShort": "Placeholder of the search field",
+  "signupPage": "Heading: how people sign up for the event",
+  "confirmEveryone": "Switch: the host accepts each sign-up",
+  "addressAfterSignup": "Switch: only people who signed up see the address",
+  "askQuestion": "Button: add a question to the sign-up",
+  "ticketAndLink": "Heading: ticket needed, event page on another platform"
 }

@@ -1,0 +1,5 @@
+{
+  "areYouAt": "Heading of the check-in sheet; {place} is a space name",
+  "isOn": "Small line: the event taking place now",
+  "friendsHere": "People you met who are checked in there"
+}

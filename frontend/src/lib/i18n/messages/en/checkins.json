@@ -31,5 +31,8 @@
   "liveOnNow": "On now – did you arrive?",
   "liveNear": "At {space}?",
   "notifyTitle": "{name} is at {space}",
-  "notifyBody": "Checked in just now."
+  "notifyBody": "Checked in just now.",
+  "areYouAt": "Are you at {place}?",
+  "isOn": "{title} is on",
+  "friendsHere": "{count, plural, one {# friend is here} other {# friends are here}}"
 }

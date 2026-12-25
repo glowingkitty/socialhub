@@ -1233,6 +1233,7 @@ export interface MessageParams {
   "chats.youMetAtWhen": { "place": string | number; "when": string | number };
   "checkins.alsoNotify": undefined;
   "checkins.alsoNotifyHint": undefined;
+  "checkins.areYouAt": { "place": string | number };
   "checkins.atTheEvent": undefined;
   "checkins.atTheSpace": undefined;
   "checkins.audienceClose": undefined;
@@ -1249,9 +1250,11 @@ export interface MessageParams {
   "checkins.closed": undefined;
   "checkins.eventExplain": undefined;
   "checkins.failed": undefined;
+  "checkins.friendsHere": { "count": number };
   "checkins.hereNow": { "place": string | number };
   "checkins.iLeft": undefined;
   "checkins.imHere": undefined;
+  "checkins.isOn": { "title": string | number };
   "checkins.liveNear": { "space": string | number };
   "checkins.liveOnNow": undefined;
   "checkins.liveUpcoming": { "time": string | number };
@@ -1988,6 +1991,7 @@ export interface MessageParams {
   "events.accept": undefined;
   "events.acceptName": { "name": string | number };
   "events.addCover": undefined;
+  "events.addCoverShort": undefined;
   "events.addEvent": undefined;
   "events.addLink": undefined;
   "events.addPhotosVideos": undefined;
@@ -1995,6 +1999,7 @@ export interface MessageParams {
   "events.addToCalendar": undefined;
   "events.addedToCalendar": undefined;
   "events.address": undefined;
+  "events.addressAfterSignup": undefined;
   "events.addressArea": undefined;
   "events.addressAttendees": undefined;
   "events.addressAttendeesHint": undefined;
@@ -2014,6 +2019,7 @@ export interface MessageParams {
   "events.approvalHint": undefined;
   "events.approvalLabel": undefined;
   "events.approvalPending": undefined;
+  "events.askQuestion": undefined;
   "events.askedHost": undefined;
   "events.atAddress": undefined;
   "events.atConference": { "name": string | number };
@@ -2064,11 +2070,14 @@ export interface MessageParams {
   "events.changeRestored": undefined;
   "events.changeRoom": { "room": string | number };
   "events.changesHeading": undefined;
+  "events.chooseSpace": undefined;
   "events.closeNewItem": undefined;
   "events.closeSharing": undefined;
   "events.communityEvents": undefined;
   "events.composerHeading": undefined;
+  "events.confirmEveryone": undefined;
   "events.connectFirst": undefined;
+  "events.create": undefined;
   "events.createEvent": undefined;
   "events.createProject": undefined;
   "events.creationProgress": undefined;
@@ -2180,6 +2189,8 @@ export interface MessageParams {
   "events.moreEvents": undefined;
   "events.myUpcoming": undefined;
   "events.nearby": undefined;
+  "events.newEvent": undefined;
+  "events.nextMonth": undefined;
   "events.noConnectionsGoing": undefined;
   "events.noFamiliarFaces": undefined;
   "events.noMembers": undefined;
@@ -2220,6 +2231,7 @@ export interface MessageParams {
   "events.photo": undefined;
   "events.photosAndVideos": undefined;
   "events.placesFound": undefined;
+  "events.previousMonth": undefined;
   "events.privateEncrypted": undefined;
   "events.profileEvents": undefined;
   "events.profileViews": undefined;
@@ -2296,6 +2308,7 @@ export interface MessageParams {
   "events.seeComing": undefined;
   "events.seeComingWaiting": { "count": number };
   "events.sending": undefined;
+  "events.severalDays": undefined;
   "events.shareEvent": undefined;
   "events.shareMetOnly": undefined;
   "events.shareNoChats": undefined;
@@ -2308,6 +2321,7 @@ export interface MessageParams {
   "events.signupFormHint": undefined;
   "events.signupFormHintApproval": undefined;
   "events.signupLegend": undefined;
+  "events.signupPage": undefined;
   "events.similarDismiss": undefined;
   "events.similarHeading": undefined;
   "events.similarHint": undefined;
@@ -2320,6 +2334,7 @@ export interface MessageParams {
   "events.spaceNeedsMapPoint": undefined;
   "events.spaceRequiredHint": undefined;
   "events.spaceSearch": undefined;
+  "events.spaceSearchShort": undefined;
   "events.spacesFound": undefined;
   "events.spacesNearby": undefined;
   "events.standalone": undefined;
@@ -2328,6 +2343,7 @@ export interface MessageParams {
   "events.startTime": undefined;
   "events.statusGoing": undefined;
   "events.statusInterested": undefined;
+  "events.ticketAndLink": undefined;
   "events.ticketRequired": undefined;
   "events.ticketRequiredCheck": undefined;
   "events.timesAreIn": { "zone": string | number };
@@ -2348,7 +2364,10 @@ export interface MessageParams {
   "events.visibilitySaveFailed": undefined;
   "events.waitingReview": undefined;
   "events.waitingShort": undefined;
+  "events.whatHappens": undefined;
   "events.when": undefined;
+  "events.whenDate": { "date": string | number };
+  "events.whenTime": { "start": string | number; "end": string | number };
   "events.where": undefined;
   "events.whereMeeting": undefined;
   "events.whoCanSee": undefined;
@@ -6227,9 +6246,11 @@ export interface MessageParams {
   "spaces.metEmpty": undefined;
   "spaces.metNote": undefined;
   "spaces.metTitle": undefined;
+  "spaces.morePlaces": undefined;
   "spaces.navigate": undefined;
   "spaces.navigateAway": { "distance": string | number };
   "spaces.nearby": undefined;
+  "spaces.newSpace": undefined;
   "spaces.nextPlace": undefined;
   "spaces.noFamiliarVisits": undefined;
   "spaces.noLinkedEvents": undefined;
@@ -6250,13 +6271,25 @@ export interface MessageParams {
   "spaces.spaceSaved": undefined;
   "spaces.spaceUnsaved": undefined;
   "spaces.spaceUpdated": undefined;
+  "spaces.streetAndCity": undefined;
   "spaces.tabAbout": undefined;
   "spaces.tabMet": undefined;
+  "spaces.type": undefined;
+  "spaces.typeArtStudio": undefined;
+  "spaces.typeCommunityCafe": undefined;
+  "spaces.typeCommunityCentre": undefined;
+  "spaces.typeCommunityGarden": undefined;
+  "spaces.typeLibrary": undefined;
+  "spaces.typeMakerspace": undefined;
+  "spaces.typeRepairCafe": undefined;
+  "spaces.typeYouthCulture": undefined;
   "spaces.unavailableBody": undefined;
   "spaces.unavailableTitle": undefined;
   "spaces.visitorsMore": { "count": number; "name": string | number };
   "spaces.visitorsOne": { "name": string | number };
   "spaces.website": undefined;
+  "spaces.whatIsASpace": undefined;
+  "spaces.whatLike": undefined;
   "stickers.a11yBackToPacks": undefined;
   "stickers.a11yBuiltinPacks": undefined;
   "stickers.a11yChooseImages": undefined;

@@ -2484,6 +2484,8 @@ extension L10n {
         public static var alsoNotify: String { L10n.string("checkins.alsoNotify", "Also send a notification") }
         /// On their iPhone or iPad, only if they saved this space.
         public static var alsoNotifyHint: String { L10n.string("checkins.alsoNotifyHint", "On their iPhone or iPad, only if they saved this space.") }
+        /// Are you at {place}?
+        public static func areYouAt(place: String) -> String { L10n.format("checkins.areYouAt", "Are you at %1$@?", [L10n.Arg.string(place)]) }
         /// at the event
         public static var atTheEvent: String { L10n.string("checkins.atTheEvent", "at the event") }
         /// at the space
@@ -2516,12 +2518,16 @@ extension L10n {
         public static var eventExplain: String { L10n.string("checkins.eventExplain", "People at this event can see you're here; people you've met see it first.") }
         /// Couldn't check in. Try again.
         public static var failed: String { L10n.string("checkins.failed", "Couldn't check in. Try again.") }
+        /// {count, plural, one {# friend is here} other {# friends are here}}
+        public static func friendsHere(count: Int) -> String { L10n.plural("checkins.friendsHere", count: count, english: L10n.Forms(one: "%1$lld friend is here", other: "%1$lld friends are here"), [L10n.Arg.int(count)], countIndex: 0) }
         /// At {place} now
         public static func hereNow(place: String) -> String { L10n.format("checkins.hereNow", "At %1$@ now", [L10n.Arg.string(place)]) }
         /// I left
         public static var iLeft: String { L10n.string("checkins.iLeft", "I left") }
         /// I'm here
         public static var imHere: String { L10n.string("checkins.imHere", "I'm here") }
+        /// {title} is on
+        public static func isOn(title: String) -> String { L10n.format("checkins.isOn", "%1$@ is on", [L10n.Arg.string(title)]) }
         /// At {space}?
         public static func liveNear(space: String) -> String { L10n.format("checkins.liveNear", "At %1$@?", [L10n.Arg.string(space)]) }
         /// On now – did you arrive?
@@ -3789,6 +3795,8 @@ extension L10n {
         public static func acceptName(name: String) -> String { L10n.format("events.acceptName", "Accept %1$@", [L10n.Arg.string(name)]) }
         /// Add a cover photo or video
         public static var addCover: String { L10n.string("events.addCover", "Add a cover photo or video") }
+        /// Cover
+        public static var addCoverShort: String { L10n.string("events.addCoverShort", "Cover") }
         /// Add event
         public static var addEvent: String { L10n.string("events.addEvent", "Add event") }
         /// Add a link
@@ -3803,6 +3811,8 @@ extension L10n {
         public static var addedToCalendar: String { L10n.string("events.addedToCalendar", "Added to calendar") }
         /// Address
         public static var address: String { L10n.string("events.address", "Address") }
+        /// Address after sign-up
+        public static var addressAfterSignup: String { L10n.string("events.addressAfterSignup", "Address after sign-up") }
         /// Somewhere in this area
         public static var addressArea: String { L10n.string("events.addressArea", "Somewhere in this area") }
         /// Only people who sign up
@@ -3841,6 +3851,8 @@ extension L10n {
         public static var approvalLabel: String { L10n.string("events.approvalLabel", "Approve each sign-up") }
         /// Waiting for you
         public static var approvalPending: String { L10n.string("events.approvalPending", "Waiting for you") }
+        /// Ask a question
+        public static var askQuestion: String { L10n.string("events.askQuestion", "Ask a question") }
         /// Asked the host. You’ll get a notice when they decide.
         public static var askedHost: String { L10n.string("events.askedHost", "Asked the host. You’ll get a notice when they decide.") }
         /// At an address
@@ -3941,6 +3953,8 @@ extension L10n {
         public static func changeRoom(room: String) -> String { L10n.format("events.changeRoom", "Room changed to %1$@", [L10n.Arg.string(room)]) }
         /// Schedule changes
         public static var changesHeading: String { L10n.string("events.changesHeading", "Schedule changes") }
+        /// Choose a space or online
+        public static var chooseSpace: String { L10n.string("events.chooseSpace", "Choose a space or online") }
         /// Close new item
         public static var closeNewItem: String { L10n.string("events.closeNewItem", "Close new item") }
         /// Close sharing
@@ -3949,8 +3963,12 @@ extension L10n {
         public static var communityEvents: String { L10n.string("events.communityEvents", "Community events") }
         /// Make a plan. Invite your people.
         public static var composerHeading: String { L10n.string("events.composerHeading", "Make a plan. Invite your people.") }
+        /// I confirm everyone
+        public static var confirmEveryone: String { L10n.string("events.confirmEveryone", "I confirm everyone") }
         /// Connect with people first to invite them.
         public static var connectFirst: String { L10n.string("events.connectFirst", "Connect with people first to invite them.") }
+        /// Create
+        public static var create: String { L10n.string("events.create", "Create") }
         /// Create event
         public static var createEvent: String { L10n.string("events.createEvent", "Create event") }
         /// Create project
@@ -4173,6 +4191,10 @@ extension L10n {
         public static var myUpcoming: String { L10n.string("events.myUpcoming", "My upcoming events") }
         /// Events nearby
         public static var nearby: String { L10n.string("events.nearby", "Events nearby") }
+        /// New event
+        public static var newEvent: String { L10n.string("events.newEvent", "New event") }
+        /// Next month
+        public static var nextMonth: String { L10n.string("events.nextMonth", "Next month") }
         /// None of your connections are going yet.
         public static var noConnectionsGoing: String { L10n.string("events.noConnectionsGoing", "None of your connections are going yet.") }
         /// No familiar faces have joined yet.
@@ -4253,6 +4275,8 @@ extension L10n {
         public static var photosAndVideos: String { L10n.string("events.photosAndVideos", "Photos and videos") }
         /// Places found
         public static var placesFound: String { L10n.string("events.placesFound", "Places found") }
+        /// Previous month
+        public static var previousMonth: String { L10n.string("events.previousMonth", "Previous month") }
         /// End-to-end encrypted. Reports are still possible.
         public static var privateEncrypted: String { L10n.string("events.privateEncrypted", "End-to-end encrypted. Reports are still possible.") }
         /// Profile events
@@ -4405,6 +4429,8 @@ extension L10n {
         public static func seeComingWaiting(count: Int) -> String { L10n.plural("events.seeComingWaiting", count: count, english: L10n.Forms(other: "See who’s coming (%1$lld waiting)"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Sending…
         public static var sending: String { L10n.string("events.sending", "Sending…") }
+        /// Several days
+        public static var severalDays: String { L10n.string("events.severalDays", "Several days") }
         /// Share event
         public static var shareEvent: String { L10n.string("events.shareEvent", "Share event") }
         /// Only people you and the author have both met can receive this in chat.
@@ -4429,6 +4455,8 @@ extension L10n {
         public static var signupFormHintApproval: String { L10n.string("events.signupFormHintApproval", "Only the host sees your answers. The host accepts each sign-up.") }
         /// Sign-ups
         public static var signupLegend: String { L10n.string("events.signupLegend", "Sign-ups") }
+        /// Sign-up
+        public static var signupPage: String { L10n.string("events.signupPage", "Sign-up") }
         /// None of these, create mine
         public static var similarDismiss: String { L10n.string("events.similarDismiss", "None of these, create mine") }
         /// Is it one of these?
@@ -4453,6 +4481,8 @@ extension L10n {
         public static var spaceRequiredHint: String { L10n.string("events.spaceRequiredHint", "Every event happens at a space. Pick one, or add the space with its real address.") }
         /// Search spaces by name or address
         public static var spaceSearch: String { L10n.string("events.spaceSearch", "Search spaces by name or address") }
+        /// Search spaces
+        public static var spaceSearchShort: String { L10n.string("events.spaceSearchShort", "Search spaces") }
         /// Matching spaces
         public static var spacesFound: String { L10n.string("events.spacesFound", "Matching spaces") }
         /// Spaces nearby
@@ -4469,6 +4499,8 @@ extension L10n {
         public static var statusGoing: String { L10n.string("events.statusGoing", "Going") }
         /// Interested
         public static var statusInterested: String { L10n.string("events.statusInterested", "Interested") }
+        /// Ticket and link
+        public static var ticketAndLink: String { L10n.string("events.ticketAndLink", "Ticket and link") }
         /// Ticket required
         public static var ticketRequired: String { L10n.string("events.ticketRequired", "Ticket required") }
         /// Ticket required
@@ -4509,8 +4541,14 @@ extension L10n {
         public static var waitingReview: String { L10n.string("events.waitingReview", "Waiting for review") }
         /// Waiting
         public static var waitingShort: String { L10n.string("events.waitingShort", "Waiting") }
+        /// What happens there?
+        public static var whatHappens: String { L10n.string("events.whatHappens", "What happens there?") }
         /// When
         public static var when: String { L10n.string("events.when", "When") }
+        /// Date: {date}
+        public static func whenDate(date: String) -> String { L10n.format("events.whenDate", "Date: %1$@", [L10n.Arg.string(date)]) }
+        /// Time: {start} to {end}
+        public static func whenTime(start: String, end: String) -> String { L10n.format("events.whenTime", "Time: %1$@ to %2$@", [L10n.Arg.string(start), L10n.Arg.string(end)]) }
         /// Where
         public static var `where`: String { L10n.string("events.where", "Where") }
         /// Where we’re meeting
@@ -12160,12 +12198,16 @@ extension L10n {
         public static var metNote: String { L10n.string("spaces.metNote", "Only you can see this. It is worked out on this device from the people you met here.") }
         /// People you met here
         public static var metTitle: String { L10n.string("spaces.metTitle", "People you met here") }
+        /// More places
+        public static var morePlaces: String { L10n.string("spaces.morePlaces", "More places") }
         /// Navigate
         public static var navigate: String { L10n.string("spaces.navigate", "Navigate") }
         /// Navigate, {distance} away
         public static func navigateAway(distance: String) -> String { L10n.format("spaces.navigateAway", "Navigate, %1$@ away", [L10n.Arg.string(distance)]) }
         /// Spaces nearby
         public static var nearby: String { L10n.string("spaces.nearby", "Spaces nearby") }
+        /// New space
+        public static var newSpace: String { L10n.string("spaces.newSpace", "New space") }
         /// Make this your next place
         public static var nextPlace: String { L10n.string("spaces.nextPlace", "Make this your next place") }
         /// No familiar visits recorded yet.
@@ -12206,10 +12248,30 @@ extension L10n {
         public static var spaceUnsaved: String { L10n.string("spaces.spaceUnsaved", "Space removed from saved.") }
         /// Space updated.
         public static var spaceUpdated: String { L10n.string("spaces.spaceUpdated", "Space updated.") }
+        /// Street, number and city
+        public static var streetAndCity: String { L10n.string("spaces.streetAndCity", "Street, number and city") }
         /// About
         public static var tabAbout: String { L10n.string("spaces.tabAbout", "About") }
         /// People met here
         public static var tabMet: String { L10n.string("spaces.tabMet", "People met here") }
+        /// Type
+        public static var type: String { L10n.string("spaces.type", "Type") }
+        /// Art studio
+        public static var typeArtStudio: String { L10n.string("spaces.typeArtStudio", "Art studio") }
+        /// Community café
+        public static var typeCommunityCafe: String { L10n.string("spaces.typeCommunityCafe", "Community café") }
+        /// Community centre
+        public static var typeCommunityCentre: String { L10n.string("spaces.typeCommunityCentre", "Community centre") }
+        /// Community garden
+        public static var typeCommunityGarden: String { L10n.string("spaces.typeCommunityGarden", "Community garden") }
+        /// Library
+        public static var typeLibrary: String { L10n.string("spaces.typeLibrary", "Library") }
+        /// Makerspace
+        public static var typeMakerspace: String { L10n.string("spaces.typeMakerspace", "Makerspace") }
+        /// Repair café
+        public static var typeRepairCafe: String { L10n.string("spaces.typeRepairCafe", "Repair café") }
+        /// Youth and culture
+        public static var typeYouthCulture: String { L10n.string("spaces.typeYouthCulture", "Youth and culture") }
         /// It may have been removed, or it isn’t listed for you.
         public static var unavailableBody: String { L10n.string("spaces.unavailableBody", "It may have been removed, or it isn’t listed for you.") }
         /// This space isn’t available
@@ -12220,6 +12282,10 @@ extension L10n {
         public static func visitorsOne(name: String) -> String { L10n.format("spaces.visitorsOne", "%1$@ was here", [L10n.Arg.string(name)]) }
         /// Website
         public static var website: String { L10n.string("spaces.website", "Website") }
+        /// A real place run by a community, open to everyone, where you can drop in regularly.
+        public static var whatIsASpace: String { L10n.string("spaces.whatIsASpace", "A real place run by a community, open to everyone, where you can drop in regularly.") }
+        /// What is it like there?
+        public static var whatLike: String { L10n.string("spaces.whatLike", "What is it like there?") }
     }
 
     public enum Stickers {

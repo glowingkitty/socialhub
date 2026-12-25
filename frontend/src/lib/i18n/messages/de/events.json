@@ -370,5 +370,21 @@
   "moreEvents": "Mehr Events",
   "sectionPictures": "Bilder",
   "waitingShort": "Angefragt",
-  "overShort": "Vorbei"
+  "overShort": "Vorbei",
+  "newEvent": "Neues Event",
+  "create": "Erstellen",
+  "whatHappens": "Was passiert dort?",
+  "addCoverShort": "Titelbild",
+  "whenDate": "Datum: {date}",
+  "whenTime": "Uhrzeit: {start} bis {end}",
+  "severalDays": "Mehrere Tage",
+  "previousMonth": "Voriger Monat",
+  "nextMonth": "Nächster Monat",
+  "chooseSpace": "Space oder online wählen",
+  "spaceSearchShort": "Spaces suchen",
+  "signupPage": "Anmeldung",
+  "confirmEveryone": "Ich bestätige alle",
+  "addressAfterSignup": "Adresse nach Anmeldung",
+  "askQuestion": "Frage stellen",
+  "ticketAndLink": "Ticket und Link"
 }

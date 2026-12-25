@@ -31,5 +31,8 @@
   "liveOnNow": "Läuft gerade – bist du schon da?",
   "liveNear": "Bei {space}?",
   "notifyTitle": "{name} ist bei {space}",
-  "notifyBody": "Gerade eingecheckt."
+  "notifyBody": "Gerade eingecheckt.",
+  "areYouAt": "Bist du bei {place}?",
+  "isOn": "{title} läuft gerade",
+  "friendsHere": "{count, plural, one {# Freund ist hier} other {# Freunde sind hier}}"
 }

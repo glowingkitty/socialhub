@@ -8,5 +8,19 @@
   "opensDay": "{day} is a weekday name, \"Opens Monday\"",
   "openOn": "Screen reader: the open days, a list of weekday names",
   "navigateAway": "Screen reader: button; {distance} is \"2.1 km\"",
-  "distanceTo": "Heading of the sheet that opens a maps app: \"2.1 km to xHain\""
+  "distanceTo": "Heading of the sheet that opens a maps app: \"2.1 km to xHain\"",
+  "newSpace": "Heading of the sheet that adds a space",
+  "whatIsASpace": "Friendly line where a space is added: what counts as a space",
+  "whatLike": "Placeholder of the description of a new space",
+  "type": "The kind of space (makerspace, library …)",
+  "streetAndCity": "Placeholder of the address search",
+  "morePlaces": "Heading: other addresses where this space meets",
+  "typeMakerspace": "Type of space",
+  "typeCommunityCentre": "Type of space",
+  "typeLibrary": "Type of space",
+  "typeCommunityCafe": "Type of space",
+  "typeRepairCafe": "Type of space",
+  "typeCommunityGarden": "Type of space",
+  "typeYouthCulture": "Type of space",
+  "typeArtStudio": "Type of space"
 }

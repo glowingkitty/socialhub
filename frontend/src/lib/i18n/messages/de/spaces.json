@@ -58,5 +58,19 @@
   "closed": "Geschlossen",
   "allDay": "Ganztägig",
   "navigateAway": "Navigieren, {distance} entfernt",
-  "distanceTo": "{distance} bis {name}"
+  "distanceTo": "{distance} bis {name}",
+  "newSpace": "Neuer Space",
+  "whatIsASpace": "Ein echter Ort, den eine Community betreibt, offen für alle, wo man regelmäßig vorbeikommen kann.",
+  "whatLike": "Wie ist es dort?",
+  "type": "Art",
+  "streetAndCity": "Straße, Hausnummer und Stadt",
+  "morePlaces": "Weitere Orte",
+  "typeMakerspace": "Makerspace",
+  "typeCommunityCentre": "Nachbarschaftszentrum",
+  "typeLibrary": "Bibliothek",
+  "typeCommunityCafe": "Community-Café",
+  "typeRepairCafe": "Repair-Café",
+  "typeCommunityGarden": "Gemeinschaftsgarten",
+  "typeYouthCulture": "Jugend und Kultur",
+  "typeArtStudio": "Atelier"
 }

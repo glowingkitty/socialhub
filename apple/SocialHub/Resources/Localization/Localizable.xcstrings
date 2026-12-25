@@ -21879,6 +21879,24 @@
         }
       }
     },
+    "checkins.areYouAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Are you at %1$@?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bist du bei %1$@?"
+          }
+        }
+      },
+      "comment": "Heading of the check-in sheet; {place} is a space name"
+    },
     "checkins.atTheEvent": {
       "extractionState": "manual",
       "localizations": {
@@ -22151,6 +22169,48 @@
         }
       }
     },
+    "checkins.friendsHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld friend is here"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld friends are here"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Freund ist hier"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Freunde sind hier"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "People you met who are checked in there"
+    },
     "checkins.hereNow": {
       "extractionState": "manual",
       "localizations": {
@@ -22201,6 +22261,24 @@
           }
         }
       }
+    },
+    "checkins.isOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ läuft gerade"
+          }
+        }
+      },
+      "comment": "Small line: the event taking place now"
     },
     "checkins.liveNear": {
       "extractionState": "manual",
@@ -33506,6 +33584,24 @@
         }
       }
     },
+    "events.addCoverShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cover"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titelbild"
+          }
+        }
+      },
+      "comment": "Button with a camera icon on the picture of a new event: add a photo or video"
+    },
     "events.addEvent": {
       "extractionState": "manual",
       "localizations": {
@@ -33624,6 +33720,24 @@
           }
         }
       }
+    },
+    "events.addressAfterSignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address after sign-up"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse nach Anmeldung"
+          }
+        }
+      },
+      "comment": "Switch: only people who signed up see the address"
     },
     "events.addressArea": {
       "extractionState": "manual",
@@ -33950,6 +34064,24 @@
         }
       },
       "comment": "Host's list: this sign-up waits for the host's decision"
+    },
+    "events.askQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask a question"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frage stellen"
+          }
+        }
+      },
+      "comment": "Button: add a question to the sign-up"
     },
     "events.askedHost": {
       "extractionState": "manual",
@@ -34805,6 +34937,24 @@
         }
       }
     },
+    "events.chooseSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a space or online"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space oder online wählen"
+          }
+        }
+      },
+      "comment": "Small line on the Where row while nothing is chosen"
+    },
     "events.closeNewItem": {
       "extractionState": "manual",
       "localizations": {
@@ -34873,6 +35023,24 @@
         }
       }
     },
+    "events.confirmEveryone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I confirm everyone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich bestätige alle"
+          }
+        }
+      },
+      "comment": "Switch: the host accepts each sign-up"
+    },
     "events.connectFirst": {
       "extractionState": "manual",
       "localizations": {
@@ -34889,6 +35057,24 @@
           }
         }
       }
+    },
+    "events.create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellen"
+          }
+        }
+      },
+      "comment": "Main button that creates the event or space"
     },
     "events.createEvent": {
       "extractionState": "manual",
@@ -36946,6 +37132,42 @@
         }
       }
     },
+    "events.newEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Event"
+          }
+        }
+      },
+      "comment": "Heading of the sheet that creates an event"
+    },
+    "events.nextMonth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next month"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächster Monat"
+          }
+        }
+      },
+      "comment": "Screen reader: calendar button"
+    },
     "events.noConnectionsGoing": {
       "extractionState": "manual",
       "localizations": {
@@ -37649,6 +37871,24 @@
           }
         }
       }
+    },
+    "events.previousMonth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous month"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voriger Monat"
+          }
+        }
+      },
+      "comment": "Screen reader: calendar button"
     },
     "events.privateEncrypted": {
       "extractionState": "manual",
@@ -38960,6 +39200,24 @@
         }
       }
     },
+    "events.severalDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Several days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehrere Tage"
+          }
+        }
+      },
+      "comment": "Switch: the event ends on another day"
+    },
     "events.shareEvent": {
       "extractionState": "manual",
       "localizations": {
@@ -39165,6 +39423,24 @@
         }
       }
     },
+    "events.signupPage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign-up"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anmeldung"
+          }
+        }
+      },
+      "comment": "Heading: how people sign up for the event"
+    },
     "events.similarDismiss": {
       "extractionState": "manual",
       "localizations": {
@@ -39369,6 +39645,24 @@
         }
       }
     },
+    "events.spaceSearchShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spaces suchen"
+          }
+        }
+      },
+      "comment": "Placeholder of the search field"
+    },
     "events.spacesFound": {
       "extractionState": "manual",
       "localizations": {
@@ -39505,6 +39799,24 @@
           }
         }
       }
+    },
+    "events.ticketAndLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket and link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ticket und Link"
+          }
+        }
+      },
+      "comment": "Heading: ticket needed, event page on another platform"
     },
     "events.ticketRequired": {
       "extractionState": "manual",
@@ -39848,6 +40160,24 @@
       },
       "comment": "Button while the host has not decided"
     },
+    "events.whatHappens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What happens there?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was passiert dort?"
+          }
+        }
+      },
+      "comment": "Placeholder of the description of a new event"
+    },
     "events.when": {
       "extractionState": "manual",
       "localizations": {
@@ -39864,6 +40194,42 @@
           }
         }
       }
+    },
+    "events.whenDate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum: %1$@"
+          }
+        }
+      },
+      "comment": "Screen reader: button that opens the calendar"
+    },
+    "events.whenTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time: %1$@ to %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uhrzeit: %1$@ bis %2$@"
+          }
+        }
+      },
+      "comment": "Screen reader: button that opens date and time"
     },
     "events.where": {
       "extractionState": "manual",
@@ -106946,6 +107312,24 @@
         }
       }
     },
+    "spaces.morePlaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More places"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Orte"
+          }
+        }
+      },
+      "comment": "Heading: other addresses where this space meets"
+    },
     "spaces.navigate": {
       "extractionState": "manual",
       "localizations": {
@@ -106998,6 +107382,24 @@
           }
         }
       }
+    },
+    "spaces.newSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New space"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Space"
+          }
+        }
+      },
+      "comment": "Heading of the sheet that adds a space"
     },
     "spaces.nextPlace": {
       "extractionState": "manual",
@@ -107343,6 +107745,24 @@
         }
       }
     },
+    "spaces.streetAndCity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Street, number and city"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straße, Hausnummer und Stadt"
+          }
+        }
+      },
+      "comment": "Placeholder of the address search"
+    },
     "spaces.tabAbout": {
       "extractionState": "manual",
       "localizations": {
@@ -107376,6 +107796,168 @@
           }
         }
       }
+    },
+    "spaces.type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Art"
+          }
+        }
+      },
+      "comment": "The kind of space (makerspace, library …)"
+    },
+    "spaces.typeArtStudio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Art studio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atelier"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeCommunityCafe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community café"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community-Café"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeCommunityCentre": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community centre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachbarschaftszentrum"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeCommunityGarden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Community garden"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemeinschaftsgarten"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeLibrary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliothek"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeMakerspace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makerspace"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makerspace"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeRepairCafe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repair café"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repair-Café"
+          }
+        }
+      },
+      "comment": "Type of space"
+    },
+    "spaces.typeYouthCulture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Youth and culture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jugend und Kultur"
+          }
+        }
+      },
+      "comment": "Type of space"
     },
     "spaces.unavailableBody": {
       "extractionState": "manual",
@@ -107507,6 +108089,42 @@
         }
       },
       "comment": "Round action button (shown lowercase in English)"
+    },
+    "spaces.whatIsASpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A real place run by a community, open to everyone, where you can drop in regularly."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein echter Ort, den eine Community betreibt, offen für alle, wo man regelmäßig vorbeikommen kann."
+          }
+        }
+      },
+      "comment": "Friendly line where a space is added: what counts as a space"
+    },
+    "spaces.whatLike": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is it like there?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie ist es dort?"
+          }
+        }
+      },
+      "comment": "Placeholder of the description of a new space"
     },
     "stickers.a11yBackToPacks": {
       "extractionState": "manual",

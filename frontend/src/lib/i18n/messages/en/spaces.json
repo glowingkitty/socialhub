@@ -58,5 +58,19 @@
   "closed": "Closed",
   "allDay": "All day",
   "navigateAway": "Navigate, {distance} away",
-  "distanceTo": "{distance} to {name}"
+  "distanceTo": "{distance} to {name}",
+  "newSpace": "New space",
+  "whatIsASpace": "A real place run by a community, open to everyone, where you can drop in regularly.",
+  "whatLike": "What is it like there?",
+  "type": "Type",
+  "streetAndCity": "Street, number and city",
+  "morePlaces": "More places",
+  "typeMakerspace": "Makerspace",
+  "typeCommunityCentre": "Community centre",
+  "typeLibrary": "Library",
+  "typeCommunityCafe": "Community café",
+  "typeRepairCafe": "Repair café",
+  "typeCommunityGarden": "Community garden",
+  "typeYouthCulture": "Youth and culture",
+  "typeArtStudio": "Art studio"
 }
