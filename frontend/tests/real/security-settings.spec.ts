@@ -3,6 +3,7 @@
 // a password change and a new recovery key right after sign-up need no extra confirmation.
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../settings';
+import { closePart, openDevices, openRecoveryKey } from '../security';
 import { account, enrollAuthenticator, logIn, mailCode, openGuestLogin, opened, signUp, signedInMarker } from './backend';
 
 test('the device list, signing out another browser, and credential changes', async ({ browser }) => {
@@ -14,7 +15,8 @@ test('the device list, signing out another browser, and credential changes', asy
   await logIn(two, a, await enrollAuthenticator(one));
 
   let menu = await openSettings(one, 'Security');
-  const devices = menu.getByRole('list', { name: 'Signed-in devices' });
+  const list = await openDevices(one);
+  const devices = list.getByRole('list', { name: 'Signed-in devices' });
   await expect(devices.getByRole('listitem')).toHaveCount(2);
   await expect(devices.getByText('This device', { exact: true })).toHaveCount(1);
   await expect(devices.getByText(/^Browser/).first()).toBeVisible();
@@ -38,6 +40,7 @@ test('the device list, signing out another browser, and credential changes', asy
   await expect(signedInMarker(two)).toHaveCount(0);
 
   // Right after sign-up this browser counts as recently confirmed.
+  await closePart(one, list);
   menu = await openSettings(one, 'Security');
   await menu.getByRole('button', { name: 'Change password' }).click();
   const password = one.getByRole('dialog', { name: 'Change password' });
@@ -50,7 +53,8 @@ test('the device list, signing out another browser, and credential changes', asy
   await password.getByLabel('Confirm password', { exact: true }).fill('a much longer password 2026');
   await password.getByRole('button', { name: 'Change password' }).click();
   await expect(one.locator('.toast').filter({ hasText: 'Password changed.' })).toBeVisible();
-  await menu.getByRole('button', { name: 'Create a recovery key' }).click();
+  const recoveryKey = await openRecoveryKey(one);
+  await recoveryKey.getByRole('button', { name: 'Create a recovery key' }).click();
   const key = one.getByRole('dialog', { name: 'Your new recovery key' });
   const text = (await key.getByLabel('Recovery key').textContent())!;
   expect(text).toMatch(/^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/);
@@ -58,7 +62,7 @@ test('the device list, signing out another browser, and credential changes', asy
   await expect(key.getByRole('button', { name: 'Done' })).toBeDisabled();
   await key.getByLabel('Type the last 4 characters of the key').fill(text.slice(-4).toLowerCase());
   await key.getByRole('button', { name: 'Done' }).click();
-  await expect(menu.getByText('You have a recovery key.')).toBeVisible();
+  await expect(recoveryKey.getByText('You have a recovery key.')).toBeVisible();
 
   // The recovery form applies the same checks before consuming the recovery key.
   const recovery = await browser.newPage();
@@ -97,7 +101,7 @@ test('app lock with the core PIN check', async ({ page }) => {
   await signUp(page, a);
   const menu = await openSettings(page, 'Security');
   await menu.getByRole('switch', { name: 'Lock SocialHub' }).check();
-  const form = menu.getByRole('form', { name: 'Choose a PIN' });
+  const form = page.getByRole('form', { name: 'Choose a PIN' });
   await form.getByLabel('PIN', { exact: true }).fill('13572468');
   await form.getByLabel('Repeat PIN').fill('13572468');
   await form.getByRole('button', { name: 'Turn on' }).click();

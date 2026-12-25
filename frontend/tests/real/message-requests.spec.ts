@@ -1,7 +1,8 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { account, skipProfilePhotos, startSignUp } from './backend';
 import { editAbout, openOwnAbout } from './own-about';
-import { openSettings } from '../settings';
+import { closeSettings, openSettings } from '../settings';
+import { inNewLook } from '../refined';
 
 // The public People directory and message requests against the real server, in three signed-up
 // browsers and a signed-out visitor (docs/specs/message-requests.md): every public profile is
@@ -37,8 +38,13 @@ async function publicProfile(page: Page, name: string, city: string) {
   await editAbout(page, 'city-public', city);
 }
 
-async function privacy(page: Page) {
+/** Where the switches ("allow") or the declined requests are: one group today, two rows with their own sheet in the refined design. */
+async function privacy(page: Page, part: 'allow' | 'declined') {
   const menu = await openSettings(page, 'Privacy and security');
+  if (await inNewLook(page)) {
+    await menu.getByTestId(part === 'allow' ? 'message-requests-row' : 'declined-message-requests-row').click();
+    return page.getByRole('dialog', { name: part === 'allow' ? 'Message requests' : 'Declined message requests', exact: true });
+  }
   return menu.getByRole('group', { name: 'Message requests and People' });
 }
 
@@ -61,8 +67,9 @@ test('People lists public profiles by city distance; message requests: guest blo
   await publicProfile(page, roName, 'Aarhus');
   const fa = await person(browser, 'mrfa');
   await publicProfile(fa.page, faName, 'Lisbon');
-  const faSettings = await privacy(fa.page);
-  await faSettings.getByRole('checkbox', { name: 'Allow message requests from people you haven’t met' }).uncheck();
+  const faSettings = await privacy(fa.page, 'allow');
+  await (await inNewLook(fa.page) ? faSettings.getByRole('switch', { name: 'Message requests', exact: true })
+    : faSettings.getByRole('checkbox', { name: 'Allow message requests from people you haven’t met' })).uncheck();
   await expect(faSettings.getByRole('status')).toHaveText('Saved.');
 
   // A signed-out visitor sees both real profiles before any dummy, and only public fields.
@@ -149,10 +156,10 @@ test('People lists public profiles by city distance; message requests: guest blo
   await expect(page.getByRole('group', { name: `Block or report ${seName}` }).getByRole('status'))
     .toHaveText(`Declined ${seName}. You can undo this in Settings. Also block or report them?`);
   await expect(card).toHaveCount(0);
-  const roSettings = await privacy(page);
+  const roSettings = await privacy(page, 'declined');
   await roSettings.getByRole('button', { name: `Undo decline: ${seName}` }).click();
   await expect(roSettings.getByRole('status')).toHaveText(`${seName} is back in your requests in People.`);
-  await page.keyboard.press('Escape');
+  await closeSettings(page);
   // The sender still sees the request waiting, after a reload too.
   await se.page.reload();
   await se.page.getByRole('button', { name: new RegExp(`^Open conversation with ${roName}`) }).click({ timeout: 30_000 });

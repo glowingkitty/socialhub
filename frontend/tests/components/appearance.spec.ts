@@ -1,5 +1,6 @@
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {healthy} from '../helpers';
+import {inNewLook} from '../refined';
 import {MEDIA_OFF} from '../media';
 const palettes=['terracotta','lagoon','orchid'] as const;
 const modes=['light','dark'] as const;
@@ -9,6 +10,8 @@ function rgb(colour:string):number[]{
 }
 function contrast(first:string,second:string){const lum=(colour:string)=>rgb(colour).map(value=>value/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0);const a=lum(first),b=lum(second);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);}
 async function bare(page:Page,component:string,palette:string,theme:string){await page.goto(`/dev/preview/${component}?chrome=0&width=${page.viewportSize()!.width}&palette=${palette}&theme=${theme}`);await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();await expect(page.locator('.preview-toolbar')).toHaveCount(0);await expect(page.locator('html')).toHaveAttribute('data-theme',theme);}
+/** What a see-through button colour looks like over the refined viewer's dark ground. */
+function onViewer(colour:string):string{const [,,,alpha='1']=colour.match(/[\d.]+/g)!,own=rgb(colour),ground=[10,18,20];return `rgb(${own.map((value,index)=>value*Number(alpha)+ground[index]*(1-Number(alpha))).join(', ')})`;}
 async function paint(icon:Locator){return icon.evaluate(element=>{const style=getComputedStyle(element,'::after'),box=element.getBoundingClientRect();return {paint:style.backgroundColor,mask:style.maskImage,width:box.width,height:box.height,colour:getComputedStyle(element).color};});}
 
 test('button icons follow each palette in light and dark without changing the original artwork',async({page},testInfo)=>{
@@ -20,8 +23,8 @@ test('button icons follow each palette in light and dark without changing the or
    const activeIcon=await paint(active.locator('.icon')),inactiveIcon=await paint(inactive.locator('.icon'));
    const activeColours=await active.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
    expect(activeIcon.mask).toContain('people-imgFluentPeopleCommunity16Filled.svg');expect(activeIcon.paint).toBe(activeColours.colour);
-   // Tab bar icons are 28px since the taller bar (Marco's request).
-   expect(activeIcon.width).toBe(28);expect(activeIcon.height).toBe(28);
+   // Tab bar icons are 28px since the taller bar (Marco's request), 22px on the refined boards.
+   const size=await inNewLook(page)?22:28;expect(activeIcon.width).toBe(size);expect(activeIcon.height).toBe(size);
    expect(contrast(activeIcon.paint,activeColours.background)).toBeGreaterThanOrEqual(3);
    expect(inactiveIcon.paint).toBe(inactiveIcon.colour);expect(inactiveIcon.mask).toContain('people-imgBoxiconsCalendarEventFilled.svg');
    activePaints.add(activeIcon.paint);inactivePaints.add(inactiveIcon.paint);
@@ -52,10 +55,17 @@ test('dark palettes keep photos and QR untouched with readable surfaces and exte
   await bare(page,'ShareProfile',palette,'dark');
   const tokens=await page.locator('html').evaluate(element=>{const style=getComputedStyle(element);return Object.fromEntries(['--page','--surface','--surface-strong','--ink','--muted','--accent','--inverse'].map(key=>[key,style.getPropertyValue(key).trim()]));});
   backgrounds.add(tokens['--page']);expect(contrast(tokens['--ink'],tokens['--surface'])).toBeGreaterThanOrEqual(7);expect(contrast(tokens['--muted'],tokens['--surface-strong'])).toBeGreaterThanOrEqual(4.5);expect(contrast(tokens['--inverse'],tokens['--accent'])).toBeGreaterThanOrEqual(4.5);
-  await expect(page.locator('.portrait')).toHaveCSS('filter','none');
-  const qr=page.getByRole('img',{name:/QR code opening/});await expect(qr).toBeVisible();await expect(qr).toHaveCSS('filter','none');await expect(page.locator('.qr-card')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  // The refined share screen shows the code and the name, no portrait or contact list.
+  const refined=await inNewLook(page);
+  if(!refined)await expect(page.locator('.portrait')).toHaveCSS('filter','none');
+  const qr=page.getByRole('img',{name:/QR code opening/});await expect(qr).toBeVisible();await expect(qr).toHaveCSS('filter','none');await expect(page.locator('.qr-card, .share-code')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  const closeButton=page.getByRole('button',{name:'Close share profile',exact:true});
+  if(refined){
+   const close=await closeButton.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));expect(contrast(close.colour,close.background)).toBeGreaterThanOrEqual(4.5);
+  }else{
   await expect(page.locator('.contact-methods img').first()).toHaveCSS('filter','none');
   const back=await paint(page.getByRole('button',{name:'Close share profile',exact:true}).locator('.icon'));expect(back.mask).toContain('profile-share-weui-back-filled.svg');expect(back.width).toBe(13.5);expect(back.height).toBe(24);expect(back.paint).toBe(back.colour);
+  }
   await healthy(page);await page.screenshot({path:testInfo.outputPath(`share-${palette}-dark.png`)});
   await bare(page,'pages/PostsPage',palette,'dark');await healthy(page);await page.screenshot({path:testInfo.outputPath(`posts-${palette}-dark.png`)});
  }
@@ -78,11 +88,15 @@ test('video play overlays and fullscreen textual controls follow every palette i
   for(const name of MEDIA_OFF?['Close fullscreen media']:['Close fullscreen media','Unmute video']){
    const control=viewer.getByRole('button',{name,exact:true});
    const style=await control.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
-   expect(rgb(style.colour)).toEqual(rgb(overlay.accent));expect(contrast(style.colour,style.background)).toBeGreaterThanOrEqual(4.5);
+   // The refined viewer is dark in every palette, so its buttons are white; today they carry the accent.
+   const refined=await inNewLook(page);expect(rgb(style.colour)).toEqual(refined?[255,255,255]:rgb(overlay.accent));expect(contrast(style.colour,refined?onViewer(style.background):style.background)).toBeGreaterThanOrEqual(4.5);
   }
   await viewer.getByRole('button',{name:'Show comments',exact:true}).click();
   const close=viewer.getByRole('button',{name:'Close comments',exact:true});await expect(close).toBeVisible();
-  const drawer=await close.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));expect(rgb(drawer.colour)).toEqual(rgb(overlay.accent));expect(contrast(drawer.colour,drawer.background)).toBeGreaterThanOrEqual(4.5);
+  const drawer=await close.evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
+  // Refined round buttons on a sheet use the text colour.
+  const ink=await page.locator('html').evaluate(element=>getComputedStyle(element).getPropertyValue('--ink').trim());
+  expect(rgb(drawer.colour)).toEqual(rgb(await inNewLook(page)?ink:overlay.accent));expect(contrast(drawer.colour,drawer.background)).toBeGreaterThanOrEqual(4.5);
   if(theme==='dark'&&palette==='lagoon')await page.screenshot({path:testInfo.outputPath('fullscreen-comments-lagoon-dark.png')});
   await close.click();await viewer.getByRole('button',{name:'Close fullscreen media',exact:true}).click();await expect(viewer).toHaveCount(0);await healthy(page);
  }

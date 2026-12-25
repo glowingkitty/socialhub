@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openSettings } from '../settings';
+import { inNewLook } from '../refined';
 
 test('uses the browser language and loads only its catalogs', async ({ browser, baseURL }) => {
   const page = await browser.newPage({ baseURL, locale: 'de-AT' });
@@ -21,9 +22,16 @@ test('uses the browser language and loads only its catalogs', async ({ browser, 
 test('applies and persists a manual language choice', async ({ page }) => {
   await page.goto('/#people');
   const settings = await openSettings(page, 'Appearance');
-  const picker = settings.getByRole('group', { name: 'Language', exact: true });
-  await picker.getByRole('button', { name: 'Deutsch' }).click();
-  await expect(page.getByRole('group', { name: 'Sprache', exact: true }).getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
+  if (await inNewLook(page)) {
+    const row = settings.getByRole('button', { name: 'Language', exact: true });
+    await row.click();
+    await page.getByRole('radiogroup', { name: 'Language', exact: true }).getByText('Deutsch', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sprache', exact: true })).toContainText('Deutsch');
+  } else {
+    const picker = settings.getByRole('group', { name: 'Language', exact: true });
+    await picker.getByRole('button', { name: 'Deutsch' }).click();
+    await expect(page.getByRole('group', { name: 'Sprache', exact: true }).getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
+  }
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');

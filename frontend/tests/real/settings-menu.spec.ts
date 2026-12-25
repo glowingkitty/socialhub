@@ -23,6 +23,6 @@ test('no username at the top after sign-up; the account sheet opens from Setting
   await expect(sheet.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   const menu = await openSettings(page, 'Privacy and security');
-  await menu.getByRole('button', { name: 'Passkeys, authenticator and devices' }).click();
+  await menu.getByRole('button', { name: /^Passkeys(, authenticator)? and devices$/ }).click();
   await expect(page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Add a passkey' })).toBeVisible();
 });

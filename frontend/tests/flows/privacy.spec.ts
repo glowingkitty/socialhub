@@ -5,7 +5,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { readZip } from '../../src/lib/privacy/zip';
-import { openSettings, type SettingsGroup } from '../settings';
+import { openDeleteAccount, openSettings, type SettingsGroup } from '../settings';
 
 async function openMenu(page: Page, group?: SettingsGroup) {
   // Opening a legal document keeps the menu open underneath.
@@ -23,7 +23,7 @@ test('imprint, terms, privacy and guidelines open from the settings menu and as 
   await page.goto('/#people');
   for (const [name, heading] of [['Imprint', 'Imprint'], ['Terms of Use', 'Terms of Use'], ['Privacy Policy', 'Privacy Policy'], ['Community Guidelines', 'Community Guidelines']]) {
     await openMenu(page, 'Legal');
-    await page.getByRole('navigation', { name: 'Legal' }).getByRole('link', { name, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('link', { name, exact: true }).click();
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     await expect(dialog.getByText(/DRAFT for legal review/)).toBeVisible();
@@ -134,7 +134,7 @@ test('a guest deletes everything this device stored', async ({ page, context }, 
   await expect.poll(() => page.evaluate(async () =>
     (await indexedDB.databases()).some(db => db.name === 'socialhub-diagnostics'))).toBe(true);
   await openMenu(page);
-  await page.getByRole('button', { name: 'Delete account' }).click();
+  await openDeleteAccount(page);
   const dialog = page.getByRole('dialog', { name: 'Delete account' });
   await expect(dialog.getByText('Messages you already sent stay on the devices of the people who received them.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Export my data first' })).toBeVisible();

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { API_URL, FAKE_CAMERA } from '../../playwright.real.config';
 import { openSettings } from '../settings';
+import { chooseSecondStep, expectSecondStep } from '../security';
 
 /** Signed in (no name on screen since 28 Nov 2026: AccountGate marks <html data-signed-in>). */
 export const signedInMarker = (page: Page) => page.locator('html[data-signed-in]');
@@ -169,8 +170,8 @@ function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
  * set up the app and make it the second step. Returns the setup key.
  */
 export async function enrollAuthenticator(page: Page) {
-  const menu = await openSettings(page, 'Security');
-  await menu.getByRole('radio', { name: /^Authenticator app/ }).click();
+  await openSettings(page, 'Security');
+  await chooseSecondStep(page, 'Authenticator app');
   const dialog = page.getByRole('dialog', { name: 'Set up an authenticator app' });
   await expect(dialog.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
   const secret = (await dialog.getByLabel('Setup key', { exact: true }).textContent())!.replace(/\s/g, '');
@@ -180,7 +181,7 @@ export async function enrollAuthenticator(page: Page) {
   await dialog.getByLabel('Code from the app').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(menu.getByRole('radio', { name: /^Authenticator app/ })).toBeChecked();
+  await expectSecondStep(page, 'Authenticator app');
   await page.keyboard.press('Escape');
   return secret;
 }

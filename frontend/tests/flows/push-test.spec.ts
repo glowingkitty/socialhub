@@ -23,7 +23,7 @@ test('the demo shows a test notification in this browser and says so', async ({ 
   await page.goto('/#people');
   const menu = await openSettings(page, 'Notifications and reminders');
   const send = menu.getByRole('button', { name: 'Send test notification' });
-  await expect(menu.getByText('Checks that notifications reach each of your devices.')).toBeVisible();
+  await expect(menu.getByText(/^Checks (that notifications reach )?each of your devices/)).toBeVisible();
   await send.click();
   const result = menu.locator('#push-test-result');
   await expect(result.getByRole('listitem')).toHaveCount(1);

@@ -3,6 +3,7 @@
 // a warning and the password.
 import { test, expect } from '@playwright/test';
 import { openSettings } from '../settings';
+import { chooseSecondStep, expectSecondStep } from '../security';
 import { account, latestMailCode, logIn, openAccount, openGuestLogin, opened, signUp, signedIn } from './backend';
 
 test('wrong password and unknown address look the same; the code comes only after the right password', async ({ browser }) => {
@@ -45,13 +46,13 @@ test('password only after the warning, and back on in one tap', async ({ browser
   const one = await (await browser.newContext()).newPage();
   await signUp(one, a);
   const menu = await openSettings(one, 'Security');
-  await expect(menu.getByText('New devices: email code')).toBeVisible();
-  await menu.getByRole('radio', { name: /^Password only/ }).click();
+  await expectSecondStep(one, 'Email code');
+  await chooseSecondStep(one, 'Password only');
   const dialog = one.getByRole('dialog', { name: 'Turn off the second step?' });
   await expect(dialog.getByText('Anyone with your password can log in to your account and read your messages. Not recommended.')).toBeVisible();
   await dialog.getByLabel('Your password').fill(a.password);
   await dialog.getByRole('button', { name: 'Turn off' }).click();
-  await expect(menu.getByText('New devices: password only')).toBeVisible();
+  await expectSecondStep(one, 'Password only');
   await expect(menu.getByText('Anyone with your password can log in. Turn on a second step.')).toBeVisible();
 
   // A fresh browser: email and password, no code.
@@ -59,10 +60,8 @@ test('password only after the warning, and back on in one tap', async ({ browser
   await logIn(two, a);
   await expect(two.getByLabel('Code from the email')).toHaveCount(0);
 
-  const emailCode = menu.getByRole('radio', { name: /^Email code/ });
-  await emailCode.click();
-  await expect(emailCode).toBeChecked();
-  await expect(menu.getByText('New devices: email code')).toBeVisible();
+  await chooseSecondStep(one, 'Email code');
+  await expectSecondStep(one, 'Email code');
   const sheet = await openAccount(two);
   await expect(sheet).toBeVisible();
 });

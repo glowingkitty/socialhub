@@ -12,7 +12,7 @@ test('Learn more shows the use cases in order, each with the app UI and one Priv
   const sections = main.locator('.lm-use');
   await expect(sections).toHaveCount(7);
   for (let i = 0; i < 7; i += 1) {
-    await expect(sections.nth(i).locator('svg[data-glyph]').first()).toBeVisible();
+    await expect(sections.nth(i).getByRole('button', { name: 'Privacy' }).locator('svg')).toBeVisible();
     await expect(sections.nth(i).getByRole('button', { name: 'Privacy' })).toHaveCount(1);
     await expect(sections.nth(i).locator('.lm-screen [data-component]').first()).toBeAttached();
   }
