@@ -1,0 +1,25 @@
+{
+  "$comment": "Privacy stage e (PA-14, PA-15): allowlist growth for the integrator's combined approval. No migration (range 0170-0179 unused), no new table or column, no log line, push field or third-party host. Two new JSON fields inside the existing accounts.bundle (allowlisted column), listed here so the reviewer sees every stored shape. One setting privacy_e_on (SOCIALHUB_PRIVACY_E_ON, default false).",
+  "tables": {},
+  "logs": [],
+  "push": [],
+  "hosts": [],
+  "bundle_fields": {
+    "accounts.bundle.password_login": {
+      "layer": "account",
+      "reason": "PA-14: replaces the password wrap after the upgrade. Only {v, kind:\"password_login\", salt, kdf} so a new device can compute the login proof (whose SHA-256 is already stored in accounts.password_verifier); no envelope, nothing derived from the password opens a key."
+    },
+    "accounts.bundle.recovery_pending": {
+      "layer": "account",
+      "reason": "PA-14: the master key sealed with a new random 256-bit recovery key that the user has not confirmed yet; same shape as the existing recovery_wrapper. Keeps the old way back in until the new key opened the master on a device, so the upgrade never loses access."
+    }
+  },
+  "responses": {
+    "POST /auth/recovery/* (password_reset.rs grant)": "new boolean password_wrap: tells the client whether the account still has a password wrap. About the requesting account only.",
+    "POST /auth/login/password, /auth/login/second-factor (client view)": "no server change; the client answers {step:\"unlock\"} when the released bundle has no password wrap."
+  },
+  "client_only": {
+    "socialhub_crypto::safety_number (PA-15)": "computed on the device from the contact record's identity_key and peer_id (shared contact format, verified field). Nothing is sent to the server."
+  },
+  "removal_after_marco_yes": "Old copies of password-wrapped bundles (database backups, dumps) still open with the password until they age out or are deleted; deletion goes through the integrator's combined list."
+}

@@ -1,0 +1,36 @@
+# Privacy guard (docs/specs/privacy-architecture.md PA-19..PA-23): a REQUIRED check on dev and main
+# (rulesets "SocialHub CI: dev/main", context "privacy-guard", GitHub Actions app only, so a commit
+# status posted with a token does not count). It cannot be skipped, quarantined or baselined: it
+# has no inputs, no path filter and no continue-on-error. Changing this file needs Marco's
+# approval (privacy/approvals.jsonl), which the guard itself checks.
+# Exempt from the 23 Nov "Actions off" rule by Marco's decision of 23 Dec: ubuntu runners are free
+# on the public repository and this job takes well under a minute.
+name: Privacy
+
+on:
+  push:
+    branches: [dev, main]
+    tags: ['ci-candidate/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: privacy-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  privacy-guard:
+    name: privacy-guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Fetch main for the append-only approval check
+        run: git fetch --quiet origin main
+      - name: Guard tests
+        run: node --test scripts/privacy/*.test.mjs
+      - name: Allowlist, approvals and requirement check
+        run: node scripts/privacy/guard.mjs --ci
