@@ -62,6 +62,14 @@ test("tags wrap and carry their icon", async ({ page }) => {
   await expect(tags.locator("[data-lucide]")).toHaveCount(await tags.count());
 });
 
+test("you met here: when, where and one way to change it", async ({ page }) => {
+  await openRefined(page, "MetCard");
+  await expect(page.getByRole("button", { name: "You met here in June 2025 Neighbourhood Garden Change where you met" })).toBeVisible();
+  await openRefined(page, "MetCard", "readOnly");
+  await expect(page.locator(".met-card")).toContainText("Neighbourhood Garden");
+  await expect(page.getByRole("button")).toHaveCount(0);
+});
+
 for (const theme of ["dark", "light"] as const) {
   test(`item card: one size, the whole card opens it, its button stays its own (${theme})`, async ({ page }) => {
     await page.addInitScript(() => document.addEventListener("preview-action", (event) => { document.documentElement.dataset.action = (event as CustomEvent).detail; }));

@@ -2,6 +2,8 @@ import ActionIcon from "./ActionIcon";
 import CallIcon from "./CallIcons";
 import { t } from "#lib/i18n";
 import { meetingSummary } from "#lib/meeting-date";
+import { REFINED } from "#lib/refined";
+import MetCard from "./MetCard";
 import VerifiedBadge from "./VerifiedBadge";
 import AudienceIcon from "./AudienceIcon";
 import { privateNameOf, usernameOf } from "#lib/display-name";
@@ -486,7 +488,7 @@ export default function ProfileHeader(props: Props) {
           {t("profile.livesIn", { place: lives })}
         </p>
       ) : null}
-      {metAt ? (
+      {metAt && REFINED ? <MetCard place={metAt} onEdit={onMetAt} /> : metAt ? (
         <p className="met-at-line" data-component="ProfileHeader">
           <button type="button" className="met-at" onClick={onMetAt} data-component="ProfileHeader">
             {meetingSummary(metAt)}
