@@ -524,7 +524,8 @@ pub async fn voip_pushes(
                 call,
                 (chat, media, group),
                 d.device_id.as_deref().and_then(|id| keys.get(id)),
-            );
+                s.settings.privacy_push_sealed,
+            )?;
             if let Some(sealed) = crate::notifications::sealed_for(previews, d.device_id.as_deref())
             {
                 payload["s"] = json!(sealed);
@@ -540,7 +541,7 @@ pub async fn voip_pushes(
 }
 
 /// The account's notification public keys by device id.
-async fn notification_keys(
+pub async fn notification_keys(
     s: &AppState,
     account: &str,
 ) -> Result<std::collections::HashMap<String, String>> {
@@ -555,25 +556,43 @@ async fn notification_keys(
     )
 }
 
+/// Every id a push needs, sealed to the device's notification key (`"r"`, version 2): Apple sees
+/// only ciphertext (docs/specs/privacy-architecture.md PA-10). `None` without a key.
+pub fn seal_route(fields: &Value, key: Option<&String>) -> Option<String> {
+    let mut route = json!({"v": 2});
+    for (k, v) in fields.as_object()? {
+        route[k] = v.clone();
+    }
+    socialhub_crypto::notify::seal(key?, &serde_json::to_vec(&route).ok()?).ok()
+}
+
 /// A VoIP push's ids: the chat, the media and the group flag sealed to the device's notification
 /// key (`"r"`), so Apple can't link calls to a chat or tell video from voice; in the clear only
-/// when the device has no key (or sealing fails).
+/// when the device has no key (or sealing fails). With `privacy_push_sealed` the call id is sealed
+/// too and a device without a key gets no VoIP push (`None`): it rings through the generic alert.
 pub fn voip_routing(
     call: &str,
     (chat, media, group): (&str, &str, bool),
     key: Option<&String>,
-) -> Value {
+    sealed_only: bool,
+) -> Option<Value> {
+    if sealed_only {
+        let routing = json!({"v": 1, "c": call, "k": chat, "m": media, "g": u8::from(group)});
+        let sealed =
+            socialhub_crypto::notify::seal(key?, &serde_json::to_vec(&routing).ok()?).ok()?;
+        return Some(json!({"r": sealed}));
+    }
     let routing = json!({"v": 1, "k": chat, "m": media, "g": u8::from(group)});
     if let Some(sealed) = key
         .and_then(|k| socialhub_crypto::notify::seal(k, &serde_json::to_vec(&routing).ok()?).ok())
     {
-        return json!({"c": call, "r": sealed});
+        return Some(json!({"c": call, "r": sealed}));
     }
     let mut payload = json!({"c": call, "k": chat, "m": media});
     if group {
         payload["g"] = json!(1);
     }
-    payload
+    Some(payload)
 }
 
 /// A visible alert's payload: fixed text that names no one, the `kind` the app routes a tap
@@ -599,6 +618,33 @@ pub async fn alert_pushes(
     kind: &str,
     extra: &Value,
 ) -> Result<Vec<(Device, Outcome)>> {
+    if s.settings.privacy_push_sealed {
+        // PA-10: the ids go sealed to each device; no collapse id (it would name the chat).
+        let keys = notification_keys(s, account).await.unwrap_or_default();
+        return push_each(
+            s,
+            Table::Alert,
+            account,
+            &Push {
+                kind,
+                push_type: "alert",
+                topic: alert_topic(s),
+                payload: &Value::Null,
+                expiration: None,
+                collapse: None,
+            },
+            |d| {
+                let mut payload = alert_payload(body, kind, &Value::Null);
+                if let Some(route) =
+                    seal_route(extra, d.device_id.as_deref().and_then(|id| keys.get(id)))
+                {
+                    payload["r"] = json!(route);
+                }
+                Some(payload)
+            },
+        )
+        .await;
+    }
     let payload = alert_payload(body, kind, extra);
     let collapse = extra["chat"].as_str().map(|c| format!("{kind}:{c}"));
     push_all(
