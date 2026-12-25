@@ -34,6 +34,10 @@ test('an admin makes, limits, resets and turns off the invite link', async ({ pa
   await expect(view.getByText(/Expires in (29|30) days/)).toBeVisible();
   await expect(view.getByRole('combobox', { name: 'Link expires' })).toHaveValue('30');
   const first = await url.getAttribute('data-url');
+  // Copy takes the whole link, with the secret after the #.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await view.getByRole('button', { name: /Copy/ }).first().click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(first);
 
   await view.getByRole('combobox', { name: 'Max people' }).selectOption({ label: 'Up to 10' });
   await expect(view.getByText(/0 people joined of 10/)).toBeVisible();
