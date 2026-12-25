@@ -40,8 +40,15 @@ final class AddContactUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
-                               "-SHAppearance", "light", "-SHSection", "add_contact", "-SHNoLocation"]
+                               "-SHAppearance", "light", "-SHSection", "add_contact", "-SHNoLocation",
+                               // The Mac may take unknown launch arguments for files to open, and then opens no window.
+                               "-NSTreatUnknownArgumentsAsOpen", "NO"]
         app.launch()
+        app.activate()
+        // On the CI Macs the app can start without a window: open one, as a person would.
+        let window = app.windows.firstMatch
+        if !window.waitForExistence(timeout: 5) { app.typeKey("n", modifierFlags: .command) }
+        XCTAssertTrue(window.waitForExistence(timeout: 20))
         let search = app.textFields["contact-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.click()
