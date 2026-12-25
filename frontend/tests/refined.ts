@@ -14,3 +14,14 @@ export const test = base.extend({
   },
 });
 export { expect } from "@playwright/test";
+
+/**
+ * For tests that measure how the EARLIER design looks (sizes, positions, colours, its own icons).
+ * They keep that look, which stays reachable with ?design=current, when the suite runs in the
+ * refined one. Never for a test of what the app does: that has to pass in the design users get.
+ * Call it once in the file or describe block, with the reason and the refined test beside it.
+ */
+export function earlierLook(test: { beforeEach: (fn: (args: { page: Page }) => Promise<void>) => void }, reason: string) {
+  if (!reason) throw new Error("earlierLook needs a reason");
+  test.beforeEach(async ({ page }) => { await page.addInitScript(() => localStorage.setItem("socialhub-design", "current")); });
+}
