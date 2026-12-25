@@ -368,14 +368,12 @@ test('crop before upload: only the square crop is checked and stored, without EX
   await viewer.getByRole('button', { name: 'Cancel' }).click();
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // The profile circle: the medium size of the same crop (≈1024, here the 800 px crop itself), also after a reload (from the server).
-  for (const round of ['saved', 'reloaded']) {
-    if (round === 'reloaded') {
-      await page.reload();
-      await opened(page);
-      await page.goto('/#people');
-      await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    }
+  // Your own profile keeps your private photo (sign-up requires one); everyone sees the public crop.
+  // The circle there: the medium size of that crop (≈1024, here the 800 px crop itself), from the server.
+  for (const round of ['opened', 'reloaded']) {
+    if (round === 'opened') await page.goto('/profile?view=public');
+    else await page.reload();
+    await opened(page);
     const portrait = details.locator('img.portrait');
     await expect.poll(() => naturalWidth(portrait), { timeout: 30_000 }).toBe(800);
     const circle = await centre(portrait);

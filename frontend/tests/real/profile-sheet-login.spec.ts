@@ -1,6 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { MAILBOX, account, mailCode, opened, signUp, signedIn } from './backend';
+import { isRefined } from '../post-composer';
+
+/** The page behind a sheet steps back: blurred, or darkened in the refined design. */
+async function veiled(page: Page, dialog: Locator) {
+  const style = await dialog.evaluate((element) => { const { backdropFilter, backgroundColor } = getComputedStyle(element, '::backdrop'); return { backdropFilter, backgroundColor }; });
+  if (await isRefined(page)) expect(style.backgroundColor).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/);
+  else expect(style.backdropFilter).toContain('blur(');
+}
 
 test('the signed-out profile sheet opens login and returns to the profile draft @phone', async ({ page }, info) => {
   await page.goto('/#people');
@@ -13,7 +21,7 @@ test('the signed-out profile sheet opens login and returns to the profile draft 
   const next = profile.getByRole('button', { name: 'Continue', exact: true });
   await expect(next).toHaveClass(/primary/);
   await expect(login).toBeVisible();
-  expect(await profile.evaluate((dialog) => getComputedStyle(dialog, '::backdrop').backdropFilter)).toContain('blur(');
+  await veiled(page, profile);
   await page.screenshot({ path: info.outputPath('guest-consent-sheet.png') });
   await name.fill('Mika');
   await login.click();
@@ -23,7 +31,7 @@ test('the signed-out profile sheet opens login and returns to the profile draft 
   await expect(accountDialog.getByRole('tab', { name: 'Log in' })).toHaveAttribute('aria-selected', 'true');
   await expect(form.getByRole('button', { name: 'Log in with a passkey' })).toBeVisible();
   await expect(form.getByLabel('Password')).toBeVisible();
-  expect(await accountDialog.evaluate((dialog) => getComputedStyle(dialog, '::backdrop').backdropFilter)).toContain('blur(');
+  await veiled(page, accountDialog);
   await page.screenshot({ path: info.outputPath('guest-profile-login.png') });
   await accountDialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(accountDialog).toHaveCount(0);
