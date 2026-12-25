@@ -21,6 +21,11 @@
 [data-design="refined"] .chats-layout.sc-chatspage.sc-chatspage .chat-section .chat-items { gap: 10px; }
 [data-design="refined"] .your-turn .chat-swipe-row[data-component="ChatSwipeRow"] { border-radius: 22px; }
 [data-design="refined"] .row-reply.round-button { position: absolute; inset-inline-end: 12px; inset-block: 0; margin-block: auto; z-index: 1; }
+/* "⋯" stands beside the reply button, not under it. */
+[data-design="refined"] .your-turn .row-more[data-component="ChatSwipeRow"] { inset-inline-end: 70px; }
+/* A reminder gets its own line under the text, which takes two lines here. */
+[data-design="refined"] .app-shell .your-turn .chat-swipe-row:has(.row-reminder) .chat-item.chat-item.turn[data-component="ChatListItem"] { padding-bottom: 38px; }
+[data-design="refined"] .your-turn .chat-swipe-row .row-reminder.sc-chatspage { inset-inline-start: 80px; bottom: 9px; }
 [data-design="refined"] .archived-entry.sc-chatspage { margin-top: 16px; background: var(--surface); font-weight: var(--weight-semibold); }
 [data-design="refined"] .chats-layout.sc-chatspage .row-reminder.sc-chatspage { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
 

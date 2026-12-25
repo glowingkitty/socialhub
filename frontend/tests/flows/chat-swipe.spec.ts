@@ -13,7 +13,7 @@ const stored = (page: Page) => page.evaluate(() => JSON.parse((globalThis as any
 async function drag(page: Page, target: Locator, dx: number, { release = true, dy = 0 } = {}) {
   const box = (await target.boundingBox())!;
   // (Left drags start clear of the hover ⋯ button at the right edge.)
-  const startX = dx > 0 ? box.x + 30 : box.x + box.width - 80;
+  const startX = dx > 0 ? box.x + 30 : box.x + box.width - 140;
   const y = box.y + box.height / 2;
   await page.mouse.move(startX, y);
   await page.mouse.down();

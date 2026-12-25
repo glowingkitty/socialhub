@@ -172,6 +172,27 @@ test("the recording box: x, wave, time and send; x throws it away", async ({ pag
   await expect(page.locator(".own .bubble.voice")).toHaveCount(0);
 });
 
+test("a chat under Your turn has its actions beside the reply button", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 900, "hover is a desktop interaction; phones swipe the row");
+  await page.goto("/chats?design=refined&theme=dark");
+  const row = page.locator('.your-turn .chat-swipe-row[data-chat-id="christopher"]');
+  await row.hover();
+  const more = (await row.getByRole("button", { name: "More actions for Christopher" }).boundingBox())!;
+  const reply = (await row.getByRole("button", { name: "Reply to Christopher" }).boundingBox())!;
+  expect(more.x + more.width).toBeLessThanOrEqual(reply.x);
+  await page.screenshot({ path: "test-results/refined/app/chat-your-turn-hover.png" });
+  await row.getByRole("button", { name: "More actions for Christopher" }).click();
+  await page.getByRole("menuitem", { name: "Remind…" }).click();
+  await page.getByRole("dialog", { name: "Remind me about Christopher" }).getByRole("button", { name: "In 1 hour" }).click();
+  const chip = (await row.locator(".row-reminder").boundingBox())!;
+  const again = (await row.getByRole("button", { name: "Reply to Christopher" }).boundingBox())!;
+  expect(chip.x + chip.width <= again.x || chip.y >= again.y + again.height || chip.y + chip.height <= again.y).toBe(true);
+  // The reminder has its own line below the text.
+  const text = (await row.locator(".excerpt").boundingBox())!;
+  expect(chip.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+  await page.screenshot({ path: "test-results/refined/app/chat-your-turn-reminder.png" });
+});
+
 test("a pinned chat stands above everything else", async ({ page }) => {
   await page.goto("/chats?design=refined&theme=dark");
   await page.getByRole("button", { name: /^Open conversation with Sofia/ }).click({ button: "right" });
