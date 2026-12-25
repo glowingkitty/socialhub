@@ -115,3 +115,9 @@ A server-only release refuses app changes, so an urgent server fix is built on `
 code and tests of `crates/socialhub-server`). Merge it into dev and land the merge with `scripts/ci-submit.sh`.
 Then, from a clean checkout of `origin/dev`: `node scripts/ci/hotfix-check.mjs FULL_SHA` runs Tier 1 on exactly
 that fix, and `promote-server.mjs FULL_SHA --check` / `--release` go on as for every server release.
+
+When main's real-backend web tests are outdated, commit dev's versions of those files (`frontend/tests/real/*.ts`,
+byte for byte) on top of the fix. They then have to pass on the release; no exception is needed.
+
+Release checks reuse the face and voice pause WASM (`scripts/ci/prebuilt-wasm.mjs`, archives in
+`.local/ci/prebuilt-wasm/`), keyed by everything that goes into them. New sources are built once first.

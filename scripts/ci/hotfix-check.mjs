@@ -9,8 +9,11 @@ import { pathToFileURL } from 'node:url';
 import { ancestor, fetchBranches, git, isSha, log, processResult, sha, status, tier1 } from './github.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 
-/** Files a fix may not touch: everything outside the server crate's code and tests. */
-export const outside = (changed) => changed.filter((file) => !/^crates\/socialhub-server\/(?:src|tests)\/.+\.rs$/.test(file));
+/** Files a fix may not touch: everything outside the server crate's code and tests. The real-backend web tests
+ * may come along when they are exactly dev's version (`sameAsDev`): main still has outdated ones, and with the
+ * repaired tests inside the release they have to pass on it instead of being excused (25 Dec 2026). */
+export const outside = (changed, sameAsDev = () => false) => changed.filter((file) => !/^crates\/socialhub-server\/(?:src|tests)\/.+\.rs$/.test(file)
+  && !(/^frontend\/tests\/real\/[\w-]+\.ts$/.test(file) && sameAsDev(file)));
 
 async function run(revision) {
   if (!isSha(revision ?? '')) throw new Error('usage: hotfix-check.mjs FULL_SHA');
@@ -21,8 +24,9 @@ async function run(revision) {
   if (main === revision || !ancestor(main, revision)) throw new Error('The fix must sit directly on origin/main');
   if (!ancestor(revision, dev)) throw new Error('Land the merge of this fix on dev first (scripts/ci-submit.sh)');
   const changed = git('diff', '--name-only', main, revision).split('\n').filter(Boolean);
-  const extra = outside(changed);
-  if (!changed.length || extra.length) throw new Error(`Only code and tests of the server crate are allowed: ${extra.join(', ') || 'nothing changed'}`);
+  const blob = (commit, file) => { try { return git('rev-parse', `${commit}:${file}`); } catch { return null; } };
+  const extra = outside(changed, (file) => blob(revision, file) !== null && blob(revision, file) === blob(dev, file));
+  if (!changed.length || extra.length) throw new Error(`Only code and tests of the server crate and dev's own real-backend web tests are allowed: ${extra.join(', ') || 'nothing changed'}`);
   const relevance = appleRelevant({ changed, crateToml: (name) => git('show', `${revision}:crates/${name}/Cargo.toml`), lock: { before: '', after: '' } });
   if (relevance.needed) throw new Error(`Not server-only: ${relevance.reason}`);
   log(`Hotfix check of ${revision.slice(0, 12)} over main ${main.slice(0, 12)}: ${changed.join(', ')}`);

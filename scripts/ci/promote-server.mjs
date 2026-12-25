@@ -25,6 +25,7 @@ import {
 import { appleRelevant } from './apple-relevant.mjs';
 import { releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
+import { archivePath, prebuiltWasm } from './prebuilt-wasm.mjs';
 import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, validate } from './release-red.mjs';
 
 const [revision, mode = '', ...extra] = process.argv.slice(2);
@@ -91,7 +92,9 @@ if (wrong.length) throw new Error(`${excusedPath}: ${wrong.join('; ')}`);
 const tooling = ['scripts/e2b/suite.sh'];
 const overlay = [...tooling.map((file) => [sha('origin/dev'), file]), ...(exception?.files ?? []).map((file) => [exception.tests_from, file]),
   ...(exception?.more_tests ?? []).map(({ from, file }) => [from, file])];
+// Both versions get the face and voice pause modules built from their own sources, only sooner.
 const forTesting = (commit) => {
+  const archive = prebuiltWasm(commit, state, log);
   const folder = mkdtempSync(join(tmpdir(), 'release-tests-'));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(folder, 'index') };
@@ -102,8 +105,10 @@ const forTesting = (commit) => {
       if (!blob) throw new Error(`${file} is missing in ${from}`);
       plumb('update-index', '--add', '--cacheinfo', `${modeBits},${blob},${file}`);
     }
+    const wasm = plumb('hash-object', '-w', '--no-filters', '--', archive);
+    plumb('update-index', '--add', '--cacheinfo', `100644,${wasm},${archivePath}`);
     const made = plumb('commit-tree', plumb('write-tree'), '-p', commit, '-m', `Release check of ${commit}`);
-    const other = git('diff', '--name-only', commit, made).split('\n').filter((file) => file && !overlay.some(([, allowed]) => allowed === file));
+    const other = git('diff', '--name-only', commit, made).split('\n').filter((file) => file && file !== archivePath && !overlay.some(([, allowed]) => allowed === file));
     if (other.length) throw new Error(`The test version changed other files: ${other.join(', ')}`);
     return made;
   } finally { rmSync(folder, { recursive: true, force: true }); }
@@ -125,7 +130,7 @@ for (const file of oldLogs) {
   if (!suite) continue;
   const parent = (() => { try { return git('rev-parse', `${short}^`); } catch { return ''; } })();
   if (parent !== revision) continue;
-  const differs = git('diff', '--name-only', short, testRelease).split('\n').filter((name) => name && !tooling.includes(name));
+  const differs = git('diff', '--name-only', short, testRelease).split('\n').filter((name) => name && name !== archivePath && !tooling.includes(name));
   if (differs.some((name) => !/^frontend\/tests\/real\/[\w-]+\.spec\.ts$/.test(name))) continue;
   const green = suite === 'rust-test'
     ? (result === 'passed' ? [...text.matchAll(/Running tests\/(\w+)\.rs/g)].map((match) => match[1]) : [])

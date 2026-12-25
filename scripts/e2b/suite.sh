@@ -240,6 +240,13 @@ run_suite() {
       # face WASM overlaps with something, the browser download, which needs no memory.
       if [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]]; then
         browsers chromium
+      elif [[ -f tests/prebuilt-wasm.tar.gz ]]; then
+        # A release check brings both modules, built from the same sources (scripts/ci/prebuilt-wasm.mjs).
+        browsers chromium firefox webkit
+        step "face and VAD WASM (built before)"
+        rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+        tar -xzf tests/prebuilt-wasm.tar.gz
+        ls -l frontend/src/lib/verification/generated/*.wasm frontend/src/lib/voice-pauses-wasm/generated/*.wasm frontend/static/models/face/*
       else
         mkdir -p target
         rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
