@@ -82,10 +82,18 @@ final class AddContactUITests: SocialHubUITestCase {
         // A home city puts the card into that city's People grid.
         let address = app.textFields["home-address"]
         waitFor(address)
+        // The form continues under the Save bar: scroll the field into view, as a person would.
+        let save = app.buttons["contact-save"]
+        func scrollAboveSave(_ element: XCUIElement, _ what: String) {
+            for _ in 0..<5 where element.frame.maxY > save.frame.minY - 8 { app.swipeUp(velocity: .slow) }
+            XCTAssertLessThan(element.frame.maxY, save.frame.minY, "\(what) can be scrolled above Save")
+        }
+        scrollAboveSave(address, "the address field")
         address.tap()
         typeText(into: address, "Berlin")
         let berlin = app.buttons["Berlin, Germany"]
         waitFor(berlin)
+        scrollAboveSave(berlin, "the suggestion")
         berlin.tap()
         waitFor(app.staticTexts["Berlin, Germany"])
 
