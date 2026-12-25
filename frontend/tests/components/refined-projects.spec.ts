@@ -66,6 +66,7 @@ test("the form is one screen; a wrong link opens its field again", async ({ page
   await create.click();
   await expect(form.getByLabel("Link 1", { exact: true })).toBeVisible();
   await expect(form.getByRole("alert")).toBeVisible();
+  await form.getByRole("radio", { name: "People you’ve met" }).check();
   await form.getByRole("radio", { name: "Close friends" }).check();
   await expect(form.getByRole("radio", { name: "Close friends" })).toBeChecked();
   await healthy(page);

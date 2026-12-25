@@ -73,6 +73,7 @@ form.project-form textarea:not([type]) { min-height: 84px; max-height: 40dvh; re
 .project-form-audience label:has(input:disabled:not(:checked)) { opacity: .4; cursor: not-allowed; }
 .project-form-audience label:has(input:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .project-form-audience input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0 !important; cursor: inherit; }
+[data-design="refined"] .project-form-audience label > :not(input) { pointer-events: none; }
 .project-form-panel { display: grid; gap: 10px; min-width: 0; }
 .project-form-panel[hidden] { display: none; }
 .project-form-link { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
