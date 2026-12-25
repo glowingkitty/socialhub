@@ -48,6 +48,16 @@ for (const [width, height] of [[320, 568], [390, 664], [1024, 700]])
     await healthy(page);
   });
 
+for (const [width, height] of [[667, 375], [844, 390], [932, 430]])
+  test(`a phone on its side shows the code beside the name and buttons at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openRefined(page, "ShareProfile", "meeting");
+    const code = (await page.locator(".share-code").boundingBox())!, name = (await page.getByRole("heading", { name: "Alex" }).boundingBox())!;
+    expect(name.x).toBeGreaterThan(code.x + code.width);
+    for (const part of [page.locator(".share-code"), page.getByRole("button", { name: "Share link" }), page.locator(".share-pending")]) await expect(part).toBeInViewport({ ratio: 1 });
+    await healthy(page);
+  });
+
 test("a refused camera says so, can be asked again, and a photo still works", async ({ page }) => {
   await mockPlaces(page);
   await page.addInitScript(() => {
