@@ -4447,6 +4447,8 @@ extension L10n {
         public static var searchEventsPrompt: String { L10n.string("events.searchEventsPrompt", "Search events…") }
         /// Searching…
         public static var searching: String { L10n.string("events.searching", "Searching…") }
+        /// About
+        public static var sectionAbout: String { L10n.string("events.sectionAbout", "About") }
         /// Pictures
         public static var sectionPictures: String { L10n.string("events.sectionPictures", "Pictures") }
         /// See who’s coming

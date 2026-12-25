@@ -394,5 +394,6 @@
   "filterFriendsGoing": "Freunde gehen hin",
   "filterImGoing": "Ich gehe hin",
   "filterImInterested": "Ich bin interessiert",
-  "showEvents": "{count, plural, =0 {Keine Events} one {# Event anzeigen} other {# Events anzeigen}}"
+  "showEvents": "{count, plural, =0 {Keine Events} one {# Event anzeigen} other {# Events anzeigen}}",
+  "sectionAbout": "Über das Event"
 }

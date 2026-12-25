@@ -2317,6 +2317,7 @@ export interface MessageParams {
   "events.searchEvents": undefined;
   "events.searchEventsPrompt": undefined;
   "events.searching": undefined;
+  "events.sectionAbout": undefined;
   "events.sectionPictures": undefined;
   "events.seeComing": undefined;
   "events.seeComingWaiting": { "count": number };

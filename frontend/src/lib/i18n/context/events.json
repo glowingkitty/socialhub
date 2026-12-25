@@ -58,5 +58,6 @@
   "filterFriendsGoing": "Filter switch: people you met are going",
   "filterImGoing": "Filter switch",
   "filterImInterested": "Filter switch: events marked with the star",
-  "showEvents": "Main button of the filter sheet; closes it"
+  "showEvents": "Main button of the filter sheet; closes it",
+  "sectionAbout": "Section of an opened event: description, tags, host"
 }

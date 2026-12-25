@@ -39348,6 +39348,24 @@
         }
       }
     },
+    "events.sectionAbout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über das Event"
+          }
+        }
+      },
+      "comment": "Section of an opened event: description, tags, host"
+    },
     "events.sectionPictures": {
       "extractionState": "manual",
       "localizations": {
