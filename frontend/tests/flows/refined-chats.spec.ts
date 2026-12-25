@@ -172,6 +172,17 @@ test("the recording box: x, wave, time and send; x throws it away", async ({ pag
   await expect(page.locator(".own .bubble.voice")).toHaveCount(0);
 });
 
+test("a pinned chat stands above everything else", async ({ page }) => {
+  await page.goto("/chats?design=refined&theme=dark");
+  await page.getByRole("button", { name: /^Open conversation with Sofia/ }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Pin" }).click();
+  await expect(page.locator(".pinned-chats .chat-item")).toContainText("Sofia");
+  await expect(page.locator(".conversation-list .chat-item").first()).toContainText("Sofia");
+  await expect(page.locator(".conversation-list .chat-item").filter({ hasText: "Sofia" })).toHaveCount(1);
+  await expect(page.locator(".conversation-list h2:visible")).toHaveText(["Your turn", "This week"]);
+  await page.screenshot({ path: `test-results/refined/app/chat-pinned-${test.info().project.name}.png` });
+});
+
 test("without the switch the chat keeps its look", async ({ page }) => {
   await page.goto("/chats?panel=chat%3Alena&design=current");
   await expect(page.locator(".chat-start-who")).toBeVisible();

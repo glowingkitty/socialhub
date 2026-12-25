@@ -336,8 +336,10 @@ export default function ChatsPage({
     !demo.conversations.some(chat => chat.community?.id === community.id) && matchesSearch(ui.search, community.title)) : [];
   const now = new Date();
   // Refined: chats waiting for your reply stand first as cards (pinned ones too), then this week.
-  const yourTurn = REFINED && !state.showArchived ? listEntries.filter((chat) => !chat.community && !isGroup(chat) && !isEarlierChat(chat, now) && isUnanswered(chat)) : [];
-  const recent = listEntries.filter((chat) => !isEarlierChat(chat, now) && !yourTurn.includes(chat));
+  // Pinned chats stay at the very top, above the sections.
+  const pinned = REFINED && !state.showArchived ? listEntries.filter((chat) => chat.pinned) : [];
+  const yourTurn = REFINED && !state.showArchived ? listEntries.filter((chat) => !chat.pinned && !chat.community && !isGroup(chat) && !isEarlierChat(chat, now) && isUnanswered(chat)) : [];
+  const recent = listEntries.filter((chat) => !isEarlierChat(chat, now) && !yourTurn.includes(chat) && !pinned.includes(chat));
   const earlier = listEntries.filter((chat) => isEarlierChat(chat, now));
 
   /** Mute or unmute: here at once, and for an account on every device and for pushes. */
@@ -1365,6 +1367,7 @@ export default function ChatsPage({
           ) : null}
           {state.historySetup && backend().history ? <HistorySetup history={backend().history!} onClose={() => { state.historySetup = false; }} /> : null}
           {!state.showArchived ? <PhotoQuestionCard /> : null}
+          {pinned.length ? <section className="chat-section pinned-chats"><div className="sc-chatspage chat-items">{pinned.map(listRow)}</div></section> : null}
           {!state.showArchived ? <CatchUpCard onOpenChat={select} skip={yourTurn} /> : null}
           {listLoading ? <ChatListSkeleton /> : null}
           {yourTurn.length ? <section className="chat-section your-turn">
