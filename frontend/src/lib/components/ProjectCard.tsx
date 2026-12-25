@@ -24,6 +24,7 @@ import { mentionDetail, projectMention } from "#lib/chat-mentions";
 import { avatarSrc } from "#lib/media";
 import { peopleLine, projectCover, projectPeople } from "#lib/project-look";
 import { pictureType } from "#lib/type-pictures";
+import ReachIcon from "./ReachIcon";
 import ItemCard from "./ItemCard";
 import TypePicture from "./TypePicture";
 interface Props {
@@ -42,7 +43,7 @@ export default function ProjectCard(props: Props) {
       badges={picture && project.ai ? <MediaBadges ai compact /> : undefined}
       meta={detail || project.description || undefined} faces={people.map((person) => avatarSrc(person))} people={peopleLine(people)}
       action={project.audience && isAudienceKind(project.audience) ? <span className="project-card-audience" title={t(AUDIENCE_BADGE[project.audience])}>
-        <AudienceIcon kind={project.audience} size={18} /><span className="sr-only">{t(AUDIENCE_BADGE[project.audience])}</span></span> : undefined} />;
+        <ReachIcon value={project.audience} size={18} /><span className="sr-only">{t(AUDIENCE_BADGE[project.audience])}</span></span> : undefined} />;
   }
   // Real and composed projects keep their media in the post media store.
   const cover = project.mediaCount ? postMedia({ id: project.id } as Post)[0]?.thumbnail : project.image ? pictureSrc(`project/${project.id}`, project.image) : undefined;

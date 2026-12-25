@@ -12,7 +12,7 @@ import { peopleLine, projectCover, projectPeople, useCoverTint } from "#lib/proj
 import { pictureType } from "#lib/type-pictures";
 import type { EventItem, Post, Project, SpaceItem } from "#lib/types";
 import ActionRow from "./ActionRow";
-import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
+import { isAudienceKind } from "./AudienceIcon";
 import { AudienceBadge } from "./EventDetailParts";
 import BottomSheet from "./BottomSheet";
 import GatheringCard from "./GatheringCard";
@@ -23,6 +23,7 @@ import MediaBadges from "./MediaBadges";
 import PostCard from "./PostCard";
 import PostComposer, { focusPostComposer } from "./PostComposer";
 import ProfileSections from "./ProfileSections";
+import ReachIcon from "./ReachIcon";
 import SectionHeader from "./SectionHeader";
 import TypePicture from "./TypePicture";
 import "./ProjectOpen.css";
@@ -79,7 +80,7 @@ export default function ProjectOpen({ project, media, posts, events, space, olde
           <span>{peopleLine(people)}</span>
         </button> : null}
         {audience ? <span className="project-open-audience" title={t(AUDIENCE_BADGE[audience])}>
-          <AudienceIcon kind={audience} size={18} /><span className="sr-only">{t(AUDIENCE_BADGE[audience])}</span>
+          <ReachIcon value={audience} size={18} /><span className="sr-only">{t(AUDIENCE_BADGE[audience])}</span>
         </span> : null}
       </div> : null}
       {project.status && project.status !== "published" ? <AudienceBadge event={{ audience: project.audience, status: project.status }} /> : null}

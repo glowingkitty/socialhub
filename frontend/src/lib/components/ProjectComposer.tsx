@@ -21,6 +21,7 @@ import { pictureType } from "#lib/type-pictures";
 import type { Post } from "#lib/types";
 import { MainButton } from "./ActionRow";
 import Lucide, { type LucideName } from "./Lucide";
+import ReachIcon from "./ReachIcon";
 import RoundButton from "./RoundButton";
 import TypePicture from "./TypePicture";
 import { t, useLanguage } from "#lib/i18n";
@@ -136,20 +137,20 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
 
   if (REFINED) {
     const status = progress ? progress.stage === "checking" ? t("events.progressChecking") : progress.stage === "uploading" ? t("events.progressUploading") : t("events.progressSavingProject") : "";
-    const heading = editing ? t("events.editProject") : t("events.createProject");
+    const heading = editing ? t("events.editProject") : t("events.newProject");
     const tool = (id: Panel, icon: LucideName, label: string, filled: boolean) =>
       <RoundButton key={id} icon={icon} label={label} aria-expanded={panel === id} data-filled={filled || undefined} onClick={() => {
         setPanel(panel === id ? null : id);
         if (id === "links" && !links.length) setLinks([{ url: "", label: "" }]);
         if (panel !== id) requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[data-panel="${id}"] input`)?.focus());
       }} />;
-    return <BottomSheet heading={editing ? heading : t("events.projectComposerHeading")} tint={tint} onClose={onClose} closeDisabled={saving} data-component="ProjectComposer"
+    return <BottomSheet heading={heading} tint={tint} onClose={onClose} closeDisabled={saving} data-component="ProjectComposer"
       picture={<div className="project-form-picture">
         {cover ? <img src={cover} alt="" /> : <TypePicture type={pictureType({ interests: tags.tags })} />}
       </div>}
       footer={<div className="project-form-end">
         {onDelete ? <RoundButton icon="trash-2" label={t("events.deleteProject")} tone="soft" size={56} iconSize={26} disabled={saving} onClick={onDelete} /> : null}
-        <MainButton icon="check" type="submit" form={id} label={saving ? t("events.saving") : editing ? t("common.save") : t("events.createProject")} disabled={saving || busy || !title.trim()} />
+        <MainButton icon="check" type="submit" form={id} label={saving ? t("events.saving") : editing ? t("common.save") : t("events.createShort")} disabled={saving || busy || !title.trim()} />
         {onDelete ? <span /> : null}
       </div>}>
       <form ref={form} id={id} className="project-form" onSubmit={submit} aria-label={heading} noValidate>
@@ -173,7 +174,7 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
           <div className="project-form-audience" role="radiogroup" aria-label={t("events.whoCanSee")}>
             {[...PROJECT_AUDIENCES].reverse().map(([value, label]) => <label key={value} title={t(label)}>
               <input type="radio" name={`${id}-audience`} value={value} aria-label={t(label)} checked={audience === value} disabled={editing && audience !== value} onChange={() => setAudience(value)} />
-              {isAudienceKind(value) ? <AudienceIcon kind={value} size={19} /> : null}
+              {isAudienceKind(value) ? <ReachIcon value={value} size={value === "met" ? 20 : 18} /> : null}
             </label>)}
           </div>
         </div>

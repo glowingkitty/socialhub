@@ -3,6 +3,8 @@
 .project-open { --project-top: color-mix(in srgb, var(--project-tint) 28%, var(--page)); min-width: 0; }
 [data-theme="dark"] .project-open { --project-top: var(--project-tint); }
 [data-design="refined"] .project-detail .project-breadcrumb { margin-bottom: 14px; }
+/* The arrow of the shared back pill (`BackPill`). */
+[data-design="refined"] .project-breadcrumb .icon :is(img, svg) { width: 9px; height: 16px; margin-inline: 6px; }
 @media (min-width: 900px) { [data-design="refined"] .context-pane .project-detail:has(.project-open) { padding-top: 16px; } }
 .project-open::before {
   content: "";

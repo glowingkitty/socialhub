@@ -47,8 +47,8 @@ test("your own project: edit, post, share; a stored place and links stay as they
 
 test("the form is one screen; a wrong link opens its field again", async ({ page }) => {
   await openRefined(page, "ProjectComposer");
-  const form = page.getByRole("form", { name: "Create project" });
-  const create = page.getByRole("button", { name: "Create project", exact: true });
+  const form = page.getByRole("form", { name: "New project" });
+  const create = page.getByRole("button", { name: "Create", exact: true });
   await expect(create).toBeDisabled();
   await form.getByLabel("Project name").fill("Community garden");
   await expect(create).toBeEnabled();
@@ -89,8 +89,8 @@ test("creating, opening, editing and deleting a project in the app", async ({ pa
   await page.goto("/profile?design=refined");
   await page.getByRole("tab", { name: "Projects", exact: true }).click();
   await page.getByRole("button", { name: "Create project", exact: true }).click();
-  await page.getByRole("form", { name: "Create project" }).getByLabel("Project name").fill("Repair café");
-  await page.locator("dialog").getByRole("button", { name: "Create project", exact: true }).click();
+  await page.getByRole("form", { name: "New project" }).getByLabel("Project name").fill("Repair café");
+  await page.locator("dialog").getByRole("button", { name: "Create", exact: true }).click();
   await page.getByRole("button", { name: "View project Repair café", exact: true }).click();
   await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await page.getByRole("form", { name: "Edit project" }).getByLabel("Project name").fill("Repair café Kreuzberg");

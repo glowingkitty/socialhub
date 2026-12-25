@@ -112,7 +112,7 @@ export default function ProjectDetail({ projectId, backLabel, onBack, onOpen }: 
     <article className="project-detail" data-component="ProjectDetail">
       <button className="back project-breadcrumb" aria-label={REFINED && backLabel ? t("events.backTo", { label: backLabel }) : t("events.backToProjects")} onClick={onBack}>
         <PaneClose />
-        <Icon name="memberBack" width={11} height={20} />
+        <Icon name="memberBack" width={REFINED ? 14 : 11} height={REFINED ? 24 : 20} />
         <span>{REFINED && backLabel || t("events.projects")}</span>
       </button>
       {project && REFINED ? <>

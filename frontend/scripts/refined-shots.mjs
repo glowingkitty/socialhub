@@ -37,6 +37,7 @@ const SHOTS = {
   "app-my-projects": "/profile", "app-project": "/people?panel=project:open-sketchbook",
   share: preview("ShareProfile", "meeting"), "share-alone": preview("ShareProfile", "alone"), "share-scan": preview("ShareProfile", "scan"), "share-denied": preview("ShareProfile", "meeting"),
   "share-add": preview("ShareProfile", "meeting"), "share-guest": preview("AddSomeoneSheet", "guest"), "app-share": "/?panel=share#people",
+  "app-my-projects": "/profile", "app-event": "/events?panel=event:drawing-circle", "app-project": "/people?panel=project:open-sketchbook",
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   "person-about": preview("pages/ProfilePage", "originAbout"), "person-reach": preview("pages/ProfilePage", "originAbout"), "person-both": preview("pages/ProfilePage", "mutual"), "person-contact": preview("pages/ProfilePage", "contactReach"), "person-new": preview("pages/ProfilePage", "following"),
   "met-sheet": preview("MetSheet"), invite: preview("GroupInviteSheet"), place: preview("PlaceChooser"), "met-sheet-cafe": preview("MetSheet", "cafe"), "app-relation": "/people", "app-filter-set": "/people", "app-met": "/people", "app-place": "/people",
