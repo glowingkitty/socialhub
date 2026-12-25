@@ -277,5 +277,11 @@
   "quotaLimitPublicReplies": "That’s {limit, number} public replies {period}. You can reply publicly again {reset}.",
   "quotaLimitPublicUnits": "This post has more public photos and videos than you have left {period}: {left, number} of {limit, number} photo units{video}. Remove some, share it with Met or Close friends, or post it publicly {reset}. Your draft is still here.",
   "quotaVideoUnitsNote": " (1 video counts as {units, number} photos)",
-  "quotaLimitPrivateReplies": "That’s {limit, number} replies to Met and Close friends {period}. You can reply again {reset}."
+  "quotaLimitPrivateReplies": "That’s {limit, number} replies to Met and Close friends {period}. You can reply again {reset}.",
+  "barScheduling": "Scheduling your post…",
+  "scheduling": "Scheduling…",
+  "backgroundTaskScheduling": "Scheduling your post",
+  "scheduledToday": "Scheduled for today at {time}",
+  "scheduledTomorrow": "Scheduled for tomorrow at {time}",
+  "scheduledOn": "Scheduled for {date} at {time}"
 }

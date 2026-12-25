@@ -202,7 +202,7 @@ struct PostsScreen: View {
                 }
                 if !composerInSheet {
                     PostComposer(focusRequest: composeRequest, pageTap: composeTap, sharedComposer: composer,
-                                 onSent: closeCreatePostSheet)
+                                 inlineOnPosts: !mapOn, onSent: closeCreatePostSheet)
                         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
                         .frame(maxWidth: .infinity)
                         .id("discovery-composer")
