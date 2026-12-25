@@ -62,6 +62,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
   const sheetComposer = useRef<HTMLDivElement>(null);
   const [composerHost] = useState(() => document.createElement("div"));
   const [composerInSheet, setComposerInSheet] = useState(false);
+  const [composerClosing, setComposerClosing] = useState(false);
   const signedOut = !!guestPreview;
   const guestAccount = useGuestAccount();
   // The account that can connect Buffer (not a guest, not the demo).
@@ -96,6 +97,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
   }
   function closeComposer() {
     setComposerInSheet(false);
+    setComposerClosing(false);
     if (composer.current) composer.current.style.minHeight = "";
   }
   const guestPosts = guestPreview?.posts;
@@ -302,7 +304,8 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
         onDismiss={() => { if (connectCardPreview) setPreviewClosed(true); else void dismissConnectCard(); }} />}
       {!signedOut && <>
         <div ref={composer} className="posts-composer-slot" hidden={composerInSheet && !REFINED} />
-        {REFINED && composerInSheet && <ComposerOverlay ref={sheetComposer} onClose={closeComposer} />}
+        {REFINED && composerInSheet && <ComposerOverlay ref={sheetComposer} closing={composerClosing}
+          onClose={() => setComposerClosing(true)} onClosed={closeComposer} />}
         {!REFINED && composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
           onClose={() => setComposerInSheet(false)}>
           <div className="post-create-heading">
@@ -312,8 +315,8 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
           </div>
           <div ref={sheetComposer} />
         </BottomSheet>}
-        {createPortal(<PostComposer onPublished={(_, scheduled) => {
-          if (!scheduled) closeComposer();
+        {createPortal(<PostComposer keepOpen={REFINED && composerInSheet} onClose={() => { if (REFINED && composerInSheet) setComposerClosing(true); }} onPublished={(_, scheduled) => {
+          if (!scheduled) { if (REFINED && composerInSheet) setComposerClosing(true); else closeComposer(); }
         }} />, composerHost)}
       </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}

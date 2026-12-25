@@ -22,8 +22,6 @@
   box-shadow: 0 20px 60px rgb(0 0 0 / .6);
 }
 .composer-overlay-panel .post-composer { border: 0; border-radius: 28px; box-shadow: none; }
-.composer-overlay-panel > .round-button { position: absolute; top: 14px; inset-inline-end: 14px; }
-.composer-overlay-panel .post-composer > textarea { padding-inline-end: 56px; }
 .composer-overlay[data-closing] { background: transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .composer-overlay[data-component="ComposerOverlay"] { transition: background-color .3s; animation: composer-overlay-dim .3s; }

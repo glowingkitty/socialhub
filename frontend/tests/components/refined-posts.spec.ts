@@ -132,6 +132,12 @@ test("plus at the top opens the box in place, further down it comes from the top
   await settled(page);
   expect(Math.round((await page.locator(".composer-overlay-panel").boundingBox())!.y)).toBe(16);
   await field.fill("Tea on Saturday?");
+  // Escape in one of the box's sheets closes only that sheet.
+  await overlay.getByRole("button", { name: "Add to your post" }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await expect(field).toHaveValue("Tea on Saturday?");
   await page.keyboard.press("Escape");
   await expect(overlay).toHaveCount(0);
   expect(await cardTop()).toBe(before);
@@ -140,6 +146,12 @@ test("plus at the top opens the box in place, further down it comes from the top
   await plus.evaluate((button: HTMLElement) => button.click());
   await expect(field).toHaveValue("Tea on Saturday?");
   await page.mouse.click(width(page) / 2, page.viewportSize()!.height - 30);
+  await expect(overlay).toHaveCount(0);
+  expect(await cardTop()).toBe(before);
+
+  // So does the box's own close button.
+  await plus.evaluate((button: HTMLElement) => button.click());
+  await overlay.locator(".post-composer").getByRole("button", { name: /^Close/ }).first().click();
   await expect(overlay).toHaveCount(0);
   expect(await cardTop()).toBe(before);
   await expect(page.locator("#main-content .posts-composer-slot [data-post-composer]")).toHaveCount(1);
