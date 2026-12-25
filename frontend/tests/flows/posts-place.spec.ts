@@ -105,10 +105,15 @@ test('tapping a post’s place opens the Posts map there with that post highligh
   await expect(marker).toHaveCount(1);
   await expect(marker).toBeInViewport();
   // Centred close up on the spot: the highlighted pin sits near the middle of the map.
-  const box = (await map.boundingBox())!;
-  const pin = (await marker.boundingBox())!;
-  expect(Math.abs(pin.x + pin.width / 2 - (box.x + box.width / 2))).toBeLessThan(box.width * 0.25);
-  expect(Math.abs(pin.y + pin.height / 2 - (box.y + box.height / 2))).toBeLessThan(box.height * 0.3);
+  // The map draws its pins again once it has its final size: measure a pin that is there (it was gone at the
+  // moment of measuring in 5 of 160 runs, on main as well).
+  await expect(async () => {
+    const box = (await map.boundingBox())!;
+    const pin = await marker.boundingBox({ timeout: 1000 });
+    expect(pin).not.toBeNull();
+    expect(Math.abs(pin!.x + pin!.width / 2 - (box.x + box.width / 2))).toBeLessThan(box.width * 0.25);
+    expect(Math.abs(pin!.y + pin!.height / 2 - (box.y + box.height / 2))).toBeLessThan(box.height * 0.3);
+  }).toPass({ timeout: 5000 });
 });
 
 test('the place is also a keyboard button with the same action', async ({ page }) => {
