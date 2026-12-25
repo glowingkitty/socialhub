@@ -83,3 +83,9 @@
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+/* Refined (docs/ui/refined, a person's Posts): two pictures beside each other on the phone, three from iPad on. */
+[data-design="refined"] .post-grid { --collection-gap: 10px; }
+[data-design="refined"] .post-grid-tile { border-radius: 22px; }
+[data-design="refined"] .post-grid-text { inset: 38px 14px 14px; }
+@container (min-width: 36rem) { [data-design="refined"] .post-grid { --collection-columns: 3; } }

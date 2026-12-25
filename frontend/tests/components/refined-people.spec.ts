@@ -46,3 +46,17 @@ test("people beside each other: two on the phone, three from iPad on", async ({ 
   await cards.first().click();
   expect((await events(page)).length).toBe(1);
 });
+
+test("a person's pictures: rounded tiles, two on the phone, three from iPad on", async ({ page }) => {
+  await openRefined(page, "PostGrid");
+  const tiles = page.locator(".post-grid-tile");
+  await expect(tiles.first()).toHaveCSS("border-radius", "22px");
+  for (const [width, columns, size] of [[358, 2, 174], [640, 3, 206.67]]) {
+    await page.locator(".post-grid-container").evaluate((node, width) => { node.style.width = `${width}px`; }, width);
+    await expect.poll(async () => new Set(await tiles.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))).size).toBe(columns);
+    const [first, second] = [(await tiles.nth(0).boundingBox())!, (await tiles.nth(1).boundingBox())!];
+    expect(first.width).toBeCloseTo(size, 0);
+    expect(first.height).toBeCloseTo(first.width, 0);
+    expect(second.x - first.x - first.width).toBeCloseTo(10, 0);
+  }
+});
