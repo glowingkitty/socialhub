@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
+import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
 import { askAt } from "#lib/notification-ask-flow";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
@@ -162,7 +163,8 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
   const [dismissed, setDismissed] = useState(false);
   const similarRequest = useRef(0);
   const zone = body?.timezone && event ? body.timezone : localTimeZone();
-  const connections = demo.people.filter((person) => person.connected && !person.dummy);
+  // The live build keeps the sample people in the store: they have no account to invite.
+  const connections = demo.people.filter((person) => person.connected && !person.dummy && (!REAL_BACKEND || person.id.startsWith("acct:")));
   const editing = !!event;
 
   const similarStart = dateSet ? toRfc3339(startDate, startTime) : "";

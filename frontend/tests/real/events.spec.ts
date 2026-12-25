@@ -160,6 +160,10 @@ test('three people: public and private events, RSVP and connections going, notic
     const posted: string[] = [];
     page.on('request', (req) => { if (req.url() === API_URL + '/posts' && req.method() === 'POST') posted.push(req.postData() ?? ''); });
     await party.invite();
+    // Only people with an account: the sample people can't be invited, one of them stopped the whole event.
+    const offered = party.root.getByRole('group', { name: 'Invite', exact: true });
+    await expect(offered.getByRole(party.refined ? 'button' : 'checkbox')).toHaveCount(1);
+    await expect(offered).toContainText(bob.username);
     await party.invite();
     await party.submit();
     await expect(party.root.getByRole('alert')).toHaveText('Choose at least one person to invite.');
@@ -169,7 +173,9 @@ test('three people: public and private events, RSVP and connections going, notic
     await expect(pane(page).getByRole('heading', { name: surprise, exact: true })).toBeVisible();
     expect(posted.map((body) => JSON.parse(body).header.visibility)).toEqual(['private']);
     expect(posted[0]).not.toContain(surprise);
+    await openEvent(b, bob, surprise);
     await go(c, '/#events', carol);
+    await expect(c.getByRole('button', { name: `View ${walk}`, exact: true })).toBeVisible();
     await expect(c.getByRole('button', { name: `View ${surprise}`, exact: true })).toHaveCount(0);
     captions.endStep('An event for invited people stays private, also after everyone was taken out once.');
 
