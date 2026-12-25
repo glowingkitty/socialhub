@@ -250,7 +250,44 @@ a chain two or more epochs ahead, 3 past epochs kept open in sealed groups.
 - [ ] Generic lockdown text is applied last, after the sealed push ids are opened (whoever lands
       second checks it).
 
-## 24 Dec 18:00 Berlin: paused until 25 Dec 11:00 (Marco: Claude usage). START HERE
+## 25 Dec 12:30 Berlin: stage a waits for one approval. START HERE
+
+Nothing is on dev, main or production. Branch: worktree ../socialhub-privacy-a (stage a only). The
+full a-e tree is commit 6ebce93f8 (`refs/devhost/ship/6ebce93f85b1`); keep it, it holds b-e.
+
+**Blocked on Marco:** PRIVACY-7a336975544e, for two columns and one web forward that the email change
+on dev (2f8683acf) added. Asked 25 Dec 11:31 Berlin. The allowlist edit is uncommitted in the
+worktree; without the approval the web check refuses the candidate, so no Mac run starts either.
+
+**After the approval:** `approval.mjs record RECEIPT`, commit it with the allowlist, submit with
+`SOCIALHUB_CI_URGENT=1`, land on dev, send the SHA to the chat "SocialHub release unblock and
+TestFlight ship" (it builds TestFlight; cutoff 26 Dec 08:00 Berlin, then it ships without stage a).
+
+**Decided or changed today**
+- The app follows the QR switch: `GET /connections` sends `qr_private`; while `privacy_qr_strict` is
+  off, codes carry the profile key as before. A device that has not synced yet leaves it out.
+- Ending a contact keeps the 1:1 chat (today's apps list chats from the server).
+- Connections ended before the switch keep their rows; deleting them needs Marco's own yes.
+- Learn more: reviewed for all switches off. Commit 37b98d516 (new Connect text) is held for the
+  release that turns `privacy_qr_strict` on. Tell that chat before every switch.
+
+**Open before the first production switch (`privacy_delete_ended`):** result of the switch-over test
+and of today's app code against the new server (tests/privacy_ended.rs), speed on staging with a slow
+phone and network, a fresh backup with a tested way back, Learn more text, policy text, and the way
+to production (deploys go through the Hetzner takeover chat).
+
+**Policy text, held until that switch is live** (docs/legal/privacy-policy.md and its two copies):
+- In "What our server keeps", after "Who you are connected with ...": "When you remove or block
+  someone, we delete the record of that connection, the request that started it and the keys you
+  shared through it. Your chat with them stays until you delete it. A block stays, so that it keeps
+  working. Connections that ended before [date of the switch] are still stored as ended."
+- In "How long", a new row: "**Ended connections:** the connection record is deleted at once when
+  you remove or block someone. Connections that ended before [date] are kept as ended for now."
+
+**Found, not part of stage a:** a block does not stop the blocked person from connecting through the
+blocker's current QR code (no block check in `connection_codes.rs` scan and redeem; same on dev).
+
+## 24 Dec 18:00 Berlin: paused until 25 Dec 11:00 (Marco: Claude usage)
 
 **Marco's decisions today**
 - Guard change approved: PRIVACY-519061737066 (receipt d3e013456cd0cf05), recorded and committed.
