@@ -107,7 +107,6 @@ final class PostComposerModel {
         var media: [String]
         var flagged: Int
         var audio: PreparedPostMedia?
-        var includeAudio: Bool
         var poll: PostPollDefinition?
     }
 
@@ -203,13 +202,11 @@ final class PostComposerModel {
     var locating = ""
     var media: [PreparedPostMedia] = []
     var audio: PreparedPostMedia?
-    var includeAudio = true
     var audioTranscriptionFailed = false
 
-    var audioForPost: PreparedPostMedia? { includeAudio ? audio : nil }
-    var mediaForPost: [PreparedPostMedia] { media + (audioForPost.map { [$0] } ?? []) }
+    var mediaForPost: [PreparedPostMedia] { publicAudio && audioChoice == .transcript ? media : mediaWithAudio }
     /// A post for Everyone with its clip on: the first one asks once (docs/specs/posting.md "Audio clips").
-    var publicAudio: Bool { audience == "public" && audioForPost != nil }
+    var publicAudio: Bool { audience == "public" && audio != nil }
     /// The account's remembered public audio decision (SocialHubKit PublicAudioChoice).
     var audioChoice: PublicAudioChoice?
     /// Posting waits here for the answer to the public audio notice (nil: cancelled).
@@ -233,13 +230,33 @@ final class PostComposerModel {
         audioNoticeAnswer = nil
         answer?.resume(returning: choice)
     }
-    var transcriptOnly: String {
-        includeAudio ? "" : audio?.audioTranscript?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    /// The editable post body is the source of truth for the recorded speech.
+    private func appendTranscript(from clip: PreparedPostMedia?) {
+        guard let spoken = clip?.audioTranscript?.text.trimmingCharacters(in: .whitespacesAndNewlines),
+              !spoken.isEmpty else { return }
+        text = [text, spoken].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
-    func setAudioTranscript(_ text: String) {
-        let lang = audio?.audioTranscript?.lang
-        audio?.audioTranscript = PostAudioTranscript(text: text, lang: lang)
+    private func attachAudio(_ clip: PreparedPostMedia) {
+        var attachment = clip
+        attachment.audioTranscript = PostAudioTranscript(text: "")
+        audio = attachment
+    }
+
+    func finishRecording(_ clip: PreparedPostMedia, transcriptionFailed: Bool) {
+        removeAudio()
+        appendTranscript(from: clip)
+        attachAudio(clip)
+        audioTranscriptionFailed = transcriptionFailed
+        picker = nil
+    }
+
+    private func restoreAudio(_ clip: PreparedPostMedia?, includeAudio: Bool?) {
+        // Older drafts kept their transcript inside the attachment and could exclude the clip.
+        appendTranscript(from: clip)
+        audio = nil
+        audioTranscriptionFailed = false
+        if let clip, includeAudio != false { attachAudio(clip) }
     }
 
     func removeAudio() {
@@ -260,6 +277,8 @@ final class PostComposerModel {
     var closeTrace: [String] = []
     static let uiTest = ProcessInfo.processInfo.arguments.contains("-SHUITest")
     var publishing = false
+    /// Publishing with a time: the bar, Post and the background task say "Scheduling".
+    var scheduling = false
     var posting: PostingStage?
     var error = ""
     var blocked: PostModeration?
@@ -269,6 +288,7 @@ final class PostComposerModel {
     /// nothing was sent yet).
     var paidQuestion: String?
     private var paidScheduleTargets: [String]?
+    private var paidScheduleAt: Date?
     var answeringPaid = false
     var held = false
     var restored = false
@@ -343,7 +363,7 @@ final class PostComposerModel {
 
     var live: Bool { !isPreview && app?.livePostsActive == true }
     var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var hasDraft: Bool { audioForPost != nil || !transcriptOnly.isEmpty || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
+    var hasDraft: Bool { audio != nil || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
     var suspended: Bool { standing?.suspended() ?? false }
     var paused: Bool { standing?.publicPaused() ?? false }
     var working: Bool { publishing || !preparing.isEmpty }
@@ -388,14 +408,9 @@ final class PostComposerModel {
     }
     var hasVideo: Bool { media.contains(where: \.isVideo) }
     /// Above 2,200 characters (web `overText`): the counter turns into an alert, Post waits.
-    var limitedText: String {
-        let combined = [text, transcriptOnly].filter { !$0.isEmpty }.joined(separator: "\n\n")
-        let transcript = audioForPost?.audioTranscript?.text ?? ""
-        return transcript.unicodeScalars.count > combined.unicodeScalars.count ? transcript : combined
-    }
-    var overText: Bool { PostTextLimit.isOver(limitedText) }
+    var overText: Bool { PostTextLimit.isOver(text) }
     var draftKey: DraftKey {
-        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, includeAudio: includeAudio, poll: poll)
+        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count, audio: audio, poll: poll)
     }
 
     /// The flag of an attachment: flagged as this id, or the same bytes as a flagged item.
@@ -414,7 +429,7 @@ final class PostComposerModel {
     var bar: PostingBar? {
         posting.map {
             ComposerCopy.postingBar($0, preparing: preparing.map { PreparingShare(video: $0.video, progress: $0.progress) },
-                                    media: media.map(\.isVideo))
+                                    media: media.map(\.isVideo), scheduling: scheduling)
         }
     }
 
@@ -429,7 +444,11 @@ final class PostComposerModel {
     /// the server sees public media anyway; Met and close-friends media never go to the check.
     func ai(_ id: String) -> MediaAiCheck? {
         guard audience == "public" else { return nil }
-        return previewAi?[id] ?? (live ? app?.guest.live?.uploads.ai(id) : nil)
+        if let preview = previewAi?[id] { return preview }
+        // The item's own AI declaration (C2PA/IPTC) shows at once and needs no check
+        // (docs/specs/posting.md "At Post, never while drafting").
+        if media.contains(where: { $0.id == id && $0.aiProvenance != nil }) { return .done(ai: true) }
+        return live ? app?.guest.live?.uploads.ai(id) : nil
     }
 
     /// Changes when the audience or an item's upload phase changes (web `uploadKey` effect).
@@ -546,8 +565,7 @@ final class PostComposerModel {
             }
         }
         media = draft.media.filter { !$0.isAudio }
-        audio = draft.media.first(where: \.isAudio)
-        includeAudio = draft.includeAudio ?? true
+        restoreAudio(draft.media.first(where: \.isAudio), includeAudio: draft.includeAudio)
         poll = draft.poll
         flagged = draft.flagged ?? []
         draftId = draft.draftId
@@ -562,8 +580,7 @@ final class PostComposerModel {
         location = draft.location
         place = draft.place
         media = draft.media.filter { !$0.isAudio }
-        audio = draft.media.first(where: \.isAudio)
-        includeAudio = draft.includeAudio ?? true
+        restoreAudio(draft.media.first(where: \.isAudio), includeAudio: draft.includeAudio)
         poll = draft.poll
         flagged = draft.flagged ?? []
         draftId = id
@@ -593,7 +610,7 @@ final class PostComposerModel {
     }
 
     private var draftContent: PostDraftContent {
-        PostDraftContent(text: text, audience: audience, location: location, place: place, poll: poll, includeAudio: includeAudio,
+        PostDraftContent(text: text, audience: audience, location: location, place: place, poll: poll,
                          flagged: flagged, media: mediaWithAudio)
     }
 
@@ -715,7 +732,7 @@ final class PostComposerModel {
     func scheduleSave() {
         guard !isPreview, !usesShareReference, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        var draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, includeAudio: includeAudio, poll: poll)
+        var draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media + (audio.map { [$0] } ?? []), flagged: flagged, poll: poll)
         draft.draftId = draftId
         draft.revision = draftId == nil ? nil : draftRevision
         saveTask = Task {
@@ -740,7 +757,6 @@ final class PostComposerModel {
         media = []
         audio = nil
         poll = nil
-        includeAudio = true
         audioTranscriptionFailed = false
         originals = [:]
         photoPositions = [:]
@@ -761,6 +777,7 @@ final class PostComposerModel {
         hashes = [:]
         paidQuestion = nil
         paidScheduleTargets = nil
+        paidScheduleAt = nil
         restored = false
         error = ""
         draftId = nil
@@ -1151,11 +1168,10 @@ final class PostComposerModel {
                 picker = .publicAudio
                 decision = await withCheckedContinuation { audioNoticeAnswer = $0 }
             }
-            guard let decision else { return false }
-            // Transcript only: the clip stays off and its edited transcript joins the post text.
-            if decision == .transcript { includeAudio = false }
+            guard decision != nil else { return false }
         }
         publishing = true
+        scheduling = scheduleAt != nil
         error = ""
         blocked = nil
         held = false
@@ -1163,9 +1179,10 @@ final class PostComposerModel {
         picker = nil
         let background = app.postingBackground
         let live = self.live
-        if live { background.begin() }
+        if live { background.begin(scheduling: scheduleAt != nil) }
         defer {
             publishing = false
+            scheduling = false
             posting = nil
         }
         // Attachments still being prepared (and photo edits being applied) finish first.
@@ -1177,7 +1194,7 @@ final class PostComposerModel {
         viewing = nil
         editing = nil
         let location = self.location
-        let text = [textWithReferences, transcriptOnly].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let text = textWithReferences
         if PostTextLimit.isOver(text) {
             error = L10n.Composer.linksRoom
             if live { background.finish(shared: false, notify: false) }
@@ -1221,6 +1238,7 @@ final class PostComposerModel {
                     paidQuestion = outcome.id
                     if scheduleAt != nil {
                         paidScheduleTargets = targets
+                        paidScheduleAt = scheduleAt
                         app.schedulePanel = nil
                         if live { background.finish(shared: false, notify: false) }
                         return true
@@ -1246,7 +1264,7 @@ final class PostComposerModel {
                         return false
                     }
                     await submitScheduledBuffer(postId: outcome.id, targets: targets)
-                    app.notify(L10n.Schedule.postScheduled)
+                    app.notify(scheduleAt.map { ComposerCopy.scheduledFor($0) } ?? L10n.Schedule.postScheduled)
                 } else {
                     held = outcome.held
                     startCross(outcome.id, targets: targets)
@@ -1273,7 +1291,7 @@ final class PostComposerModel {
                 self.error = L10n.Composer.errorSaveLocal
                 return false
             }
-            app.notify(L10n.Schedule.postScheduled)
+            app.notify(ComposerCopy.scheduledFor(scheduleAt))
         } else {
             // The demo's stand-in for the check's paid-promotion hint (public drafts only).
             if audience == "public" && DemoModeration.looksLikePaidPromotion(text) {
@@ -1464,7 +1482,8 @@ final class PostComposerModel {
                     guard status == "scheduled" else { self.error = L10n.Schedule.postNotApproved; return }
                     paidScheduleTargets = nil
                     await submitScheduledBuffer(postId: question, targets: targets)
-                    app.notify(L10n.Schedule.postScheduled)
+                    app.notify(paidScheduleAt.map { ComposerCopy.scheduledFor($0) } ?? L10n.Schedule.postScheduled)
+                    paidScheduleAt = nil
                     finished(live: false, media: media, scheduled: true, onPublished: onPublished)
                     return
                 }
@@ -1541,7 +1560,8 @@ final class PostComposerModel {
             text = "Notes from the garden." // i18n-ignore: preview fixture
             var clip = PreparedPostMedia(kind: .audio, fileExtension: "wav", width: 0, height: 0, duration: 7)
             clip.audioTranscript = PostAudioTranscript(text: "The first seedlings are ready to move outside.", lang: "en") // i18n-ignore: preview fixture
-            audio = clip
+            appendTranscript(from: clip)
+            attachAudio(clip)
         case "uploading":
             text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos
@@ -1719,7 +1739,7 @@ final class PostComposerModel {
             media = Array(photos.prefix(1))
             if !media.isEmpty { media[0].aiProvenance = .iptc }
             previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 8, total: 8)]
-            previewAi = ["photo-a": .done(ai: true)]
+            // No preview verdict: the label comes from the declaration itself (`ai(_:)`).
         case "aiChecking", "aiLabelled", "aiPrivate", "aiFailed":
             text = "Market morning." // i18n-ignore: preview fixture
             audience = name == "aiPrivate" ? "met" : "public"
