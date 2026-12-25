@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { events, listen, preview } from '../helpers';
+import { inNewLook } from '../refined';
 
 test('a community listing has a map card and an accessible source link', async ({ page }) => {
   await page.route('**/public/map-images/event/crafting', route => route.fulfill({
@@ -74,12 +75,15 @@ test('a shared page exposes date, place and creation in one event form', async (
 
 test('project composer: links and audiences without an invited option', async ({ page }) => {
   await preview(page, 'ProjectComposer');
-  const form = page.getByRole('form', { name: 'Create project' });
+  // The refined design has the whole form on one screen, the earlier one asks step by step.
+  const refined = await inNewLook(page);
+  const form = page.getByRole('form', { name: refined ? 'New project' : 'Create project' });
+  const next = async () => { if (!refined) await form.getByRole('button', { name: 'Continue', exact: true }).click(); };
   await form.getByLabel('Project name').fill('Community garden');
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
-  await form.getByRole('button', { name: 'Add a link' }).click();
+  await next();
+  await form.getByRole('button', { name: refined ? 'Links (optional)' : 'Add a link' }).click();
   await expect(form.getByLabel('Link 1', { exact: true })).toBeVisible();
-  await form.getByRole('button', { name: 'Continue', exact: true }).click();
+  await next();
   await expect(form.getByRole('radio')).toHaveCount(3);
   await expect(form.getByRole('radio', { name: /^Only people I invite/ })).toHaveCount(0);
   await preview(page, 'ProjectComposer', 'error');

@@ -2,6 +2,7 @@ import { openEventRsvp, closeEventRsvp } from "../event-rsvp";
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { healthy } from '../helpers';
+import { inNewLook } from '../refined';
 
 // Events and projects in the browser demo (docs/specs/events-projects.md): the composer with
 // its mandatory address and online nudge, an external event whose link is never fetched,
@@ -131,31 +132,39 @@ test('create, edit and delete a project on the own profile', async ({ page }) =>
   await page.goto('/profile');
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await page.getByRole('button', { name: 'Create project', exact: true }).click();
-  const composer = page.getByRole('form', { name: 'Create project' });
+  // The refined design has the whole form on one screen, the earlier one asks step by step.
+  const refined = await inNewLook(page);
+  const composer = page.getByRole('form', { name: refined ? 'New project' : 'Create project' });
+  const next = async () => { if (!refined) await composer.getByRole('button', { name: 'Continue', exact: true }).click(); };
+  const send = () => (refined ? page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true })
+    : composer.getByRole('button', { name: 'Create project', exact: true })).click();
   await composer.getByLabel('Project name').fill('Repair café');
   await composer.getByLabel('Description').fill('Fixing things together every month.');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-  await composer.getByRole('button', { name: 'Add a link' }).click();
+  await next();
+  await composer.getByRole('button', { name: refined ? 'Links (optional)' : 'Add a link' }).click();
   await composer.getByLabel('Link 1', { exact: true }).fill('http://example.org');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  if (refined) await send(); else await next();
   await expect(composer.getByRole('alert')).toHaveText('Links have to start with https://.');
   await composer.getByLabel('Link 1', { exact: true }).fill('https://example.org/repair');
   await composer.getByLabel('Label', { exact: true }).fill('Plan');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await next();
   await composer.getByRole('radio', { name: /^Close friends/ }).check();
-  await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+  await send();
   await page.getByRole('button', { name: 'View project Repair café', exact: true }).click();
   const detail = page.locator('.project-detail');
   await expect(detail.getByRole('heading', { name: 'Repair café', exact: true })).toBeVisible();
   await expect(detail.getByText('Close friends', { exact: true })).toBeVisible();
-  await expect(detail.getByRole('link', { name: 'Plan ↗' })).toHaveAttribute('href', 'https://example.org/repair');
+  if (refined) await detail.getByRole('tab', { name: 'About', exact: true }).click();
+  await expect(detail.getByRole('link', { name: refined ? /^Plan/ : 'Plan ↗' })).toHaveAttribute('href', 'https://example.org/repair');
   await detail.getByRole('button', { name: 'Edit project', exact: true }).click();
   const edit = page.getByRole('form', { name: 'Edit project' });
   await edit.getByLabel('Project name').fill('Repair café Kreuzberg');
-  await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await (refined ? page.getByRole('dialog') : edit).getByRole('button', { name: refined ? 'Save' : 'Save changes', exact: true }).click();
   await expect(detail.getByRole('heading', { name: 'Repair café Kreuzberg', exact: true })).toBeVisible();
   await healthy(page);
-  await detail.getByRole('button', { name: 'Delete project', exact: true }).click();
+  // Deleting is in the edit form of the refined design.
+  if (refined) await detail.getByRole('button', { name: 'Edit project', exact: true }).click();
+  await (refined ? page.getByRole('dialog') : detail).getByRole('button', { name: 'Delete project', exact: true }).click();
   await page.getByRole('alertdialog', { name: 'Delete this project?' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: 'View project Repair café Kreuzberg', exact: true })).toHaveCount(0);
 });
