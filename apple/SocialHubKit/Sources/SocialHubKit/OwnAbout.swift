@@ -539,3 +539,46 @@ extension LiveSession {
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
+
+/// The text of one About me field while it is edited (web AboutField.tsx `draft` and `typed`).
+/// The private profile loads and decrypts late, so the value can arrive after the field was
+/// opened: an untouched field follows it, and leaving it saves nothing. What was typed or picked
+/// always counts.
+public struct AboutDraft: Equatable, Sendable {
+    public private(set) var text = ""
+    /// Something was typed or picked since editing began.
+    public private(set) var typed = false
+
+    public init() {}
+
+    /// Editing begins with the saved value.
+    public mutating func begin(_ value: String) {
+        text = value
+        typed = false
+    }
+
+    /// The field's text changed. A text field may report the same text again; that is no typing.
+    public mutating func enter(_ next: String) {
+        guard next != text else { return }
+        text = next
+        typed = true
+    }
+
+    /// A suggestion was picked: always the person's own choice.
+    public mutating func pick(_ next: String) {
+        text = next
+        typed = true
+    }
+
+    /// The saved value changed while the field is open.
+    public mutating func follow(_ value: String) {
+        if !typed { text = value }
+    }
+
+    /// What leaving the field saves over `value`, or nil when there is nothing to save.
+    public func change(from value: String) -> String? {
+        let next = OwnAbout.cleaned(text)
+        guard typed, next != value.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        return next
+    }
+}
