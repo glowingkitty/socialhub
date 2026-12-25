@@ -153,7 +153,9 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
         <MainButton icon="check" type="submit" form={id} label={saving ? t("events.saving") : editing ? t("common.save") : t("events.createShort")} disabled={saving || busy || !title.trim()} />
         {onDelete ? <span /> : null}
       </div>}>
-      <form ref={form} id={id} className="project-form" onSubmit={submit} aria-label={heading} noValidate>
+      {/* Only the button sends it: Enter in a link, place or tag must not publish the project. */}
+      <form ref={form} id={id} className="project-form" onSubmit={submit} aria-label={heading} noValidate
+        onKeyDown={(event) => { if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault(); }}>
         <button type="button" className="project-form-camera" aria-label={t("events.addPhotosVideos")} aria-expanded={panel === "media"} disabled={saving} onClick={() => {
           if (media.length) return setPanel(panel === "media" ? null : "media");
           setPanel("media");

@@ -91,6 +91,28 @@ for (const width of [360, 390, 820]) test(`nothing is cut off at ${width} pixels
   }
 });
 
+test("only the button sends the form: not Enter in a field, not opening and closing its parts", async ({ page }) => {
+  await page.goto("/profile?design=refined");
+  await page.getByRole("tab", { name: "Projects", exact: true }).click();
+  await page.getByRole("button", { name: "Create project", exact: true }).click();
+  const form = page.getByRole("form", { name: "New project" });
+  await form.getByLabel("Project name").fill("Repair café");
+  await form.getByLabel("Project name").press("Enter");
+  for (const part of ["Links (optional)", "Tags", "Date and time (optional)", "Place (optional)"]) {
+    const tool = form.getByRole("button", { name: part, exact: true });
+    await tool.click();
+    await expect(tool).toHaveAttribute("aria-expanded", "true");
+    await form.locator(".project-form-panel:visible input").first().press("Enter");
+    await tool.click();
+    await expect(tool).toHaveAttribute("aria-expanded", "false");
+  }
+  await expect(form).toBeVisible();
+  await expect(page.getByText("Project created.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^View project Repair café/ })).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("button", { name: "View project Repair café", exact: true })).toHaveCount(1);
+});
+
 test("creating, opening, editing and deleting a project in the app", async ({ page }) => {
   await page.goto("/profile?design=refined");
   await page.getByRole("tab", { name: "Projects", exact: true }).click();
