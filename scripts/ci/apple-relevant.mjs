@@ -9,7 +9,7 @@
 // Tier 1 runs apple.yml only: apple-daily.yml is the nightly's and the comparison's, so a Tier 1 Mac run
 // would prove nothing about it.
 const outside = [
-  /^docs\//, /^infra\//, /^frontend\//, /^web\//, /^scripts\/(?!apple)/, /^\.agents\//, /^\.claude\//,
+  /^docs\//, /^infra\//, /^frontend\//, /^web\//, /^scripts\/(?!apple)/, /^\.agents\//, /^\.claude\//, /^\.githooks\//,
   /^compose[\w.-]*\.ya?ml$/, /^(LICENSE|THIRD_PARTY_NOTICES|README|SECURITY|HANDOVER|AGENTS|AGENTS\.override|CLAUDE)(\.md)?$/,
   /^\.github\/workflows\/(?!apple\.)[\w-]+\.ya?ml$/, /^\.gitignore$/, /^\.disk-policy\.json$/,
   // privacy/: proposals and allowlists the server and web read; apple/*.md: docs beside the project

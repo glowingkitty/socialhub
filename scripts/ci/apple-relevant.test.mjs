@@ -20,7 +20,7 @@ test('the app crates are found through path dependencies, not dev-dependencies',
 test('server, infra, docs, licence, web and CI-script changes need no Apple run', () => {
   assert.equal(decide(['crates/socialhub-server/src/billing.rs', 'infra/hetzner/setup.sh', 'docs/runbooks/x.md',
     'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'frontend/src/App.tsx', 'scripts/ci/submit.mjs', 'AGENTS.md', 'compose.yaml',
-    'privacy/proposals/billing.json', 'apple/README.md', 'apple/AGENTS.md']), false);
+    'privacy/proposals/billing.json', 'apple/README.md', 'apple/AGENTS.md', '.githooks/pre-commit']), false);
 });
 
 test('app code, shared Rust the apps build, and anything unclassified keep the Apple run', () => {
