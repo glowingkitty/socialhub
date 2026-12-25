@@ -29,6 +29,7 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
 import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
@@ -3049,6 +3050,23 @@ const realBackend: Backend = {
       const view = await core<HomeAddressView>("home_address_set", { address, visibility });
       applyOwnHome(view);
       return view;
+    },
+  },
+  filterDetails: {
+    async load() {
+      // Waits for the session; false: nobody is signed in and no guest identity exists yet.
+      if (!await hasOwnDetails(session)) return;
+      const account = session.status?.account;
+      const [fields, me, { shared }] = await Promise.all([
+        session.phase === "signed_in" ? core<PublicProfileFields>("public_profile") : null,
+        session.phase === "signed_in" ? core<{ account?: { interests?: CorePerson["interests"] } }>("me") : null,
+        core<{ shared?: SharedProfile }>("profile"),
+      ]);
+      if (session.status?.account?.id !== account?.id) throw new Error("account_changed");
+      if (fields) applyPublicProfile(fields);
+      if (me) demo.me.interests = fromWire(me.account?.interests);
+      demo.me.privateInterests = fromWire(shared?.interests);
+      demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
     },
   },
   sharedProfile: {

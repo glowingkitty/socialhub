@@ -888,6 +888,11 @@ export interface Backend {
    * the end-to-end encrypted private profile. Custom tags are checked before they're added.
    */
   interests?: InterestsBackend;
+  /**
+   * The own details People filters by, read again into `demo.me` (public fields, interests and the
+   * encrypted private profile). PeopleFilterSetup waits for it: saving replaces what is stored.
+   */
+  filterDetails?: { load(): Promise<void> };
   /** GDPR export and deletion through the core (real build; the demo has device data only). */
   privacy?: PrivacyBackend;
   /** Settings → Security: devices, re-authentication, password and recovery key (docs/specs/account-security.md). */

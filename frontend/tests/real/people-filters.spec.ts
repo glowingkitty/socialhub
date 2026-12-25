@@ -41,3 +41,75 @@ test("People setup publishes only the public selection and saves the private sel
   await setup.getByRole("button", { name: "Private", exact: true }).click();
   await expect(languages).toHaveValue("English, Finnish");
 });
+
+test("the setup window waits for the stored details, so an early save can't replace them", async ({ page }) => {
+  const person = account("filterwait");
+  await signUp(page, person);
+  await page.goto("/#people");
+  const setup = page.getByRole("dialog", { name: "Languages", exact: true });
+  const languages = setup.getByRole("textbox", { name: "Languages (separate with commas)" });
+  const save = setup.getByRole("button", { name: "Save", exact: true });
+  // Refined design: a "Languages" row; the earlier design asks for them first.
+  const opener = [/^(Languages|Add your languages first)/];
+  await openInPeopleFilter(page, opener, setup);
+  await languages.fill("English");
+  await save.click();
+  await expect(setup).not.toBeVisible({ timeout: 30_000 });
+
+  // The public details take their time after the reload; the window opens before they are here.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.context().route(/\/me\/public-profile$/, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+  await page.reload();
+  await openInPeopleFilter(page, opener, setup);
+  await expect(languages).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await expect(setup.getByRole("status")).toHaveText("Loading…");
+  release();
+  await expect(languages).toBeEnabled({ timeout: 30_000 });
+  await expect(languages).toHaveValue("English");
+  await expect(save).toBeEnabled();
+});
+
+test("a setup window opened while the app is still starting never offers empty details to save", async ({ page }) => {
+  const person = account("filterstart");
+  await signUp(page, person);
+  await page.goto("/#people");
+  const setup = page.getByRole("dialog", { name: "Languages", exact: true });
+  const languages = setup.getByRole("textbox", { name: "Languages (separate with commas)" });
+  const save = setup.getByRole("button", { name: "Save", exact: true });
+  const opener = /^(Languages|Add your languages first)/;
+  await openInPeopleFilter(page, [opener], setup);
+  await languages.fill("English");
+  await save.click();
+  await expect(setup).not.toBeVisible({ timeout: 30_000 });
+
+  // The core arrives late: until then the app doesn't know who is signed in.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.context().route(/\.wasm(\?|$)/, async (route) => { await held; await route.continue(); });
+  await page.reload();
+  const filter = page.getByRole("button", { name: "Search and filter", exact: true });
+  const opened = await (async () => {
+    await filter.click({ timeout: 15_000 });
+    await page.getByRole("dialog", { name: "Filter people", exact: true }).getByRole("button", { name: opener }).click({ timeout: 10_000 });
+    await expect(setup).toBeVisible();
+  })().then(() => true, () => false);
+  console.log(`STARTING window opened: ${opened}`);
+  if (opened) {
+    await expect(languages).toBeDisabled();
+    await expect(save).toBeDisabled();
+  }
+  release();
+  // The page is rebuilt for the account, which closes the window, or the window fills itself.
+  await expect(async () => {
+    const closed = !await setup.isVisible();
+    if (!closed) await expect(languages).toHaveValue("English", { timeout: 500 });
+    console.log(`STARTING window closed by the rebuild: ${closed}`);
+  }).toPass({ timeout: 60_000 });
+  await openInPeopleFilter(page, await inNewLook(page) ? [/^What you share/, /^Languages/] : ["Edit profile details"], setup);
+  await expect(languages).toHaveValue("English");
+});
