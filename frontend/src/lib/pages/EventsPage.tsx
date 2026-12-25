@@ -35,6 +35,7 @@ import MediaBadges from "#lib/components/MediaBadges";
 import { postMedia } from "#lib/demo-post-store";
 import type { Post } from "#lib/types";
 import Icon from "#lib/components/Icon";
+import PaneClose from "#lib/components/PaneClose";
 import { sectionHref } from "#lib/navigation";
 import GatheringUnavailable from "#lib/components/GatheringUnavailable";
 import { panels, openPanel, closePanel } from "#lib/panels";
@@ -306,6 +307,7 @@ export default function EventsPage({
                 aria-label={t("events.backTo", { label: backLabel })}
                 className={["sc-eventspage", "back"].filter(Boolean).join(" ")}
               >
+                <PaneClose />
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
                 {backLabel}
               </button>

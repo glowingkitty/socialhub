@@ -19,6 +19,8 @@ import { locationText } from "#lib/post-location";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostAudioPlayer from "./PostAudioPlayer";
 import { mediaUnavailable, pendingMediaCount, postAudio, postMedia } from "#lib/demo-post-store";
+import { REFINED } from "#lib/refined";
+import SectionHeader from "./SectionHeader";
 import "./SectionList.css";
 import "./LatestOwnPost.css";
 import { t } from "#lib/i18n";
@@ -29,7 +31,8 @@ export const LATEST_OWN_GRID_MAX = 3;
 function Heading({ id }: { id: string }) {
   return (
     <header className="group-heading latest-own-heading" data-component="SectionList">
-      <h2 id={id} className="group-title" data-component="SectionList">{t("posts.yourLatestPost")}</h2>
+      {REFINED ? <SectionHeader id={id} level={2} icon="pencil">{t("posts.yourLatestPost")}</SectionHeader>
+        : <h2 id={id} className="group-title" data-component="SectionList">{t("posts.yourLatestPost")}</h2>}
     </header>
   );
 }

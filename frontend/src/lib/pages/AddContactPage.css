@@ -557,7 +557,7 @@
   }
   .contact-people.sc-addcontactpage {
     display: block;
-    width: 430px;
+    width: var(--list-column);
     height: calc(100dvh - 80px);
     overflow: auto;
     overscroll-behavior: contain;
@@ -580,7 +580,7 @@
   .contact-panel.sc-addcontactpage {
     --contact-panel-height: calc(100dvh - 34px);
     position: fixed;
-    inset-inline-start: 430px;
+    inset-inline-start: var(--list-column);
     inset-inline-end: 14px;
     top: 20px;
     height: calc(100dvh - 34px);

@@ -51,7 +51,7 @@
 /* A profile's own row, beside its posts. */
 .profile-view-controls .view-pill { --pill-edge: var(--profile-controls-left); bottom: var(--filter-control-bottom); }
 @media (min-width: 900px) {
-  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: 430px; width: 44px; }
+  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: var(--list-column); width: 44px; }
 }
 /* A list beside an open item: the bar fills the list column, the view buttons sit above it. */
 @media (min-width: 900px) {
@@ -129,7 +129,7 @@
 /* A profile's own row, beside its posts. */
 .profile-view-controls .view-pill { --pill-edge: var(--profile-controls-left); bottom: var(--filter-control-bottom); }
 @media (min-width: 900px) {
-  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: 430px; width: 44px; }
+  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: var(--list-column); width: 44px; }
 }
 /* A list beside an open item: the bar fills the list column, the view buttons sit above it. */
 @media (min-width: 900px) {

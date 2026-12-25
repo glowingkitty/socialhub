@@ -7,6 +7,7 @@ import { me } from "#lib/fixtures";
 import type { Person, Post } from "#lib/types";
 import PostCard from "./PostCard";
 import Icon from "./Icon";
+import PaneClose from "./PaneClose";
 import { t } from "#lib/i18n";
 
 interface Props {
@@ -44,6 +45,7 @@ export default function PostDetail({ post, id, backLabel, onBack, onAuthor }: Pr
   return (
     <div className="post-detail page-content narrow">
       <button className="back detail-back" type="button" aria-label={t("posts.a11yBackTo", { label: backLabel ?? t("posts.backPosts") })} onClick={onBack}>
+        <PaneClose />
         <Icon name="memberBack" width={14} height={24} />
         {backLabel ?? t("posts.heading")}
       </button>

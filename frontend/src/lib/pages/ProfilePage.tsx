@@ -50,6 +50,7 @@ import {
 import "./ProfilePage.css";
 import "#lib/components/LocalProfileSheet.css";
 import Icon from "#lib/components/Icon";
+import PaneClose from "#lib/components/PaneClose";
 import { sectionHref } from "#lib/navigation";
 import { openPanel } from "#lib/panels";
 import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
@@ -758,6 +759,7 @@ export default function ProfilePage({
             onClick={onBack || (() => goto(sectionHref("people")))}
             className={["sc-profilepage", "back"].filter(Boolean).join(" ")}
           >
+            <PaneClose />
             <Icon name={"memberBack"}></Icon>
             <span className={["sc-profilepage"].filter(Boolean).join(" ")}>
               {backName}

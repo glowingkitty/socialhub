@@ -108,10 +108,38 @@ test("iPad and split view: the buttons line up with the bar, or sit above it", a
   await page.goto("/people?design=refined&theme=dark");
   await page.locator(".profile-card").first().click();
   await expect(page.locator(".app-shell.context-open")).toBeVisible();
-  await expect.poll(async () => (await nav.boundingBox())!.width).toBe(406);
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBe(376);
   bar = (await nav.boundingBox())!; pill = await at(".app-shell > .view-pill"); add = await at(".add-fab");
   expect(bar.x).toBe(12);
   expect(pill.y + pill.height).toBeLessThan(bar.y);
-  expect(add.x + add.width).toBe(414);
+  expect(add.x + add.width).toBe(384);
   expect(add.y + add.height / 2).toBe(pill.y + pill.height / 2);
+});
+
+test("list headings carry their round icon", async ({ page }) => {
+  await page.goto("/events?design=refined&theme=dark");
+  const mine = page.getByRole("heading", { name: "My upcoming events" });
+  await expect(mine.locator('[data-lucide="calendar-check"]')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Events nearby Berlin" }).locator('[data-lucide="map-pin"]')).toBeVisible();
+  expect(await mine.locator(".section-glyph").boundingBox()).toMatchObject({ width: 44, height: 44 });
+});
+
+test("an open item: back on phone and upright tablet, a round close button beside the list", async ({ page }) => {
+  await page.goto("/people?design=refined&theme=dark");
+  await page.locator(".profile-card").first().click();
+  const back = page.getByRole("button", { name: /^Back to/ });
+  await expect(back).toBeVisible();
+  const beside = page.viewportSize()!.width >= 900;
+  await expect(back.locator('[data-lucide="x"]')).toBeVisible({ visible: beside });
+  if (!beside) return expect(back).toContainText("People");
+  expect(await back.boundingBox()).toMatchObject({ width: 44, height: 44 });
+  // The boards' split: a 400px list, then the item 16px from the window's edges.
+  const { width, height } = page.viewportSize()!;
+  const pane = page.locator(".context-pane");
+  await expect.poll(async () => pane.boundingBox()).toEqual({ x: 400, y: 16, width: width - 416, height: height - 32 });
+  // Nothing in the list reaches under the open item.
+  const reply = (await page.locator(".request-action.accept").boundingBox())!;
+  expect(reply.x + reply.width).toBeLessThanOrEqual(400);
+  await back.click();
+  await expect(back).toHaveCount(0);
 });

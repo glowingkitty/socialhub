@@ -20,6 +20,7 @@ import { t, useLanguage } from "#lib/i18n";
 import GatheringShare from "./GatheringShare";
 import GatheringCard from "./GatheringCard";
 import Icon from "./Icon";
+import PaneClose from "./PaneClose";
 import "./ProjectDetail.css";
 
 interface Props {
@@ -80,6 +81,7 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   return (
     <article className="project-detail" data-component="ProjectDetail">
       <button className="back project-breadcrumb" aria-label={t("events.backToProjects")} onClick={onBack}>
+        <PaneClose />
         <Icon name="memberBack" width={11} height={20} />
         {t("events.projects")}
       </button>

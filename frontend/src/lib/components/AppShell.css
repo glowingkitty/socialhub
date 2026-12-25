@@ -211,12 +211,13 @@
 }
 /* Side-by-side layout: the detail pane keeps one gap to the window's top, right and bottom
    edges (owner request 30 Nov 2026; Apple AppShell.paneGap). */
-:root { --pane-gap: 14px; }
+/* The list column beside an open item. */
+:root { --pane-gap: 14px; --list-column: 430px; }
 @media (min-width: 900px) {
   .share-dialog.sc-appshell {
     --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
-    inset-block: var(--pane-gap) var(--pane-gap); inset-inline: 430px var(--pane-gap);
-    width: calc(100vw - 430px - var(--pane-gap));
+    inset-block: var(--pane-gap) var(--pane-gap); inset-inline: var(--list-column) var(--pane-gap);
+    width: calc(100vw - var(--list-column) - var(--pane-gap));
     height: calc(100dvh - 2 * var(--pane-gap));
     border-radius: 35px;
     box-shadow: var(--shadow);
@@ -242,12 +243,12 @@
 }
 @media (min-width: 900px) {
   .detail-open.sc-appshell .app-header:where(.sc-appshell) {
-    width: 430px;
+    width: var(--list-column);
     padding-inline-start: 24px;
     padding-inline-end: 31px;
   }
   .detail-open.sc-appshell .nav-position:where(.sc-appshell) {
-    inset-inline-start: 215px;
+    inset-inline-start: calc(var(--list-column) / 2);
   }
 }
 @media (max-width: 260px) {
@@ -448,7 +449,7 @@
 @media (min-width: 900px) {
   .context-open.sc-appshell .app-header:where(.sc-appshell),
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) {
-    width: 430px;
+    width: var(--list-column);
   }
   .context-open.sc-appshell .app-header:where(.sc-appshell) {
     padding-inline-start: 24px;
@@ -482,7 +483,7 @@
   .context-pane.sc-appshell,
   .context-pane.share-dialog.sc-appshell {
     inset-block: var(--pane-gap) var(--pane-gap); inset-inline: auto var(--pane-gap);
-    width: calc(100% - 430px - var(--pane-gap));
+    width: calc(100% - var(--list-column) - var(--pane-gap));
     height: calc(100dvh - 2 * var(--pane-gap));
     border: 1px solid var(--line);
     border-radius: 35px;
@@ -851,7 +852,7 @@
     width: 256px;
   }
   .app-shell.context-open > .add-fab.sc-appshell {
-    inset-inline-start: calc(430px - var(--row-edge) - 67px);
+    inset-inline-start: calc(var(--list-column) - var(--row-edge) - 67px);
     inset-inline-end: auto;
   }
   /* The 430px list column fits the nav and two edge controls. Stack extra

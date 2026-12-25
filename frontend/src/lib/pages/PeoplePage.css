@@ -32,7 +32,7 @@
   }
   .people-layout.sc-peoplepage {
     display: grid;
-    grid-template-columns: 430px minmax(0, 1fr);
+    grid-template-columns: var(--list-column) minmax(0, 1fr);
     align-items: start;
   }
   .people-layout.sc-peoplepage .profile-pane:where(.sc-peoplepage) {
@@ -91,11 +91,11 @@
   /* Outside the shell (the bare People preview) the list keeps to the same 430px left column
      the shell gives it beside a pane, so its cards narrow there instead of hiding behind it. */
   .people-layout.has-profile.sc-peoplepage .people-overview:where(.sc-peoplepage) {
-    width: 430px;
+    width: var(--list-column);
   }
   .people-layout.sc-peoplepage .profile-pane:where(.sc-peoplepage) {
     inset-block: 20px 14px; inset-inline: auto 14px;
-    width: calc(100% - 444px);
+    width: calc(100% - var(--list-column) - var(--pane-gap));
     height: calc(100dvh - 34px);
     margin: 0;
     border-radius: 35px;
