@@ -230,6 +230,15 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
   const handed = options.stream?.getAudioTracks().filter((track) => track.readyState === "live") ?? [];
   const stream = handed.length ? new MediaStream(handed)
     : await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  // Whatever fails from here on gives the microphone back.
+  try { return recordVoice(stream, options); }
+  catch (error) { for (const track of stream.getTracks()) track.stop(); throw error; }
+}
+
+/** Longest wait for the browser's "stopped"; then what was recorded so far is used. */
+const STOP_WAIT_MS = 5000;
+
+function recordVoice(stream: MediaStream, options: VoiceOptions): VoiceRecording {
   const mime = voiceMime();
   const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48_000 } : undefined);
   const chunks: Blob[] = [];
@@ -244,7 +253,10 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
   let pausedTotal = 0;
   const elapsed = () => (performance.now() - started - pausedTotal - (pausedAt === null ? 0 : performance.now() - pausedAt)) / 1000;
   recorder.start(250);
-  const release = () => { for (const track of stream.getTracks()) track.stop(); void context.close(); };
+  const release = () => {
+    for (const track of stream.getTracks()) track.stop();
+    if (context.state !== "closed") void context.close();
+  };
   const pause = () => {
     if (recorder.state !== "recording") return;
     recorder.pause();
@@ -285,7 +297,11 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
     cancel() { recorder.onstop = null; if (recorder.state !== "inactive") recorder.stop(); release(); },
     stop: () => new Promise<PreparedChatFile>((resolve, reject) => {
       const seconds = elapsed();
-      recorder.onstop = async () => {
+      // Safari may have ended the recorder itself (another app took the microphone), or never say so.
+      const timer = setTimeout(() => void finished(), STOP_WAIT_MS);
+      const finished = async () => {
+        clearTimeout(timer);
+        recorder.onstop = null;
         release();
         try {
           resolve(await prepareVoice(chunks, recorder.mimeType || mime, seconds));
@@ -293,7 +309,9 @@ export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecor
           reject(error);
         }
       };
-      recorder.stop();
+      recorder.onstop = finished;
+      if (recorder.state === "inactive") void finished();
+      else recorder.stop();
     }),
   };
 }

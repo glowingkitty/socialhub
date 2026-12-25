@@ -50,7 +50,8 @@ export default function PostAudioRecorder({ onClose, onRecorded }: Props) {
     finishing.current = true;
     try {
       const recorded = voiceState().previews[DRAFT] ?? await stopRecording();
-      if (!recorded || !active.current) return;
+      if (!active.current) return;
+      if (!recorded) { setError(t("composer.audioRecordingError")); return; }
       setTranscribing(true);
       const { id, file } = recorded.prepared;
       const clip = await encodePostAudio(file);
@@ -76,9 +77,10 @@ export default function PostAudioRecorder({ onClose, onRecorded }: Props) {
     <div className="composer-record-row">
       <VoiceStrip chatId={DRAFT} busy={transcribing ? t("composer.audioTranscribing") : undefined}
         onDiscard={() => { discard(); onClose(); }} />
-      <button type="button" className="button primary" data-post-audio-done
+      {/* Nothing is recording (refused, no microphone, failed): the way back instead of a dead Done. */}
+      {error && !live && !preview ? <button type="button" className="button" onClick={onClose}>{t("common.cancel")}</button> : <button type="button" className="button primary" data-post-audio-done
         disabled={transcribing || !(preview || live?.phase === "recording" || live?.phase === "paused")}
-        onClick={() => void finish()}>{t("common.done")}</button>
+        onClick={() => void finish()}>{t("common.done")}</button>}
     </div>
     {error && <p role="alert">{error}</p>}
   </section>;
