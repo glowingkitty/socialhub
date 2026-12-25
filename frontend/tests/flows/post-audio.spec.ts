@@ -140,6 +140,8 @@ test("recording after adding a photo keeps media and puts the waveform above the
   await composer.getByRole("button", { name: "Post", exact: true }).click();
 
   const card = page.locator('[data-latest-own="list"] [data-pinned-post]');
+  // Until the new post is there, the card still opens the one before it.
+  await expect(card).toContainText("The spring garden is open.");
   await card.getByRole("button", { name: /Open your latest post/ }).click();
   const viewer = page.locator('footer[data-component="PostMediaViewer"]').first();
   await expect(viewer.getByRole("button", { name: "Play audio clip" })).toBeVisible();
