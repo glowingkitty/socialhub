@@ -528,6 +528,36 @@ impl<T: Transport> Client<T> {
     /// Publish the own card where needed (best effort per peer), then fetch, verify and open
     /// incoming cards. Returns `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`
     /// (see [`Self::mutual_connections`]).
+    /// Right after the `connections_sync` wake (someone redeemed this account's QR): send this
+    /// device's card to every connection that never got one, and nothing else, so the new
+    /// contact opens the profile within a round trip or two (privacy PA-4). Returns how many
+    /// cards went out.
+    pub fn publish_cards_to_new_connections(&mut self) -> Result<usize> {
+        if self.state["profile"]["username"].is_null() && self.own_private_name().is_none() {
+            return Ok(0);
+        }
+        if !self.state["profile"]["version"].is_u64() {
+            self.bump_card_version();
+        }
+        self.connections_synced()?;
+        let fresh: Vec<String> = self
+            .card_peers()?
+            .into_iter()
+            .filter(|p| self.state["cards_sent"][p].is_null())
+            .collect();
+        let mut sent = 0;
+        for peer in &fresh {
+            if self.publish_peer_card(peer).unwrap_or(false) {
+                sent += 1;
+            }
+        }
+        if sent > 0 {
+            self.state["audiences_due"] = json!(true);
+        }
+        self.persist()?;
+        Ok(sent)
+    }
+
     pub fn sync_peer_cards(&mut self) -> Result<Value> {
         self.heal_device();
         if self.state["profile"]["username"].is_string() || self.own_private_name().is_some() {
@@ -564,6 +594,13 @@ impl<T: Transport> Client<T> {
             }
         }
         self.heal_audiences();
+        self.receive_peer_cards()
+    }
+
+    /// Fetch and open the cards waiting for this account (one request): the part of
+    /// [`Self::sync_peer_cards`] a scanner needs right after a QR redeem, because the profile
+    /// key now arrives in the owner's first card (privacy PA-4).
+    pub fn receive_peer_cards(&mut self) -> Result<Value> {
         let me = self.account["id"].clone();
         let response = self.get("/connections/cards")?;
         for card in response["cards"].as_array().context("invalid_cards")? {

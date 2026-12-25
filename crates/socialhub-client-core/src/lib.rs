@@ -1035,6 +1035,8 @@ impl<T: Transport> Client<T> {
         if cached.is_none() {
             self.state["connections"] = json!({"revision":0,"rows":{}});
         }
+        // PA-4: the server's switch; an older server never sends it and counts as off.
+        self.state["qr_private"] = json!(response["qr_private"] == true);
         // People who deleted their account: drop their rows and keys, remember them.
         self.record_removed_peers(&response["removed"]);
         for row in array(&response["connections"])? {
@@ -1059,8 +1061,22 @@ impl<T: Transport> Client<T> {
             .as_object()
             .map(|o| o.len())
             .unwrap_or(0);
-        if cached.is_some() && response["active_count"].as_u64() != Some(count as u64) {
-            // Rows vanished without a revision (an account was deleted): rebuild once.
+        // PA-2: ended connections are deleted on the server; the digest of the active peer ids
+        // catches a deleted row even when the count happens to match.
+        let digest_differs = response["active_digest"].as_str().is_some_and(|expected| {
+            let mut ids: Vec<&str> = self.state["connections"]["rows"]
+                .as_object()
+                .map(|o| o.keys().map(String::as_str).collect())
+                .unwrap_or_default();
+            ids.sort_unstable();
+            let hash = <sha2::Sha256 as sha2::Digest>::digest(ids.join("\n").as_bytes());
+            hash.iter().map(|b| format!("{b:02x}")).collect::<String>() != expected
+        });
+        if cached.is_some()
+            && (digest_differs || response["active_count"].as_u64() != Some(count as u64))
+        {
+            // Rows vanished without a revision (an account was deleted, or an ended connection
+            // was deleted, privacy PA-2): rebuild once.
             self.state["connections"] = Value::Null;
             return self.connections_synced();
         }
