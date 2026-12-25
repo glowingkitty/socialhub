@@ -742,9 +742,10 @@ footer[data-component="PostMediaViewer"] > .post-audio {
 :root[data-design="refined"][data-palette] .media-viewer :is(.media-actions button, .viewer-close, .viewer-options, .sound) { background: var(--viewer-round); color: #fff; }
 :root[data-design="refined"][data-palette] .media-viewer .viewer-like[aria-pressed="true"] :is(.viewer-heart-icon, small) { color: var(--accent); }
 
-/* Phone and iPad: posts change with a swipe, so the arrows show only for the keyboard. */
+/* Phone and iPad: posts change with a swipe, so the arrows show only for the keyboard. The chat
+   viewer keeps its arrows. */
 @media (max-width: 899px) {
-  [data-design="refined"] .media-viewer :is(.viewer-previous, .viewer-next):not(:focus-visible) { opacity: 0; pointer-events: none; }
+  [data-design="refined"] .media-viewer:not([data-viewer="chat"]) :is(.viewer-previous, .viewer-next):not(:focus-visible) { opacity: 0; pointer-events: none; }
 }
 @media (min-width: 700px) {
   .viewer-text { font-size: 1.125rem; }
