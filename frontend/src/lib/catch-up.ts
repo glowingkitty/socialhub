@@ -74,9 +74,12 @@ export function setNever(state: CatchUpState, key: string, never: boolean, now: 
 }
 export const isNever = (state: CatchUpState, key: string) => state.marks[key]?.never === true;
 
+/** A copy to change. The app's state is observed (a Proxy), which structuredClone refuses. */
+export const plain = (state: CatchUpState): CatchUpState => JSON.parse(JSON.stringify(state));
+
 /** The state after a tap on an action (the same as Apple `CatchUp.apply`). */
 export function apply(action: Action, key: string, state: CatchUpState, now: number): CatchUpState {
-  const next = structuredClone(state);
+  const next = plain(state);
   if (action === "message") noteNudged(next, key, now, now);
   else if (action === "inTouch") inTouch(next, key, now);
   else notNow(next, key, now);
@@ -129,7 +132,7 @@ export function claim(state: CatchUpState, device: string, now: number): { isBoo
 }
 
 /** The synced value; dates are whole seconds. */
-export const toJSON = (state: CatchUpState) => structuredClone(state);
+export const toJSON = (state: CatchUpState) => plain(state);
 export function fromPreferences(preferences: Record<string, unknown> | null | undefined): CatchUpState | null {
   const value = preferences?.[CATCH_UP_KEY] as Partial<CatchUpState> | null | undefined;
   if (!value || typeof value !== "object" || typeof value.enabled !== "boolean") return null;
@@ -384,12 +387,12 @@ export function commitCatchUp(next: CatchUpState) {
   void import("./backend").then(({ backend }) => backend().preferences?.set(CATCH_UP_KEY, value)).catch(() => {});
 }
 export function setCatchUpEnabled(on: boolean) {
-  const next = structuredClone(catchUp.state);
+  const next = plain(catchUp.state);
   setEnabled(next, on, secs(new Date()));
   commitCatchUp(next);
 }
 export function setCatchUpNever(key: string, never: boolean) {
-  const next = structuredClone(catchUp.state);
+  const next = plain(catchUp.state);
   setNever(next, key, never, secs(new Date()));
   commitCatchUp(next);
 }

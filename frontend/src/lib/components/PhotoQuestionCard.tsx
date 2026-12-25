@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { backend } from "#lib/backend";
-import { catchUp, commitCatchUp, noteNudged } from "#lib/catch-up";
+import { catchUp, commitCatchUp, noteNudged, plain } from "#lib/catch-up";
 import { t } from "#lib/i18n";
 import { photoQuestions, questionContext, refreshPhotoQuestions } from "#lib/photo-question-context";
 import { explainerText, markKey, nextQuestion, questionText, type PhotoAnswer } from "#lib/photo-questions";
@@ -24,7 +24,7 @@ export default function PhotoQuestionCard() {
   // Shown: it counts as one of the week's nudges (the catch-up cap, synced to the other devices).
   useEffect(() => {
     if (!key || catchUp.state.marks[key]?.nudgedAt !== undefined) return;
-    const next = structuredClone(catchUp.state);
+    const next = plain(catchUp.state);
     const at = Math.floor(Date.now() / 1000);
     noteNudged(next, key, at, at);
     commitCatchUp(next);
