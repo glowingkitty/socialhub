@@ -8,7 +8,17 @@ import SocialHubKit
 
 extension AppModel {
     /// The live list, then the events this device kept after they ended ("Past").
-    func event(_ id: String) -> EventItem? { catalogEvents.first { $0.id == id } ?? keptEvents.first { $0.id == id } }
+    func event(_ id: String) -> EventItem? {
+        catalogEvents.first { $0.id == id } ?? keptEvents.first { $0.id == id } ?? unlistedEvents[id]
+    }
+
+    /// An event opened by id that no list has: one that is over (the feed lists only running and
+    /// upcoming events), or from an old notice or link. The server decides who may read it; an
+    /// event this account can't see stays "not available" (same answer as for one that doesn't exist).
+    func openUnlisted(_ id: String) async {
+        guard event(id) == nil, let live = liveItems else { return }
+        if let found = try? await live.event(id) { unlistedEvents[id] = found }
+    }
     func space(_ id: String) -> SpaceItem? { catalogSpaces.first { $0.id == id } }
 
     var catalogSpaces: [SpaceItem] { guest.isLive ? liveSpaces : state.spaces }
