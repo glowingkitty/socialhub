@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { healthy } from "../helpers";
-import { openSettings } from "../settings";
+import { closeSettings, openSettings } from "../settings";
+import { inNewLook } from "../refined";
 
 // Share screen, profile link and connection requests in the fixtures demo
 // (docs/specs/invite-links.md, docs/specs/profile-links.md). The live flows are in
@@ -54,13 +55,15 @@ test("the profile link is copied, stays the same, and Reset in Settings replaces
 
   // Reset lives in Settings → Privacy and security.
   const menu = await openSettings(page, "Privacy and security");
-  const group = menu.getByRole("group", { name: "Your profile link" });
-  await group.getByRole("button", { name: "Reset link" }).click();
+  // The refined page has one row per action.
+  const refined = await inNewLook(page);
+  const group = refined ? menu.getByRole("group", { name: "Privacy", exact: true }) : menu.getByRole("group", { name: "Your profile link" });
+  await group.getByRole("button", { name: refined ? "Reset profile link" : "Reset link" }).click();
   const dialog = page.getByRole("dialog", { name: "Reset your profile link?" });
   await expect(dialog).toContainText("stop working right away");
   await dialog.getByRole("button", { name: "Reset link" }).click();
-  await expect(group.getByRole("status")).toHaveText("Profile link reset. Links you shared before no longer work.");
-  await group.getByRole("button", { name: "Copy link" }).click();
+  await expect(group.getByRole("status").filter({ hasText: "Profile link reset" })).toHaveText("Profile link reset. Links you shared before no longer work.");
+  await group.getByRole("button", { name: refined ? "Copy profile link" : "Copy link" }).click();
   const second = await page.evaluate(() => navigator.clipboard.readText());
   expect(second).not.toBe(first);
   expect(second).toMatch(/\/u\/~me#c=/);
@@ -103,11 +106,14 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
 
   // Settings lists them; Undo brings one back to People.
   const menu = await openSettings(page, "Privacy and security");
-  const rejected = menu.getByRole("group", { name: "Rejected requests" });
+  // Refined: a row with the count, the list opens in a sheet.
+  const refined = await inNewLook(page);
+  if (refined) await menu.getByRole("button", { name: "Declined connection requests" }).click();
+  const rejected = refined ? page.getByRole("dialog", { name: "Rejected requests" }) : menu.getByRole("group", { name: "Rejected requests" });
   await expect(rejected.getByRole("listitem")).toHaveCount(2);
   await rejected.getByRole("button", { name: "Undo reject: Sofia" }).click();
   await expect(rejected.getByRole("listitem")).toHaveCount(1);
-  await page.keyboard.press("Escape");
+  await closeSettings(page);
   await expect(card).toHaveAccessibleName(/^Sofia/);
 });
 
@@ -115,11 +121,19 @@ test("Settings has the email notification setting for requests", async ({ page }
   test.skip(info.project.name !== "phone");
   await page.goto("/people");
   const menu = await openSettings(page, "Notifications and reminders");
-  const email = menu.getByRole("group", { name: "Email notifications" });
-  const toggle = email.getByRole("checkbox", { name: "New connection requests" });
+  const refined = await inNewLook(page);
+  const email = refined ? menu.getByTestId("notifications-email") : menu.getByRole("group", { name: "Email notifications" });
+  const toggle = email.getByRole(refined ? "switch" : "checkbox", { name: "New connection requests" });
   await expect(toggle).toBeChecked();
-  await expect(email).toContainText("never who it is from");
+  if (refined) {
+    // The full explanation is one tap away.
+    await email.getByRole("button", { name: "Learn more" }).click();
+    const more = page.getByRole("dialog").filter({ hasText: "never who it is from" }).last();
+    await expect(more).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("never who it is from")).toHaveCount(0);
+  } else await expect(email).toContainText("never who it is from");
   await toggle.uncheck();
-  await expect(email.getByRole("status")).toHaveText("Saved.");
+  await expect(email.getByRole("status").filter({ hasText: "Saved" })).toHaveText("Saved.");
   await expect(toggle).not.toBeChecked();
 });

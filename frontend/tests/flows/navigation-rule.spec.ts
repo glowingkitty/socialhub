@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { settled } from '../settle';
+import { inNewLook } from '../refined';
 
 // Details keep the top bar and a sticky breadcrumb. Add contact opens in a bottom sheet.
 
@@ -9,11 +10,11 @@ const topBar = (page: Page) => page.locator('header.app-header');
 
 /** The top bar's controls are shown and tappable. Phone detail screens have no ••• menu: only the
  *  back button sits top left (owner request, 29 Nov 2026). */
-async function topBarUsable(page: Page, gathering: boolean) {
+async function topBarUsable(page: Page, noShare: boolean) {
   const detail = phone(page) && (await page.locator('.context-pane').count()) > 0;
   if (detail) await expect(topBar(page).getByRole('button', { name: 'Open menu', exact: true })).toBeHidden();
-  if (gathering) await expect(topBar(page).getByRole('button', { name: 'Share your profile', exact: true })).toHaveCount(0);
-  for (const name of [...(detail ? [] : ['Open menu']), ...(gathering ? [] : ['Share your profile']), 'Your profile']) {
+  if (noShare) await expect(topBar(page).getByRole('button', { name: 'Share your profile', exact: true })).toHaveCount(0);
+  for (const name of [...(detail ? [] : ['Open menu']), ...(noShare ? [] : ['Share your profile']), 'Your profile']) {
     const button = topBar(page).getByRole('button', { name, exact: true });
     await expect(button).toBeInViewport({ ratio: 1 });
     // Nothing covers it: the button itself receives a tap at its centre.
@@ -31,11 +32,15 @@ for (const [name, url, crumbName] of [
 ] as const) {
   test(`${name} detail: top bar stays visible; the breadcrumb sticks below it while scrolling`, async ({ page }) => {
     await mockPlaces(page);
+    // A short viewport, so the page is taller than the pane in both designs.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
     await page.goto(url);
     const pane = page.locator('.context-pane');
     await expect(pane).toBeVisible();
     const gathering = name !== 'profile';
-    await topBarUsable(page, gathering);
+    // Every opened page of the refined design has Share beside the own picture (`PhEvA`, `PhSpA`).
+    const noShare = gathering && !(await inNewLook(page));
+    await topBarUsable(page, noShare);
     if (gathering) {
       const share = pane.getByRole('button', { name: 'Share', exact: true });
       await expect(share).toHaveCount(1);
@@ -58,7 +63,7 @@ for (const [name, url, crumbName] of [
       const box = element.getBoundingClientRect();
       return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     }), 'breadcrumb still tappable after scrolling').toBe(true);
-    await topBarUsable(page, gathering);
+    await topBarUsable(page, noShare);
     await crumb.click();
     await expect(pane).toHaveCount(0);
   });
@@ -138,7 +143,9 @@ test('events and spaces use real OSM maps: the mini map moves in place, a place 
   // A marker opens the event; its detail page shows the place with a marker, and the
   // still place map opens the device's maps app.
   await map.getByRole('button', { name: 'View Neurodivergent Crafting Night on events map' }).click();
-  const detail = page.locator('article.detail');
+  const refined = await inNewLook(page);
+  const detail = page.locator(refined ? 'article.opened-item' : 'article.detail');
+  if (refined) await detail.getByRole('tab', { name: 'Place', exact: true }).click();
   const detailMap = detail.getByRole('region', { name: 'Map of events' }).last();
   await detailMap.scrollIntoViewIfNeeded();
   await expect(detailMap.locator('.leaflet-tile-loaded').first()).toBeVisible();

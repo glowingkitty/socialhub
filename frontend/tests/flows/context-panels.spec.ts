@@ -1,5 +1,6 @@
 import { closeEventRsvp } from "../event-rsvp";
 import {test,expect} from '@playwright/test';
+import {inNewLook} from '../refined';
 test('entity details replace the persistent pane and return to their underlying section',async({page})=>{
  const desktop=page.viewportSize()!.width>=900;
  await page.goto('/#people');await page.getByRole('button',{name:"View Marco's profile",exact:true}).first().click();
@@ -11,10 +12,11 @@ test('entity details replace the persistent pane and return to their underlying 
  await page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Events',exact:true}).click();
  if(desktop)await expect(pane.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).first().click();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
- await pane.getByRole('button',{name:'Join event',exact:true}).click();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toHaveAttribute('aria-pressed','true');
+ const refined=await inNewLook(page),going=pane.getByRole('button',{name:refined?'Going':'Going · Leave event',exact:true});
+ await pane.getByRole('button',{name:'Join event',exact:true}).click();await expect(going).toHaveAttribute('aria-pressed','true');
  await closeEventRsvp(page);
- await pane.locator('.venue').getByRole('button').click();await expect(pane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await expect(page).toHaveURL(/#events$/);
- await page.goBack();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(pane.getByRole('button',{name:'Going · Leave event',exact:true})).toBeVisible();
+ await (refined?pane.getByTestId('event-space-card').first().getByRole('button',{name:'View xHain Hack & Makespace',exact:true}):pane.locator('.venue').getByRole('button')).click();await expect(pane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await expect(page).toHaveURL(/#events$/);
+ await page.goBack();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();await expect(going).toBeVisible();
  await closeEventRsvp(page);
  // Back follows the real history: on phones the event came from the Events list; on desktop it
  // replaced the open chat, so Back returns to that chat.
@@ -45,8 +47,12 @@ test('desktop pane leaves filtering and creation controls above the section navi
  // Exercise controls independently of the optional portrait-media auto viewer.
  await page.addInitScript(()=>localStorage.setItem('socialhub-media-focus','false'));await page.goto('/#posts');
  await page.getByRole('button',{name:'Your profile',exact:true}).click();const pane=page.locator('#context-pane');await expect(pane.getByRole('tab',{name:'About me',exact:true})).toBeVisible();
- const filter=page.locator('.app-shell > .filter-fab');await filter.click();await page.getByRole('combobox',{name:'Post visibility',exact:true}).selectOption('public');
- await expect.poll(()=>page.locator('#main-content .post-card').count()).toBeGreaterThan(0);await expect(page.locator('#main-content [data-post-action="audience"]:not([data-audience="public"])')).toHaveCount(0);await filter.click();
+ const refined=await inNewLook(page),filter=page.locator('.app-shell > .filter-fab, .app-shell > .view-pill > .filter-fab');await filter.click();
+ const sheet=page.getByRole('dialog',{name:'Filter posts',exact:true});
+ if(refined){await sheet.getByRole('button',{name:/^Post visibility/}).click();await sheet.locator('[data-option="public"]').click();}
+ else await page.getByRole('combobox',{name:'Post visibility',exact:true}).selectOption('public');
+ await expect.poll(()=>page.locator('#main-content .post-card').count()).toBeGreaterThan(0);await expect(page.locator('#main-content [data-post-action="audience"]:not([data-audience="public"])')).toHaveCount(0);
+ if(refined){await sheet.getByRole('button',{name:'Done',exact:true}).click();await sheet.getByRole('button',{name:'Show results',exact:true}).click();await expect(sheet).toBeHidden();}else await filter.click();
  const nav=(await page.getByRole('navigation',{name:'Main navigation',exact:true}).boundingBox())!;
  const plus=(await pane.getByRole('button',{name:'Create post',exact:true}).boundingBox())!;
  expect(plus.y+plus.height/2).toBeCloseTo(nav.y+nav.height/2,0);
