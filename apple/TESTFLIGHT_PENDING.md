@@ -9,4 +9,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Posts always show their whole text, in the feed and on profiles.
 - fixed: iPad: the round buttons sit beside the tab bar and no longer overlap while scrolling.
 - fixed: Post details opens as a small sheet from the bottom, and the profile picture fills its shape up to the top edge.
+- fixed: Calls: Verify encryption in the … menu now always reacts to the first tap.
 <!-- pending:end -->
