@@ -380,3 +380,6 @@ Simple Icons 16.36.0, CC0), `crosspost/` (5) and `figma/` (5), copies of the fil
 `frontend/src/lib/type-pictures.ts`: eight drawings for events, spaces and projects without a
 picture. Original vector drawings made for this project's boards (`docs/ui/refined/gen3.py`),
 drawn by code; no files.
+
+`frontend/src/lib/components/PlaceKindPicture.tsx`: a coloured piece of map with a Lucide icon for
+places without a photo, original as well (`docs/ui/refined/g10.py`).
