@@ -119,6 +119,11 @@ test("recorded post audio survives reload and is published through the encrypted
   })).json();
   expect(result.status).toBe("scheduled");
   expect(result.id).toMatch(/^[a-f0-9-]{36}$/);
+  // Scheduled: the sheets close with a notice of when it goes out; the list is under + (owner, build 14).
+  await expect(page.getByText(/^Scheduled for /)).toBeVisible();
+  const composerTools = page.getByRole("form", { name: "Create a post" }).getByRole("group", { name: "Post attachments and audience" });
+  await composerTools.locator(".composer-action-toggle").click();
+  await composerTools.getByRole("button", { name: "Scheduled posts" }).click();
   await expect(page.getByRole("dialog", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
   await page.screenshot({ path: info.outputPath("scheduled-post-audio.png") });
   captions.endStep("Schedule the post with its audio and encrypted transcript.");

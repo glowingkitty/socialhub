@@ -59,7 +59,7 @@ final class PostingBackground {
     /// `submit` throw an Objective-C exception (it aborts the app) instead of a Swift error. Without
     /// the continued task, posting still has `beginBackgroundTask`'s time.
     @available(iOS 26.0, *)
-    private static func submitContinued() {
+    private static func submitContinued(scheduling: Bool) {
         let identifier = continuedIdentifier(UUID())
         let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
             MainActor.assumeIsolated {
@@ -69,8 +69,8 @@ final class PostingBackground {
         }
         guard registered else { return }
         let request = BGContinuedProcessingTaskRequest(identifier: identifier,
-                                                       title: ComposerCopy.backgroundTaskTitle,
-                                                       subtitle: ComposerCopy.posting)
+                                                       title: scheduling ? ComposerCopy.backgroundTaskScheduling : ComposerCopy.backgroundTaskTitle,
+                                                       subtitle: scheduling ? ComposerCopy.scheduling : ComposerCopy.posting)
         try? BGTaskScheduler.shared.submit(request)
     }
 
@@ -108,18 +108,18 @@ final class PostingBackground {
     #endif
 
     /// Pressing Post: keeps it running in the background until `finish`.
-    func begin() {
+    func begin(scheduling: Bool = false) {
         continuedProgress = Progress(totalUnitCount: 100)
         #if os(iOS)
         if postTask == .invalid {
-            postTask = UIApplication.shared.beginBackgroundTask(withName: ComposerCopy.backgroundTaskTitle) { [weak self] in
+            postTask = UIApplication.shared.beginBackgroundTask(withName: scheduling ? ComposerCopy.backgroundTaskScheduling : ComposerCopy.backgroundTaskTitle) { [weak self] in
                 MainActor.assumeIsolated { self?.endPost() }
             }
         }
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             Self.current = self
-            Self.submitContinued()
+            Self.submitContinued(scheduling: scheduling)
         }
         #endif
         #endif

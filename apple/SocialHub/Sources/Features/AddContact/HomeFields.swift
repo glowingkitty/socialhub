@@ -67,6 +67,8 @@ struct HomeAddressField: View {
                         .buttonStyle(.pressableFlat)
                     }
                 }
+                // A container: without it a single suggestion's button took this label instead of its own.
+                .accessibilityElement(children: .contain)
                 .accessibilityLabel(L10n.People.addressSuggestions)
             } else if status == .searching {
                 Text(L10n.People.searching).font(.lexend(12.8)).foregroundStyle(theme.muted).padding(.horizontal, 4.8)

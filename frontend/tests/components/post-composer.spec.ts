@@ -66,9 +66,12 @@ test('narrow composer scrolls attachments in one row and fits all toolbar action
   const audience = toolbar.getByRole('button', { name: 'Audience: Everyone' });
   const post = toolbar.getByRole('button', { name: 'Post', exact: true });
   await expect(post).toBeEnabled();
-  expect(await toolbar.evaluate((row) => row.scrollWidth)).toBe(await toolbar.evaluate((row) => row.clientWidth));
-  const [audienceRect, postRect] = await Promise.all([audience.boundingBox(), post.boundingBox()]);
-  expect(Math.abs(audienceRect!.y + audienceRect!.height / 2 - postRect!.y - postRect!.height / 2)).toBeLessThan(2);
+  // Measured once the row has settled (fonts and wrapping can still move it right after render).
+  await expect.poll(() => toolbar.evaluate((row) => row.scrollWidth - row.clientWidth)).toBe(0);
+  await expect.poll(async () => {
+    const [audienceRect, postRect] = await Promise.all([audience.boundingBox(), post.boundingBox()]);
+    return Math.abs(audienceRect!.y + audienceRect!.height / 2 - postRect!.y - postRect!.height / 2);
+  }).toBeLessThan(2);
   expect(await post.evaluate((button) => getComputedStyle(button).backgroundColor))
     .not.toBe(await audience.evaluate((button) => getComputedStyle(button).backgroundColor));
 

@@ -210,7 +210,9 @@ final class ComposerSurfaceUITests: XCTestCase {
 
         let field = app.descendants(matching: .any)[fieldID].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        XCTAssertTrue(field.isHittable)
+        // The chat slides in: a slow simulator lists the field before it is in place.
+        let reachable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [reachable], timeout: 5), .completed)
         if section == "chats" {
             let add = app.buttons["chat-add"]
             let mic = app.buttons["voice-record"]
