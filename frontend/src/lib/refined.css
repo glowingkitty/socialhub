@@ -37,6 +37,10 @@
 /* The bar of the five sections and the add button. */
 [data-design="refined"] .nav-position.sc-appshell { width: min(420px, 100vw - 2 * var(--gutter)); }
 [data-design="refined"] .add-fab.sc-appshell { inset-inline-end: max(var(--gutter), env(safe-area-inset-right)); width: var(--add-button); height: var(--add-button); box-shadow: var(--float-shadow); }
+/* Phones: as far from the edge as the view buttons are on the other side (landscape.css has the earlier 12px). */
+@media (max-width: 699px) {
+  :root[data-design="refined"] .app-shell > .add-fab.sc-appshell { inset-inline-end: calc(var(--gutter) + var(--safe-right, 0px)); }
+}
 @media (min-width: 700px) {
   [data-design="refined"] .app-shell::after { height: 140px; }
   :root[data-design="refined"] { --bottom-nav-bottom: max(20px, env(safe-area-inset-bottom)); --bars-drop: 0px; --bars-controls-bottom: calc(var(--bottom-nav-bottom) + 4px); }
