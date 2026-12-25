@@ -217,3 +217,15 @@ test("a profile's posts use its whole column", async ({ page }) => {
   const column = await page.locator(".profile-posts-tab").evaluate((node) => node.clientWidth - 2 * Number.parseFloat(getComputedStyle(node).paddingLeft));
   await expect.poll(async () => Math.round((await feed.boundingBox())!.width)).toBe(Math.round(column));
 });
+
+test("a profile's opened map keeps the button that closes it", async ({ page }) => {
+  await page.goto("/?panel=profile:lena&design=refined#people");
+  const profile = page.getByRole("region", { name: "Profile details" });
+  await profile.getByRole("tab", { name: "Events" }).click();
+  const controls = profile.getByRole("group", { name: "Profile event views" });
+  await controls.getByRole("button", { name: "Show map" }).click();
+  await expect(profile.locator(".section-map-wrap.expanded")).toBeVisible();
+  await settled(page);
+  await controls.getByRole("button", { name: "Hide map" }).click();
+  await expect(profile.locator(".section-map-wrap.expanded")).toHaveCount(0);
+});

@@ -44,7 +44,8 @@ export default function ViewControls({
   const collapsed = canCollapse && !blocked && (restoreOnly ? chrome?.hidden : sectionCollapse?.collapsed ?? (collapsedFor === filterId));
   const collapseSection = sectionCollapse?.collapse;
   const restoreSection = sectionCollapse?.restore;
-  const tracking = canCollapse && !restoreOnly && !inert && !filter?.open && !blocked;
+  // An opened map moves the page to itself; its own button has to stay to close it again.
+  const tracking = canCollapse && !restoreOnly && !inert && !filter?.open && !blocked && !(REFINED && mapOn);
 
   useEffect(() => {
     if (previousScope.current === filterId) return;
