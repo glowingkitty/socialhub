@@ -62,6 +62,9 @@ export default function PeopleFilterSheet({ filters, profile, languages, interes
   const older = `${AGES[1]}+`;
   const stop = Math.max(0, DISTANCES.indexOf(filters.distance));
 
+  // Drawn with the page it was opened from: the sheet shows either a page or the filters, never both.
+  const setupDialog = setup ? <PeopleFilterSetup field={setup} onClose={() => setSetup(null)} /> : null;
+
   const pages: Record<Page, () => { title: string; content: ReactNode }> = {
     interests: () => ({ title: t("interests.title"), content: <InterestOptions options={interests} selected={filters.interests} mine={mine} onChange={(value) => change("interests", value)} /> }),
     gender: () => ({ title: t("people.filterGender"), content: <FilterOptions single label={t("people.filterGender")} options={sharedGenders} selected={[filters.gender]} onChange={([value]) => change("gender", value as PeopleFilters["gender"])} /> }),
@@ -70,13 +73,13 @@ export default function PeopleFilterSheet({ filters, profile, languages, interes
     meeting: () => ({ title: t("people.filterMeeting"), content: <FilterOptions single label={t("people.filterMeeting")} options={meeting} selected={[filters.meeting]} onChange={([value]) => change("meeting", value as PeopleFilters["meeting"])} /> }),
     sort: () => ({ title: t("shell.sort"), content: <FilterOptions single label={t("shell.sort")} options={sorts} selected={[sort]} onChange={([value]) => setSort("people", value as ListSort)} /> }),
     // Your own details that make filters work (PeopleFilterSetup), one row each.
-    profile: () => ({ title: t("people.setupTitle"), content: <FilterList>
+    profile: () => ({ title: t("people.setupTitle"), content: <><FilterList>
       <FilterListRow icon="sparkles" title={t("interests.title")} onOpen={() => setSetup("interests")} />
       <FilterListRow icon="map-pin" title={t("people.setupCityLabel")} onOpen={() => setSetup("city")} />
       <FilterListRow icon="cake" title={t("people.setupBirthYearLabel")} onOpen={() => setSetup("birthYear")} />
       <FilterListRow icon="venus-and-mars" title={t("people.filterGender")} onOpen={() => setSetup("gender")} />
       <FilterListRow icon="languages" title={t("people.filterLanguages")} onOpen={() => setSetup("languages")} />
-    </FilterList> }),
+    </FilterList>{setupDialog}</> }),
   };
 
   return <FilterPanel section="people" count={count} activeCount={active} active={active > 0} ownSort
@@ -105,6 +108,6 @@ export default function PeopleFilterSheet({ filters, profile, languages, interes
       <FilterListRow icon="heart-handshake" title={t("people.filterMeeting")} value={filters.meeting ? meeting.find(({ id }) => id === filters.meeting)?.label : any} onOpen={() => setPage("meeting")} />
       <FilterListRow icon="user-round" title={t("people.setupTitle")} onOpen={() => setPage("profile")} />
     </FilterList>
-    {setup ? <PeopleFilterSetup field={setup} onClose={() => setSetup(null)} /> : null}
+    {setupDialog}
   </FilterPanel>;
 }

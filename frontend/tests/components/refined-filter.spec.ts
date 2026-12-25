@@ -102,3 +102,55 @@ test("filter sheet on a short phone: every row keeps its height and can be reach
   await rows.filter({ hasText: /^Sort/ }).click();
   await expect(page.getByRole("radio", { name: "Name (A–Z)" })).toBeVisible();
 });
+
+/** Your own details: the row under "What you share", the window it opens, and a value to save there. */
+const DETAILS = [
+  { row: /^Interests/, window: "Interests" },
+  { row: /^City/, window: "Distance", value: "Hamburg" },
+  { row: /^Birth year/, window: "Age range", value: "1991" },
+  { row: /^Gender/, window: "Gender", choice: "woman" },
+  { row: /^Languages/, window: "Languages", value: "Danish" },
+];
+const windows = (page: Page) => page.locator(".people-filter-setup");
+
+test("filter sheet: every row of What you share opens its window, saves, and comes back there", async ({ page }) => {
+  await openSheet(page);
+  await sheet(page).getByRole("button", { name: /^What you share/ }).click();
+  const heading = sheet(page).getByRole("heading", { name: "What you share" });
+  for (const { row, window, value, choice } of DETAILS) {
+    const setup = page.getByRole("dialog", { name: window, exact: true });
+    const field = choice ? setup.getByRole("combobox") : setup.locator("input");
+    await sheet(page).getByRole("button", { name: row }).click();
+    await expect(setup).toBeVisible();
+    await expect(windows(page)).toHaveCount(1);
+    if (choice) await field.selectOption(choice);
+    else if (value) await field.fill(value);
+    await setup.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(windows(page)).toHaveCount(0);
+    await expect(heading).toBeVisible();
+    // Opened again it shows what was saved; closing it saves nothing and stays here too.
+    await sheet(page).getByRole("button", { name: row }).click();
+    if (choice ?? value) await expect(field).toHaveValue((choice ?? value)!);
+    await setup.getByRole("button", { name: "Close filters" }).click();
+    await expect(windows(page)).toHaveCount(0);
+    await expect(heading).toBeVisible();
+  }
+  await sheet(page).getByRole("button", { name: "Back", exact: true }).click();
+  await expect(sheet(page).getByRole("heading", { name: "Filter" })).toBeVisible();
+  await expect(windows(page)).toHaveCount(0);
+});
+
+test("filter sheet: the same windows open once from the filters themselves", async ({ page }) => {
+  await openSheet(page, "needs");
+  for (const [row, window] of [
+    ["Add your interests first to filter by interests", "Interests"], [/^Add your approximate location first/, "Distance"],
+    ["Add your birth year first to filter by age", "Age range"], [/^Gender/, "Gender"], [/^Languages/, "Languages"],
+  ] as const) {
+    await sheet(page).getByRole("button", { name: row }).click();
+    await expect(page.getByRole("dialog", { name: window, exact: true })).toBeVisible();
+    await expect(windows(page)).toHaveCount(1);
+    await page.getByRole("dialog", { name: window, exact: true }).getByRole("button", { name: "Close filters" }).click();
+    await expect(windows(page)).toHaveCount(0);
+    await expect(sheet(page).getByRole("heading", { name: "Filter" })).toBeVisible();
+  }
+});
