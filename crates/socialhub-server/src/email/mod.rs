@@ -533,7 +533,8 @@ fn brevo_message(
 ) -> Value {
     let mut message = json!({
         "sender": {"email": s.smtp_from, "name": s.product_name},
-        "to": [{"email": to}],
+        // Brevo counts opens and clicks without the address (docs/specs/emails.md).
+        "to": [{"email": to, "contactPixelTrackingConsent": false}],
         "subject": subject,
         "htmlContent": html,
         "textContent": plain,

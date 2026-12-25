@@ -131,6 +131,8 @@ fn brevo_gets_both_versions_and_the_product_as_sender() {
     assert_eq!(message["textContent"], "plain");
     assert_eq!(message["htmlContent"], "<p>html</p>");
     assert!(message["replyTo"].is_null());
+    // Opens and clicks are counted without the address.
+    assert_eq!(message["to"][0]["contactPixelTrackingConsent"], false);
     assert_eq!(
         message["headers"]["List-Unsubscribe-Post"],
         "List-Unsubscribe=One-Click"

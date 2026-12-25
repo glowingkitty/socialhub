@@ -75,11 +75,15 @@ e2b-run -- 'SOCIALHUB_EMAIL_RENDER_DIR=$PWD/out/html cargo test -p socialhub-ser
 `socialhub-server email-samples [--only code-signup]` sends one "[Test]" example of each to the admin
 address, never to anyone else.
 
-## Brevo and tracking (24 Dec 2026)
+## Brevo and tracking (owner decision, 25 Dec 2026)
 
-Goal: no opening pixel and no rewritten links. SocialHub's Brevo account is on the free plan (300
-emails a day). Its event list shows an "opened" event for one of our earlier emails, so Brevo tracks
-opens. Whether it also rewrites links is not proven yet. Brevo reportedly switches tracking off only
-for Enterprise customers on request. Only the raw source of a received email settles it (Brevo's own
-stored copy shows no pixel): no foreign image, links that go straight to our own site, HTML and
-plain text both present, and `List-Unsubscribe` being ours.
+We stay with Brevo and accept its opening pixel. Measured with 36 real test emails on the free plan:
+
+- Brevo adds the pixel and routes every link, also the unsubscribe link, through its own address
+  `sendibt3.com`, which forwards to ours. Only its Enterprise plan is documented to switch the pixel off.
+- `contactPixelTrackingConsent: false` on every recipient is free and works: opens then appear in
+  Brevo's event list without the email address. An IP address is still listed.
+- SocialHub never asks Brevo for opens or clicks, has no webhook for them and stores nothing about
+  them. Keep it that way.
+- Our texts must not promise emails without tracking. The privacy policy needs the owner's approval
+  of its new sentences.
