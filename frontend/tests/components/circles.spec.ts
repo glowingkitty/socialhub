@@ -61,13 +61,13 @@ for(const component of ['PeoplePage','PostsPage'])test(`bare ${component} render
    expect(keys[0]).toBe('in-town');
    expect(keys.filter(key => key === 'met-local')).toHaveLength(1);
    expect(keys.indexOf('met-local')).toBeGreaterThan(keys.findIndex(key => key.startsWith('circle-e:')));
-   await expect(page.getByRole('heading', { name: 'In town now', exact: true })).toBeVisible();
+   await expect(page.getByRole('heading', { name: /In town now$/ })).toBeVisible();
  } else {
    expect(keys.slice(0, 2)).toEqual(['circle-a:city:berlin', 'circle-a:city:potsdam']);
    const circles = keys.map(key => key.slice(0, 8));
    expect([...circles].sort()).toEqual(circles);
-   await expect(page.getByRole('heading', { level: 2, name: 'Berlin', exact: true }).first()).toBeVisible();
-   await expect(page.locator('.group-kicker').first()).toHaveText('Posts from close friends nearby');
+   await expect(page.getByRole('heading', { level: 2, name: /Berlin$/ }).first()).toBeVisible();
+   await expect(page.locator('.section-group').locator('.group-kicker, .section-kicker').first()).toHaveText('Posts from close friends nearby');
  }
  expect(new Set(keys).size).toBe(keys.length);
  const selector=component==='PeoplePage'?'[data-person-id]':'[data-post-id]';

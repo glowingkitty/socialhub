@@ -2,6 +2,8 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import * as fixtures from '../../src/lib/fixtures';
 import { healthy } from '../helpers';
 import { mockPlaces, stored } from '../contact-helpers';
+import { knowButton, relationChoice, removeChoice } from '../person';
+import { inNewLook } from '../refined';
 import { sampleContact, sampleSignal, sampleTelegram, sampleWhatsApp } from '../../src/lib/components/contact-fixtures';
 import type { SavedContact } from '../../src/lib/types';
 
@@ -56,8 +58,10 @@ test('SocialHub person you have met: wide Message and the connection menu, no Fo
   const pane = page.locator('.context-pane');
   const header = pane.locator('.profile-header');
   await expect(header.getByRole('heading', { name: /^Christopher/ })).toBeVisible();
-  await expect(header.getByText('Lives in Berlin, Germany')).toBeVisible();
-  await expect(header.getByText('Code, crafts & good company.')).toBeVisible();
+  const refined = await inNewLook(page);
+  // The refined design shows the city with a house, and the text about them in About me.
+  await expect(header.locator('.lives-in')).toContainText(refined ? 'Berlin' : 'Lives in Berlin, Germany');
+  if (!refined) await expect(header.getByText('Code, crafts & good company.')).toBeVisible();
   // The same breadcrumb as other detail pages.
   await expect(pane.getByRole('button', { name: 'Back to people', exact: true })).toBeVisible();
 
@@ -66,7 +70,7 @@ test('SocialHub person you have met: wide Message and the connection menu, no Fo
   await labelled(message, 'Message');
   // No Follow for people you have met: their posts are already yours to see.
   await expect(header.getByRole('button', { name: /^Follow(ing)?$/ })).toHaveCount(0);
-  const connection = header.getByRole('button', { name: 'Connection: Met' });
+  const connection = knowButton(header, 'Met');
   const [middle, right] = await Promise.all([message.boundingBox(), connection.boundingBox()]);
   expect(middle!.x + middle!.width).toBeLessThanOrEqual(right!.x);
   expect(middle!.width).toBeGreaterThan(right!.width * 1.8);
@@ -75,39 +79,53 @@ test('SocialHub person you have met: wide Message and the connection menu, no Fo
   );
 
   // Connected: a menu labelled with the current state.
-  await labelled(connection, 'Met');
-  await expect(connection).toHaveAttribute('aria-haspopup', 'menu');
-  await expect(connection).toHaveAttribute('aria-expanded', 'false');
+  if (!refined) {
+    await labelled(connection, 'Met');
+    await expect(connection).toHaveAttribute('aria-expanded', 'false');
+  }
+  await expect(connection).toHaveAttribute('aria-haspopup', refined ? 'dialog' : 'menu');
   await connection.click();
-  await expect(connection).toHaveAttribute('aria-expanded', 'true');
-  const menu = page.getByRole('menu', { name: 'Connection' });
-  await expect(menu.getByRole('menuitemradio', { name: 'Met' })).toHaveAttribute('aria-checked', 'true');
-  await expect(menu.getByRole('menuitemradio', { name: 'Met' })).toBeFocused();
-  await expect(menu.getByRole('menuitemradio', { name: 'Close friend' })).toHaveAttribute('aria-checked', 'false');
-  await expect(menu.getByRole('menuitem', { name: 'Remove connection' })).toBeVisible();
+  const menu = refined ? page.getByRole('dialog', { name: 'How do you know Christopher?' }) : page.getByRole('menu', { name: 'Connection' });
+  await expect(menu).toBeVisible();
+  if (!refined) {
+    await expect(connection).toHaveAttribute('aria-expanded', 'true');
+    await expect(relationChoice(page, 'Met')).toBeFocused();
+  }
+  await expect(relationChoice(page, 'Met')).toHaveAttribute('aria-checked', 'true');
+  await expect(relationChoice(page, 'Close friend')).toHaveAttribute('aria-checked', 'false');
+  await expect(removeChoice(page)).toBeVisible();
   // Escape closes it and focus returns to the button.
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(connection).toBeFocused();
   // Close friend: chosen in the menu; the label follows and the flag is stored.
   await connection.click();
-  await menu.getByRole('menuitemradio', { name: 'Close friend' }).click();
-  const closeFriend = header.getByRole('button', { name: 'Connection: Close friend' });
+  await relationChoice(page, 'Close friend').click();
+  const closeFriend = knowButton(header, 'Close friend');
   await expect(closeFriend).toBeVisible();
   expect((await stored(page)).people.find((person: { id: string }) => person.id === 'christopher').closeFriend).toBe(true);
   await noHighlight(page);
   // An outside press closes the menu.
   await closeFriend.click();
   await expect(menu).toBeVisible();
-  await header.getByRole('heading', { name: /^Christopher/ }).click();
+  if (refined) await page.mouse.click(5, 5);
+  else await header.getByRole('heading', { name: /^Christopher/ }).click();
   await expect(menu).toHaveCount(0);
 
   // "You met at" opens About me and scrolls to the We met here card.
   await expect(pane.getByRole('tab', { name: 'Posts' })).toHaveAttribute('aria-selected', 'true');
-  await header.getByRole('button', { name: 'You met at xHain Hack & Makespace' }).click();
+  if (refined) {
+    // The card changes the place; About me still has it with its map.
+    await header.getByRole('button', { name: /^You met here.*xHain Hack & Makespace/ }).click();
+    await expect(page.getByRole('dialog', { name: 'xHain Hack & Makespace' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await pane.getByRole('tab', { name: 'About me' }).click();
+    await expect(pane.getByText('Code, crafts & good company.')).toBeVisible();
+  } else await header.getByRole('button', { name: 'You met at xHain Hack & Makespace' }).click();
   await expect(pane.getByRole('tab', { name: 'About me' })).toHaveAttribute('aria-selected', 'true');
   const card = pane.locator('.met-here');
-  await expect(card).toBeFocused();
+  if (!refined) await expect(card).toBeFocused();
+  else await card.scrollIntoViewIfNeeded();
   await expect(card).toBeInViewport();
   await expect(card.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
   await healthy(page);
@@ -116,17 +134,17 @@ test('SocialHub person you have met: wide Message and the connection menu, no Fo
 test('Remove connection asks first, then the person is no longer connected', async ({ page }) => {
   await page.goto('/people?person=christopher');
   const header = page.locator('.context-pane .profile-header');
-  await header.getByRole('button', { name: /^Connection:/ }).click();
-  await page.getByRole('menuitem', { name: 'Remove connection' }).click();
+  await knowButton(header).click();
+  await removeChoice(page).click();
   const confirm = page.getByRole('dialog', { name: /^Remove your connection with Christopher/ });
   await expect(confirm).toBeVisible();
   // Cancel keeps it.
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(header.getByRole('button', { name: /^Connection:/ })).toBeVisible();
+  await expect(knowButton(header)).toBeVisible();
   // Remove: back to "We’ve met", stored as not connected and not a close friend.
-  await header.getByRole('button', { name: /^Connection:/ }).click();
-  await page.getByRole('menuitem', { name: 'Remove connection' }).click();
+  await knowButton(header).click();
+  await removeChoice(page).click();
   await page.getByRole('dialog', { name: /^Remove your connection/ }).getByRole('button', { name: 'Remove connection' }).click();
   await expect(header.getByRole('button', { name: 'We’ve met', exact: true })).toBeVisible();
   // No longer met: Follow is offered again.
@@ -139,13 +157,14 @@ test('Remove connection asks first, then the person is no longer connected', asy
 test('a person you have not met: We’ve met asks first, then Request sent can be withdrawn', async ({ page }) => {
   await page.goto('/people?person=amina');
   const header = page.locator('.context-pane .profile-header');
-  await expect(header.getByRole('button', { name: /^Connection:/ })).toHaveCount(0);
-  await expect(header.getByRole('button', { name: /You met at/ })).toHaveCount(0);
+  await expect(knowButton(header)).toHaveCount(0);
+  await expect(header.getByRole('button', { name: /You met (at|here)/ })).toHaveCount(0);
   await labelled(header.getByRole('button', { name: 'Message', exact: true }), 'Message');
   // Not met: Follow is offered.
-  await labelled(header.getByRole('button', { name: /^Follow(ing)?$/ }), /Follow/);
+  const icons = await inNewLook(page); // round icon buttons with an accessible name
+  await labelled(header.getByRole('button', { name: /^Follow(ing)?$/ }), icons ? '' : /Follow/);
   const met = header.getByRole('button', { name: 'We’ve met', exact: true });
-  await labelled(met, 'We’ve met');
+  await labelled(met, icons ? '' : 'We’ve met');
   // A small confirmation sheet first; Cancel sends nothing.
   await met.click();
   const sheet = page.getByRole('dialog', { name: 'Tell Amina you’ve met?' });
@@ -174,7 +193,7 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   const pane = page.getByRole('region', { name: 'Contact details' });
   const header = pane.locator('.profile-header');
   await expect(header.getByRole('heading', { name: /^Robin/ })).toBeVisible();
-  await expect(header.getByText('Lives in Berlin, Germany · Lisbon, Portugal')).toBeVisible();
+  await expect(header.locator('.lives-in')).toContainText('Berlin, Germany · Lisbon, Portugal');
   await expect(pane.getByRole('button', { name: 'Back to people', exact: true })).toBeVisible();
   // The same three buttons as SocialHub people: Invite (instead of Follow), Message in the
   // middle and the Met / Close friend menu. No Follow or We've met.
@@ -182,15 +201,14 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   const message = header.getByRole('button', { name: 'Message', exact: true });
   await labelled(message, 'Message');
   await expect(header.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0);
-  await header.getByRole('button', { name: 'Connection: Met' }).click();
-  const menu = page.getByRole('menu', { name: 'Connection' });
-  await expect(menu.getByRole('menuitemradio')).toHaveText(['Met', 'Close friend']);
-  await expect(menu.getByRole('menuitem', { name: 'Remove connection' })).toHaveCount(0);
-  await menu.getByRole('menuitemradio', { name: 'Close friend' }).click();
+  await knowButton(header, 'Met').click();
+  for (const status of ['Met', 'Close friend'] as const) await expect(relationChoice(page, status)).toBeVisible();
+  await expect(removeChoice(page)).toHaveCount(0);
+  await relationChoice(page, 'Close friend').click();
   // The button stays narrow: "Close ▾" (its accessible name keeps the full wording).
-  const closeButton = header.getByRole('button', { name: 'Connection: Close friend' });
+  const closeButton = knowButton(header, 'Close friend');
   await expect(closeButton).toBeVisible();
-  await expect(closeButton.locator('.side-label > span[aria-hidden="true"]')).toHaveText('Close');
+  if (!await inNewLook(page)) await expect(closeButton.locator('.side-label > span[aria-hidden="true"]')).toHaveText('Close');
   expect((await stored(page)).contacts[0].closeFriend).toBe(true);
   await noHighlight(page);
 
@@ -207,7 +225,7 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   // Posts and Events: invite instead of content.
   for (const tab of ['Posts', 'Events']) {
     await pane.getByRole('tab', { name: tab, exact: true }).click();
-    await expect(pane.getByText('Invite Robin to SocialHub to see their posts and the events you both went to')).toBeVisible();
+    await expect(pane.getByRole('region', { name: `${tab}: invite` }).getByText('Invite Robin to SocialHub to see their posts and the events you both went to')).toBeVisible();
     await expect(pane.locator('.post-card, .gathering')).toHaveCount(0);
   }
   // Message opens the preferred messenger directly: Signal before Telegram (encrypted first).
@@ -232,21 +250,22 @@ for (const linked of [false, true]) {
     // Message only opens the chat: nothing is copied.
     await actions.getByRole('button', { name: 'Message', exact: true }).click();
     await expect.poll(() => inviteCalls(page)).toEqual([`open ${sampleSignal.href}`]);
-    const invite = actions.getByRole('button', { name: 'Invite', exact: true });
+    const invite = actions.getByRole('button', { name: /^Invite( Robin to SocialHub)?$/ });
     if (linked) {
       await expect(invite).toHaveCount(0);
     } else {
       // Row order: Call · Message · Invite (icon only). Signal is first, so the invite text is copied and the chat opens.
       const [inviteBox, messageBox, callBox] = await Promise.all([invite.boundingBox(), actions.getByRole('button', { name: 'Message', exact: true }).boundingBox(), actions.getByRole('button', { name: 'Call' }).boundingBox()]);
       expect(callBox!.x).toBeLessThan(messageBox!.x);
-      expect(messageBox!.x).toBeLessThan(inviteBox!.x);
+      if (await inNewLook(page)) expect(messageBox!.y).toBeLessThan(inviteBox!.y); // below the row
+      else expect(messageBox!.x).toBeLessThan(inviteBox!.x);
       await invite.click();
       await expect(page.getByText('Invite copied – paste it in the chat')).toBeVisible();
       await expect.poll(() => inviteCalls(page)).toContain(`copy Hi! Join me on SocialHub: https://socialhub.example/invite/demo`);
     }
     // Empty tabs: a tab icon and the same Invite action with its name.
     await pane.getByRole('tab', { name: 'Posts', exact: true }).click();
-    const cta = pane.getByRole('button', { name: 'Invite Robin' });
+    const cta = pane.getByRole('button', { name: 'Invite Robin', exact: true });
     await expect(cta).toHaveCount(linked ? 0 : 1);
     await expect(page.getByRole('dialog', { name: 'Send invite' })).toHaveCount(0);
   });
@@ -257,7 +276,7 @@ test('Invite fills the text into WhatsApp when that comes first', async ({ page 
   await stubOpen(page);
   await page.goto('/?panel=contact:contact-robin#people');
   const pane = page.getByRole('region', { name: 'Contact details' });
-  await pane.locator('.profile-header').getByRole('button', { name: 'Invite', exact: true }).click();
+  await pane.locator('.profile-header').getByRole('button', { name: /^Invite( Robin to SocialHub)?$/ }).click();
   await expect.poll(() => inviteCalls(page)).toEqual([expect.stringMatching(/^open https:\/\/wa\.me\/\d+\?text=Hi!/)]);
 });
 

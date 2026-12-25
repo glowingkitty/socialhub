@@ -43,7 +43,7 @@ async function fill(form: Locator, email = 'someone@example.org') {
   await form.getByRole('textbox', { name: /Explain why/ }).fill('It is a private photo of me, shared without my consent.');
   await form.getByRole('textbox', { name: /Your email/ }).fill(email);
   await expect(send).toBeDisabled();
-  await form.getByRole('checkbox', { name: /in good faith/ }).check();
+  await form.getByRole('checkbox', { name: /in good faith/ }).or(form.getByRole('switch', { name: /in good faith/ })).check();
   await expect(send).toBeEnabled();
   return send;
 }

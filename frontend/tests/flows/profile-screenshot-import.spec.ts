@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { relation } from "../list-filter";
 import { syntheticProfile } from "../../scripts/proof-steps/profile-screenshot-fixture";
 
 test("reads and crops a synthetic profile locally and saves it without a meeting", async ({ page, context }) => {
@@ -38,6 +39,6 @@ test("reads and crops a synthetic profile locally and saves it without a meeting
   await page.getByRole("button", { name: "Back to people" }).click();
   await expect(page.getByRole("button", { name: "View Juniper Vale's profile" })).toBeVisible();
   await page.getByRole("button", { name: "Search and filter", exact: true }).click();
-  await page.getByRole("tab", { name: "Connected" }).click();
+  await relation(page, "Met").or(relation(page, "Connected")).first().click();
   await expect(page.getByRole("button", { name: "View Juniper Vale's profile" })).toHaveCount(0);
 });

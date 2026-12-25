@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { emptyDraft, type ContactDraft } from "../../src/lib/demo";
 import { withMessenger } from "../../src/lib/private-messengers";
+import { showAllWays } from "../person";
 
 test("the contact methods preview exposes Signal for copying and Telegram for opening", async ({ page }) => {
   await page.addInitScript(() => {
@@ -10,6 +11,7 @@ test("the contact methods preview exposes Signal for copying and Telegram for op
   });
   await page.goto("/dev/preview/PrivateMessengers?chrome=0");
   const methods = page.getByRole("region", { name: "Ways to reach Robin" });
+  await showAllWays(page, methods);
   await expect(methods.getByText("robin.42", { exact: true })).toHaveCount(0);
   for (const [platform, label] of [["email", "Email"], ["signal", "Signal"], ["bluesky", "Bluesky"], ["mastodon", "Mastodon"]]) {
     const item = methods.locator("li").filter({ hasText: label });
