@@ -482,7 +482,29 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     .filter(|t| t.contains("\"kind\":\"csam\"") && t.contains(&me))
     .collect();
     assert_eq!(mails.len(), 1);
-    assert!(!mails[0].contains("base64") && !mails[0].contains("data:image"));
+    // Every email embeds our own three fonts. Take out exactly those bytes; nothing else in the
+    // alert may be encoded data, a picture or an attachment.
+    let mut alert = mails[0].clone();
+    for font in [
+        &include_bytes!("../assets/email/LexendDeca-Regular.woff2")[..],
+        &include_bytes!("../assets/email/LexendDeca-SemiBold.woff2")[..],
+        &include_bytes!("../assets/email/LexendDeca-Bold.woff2")[..],
+    ] {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let embedded = format!("data:font/woff2;base64,{}", STANDARD.encode(font));
+        assert_eq!(alert.matches(&embedded).count(), 1);
+        alert = alert.replace(&embedded, "");
+    }
+    for bad in [
+        "base64",
+        "data:",
+        "<img",
+        "cid:",
+        "attachment\":",
+        "attachments",
+    ] {
+        assert!(!alert.contains(bad), "{bad}");
+    }
     // The admin tooling lists it and records the filed report.
     let listed = s
         .runtime
