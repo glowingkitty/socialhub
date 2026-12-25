@@ -585,8 +585,11 @@ fn an_event_that_is_over_opens_by_id_for_exactly_the_same_people() {
     }
     assert_eq!(host.event_get(&private).unwrap()["item"]["title"], "Over dinner");
     assert_eq!(pal.event_get(&private).unwrap()["item"]["title"], "Over dinner");
-    let seen = friend.event_get(&private);
-    assert!(seen.is_err(), "case 1: friend must be refused, got {seen:?}");
+    // A connection outside the audience gets the locked card (author only), never the content;
+    // the same as before the event ended.
+    let seen = friend.event_get(&private).unwrap();
+    assert_eq!(seen["body_access"], "hidden");
+    assert!(seen.get("item").is_none(), "{seen}");
     assert!(outsider.event_get(&private).is_err(), "case 2: outsider.event_get(&private) must be refused");
     assert!(guest.event_get(&deleted).is_err(), "case 3: guest.event_get(&deleted) must be refused");
     assert!(host.event_get(&deleted).is_err(), "case 4: host.event_get(&deleted) must be refused");
