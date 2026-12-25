@@ -1,6 +1,8 @@
 import { eventForm, spaceForm } from '../gathering-forms';
-import { chooseAudience, choosePlace } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
+import { relation, showResults } from '../list-filter';
+import { chooseAudience, choosePlace } from '../post-composer';
+import { inNewLook } from '../refined';
 import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
@@ -47,7 +49,7 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation(HERE);
     await choosePlace(composer, /xHain Hack & Makespace/);
-    await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ })).toBeVisible();
+    await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ }).first()).toBeVisible();
   }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
@@ -136,8 +138,8 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await settings.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Search and filter' }).click();
     const peopleFilters = page.getByRole('dialog', { name: 'Filter people' });
-    await peopleFilters.getByRole('tab', { name: 'Close friends' }).click();
-    await peopleFilters.getByRole('button', { name: 'Show results' }).click();
+    await relation(peopleFilters, 'Close friends').click();
+    await showResults(peopleFilters).click();
     await expect(page.getByText(reader.username, { exact: true })).toBeVisible();
     captions.endStep('Connect the accounts, add a close friend and filter the People grid.');
 
@@ -188,7 +190,7 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     // The comment shows at once; reload only after the server has it (a public comment is
     // checked first), or the reload can cut the request off.
     const commented = recipient.waitForResponse((r) => r.url() === API_URL + '/posts' && r.request().method() === 'POST');
-    await card.getByRole('button', { name: 'Post', exact: true }).click();
+    await card.getByRole('button', { name: /^Post( comment)?$/ }).click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
     const comment = await commented;
     expect(comment.ok()).toBeTruthy();
@@ -198,11 +200,22 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await card.locator('[data-post-action="comments"]').click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
 
+    // The refined design opens comments in a sheet over the page.
+    if (await inNewLook(recipient)) await recipient.getByRole('button', { name: 'Close comments' }).click();
     await recipient.getByRole('button', { name: 'Search and filter' }).click();
     const filters = recipient.getByRole('dialog', { name: 'Filter posts' });
-    await filters.getByLabel('Newest').check();
-    await filters.getByLabel('Post visibility').selectOption('public');
-    await filters.getByRole('button', { name: 'Show results' }).click();
+    if (await inNewLook(recipient)) {
+      const sheet = recipient.getByRole('dialog').filter({ visible: true });
+      for (const [setting, value] of [['Sort', /^Newest/], ['Post visibility', 'Public posts']] as const) {
+        await sheet.getByRole('button', { name: new RegExp(`^${setting}`) }).click();
+        await sheet.getByRole('radio', { name: value, exact: true }).click();
+        await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+      }
+    } else {
+      await filters.getByLabel('Newest').check();
+      await filters.getByLabel('Post visibility').selectOption('public');
+    }
+    await showResults(filters).click();
     await expect(article(recipient, publicText)).toBeVisible();
     await expect(article(recipient, after)).toHaveCount(0);
     await settled(recipient);
