@@ -111,7 +111,11 @@ export default function PeopleFilterSetup({ field, onClose }: Props) {
           if (REAL_BACKEND) {
             if (scope === "public") {
               const data = backend().publicProfile!;
-              await data.set({ filter_profile: { ...demo.me.filterProfile, ...patch } });
+              // Only what was saved as a filter field before: never a copy of the public city.
+              const { city, filter_profile } = await data.get();
+              const kept = { ...filter_profile };
+              if (kept.city === city) delete kept.city;
+              await data.set({ filter_profile: { ...kept, ...patch } });
             } else {
               await backend().sharedProfile!.setFilterProfile(field, patch[field] ?? null);
             }

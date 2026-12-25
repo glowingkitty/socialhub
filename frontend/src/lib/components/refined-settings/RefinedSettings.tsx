@@ -7,6 +7,7 @@ import SummaryModelSettings from "./SummaryModelSettings";
 import { sectionHref } from "#lib/navigation";
 import { demo, ui, notify, resetDemo } from "#lib/demo";
 import { appearance, appearanceOptions } from "#lib/appearance";
+import { ownPublic, ownShownCity } from "#lib/public-directory";
 import AppearanceSettings from "./AppearanceSettings";
 import { t, tRich } from "#lib/i18n";
 import { demoSettings, populationOptions, setNearbyPeople, setProfileCards } from "#lib/demo-settings";
@@ -78,6 +79,9 @@ const atHandle = (handle: string) => (handle.startsWith("@") ? handle : "@" + ha
 
 export default function RefinedSettings({ signedIn, guestAccount, avatar, initialOpen, moderation, onModerationShown, onClose, onSearch, onProfile, onPalette: palette, onLegal: setLegalDoc, onPrivacyDialog: setPrivacyDialog }: RefinedSettingsProps) {
   const page = usePage();
+  // What everyone sees; nothing while an account's public profile isn't known yet.
+  const shownCity = signedIn && REAL_BACKEND ? ownShownCity() : demo.me.homeCity;
+  const shownIn = shownCity || (signedIn && REAL_BACKEND && !ownPublic.loaded ? undefined : t("settings.psNone"));
   const callRelay = <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />;
   const notificationMode: "demo" | "account" | "guest" = !REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest";
   const reminderProps = {
@@ -163,7 +167,7 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
         ]}>
           <LastSeenSettings />
           <ReadReceiptSettings />
-          <SettingsRow icon={<SettingsGlyph name="here" />} label={t("settings.refinedShownIn")} value={demo.me.homeCity || t("settings.psNone")} testId="shown-in"
+          <SettingsRow icon={<SettingsGlyph name="here" />} label={t("settings.refinedShownIn")} value={shownIn} testId="shown-in"
             onClick={() => { onClose(); onProfile(); }} />
           {signedIn || !REAL_BACKEND ? <CheckinSettings /> : null}
           <PublicAudioSetting />

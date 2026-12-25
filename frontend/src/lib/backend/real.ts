@@ -3275,7 +3275,18 @@ const realBackend: Backend = {
   publicProfile: {
     get: () => core<PublicProfileFields>("public_profile"),
     async set(fields) {
-      const saved = await core<PublicProfileFields>("public_profile_set", fields);
+      // Saving public People filter fields used to store a copy of the city with them, and everyone
+      // gets those fields: a city that is removed or changed must not stay there.
+      const change = { ...fields };
+      if ("city" in change && change.filter_profile === undefined) {
+        const now = await core<PublicProfileFields>("public_profile");
+        const next = change.city?.trim() || null;
+        if (now.filter_profile?.city && (!next || next !== now.city)) {
+          const { city: _copy, ...rest } = now.filter_profile;
+          change.filter_profile = Object.keys(rest).length ? rest : null;
+        }
+      }
+      const saved = await core<PublicProfileFields>("public_profile_set", change);
       applyPublicProfile(saved);
       return saved;
     },

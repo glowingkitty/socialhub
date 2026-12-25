@@ -128,8 +128,11 @@ export function applyPublicProfile(fields: { filter_profile?: PeopleFilterProfil
   ownPublic.point = fields.city_point ? { latitude: fields.city_point[0], longitude: fields.city_point[1] } : null;
   ownPublic.loaded = true;
   // People orders around this city (lib/circles.ts circleContext).
-  if (fields.city) demo.me.homeCity = fields.city;
+  if (fields.city || directoryAccount) demo.me.homeCity = fields.city ?? "";
 }
+
+/** The city everyone sees on your public profile: the public city, else one saved for the People filters. */
+export const ownShownCity = () => ownPublic.city || demo.me.filterProfile?.city || "";
 
 export const directory = observable({
   key: "",
