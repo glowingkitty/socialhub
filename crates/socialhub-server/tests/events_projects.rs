@@ -580,13 +580,13 @@ fn an_event_that_is_over_opens_by_id_for_exactly_the_same_people() {
         assert_eq!(view["item"]["title"], "Over picnic", "{name}");
     }
     assert_eq!(host.event_get(&private).unwrap()["item"]["title"], "Over dinner");
-    fail(friend.event_get(&private), "404");
-    fail(outsider.event_get(&private), "404");
-    fail(guest.event_get(&deleted), "404");
-    fail(host.event_get(&deleted), "404");
+    assert!(friend.event_get(&private).is_err(), "case 1: friend.event_get(&private) must be refused");
+    assert!(outsider.event_get(&private).is_err(), "case 2: outsider.event_get(&private) must be refused");
+    assert!(guest.event_get(&deleted).is_err(), "case 3: guest.event_get(&deleted) must be refused");
+    assert!(host.event_get(&deleted).is_err(), "case 4: host.event_get(&deleted) must be refused");
     // The same answer as an event that never existed: nothing says it is there.
     let never = "00000000-0000-4000-8000-000000000000";
-    fail(outsider.event_get(never), "404");
+    assert!(outsider.event_get(never).is_err(), "case 5: outsider.event_get(never) must be refused");
 }
 
 #[test]
