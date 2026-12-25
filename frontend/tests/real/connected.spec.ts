@@ -309,7 +309,7 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await space.to('main');
   await expect(space.root).not.toContainText(/browser demo/i);
   await space.root.getByLabel('Space name').fill(spaceName);
-  if (space.refined) await space.root.getByRole('radiogroup', { name: 'Type' }).getByText('Makerspace').click();
+  if (space.refined) await space.root.getByRole('radio', { name: 'Makerspace' }).check({ force: true });
   else await space.root.getByLabel('Category').fill('Workshop');
   await space.root.getByLabel('Hours').fill('16:00–18:00');
   await space.root.getByLabel('Description').fill('Tools and tables for local groups.');
@@ -317,11 +317,13 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await space.submit();
   await expect(space.root).toHaveCount(0);
   await page.getByRole('button', { name: `View ${spaceName}`, exact: true }).click();
-  await page.getByRole('button', { name: 'Saved', exact: true }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  // The refined cards beside the page have a Save button too.
+  const opened = page.getByRole('region', { name: 'Space details' });
+  await opened.getByRole('button', { name: 'Saved', exact: true }).click();
+  await opened.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(opened.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await expect(opened.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'About', exact: true }).click();
   await page.getByRole('button', { name: 'Edit space', exact: true }).click();
   const edit = await spaceForm(page, 'Edit space');

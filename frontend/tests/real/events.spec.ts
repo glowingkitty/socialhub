@@ -5,7 +5,8 @@ import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { eventForm } from '../gathering-forms';
-import { calendarButton, deleteEvent, showPeople } from '../gatherings';
+import { inNewLook } from '../refined';
+import { calendarButton, deleteEvent, showPeople, showPlace } from '../gatherings';
 import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
@@ -166,8 +167,7 @@ test('three people: public and private events, RSVP and connections going, notic
     await party.invite();
     await party.submit();
     await expect(pane(page).getByRole('heading', { name: surprise, exact: true })).toBeVisible();
-    expect(posted).toHaveLength(1);
-    expect(JSON.parse(posted[0]).header.visibility).toBe('private');
+    expect(posted.map((body) => JSON.parse(body).header.visibility)).toEqual(['private']);
     expect(posted[0]).not.toContain(surprise);
     await go(c, '/#events', carol);
     await expect(c.getByRole('button', { name: `View ${surprise}`, exact: true })).toHaveCount(0);
@@ -176,9 +176,9 @@ test('three people: public and private events, RSVP and connections going, notic
     // The host edits; Bob, who answered, gets a banner.
     event = await openEvent(page, alice, dinner);
     await event.getByRole('button', { name: 'Edit event', exact: true }).click();
-    const edit = page.getByRole('form', { name: 'Edit event' });
-    await edit.getByLabel('Event name').fill('Dinner at my place (7 pm)');
-    await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
+    const edit = await eventForm(page, 'Edit event');
+    await edit.form.getByLabel('Event name').fill('Dinner at my place (7 pm)');
+    await edit.submit();
     await expect(pane(page).getByRole('heading', { name: 'Dinner at my place (7 pm)', exact: true })).toBeVisible();
     await go(b, '/#events', bob);
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText('Dinner at my place (7 pm) has changed. Check the time and place.');
@@ -201,7 +201,10 @@ test('three people: public and private events, RSVP and connections going, notic
     await go(page, '/profile', alice);
     await page.getByRole('tab', { name: 'Projects', exact: true }).click();
     await page.getByRole('button', { name: 'Create project', exact: true }).click();
-    const composer = page.getByRole('form', { name: 'Create project' });
+    // The refined design has one sheet with a camera button instead of three steps.
+    const refined = await inNewLook(page);
+    const composer = page.getByRole('form', { name: refined ? 'New project' : 'Create project' });
+    const next = async () => { if (!refined) await composer.getByRole('button', { name: 'Continue', exact: true }).click(); };
     await composer.getByLabel('Project name').fill('Seed library');
     await composer.getByLabel('Description').fill('Swap seeds every spring.');
     const photo = Buffer.from(await page.evaluate(() => {
@@ -211,18 +214,18 @@ test('three people: public and private events, RSVP and connections going, notic
       return canvas.toDataURL('image/png').split(',')[1];
     }), 'base64');
     const chooser = page.waitForEvent('filechooser');
-    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
-    await composer.getByRole('button', { name: 'Add photos or videos' }).click();
+    await next();
+    await composer.getByRole('button', { name: 'Add photos or videos' }).first().click();
     await (await chooser).setFiles({ name: 'seeds.png', mimeType: 'image/png', buffer: photo });
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
-    await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+    await next();
     const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
-    await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+    await (refined ? page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }) : composer.getByRole('button', { name: 'Create project', exact: true })).click();
     const project = (await request).postDataJSON();
     expect(project.header.kind).toBe('project');
     expect(project.media_refs.length).toBe(3);
     await page.getByRole('button', { name: 'View project Seed library', exact: true }).click();
-    await expect(page.locator('.project-detail img.project-hero')).toHaveAttribute('src', /^blob:/);
+    await expect(page.locator('.project-detail img[src^="blob:"]').first()).toBeVisible();
     captions.endStep('Alice shares a public project with a photo (three sizes, checked like a post).');
 
     expect(fetchedExternal, 'no browser ever fetched the external event page').toEqual([]);
@@ -356,9 +359,11 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     const listed = b.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
     let event = await openEvent(b, bob, title);
     expect(await (await listed).text()).not.toContain('Kastanienallee');
+    await showPlace(event);
     await expect(event.getByTestId('address-hidden')).toHaveText('The exact address is shown to people who sign up.');
     await expect(event.getByText('Kastanienallee')).toHaveCount(0);
-    await expect(event.locator('.event-area-circle')).toHaveCount(1);
+    // The refined page shows the area at the top and in its Place section.
+    await expect(event.locator('.event-area-circle')).not.toHaveCount(0);
     await settled(b);
     await b.screenshot({ path: info.outputPath('area-circle.png'), scale: 'css' });
     captions.endStep('Bob sees an area of about 500 m around a randomly offset centre, not the address.');
@@ -378,6 +383,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     expect(JSON.stringify(answers)).not.toContain('Lemonade');
     expect(answers.answers.envelope).toBeTruthy();
     await expect(event.getByRole('button', { name: 'Waiting for the host · Withdraw', exact: true })).toBeVisible();
+    await showPlace(event);
     await expect(event.getByTestId('address-hidden')).toHaveText('You’ll see the exact address once the host accepts your sign-up.');
     captions.endStep('Bob answers the required question and asks to join: waiting for Alice, still no address.');
 
@@ -397,7 +403,7 @@ test('a house party: the address only for people who sign up, a sign-up form, th
     await go(b, '/#events', bob);
     await expect(b.getByRole('list', { name: 'Event updates' })).toContainText(`You’re in! The host accepted your sign-up for ${title}.`);
     event = await openEvent(b, bob, title);
-    await expect(event.getByText('Kastanienallee 12, Berlin')).toBeVisible();
+    await expect(event.getByText('Kastanienallee 12, Berlin').filter({ visible: true }).first()).toBeVisible();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toBeVisible();
     await settled(b);
     await b.screenshot({ path: info.outputPath('accepted-address.png'), scale: 'css' });

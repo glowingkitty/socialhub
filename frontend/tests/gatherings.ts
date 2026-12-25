@@ -19,6 +19,11 @@ export async function showAbout(pane: Locator) {
   if (await inNewLook(pane.page())) await pane.getByRole('tab', { name: 'About', exact: true }).click();
 }
 
+/** The map, the address or why it is not shown. */
+export async function showPlace(pane: Locator) {
+  if (await inNewLook(pane.page())) await pane.getByRole('tab', { name: 'Place', exact: true }).click();
+}
+
 /** Adds the event to the calendar: a button of its own, or the date. */
 export const calendarButton = (pane: Locator) => pane.getByRole('button', { name: /Add to calendar$/ });
 

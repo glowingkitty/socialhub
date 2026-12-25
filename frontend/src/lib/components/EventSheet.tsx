@@ -119,7 +119,7 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
       {!editing && !form.dismissed && form.similar.length ? <section className="sheet-similar" aria-label={t(SIMILAR_HEADING)} data-testid="event-similar">
         <strong>{t(SIMILAR_HEADING)}</strong><p className="sheet-hint">{t(SIMILAR_HINT)}</p>
         <ul className="sheet-rows">{form.similar.map((item) => <li key={item.id}><SheetRow picture={<ItemThumb item={item} />} title={item.title} label={t("events.openTitle", { title: item.title })}
-          note={[item.date, item.time, item.body?.online ? t("events.online") : item.venue || item.address].filter(Boolean).join(" · ")} end="chevron-right" onClick={() => form.openExisting(item)} /></li>)}</ul>
+          note={[item.date, item.time, item.body?.online ? t("events.online") : [...new Set([item.venue, item.address].filter(Boolean))].join(", ")].filter(Boolean).join(" · ")} end="chevron-right" onClick={() => form.openExisting(item)} /></li>)}</ul>
         <button type="button" className="sheet-add" onClick={() => form.setDismissed(true)}><Lucide name="x" size={20} />{t(SIMILAR_DISMISS)}</button>
       </section> : null}
       <textarea className="sheet-field" maxLength={4000} rows={2} aria-label={t("events.fieldDescription")} placeholder={t("events.whatHappens")} value={form.text} onChange={(e) => form.setText(e.currentTarget.value)} />

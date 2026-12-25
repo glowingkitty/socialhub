@@ -168,6 +168,8 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
   const similarStart = dateSet ? toRfc3339(startDate, startTime) : "";
   const similarPoint = !online && space?.latitude !== undefined && space.longitude !== undefined
     ? `${Math.round(space.latitude * 1e6)},${Math.round(space.longitude * 1e6)}` : "";
+  // Opened straight from Events nobody has loaded the spaces yet, and an event needs one.
+  useEffect(() => { if (!preview) void backend().spaces?.refresh().catch(() => undefined); }, [!!preview]);
   useEffect(() => {
     if (event || compact || preview || dismissed) return;
     const request = ++similarRequest.current;
