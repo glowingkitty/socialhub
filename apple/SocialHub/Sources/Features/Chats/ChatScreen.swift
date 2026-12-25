@@ -120,6 +120,10 @@ struct ChatScreen: View {
                                 showControls(.actions(message.id))
                                 return true
                             }
+                            // It listens through an event monitor and covers the whole chat: taking part in
+                            // hit testing it kept clicks from the message field, an AppKit view below it.
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                         }
                         #endif
                         if let id = textSelection {
