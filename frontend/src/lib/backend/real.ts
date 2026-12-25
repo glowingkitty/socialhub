@@ -3201,7 +3201,8 @@ const realBackend: Backend = {
       // fetched here on the page (it needs no session), so the core worker never waits on it.
       let stopped = false;
       let controller: AbortController | null = null;
-      const online = () => document.visibilityState === "visible" && (session.phase === "signed_in" || !!session.status?.guest_online);
+      // In airplane mode nothing is asked: the code shows and rotates without the server.
+      const online = () => navigator.onLine && document.visibilityState === "visible" && (session.phase === "signed_in" || !!session.status?.guest_online);
       const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       void (async () => {
         let watch: { url: string; count: number } | null = null;
