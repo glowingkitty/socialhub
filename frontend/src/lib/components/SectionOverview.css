@@ -112,7 +112,8 @@
 [data-design="refined"] .section-map-wrap:not(.no-mini, [data-location-filter]) + .section-body[data-component="SectionOverview"] { margin-top: -18px; padding-top: 0; }
 [data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body .group-heading { margin: 0 0 12px; }
 [data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body .group-heading.later { margin-top: 24px; }
-[data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body.section-card-width { --collection-gutter: 16px; }
+/* Also on Spaces, whose page has a width of its own. */
+[data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body.section-card-width { --collection-gutter: 16px; width: min(calc(100% - 2 * var(--collection-gutter)), var(--collection-max-width)); }
 @media (min-width: 700px) {
   [data-design="refined"] .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .map { height: 300px; }
   [data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body.section-card-width { --collection-gutter: 24px; }
