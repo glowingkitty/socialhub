@@ -154,3 +154,62 @@ fn a_block_deletes_the_rows_and_keeps_the_history() {
         .call("chat_send", &json!({"id":chat,"text":"no"}), None)
         .is_err());
 }
+
+/// Switching on with people already using the app, and back off: every chat, message and contact
+/// stays, whatever was ended before keeps its old rows (deleting those is a separate decision),
+/// and contacts ended while it was on can meet again after the way back.
+#[test]
+fn switching_on_and_back_off_loses_nothing() {
+    let mut s = System::configured(|s| s.anonymous_pow_bits = 0);
+    let (mut ari, ari_id) = account(&s, "ari_switch");
+    let (mut bo, bo_id) = account(&s, "bo_switch");
+    let (mut cy, cy_id) = account(&s, "cy_switch");
+    let mut chats = vec![];
+    for (peer, id) in [(&mut bo, &bo_id), (&mut cy, &cy_id)] {
+        connect(&mut ari, peer);
+        let chat = field(&ok(&mut ari, "chat_create", json!({"peer_id":id})), "id");
+        ok(&mut ari, "chat_send", json!({"id":chat,"text":"before"}));
+        assert_eq!(texts(peer, &chat), ["before"]);
+        chats.push(chat);
+    }
+    let (with_bo, with_cy) = (chats[0].clone(), chats[1].clone());
+    // Ended before the switch, with a message still on its way.
+    ok(&mut ari, "chat_send", json!({"id":with_cy,"text":"late"}));
+    ok(&mut ari, "disconnect", json!({"id":cy_id}));
+    let old_rows = pair_rows(&s, &ari_id, &cy_id);
+    assert!(old_rows > 0);
+
+    s.restart(|settings| settings.privacy_delete_ended = true);
+    assert_eq!(contacts(&mut ari), std::slice::from_ref(&bo_id));
+    assert_eq!(contacts(&mut bo), std::slice::from_ref(&ari_id));
+    assert!(contacts(&mut cy).is_empty());
+    assert_eq!(pair_rows(&s, &ari_id, &cy_id), old_rows);
+    assert_eq!(texts(&mut cy, &with_cy), ["before", "late"]);
+    ok(&mut bo, "chat_send", json!({"id":with_bo,"text":"during"}));
+    assert_eq!(texts(&mut ari, &with_bo), ["before", "during"]);
+    ok(&mut ari, "disconnect", json!({"id":bo_id}));
+    assert_eq!(pair_rows(&s, &ari_id, &bo_id), 0);
+
+    s.restart(|settings| settings.privacy_delete_ended = false);
+    assert!(contacts(&mut ari).is_empty());
+    assert!(contacts(&mut bo).is_empty());
+    // A second scan of the very same code answers with the first request: wait for the next one.
+    std::thread::sleep(std::time::Duration::from_secs(26));
+    for (core, chat, all) in [
+        (&mut bo, &with_bo, ["before", "during"]),
+        (&mut cy, &with_cy, ["before", "late"]),
+    ] {
+        assert!(lists_chat(core, chat));
+        assert_eq!(texts(core, chat), all);
+        assert_eq!(texts(&mut ari, chat), all);
+        connect(&mut ari, core);
+        ok(core, "chat_send", json!({"id":chat,"text":"after"}));
+        assert_eq!(
+            texts(&mut ari, chat).last().map(String::as_str),
+            Some("after")
+        );
+    }
+    let mut both = vec![bo_id, cy_id];
+    both.sort();
+    assert_eq!(contacts(&mut ari), both);
+}

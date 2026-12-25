@@ -287,6 +287,37 @@ impl System {
             server: Some(server),
         }
     }
+    /// Restarts the server on the same address and data with changed settings, as a release that
+    /// flips a switch does.
+    pub fn restart(&mut self, change: impl FnOnce(&mut Settings)) {
+        let _ = self.stop.take().unwrap().send(());
+        let old = self.server.take().unwrap();
+        let mut settings = self.state.settings.clone();
+        change(&mut settings);
+        let address = self.base.replace("http://localhost", "127.0.0.1");
+        let (state, stop, server) = self.runtime.block_on(async {
+            // Waits until every open connection is closed, so no request reaches the old one.
+            old.await.unwrap();
+            let state = AppState::connect(settings).await.unwrap();
+            state.migrate().await.unwrap();
+            let listener = tokio::net::TcpListener::bind(&address).await.unwrap();
+            let (stop, shutdown) = tokio::sync::oneshot::channel();
+            let app = socialhub_server::app(state.clone())
+                .into_make_service_with_connect_info::<std::net::SocketAddr>();
+            let server = tokio::spawn(async move {
+                axum::serve(listener, app)
+                    .with_graceful_shutdown(async {
+                        let _ = shutdown.await;
+                    })
+                    .await
+                    .unwrap();
+            });
+            (state, stop, server)
+        });
+        self.state = state;
+        self.stop = Some(stop);
+        self.server = Some(server);
+    }
     pub fn client(&self) -> Sdk {
         Client::new(&self.base, Http::new(&self.base)).unwrap()
     }
