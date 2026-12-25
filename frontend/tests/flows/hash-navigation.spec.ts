@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {healthy} from '../helpers';
+import {readShareCode} from '../qr';
 
 const section=(page:import('@playwright/test').Page)=>page.locator('.section-stack');
 const nav=(page:import('@playwright/test').Page)=>page.getByRole('navigation',{name:'Main navigation'});
@@ -49,9 +50,7 @@ test('a profile detail remains mounted while hash sections change',async({page},
 
 test('share QR links point at the same root app with a profile fragment',async({page})=>{
  await page.goto('/?palette=orchid#people');await page.getByRole('button',{name:'Share your profile',exact:true}).click();
- await page.getByRole('button',{name:'Select what to share',exact:true}).click();
- const input=page.getByRole('textbox',{name:'Demo share URL',exact:true});await expect(input).not.toHaveValue('');
- const url=new URL(await input.inputValue());expect(url.pathname).toBe('/');expect(url.hash).toBe('#profile');expect(url.searchParams.get('palette')).toBe('orchid');expect(url.searchParams.has('panel')).toBe(false);
+ const url=new URL((await readShareCode(page))!);expect(url.pathname).toBe('/');expect(url.hash).toBe('#profile');expect(url.searchParams.get('palette')).toBe('orchid');expect(url.searchParams.has('panel')).toBe(false);
  await healthy(page);
 });
 

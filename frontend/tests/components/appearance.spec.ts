@@ -67,7 +67,7 @@ test('dark palettes keep photos and QR untouched with readable surfaces and exte
   const back=await paint(page.getByRole('button',{name:'Close share profile',exact:true}).locator('.icon'));expect(back.mask).toContain('profile-share-weui-back-filled.svg');expect(back.width).toBe(13.5);expect(back.height).toBe(24);expect(back.paint).toBe(back.colour);
   }
   await healthy(page);await page.screenshot({path:testInfo.outputPath(`share-${palette}-dark.png`)});
-  await bare(page,'pages/PostsPage',palette,'dark');await healthy(page);await page.screenshot({path:testInfo.outputPath(`posts-${palette}-dark.png`)});
+  await bare(page,'pages/PostsPage',palette,'dark');await expect(page.getByRole('button',{name:'Open photo fullscreen'}).first().locator('img')).toHaveCSS('filter','none');await healthy(page);await page.screenshot({path:testInfo.outputPath(`posts-${palette}-dark.png`)});
  }
  expect(backgrounds.size).toBe(3);
 });

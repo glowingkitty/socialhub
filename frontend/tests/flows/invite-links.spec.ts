@@ -22,7 +22,11 @@ for (const [width, height] of [[390, 664], [320, 568], [390, 844], [768, 1024], 
     const share = await openShare(page);
     // Nothing below the fold: the column and every control end inside the screen.
     const screen = (await share.boundingBox())!;
-    for (const locator of [share.locator(".qr-card"), share.getByRole("button", { name: "Share profile link" }), share.locator(".portrait-wrap"), share.locator("h1"), share.getByRole("button", { name: "Select what to share" })]) {
+    // The earlier design's round button for waiting people is cut by the screen's edge on purpose.
+    const parts = await share.locator("h1, .qr, .portrait-wrap, button:not(.pending-circle-button)").filter({ visible: true }).all();
+    expect(parts.length).toBeGreaterThan(5);
+    await expect(share.getByRole("button", { name: /^Share (profile )?link$/ })).toBeVisible();
+    for (const locator of parts) {
       const box = (await locator.boundingBox())!;
       expect(box.y + box.height, await locator.evaluate((node) => node.className)).toBeLessThanOrEqual(screen.y + screen.height - 4);
       expect(box.height).toBeGreaterThan(10);
@@ -30,7 +34,7 @@ for (const [width, height] of [[390, 664], [320, 568], [390, 844], [768, 1024], 
     // The share pane itself sits inside the viewport (the People page behind it scrolls on its own).
     expect(screen.y).toBeGreaterThanOrEqual(0);
     expect(screen.y + screen.height).toBeLessThanOrEqual(height + 1);
-    expect(await share.evaluate((node) => getComputedStyle(node).overflowY)).toBe("hidden");
+    expect(await share.evaluate((node) => getComputedStyle(node).overflowY === "hidden" || node.scrollHeight <= node.clientHeight)).toBe(true);
     // The private name, never "socialhub / @username".
     await expect(share.getByText(/socialhub \/|@/)).toHaveCount(0);
     await expect(share.locator("h1")).not.toHaveText("");
@@ -43,13 +47,16 @@ test("the profile link is copied, stays the same, and Reset in Settings replaces
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/people");
   const share = await openShare(page);
-  const pill = share.getByRole("button", { name: "Share profile link" });
+  const pill = share.getByRole("button", { name: /^Share (profile )?link$/ });
   await pill.click();
   await expect(share.getByRole("status")).toContainText("Profile link copied");
   const first = await page.evaluate(() => navigator.clipboard.readText());
   // The public profile link with the secret code in the fragment (never sent to a server).
   expect(first).toMatch(/^https:\/\/socialhub\.example\/u\/~me#c=[A-Za-z0-9_-]{43}$/);
-  await share.getByRole("button", { name: "Copy profile link" }).click();
+  // The refined page has the one button; a second tap gives the same link again.
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await share.getByRole("button", { name: "Copy profile link" }).or(pill).last().click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).not.toBe("");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
   await share.getByRole("button", { name: "Close share profile" }).click();
 
@@ -102,6 +109,7 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
   await expect(card).toHaveCount(0);
   share = await openShare(page);
   await expect(share.getByTestId("share-bottom-circle")).toHaveCount(0);
+  await expect(share.getByRole("button", { name: /you’ve met$/ })).toHaveCount(0);
   await share.getByRole("button", { name: "Close share profile" }).click();
 
   // Settings lists them; Undo brings one back to People.

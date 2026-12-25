@@ -7,6 +7,7 @@
 // Native: SocialHubUITests/LandscapeTests.swift, SocialHubKit LandscapeLayout.
 import { isRefined } from '../post-composer';
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { inNewLook } from '../refined';
 
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== 'phone', 'Sets its own landscape viewports.');
@@ -96,17 +97,20 @@ for (const size of SIZES) {
       expect(((await name.boundingBox())!).y + 31).toBeLessThanOrEqual(size.height);
       await page.goto('/#posts');
       await page.getByRole('button', { name: 'Share your profile' }).first().click();
-      const qr = page.locator('.share-profile .qr-card');
+      const qr = page.locator('.share-profile .qr-card, .share-look .share-code');
       await expect(qr).toBeVisible();
       await noOverflow(page);
       const qrBox = (await qr.boundingBox())!;
       expect(qrBox.y + qrBox.height).toBeLessThanOrEqual(size.height);
-      if (!wide(size)) {
+      // The refined page covers the window at every size.
+      const refined = await inNewLook(page);
+      if (refined || !wide(size)) {
         // Full screen: QR code on the left, name and contact methods beside it, all visible.
-        const h1 = (await page.locator('.share-profile h1').boundingBox())!;
+        const h1 = (await page.getByRole('region', { name: 'Share profile', exact: true }).locator('h1').boundingBox())!;
         expect(h1.x).toBeGreaterThan(qrBox.x + qrBox.width);
         expect(h1.y + h1.height).toBeLessThanOrEqual(size.height);
-        await inSafeArea(page.locator('.share-profile .back-link'), size);
+        await inSafeArea(page.getByRole('button', { name: 'Close share profile' }), size);
+        if (refined) for (const part of [qr, page.getByRole('button', { name: 'Share link' }), page.getByRole('button', { name: 'Add someone without scanning' })]) await inSafeArea(part, size);
       }
     });
 
