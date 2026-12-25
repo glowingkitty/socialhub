@@ -18,6 +18,21 @@ import { chooseSecondStep, expectSecondStep } from '../security';
 
 /** Signed in (no name on screen since 28 Nov 2026: AccountGate marks <html data-signed-in>). */
 export const signedInMarker = (page: Page) => page.locator('html[data-signed-in]');
+
+/**
+ * Open the People filter and one of its buttons or rows, signed in. Right after a load the page is
+ * rebuilt once when the session is back, which closes a filter opened before that: wait for the
+ * session, and begin again if the filter went away in between.
+ */
+export async function openInPeopleFilter(page: Page, steps: (string | RegExp)[], then: Locator) {
+  await expect(signedInMarker(page)).toHaveCount(1, { timeout: 30_000 });
+  const panel = page.getByRole('dialog', { name: 'Filter people', exact: true });
+  await expect(async () => {
+    if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Search and filter', exact: true }).click({ timeout: 2_000 });
+    for (const name of steps) await panel.getByRole('button', { name }).click({ timeout: 2_000 });
+    await expect(then).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
 /** Open the account sheet: Settings → Account and profile → Account, sync and log out. */
 export async function openAccount(page: Page) {
   const menu = await openSettings(page, 'Account and profile');

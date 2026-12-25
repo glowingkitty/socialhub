@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { account, opened, skipProfilePhotos, startSignUp } from './backend';
+import { inNewLook } from '../refined';
 import { editAbout, openOwnAbout } from './own-about';
 import { proofCaptions } from './proof';
 
@@ -68,14 +69,17 @@ test('profile link: a guest without an account and a signed-up person message at
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: 'Share your profile' }).first().click();
   const share = page.getByRole('region', { name: 'Share profile' });
-  await share.getByRole('button', { name: 'Share profile link' }).click();
+  await share.getByRole('button', { name: /^Share (profile )?link$/ }).click();
   await expect(share.getByRole('status')).toContainText('Profile link copied', { timeout: 30_000 });
   const link = await page.evaluate(() => navigator.clipboard.readText());
   // The public profile link with the code and fingerprint in the fragment; always the same.
   expect(link).toMatch(/\/u\/[A-Za-z0-9_-]+#c=[A-Za-z0-9_-]{43}&f=[0-9a-f]{64}$/);
   const code = new URL(link).hash.match(/c=([^&]+)/)![1];
-  await share.getByRole('button', { name: 'Copy profile link' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  // The refined design has the one button for both.
+  if (!(await inNewLook(page))) {
+    await share.getByRole('button', { name: 'Copy profile link' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  }
   await share.getByRole('button', { name: 'Close share profile' }).click();
   captions.endStep('Marco copies his profile link: his public profile with a secret code');
 

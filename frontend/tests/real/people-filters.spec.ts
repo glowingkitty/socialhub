@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { account, signUp } from "./backend";
+import { inNewLook } from "../refined";
+import { account, openInPeopleFilter, signUp } from "./backend";
 
 test("People setup publishes only the public selection and saves the private selection encrypted", async ({ page }) => {
   const calls: { url: string; body: string }[] = [];
@@ -9,10 +10,11 @@ test("People setup publishes only the public selection and saves the private sel
   const person = account("filters");
   await signUp(page, person);
   await page.goto("/#people");
-  await page.getByRole("button", { name: "Search and filter", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Filter people", exact: true });
-  await panel.getByRole("button", { name: "Add your languages first to filter by languages" }).click();
+  // A button in the earlier design, the filter's own row in the refined one.
+  const refined = await inNewLook(page);
   const setup = page.getByRole("dialog", { name: "Languages", exact: true });
+  await openInPeopleFilter(page, [refined ? /^Languages/ : "Add your languages first to filter by languages"], setup);
   const languages = setup.getByRole("textbox", { name: "Languages (separate with commas)" });
   await languages.fill("English");
   await setup.getByRole("button", { name: "Private", exact: true }).click();
@@ -21,7 +23,7 @@ test("People setup publishes only the public selection and saves the private sel
   await languages.fill("English, Finnish");
   await setup.getByRole("button", { name: "Save", exact: true }).click();
   await expect(setup).not.toBeVisible({ timeout: 30_000 });
-  await expect(panel.getByRole("combobox", { name: "Languages", exact: true })).toBeVisible();
+  await expect(refined ? panel.getByRole("button", { name: /^Languages/ }) : panel.getByRole("combobox", { name: "Languages", exact: true })).toBeVisible();
 
   const published = calls.find(({ url }) => url.endsWith("/me/public-profile"));
   expect(JSON.parse(published?.body ?? "{}").filter_profile.languages).toEqual(["English"]);
@@ -29,9 +31,7 @@ test("People setup publishes only the public selection and saves the private sel
   expect(calls.every(({ body }) => !body.includes("Finnish"))).toBe(true);
 
   await page.reload();
-  await page.getByRole("button", { name: "Search and filter", exact: true }).click();
-  const group = panel.getByRole("group", { name: "Languages", exact: true });
-  await group.getByRole("button", { name: "Edit profile details" }).click();
+  await openInPeopleFilter(page, refined ? [/^What you share/, /^Languages/] : ["Edit profile details"], setup);
   await expect(languages).toHaveValue("English");
   await setup.getByRole("button", { name: "Private", exact: true }).click();
   await expect(languages).toHaveValue("English, Finnish");
