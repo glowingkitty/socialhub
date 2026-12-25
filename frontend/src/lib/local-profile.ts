@@ -14,7 +14,7 @@ import { observable } from "./store";
 import { t } from "./i18n";
 
 /** Bump a version when the document changes; an older stored version asks again. */
-export const LEGAL_VERSIONS = { terms: "2026-12-07-draft", privacy: "2026-12-07-draft" } as const;
+export const LEGAL_VERSIONS = { terms: "2026-12-07-draft", privacy: "2026-12-25-draft" } as const;
 
 export interface Consent {
   acceptedAt: string;

@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-12-07-draft
+Version: 2026-12-25-draft
 
-Last updated: 7 December 2026
+Last updated: 25 December 2026
 
 # Privacy Policy
 
@@ -16,7 +16,7 @@ Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). A
 
 ## The short version
 
-- No ads, no tracking, no analytics and no cookies.
+- No ads, no analytics and no cookies, and no tracking in the app or on the website. Our email provider can see when an email is opened; see "Who helps us".
 - You can use SocialHub as a guest, without an email address or phone number. Guests can send text in chats and can play or download media they receive. Sending voice messages, photos, videos, files or stickers that include files requires an account.
 - Your chats, your contact book, and posts, events and projects for people you have met are end-to-end encrypted: only you and the people you share them with can read them. We can't.
 - Voice and video calls are end-to-end encrypted too: we and our relay pass on scrambled audio and video only. We see who called whom and when, not what you say.
@@ -227,7 +227,7 @@ We don't sell your data and don't share it with advertisers. These companies hel
 
 - **Vercel** (USA) delivers the web app to your browser and sees your IP address while doing so.
 - **Our server host** stores the server data. [Provider and location to be decided; planned: in the EU.]
-- **Brevo** (France) sends our emails.
+- **Brevo** (France) sends our emails. It receives your email address and the text of the email. Its emails contain a tiny invisible image, and their links pass through Brevo, so Brevo can see whether and when an email is opened or a link is tapped, and from which IP address. We ask Brevo to record this without your email address, and we don't use or store it in SocialHub.
 - **TypeSafe AI** (USA) runs the moderation model (Jev) that checks public posts, events, projects, group names, tags and reports; never profile pictures or backgrounds. [Data processing agreement to be confirmed.]
 - **Sightengine** (France) checks the pictures of public posts, events and projects for nudity and AI-generated images; never any profile picture or background (public or private) or group photo. [Processing region and agreement to be confirmed.]
 - **Apple** runs the App Store and TestFlight, provides maps in the Apple app, and delivers notifications to Apple devices (Apple Push Notification service), which carry only random numbers and previews sealed to your device.
@@ -247,7 +247,7 @@ When a helper is outside the EU, we rely on the EU's approved safeguards for suc
 - Because the law requires it: reporting serious crimes, keeping records of moderation decisions.
 - With your permission: your location, camera, photos and NFC, only when you use them.
 
-Storing things on your device is limited to what the app needs to work, so we don't ask for cookie consent: there are no cookies and no tracking.
+Storing things on your device is limited to what the app needs to work, so we don't ask for cookie consent: there are no cookies and no tracking in the app or on the website.
 
 ## Children
 

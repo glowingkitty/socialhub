@@ -131,6 +131,8 @@ test("Terms of Use and Privacy Policy are pages and in the settings menu", async
   await expect(page.getByText("Version: 2026-12-07-draft")).toBeVisible();
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
+  await expect(page.getByText("Version: 2026-12-25-draft")).toBeVisible();
+  await expect(page.getByText("Brevo can see whether and when an email is opened")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.goto("/#people");
   await openSettings(page, "Legal");
