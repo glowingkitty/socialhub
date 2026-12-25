@@ -29,7 +29,7 @@ The pages in `WORK/pages` open in Chrome. Tap, swipe and scroll work there. If t
 differs, stop: the design was changed by accident. Read a board's exact sizes, distances and
 colours from its HTML in `WORK/refined/`. Never commit drawn boards or pictures of them.
 
-`icons/` holds the 143 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
+`icons/` holds the 144 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
 Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 
 ## Checked means
