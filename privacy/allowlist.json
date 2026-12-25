@@ -2981,6 +2981,12 @@
    ],
    "purpose": "map attribution link"
   },
+  "www.threads.net": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
   "www.tiktok.com": {
    "areas": [
     "apple",
@@ -2993,6 +2999,18 @@
    "areas": [
     "apple",
     "core",
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "www.youtube.com": {
+   "areas": [
+    "web"
+   ],
+   "purpose": "link or reference shown to the user; no data is sent"
+  },
+  "x.com": {
+   "areas": [
     "web"
    ],
    "purpose": "link or reference shown to the user; no data is sent"
