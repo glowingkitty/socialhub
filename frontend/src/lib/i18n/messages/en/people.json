@@ -213,5 +213,7 @@
   "metWhenAdd": "Add when",
   "metPlaceNone": "Where did you meet?",
   "reachMore": "{count, plural, one {Show # more way to reach them} other {Show # more ways to reach them}}",
-  "reachLess": "Show fewer ways to reach them"
+  "reachLess": "Show fewer ways to reach them",
+  "knowButton": "{status}. Change how you know each other",
+  "metPicture": "Map of {place}"
 }

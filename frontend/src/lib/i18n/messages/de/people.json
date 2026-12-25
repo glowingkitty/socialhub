@@ -213,5 +213,7 @@
   "metWhenAdd": "Wann?",
   "metPlaceNone": "Wo habt ihr euch getroffen?",
   "reachMore": "{count, plural, one {# weiteren Kontaktweg zeigen} other {# weitere Kontaktwege zeigen}}",
-  "reachLess": "Weniger Kontaktwege zeigen"
+  "reachLess": "Weniger Kontaktwege zeigen",
+  "knowButton": "{status}. Ändern, woher ihr euch kennt",
+  "metPicture": "Karte von {place}"
 }

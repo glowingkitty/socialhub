@@ -71595,6 +71595,24 @@
         }
       }
     },
+    "people.knowButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Change how you know each other"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Ändern, woher ihr euch kennt"
+          }
+        }
+      },
+      "comment": "screen-reader text of the round button with a heart or people icon; status is Close friend or Met"
+    },
     "people.knowTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -72200,6 +72218,24 @@
           }
         }
       }
+    },
+    "people.metPicture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map of %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte von %1$@"
+          }
+        }
+      },
+      "comment": "screen-reader text of the map where you met"
     },
     "people.metPlaceNone": {
       "extractionState": "manual",

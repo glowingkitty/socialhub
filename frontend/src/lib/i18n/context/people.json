@@ -38,5 +38,7 @@
   "metWhenAdd": "button to add the month you met",
   "metPlaceNone": "title of the sheet before a place is chosen",
   "reachMore": "screen-reader text of the +4 button",
-  "reachLess": "screen-reader text of the button that folds the second row"
+  "reachLess": "screen-reader text of the button that folds the second row",
+  "knowButton": "screen-reader text of the round button with a heart or people icon; status is Close friend or Met",
+  "metPicture": "screen-reader text of the map where you met"
 }

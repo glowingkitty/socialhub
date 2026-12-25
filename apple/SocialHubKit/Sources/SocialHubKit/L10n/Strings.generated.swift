@@ -8092,6 +8092,8 @@ extension L10n {
         public static var keepAddress: String { L10n.string("people.keepAddress", "Keep current address") }
         /// Keep contact
         public static var keepContact: String { L10n.string("people.keepContact", "Keep contact") }
+        /// {status}. Change how you know each other
+        public static func knowButton(status: String) -> String { L10n.format("people.knowButton", "%1$@. Change how you know each other", [L10n.Arg.string(status)]) }
         /// How do you know {name}?
         public static func knowTitle(name: String) -> String { L10n.format("people.knowTitle", "How do you know %1$@?", [L10n.Arg.string(name)]) }
         /// Active over a week ago
@@ -8162,6 +8164,8 @@ extension L10n {
         public static func metHereWhen(when: String) -> String { L10n.format("people.metHereWhen", "You met here %1$@", [L10n.Arg.string(when)]) }
         /// People you've met who live here
         public static var metLocal: String { L10n.string("people.metLocal", "People you've met who live here") }
+        /// Map of {place}
+        public static func metPicture(place: String) -> String { L10n.format("people.metPicture", "Map of %1$@", [L10n.Arg.string(place)]) }
         /// Where did you meet?
         public static var metPlaceNone: String { L10n.string("people.metPlaceNone", "Where did you meet?") }
         /// Search a place or event

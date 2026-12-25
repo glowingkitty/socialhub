@@ -4117,6 +4117,7 @@ export interface MessageParams {
   "people.inviteToSocialHub": undefined;
   "people.keepAddress": undefined;
   "people.keepContact": undefined;
+  "people.knowButton": { "status": string | number };
   "people.knowTitle": { "name": string | number };
   "people.lastSeenOlder": undefined;
   "people.lastSeenToday": undefined;
@@ -4152,6 +4153,7 @@ export interface MessageParams {
   "people.metHereIn": { "when": string | number };
   "people.metHereWhen": { "when": string | number };
   "people.metLocal": undefined;
+  "people.metPicture": { "place": string | number };
   "people.metPlaceNone": undefined;
   "people.metSearchPlace": undefined;
   "people.metWhenAdd": undefined;
