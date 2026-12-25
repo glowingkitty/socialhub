@@ -20,7 +20,7 @@ By hand (Python 3.12 or newer, node):
 ```sh
 pip install segno==1.6.6
 python3 docs/ui/refined/build.py REPO WORK
-# must print: 281 boards 214250ebe82977196573968180c9af3a6ce09be619d03046705ab9afcef964c2
+# must print: 281 boards 0ef0703113e2a51eeaa003ec11c2be62e4c150f0a92be643b07e5d68f4d48040
 cp docs/ui/refined/preview.py WORK/refined/
 python3 WORK/refined/preview.py WORK/pages frontend/node_modules/@fontsource/lexend-deca/files [board …]
 ```

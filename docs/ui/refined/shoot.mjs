@@ -9,8 +9,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const EXPECTED = "281 boards 1a7f79b5bf42a7f661f1ed331d94febf7097f5a81b9562920380a4363a9265e3";
 const here = dirname(fileURLToPath(import.meta.url));
+// The README holds the one expected checksum.
+const EXPECTED = readFileSync(join(here, "README.md"), "utf8").match(/\d+ boards [0-9a-f]{64}/)[0];
 const repo = resolve(here, "../../..");
 const work = mkdtempSync(join(tmpdir(), "refined-"));
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
