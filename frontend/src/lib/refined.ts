@@ -1,7 +1,9 @@
 /**
- * The switch for the refined design (docs/ui/refined, Marco, 25 Dec 2026). Off by default
- * everywhere. `?design=refined` turns it on and `?design=current` off; the choice is remembered in
- * this browser. It is read once, before the first frame: a page never changes design while open.
+ * The switch for the refined design (docs/ui/refined, Marco, 25 Dec 2026). On by default.
+ * `?design=current` shows the earlier design and `?design=refined` the new one again; the choice is
+ * remembered in this browser. It is read once, before the first frame: a page never changes design
+ * while open. `VITE_SOCIALHUB_DESIGN` sets the default of a build: the screen tests written for the
+ * earlier design run with `current` (playwright.config.ts).
  * Styles hang on `<html data-design="refined">`, markup on `REFINED`.
  */
 export type Design = "refined" | "current";
@@ -11,16 +13,17 @@ function known(value: string | null | undefined): Design | null {
   return value === "refined" || value === "current" ? value : null;
 }
 
-/** The link's choice wins and is remembered; then the remembered one; else today's design. */
-export function chooseDesign(search: string, storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">): Design {
+const DEFAULT: Design = known(import.meta.env?.VITE_SOCIALHUB_DESIGN) ?? "refined";
+
+/** The link's choice wins and is remembered; then the remembered one; else the build's default. */
+export function chooseDesign(search: string, storage?: Pick<Storage, "getItem" | "setItem">, fallback: Design = DEFAULT): Design {
   const asked = known(new URLSearchParams(search).get("design"));
   try {
-    if (asked === "refined") storage?.setItem(KEY, asked);
-    else if (asked) storage?.removeItem(KEY);
-    return asked ?? known(storage?.getItem(KEY)) ?? "current";
+    if (asked) storage?.setItem(KEY, asked);
+    return asked ?? known(storage?.getItem(KEY)) ?? fallback;
   } catch {
     // Browser storage is unavailable: the link still applies to this page.
-    return asked ?? "current";
+    return asked ?? fallback;
   }
 }
 
