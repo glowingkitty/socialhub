@@ -32,8 +32,10 @@ function ownOverflow(text: string): number | null {
 }
 
 /** The text, always as tall as what it says; the part that is too long is marked inside it. */
-export function PostBoxField({ text, networkText, channels, selected, problems, noteId, closed, onClose, children }: {
+export function PostBoxField({ text, networkText, channels, selected, problems, noteId, open, closed, onClose, children }: {
   text: string;
+  /** Being written in: the open and the small box have different space around the text. */
+  open: boolean;
   /** Closed with ×: one line of the text. */
   closed?: boolean;
   /** Whether the chosen networks' limits count (a post for everyone). */
@@ -64,7 +66,7 @@ export function PostBoxField({ text, networkText, channels, selected, problems, 
     });
     resize.observe(field);
     return () => resize.disconnect();
-  }, [text, !!onClose, closed]);
+  }, [text, !!onClose, open, closed]);
   if (!REFINED) return <>{children}</>;
   const network = networkText ? textOverflow(channels, selected, problems) : null;
   const own = ownOverflow(text);

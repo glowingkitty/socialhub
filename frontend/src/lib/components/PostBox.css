@@ -14,6 +14,8 @@
   background: transparent; box-shadow: none; resize: none; overflow: hidden; font-size: 17px; line-height: 24px; color: var(--ink); transition: none;
 }
 [data-design="refined"] .post-composer[data-expanded] .post-box-text textarea.composer-field-surface { height: 27px; min-height: 27px; padding: 0 6px; font-size: 18px; line-height: 1.45; }
+/* Without the cursor only the frame closes: a written text keeps its size and stays whole (owner, build 14). */
+[data-design="refined"] .post-composer:not([data-expanded]) .post-box-text textarea.composer-field-surface:not(:placeholder-shown) { padding-block: 11px; font-size: 18px; line-height: 1.45; }
 [data-design="refined"] .post-composer .post-box-text textarea.composer-field-surface:focus-visible { outline: none; }
 [data-design="refined"] .post-composer .post-box-text[data-closable] textarea.composer-field-surface { padding-inline-end: 46px; }
 [data-design="refined"] .post-composer[data-expanded] .post-box-text textarea.composer-field-surface:placeholder-shown { height: 78px; }

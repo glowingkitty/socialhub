@@ -1682,7 +1682,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       </div>}
       {audio && state.audioTranscriptionFailed && <p role="status">{t("composer.audioTranscriptError")}</p>}
       <PostBoxField text={state.text} networkText={crossPublic} channels={crossChannels} selected={crossSelected} problems={state.crossProblems}
-        noteId={id + "-over"} closed={closed} onClose={REFINED && !closed && (keepOpen || ((expanded || hasDraft) && !state.publishing)) ? closeBox : undefined}>
+        noteId={id + "-over"} open={boxOpen} closed={closed} onClose={REFINED && !closed && (keepOpen || ((expanded || hasDraft) && !state.publishing)) ? closeBox : undefined}>
       <textarea ref={field} id={id} className={REFINED ? "composer-field-surface over-limit-field" : "composer-field-surface"} placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
         aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
         aria-describedby={textFlagged ? id + "-text-flag" : undefined}
