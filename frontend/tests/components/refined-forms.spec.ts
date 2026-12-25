@@ -8,10 +8,10 @@ test("new event: one sheet, its pages open and come back with what was chosen", 
   await openRefined(page, "EventComposer");
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "New event" })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+  await expect(sheet.getByRole("button", { name: "Create event", exact: true })).toBeDisabled();
   await expect(sheet.getByRole("button", { name: "Cover" })).not.toBeFocused();
   await sheet.getByRole("textbox", { name: "Event name" }).fill("Yarn and tea evening");
-  await expect(sheet.getByRole("button", { name: "Create", exact: true })).toBeEnabled();
+  await expect(sheet.getByRole("button", { name: "Create event", exact: true })).toBeEnabled();
 
   await sheet.getByRole("button", { name: /^Date:/ }).click();
   await expect(sheet.getByRole("heading", { name: "When" })).toBeVisible();
@@ -24,7 +24,7 @@ test("new event: one sheet, its pages open and come back with what was chosen", 
   await expect(sheet.getByRole("button", { name: /^Time:/ })).toContainText("20:00 – 01:00");
 
   // After midnight counts as the next day; nothing but the place is missing.
-  await sheet.getByRole("button", { name: "Create", exact: true }).click();
+  await sheet.getByRole("button", { name: "Create event", exact: true }).click();
   await expect(sheet.getByRole("heading", { name: "Where" })).toBeVisible();
   await expect(sheet.getByRole("alert")).toBeVisible();
   await sheet.getByRole("searchbox", { name: "Search spaces by name or address" }).fill("xhain");
@@ -69,6 +69,12 @@ test("sign-up, audience and invitations", async ({ page }) => {
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
   await expect(sheet.getByRole("button", { name: "Invite, 1" })).toBeVisible();
   await expect(sheet.getByRole("radio", { checked: true })).toHaveCount(0);
+  // Taking the last person out again must not make the event public without a word.
+  await sheet.getByRole("button", { name: "Invite, 1" }).click();
+  await sheet.locator(".sheet-row:visible").first().click();
+  await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sheet.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(sheet.locator(".sheet-hint").first()).toContainText("Only people I invite");
   await sheet.getByRole("radio", { name: "Everyone" }).check();
   await expect(sheet.getByRole("button", { name: "Invite", exact: true })).toBeVisible();
 });

@@ -101,9 +101,9 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
     closeLabel={main ? undefined : t("common.back")} closeDisabled={form.saving} onClose={() => main ? onClose() : done()}
     footer={main ? <>
       {editing && event?.own ? <RoundButton icon="trash-2" label={t("events.deleteEvent")} tone="surface" size={56} iconSize={26} disabled={form.saving} onClick={() => setConfirming(true)} /> : null}
-      <MainButton type="submit" form={id} icon="check" label={form.saving ? t("events.saving") : t(editing ? "common.save" : "events.create")} disabled={form.saving || form.busy || !form.title.trim()} />
+      <MainButton type="submit" form={id} icon="check" name={form.saving ? undefined : t(editing ? "events.saveChanges" : "events.createEvent")} label={form.saving ? t("events.saving") : t(editing ? "common.save" : "events.create")} disabled={form.saving || form.busy || !form.title.trim()} />
     </> : <MainButton icon="check" label={t("common.save")} onClick={done} />}>
-    <form id={id} className="form-sheet-page" onSubmit={form.submit} aria-label={titles.main} noValidate hidden={!main}>
+    <form id={id} className="form-sheet-page" onSubmit={form.submit} aria-label={t(editing ? "events.editEvent" : "events.createEvent")} noValidate hidden={!main}>
       {form.note ? <p className="sheet-hint" role="note" data-testid="event-prefill-note">{form.note}</p> : null}
       {confirming ? <div className="sheet-error" role="alertdialog" aria-label={t("events.deleteConfirmTitle")}>
         <p>{t("events.deleteConfirmBody")}</p>
@@ -222,7 +222,8 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
         {connections.map((person) => <SheetRow key={person.id} picture={<img src={avatarSrc(person)} alt="" />} title={person.name} end={null} selected={form.invitees.includes(person.id)} onClick={() => {
           const list = form.invitees.includes(person.id) ? form.invitees.filter((entry) => entry !== person.id) : [...form.invitees, person.id];
           form.setInvitees(list);
-          if (!editing) form.setAudience(list.length ? "invited" : "public");
+          // Taking the last person out never makes the event public: another choice of who sees it does.
+          if (!editing) form.setAudience("invited");
         }} />)}
       </div>
       <p className="sheet-hint">{t(connections.length ? "events.audienceInvitedHint" : "events.connectFirst")}</p>

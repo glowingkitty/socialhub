@@ -3,11 +3,13 @@ import Lucide, { type LucideName } from "./Lucide";
 import RoundButton from "./RoundButton";
 import "./ActionRow.css";
 
-type Action = { icon: LucideName; label: string; filled?: boolean } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label">;
+type Action = { icon: LucideName; label: string; filled?: boolean;
+  /** The full name where the short word alone says too little ("Create event" for "Create"); it contains the word. */
+  name?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label">;
 
 /** The one main button of a screen or sheet: an icon and a short word on the accent colour. */
-export function MainButton({ icon, label, filled, className, ...props }: Action) {
-  return <button type="button" {...props} className={["main-button", className].filter(Boolean).join(" ")} data-component="ActionRow">
+export function MainButton({ icon, label, name, filled, className, ...props }: Action) {
+  return <button type="button" aria-label={name} {...props} className={["main-button", className].filter(Boolean).join(" ")} data-component="ActionRow">
     <Lucide name={icon} size={21} filled={filled} /><span>{label}</span>
   </button>;
 }

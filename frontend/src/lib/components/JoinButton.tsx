@@ -121,7 +121,7 @@ export default function JoinButton({ event, compact = false, row }: { event: Eve
   const main = (
     <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={over || declined || !!event.dummy || locked}
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
-      onClick={press}>
+      aria-label={REFINED && compact && going ? t(RSVP_LABELS.leave) : undefined} onClick={press}>
       {!compact && <ActionIcon name={going ? "select" : "calendar"} size={20} />}
       {compact && REFINED ? <Lucide name={going ? "check" : pending ? "clock" : "calendar-plus"} size={18} /> : null}
       {label}
@@ -131,6 +131,8 @@ export default function JoinButton({ event, compact = false, row }: { event: Eve
     start={!own && !pending && !declined && !over ? { icon: "star", label: t(RSVP_LABELS.interested), filled: interested, "aria-pressed": interested, disabled: !!event.dummy || locked, onClick: toggleInterest } : row.start}
     main={{
       icon: going ? "check" : pending ? "clock" : "calendar-plus", className: going || pending ? "chosen" : undefined, "aria-pressed": going || pending, disabled: over || declined || !!event.dummy || locked, onClick: press,
+      // Pressing it again leaves: only the picture and a short word say so on the button.
+      name: going && !over && !pending ? t(RSVP_LABELS.leave) : undefined,
       label: t(over ? "events.overShort" : pending ? "events.waitingShort" : going ? "events.statusGoing" : asks ? RSVP_LABELS.ask : RSVP_LABELS.join),
     }}
     end={row.end} /> : null;
