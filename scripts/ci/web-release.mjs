@@ -79,11 +79,11 @@ function embeddedAt(commit) {
 }
 
 /** The dev revision a web-only release was made from, or null for any other release. Throws when it is not exactly that. */
-export function webRelease(revision, main) {
+export function webRelease(revision, main, rehearsal = false) {
   const from = git('log', '-1', '--format=%B', revision).match(trailer)?.[1];
   if (!from) return null;
   if (git('rev-parse', `${revision}^@`).trim() !== main) throw new Error('A web-only release is one commit directly on origin/main');
-  if (!ancestor(from, sha('origin/dev')) || checkStatus(from, tier1) !== 'success') throw new Error(`${from} is not a dev revision with a green Tier 1`);
+  if (!rehearsal && (!ancestor(from, sha('origin/dev')) || checkStatus(from, tier1) !== 'success')) throw new Error(`${from} is not a dev revision with a green Tier 1`);
   const [before, dev, release] = [main, from, revision].map(treeOf);
   const wrong = problems({ changed: git('diff', '--name-only', '--no-renames', main, revision).split('\n').filter(Boolean), main: before, dev, release, kept: embeddedAt(main) });
   if (languages(before) !== languages(release)) wrong.push('the languages differ, and the server embeds the list of languages');
@@ -105,6 +105,14 @@ export function requireServer(expected, records) {
   if (newest?.[0] !== expected) throw new Error(`Production's server is ${newest?.[0] ?? 'unknown'} by its last deploy record, not main's ${expected}`);
   return `Production's server runs main's code ${expected.slice(0, 12)} (deployed and checked ${newest[1]})`;
 }
+/** The look a build of this web app shows by default (frontend/src/lib/refined.ts). */
+export function shownDesign(source) {
+  const found = [...new Set([...source.matchAll(/\?\? "(current|refined)";$/gm)].map((match) => match[1]))];
+  const [design] = found;
+  if (found.length !== 1) throw new Error('Cannot tell which design this web app shows by default');
+  return design;
+}
+
 /** Commits of the privacy redesign: the web app would describe rules main's server does not have. */
 export const privacyStageA = (commits) => commits.filter((line) => /^\w+ privacy stage a\b/i.test(line));
 
@@ -120,10 +128,10 @@ const GENERATE = `set -euo pipefail
 (cd frontend && corepack pnpm install --frozen-lockfile >/dev/null && node scripts/i18n.mjs build)
 n=0; for file in ${generated.join(' ')}; do cp "$file" "$SOCIALHUB_OUT/$n"; n=$((n + 1)); done`;
 
-function prepare(from) {
+function prepare(from, rehearsal) {
   const main = sha('origin/main');
-  if (!isSha(from) || !ancestor(from, sha('origin/dev')) || !ancestor(main, from)) throw new Error('Give a revision of dev that contains main');
-  if (checkStatus(from, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${from}`);
+  if (!isSha(from) || !ancestor(main, from) || (!rehearsal && !ancestor(from, sha('origin/dev')))) throw new Error('Give a revision of dev that contains main');
+  if (!rehearsal && checkStatus(from, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${from}`);
   const kept = embeddedAt(main);
   const old = treeOf(main);
   const folder = mkdtempSync(join(tmpdir(), 'web-release-'));
@@ -144,7 +152,7 @@ function prepare(from) {
     const commits = git('rev-list', '--count', `${main}..${from}`, '--', 'frontend/src').trim();
     const revision = plumb('commit-tree', plumb('write-tree'), '-p', main, '-m',
       `Web release: dev's web app (${commits} commits since main), server unchanged\n\nThe files the server embeds stay main's: ${kept.length} files.\n\nWeb-From: ${from}`);
-    webRelease(revision, main);
+    webRelease(revision, main, rehearsal);
     git('tag', '-f', `web-release-${revision.slice(0, 12)}`, revision); // keeps the commit until it is merged
     log(`Web app of dev ${from}, over main ${main}. It brings these commits:\n${git('log', '--no-merges', '--format=  %h %s', `${main}..${from}`, '--', 'frontend/src')}`);
     const stageA = privacyStageA(git('log', '--no-merges', '--format=%h %s', `${main}..${from}`).split('\n'));
@@ -158,7 +166,7 @@ function prepare(from) {
 
 async function check(revision, rehearsal) {
   const main = sha('origin/main');
-  const from = webRelease(revision, main);
+  const from = webRelease(revision, main, rehearsal);
   if (!from) throw new Error('Make the release with: web-release.mjs prepare');
   serverIsMain(main);
   if (!ancestor(sha('origin/dev'), 'HEAD') || git('status', '--porcelain', '--untracked-files=no')) throw new Error('Run this from a clean checkout of origin/dev');
@@ -178,7 +186,10 @@ async function check(revision, rehearsal) {
   const shards = Array.from({ length: count }, (_, n) => specs.filter((_, i) => i % count === n));
   log(`Web release ${revision.slice(0, 12)} (dev's web app ${from.slice(0, 12)}) over main ${main.slice(0, 12)}: ${specs.length} specs in ${count} sandboxes`);
   report('pending', 'Web release: checks in progress');
-  const run = (commit, part) => processOutput('scripts/e2b.sh', ['--revision', commit, '--timeout', '1200', 'tier1-web', ...part, '--skip-quarantined']);
+  // The specs set the earlier look by themselves; a release is tested in the one its build shows.
+  const design = shownDesign(git('show', `${revision}:frontend/src/lib/refined.ts`));
+  log(`Screen tests run in the look users get: ${design}`);
+  const run = (commit, part) => processOutput('scripts/e2b.sh', ['--revision', commit, '--timeout', '1200', '--design', design, 'tier1-web', ...part, '--skip-quarantined']);
   const [build, ...runs] = await Promise.all([processOutput('scripts/e2b.sh', ['--revision', revision, '--timeout', '1200', 'frontend']), ...shards.map((part) => run(revision, part))]);
   const { code, red } = await verdict(runs, specs, (failed) => run(main, failed), (tests) => log(`${tests.length} failing tests; checking them on main`));
   if (red.length) log(`Already red on main, not blocking: ${red.join(', ')}`);
@@ -193,6 +204,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [command, revision, ...extra] = process.argv.slice(2).filter((arg) => arg !== '--rehearsal');
   if (!['prepare', 'check'].includes(command) || extra.length || (command === 'check' && !isSha(revision ?? ''))) throw new Error('usage: web-release.mjs prepare [DEV_SHA] | check RELEASE_SHA [--rehearsal]');
   fetchBranches();
-  if (command === 'prepare') console.log(prepare(revision ?? sha('origin/dev')));
+  if (command === 'prepare') console.log(prepare(revision ?? sha('origin/dev'), rehearsal));
   else await check(revision, rehearsal);
 }

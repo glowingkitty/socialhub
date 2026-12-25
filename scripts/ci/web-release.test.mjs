@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { embedded, generated, problems, privacyStageA, requireServer, serverRevision } from './web-release.mjs';
+import { embedded, generated, problems, privacyStageA, requireServer, serverRevision, shownDesign } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -63,4 +63,10 @@ test('production must run main’s server, seen through earlier web-only release
 
 test('the privacy redesign is named by its subject, so a rebase does not hide it', () => {
   assert.deepEqual(privacyStageA(['1 Privacy stage a, server: x', '2 Learn more: privacy sheets', '3 Privacy stage A, web: y', '4 Privacy stage about', '5 A note lands later, after privacy stage a']), ['1 Privacy stage a, server: x', '3 Privacy stage A, web: y']);
+});
+
+test('a release is tested in the look its build shows', () => {
+  assert.equal(shownDesign('const DEFAULT: Design = known(import.meta.env?.VITE_SOCIALHUB_DESIGN) ?? "refined";'), 'refined');
+  assert.equal(shownDesign('    return asked ?? known(storage?.getItem(KEY)) ?? "current";\n  } catch {\n    return asked ?? fallback;'), 'current');
+  assert.throws(() => shownDesign('export const design = "refined";'), /Cannot tell/);
 });
