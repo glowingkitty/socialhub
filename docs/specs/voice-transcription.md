@@ -372,3 +372,5 @@ stay the fallback. Research: [apple-speech-evaluation-2026-12.md](../reports/app
   (`WatchVoiceOutboxLogic.phoneWait`), then goes without it (the receiver's fallback applies); a transcript
   arriving while the message is still queued is added. Failed sends stay queued for up to 7 days.
 - Not done: a visible "waiting to send" state on the Watch (needs translated text), measured numbers.
+- Live text on the Watch itself (investigated 25 Dec 2026, not built):
+  [watch-live-transcription-2026-12.md](../reports/watch-live-transcription-2026-12.md).
