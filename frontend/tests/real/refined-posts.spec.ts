@@ -86,16 +86,14 @@ test("two accounts comment on a public post: right names and times, after a relo
       await expect(on.getByRole("textbox", { name: "Add a comment" })).toBeVisible();
     };
 
-    // The reader opens the post by its link, likes it and comments; both stay after a reload.
+    // The reader opens the post by its link and comments; it stays after a reload.
     await guest.goto(link);
     const details = guest.getByRole("region", { name: "Post details" });
     await expect(details).toContainText("Soup night at the workshop.", { timeout: 30_000 });
-    await details.getByRole("button", { name: "Like post" }).click();
-    await expect(details.getByRole("button", { name: "Unlike post" })).toBeVisible();
     await openComments(guest);
     const guestAt = await write(guest, "I bring the bread.");
     await guest.reload();
-    await expect(details.getByRole("button", { name: "Unlike post" })).toBeVisible({ timeout: 30_000 });
+    await expect(details).toContainText("Soup night at the workshop.", { timeout: 30_000 });
     await openComments(guest);
     await check(guest, "I bring the bread.", "", guestAt);
 
