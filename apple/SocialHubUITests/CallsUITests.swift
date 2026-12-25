@@ -68,7 +68,7 @@ final class CallsUITests: SocialHubUITestCase {
             }
             snapshot(app, "call-header-control-\(appearance)")
             // Elsewhere: the pill at the top and the chat list's indicator.
-            app.buttons["‹ Chats"].firstMatch.tap()
+            app.buttons["breadcrumb"].firstMatch.tap()
             let pill = app.buttons["call-pill"]
             waitFor(pill)
             XCTAssertTrue(app.buttons["chat-christopher"].label.hasSuffix(", call in progress"))

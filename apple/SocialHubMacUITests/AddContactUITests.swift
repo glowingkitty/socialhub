@@ -6,7 +6,7 @@ final class AddContactUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHAppearance", "light", "-SHSection", "people", "-SHNoLocation"]
-        app.launch()
+        app.launchWithWindow()
 
         let add = app.buttons["add-fab"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
@@ -41,7 +41,7 @@ final class AddContactUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHAppearance", "light", "-SHSection", "add_contact", "-SHNoLocation"]
-        app.launch()
+        app.launchWithWindow()
         let search = app.textFields["contact-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.click()

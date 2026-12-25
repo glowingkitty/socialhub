@@ -5,7 +5,7 @@ final class PostAudioUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSection", "posts",
                                "-SHAppearance", "light", "-SHTestVoice", "-SHTestTranscriber"]
-        app.launch()
+        app.launchWithWindow()
 
         let record = app.buttons["post-record-audio"]
         XCTAssertTrue(record.waitForExistence(timeout: 10))

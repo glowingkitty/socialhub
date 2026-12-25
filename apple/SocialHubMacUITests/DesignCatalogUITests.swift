@@ -5,7 +5,7 @@ final class DesignCatalogUITests: XCTestCase {
     func testCatalogFoundationsInBothAppearances() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light", "-SHDesign"]
-        app.launch()
+        app.launchWithWindow()
         let appearance = app.buttons["design-appearance"]
         XCTAssertTrue(appearance.waitForExistence(timeout: 10))
         capture(app, "mac-light-design-foundations")

@@ -9,7 +9,7 @@ final class CommunityReviewUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats", "-SHCommunityReviewPreview"]
-        app.launch()
+        app.launchWithWindow()
         let local = app.buttons["community-review-tier-on_device_only"]
         XCTAssertTrue(local.waitForExistence(timeout: 10))
         let save = app.buttons["community-review-save"]
