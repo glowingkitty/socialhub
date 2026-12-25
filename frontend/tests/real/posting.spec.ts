@@ -208,6 +208,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     }
     captions.endStep('A flagged image is marked “Remove this image”; Post waits, and the same image attached again is caught on this device.');
 
+    // On a phone the open box hides the top bar: close it first (refined design).
+    const closeBox = composer.getByRole('button', { name: 'Close, keep as draft' });
+    if (await closeBox.isVisible()) await closeBox.click();
     // The threat counted at once (a credible threat of violence); details only in Settings.
     await openSettings(page, 'Account and profile');
     const settingsMenu = page.getByRole('dialog', { name: 'Settings' });

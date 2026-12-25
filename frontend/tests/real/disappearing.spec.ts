@@ -113,7 +113,8 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     await expect(log(bobPage).getByText('This message was deleted')).toHaveCount(0);
     // A reload keeps it gone (the core pruned the stored history).
     await bobPage.reload();
-    await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
+    // On a phone the chat itself reopens and covers the list.
+    if (bobPage.viewportSize()!.width >= 720) await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     await expect(log(bobPage).getByText('Before the timer')).toBeVisible({ timeout: 30_000 });
     await expect(log(bobPage).getByText('Gone in thirty')).toHaveCount(0);
     // The server copy: the maintenance worker (every 5 s) deletes the expired row.

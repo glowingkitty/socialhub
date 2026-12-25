@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { API_URL } from '../../playwright.real.config';
 import { inNewLook } from '../refined';
-import { openSettings } from '../settings';
+import { closeSettings, openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp, type Account, entitle } from './backend';
 
@@ -331,6 +331,8 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     if (await inNewLook(owner)) await owner.getByTestId('calls-row').click();
     await owner.getByRole('switch', { name: /^Always relay calls/ }).check();
     await owner.keyboard.press('Escape');
+    // On a phone Settings covers the chats until it is closed itself.
+    await closeSettings(owner);
     await openChat(owner, friendName);
     await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await friend.getByRole('button', { name: `Accept call from ${a.username}` }).click(LONG);
@@ -455,16 +457,21 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
         return canvas.captureStream(10);
       };
     });
-    await callScreen(caller).getByRole('button', { name: 'Share your screen' }).click();
-    await expect(callScreen(caller).getByText('You are sharing your screen')).toBeVisible();
-    const shared = callScreen(callee).locator('.call-zoom');
-    await expect(shared).toHaveAccessibleName(new RegExp(`${alice.username}’s shared screen`), LONG);
-    await expect.poll(() => shared.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBe(1280);
-    await callScreen(callee).getByRole('button', { name: 'Zoom in' }).click();
-    await expect(shared).toHaveAttribute('data-scale', '1.50');
-    captions.endStep('Alice shares her screen; Bob sees it full size and zooms in.');
-    await callScreen(caller).getByRole('button', { name: 'Stop sharing your screen' }).click();
-    await expect(shared).toHaveCount(0, LONG);
+    // Phones and tablets can't share their screen: no button there (screenShareSupport).
+    if (await caller.evaluate(() => /iPhone|iPad|Android/i.test(navigator.userAgent))) {
+      await expect(callScreen(caller).getByRole('button', { name: 'Share your screen' })).toHaveCount(0);
+    } else {
+      await callScreen(caller).getByRole('button', { name: 'Share your screen' }).click();
+      await expect(callScreen(caller).getByText('You are sharing your screen')).toBeVisible();
+      const shared = callScreen(callee).locator('.call-zoom');
+      await expect(shared).toHaveAccessibleName(new RegExp(`${alice.username}’s shared screen`), LONG);
+      await expect.poll(() => shared.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBe(1280);
+      await callScreen(callee).getByRole('button', { name: 'Zoom in' }).click();
+      await expect(shared).toHaveAttribute('data-scale', '1.50');
+      captions.endStep('Alice shares her screen; Bob sees it full size and zooms in.');
+      await callScreen(caller).getByRole('button', { name: 'Stop sharing your screen' }).click();
+      await expect(shared).toHaveCount(0, LONG);
+    }
 
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     // Both screens close at once (owner, 16 Dec 2026), without Close.

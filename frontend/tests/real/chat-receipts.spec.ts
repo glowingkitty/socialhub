@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { account, openAccount, signUp, type Account, entitle } from './backend';
-import { openSettings } from '../settings';
+import { closeSettings, openSettings } from '../settings';
 
 // Marco, 6 Dec 2026: end-to-end encrypted Delivered and Read. Delivered always; Read only while
 // both people in a one-to-one chat have read receipts on (reciprocal); off by default
@@ -110,7 +110,8 @@ test('Delivered always; Read only when both have read receipts on; either side t
     await expect(toggle).not.toBeChecked();
     await toggle.check();
     await expect(menu.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
-    await friend.keyboard.press('Escape');
+    // On a phone Settings covers the chats until it is closed.
+    await closeSettings(friend);
     await openChatWith(friend, a.username);
     await expect(status(page, 'Read')).toBeVisible({ timeout: 60_000 });
     await expect(log(friend).locator(".chat-unread-divider")).toHaveCount(0);

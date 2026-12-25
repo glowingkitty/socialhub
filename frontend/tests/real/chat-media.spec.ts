@@ -451,7 +451,9 @@ test('deleting queued or failed sends prevents later delivery', async ({ page, b
 
     await page.context().unroute(sendRequest);
     await page.reload();
-    await open(page, bob.username);
+    // On a phone the chat itself reopens and covers the list.
+    if (page.viewportSize()!.width >= 720) await open(page, bob.username);
+    else await messages(page).waitFor();
     await send('This subsequent message should arrive');
     await bobPage.goto('/#chats');
     await open(bobPage, alice.username);
