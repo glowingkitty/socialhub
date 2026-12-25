@@ -78,3 +78,14 @@ test("pictures beside each other keep their credits", async ({ page }) => {
   await expect(page.locator(".picture-credits li")).toHaveCount(4);
   await healthy(page);
 });
+
+test("navigate: a map, the distance and two maps apps; one app needs no question", async ({ page }) => {
+  await openRefined(page, "NavigateAction");
+  await page.getByRole("button", { name: "Navigate, 2.1 km away" }).click();
+  const sheet = page.getByRole("dialog", { name: "2.1 km to xHain Hack & Makespace" });
+  await expect(sheet.locator(".map-preview")).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Apple Maps" })).toHaveAttribute("href", /^maps:/);
+  await expect(sheet.getByRole("link", { name: "Google Maps" })).toHaveAttribute("href", /google\.com\/maps/);
+  await openRefined(page, "NavigateAction", "other");
+  await expect(page.getByRole("link", { name: "Navigate, 2.1 km away" })).toHaveAttribute("href", /google\.com\/maps/);
+});

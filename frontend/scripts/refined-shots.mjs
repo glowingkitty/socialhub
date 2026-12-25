@@ -2,6 +2,7 @@
 // Photographs the refined design's shared parts and the five sections, to hold beside the boards
 // (docs/ui/refined, shoot.mjs). Run in E2B:
 //   e2b-run --cwd frontend -- node scripts/refined-shots.mjs [name …]
+// In German: SHOT_LOCALE=de-DE.
 // Result: frontend/test-results/refined/app/<name>-<width>-<dark|light>.png (never committed).
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -29,7 +30,7 @@ const SHOTS = {
   met: preview("MetCard"), "met-long": preview("MetCard", "long"),
   person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"), "post-grid": preview("PostGrid"), "post-grid-badges": preview("PostGrid", "ai"),
   "event-new": preview("EventComposer"), "event-edit": preview("EventComposer", "editing"), "event-similar": preview("EventComposer", "similar"),
-  "space-new": preview("SpaceComposer"), "space-edit": preview("SpaceComposer", "editing"), checkin: preview("CheckinSheet"), "checkin-space": preview("CheckinSheet", "spaceFirst"),
+  "space-new": preview("SpaceComposer"), "space-edit": preview("SpaceComposer", "editing"), checkin: preview("CheckinSheet"), navigate: preview("NavigateAction"), "checkin-space": preview("CheckinSheet", "spaceFirst"),
   person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"),
   project: preview("ProjectDetail", "art"), "project-about": preview("ProjectDetail", "art"), "project-events": preview("ProjectDetail", "art"), "project-own": preview("ProjectDetail", "own"),
   "project-new": preview("ProjectComposer"), "project-edit": preview("ProjectComposer", "editing"), "project-links": preview("ProjectComposer", "editing"), "project-card": preview("ProjectCard", "art"),
@@ -92,7 +93,7 @@ try {
   mkdirSync("test-results/refined/app", { recursive: true });
   const looks = [[390, 844], [820, 1180], [1440, 900]].flatMap(([width, height]) => ["dark", "light"].map((theme) => ({ width, height, theme })));
   await Promise.all(looks.map(async ({ width, height, theme }) => {
-    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "en-US" });
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: process.env.SHOT_LOCALE ?? "en-US" });
     page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
     for (const name of names) {
       const [path, press] = name.replace("+filter", "").split(":");
@@ -155,6 +156,7 @@ try {
         await page.locator(".opened-section").first().evaluate((node) => node.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(700);
       }
+      if (name === "navigate") { await page.locator(".navigate-round").click(); await page.waitForTimeout(1200); }
       // A form's page: "event-new:Date" presses the button whose name starts with "Date".
       if (press) { await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${press}`) }).first().click(); await page.waitForTimeout(400); }
       if (name === "app-chats-catchup") {
