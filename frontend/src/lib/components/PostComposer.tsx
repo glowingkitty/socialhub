@@ -1626,6 +1626,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !state.picker || state.picker === "audience") return;
         event.stopPropagation();
+        // The sheet closes here; the browser would otherwise hand the same Escape to the dialog around the box.
+        event.preventDefault();
         const button = event.currentTarget.querySelector<HTMLButtonElement>("[aria-expanded=true]");
         state.picker = "";
         button?.focus();
