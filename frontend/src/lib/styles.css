@@ -29,7 +29,7 @@ dialog.modal{display:grid;margin:auto;border:1px solid var(--line);color:var(--i
 @media(max-width:260px){.modal{padding:12px;gap:14px;max-height:calc(100dvh - 12px);width:calc(100% - 10px);max-width:calc(100% - 10px);border-radius:14px;overflow-wrap:anywhere}.modal>*{min-width:0;max-width:100%}.modal h2{font-size:17px}.modal h3{font-size:14px}.modal>p,.modal label{font-size:12px}.modal input,.modal select,.modal textarea{padding:8px;font-size:12px}.modal :is(input:not([type=checkbox]),select,textarea){width:100%;max-width:100%}.modal .button{font-size:12px;padding:9px;min-height:34px;white-space:normal}.modal .close{width:26px;height:26px;inset-inline-end:7px;top:7px;font-size:18px}.form-grid{gap:12px}}
 @media(prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.01ms!important}}
 
-:root{--panel-duration:260ms;--panel-easing:cubic-bezier(.215,.61,.355,1)}
+:root{--pane-gap:14px;--list-column:430px;--panel-duration:260ms;--panel-easing:cubic-bezier(.215,.61,.355,1)}
 .section-stack{display:grid;overflow-x:clip}.section-content{grid-area:1/1;min-width:0;align-self:start}
 @media(prefers-reduced-motion:reduce){.section-content{animation:none!important;transition:none!important}}
 

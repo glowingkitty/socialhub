@@ -211,8 +211,7 @@
 }
 /* Side-by-side layout: the detail pane keeps one gap to the window's top, right and bottom
    edges (owner request 30 Nov 2026; Apple AppShell.paneGap). */
-/* The list column beside an open item. */
-:root { --pane-gap: 14px; --list-column: 430px; }
+/* --pane-gap and --list-column (the list beside an open item): styles.css. */
 @media (min-width: 900px) {
   .share-dialog.sc-appshell {
     --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
