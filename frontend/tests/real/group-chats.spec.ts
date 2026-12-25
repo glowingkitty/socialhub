@@ -121,7 +121,7 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     // The Groups filter shows it.
     await carolPage.getByRole('button', { name: 'Search and filter' }).click();
     const filters = carolPage.getByRole('dialog', { name: 'Filter chats', exact: true });
-    await filters.getByRole('tab', { name: 'Groups' }).click();
+    await filters.getByRole('tab', { name: 'Groups' }).or(filters.locator('.choice-pill').filter({ hasText: 'Groups' })).click();
     await filters.getByRole('button', { name: 'Show results' }).click();
     await expect(carolPage.getByRole('button', { name: new RegExp(`Open conversation with ${NAME}, group`) })).toBeVisible();
     await openGroup(carolPage, new RegExp(`Open conversation with ${NAME}, group`));

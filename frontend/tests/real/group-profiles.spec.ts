@@ -6,6 +6,7 @@
  * chat with her (the shared group vouches for it) which Anna reads end to end; Carol's is her public
  * profile (no private details). Report sends a profile report.
  */
+import { openInviteLink } from '../refined';
 import { expect, test, type Page } from '@playwright/test';
 import { account, signUp, guestName, entitle } from './backend';
 
@@ -52,6 +53,7 @@ test('a group member’s name opens their profile: guest card and one-to-one cha
     await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Skip' }).click();
     await expect(page.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await openInviteLink(page);
     const view = page.getByRole('dialog', { name: 'Invite people' });
     // The link is the QR code's data-url; who can join is a menu (group-invite-links.spec.ts).
     const who = view.getByRole('combobox', { name: 'Who can join' });

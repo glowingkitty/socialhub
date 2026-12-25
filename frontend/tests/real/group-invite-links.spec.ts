@@ -7,6 +7,7 @@
  * and after Alice turns the link off a new browser is told it doesn't work. Every request is
  * recorded: the link's key, the group name, the names and the messages never reach the server.
  */
+import { openInviteLink } from '../refined';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
@@ -82,6 +83,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
 
     // "Invite people" at the top of the chat: the link with its QR code; approval is the default.
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await openInviteLink(page);
     const view = page.getByRole('dialog', { name: 'Invite people' });
     const who = view.getByRole('combobox', { name: 'Who can join' });
     const urlText = view.getByTestId('group-invite-url');
@@ -135,6 +137,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // "Anyone with the link can join": Carol (an account, connected to nobody here) just taps
     // Join, and a member's device adds her without a request.
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await openInviteLink(page);
     await who.selectOption({ label: 'Anyone with the link can join' });
     await expect(who).toHaveValue('0', { timeout: 30_000 });
     await view.getByRole('button', { name: 'Close invite people' }).click();

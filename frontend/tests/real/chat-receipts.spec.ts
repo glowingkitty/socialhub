@@ -109,7 +109,7 @@ test('Delivered always; Read only when both have read receipts on; either side t
     const toggle = menu.getByTestId('read-receipts-default');
     await expect(toggle).not.toBeChecked();
     await toggle.check();
-    await expect(menu.getByRole('group', { name: 'Read receipts' }).getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
+    await expect(menu.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
     await friend.keyboard.press('Escape');
     await openChatWith(friend, a.username);
     await expect(status(page, 'Read')).toBeVisible({ timeout: 60_000 });

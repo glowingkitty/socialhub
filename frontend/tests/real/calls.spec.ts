@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { API_URL } from '../../playwright.real.config';
+import { inNewLook } from '../refined';
 import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp, type Account, entitle } from './backend';
@@ -326,7 +327,9 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     await leavePrompt(owner).getByRole('button', { name: 'Close' }).click();
     await expect(leavePrompt(owner)).toHaveCount(0);
     await openSettings(owner, 'Privacy and security');
-    await owner.getByRole('switch', { name: 'Always relay calls to hide my IP address' }).check();
+    // The refined page keeps the switch in the sheet of its Calls row.
+    if (await inNewLook(owner)) await owner.getByTestId('calls-row').click();
+    await owner.getByRole('switch', { name: /^Always relay calls/ }).check();
     await owner.keyboard.press('Escape');
     await openChat(owner, friendName);
     await owner.getByRole('button', { name: `Call ${friendName}` }).click();

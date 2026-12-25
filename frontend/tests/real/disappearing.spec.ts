@@ -6,6 +6,7 @@
  * copy is gone (in the isolated E2B stack, checked in its database).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { inNewLook } from '../refined';
 import { execFileSync } from 'node:child_process';
 import { proofCaptions } from './proof';
 import { account, openAccount, signUp, type Account, entitle } from './backend';
@@ -69,12 +70,20 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     await expect(log(bobPage).getByText('Before the timer')).toBeVisible({ timeout: 30_000 });
     const bobTop = log(bobPage).getByTestId('disappearing-top');
-    await expect(bobTop).toContainText('Off');
+    // The refined start names the timer only while one is set; the setting is behind "…".
+    const refined = await inNewLook(page);
+    if (refined) await expect(bobTop).toHaveCount(0);
+    else await expect(bobTop).toContainText('Off');
 
-    // Alice sets 30 seconds from the line at the top of the chat.
+    // Alice sets 30 seconds, from the line at the top of the chat or from chat info.
     const top = log(page).getByTestId('disappearing-top');
-    await expect(top).toContainText('Off');
-    await top.click();
+    if (refined) {
+      await expect(top).toHaveCount(0);
+      await page.getByRole('button', { name: 'Chat info' }).click();
+    } else {
+      await expect(top).toContainText('Off');
+      await top.click();
+    }
     await page.getByTestId('chat-disappearing').click();
     const picker = page.getByRole('dialog', { name: 'Disappearing messages' });
     await picker.getByRole('radio', { name: '30 seconds', exact: true }).click();
