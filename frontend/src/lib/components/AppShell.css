@@ -1044,12 +1044,20 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   .beta-link.sc-appshell span { font-size: 0.6875rem; }
 }
 
-/* The inline Posts composer owns the available space while expanded. */
-.app-shell[data-section="posts"]:has(#main-content .posts-composer-slot [data-expanded])
+/* The inline Posts composer owns the available space while expanded and on screen. */
+.app-shell[data-section="posts"]:has(#main-content .posts-composer-slot [data-expanded][data-on-screen])
   > :is(.grid-fab, .map-fab, .filter-fab, .options-fab, .add-fab) {
   visibility: hidden;
   pointer-events: none;
   transition: none;
+}
+/* Phones: the menu, share and profile buttons sit over the page there and covered the first line
+   while writing (owner, 23 Dec 2026). Same condition as the buttons above. */
+@media (max-width: 899px) {
+  .app-shell[data-section="posts"]:has(#main-content .posts-composer-slot [data-expanded][data-on-screen]) > .app-header {
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 /* Learn more button (docs/specs/learn-more.md); hidden with the ••• menu on phone detail screens. */
 .more-info.sc-appshell { color: var(--ink); }

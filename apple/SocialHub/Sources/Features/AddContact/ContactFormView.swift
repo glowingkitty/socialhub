@@ -36,6 +36,8 @@ struct ContactFormView: View {
     let onAddPlatform: (TypedPlatform) -> Void
     let onSave: () -> Void
     let onOpenContact: (String) -> Void
+    /// Whether the form is scrolled to its top.
+    var onAtTopChange: (Bool) -> Void = { _ in }
 
     @State private var error = ""
     @State private var choosingPhoto = false
@@ -51,6 +53,7 @@ struct ContactFormView: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top <= 8 } action: { _, top in onAtTopChange(top) }
             .ignoresSafeArea(.container, edges: .top)
             // Save is pinned below the scrolling content (never over a field), above the home indicator.
             .safeAreaInset(edge: .bottom, spacing: 0) { saveArea }
@@ -61,6 +64,7 @@ struct ContactFormView: View {
         .background(theme.page.opacity(revealing ? 0 : 1).ignoresSafeArea())
         .task { await prefillMetPlace() }
         .onAppear {
+            onAtTopChange(true)
             useTestFixturesIfAsked()
             if focusName {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { nameFocused = true }
