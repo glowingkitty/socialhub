@@ -91330,6 +91330,40 @@
         }
       }
     },
+    "profile.scanConnected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ connected with your QR code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat sich über deinen QR-Code verbunden"
+          }
+        }
+      }
+    },
+    "profile.scanConnectedSomeone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone connected with your QR code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jemand hat sich über deinen QR-Code verbunden"
+          }
+        }
+      }
+    },
     "profile.scanFromPhoto": {
       "extractionState": "manual",
       "localizations": {
@@ -91347,6 +91381,23 @@
         }
       }
     },
+    "profile.scanKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalten"
+          }
+        }
+      }
+    },
     "profile.scanPhotoNoCode": {
       "extractionState": "manual",
       "localizations": {
@@ -91360,6 +91411,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kein Code gefunden, den SocialHub öffnen kann. Versuch es mit einem anderen Foto."
+          }
+        }
+      }
+    },
+    "profile.scanRemoveBlock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove and block"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen und blockieren"
+          }
+        }
+      }
+    },
+    "profile.scanRemoveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't remove them. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen hat nicht geklappt. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "profile.scanRemoveNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing stops future updates. What they already saw can't be taken back."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen beendet künftige Updates. Was die Person schon gesehen hat, lässt sich nicht zurücknehmen."
+          }
+        }
+      }
+    },
+    "profile.scanRemoved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ was removed and blocked."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ wurde entfernt und blockiert."
+          }
+        }
+      }
+    },
+    "profile.scanRemoving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removing…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird entfernt …"
           }
         }
       }

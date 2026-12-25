@@ -10341,10 +10341,26 @@ extension L10n {
         public static var scanCameraBusy: String { L10n.string("profile.scanCameraBusy", "The camera is in use by another app. Close it and try again.") }
         /// Camera access was denied. Allow it in your browser settings, or use a photo of the code.
         public static var scanCameraDenied: String { L10n.string("profile.scanCameraDenied", "Camera access was denied. Allow it in your browser settings, or use a photo of the code.") }
+        /// {name} connected with your QR code
+        public static func scanConnected(name: String) -> String { L10n.format("profile.scanConnected", "%1$@ connected with your QR code", [L10n.Arg.string(name)]) }
+        /// Someone connected with your QR code
+        public static var scanConnectedSomeone: String { L10n.string("profile.scanConnectedSomeone", "Someone connected with your QR code") }
         /// From a photo
         public static var scanFromPhoto: String { L10n.string("profile.scanFromPhoto", "From a photo") }
+        /// Keep
+        public static var scanKeep: String { L10n.string("profile.scanKeep", "Keep") }
         /// No code found that SocialHub can open. Try another photo.
         public static var scanPhotoNoCode: String { L10n.string("profile.scanPhotoNoCode", "No code found that SocialHub can open. Try another photo.") }
+        /// Remove and block
+        public static var scanRemoveBlock: String { L10n.string("profile.scanRemoveBlock", "Remove and block") }
+        /// Couldn't remove them. Try again.
+        public static var scanRemoveFailed: String { L10n.string("profile.scanRemoveFailed", "Couldn't remove them. Try again.") }
+        /// Removing stops future updates. What they already saw can't be taken back.
+        public static var scanRemoveNote: String { L10n.string("profile.scanRemoveNote", "Removing stops future updates. What they already saw can't be taken back.") }
+        /// {name} was removed and blocked.
+        public static func scanRemoved(name: String) -> String { L10n.format("profile.scanRemoved", "%1$@ was removed and blocked.", [L10n.Arg.string(name)]) }
+        /// Removing…
+        public static var scanRemoving: String { L10n.string("profile.scanRemoving", "Removing…") }
         /// Scan their code
         public static var scanTheirCode: String { L10n.string("profile.scanTheirCode", "Scan their code") }
         /// Scan this code to connect
