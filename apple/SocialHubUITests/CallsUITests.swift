@@ -37,7 +37,11 @@ final class CallsUITests: SocialHubUITestCase {
             waitFor(options, timeout: 10)
             XCTAssertFalse(code.exists)
             options.tap()
-            app.buttons["call-verify"].tap()
+            // The screen redraws every second for the running time. A finger that rests on the entry
+            // longer than that always meets a redraw; the entry has to work all the same.
+            let verify = app.buttons["call-verify"]
+            waitFor(verify)
+            if appearance == "light" { verify.tap() } else { verify.press(forDuration: 1.5) }
             waitFor(code)
             XCTAssertTrue(code.label.hasPrefix("Security code:"))
             XCTAssertTrue(app.staticTexts["Compare these with Christopher: if you both see the same four, nobody else can listen in."].exists)

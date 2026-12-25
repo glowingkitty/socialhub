@@ -165,19 +165,7 @@ struct GroupCallScreenView: View {
                         .accessibilityIdentifier("call-encryption")
                     Spacer()
                     if !ended, call.code != nil {
-                        Menu {
-                            Button { verifying = true } label: { Label(CallText.verify, systemImage: "lock") }
-                                .accessibilityIdentifier("call-verify")
-                        } label: {
-                            Image(systemName: "ellipsis").font(.system(size: 18, weight: .semibold))
-                                .frame(width: 44, height: 44).background(Circle().fill(theme.surface))
-                                .overlay(Circle().strokeBorder(theme.line))
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.pressable)
-                        .foregroundStyle(theme.ink)
-                        .accessibilityLabel(L10n.Calls.a11yOptions)
-                        .accessibilityIdentifier("call-options")
+                        CallOptionsMenu(verifying: $verifying).equatable()
                     } else { Color.clear.frame(width: 44, height: 44) }
                 }
                 HStack(spacing: 12) {
