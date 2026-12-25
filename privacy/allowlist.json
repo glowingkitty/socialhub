@@ -952,12 +952,14 @@
   },
   "email_settings": {
    "layer": "account",
-   "reason": "Email notifications: only sent when the account has no Apple device registered for pushes.",
+   "reason": "Email notifications: only sent when the account has no Apple device registered for pushes. plan_reminders: the account's own choice; link_hash: a hash of the link to its own email settings. No other person is named.",
    "columns": [
     "account_id",
     "connection_requests",
     "updated_at",
-    "message_requests"
+    "message_requests",
+    "plan_reminders",
+    "link_hash"
    ]
   },
   "email_verifications": {
@@ -2890,9 +2892,10 @@
   },
   "socialhub-api.glowingkitty.com": {
    "areas": [
-    "apple"
+    "apple",
+    "web"
    ],
-   "purpose": "own API"
+   "purpose": "own API; web: email settings links are passed on to it"
   },
   "socialhub-ui-demo.vercel.app": {
    "areas": [
