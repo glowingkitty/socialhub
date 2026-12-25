@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classify, neverRan } from './apple-capacity.mjs';
+import { classify, macJobWorking, neverRan } from './apple-capacity.mjs';
 
 const now = Date.parse('2026-12-22T19:00:00Z');
 const job = (overrides) => ({ id: 1, labels: ['macos-26'], status: 'queued', created_at: '2026-12-22T18:58:00Z', steps: [], ...overrides });
@@ -51,4 +51,11 @@ test('a dropped platform is repeated only after its running siblings finished', 
   const ios = job({ name: 'tier1 (ios)', status: 'in_progress', runner_name: 'GitHub Actions 6' });
   assert.equal(classify([ios, dropped], { now }), 'ok');
   assert.equal(classify([{ ...ios, status: 'completed', conclusion: 'success' }, dropped], { now }), 'dropped');
+});
+
+test('only a macOS job that is on a runner extends the wait for a run', () => {
+  assert.equal(macJobWorking([job({ status: 'in_progress', runner_name: 'GitHub Actions 6' })]), true);
+  assert.equal(macJobWorking([job({})]), false, 'waiting for a Mac still ends at the limit');
+  assert.equal(macJobWorking([job({ status: 'completed', conclusion: 'success', runner_name: 'GitHub Actions 6' })]), false);
+  assert.equal(macJobWorking([job({ labels: ['ubuntu-24.04'], status: 'in_progress', runner_name: 'GitHub Actions 7' })]), false);
 });
