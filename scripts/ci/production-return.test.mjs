@@ -57,6 +57,7 @@ test('without the old image there is no way back, and nothing on the server chan
     const { code, err, calls, env } = back(args, { image: '' });
     assert.notEqual(code, 0);
     assert.match(err, /NO WAY BACK/);
+    if (args[0] === 'run') assert.match(err, /NOT RETURNED: nothing changed[^\n]*b{40} is STILL RUNNING/);
     assert.equal(calls.length, 1);
     assert.match(env, /TAG=b{40}/);
   }
@@ -66,6 +67,7 @@ test('an unhealthy server after the return is an error, and the release no longe
   const { code, err, records } = back(['run', old, failed], { health: '{"status":"down"}' });
   assert.notEqual(code, 0);
   assert.match(err, /NOT HEALTHY/);
+  assert.match(err, /RETURN NOT CONFIRMED[^\n]*may STILL BE RUNNING/);
   assert.deepEqual(records, [true, false, true]);
 });
 

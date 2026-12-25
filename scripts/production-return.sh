@@ -18,6 +18,11 @@ vm() { ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "r
 
 # The record first: whatever happens next, the server no longer counts as the failed version.
 [[ ! -e "$state/$failed.verified" ]] || mv "$state/$failed.verified" "$state/$failed.returned"
-vm run "$old"
+vm run "$old" && code=0 || code=$?
+case $code in
+  0) ;;
+  3) die "NOT RETURNED: nothing changed on the server, the failed version $failed is STILL RUNNING (its record is .returned only so that no web release relies on it)" ;;
+  *) die "RETURN NOT CONFIRMED (exit $code): the failed version $failed may STILL BE RUNNING; look at the server (its record is .returned only so that no web release relies on it)" ;;
+esac
 curl -4 --noproxy '*' --resolve "$api:443:$host" -fsS --max-time 10 "https://$api/api/health" | grep -q '"status":"ok"' || die 'the public address is not healthy'
 printf 'PRODUCTION RETURNED to %s. Now: request a sign-in code to see that emails go out, and tell the CI chat.\n' "$old"

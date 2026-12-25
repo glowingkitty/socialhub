@@ -3,6 +3,7 @@
 # (docs/runbooks/server-return.md).
 #   return-backend.sh check OLD_SHA   is the way back open? changes nothing
 #   return-backend.sh run OLD_SHA
+# Exit 3: refused before anything changed, the current version still runs.
 # Never `migrate` and never deploy-backend.sh: the old version refuses a database that already has
 # a newer migration, while its server and worker run on it.
 set -euo pipefail
@@ -13,12 +14,12 @@ action="${1:-}" old="${2:-}"
 image="socialhub-server:$old" config=/etc/socialhub/image.env
 health="${SOCIALHUB_HEALTH_URL:-http://127.0.0.1:18017/api/health}"
 label() { docker image inspect -f '{{index .Config.Labels "dev.socialhub.revision"}}' "$1" 2>/dev/null; }
-[[ "$(label "$image")" == "$old" ]] || { echo "NO WAY BACK: $image is not on this server" >&2; exit 1; }
-[[ -w "$config" ]] || { echo "$config is not writable" >&2; exit 1; }
+[[ "$(label "$image")" == "$old" ]] || { echo "NO WAY BACK: $image is not on this server" >&2; exit 3; }
+[[ -w "$config" ]] || { echo "$config is not writable" >&2; exit 3; }
 if [[ "$action" == check ]]; then echo "way back open: $old"; exit; fi
 
 exec 9>/run/socialhub-backend-deploy.lock
-flock -w 60 9 || { echo "another deployment is running" >&2; exit 1; }
+flock -w 60 9 || { echo "another deployment is running" >&2; exit 3; }
 umask 077
 temp="$(mktemp "$config.XXXXXX")"
 sed '/^SOCIALHUB_BACKEND_IMAGE_TAG=/d' "$config" > "$temp"

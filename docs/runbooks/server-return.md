@@ -9,6 +9,9 @@ after the release fails, the new version keeps running.
    `/etc/socialhub/image.env`, restarts only server and worker, checks both images and the health,
    and moves `.local/production-deploy/FAILED_SHA.verified` to `.returned`, so the web release does
    not test against the wrong server.
+   `.returned` alone doesn't mean the return worked: the record moves first, also when the return
+   then fails. "NOT RETURNED" means the failed version still runs; "RETURN NOT CONFIRMED" means look
+   at the server.
 3. Request a sign-in code to see that emails go out. Tell whoever runs the web releases.
 
 The database stays as it is. The old server and worker run on a database with a newer migration, but
