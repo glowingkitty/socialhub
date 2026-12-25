@@ -81,9 +81,12 @@ impl Links {
     }
 }
 
-/// Where the pages are reachable. The web app's host passes `/api/email/` on to the server
-/// (Caddy on staging, `frontend/vercel.json` in production); a local server has no prefix.
+/// Where the pages are reachable: the server's own address in production; on staging one host
+/// serves the web app and `/api`; a local server has no prefix.
 fn base(s: &Settings) -> String {
+    if let Some(own) = s.email_links_url.as_deref().filter(|url| !url.is_empty()) {
+        return own.trim_end_matches('/').to_owned();
+    }
     let web = s.web_url().trim_end_matches('/');
     if s.development {
         web.to_owned()

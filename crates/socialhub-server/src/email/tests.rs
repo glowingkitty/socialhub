@@ -239,3 +239,22 @@ fn write_the_examples() {
         }
     }
 }
+
+#[test]
+fn unsubscribe_links_lead_to_the_servers_own_address() {
+    let link = |own: Option<&str>| {
+        let s = Settings {
+            web_url: Some("https://app.example.org".into()),
+            email_links_url: own.map(Into::into),
+            development: false,
+            ..Default::default()
+        };
+        optional::Links::example(&s, optional::Kind::PlanReminders).unsubscribe
+    };
+    let path = "email/unsubscribe/plan-reminders/";
+    assert!(link(Some("https://api.example.org/api"))
+        .starts_with(&format!("https://api.example.org/api/{path}")));
+    for unset in [None, Some("")] {
+        assert!(link(unset).starts_with(&format!("https://app.example.org/api/{path}")));
+    }
+}

@@ -62,8 +62,9 @@ Optional emails carry "Unsubscribe" and "Email settings" in the footer and the h
   `GET|PUT /settings/email`).
 - The token is an HMAC of the account with the server's identifier key. It names no account; the
   database keeps its SHA-256 only (`link_hash`). It can change these switches and nothing else.
-- The links use the web app's host. In production `frontend/vercel.json` passes `/api/email/` on to
-  the API, on staging Caddy does.
+- The links lead straight to the server (`SOCIALHUB_EMAIL_LINKS_URL`, in production the API's own
+  address), so the token doesn't pass through the web app's host. Unset, they use `/api` on the web
+  app's origin, as on staging.
 
 ## Pictures and examples
 

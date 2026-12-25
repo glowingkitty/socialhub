@@ -61,6 +61,10 @@ pub struct Settings {
     pub product_name: String,
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
     pub web_url: Option<String>,
+    /// Where the unsubscribe links in emails lead (`SOCIALHUB_EMAIL_LINKS_URL`): this server's own
+    /// public address with its path, so the link's token doesn't pass through the web app's host.
+    /// Unset or empty: `/api` on the web app's origin.
+    pub email_links_url: Option<String>,
     pub anonymous_pow_bits: u8,
     /// Shared secret that test runs send as `X-SocialHub-Test-Account: <secret>`
     /// (`SOCIALHUB_TEST_ACCOUNT_SECRET`, Vault `test_account_secret`; docs/specs/test-accounts.md).
@@ -175,6 +179,7 @@ impl Default for Settings {
             contact_discovery_permit_seed: None,
             product_name: "SocialHub".into(),
             web_url: None,
+            email_links_url: None,
             anonymous_pow_bits: 18,
             test_account_secret: None,
             limits: crate::limits::Limits::default(),
