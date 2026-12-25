@@ -6,6 +6,7 @@
 // against the real server in crates/socialhub-server/tests/met_connection.rs.
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { chooseAudience } from '../post-composer';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
 import { editAbout } from './own-about';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
@@ -70,8 +71,7 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await a.getByRole('button', { name: 'Create post', exact: true }).click();
     const composer = a.getByRole('form', { name: 'Create a post' });
     await composer.getByRole('textbox', { name: 'Your post' }).fill(metPost);
-    await composer.getByRole('button', { name: /^Audience:/ }).click();
-    await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
+    await chooseAudience(composer, "People I've met");
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(a.locator('[data-pinned-post]')).toContainText(metPost, { timeout: 30_000 });
     await a.goto('/#people');
