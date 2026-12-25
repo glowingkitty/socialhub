@@ -54,6 +54,12 @@ x-app: &app
     SOCIALHUB_SIGHTENGINE_API_SECRET: "${SOCIALHUB_SIGHTENGINE_API_SECRET:-}"
     # Public-media PDQ checks. A configured hash provider disables the beta exception.
     SOCIALHUB_BETA_PUBLIC_MEDIA_WITHOUT_CSAM: "${SOCIALHUB_BETA_PUBLIC_MEDIA_WITHOUT_CSAM:-false}"
+    # Privacy stage a (docs/specs/privacy-architecture.md "Switches"; Marco 23 Dec: continue to
+    # staging). On here by default; production keeps them off until Marco's switch decision.
+    SOCIALHUB_PRIVACY_PUSH_SEALED: "${SOCIALHUB_PRIVACY_PUSH_SEALED:-true}"
+    SOCIALHUB_PRIVACY_QR_STRICT: "${SOCIALHUB_PRIVACY_QR_STRICT:-true}"
+    SOCIALHUB_PRIVACY_QR_ONCE: "${SOCIALHUB_PRIVACY_QR_ONCE:-true}"
+    SOCIALHUB_PRIVACY_DELETE_ENDED: "${SOCIALHUB_PRIVACY_DELETE_ENDED:-true}"
     SOCIALHUB_CSAM: '${SOCIALHUB_CSAM:-{"hash_providers":["arachnid"]}}'
     SOCIALHUB_ARACHNID_USER: "${SOCIALHUB_ARACHNID_USER:-}"
     SOCIALHUB_ARACHNID_TOKEN: "${SOCIALHUB_ARACHNID_TOKEN:-}"
