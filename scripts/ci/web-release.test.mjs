@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { embedded, generated, problems, privacyStageA, requireServer, serverRevision, shownDesign } from './web-release.mjs';
+import { embedded, generated, neverTested, problems, privacyStageA, requireServer, serverRevision, shownDesign } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -69,4 +69,11 @@ test('a release is tested in the look its build shows', () => {
   assert.equal(shownDesign('const DEFAULT: Design = known(import.meta.env?.VITE_SOCIALHUB_DESIGN) ?? "refined";'), 'refined');
   assert.equal(shownDesign('    return asked ?? known(storage?.getItem(KEY)) ?? "current";\n  } catch {\n    return asked ?? fallback;'), 'current');
   assert.throws(() => shownDesign('export const design = "refined";'), /Cannot tell/);
+});
+
+test('only a machine that never tested anything starts again', () => {
+  assert.equal(neverTested({ code: 1, text: "OS can't spawn worker thread" }), true);
+  assert.equal(neverTested({ code: 1, text: '=== web lint and type checks === (1m)\nerror' }), false);
+  assert.equal(neverTested({ code: 1, text: '=== CI test selection and release gate === (0m)\n✖ x' }), false);
+  assert.equal(neverTested({ code: 0, text: '' }), false);
 });

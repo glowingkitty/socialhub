@@ -105,6 +105,9 @@ export function requireServer(expected, records) {
   if (newest?.[0] !== expected) throw new Error(`Production's server is ${newest?.[0] ?? 'unknown'} by its last deploy record, not main's ${expected}`);
   return `Production's server runs main's code ${expected.slice(0, 12)} (deployed and checked ${newest[1]})`;
 }
+/** A machine that failed before its first check says nothing about the release. A run that got further is never repeated. */
+export const neverTested = ({ code, text }) => code !== 0 && !/=== (CI test selection|web lint|web unit)/.test(text);
+
 /** The look a build of this web app shows by default (frontend/src/lib/refined.ts). */
 export function shownDesign(source) {
   const found = [...new Set([...source.matchAll(/\?\? "(current|refined)";$/gm)].map((match) => match[1]))];
@@ -189,7 +192,13 @@ async function check(revision, rehearsal) {
   // The specs set the earlier look by themselves; a release is tested in the one its build shows.
   const design = shownDesign(git('show', `${revision}:frontend/src/lib/refined.ts`));
   log(`Screen tests run in the look users get: ${design}`);
-  const run = (commit, part) => processOutput('scripts/e2b.sh', ['--revision', commit, '--timeout', '1200', '--design', design, 'tier1-web', ...part, '--skip-quarantined']);
+  const run = async (commit, part) => {
+    for (let n = 1; ; n++) {
+      const result = await processOutput('scripts/e2b.sh', ['--revision', commit, '--timeout', '1200', '--design', design, 'tier1-web', ...part, '--skip-quarantined']);
+      if (n === 3 || !neverTested(result)) return result;
+      log('A test machine stopped before its first check; starting it again');
+    }
+  };
   const [build, ...runs] = await Promise.all([processOutput('scripts/e2b.sh', ['--revision', revision, '--timeout', '1200', 'frontend']), ...shards.map((part) => run(revision, part))]);
   const { code, red } = await verdict(runs, specs, (failed) => run(main, failed), (tests) => log(`${tests.length} failing tests; checking them on main`));
   if (red.length) log(`Already red on main, not blocking: ${red.join(', ')}`);

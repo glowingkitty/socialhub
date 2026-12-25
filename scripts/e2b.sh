@@ -92,6 +92,8 @@ if [[ -n "$proof_dir" ]]; then
   trap 'rm -f -- "$proof_data"' EXIT
   command=(env SOCIALHUB_EXPORT_PROOF=1 "${command[@]}")
 fi
+# The launcher only waits: with a thread per CPU core, a dozen parallel launchers hit the process limit of a chat.
+export TOKIO_WORKER_THREADS="${TOKIO_WORKER_THREADS:-2}"
 sha="$(git -C "$root" rev-parse --verify "$revision^{commit}")"
 if ! git -C "$root" diff --quiet HEAD -- || ! git -C "$root" diff --cached --quiet; then
   [[ "$revision" == HEAD ]] && echo "e2b: note: uncommitted changes are NOT part of this run (testing ${sha:0:12})" >&2
