@@ -50,9 +50,10 @@ final class AddContactUITests: XCTestCase {
         XCTAssertTrue(detected.waitForExistence(timeout: 10))
         XCTAssertEqual(detected.label, "Add \(name) \(label)")
         detected.click()
-        let linked = app.buttons.matching(NSPredicate(format: "label == %@", "\(name) linked: \(label)")).firstMatch
+        let linked = app.buttons.matching(NSPredicate(format: "label == %@", "Open \(name) \(label)")).firstMatch
         XCTAssertTrue(linked.waitForExistence(timeout: 10))
-        linked.click()
+        // A long press shows Remove (a click edits the account).
+        linked.click(forDuration: 1, thenDragTo: linked)
         let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
