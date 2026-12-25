@@ -7,10 +7,13 @@ test("the draft shows one editable post field and a removable audio player", asy
   const remove = clip.getByRole("button", { name: "Remove audio clip" });
   const text = composer.getByRole("textbox", { name: "Your post" });
   await expect(clip.getByRole("button", { name: "Play audio clip" })).toBeVisible();
-  await expect(clip.getByRole("slider", { name: "Voice message position" })).toBeVisible();
+  const seek = clip.getByRole("slider", { name: "Voice message position" });
+  await expect(seek).toBeVisible();
+  await expect(seek).toHaveCSS("opacity", "0");
   await expect(clip.getByText("0:07", { exact: true })).toHaveCount(1);
   await expect(composer.getByRole("textbox")).toHaveCount(1);
   await expect(text).toHaveValue("Notes from the garden.\n\nThe first seedlings are ready to move outside.");
+  await expect.poll(() => text.evaluate((field) => field.clientHeight >= field.scrollHeight)).toBe(true);
   await text.fill("The seedlings are ready.");
   await remove.click();
   await expect(clip).toHaveCount(0);
