@@ -6,9 +6,25 @@
     ],
     "deps": {
       "crates/socialhub-crypto/src/qr.rs": "24b0b2f9845bd66dcff83c342a670bd368efb40c3b0aea7184bb182ef576a754",
-      "crates/socialhub-client-core/src/private_profile.rs": "d0a2245c9c317fc98c2528b47774ce13fef1b772f51f063b3f87d9b650d859a9",
-      "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad",
-      "crates/socialhub-server/src/directory.rs": "73100ce91f62d9578409ac56d7ed5a862651f121b8ce118f195289c0f716ab45"
+      "crates/socialhub-client-core/src/private_profile.rs": "c9fcb6167a953beb9ce1fbcb49b7a7eb6a5976523f02a1a411a2c8c417de31dc",
+      "crates/socialhub-server/src/social.rs": "b77bf474b6a605d2e7053677b00448a2a5f1c76b92924dabd4fe4ec73e2e5cbd",
+      "crates/socialhub-server/src/directory.rs": "73100ce91f62d9578409ac56d7ed5a862651f121b8ce118f195289c0f716ab45",
+      "docs/specs/privacy-architecture.md#PA-1": "6b211676520ca12fb527943c05d14ae658b8ae3d49098ab627bb4c3e894e279f",
+      "docs/specs/privacy-architecture.md#PA-2": "9a1a95210e1f229bf80f7f66809ac67450cf7682270d0f94c3020a2f33c6ff47",
+      "docs/specs/privacy-architecture.md#PA-4": "deda56d6fc57533ba918f903f9ede4a42c9cab5b39b37fcbc8eb25a936f50cd1",
+      "docs/specs/privacy-architecture.md#PA-15": "acf2765e6a53a60e0796aa1bca7ec8b263cecef3eb77dae346cca6e55e8e799a",
+      "docs/specs/privacy-architecture.md#PA-26": "ecb344c041ebd3a71fe12a68cb3639e80fad42804e19de4fddb2ac862d46bdae",
+      "docs/specs/privacy-architecture.md#PA-28": "d96a171a557e39961fda6342410b3068097bdcd57769a1cdf9fc66664e1233cc",
+      "docs/specs/privacy-architecture.md#PA-29": "384d8eea78a7ad64d1414d69fb525a4ea2e1a6d17b6780531ce3f260a596a1e9",
+      "docs/specs/privacy-architecture.md#PA-30": "67d5fdcab4760ab7c66860b31da5b3423d5f54a62634c347a71628e434850967",
+      "docs/specs/privacy-architecture.md#PA-31": "d1c40d3f5f74b3b1da55c70ad6a58117c5e4879cb47f8a8abfb4cfeb4cef838c",
+      "docs/specs/privacy-architecture.md#PA-32": "982fb0d2942b5f9aa29c2a79eed836eedbc5417963a07eb73e9c0c84549c73f1",
+      "docs/specs/privacy-architecture.md#PA-33": "a96c82bf75016dccccbba9aa14f51d2a9c88e82aeeb5b26de1ef725867403924",
+      "docs/specs/privacy-architecture.md#PA-36": "d1d8015f2adc14612e26ca489ee18158a68aefd22a564bdc3cc17ed37421eef4",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   },
   "remember": {
@@ -18,7 +34,15 @@
     ],
     "deps": {
       "crates/socialhub-client-core/src/contact_model.rs": "1c12861cc48db62008749d324e5c2bcc1870cb283f69e6eb4874b50705823a6a",
-      "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad"
+      "crates/socialhub-server/src/social.rs": "b77bf474b6a605d2e7053677b00448a2a5f1c76b92924dabd4fe4ec73e2e5cbd",
+      "docs/specs/privacy-architecture.md#PA-1": "6b211676520ca12fb527943c05d14ae658b8ae3d49098ab627bb4c3e894e279f",
+      "docs/specs/privacy-architecture.md#PA-3": "69d84c217a64725d23f0f6c45337a91df625660422047acc5402f0c54b916a86",
+      "docs/specs/privacy-architecture.md#PA-14": "331d1788eb864342d5572d58d84549ebbec76059672e38469571a1b7116e47ec",
+      "docs/specs/privacy-architecture.md#PA-26": "ecb344c041ebd3a71fe12a68cb3639e80fad42804e19de4fddb2ac862d46bdae",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   },
   "chats": {
@@ -31,7 +55,19 @@
       "crates/socialhub-crypto/src/calls.rs": "0f48039322b205b0891413aa11ba80a64c023862f06afa9e639b094194e3fa43",
       "crates/socialhub-server/src/chat.rs": "dd9aed083f190f1cbed76826bd9fc0064536aaa69a09592c53e1e7c83380de6f",
       "crates/socialhub-server/src/calls.rs": "8e8a27f5c0046aca921bb4840b2140b4d2bc6e3388796ff4e360984448427f1a",
-      "crates/socialhub-client-core/src/last_seen.rs": "829e79c3a6411d4ef310885bf4fabd884bfc850c278c0e3c45ee5c21b50421ff"
+      "crates/socialhub-client-core/src/last_seen.rs": "829e79c3a6411d4ef310885bf4fabd884bfc850c278c0e3c45ee5c21b50421ff",
+      "docs/specs/privacy-architecture.md#PA-5": "e5192118927d8ea4242265879c5c38be84a6d4cae7807d44c05c633d4afd89e1",
+      "docs/specs/privacy-architecture.md#PA-6": "574c8b768c2ccc3ab04ddab8a6276a8a0bcebd4d0195da12692d7be35c48c202",
+      "docs/specs/privacy-architecture.md#PA-7": "70935863db02fed8818b170fa07985507a6e2b9d65ddc8cd94a114f77e33b94d",
+      "docs/specs/privacy-architecture.md#PA-8": "d12440a2fbdfddf7daba7e622203eedc7937f25ef8ad35694cb8c923400b91d5",
+      "docs/specs/privacy-architecture.md#PA-9": "ba3aa3bd8cd763231cba4eb4379b6899196fab4d6fbfefdf0b3cef8b0c62d177",
+      "docs/specs/privacy-architecture.md#PA-10": "3daedcef1eb9fba94d0a6bb6ac0ff3594ffa25d447bfc91b148434f39e3e47b3",
+      "docs/specs/privacy-architecture.md#PA-15": "acf2765e6a53a60e0796aa1bca7ec8b263cecef3eb77dae346cca6e55e8e799a",
+      "docs/specs/privacy-architecture.md#PA-17": "56c1c4e61b430e9f9b9b6c6780ac0ff80df024da78f95d6032eaf4390a4f2885",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   },
   "posts": {
@@ -41,7 +77,13 @@
     ],
     "deps": {
       "crates/socialhub-server/src/moderation.rs": "465407d1b85e220d5eeecfcbf06edbf2364d99d974a129ce79f8ed45c569eb06",
-      "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad"
+      "crates/socialhub-server/src/social.rs": "b77bf474b6a605d2e7053677b00448a2a5f1c76b92924dabd4fe4ec73e2e5cbd",
+      "docs/specs/privacy-architecture.md#PA-13": "59fe1fd5c93664fac4118a81f03eb60d3d178c4b7e3c10e3b804dac39f3bcafd",
+      "docs/specs/privacy-architecture.md#PA-37": "ca94b3f228ef8f4821eb7e18ac8c3e52bc5d46ff3f89608080cee6d9ea92e359",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   },
   "events": {
@@ -51,7 +93,15 @@
     ],
     "deps": {
       "crates/socialhub-server/src/checkins.rs": "640c2f20c3d04d72e4e1007f7351af14a8c9b95218f46cb67b081e82c22fa8b2",
-      "crates/socialhub-server/src/gatherings.rs": "54125fa65605ed12e3deadda095556c23a02f948a4a8b2ee3cd4775052277bfa"
+      "crates/socialhub-server/src/gatherings.rs": "54125fa65605ed12e3deadda095556c23a02f948a4a8b2ee3cd4775052277bfa",
+      "docs/specs/privacy-architecture.md#PA-11": "1eae55ad5188b5ab7b987c869e1a7a7fedd76b8a09db03da574861eeae5d7475",
+      "docs/specs/privacy-architecture.md#PA-12": "8807a03a648dc82bd44af78625dd07933d95226f5134cd4f1258a09f3271435a",
+      "docs/specs/privacy-architecture.md#PA-24": "8d2747b9027b26311226dec7dda5d426e137cbb525aac434dc63901c9b220a84",
+      "docs/specs/privacy-architecture.md#PA-25": "e69e119dcaa0831f34fc02ff0ee39e8efb05b36cd275a9f72b4c99210cce415d",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   },
   "spaces": {
@@ -60,7 +110,13 @@
       "de"
     ],
     "deps": {
-      "crates/socialhub-server/src/checkins.rs": "640c2f20c3d04d72e4e1007f7351af14a8c9b95218f46cb67b081e82c22fa8b2"
+      "crates/socialhub-server/src/checkins.rs": "640c2f20c3d04d72e4e1007f7351af14a8c9b95218f46cb67b081e82c22fa8b2",
+      "docs/specs/privacy-architecture.md#PA-27": "e0118066082daf364af608bc07e6fc768338a966c967f955b065af5fd4b15704",
+      "docs/specs/privacy-architecture.md#PA-34": "fe13e89453c7adeb25b3b1b681e1bc258a694d0f60a864064d7ff66c436252c3",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   },
   "projects": {
@@ -70,7 +126,13 @@
     ],
     "deps": {
       "crates/socialhub-server/src/gatherings.rs": "54125fa65605ed12e3deadda095556c23a02f948a4a8b2ee3cd4775052277bfa",
-      "crates/socialhub-server/src/moderation.rs": "465407d1b85e220d5eeecfcbf06edbf2364d99d974a129ce79f8ed45c569eb06"
+      "crates/socialhub-server/src/moderation.rs": "465407d1b85e220d5eeecfcbf06edbf2364d99d974a129ce79f8ed45c569eb06",
+      "docs/specs/privacy-architecture.md#PA-34": "fe13e89453c7adeb25b3b1b681e1bc258a694d0f60a864064d7ff66c436252c3",
+      "docs/specs/privacy-architecture.md#PA-35": "c7d656ba4741b1191f2d7f536c1d0aba3ee0c36eb1ecbf75868cde29edcb9708",
+      "docs/specs/privacy-architecture.md#PA-16": "f63796f87f782e09ed596323b9cd218b992e93b75ebbf6025cae4e5e49112e54",
+      "docs/specs/privacy-architecture.md#PA-18": "90925fde7a01ae2cd871adae4085eabc1d28fb63f099cbaa0f7189009dc2a9f6",
+      "docs/specs/privacy-architecture.md#PA-19": "bf55783bbb764924b9a731bb59c14c892350fc3dc10b8b30f68b1757050d3f74",
+      "docs/specs/privacy-architecture.md#PA-21": "a3036884957023917167609f13bae565e148f5f00932a523efa2b30809b28064"
     }
   }
 }
