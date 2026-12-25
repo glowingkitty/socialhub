@@ -94,7 +94,7 @@
     width: var(--list-column);
   }
   .people-layout.sc-peoplepage .profile-pane:where(.sc-peoplepage) {
-    inset-block: 20px 14px; inset-inline: auto 14px;
+    inset-block: 20px 14px; inset-inline: auto var(--pane-gap);
     width: calc(100% - var(--list-column) - var(--pane-gap));
     height: calc(100dvh - 34px);
     margin: 0;
