@@ -711,7 +711,8 @@ footer[data-component="PostMediaViewer"] > .post-audio {
 [data-design="refined"] .viewer-bottom {
   padding-top: 90px;
   gap: 14px;
-  background: linear-gradient(rgb(6 10 10 / 0), rgb(6 10 10 / .92));
+  /* Dark enough for white text from the first line on, also over a white picture. */
+  background: linear-gradient(rgb(6 10 10 / 0), rgb(6 10 10 / .62) 90px, rgb(6 10 10 / .92));
 }
 [data-design="refined"] .viewer-bottom:not(:has(.viewer-draft)) { padding-inline-end: 84px; }
 [data-design="refined"] .viewer-bottom :is(footer, .viewer-playback, .viewer-audio-captions) { margin-inline: 0; }
