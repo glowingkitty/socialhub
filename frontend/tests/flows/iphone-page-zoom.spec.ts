@@ -133,7 +133,7 @@ test('a real page zoom hands pinches back to the browser (Chromium)', async ({ p
   await page.goto('/#posts');
   const photo = page.getByRole('button', { name: /Open photo fullscreen/ }).first();
   await expect(photo).toBeVisible();
-  await photo.scrollIntoViewIfNeeded();
+  await photo.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
   const session = await page.context().newCDPSession(page);
   const touchPinch = async (from: number, to: number) => {

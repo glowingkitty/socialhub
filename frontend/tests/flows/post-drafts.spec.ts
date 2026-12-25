@@ -1,3 +1,4 @@
+import { openDrafts } from "../post-composer";
 import { expect, test, type Page } from "@playwright/test";
 import { plaintextAt } from "../at-rest";
 
@@ -15,9 +16,7 @@ const openCopy = (page: Page) => page.evaluate(async () => {
 });
 
 async function drafts(page: Page) {
-  await composer(page).getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Drafts" });
+  const sheet = await openDrafts(composer(page));
   await expect(sheet.getByText("Kept in this browser only.")).toBeVisible();
   return sheet;
 }

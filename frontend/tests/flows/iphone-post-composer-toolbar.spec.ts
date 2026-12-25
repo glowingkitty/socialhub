@@ -1,3 +1,4 @@
+import { addToPost, isRefined } from "../post-composer";
 import { expect, test } from "@playwright/test";
 
 test("post tools swap inline and the CTA appears in the design-system accent", async ({ page }) => {
@@ -5,6 +6,31 @@ test("post tools swap inline and the CTA appears in the design-system accent", a
   await page.goto("/#posts");
   const composer = page.getByRole("form", { name: "Create a post" });
   const tools = composer.getByRole("group", { name: "Post attachments and audience" });
+  if (await isRefined(page)) {
+    // Nothing swaps here: the plus opens a sheet, and every sheet closes back to the same row.
+    const submit = tools.getByRole("button", { name: "Post", exact: true });
+    await expect(submit).toHaveCount(0);
+    for (const name of ["Add to your post", "Record audio clip", "Add location"]) await expect(tools.getByRole("button", { name, exact: true })).toBeVisible();
+    await composer.getByRole("textbox", { name: "Your post" }).fill("A draft");
+    await expect(submit).toBeEnabled();
+    expect(await submit.evaluate((button) => {
+      const swatch = document.createElement("span");
+      swatch.style.backgroundColor = "var(--accent)";
+      button.append(swatch);
+      const matches = getComputedStyle(swatch).backgroundColor === getComputedStyle(button).backgroundColor;
+      swatch.remove();
+      return matches;
+    })).toBe(true);
+    for (const [tile, title] of [["Later", "Post later"], ["Poll", "Ask something"]] as const) {
+      await addToPost(composer, tile);
+      const sheet = page.getByRole("dialog", { name: title });
+      await expect(sheet).toHaveAttribute("data-bottom-sheet", "");
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(submit).toBeVisible();
+    }
+    return;
+  }
   const add = tools.getByRole("button", { name: "Add", exact: true });
   const close = tools.getByRole("button", { name: "Close", exact: true });
   const post = tools.getByRole("button", { name: "Post", exact: true });

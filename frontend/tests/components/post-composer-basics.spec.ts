@@ -1,3 +1,4 @@
+import { isRefined } from '../post-composer';
 import { expect, test } from '@playwright/test';
 
 // Composer fixes (owner request, 29 Nov 2026): a larger, filled-accent Post button that reads as
@@ -15,15 +16,16 @@ test('Post is the clear main action once the draft has content', async ({ page }
   await form.getByRole('textbox', { name: 'Your post' }).fill('Hello');
   await expect(post).toBeEnabled();
   const box = (await post.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(48);
+  const refined = await isRefined(page);
+  expect(box.height).toBeGreaterThanOrEqual(refined ? 44 : 48);
   // The composer keeps one row (06bce903): Post is 96 px wide from a 368 px tools row, 62 px
   // below it (54 px under 259 px).
-  const row = await form.locator('.composer-tools').evaluate((element) => {
+  const row = await form.locator('.composer-tools, .post-box-tools').evaluate((element) => {
     const style = getComputedStyle(element);
     return element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   });
   expect(row).toBeGreaterThan(258);
-  expect(box.width).toBeGreaterThanOrEqual(row >= 368 ? 96 : 62);
+  expect(box.width).toBeGreaterThanOrEqual(row >= 368 && !refined ? 96 : 62);
   const style = await post.evaluate((element) => {
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
     const probe = document.createElement('span');
@@ -50,6 +52,12 @@ test('the empty field never scrolls; it grows with the text and scrolls only pas
   await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(open);
   expect(await scrollable()).toBe(false);
   await text.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'));
+  if (await isRefined(page)) {
+    // The refined box shows the whole text, however long, and never scrolls it.
+    await expect.poll(async () => (await text.boundingBox())!.height).toBeGreaterThan(30 * 20);
+    expect(await scrollable()).toBe(false);
+    return;
+  }
   await expect.poll(async () => (await text.boundingBox())!.height).toBeLessThanOrEqual(169);
   await expect(text).toHaveAttribute('data-overflow', '');
 });
@@ -75,7 +83,10 @@ test('the counter appears near 2,200 characters and Post is blocked above it', a
 test('the camera offers photo and video', async ({ page }) => {
   const form = page.getByRole('form', { name: 'Create a post' });
   // The button shows on devices with a camera (touch screens); the test browser has none.
-  await expect(form.locator('button.composer-camera')).toHaveAttribute('aria-label', 'Take a photo or video');
+  if (await isRefined(page)) {
+    await form.getByRole('button', { name: 'Add to your post' }).click();
+    await expect(page.getByRole('dialog', { name: 'Add to your post' }).getByRole('button', { name: 'Camera' })).toBeEnabled();
+  } else await expect(form.locator('button.composer-camera')).toHaveAttribute('aria-label', 'Take a photo or video');
   const camera = form.locator('input[type=file][capture]');
   await expect(camera).toHaveAttribute('accept', 'image/*,video/*');
   await expect(camera).toHaveAttribute('capture', 'environment');

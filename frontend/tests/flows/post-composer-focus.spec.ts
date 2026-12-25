@@ -1,4 +1,4 @@
-import { openPostAttachmentChooser } from '../post-composer';
+import { chooseAudience, isRefined, openPlaces, openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 
 // Leaving the post composer (owner bug, 3 Dec 2026): a press outside or scrolling it out of view
@@ -54,6 +54,23 @@ for (const safari of [false, true]) {
   test(`the composer's own controls keep it open${safari ? ' (Safari focus)' : ''}`, async ({ page }) => {
     const { composer, field } = await openComposer(page);
     if (safari) await emulateSafariFocus(page);
+    if (await isRefined(page)) {
+      // Its buttons and sheets never close the box or take the text away; the cursor returns.
+      await chooseAudience(composer, 'Close friends');
+      await expect(composer).toHaveAttribute('data-expanded', 'true');
+      const places = await openPlaces(composer);
+      await expect(composer).toHaveAttribute('data-expanded', 'true');
+      await places.getByRole('button', { name: 'Close', exact: true }).click();
+      const files = page.waitForEvent('filechooser');
+      await openPostAttachmentChooser(composer);
+      await files;
+      await expect(composer).toHaveAttribute('data-expanded', 'true');
+      await field.click();
+      const sheet = await openPlaces(composer);
+      await page.mouse.click(2, 2);
+      await expect(sheet).toHaveCount(0);
+      return;
+    }
     const audience = composer.getByRole('button', { name: /^Audience:/ });
     await audience.click();
     await expect(composer.locator('.composer-audience')).toHaveAttribute('aria-expanded', 'true');

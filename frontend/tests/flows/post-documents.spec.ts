@@ -1,3 +1,4 @@
+import { expectBackdrop } from "../refined";
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { documentFiles } from "../fixtures/document-attachments.mjs";
@@ -16,7 +17,7 @@ test("the Posts plus moves the same draft and attachment into a blurred sheet an
   const sheet = page.getByRole("dialog", { name: "Create post", exact: true });
   await expect(sheet.getByRole("form", { name: "Create a post" })).toBeVisible();
   await expect(sheet).toHaveAttribute("data-bottom-sheet", "");
-  expect(await sheet.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backdropFilter)).toContain("blur(");
+  await expectBackdrop(sheet);
   expect(await formNode.evaluate((form) => form.closest("dialog")?.matches(":modal"))).toBe(true);
   await expect(field).toHaveValue("Workshop plans");
   await expect(composer.getByAltText("Photo preview")).toBeVisible();

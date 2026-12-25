@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectBackdrop } from '../refined';
 import { openLatestOwnPost } from '../latest-own-post';
 
 /**
@@ -52,7 +53,7 @@ test('another profile: its view buttons share the row too', async ({ page }) => 
   expect(Math.abs(own.y + own.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(2);
 });
 
-test('Post details is a small bottom sheet over a blurred page', async ({ page }) => {
+test('Post details is a small bottom sheet over a page that steps back', async ({ page }) => {
   await page.goto('/#posts');
   const pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="audience"]').click();
@@ -61,6 +62,6 @@ test('Post details is a small bottom sheet over a blurred page', async ({ page }
   await expect.poll(async () => { const box = (await sheet.boundingBox())!; return Math.round(box.y + box.height); }).toBe(1194);
   const box = (await sheet.boundingBox())!;
   expect(box.height, 'only as tall as its content').toBeLessThan(400);
-  expect(await sheet.evaluate((node) => getComputedStyle(node, '::backdrop').backdropFilter)).toContain('blur');
+  await expectBackdrop(sheet);
   await page.screenshot({ path: 'test-results/tablet/details.png' });
 });

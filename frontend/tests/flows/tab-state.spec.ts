@@ -1,3 +1,4 @@
+import { viewButton } from '../helpers';
 import { expect, test, type Page } from '@playwright/test';
 
 async function tab(page: Page, name: string) {
@@ -58,7 +59,7 @@ test('each tab restores its own detail and Back stays on the current tab', async
   await expect(pane.getByRole('heading', { name: /40C3/ })).toBeVisible();
   const event = new URL(page.url()).searchParams.get('panel');
   await tab(page, 'Posts');
-  await page.locator('.app-shell > .grid-fab').click();
+  await viewButton(page, 'grid').click();
   await page.locator('#main-content .section-list .post-grid-tile').first().click();
   await page.getByRole('button', { name: 'View post', exact: true }).click();
   await expect(pane.locator('.post-detail .post-card')).toBeVisible();
@@ -116,7 +117,7 @@ for (const { tab: name, hash, panel } of rootTabs) {
 for (const { tab: name, hash } of rootTabs.filter(({ tab }) => tab !== 'Chats')) {
   test(`reselecting ${name} returns its expanded map to the default view`, async ({ page }) => {
     await page.goto(`/#${hash}`);
-    const toggle = page.locator('.app-shell > .map-fab');
+    const toggle = viewButton(page, 'map');
     await toggle.click();
     await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
     await tab(page, name);

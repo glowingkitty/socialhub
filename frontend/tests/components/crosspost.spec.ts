@@ -1,9 +1,18 @@
+import { chooseAudience, isRefined } from '../post-composer';
 import { expect, test } from '@playwright/test';
 import { preview } from '../helpers';
 
 // Cross-posting through Buffer (docs/specs/crossposting.md) in the bare previews, against the
 // synthetic stand-in for the core's Buffer operations (crosspost-preview.ts). The key checks,
 // limits and sending against a mocked Buffer API run in Rust (crates/socialhub-server/tests/crosspost.rs).
+
+/** The refined box beside its profiles; these previews open the audience sheet over it. */
+async function closedAudience(page: import('@playwright/test').Page) {
+  const sheet = page.getByRole('dialog', { name: 'Who can see it?' });
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  return page.getByRole('form', { name: 'Create a post' });
+}
 
 test('Settings: a wrong key is explained, a right one shows the channels, defaults and mode', async ({ page }) => {
   await preview(page, 'BufferSettings');
@@ -100,6 +109,16 @@ test('Settings: connect, select and remove a second Buffer account', async ({ pa
 
 test('Composer: an audience can include channels from different Buffer accounts', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostMultiAccount');
+  const sent = () => expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
+    .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky', 'ch_studio'], mode: 'now' }]);
+  if (await isRefined(page)) {
+    const form = await closedAudience(page);
+    await expect(form.getByRole('switch', { name: /Ada on Mastodon/ })).toBeChecked();
+    await form.getByRole('switch', { name: /Ada’s studio/ }).click();
+    await expect(form.getByRole('switch', { name: /Ada’s studio/ })).toBeChecked();
+    await form.getByRole('button', { name: 'Post', exact: true }).click();
+    return sent();
+  }
   const dialog = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(dialog.getByRole('checkbox', { name: /Ada on Mastodon.*7f3a/ })).toBeChecked();
   const mastodonMarks = dialog.locator('.crosspost-platform-icon[data-service=mastodon]');
@@ -113,8 +132,7 @@ test('Composer: an audience can include channels from different Buffer accounts'
   await expect(studio).toBeChecked();
   await dialog.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
-    .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky', 'ch_studio'], mode: 'now' }]);
+  await sent();
 });
 
 test('Settings: connect a managed Discord channel and a Telegram channel', async ({ page }) => {
@@ -134,6 +152,18 @@ test('Settings: connect a managed Discord channel and a Telegram channel', async
 
 test('Composer: managed channels require immediate delivery', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostDirectQueue');
+  if (await isRefined(page)) {
+    // A profile that can't wait in the queue never counts as chosen, and says why when tapped.
+    const form = await closedAudience(page);
+    for (const service of ['Discord', 'Telegram']) {
+      const profile = form.getByRole('switch', { name: new RegExp(service) });
+      if (!await profile.getAttribute('data-wrong')) await profile.click();
+      await expect(profile).not.toBeChecked();
+      await expect(form.locator('.post-box-notes li').filter({ hasText: `${service}: ` })).toContainText('requires Post immediately');
+    }
+    await expect(form.getByRole('switch', { name: /Ada on Mastodon/ })).toBeEnabled();
+    return;
+  }
   const dialog = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(dialog.getByRole('checkbox', { name: /Discord.*requires Post immediately/ })).toBeDisabled();
   await expect(dialog.getByRole('checkbox', { name: /Telegram.*requires Post immediately/ })).toBeDisabled();
@@ -150,6 +180,20 @@ test('Settings: guests and the demo are told Buffer needs an account', async ({ 
 
 test('Composer: Buffer toggles are part of Everyone and hidden for private audiences', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostPrivate');
+  if (await isRefined(page)) {
+    const form = page.getByRole('form', { name: 'Create a post' });
+    await expect(form.getByRole('switch')).toHaveCount(0);
+    await chooseAudience(form, 'Everyone');
+    await expect(form.getByRole('switch', { name: /Ada on Mastodon/ })).toBeChecked();
+    const profile = form.getByRole('switch', { name: /ada\.example\.org/ });
+    await profile.click();
+    await expect(profile).not.toBeChecked();
+    await chooseAudience(form, 'Close friends');
+    await expect(form.getByRole('switch')).toHaveCount(0);
+    await chooseAudience(form, 'Everyone');
+    await expect(profile).not.toBeChecked();
+    return;
+  }
   await page.getByRole('button', { name: /^Audience:/ }).click();
   const audience = page.getByRole('dialog', { name: 'Choose audience' });
   await expect(audience.getByRole('checkbox')).toHaveCount(0);
@@ -166,6 +210,19 @@ test('Composer: Buffer toggles are part of Everyone and hidden for private audie
 
 test('Composer: selected platforms constrain text and incompatible attachments turn off a platform', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostPicker');
+  if (await isRefined(page)) {
+    const form = await closedAudience(page);
+    const submit = form.getByRole('button', { name: 'Post', exact: true });
+    await expect(form.locator('[data-note-for=ch_bluesky]')).toContainText('allows 300 characters; this post has 353');
+    await expect(form.locator('[data-note-for=ch_mastodon]')).toContainText('4 photos');
+    await expect(form.getByRole('switch', { name: /Ada on Mastodon/ })).not.toBeChecked();
+    await expect(submit).toHaveCount(0);
+    await form.getByRole('textbox', { name: 'Your post' }).fill('Market day!');
+    await expect(submit).toBeEnabled();
+    await expect(form.locator('[data-note-for=ch_bluesky]')).toHaveCount(0);
+    for (const name of [/Bluesky/, /Instagram/]) await expect(form.getByRole('switch', { name })).toBeChecked();
+    return;
+  }
   const picker = page.getByRole('group', { name: 'Also post to your connected accounts' });
   await expect(picker).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Bluesky allows 300 characters' })).toBeVisible();
@@ -184,7 +241,7 @@ test('Composer: selected platforms constrain text and incompatible attachments t
 for (const [mode, variant] of [['now', 'crosspostPublic'], ['queue', 'crosspostQueued']] as const) {
   test(`Composer sends to the chosen Buffer channels using the global ${mode} setting`, async ({ page }) => {
     await preview(page, 'PostComposer', variant);
-    await page.getByLabel('Your post').focus();
+    await page.getByRole('textbox', { name: 'Your post' }).focus();
     await page.getByRole('button', { name: 'Post', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
       .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky'], mode }]);

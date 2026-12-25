@@ -5,6 +5,7 @@
 // the side-by-side layout from 900px like any window, profile headers and share screens that fit
 // the short height, and full-screen viewers that show the whole image (aspect-fit).
 // Native: SocialHubUITests/LandscapeTests.swift, SocialHubKit LandscapeLayout.
+import { isRefined } from '../post-composer';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 test.beforeEach(({}, info) => {
@@ -56,7 +57,7 @@ for (const size of SIZES) {
         await noOverflow(page);
         await inSafeArea(page.locator('.bottom-nav'), size);
         await inSafeArea(page.locator('.app-shell > .add-fab'), size);
-        await inSafeArea(page.locator('.header-left .more-toggle'), size);
+        await inSafeArea(page.locator('.app-header .more-toggle'), size);
         await inSafeArea(page.locator('.header-right .share'), size);
         const filter = page.locator('.filter-fab').filter({ visible: true });
         if (await filter.count()) await inSafeArea(filter.first(), size);
@@ -71,9 +72,9 @@ for (const size of SIZES) {
       await noOverflow(page);
       const box = (await pane.boundingBox())!;
       if (wide(size)) {
-        // The list keeps its 430px column after the left inset; the pane ends 14px before the right one.
-        expect(box.x).toBeGreaterThanOrEqual(430 + size.side - 1);
-        expect(Math.round(size.width - box.x - box.width)).toBe(14 + size.side);
+        // The list keeps its column (430px, refined 400px) after the left inset; the pane ends 14px before the right one.
+        expect(box.x).toBeGreaterThanOrEqual((await isRefined(page) ? 400 : 430) + size.side - 1);
+        expect(Math.round(size.width - box.x - box.width)).toBe((await isRefined(page) ? 16 : 14) + size.side);
       } else {
         expect(Math.round(box.x)).toBe(0);
         expect(Math.round(box.width)).toBe(size.width);

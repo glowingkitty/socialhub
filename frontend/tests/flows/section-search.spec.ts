@@ -1,3 +1,4 @@
+import { GATHERING, searchField, searchStatus, viewButton } from '../helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import * as fixtures from '../../src/lib/fixtures';
@@ -5,7 +6,7 @@ import * as fixtures from '../../src/lib/fixtures';
 async function shortcut(page: Page, section: string, query: string) {
   await expect(page.locator('#main-content')).toBeAttached();
   await page.keyboard.press('Control+f');
-  const field = page.getByRole('textbox', { name: `Search ${section}`, exact: true });
+  const field = searchField(page, `Search ${section}`);
   await expect(field).toBeFocused();
   await field.fill(query);
   return field;
@@ -16,15 +17,15 @@ test('keyboard search filters People and Chats and escapes without capturing bro
   const lena = page.locator('.profile-card').filter({ has: page.locator('mark', { hasText: 'Lena' }) });
   await expect(page.locator('.profile-card').first()).toBeVisible();
   await page.getByRole('button', { name: 'Search and filter', exact: true }).press('/');
-  const field = page.getByRole('textbox', { name: 'Search people' });
+  const field = searchField(page, 'Search people');
   await expect(field).toBeFocused();
   await field.fill('LÉNA');
   await expect(lena).toHaveCount(1);
-  await expect(page.locator('.global-search-status')).toHaveText('1 result');
+  await expect(searchStatus(page)).toHaveText('1 result');
   await page.keyboard.press('/');
   await expect(field).toHaveValue('LÉNA/');
-  await expect(page.locator('.global-search-status')).toHaveText('No results');
-  await expect(page.locator('.app-shell > .filter-fab')).toBeVisible();
+  await expect(searchStatus(page)).toHaveText('No results');
+  await expect(viewButton(page, 'filter')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(field).toHaveCount(0);
   await expect(page.locator('mark')).toHaveCount(0);
@@ -34,14 +35,14 @@ test('keyboard search filters People and Chats and escapes without capturing bro
   // Chats match the title and the last message; the group's last message is now Marco's (be9c5b27).
   await shortcut(page, 'chats', 'EXTENSION CORD');
   await expect(page.locator('.chat-item').filter({ hasText: 'Friday Makers' })).toBeVisible();
-  await expect(page.locator('.global-search-status')).toHaveText('1 result');
+  await expect(searchStatus(page)).toHaveText('1 result');
 
   await page.goto('/#add_contact');
   expect(await page.evaluate(() => {
     const keyboard = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true });
     return document.body.dispatchEvent(keyboard);
   })).toBe(true);
-  await expect(page.locator('.global-search')).toHaveCount(0);
+  await expect(page.locator('.global-search, .search-bar')).toHaveCount(0);
 });
 
 test('Posts search highlights in cards and the viewer and retains the matching set across views', async ({ page }) => {
@@ -52,8 +53,8 @@ test('Posts search highlights in cards and the viewer and retains the matching s
   const post = main.locator('[data-post-id="demo-post-folded-light"]');
   await expect(post.locator('.post-text mark')).toHaveText('lamp prototype');
   await expect(main.locator('.post-card')).toHaveCount(1);
-  const view = page.locator('.app-shell > .grid-fab');
-  const map = page.locator('.app-shell > .map-fab');
+  const view = viewButton(page, 'grid');
+  const map = viewButton(page, 'map');
   await view.click();
   await expect(post).toBeVisible();
   await expect(main.locator('.post-grid-tile')).toHaveCount(1);
@@ -87,19 +88,19 @@ for (const [section, query, expected, mapName] of [
   test(`${section} search highlights the matching card and filters its map pins`, async ({ page }) => {
     await mockPlaces(page);
     await page.goto(`/#${section}`);
-    await expect(page.locator('.gathering').first()).toBeVisible();
+    await expect(page.locator(GATHERING).first()).toBeVisible();
     await shortcut(page, section, query);
     const main = page.locator('#main-content');
-    await expect(main.locator('.gathering mark').first()).toHaveText(expected);
-    await expect(page.locator('.global-search-status')).toHaveText('1 result');
-    await expect(main.locator('.gathering')).toHaveCount(1);
+    await expect(main.locator(`:is(${GATHERING}) mark`).first()).toHaveText(expected);
+    await expect(searchStatus(page)).toHaveText('1 result');
+    await expect(main.locator(GATHERING)).toHaveCount(1);
     await page.getByRole('button', { name: 'Show map', exact: true }).click();
     const map = page.getByRole('region', { name: mapName, exact: true });
     await expect(map.locator('.community-pin-label')).toHaveCount(1);
-    await expect(page.locator('.app-shell > .grid-fab')).toHaveCount(0);
+    await expect(viewButton(page, 'grid')).toHaveCount(0);
     await page.getByRole('button', { name: 'Hide map', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Show map', exact: true })).toBeVisible();
-    await expect(main.locator('.gathering mark').first()).toHaveText(expected);
+    await expect(main.locator(`:is(${GATHERING}) mark`).first()).toHaveText(expected);
   });
 }
 
@@ -133,7 +134,7 @@ test('Cmd+F intercepts Find on Mac and highlights a whole emoji grapheme', async
   await page.goto('/#posts');
   await expect(page.locator('.post-card').first()).toBeVisible();
   await page.keyboard.press('Meta+f');
-  const field = page.getByRole('textbox', { name: 'Search posts' });
+  const field = searchField(page, 'Search posts');
   await expect(field).toBeFocused();
   await field.fill('🎨');
   const post = page.locator('[data-post-id="emoji-search-post"] .post-text');
@@ -164,18 +165,18 @@ for (const [section, mapName] of [
     await page.addInitScript((seed) => localStorage.setItem('socialhub-ui-demo-v1', JSON.stringify(seed)), data);
     await page.goto(`/#${section}`);
     const main = page.locator('#main-content');
-    await expect(main.locator('.gathering').first()).toBeVisible();
+    await expect(main.locator(GATHERING).first()).toBeVisible();
     const field = await shortcut(page, section, 'CERAMIQUE');
     for (const [query, original] of [['CERAMIQUE', 'Céramique'], ['PEARLS', 'pêarls'], ['SAFFRON', 'Saffrón'], ['LEONORA', 'Leónora']]) {
       await field.fill(query);
-      await expect(main.locator('.gathering mark')).toHaveText(original);
-      await expect(main.locator('.gathering')).toHaveCount(1);
+      await expect(main.locator(`:is(${GATHERING}) mark`)).toHaveText(original);
+      await expect(main.locator(GATHERING)).toHaveCount(1);
       await expect(page.getByRole('status').filter({ hasText: /^1 result$/ })).toBeVisible();
     }
 
     const controls = page.locator('.app-shell');
-    const mapToggle = controls.locator(':scope > .map-fab');
-    await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
+    const mapToggle = viewButton(page, 'map');
+    await expect(viewButton(page, 'grid')).toHaveCount(0);
     await mapToggle.click();
     await expect(mapToggle).toHaveAttribute('aria-pressed', 'true');
     const accent = await controls.locator(':scope > .add-fab').evaluate((button) => getComputedStyle(button).backgroundColor);
@@ -184,23 +185,23 @@ for (const [section, mapName] of [
     const map = main.getByRole('region', { name: mapName, exact: true });
     await expect(map.locator('.community-pin-label')).toHaveText('Céramique study');
     await field.fill('Empty unique query');
-    await expect(page.locator('.global-search-status')).toHaveText('No results');
+    await expect(searchStatus(page)).toHaveText('No results');
     await expect(map.locator('.community-pin-label')).toHaveCount(0);
     await expect(mapToggle).toBeVisible();
-    await expect(controls.locator(':scope > .filter-fab')).toBeVisible();
+    await expect(viewButton(page, 'filter')).toBeVisible();
     await field.fill('LEONORA');
     await mapToggle.click();
     await expect(mapToggle).toHaveAttribute('aria-pressed', 'false');
-    await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
+    await expect(viewButton(page, 'grid')).toHaveCount(0);
     await page.getByRole('button', { name: 'View Céramique study', exact: true }).click();
     await expect(page.locator('#context-pane article .information mark')).toHaveText('Leónora');
     await page.keyboard.press('Escape');
-    await expect(page.locator('.global-search')).toHaveCount(0);
+    await expect(page.locator('.global-search, .search-bar')).toHaveCount(0);
     await expect(page.locator('#context-pane article mark')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.locator('#context-pane')).toHaveCount(0);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.getByRole('link', { name: section === 'events' ? 'Events' : 'Spaces', exact: true }).click();
-    await expect(controls.locator(':scope > .grid-fab')).toHaveCount(0);
+    await expect(viewButton(page, 'grid')).toHaveCount(0);
   });
 }

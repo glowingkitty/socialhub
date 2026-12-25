@@ -1,6 +1,7 @@
+import { isRefined } from '../post-composer';
 import { test, expect, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
-import { expectIconToggle } from '../helpers';
+import { expectIconToggle, GATHERING } from '../helpers';
 
 // Floating controls (filter, map, plus) live in the app shell: switching tabs never
 // remounts them, and they only fade/scale when their visibility actually changes.
@@ -13,11 +14,11 @@ test('tab switching keeps the floating buttons mounted and steady', { tag: '@mot
   await expect(page.locator('.filter-fab')).toBeVisible();
   // Tag the nodes: a remount would drop the tag.
   await page.evaluate(() => {
-    for (const selector of ['.filter-fab', '.view-fab', '.add-fab']) (document.querySelector(selector) as HTMLElement).dataset.tagged = 'yes';
+    for (const selector of ['.filter-fab', '.map-fab', '.add-fab']) (document.querySelector(selector) as HTMLElement).dataset.tagged = 'yes';
     const samples: Record<string, number[]> = { filter: [], view: [], add: [] };
     (window as unknown as { __fab: Record<string, number[]> }).__fab = samples;
     const frame = () => {
-      for (const [key, selector] of [['filter', '.filter-fab'], ['view', '.view-fab'], ['add', '.add-fab']] as const)
+      for (const [key, selector] of [['filter', '.filter-fab'], ['view', '.map-fab'], ['add', '.add-fab']] as const)
         samples[key].push(Number(getComputedStyle(document.querySelector(selector)!).opacity));
       requestAnimationFrame(frame);
     };
@@ -38,10 +39,14 @@ test('tab switching keeps the floating buttons mounted and steady', { tag: '@mot
 
   // Chats has no map: the map button fades and scales out (still mounted).
   await tab(page, 'Chats').click();
-  const view = page.locator('.view-fab');
+  const view = page.locator('.map-fab');
   await expect(view).toHaveClass(/fab-hidden/);
-  await expect.poll(() => view.evaluate((element) => getComputedStyle(element).opacity)).toBe('0');
-  expect(await view.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
+  // The refined row closes up around it instead of fading it.
+  if (await isRefined(page)) await expect(view).toBeHidden();
+  else {
+    await expect.poll(() => view.evaluate((element) => getComputedStyle(element).opacity)).toBe('0');
+    expect(await view.evaluate((element) => getComputedStyle(element).transitionProperty)).toContain('opacity');
+  }
   await expect(page.locator('[data-tagged="yes"]')).toHaveCount(3);
   // The filter button opens this section's panel.
   await page.getByRole('button', { name: 'Search and filter' }).click();
@@ -82,9 +87,9 @@ for (const [section, kind] of [['events', 'events'], ['spaces', 'spaces']] as co
     await expect(map.getByRole('button', { name: /larger map|expand/i })).toHaveCount(0);
     const collapsed = (await map.boundingBox())!;
     const list = page.locator(`.list.sc-${section}page`);
-    const firstCard = list.locator('.gathering').first();
+    const firstCard = list.locator(GATHERING).first();
     const cardTop = (await firstCard.boundingBox())!.y;
-    const toggle = page.locator('.view-fab');
+    const toggle = page.locator('.map-fab');
     await expectIconToggle(toggle, false);
     await toggle.click();
     // Clip-path reveal from the slot to the whole screen (ease-in-out).

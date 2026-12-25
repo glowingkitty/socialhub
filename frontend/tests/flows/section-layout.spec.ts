@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { showAllPosts } from '../helpers';
+import { GATHERING, showAllPosts, viewButton } from '../helpers';
 
 // One layout for People, Posts, Events and Spaces: the list grouped by place, nearest
 // first, with two-line headings (People and Posts also by relationship: close friends,
@@ -44,10 +44,10 @@ for (const section of ['events', 'spaces'] as const) {
     expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
     for (const [kicker] of groups.slice(1).filter(([kicker]) => kicker)) expect(kicker).toBe(`${noun} around`);
     // The map button (or a tap) expands the same map to full screen; the list icon goes back.
-    await page.locator('.view-fab').click();
+    await viewButton(page, 'map').click();
     await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(page.viewportSize()!.height);
     await expect(map.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
-    await page.locator('.view-fab').click();
+    await viewButton(page, 'map').click();
     await expect.poll(async () => Math.round((await map.boundingBox())!.height)).toBe(Math.round(mapBox.height));
   });
 }
@@ -70,11 +70,11 @@ for (const section of ['people', 'posts'] as const) {
     const cities = [...new Set(groups.filter(([kicker]) => kicker).map(([, city]) => city))];
     if (section === 'posts') expect(cities.slice(0, 3)).toEqual(['Berlin', 'Potsdam', 'Leipzig']);
     // The map button still shows the full map (fading in; no title over it).
-    await page.locator('.view-fab').click();
+    await viewButton(page, 'map').click();
     const map = page.getByRole('region', { name: MAPS[section] });
     await expect.poll(async () => Math.round((await map.boundingBox())?.height ?? 0)).toBe(page.viewportSize()!.height);
     await expect(page.getByRole('heading', { name: /around Berlin/ })).toHaveCount(0);
-    await page.locator('.view-fab').click();
+    await viewButton(page, 'map').click();
     await expect(map).toBeHidden();
   });
 }
@@ -87,7 +87,7 @@ test('sorts: Newest groups posts by day, Upcoming groups events by week, A–Z i
   expect((await headings(page)).map(([, title]) => title)).toEqual(['Today', 'This week', 'Earlier']);
   await expect(page.locator('.group-kicker')).toHaveCount(0);
   // The sort counts as a filter; Reset brings back "Nearby first".
-  await expect(page.locator('.filter-fab')).toHaveAttribute('data-active', /.*/);
+  await expect(viewButton(page, 'filter')).toHaveAttribute('data-active', /.*/);
   await page.getByRole('button', { name: 'Search and filter' }).click();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('radio', { name: 'Nearby first' })).toBeChecked();
@@ -119,7 +119,7 @@ test('desktop: a pin on the full map opens the detail beside a full-height map i
   await page.goto('/#events');
   const map = page.getByRole('region', { name: 'Map of events' }).first();
   await map.locator('.community-leaflet-map').evaluate((element: HTMLElement) => (element.dataset.tag = 'same'));
-  await page.locator('.view-fab').click();
+  await viewButton(page, 'map').click();
   await expect.poll(async () => Math.round((await map.boundingBox())!.width)).toBe(1440);
   await map.getByRole('button', { name: 'View Neurodivergent Crafting Night on events map' }).click();
   const pane = page.getByRole('region', { name: 'Event details' });
@@ -142,7 +142,7 @@ test('desktop: a pin on the full map opens the detail beside a full-height map i
     return p.x >= 0 && p.x + 20 <= 416 && p.y > 60 && p.y < 800;
   }).toBe(true);
   // The list stays hidden; closing the panel animates the map back to full width.
-  await expect(page.locator('.section-list .gathering').first()).toBeHidden();
+  await expect(page.locator(`.section-list :is(${GATHERING})`).first()).toBeHidden();
   await pane.getByRole('button', { name: /Events/ }).first().click();
   await expect.poll(async () => Math.round((await map.boundingBox())!.width)).toBe(1440);
 });
