@@ -12,7 +12,11 @@
 //!   "post now" or "add to queue"), stored as pending rows without the key.
 //! * `POST /posts/{id}/crossposts/send`: once the post has passed moderation and is published,
 //!   upload its full-quality media (already without metadata, see `socialhub-media-meta`) to
-//!   Buffer and create one Buffer post per channel. Retrying sends only failed rows.
+//!   Buffer and create one Buffer post per channel. Retrying sends only failed rows. The job runs
+//!   on its own task: a client that stops waiting (native apps give up after 30 s, a large video
+//!   takes longer) must not cancel it halfway. A result Buffer didn't confirm stays `sending` with
+//!   a reason (`checking` in the view) until Buffer was asked for the post (`lookup.rs`); it is
+//!   never sent again before that.
 //! * `GET /crossposts/pending`: published posts whose cross-posts still wait for the author's
 //!   device (it holds the key), e.g. after a post was held for review.
 //!
@@ -26,6 +30,7 @@ use crate::{
     state::AppState,
 };
 mod direct;
+mod lookup;
 use axum::{
     extract::{OriginalUri, Path, State},
     http::HeaderMap,
@@ -34,6 +39,7 @@ use axum::{
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use direct::{Destination, Provider};
+use lookup::{Found, Unclear};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::PgConnection;
@@ -96,6 +102,7 @@ fn key(value: &str) -> Result<String> {
 }
 
 /// Buffer's API with one author's key for one request.
+#[derive(Clone)]
 struct Buffer {
     api: String,
     uploads: String,
@@ -118,7 +125,7 @@ impl Buffer {
                 .to_owned(),
             key,
             http: crate::http::builder()
-                .timeout(TIMEOUT)
+                .timeout(s.settings.crosspost_timeout)
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .map_err(|_| unreachable())?,
@@ -135,7 +142,16 @@ impl Buffer {
             .body(json!({"query": query, "variables": variables}).to_string())
             .send()
             .await
-            .map_err(|_| unreachable())?;
+            .map_err(|e| {
+                // Only a failed connection proves that Buffer never got the request.
+                if e.is_connect() {
+                    unreachable()
+                } else if e.is_timeout() {
+                    ApiError::new(502, "buffer_timeout")
+                } else {
+                    ApiError::new(502, "buffer_interrupted")
+                }
+            })?;
         let status = response.status().as_u16();
         let retry = retry_after(response.headers());
         let body: Value = response
@@ -149,6 +165,7 @@ impl Buffer {
             401 => return Err(ApiError::invalid("buffer_key_invalid")),
             403 => return Err(ApiError::invalid("buffer_key_scope")),
             429 => return Err(ApiError::new(429, "buffer_rate_limited").retry_after(retry)),
+            400..=499 if status != 408 => return Err(ApiError::new(502, "buffer_rejected")),
             _ => return Err(ApiError::new(502, "buffer_unavailable")),
         }
         if let Some(error) = body["errors"].as_array().and_then(|e| e.first()) {
@@ -157,6 +174,9 @@ impl Buffer {
                 Some("FORBIDDEN") => ApiError::invalid("buffer_key_scope"),
                 Some("RATE_LIMIT_EXCEEDED") => {
                     ApiError::new(429, "buffer_rate_limited").retry_after(retry)
+                }
+                Some("GRAPHQL_PARSE_FAILED" | "GRAPHQL_VALIDATION_FAILED" | "BAD_USER_INPUT") => {
+                    ApiError::new(502, "buffer_rejected")
                 }
                 _ => ApiError::new(502, "buffer_error"),
             });
@@ -340,6 +360,17 @@ fn failure_text(error: &ApiError) -> String {
     }
 }
 
+/// Why it is unknown whether Buffer took the post, or None when it certainly didn't.
+fn unclear_reason(error: &ApiError) -> Option<&'static str> {
+    Some(match error.detail.as_str() {
+        "buffer_timeout" => "Buffer took too long to answer.",
+        "buffer_interrupted" => "The connection to Buffer broke before it answered.",
+        "buffer_unavailable" | "buffer_error" => "Buffer had a server error.",
+        _ => return None,
+    })
+}
+const UNCLEAR_ANSWER: &str = "Buffer’s answer was incomplete.";
+
 /// Check a key and list its channels: `{organizations:[{id,name}], channels:[…]}`.
 #[derive(Deserialize)]
 struct KeyOnly {
@@ -427,6 +458,8 @@ struct Row {
     remote_id: Option<String>,
     remote_url: Option<String>,
     due_at: Option<chrono::DateTime<chrono::Utc>>,
+    attempts: i32,
+    created_at: chrono::DateTime<chrono::Utc>,
     updated_at: chrono::DateTime<chrono::Utc>,
 }
 impl Row {
@@ -435,10 +468,11 @@ impl Row {
             "channel_id": self.channel_id, "service": self.service, "label": self.label,
             "mode": self.mode, "status": self.status, "message": self.message,
             "url": self.remote_url, "due_at": self.due_at, "updated_at": self.updated_at,
+            "checking": self.status == "sending" && self.message.is_some(),
         })
     }
 }
-const COLUMNS: &str = "channel_id, organization_id, service, label, notification, mode, status, message, remote_id, remote_url, due_at, updated_at";
+const COLUMNS: &str = "channel_id, organization_id, service, label, notification, mode, status, message, remote_id, remote_url, due_at, attempts, created_at, updated_at";
 
 /// Only successful destinations with a permalink are visible to other readers.
 pub(crate) const PUBLIC_LINKS: &str =
@@ -733,129 +767,256 @@ async fn send(
     } else {
         None
     };
-    if let Some(buffer) = buffer.as_ref().filter(|_| body.pending_only) {
-        refresh_delivery(&mut c, buffer, &id, &account.id, &only).await?;
+    drop(c);
+    let job = tokio::spawn(deliver(Delivery {
+        s: s.clone(),
+        id: id.clone(),
+        author: account.id.clone(),
+        post,
+        scheduled,
+        only,
+        pending_only: body.pending_only,
+        provider: body.provider,
+        buffer,
+        direct,
+    }));
+    // Large media outlasts the apps' request limit. The job goes on; the rows tell how it went.
+    if let Ok(Ok(result)) = tokio::time::timeout(s.settings.crosspost_answer, job).await {
+        result?;
+    }
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(
+        json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
+    ))
+}
+
+/// One request to pass a post on, with the author's transient key.
+struct Delivery {
+    s: AppState,
+    id: String,
+    author: String,
+    post: Post,
+    scheduled: Option<chrono::DateTime<chrono::Utc>>,
+    only: Vec<String>,
+    pending_only: bool,
+    provider: Provider,
+    buffer: Option<Buffer>,
+    direct: Option<Destination>,
+}
+
+/// Claim the waiting rows and publish them. Runs detached from the client's connection.
+async fn deliver(d: Delivery) -> Result<()> {
+    let text = d.post.payload["text"].as_str().unwrap_or("").to_owned();
+    if let Some(buffer) = &d.buffer {
+        if d.pending_only {
+            let mut c = d.s.pool.acquire().await?;
+            refresh_delivery(&mut c, buffer, &d.id, &d.author, &d.only).await?;
+        }
+        let unclear = Unclear {
+            post: &d.id,
+            author: &d.author,
+            text: &text,
+            channels: &d.only,
+            scheduled: d.scheduled,
+        };
+        lookup::settle(&d.s.pool, buffer, &unclear, false, true).await?;
     }
     // A direct API may have accepted a request that was interrupted locally.
     // Ask the author to check the destination before retrying an ambiguous delivery.
-    if direct.is_some() {
+    if d.direct.is_some() {
         sqlx::query(
             "UPDATE crossposts SET status='failed', updated_at=now(),
             message='Delivery was interrupted. Check the destination before retrying.'
             WHERE post_id=$1 AND author_id=$2 AND channel_id = ANY($3::text[])
             AND service=$4 AND status='sending' AND updated_at < now() - interval '10 minutes'",
         )
-        .bind(&id)
-        .bind(&account.id)
-        .bind(&only)
-        .bind(body.provider.service())
-        .execute(&mut *c)
+        .bind(&d.id)
+        .bind(&d.author)
+        .bind(&d.only)
+        .bind(d.provider.service())
+        .execute(&d.s.pool)
         .await?;
     }
     // Claim the rows, so two devices never send the same post twice.
-    let mut claim = s.pool.begin().await?;
+    let mut claim = d.s.pool.begin().await?;
     let current = sqlx::query_as::<_, (String, Option<chrono::DateTime<chrono::Utc>>)>(
         "SELECT status, scheduled_at FROM posts WHERE id=$1 FOR UPDATE",
     )
-    .bind(&id)
+    .bind(&d.id)
     .fetch_optional(&mut *claim)
     .await?;
-    if current != Some((post.status.clone(), post.scheduled_at)) {
+    if current != Some((d.post.status.clone(), d.post.scheduled_at)) {
         return Err(ApiError::new(409, "crosspost_post_unavailable"));
     }
+    // Rows still `sending` are never claimed, however old: Buffer may have the post.
     let claimed: Vec<Row> = sqlx::query_as(&format!(
         "UPDATE crossposts SET status='sending', attempts=attempts+1, message=NULL, updated_at=now()
          WHERE post_id=$1 AND author_id=$2
-           AND (status='pending' OR (status='failed' AND NOT $4)
-                OR ($5 = 'buffer' AND NOT $6 AND status='sending' AND updated_at < now() - interval '10 minutes'))
+           AND (status='pending' OR (status='failed' AND NOT $4))
            AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[]))
            AND (mode='schedule')=$6
            AND CASE WHEN $5 = 'buffer' THEN service NOT IN ('discord','telegram') ELSE service = $5 END
          RETURNING {COLUMNS}"
     ))
-    .bind(&id)
-    .bind(&account.id)
-    .bind(&only)
-    .bind(body.pending_only)
-    .bind(body.provider.service())
-    .bind(scheduled.is_some())
+    .bind(&d.id)
+    .bind(&d.author)
+    .bind(&d.only)
+    .bind(d.pending_only)
+    .bind(d.provider.service())
+    .bind(d.scheduled.is_some())
     .fetch_all(&mut *claim)
     .await?;
     claim.commit().await?;
     if claimed.is_empty() {
-        return Ok(Json(
-            json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
+        return Ok(());
+    }
+    // A sign of life, so a long upload is never taken for an interrupted one.
+    let channels: Vec<String> = claimed.iter().map(|row| row.channel_id.clone()).collect();
+    let alive = async {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            let _ = sqlx::query(
+                "UPDATE crossposts SET updated_at=now() WHERE post_id=$1 AND author_id=$2
+                 AND channel_id=ANY($3) AND status='sending' AND message IS NULL",
+            )
+            .bind(&d.id)
+            .bind(&d.author)
+            .bind(&channels)
+            .execute(&d.s.pool)
+            .await;
+        }
+    };
+    let unclear = tokio::select! {
+        result = publish(&d, &text, claimed) => result?,
+        () = alive => unreachable!(),
+    };
+    if let (Some(buffer), false) = (d.buffer.clone(), unclear.is_empty()) {
+        let (pool, id, author, scheduled) = (d.s.pool.clone(), d.id, d.author, d.scheduled);
+        tokio::spawn(async move {
+            let unclear = Unclear {
+                post: &id,
+                author: &author,
+                text: &text,
+                channels: &unclear,
+                scheduled,
+            };
+            // Buffer lists a post it just took within seconds; "it isn't there" needs more time.
+            // Afterwards the author's device asks again (`GET /crossposts/pending`).
+            for (wait, decide) in [(3, false), (12, false), (75, true)] {
+                tokio::time::sleep(Duration::from_secs(wait)).await;
+                let _ = lookup::settle(&pool, &buffer, &unclear, true, decide).await;
+            }
+        });
+    }
+    Ok(())
+}
+
+/// Publish claimed rows, saving each result at once. Returns the channels Buffer didn't confirm.
+async fn publish(d: &Delivery, text: &str, claimed: Vec<Row>) -> Result<Vec<String>> {
+    let pool = &d.s.pool;
+    let buffer = d.buffer.as_ref();
+    let mut waiting = Vec::new();
+    for row in claimed {
+        // Before any second attempt: did an earlier one reach Buffer after all?
+        let outcome = match buffer {
+            Some(buffer) if row.attempts > 1 => {
+                let taken = lookup::taken(pool, &d.author, &d.id, &row).await?;
+                match lookup::find(buffer, &row, text, d.scheduled, &taken).await {
+                    Found::Yes(outcome) if outcome.status != "failed" => Some(outcome),
+                    Found::Unknown(reason) => Some(Outcome::failed(format!(
+                        "Couldn’t check whether Buffer already has this post, so it wasn’t sent again. {reason}"
+                    ))),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        match outcome {
+            Some(outcome) => {
+                save(pool, buffer, &d.id, &d.author, &row.channel_id, &outcome).await?
+            }
+            None => waiting.push(row),
+        }
+    }
+    if waiting.is_empty() {
+        return Ok(Vec::new());
+    }
+    let media = post_media(&d.s, &d.post.payload).await;
+    let mut unclear = Vec::new();
+    // Upload each file once per Buffer organization.
+    let mut assets: BTreeMap<String, std::result::Result<Vec<(bool, String)>, String>> =
+        BTreeMap::new();
+    for row in &waiting {
+        let outcome = match (&media, &d.direct, buffer) {
+            (Err(message), _, _) => Outcome::failed(message.clone()),
+            (Ok(media), Some(direct), _) => direct.publish(text, media).await,
+            (Ok(media), None, Some(buffer)) => {
+                if !assets.contains_key(&row.organization_id) {
+                    let uploaded = upload_all(buffer, &row.organization_id, media).await;
+                    assets.insert(row.organization_id.clone(), uploaded);
+                }
+                match &assets[&row.organization_id] {
+                    Err(message) => Outcome::failed(message.clone()),
+                    Ok(ids) => create_post(buffer, row, text, ids, d.scheduled).await,
+                }
+            }
+            (Ok(_), None, None) => Outcome::failed(UNAVAILABLE.into()),
+        };
+        if outcome.status == "sending" {
+            unclear.push(row.channel_id.clone());
+        }
+        save(pool, buffer, &d.id, &d.author, &row.channel_id, &outcome).await?;
+    }
+    Ok(unclear)
+}
+
+async fn upload_all(
+    buffer: &Buffer,
+    organization: &str,
+    media: &[Media],
+) -> std::result::Result<Vec<(bool, String)>, String> {
+    let mut ids = Vec::new();
+    for item in media {
+        ids.push((
+            item.video,
+            buffer
+                .upload(organization, &item.filename, &item.bytes)
+                .await?,
         ));
     }
-    drop(c);
-    let text = post.payload["text"].as_str().unwrap_or("").to_owned();
-    let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
-    match post_media(&s, &post.payload).await {
-        Err(message) => {
-            for row in &claimed {
-                results.insert(row.channel_id.clone(), Outcome::failed(message.clone()));
-            }
-        }
-        Ok(media) => {
-            if let Some(direct) = direct {
-                for row in &claimed {
-                    let outcome = direct.publish(&text, &media).await;
-                    results.insert(row.channel_id.clone(), outcome);
-                }
-            } else if let Some(buffer) = &buffer {
-                // Upload each file once per Buffer organization.
-                let mut assets: BTreeMap<String, std::result::Result<Vec<(bool, String)>, String>> =
-                    BTreeMap::new();
-                for row in &claimed {
-                    if assets.contains_key(&row.organization_id) {
-                        continue;
-                    }
-                    let mut ids = Vec::new();
-                    let mut failed = None;
-                    for item in &media {
-                        match buffer
-                            .upload(&row.organization_id, &item.filename, &item.bytes)
-                            .await
-                        {
-                            Ok(asset) => ids.push((item.video, asset)),
-                            Err(message) => {
-                                failed = Some(message);
-                                break;
-                            }
-                        }
-                    }
-                    assets.insert(row.organization_id.clone(), failed.map_or(Ok(ids), Err));
-                }
-                for row in &claimed {
-                    let outcome = match &assets[&row.organization_id] {
-                        Err(message) => Outcome::failed(message.clone()),
-                        Ok(ids) => create_post(buffer, row, &text, ids, scheduled).await,
-                    };
-                    results.insert(row.channel_id.clone(), outcome);
-                }
-            }
-        }
-    }
-    let mut c = s.pool.acquire().await?;
-    for (channel, outcome) in &results {
-        sqlx::query(
-            "UPDATE crossposts SET status=$4, message=$5, remote_id=$6, remote_url=$7, due_at=$8, updated_at=now()
-             WHERE post_id=$1 AND author_id=$2 AND channel_id=$3",
-        )
-        .bind(&id)
-        .bind(&account.id)
-        .bind(channel)
-        .bind(outcome.status)
-        .bind(outcome.message.as_deref().map(|m| buffer.as_ref().map_or_else(|| m.to_owned(), |buffer| buffer.clean(m))))
-        .bind(&outcome.remote_id)
-        .bind(&outcome.url)
-        .bind(outcome.due_at)
-        .execute(&mut *c)
-        .await?;
-    }
-    Ok(Json(
-        json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
-    ))
+    Ok(ids)
+}
+
+/// Record one channel's result. Only a row still being sent changes, so a late answer never
+/// overwrites a settled one.
+async fn save(
+    pool: &sqlx::PgPool,
+    buffer: Option<&Buffer>,
+    post: &str,
+    author: &str,
+    channel: &str,
+    outcome: &Outcome,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE crossposts SET status=$4, message=$5, remote_id=$6, remote_url=$7, due_at=$8, updated_at=now()
+         WHERE post_id=$1 AND author_id=$2 AND channel_id=$3 AND status='sending'",
+    )
+    .bind(post)
+    .bind(author)
+    .bind(channel)
+    .bind(outcome.status)
+    .bind(
+        outcome
+            .message
+            .as_deref()
+            .map(|m| buffer.map_or_else(|| m.to_owned(), |buffer| buffer.clean(m))),
+    )
+    .bind(&outcome.remote_id)
+    .bind(&outcome.url)
+    .bind(outcome.due_at)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// Cancel the queued jobs for one connected account using its transient key.
@@ -918,7 +1079,7 @@ async fn cancel_scheduled(
             continue;
         }
         sqlx::query(
-            "UPDATE crossposts SET status='pending',remote_id=NULL,remote_url=NULL,due_at=NULL,message=NULL
+            "UPDATE crossposts SET status='pending',attempts=0,remote_id=NULL,remote_url=NULL,due_at=NULL,message=NULL
              WHERE post_id=$1 AND channel_id=$2",
         ).bind(&id).bind(channel).execute(&mut *tx).await?;
     }
@@ -946,9 +1107,20 @@ impl Outcome {
             due_at: None,
         }
     }
+
+    /// Buffer may have the post: no retry until it was looked up there.
+    fn unclear(reason: String, due_at: Option<chrono::DateTime<chrono::Utc>>) -> Self {
+        Self {
+            status: "sending",
+            message: Some(reason),
+            remote_id: None,
+            url: None,
+            due_at,
+        }
+    }
 }
 
-const CREATE_POST: &str = "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt externalLink error { message } } } ... on MutationError { message } } }";
+const CREATE_POST: &str = "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { __typename ... on PostActionSuccess { post { id status dueAt externalLink error { message } } } ... on MutationError { message } } }";
 
 /// Create one Buffer post for one channel.
 async fn create_post(
@@ -979,34 +1151,31 @@ async fn create_post(
     }
     let data = match buffer.graphql(CREATE_POST, json!({"input": input})).await {
         Ok(data) => data,
-        Err(error) if scheduled.is_some() && error.status.is_server_error() => {
-            return Outcome {
-                status: "sending",
-                message: Some("Check Buffer before trying again.".into()),
-                remote_id: None,
-                url: None,
-                due_at: scheduled,
+        Err(error) => {
+            return match unclear_reason(&error) {
+                Some(reason) => Outcome::unclear(reason.into(), scheduled),
+                None => Outcome::failed(failure_text(&error)),
             };
         }
-        Err(error) => return Outcome::failed(failure_text(&error)),
     };
     let result = &data["createPost"];
     if let Some(outcome) = delivery(&result["post"]) {
         return outcome;
     }
-    Outcome::failed(
-        result["message"]
-            .as_str()
-            .filter(|m| !m.trim().is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| UNAVAILABLE.into()),
-    )
+    let kind = result["__typename"].as_str().unwrap_or("");
+    match result["message"].as_str().filter(|m| !m.trim().is_empty()) {
+        Some(message) if !matches!(kind, "UnexpectedError" | "RestProxyError") => {
+            Outcome::failed(message.to_owned())
+        }
+        Some(message) => Outcome::unclear(message.to_owned(), scheduled),
+        None => Outcome::unclear(UNCLEAR_ANSWER.into(), scheduled),
+    }
 }
 
 /// Interpret Buffer's delivery separately from the success of the creation request.
 fn delivery(post: &Value) -> Option<Outcome> {
     let remote_id = post["id"].as_str().filter(|id| buffer_id(id))?.to_owned();
-    let (status, message) = match post["status"].as_str()? {
+    let (status, message) = match post["status"].as_str().unwrap_or("") {
         "sent" => ("sent", None),
         "scheduled" | "sending" => ("queued", None),
         "needs_approval" => ("queued", Some("Waiting for approval in Buffer.".into())),
@@ -1020,7 +1189,8 @@ fn delivery(post: &Value) -> Option<Outcome> {
                     .into(),
             ),
         ),
-        _ => return None,
+        // Buffer has the post, so a status this code doesn't know is never a failure.
+        _ => ("queued", None),
     };
     Some(Outcome {
         status,
@@ -1102,6 +1272,9 @@ async fn pending(State(s): State<AppState>, headers: HeaderMap) -> Result<Json<V
         "SELECT DISTINCT c.post_id FROM crossposts c JOIN posts p ON p.id=c.post_id
          WHERE c.author_id=$1 AND p.status='published' AND p.visibility='public'
            AND (c.status='pending' OR (c.status='sending' AND c.updated_at < now() - interval '10 minutes')
+             OR (c.status='sending' AND c.message IS NOT NULL AND c.updated_at < now() - interval '1 minute')
+             -- Finished after the app stopped waiting: listed for a while, so it shows the result.
+             OR (c.mode='now' AND c.status IN ('sent','failed') AND c.updated_at > now() - interval '5 minutes')
              OR (c.status='queued' AND c.remote_id IS NOT NULL AND COALESCE(c.due_at, c.created_at)<=now()
                  AND c.updated_at < now() - interval '1 minute'))
          LIMIT 20",

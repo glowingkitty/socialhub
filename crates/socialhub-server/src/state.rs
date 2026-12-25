@@ -79,6 +79,11 @@ pub struct Settings {
     /// author's device sends its own (crosspost.rs).
     pub buffer_api_url: String,
     pub buffer_upload_url: String,
+    /// Longest wait for one request to Buffer.
+    pub crosspost_timeout: std::time::Duration,
+    /// How long a cross-post request waits for the result before it answers with "sending".
+    /// Must stay below the native apps' request limit of 30 seconds.
+    pub crosspost_answer: std::time::Duration,
     /// Calls: TURN and STUN URLs, credential lifetime, APNs topic (`SOCIALHUB_CALLS` JSON).
     pub calls: crate::calls::CallSettings,
     /// coturn `static-auth-secret` for TURN REST credentials (`SOCIALHUB_TURN_SECRET`, Vault).
@@ -168,6 +173,8 @@ impl Default for Settings {
             telegram_api_base: "https://api.telegram.org".into(),
             buffer_api_url: "https://api.buffer.com".into(),
             buffer_upload_url: "https://uploads.buffer.com".into(),
+            crosspost_timeout: std::time::Duration::from_secs(120),
+            crosspost_answer: std::time::Duration::from_secs(20),
             calls: crate::calls::CallSettings::default(),
             turn_secret: None,
             apns_key: None,
