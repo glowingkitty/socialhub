@@ -377,10 +377,14 @@ async fn block(
     h: HeaderMap,
     ApiJson(d): ApiJson<Block>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&d.account_id)?;
     if d.account_id == a.id {
         return Err(ApiError::invalid("invalid_block"));
+    }
+    // A guest can block the people who can reach them: connected, or in a chat together.
+    if a.anonymous() && !reachable(&s, &a.id, &d.account_id).await? {
+        return Err(ApiError::new(403, "account_required"));
     }
     let count: i64 = sqlx::query_scalar("SELECT count(*) FROM account_blocks WHERE blocker_id=$1")
         .bind(&a.id)
@@ -411,9 +415,24 @@ async fn block(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    // Guests have no audience keys, so there is nothing for them to rotate.
+    let rotate = ended && !a.anonymous();
     Ok(Json(
-        json!({"blocked": d.account_id, "disconnected": ended, "rotation_required": ended}),
+        json!({"blocked": d.account_id, "disconnected": ended, "rotation_required": rotate}),
     ))
+}
+/// Whether the two are connected or share a chat (one-to-one or group, also one since left).
+async fn reachable(s: &AppState, a: &str, b: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
+             OR EXISTS(SELECT 1 FROM conversation_members x
+                       JOIN conversation_members y ON y.conversation_id=x.conversation_id
+                       WHERE x.account_id=$1 AND y.account_id=$2)",
+    )
+    .bind(a)
+    .bind(b)
+    .fetch_one(&s.pool)
+    .await?)
 }
 /// Whether `blocker` blocked `blocked` (one direction): their messages and calls no longer
 /// reach the blocker, without the blocked person being told.
@@ -431,7 +450,7 @@ async fn unblock(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     sqlx::query("DELETE FROM account_blocks WHERE blocker_id=$1 AND blocked_id=$2")
         .bind(&a.id)
@@ -441,7 +460,7 @@ async fn unblock(
     Ok(Json(json!({"unblocked": id})))
 }
 async fn blocks(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT blocked_id FROM account_blocks WHERE blocker_id=$1 ORDER BY created_at",
     )
