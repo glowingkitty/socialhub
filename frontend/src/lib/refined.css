@@ -54,6 +54,13 @@
   :root[data-design="refined"] .app-shell.context-open > .add-fab.sc-appshell { inset-inline-start: calc(var(--safe-left) + var(--list-column) - 16px - var(--add-button)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
   :root[data-design="refined"] .app-shell.context-open::after { inset-inline-end: auto; width: var(--list-column); }
 }
+/* The same controls in an opened profile: the shell's margins, and the add button (56px, was 67px) on the bar's middle line. */
+@media (min-width: 261px) and (max-width: 899px) {
+  html:root[data-design="refined"] .profile-view-section { --profile-controls-left: calc(var(--gutter) + var(--safe-left, 0px)); }
+}
+@media (min-width: 900px), (min-width: 730px) and (min-height: 500px) {
+  html[data-design="refined"] .profile-post-compose-fab.sc-appshell { bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - var(--add-button) / 2); }
+}
 /* A narrow window: the bar makes room for four view buttons beside it. */
 @media (min-width: 700px) and (max-width: 899px) {
   [data-design="refined"] .app-shell:has(> .view-pill[data-count="4"]) > .nav-position.sc-appshell { inset-inline-start: max(50%, calc(422px + max(24px, var(--safe-left)))); }
