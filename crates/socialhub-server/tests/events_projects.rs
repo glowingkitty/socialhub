@@ -553,6 +553,42 @@ fn create_edit_rsvp_leave_and_delete_a_public_event() {
         .is_empty());
 }
 
+/// An event that is over stays readable by exactly the people who could read it before
+/// (host, a guest with an RSVP, anyone with the link to a public event); an event they could not
+/// see, or one that was deleted, still answers "not found" (the same as one that never existed).
+#[test]
+fn an_event_that_is_over_opens_by_id_for_exactly_the_same_people() {
+    let s = system();
+    let mut host = s.user("host_over", true);
+    let mut guest = s.user("guest_over", true);
+    let mut linked = s.user("linked_over", true);
+    let mut friend = s.user("friend_over", true);
+    let mut outsider = s.user("outsider_over", true);
+    connect(&mut host, &mut friend);
+    let public = create(&mut host, event("Over picnic"), "public", &[]);
+    let private = create(&mut host, event("Over dinner"), "close", &[]);
+    let deleted = create(&mut host, event("Over deleted"), "public", &[]);
+    guest.rsvp(&public, "going").unwrap();
+    host.delete_post(&deleted).unwrap();
+    // The event ended yesterday (creating a past event is refused, so the index is moved).
+    s.sql(&format!(
+        "UPDATE event_index SET starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' WHERE post_id IN ('{public}','{private}')"
+    ));
+
+    for (who, name) in [(&mut host, "host"), (&mut guest, "guest with RSVP"), (&mut linked, "link"), (&mut outsider, "stranger")] {
+        let view = who.event_get(&public).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(view["item"]["title"], "Over picnic", "{name}");
+    }
+    assert_eq!(host.event_get(&private).unwrap()["item"]["title"], "Over dinner");
+    fail(friend.event_get(&private), "404");
+    fail(outsider.event_get(&private), "404");
+    fail(guest.event_get(&deleted), "404");
+    fail(host.event_get(&deleted), "404");
+    // The same answer as an event that never existed: nothing says it is there.
+    let never = "00000000-0000-4000-8000-000000000000";
+    fail(outsider.event_get(never), "404");
+}
+
 #[test]
 fn an_address_is_required_and_online_events_need_a_link() {
     let s = system();
