@@ -375,7 +375,8 @@ export function guestName(label: string) {
  */
 export async function showToCamera(page: Page, png: Buffer | null) {
   // A separate context: pages opened with browser.newPage() can't open more pages.
-  const scratch = await page.context().browser()!.newContext();
+  // The camera picture is the same for every project: no phone scale or mobile layout.
+  const scratch = await page.context().browser()!.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
   const frame = await scratch.newPage();
   try {
     await frame.setViewportSize({ width: 640, height: 480 });
