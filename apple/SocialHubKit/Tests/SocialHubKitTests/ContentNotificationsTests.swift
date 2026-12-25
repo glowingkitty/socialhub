@@ -132,6 +132,42 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertFalse(unopened.group)
     }
 
+    /// Privacy stage a (docs/specs/privacy-architecture.md PA-10): with sealed push ids Apple sees
+    /// only `kind`, the generic text and ciphertext; every id comes from the opened route.
+    func testSealedIdsRouteMessagesCallsAndPostsOnDevice() async {
+        var message = NotificationPayload(userInfo: ["aps": ["alert": ["title": "New message"]], "kind": "message",
+                                                     "r": "route", "sealed": "preview"])
+        XCTAssertNil(message.chat)
+        XCTAssertNil(message.person)
+        XCTAssertNil(NotificationTexts.thread(message))
+        message.applyRouting(Data(#"{"v":2,"chat":"0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17","group":true,"person":"a1","message_id":"4f9a2b6d-1c3e-4a75-8d20-7e6b5c4d3a21","thread":"0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17"}"#.utf8))
+        XCTAssertEqual(message.chat, "0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17")
+        XCTAssertEqual(message.messageId, "4f9a2b6d-1c3e-4a75-8d20-7e6b5c4d3a21")
+        XCTAssertEqual(message.person, "a1")
+        XCTAssertTrue(message.group)
+        XCTAssertEqual(NotificationTexts.thread(message), "0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17")
+        XCTAssertEqual(NotificationChatDestination(payload: message)?.chat, "0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17")
+        let info = message.routedUserInfo
+        XCTAssertEqual(info["chat"] as? String, "0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17")
+        XCTAssertEqual(info["message_id"] as? String, "4f9a2b6d-1c3e-4a75-8d20-7e6b5c4d3a21")
+        XCTAssertEqual(NotificationPayload(userInfo: info).chat, "0b7c1f2e-6a51-4c1d-9b3e-5d2f8a907c17")
+        // VoIP: even the call id is sealed (version 1 routing with `c`).
+        var call = NotificationPayload(.object(["kind": "call", "r": "routing"]))
+        XCTAssertNil(call.call)
+        call.applyRouting(Data(#"{"v":1,"c":"call9","k":"c2","m":"voice","g":0}"#.utf8))
+        XCTAssertEqual(call.call, "call9")
+        XCTAssertEqual(call.chat, "c2")
+        // Likes: post and count travel sealed too.
+        var like = NotificationPayload(.object(["kind": "like", "r": "routing"]))
+        like.applyRouting(Data(#"{"v":2,"post":"p4","count":5,"thread":"p4"}"#.utf8))
+        XCTAssertEqual(like.count, 5)
+        XCTAssertEqual(NotificationTexts.thread(like), "post:p4")
+        // A route that doesn't open changes nothing: the generic text still shows.
+        var unopened = NotificationPayload(.object(["kind": "message", "r": "routing"]))
+        unopened.applyRouting(nil)
+        XCTAssertNil(unopened.chat)
+    }
+
     /// The shared vectors (made and opened by the Rust core, also opened by the web service worker).
     /// Skipped while the file isn't there yet, and on Linux (no CryptoKit).
     func testSharedVectors() async throws {

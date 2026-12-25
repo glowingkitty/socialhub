@@ -306,13 +306,14 @@ extension CallKitController: PKPushRegistryDelegate {
         }
         fields["kind"] = "call"
         let received = NotificationPayload(.object(fields))
-        let known = received.call
-        let callId = known ?? UUID().uuidString
         MainActor.assumeIsolated {
             // Report at once (iOS requirement), then fetch and open the call's signals. The chat,
-            // voice or video and the caller's name come from what was sealed to this device.
+            // voice or video, the caller's name and (privacy stage a) the call id itself come from
+            // what was sealed to this device.
             var info = received
             info.applyRouting(received.routing.flatMap(NotificationKeychain.open))
+            let known = info.call
+            let callId = known ?? UUID().uuidString
             let preview = info.sealed.flatMap(NotificationKeychain.open).flatMap { NotificationPreview(data: $0) }
             let title = preview.map { $0.group ?? $0.from } ?? L10n.Calls.callKitFallbackTitle
             let placeholder = CallView(id: callId, chatId: info.chat ?? "",
