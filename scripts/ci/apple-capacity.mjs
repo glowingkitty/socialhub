@@ -51,6 +51,11 @@ export function classify(jobs, { now = Date.now(), freeSlots = 0, annotations = 
   return waiting.length && freeSlots > 0 && !working ? 'stalled' : 'ok';
 }
 
+/** True while a macOS job of the run is on a runner: GitHub ends it at the job's own time limit. */
+export function macJobWorking(jobs) {
+  return jobs.some((job) => job.status === 'in_progress' && job.runner_name && (job.labels ?? []).some((label) => /^macos/.test(label)));
+}
+
 /** macOS jobs in progress across the account's public repositories that share the 5-slot limit. */
 export function busyMacosJobs(repositories = (process.env.SOCIALHUB_MACOS_REPOS ?? 'glowingkitty/socialhub glowingkitty/OpenMates').split(/\s+/)) {
   let busy = 0;
@@ -73,7 +78,7 @@ const annotationsOf = (job) => {
  * cancelling it when GitHub dropped or stalled it. Checks every minute, capacity every third.
  */
 export async function watchCapacity(id, title, minutes, cancel = (runId) => gh(`actions/runs/${runId}/cancel`, {})) {
-  const deadline = Date.now() + minutes * 60_000;
+  let deadline = Date.now() + minutes * 60_000;
   for (let check = 0; Date.now() < deadline; check++) {
     let run;
     try { run = gh(`actions/runs/${id}`); } catch (error) {
@@ -82,6 +87,9 @@ export async function watchCapacity(id, title, minutes, cancel = (runId) => gh(`
       continue;
     }
     const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs ?? [];
+    // The limit covers waiting for a Mac. Working jobs have their own (timeout-minutes in apple.yml), so
+    // they always get to finish (25 Dec: an iPhone job ended 30 s before the limit and its result was lost).
+    if (macJobWorking(jobs) || run.status === 'completed') deadline = Math.max(deadline, Date.now() + 3 * 60_000);
     const queued = jobs.some((job) => job.status === 'queued');
     const freeSlots = queued && check % 3 === 0 ? accountSlots - busyMacosJobs() : 0;
     const verdict = classify(jobs, { freeSlots, annotations: annotationsOf });
