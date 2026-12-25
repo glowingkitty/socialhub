@@ -93,3 +93,15 @@ test("nothing floats over the text while writing, and the controls come back", a
   await field.blur();
   await expect(page.locator(".app-header .my-profile")).toBeVisible();
 });
+
+test("Escape in a sheet closes only that sheet", async ({ page }) => {
+  const { box, field } = await open(page);
+  await field.fill("Still here");
+  await box.getByRole("button", { name: "Add to your post" }).click();
+  const sheet = page.getByRole("dialog", { name: "Add to your post" });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(box).toHaveAttribute("data-expanded", "true");
+  await expect(field).toHaveValue("Still here");
+});

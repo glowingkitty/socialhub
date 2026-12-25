@@ -11,6 +11,10 @@ const inside = (page: Page) => tools(page).evaluate((row) => row.scrollWidth <= 
 test("closed: one line of text, five controls and only the icons of the chosen profiles", async ({ page }) => {
   await openRefined(page, "PostComposer", "refinedEmpty");
   await expect(field(page)).toHaveCSS("height", "50px");
+  // As on the board: 6 + 50 + 42 + 8, and the plus and microphone in the accent colour.
+  expect(Math.round((await box(page).boundingBox())!.height)).toBe(106);
+  const accent = await tools(page).getByRole("button", { name: "Everyone" }).evaluate((button) => getComputedStyle(button).backgroundColor);
+  await expect(tools(page).getByRole("button", { name: "Record audio clip" })).toHaveCSS("color", accent);
   await expect(box(page).getByRole("switch")).toHaveCount(0);
   await expect(box(page).getByRole("img", { name: /^Also posting via Buffer to Ada on Mastodon/ })).toBeVisible();
   await expect(tools(page).getByRole("button", { name: "Post", exact: true })).toHaveCount(0);

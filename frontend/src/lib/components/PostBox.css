@@ -5,6 +5,7 @@
 }
 [data-design="refined"] .post-composer:not([data-expanded]) { gap: 6px; }
 [data-design="refined"] .post-composer[data-expanded] { padding: 16px 12px 12px; }
+[data-design="refined"] .post-composer:not([data-expanded]) .post-box-text { margin-bottom: -6px; }
 
 .post-box-text { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 .post-box-text .over-limit-host { grid-template-columns: minmax(0, 1fr); }
@@ -66,6 +67,7 @@
 /* + · microphone · who can see it · place · Post */
 .post-box-tools { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: visible; }
 .post-box-tools[data-open] { gap: 6px; }
+.post-box-tools > .round-button[data-component="RoundButton"] { color: var(--accent); }
 /* The narrowest phones with the longer "Schedule": everything a little smaller, then two rows. */
 .post-box-tools[data-fit="small"] { gap: 4px; }
 .post-box-tools[data-fit="small"] > :is(.round-button, .post-box-place) { width: 36px !important; height: 36px !important; }
