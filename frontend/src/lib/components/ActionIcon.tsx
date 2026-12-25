@@ -52,7 +52,7 @@ export type ActionIconName = keyof typeof paths;
 
 export default function ActionIcon({ name, size = 20 }: { name: ActionIconName; size?: number }) {
   const refined = REFINED && ACTION_ICONS[name];
-  if (refined) return <Lucide name={refined} size={size} />;
+  if (refined) return <Lucide name={refined} size={size} data-action-icon={name} />;
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" fill="none"
     stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" data-action-icon={name}>
     {paths[name]}
