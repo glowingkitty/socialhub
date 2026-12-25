@@ -1669,6 +1669,7 @@ export interface MessageParams {
   "crosspost.retryError": undefined;
   "crosspost.retrying": undefined;
   "crosspost.saved": undefined;
+  "crosspost.sendChecking": undefined;
   "crosspost.sendDirect": { "count": number };
   "crosspost.sendError": undefined;
   "crosspost.sendFailed": { "total": number; "failed": string | number };
@@ -1681,6 +1682,8 @@ export interface MessageParams {
   "crosspost.sendWaiting": undefined;
   "crosspost.sentAs": undefined;
   "crosspost.skipped": { "count": number };
+  "crosspost.statusChecking": undefined;
+  "crosspost.statusCheckingReason": { "reason": string | number };
   "crosspost.statusFailed": undefined;
   "crosspost.statusFailedReason": { "reason": string | number };
   "crosspost.statusOnlyYou": undefined;

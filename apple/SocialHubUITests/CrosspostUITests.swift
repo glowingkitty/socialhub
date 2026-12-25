@@ -56,6 +56,8 @@ final class CrosspostUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["crosspost-open-ch_linkedin"].exists)
         waitFor(app.staticTexts["Failed: LinkedIn posts cannot exceed 3000 characters."])
         XCTAssertFalse(app.staticTexts["Sent to Buffer to post now"].exists)
+        waitFor(app.staticTexts["Checking whether it was posted… Buffer took too long to answer."])
+        XCTAssertFalse(app.buttons["crosspost-retry-ch_threads"].exists)
         snapshot(app, "\(device)-light-own-crosspost-details")
     }
 

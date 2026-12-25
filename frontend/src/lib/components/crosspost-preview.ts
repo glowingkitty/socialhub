@@ -128,4 +128,5 @@ export const previewResults: Crosspost[] = [
   { channel_id: "ch_bluesky", service: "bluesky", label: "Bluesky · ada.example.org", mode: "now", status: "sent", url: "https://example.test/bluesky/post/1" },
   { channel_id: "ch_bluesky_queued", service: "bluesky", label: "Bluesky · studio.example.org", mode: "queue", status: "queued", due_at: "2026-12-06T09:00:00Z" },
   { channel_id: "ch_linkedin", service: "linkedin", label: "LinkedIn · Ada Example", mode: "now", status: "failed", message: "LinkedIn posts cannot exceed 3000 characters." },
+  { channel_id: "ch_threads", service: "threads", label: "Threads · @ada.example", mode: "now", status: "sending", checking: true, message: "Buffer took too long to answer." },
 ];

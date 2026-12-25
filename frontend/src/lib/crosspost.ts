@@ -86,6 +86,8 @@ export interface Crosspost {
   mode: CrosspostMode;
   status: CrosspostStatus;
   message?: string | null;
+  /** `sending` without Buffer's confirmation: the server looks the post up; no retry until then. */
+  checking?: boolean;
   url?: string | null;
   due_at?: string | null;
   updated_at?: string | null;
@@ -217,7 +219,8 @@ export function statusText(result: Crosspost): string | undefined {
       ? t("crosspost.statusQueuedFor", { date: new Date(result.due_at).toLocaleString(language() === "en" ? "en-GB" : locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })
       : t(result.mode === "now" ? "crosspost.statusPublishing" : "crosspost.statusQueued"));
     case "failed": return result.message ? t("crosspost.statusFailedReason", { reason: result.message }) : t("crosspost.statusFailed");
-    case "sending": return t("crosspost.statusSending");
+    case "sending": return !result.checking ? t("crosspost.statusSending")
+      : result.message ? t("crosspost.statusCheckingReason", { reason: result.message }) : t("crosspost.statusChecking");
     default: return t("crosspost.statusWaiting");
   }
 }
@@ -245,7 +248,8 @@ export async function sendCrossposts(
     const waiting = result.crossposts.some((row) => row.status === "pending" || row.status === "sending");
     const count = result.crossposts.length;
       const direct = result.crossposts.some((row) => isDirect(row.service));
-    tell(waiting ? t("crosspost.sendSomeWaiting") : failed
+    const checking = result.crossposts.some((row) => row.checking);
+    tell(checking ? t("crosspost.sendChecking") : waiting ? t("crosspost.sendSomeWaiting") : failed
       ? t(direct ? "crosspost.sendFailedDirect" : "crosspost.sendFailed", { total: count, failed })
       : pending ? t("crosspost.sendPublishing")
       : t(direct ? "crosspost.sendDirect" : mode === "queue" ? "crosspost.sendQueued" : "crosspost.sendSent", { count }));

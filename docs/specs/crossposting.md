@@ -133,6 +133,22 @@ Use **Add another Buffer account** for additional API keys. For Discord or Teleg
 corresponding connection action and enter the managed destination’s credential. Choose the
 corresponding toggle under **Everyone** when posting.
 
+## Unclear results (24 Dec 2026)
+
+A large video took longer than the native apps' 30 s request limit. The dropped connection cancelled
+the server's job, the rows stayed on `sending`, and the app's resume sent the post again after ten
+minutes, several times. Since then:
+
+- The job runs on its own task and saves each channel's result at once. The request answers after at
+  most 20 s with the rows as they are; the app reads the result later.
+- Only a definite answer counts as failed. A timeout, a broken connection, a 5xx or an incomplete
+  answer keeps the row on `sending` with the reason (`checking: true`); there is no retry meanwhile.
+- `crosspost/lookup.rs` looks such rows, and rows of an interrupted job, up in Buffer by channel, text
+  and creation time (Buffer has no idempotency key): found means sent or queued, a complete listing
+  without it means failed, anything else stays unclear. Nothing is ever sent again automatically.
+- Every second attempt looks the post up first, so a wrong "failed" can't post twice.
+- A Buffer status the server doesn't know counts as queued and keeps Buffer's post id.
+
 ## Tests
 
 - `crates/socialhub-server/tests/crosspost.rs`: a mocked Buffer API covers key validation, channel

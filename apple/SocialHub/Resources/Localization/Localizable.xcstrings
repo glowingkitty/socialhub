@@ -29784,6 +29784,23 @@
         }
       }
     },
+    "crosspost.sendChecking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer didn’t confirm every channel. SocialHub is checking; see your post for the result."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buffer hat nicht jeden Kanal bestätigt. SocialHub prüft das gerade. Das Ergebnis siehst du an deinem Beitrag."
+          }
+        }
+      }
+    },
     "crosspost.sendDirect": {
       "extractionState": "manual",
       "localizations": {
@@ -29831,13 +29848,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t cross-post. You can retry from your post."
+            "value": "The cross-post isn’t confirmed yet. See your post for the result."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Der Beitrag konnte nicht auf den anderen Plattformen geteilt werden. Versuch es über deinen Beitrag noch einmal."
+            "value": "Das Teilen auf den anderen Plattformen ist noch nicht bestätigt. Das Ergebnis siehst du an deinem Beitrag."
           }
         }
       }
@@ -30168,6 +30185,40 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "crosspost.statusChecking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking whether it was posted…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir prüfen, ob es veröffentlicht wurde…"
+          }
+        }
+      }
+    },
+    "crosspost.statusCheckingReason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking whether it was posted… %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir prüfen, ob es veröffentlicht wurde… %1$@"
           }
         }
       }

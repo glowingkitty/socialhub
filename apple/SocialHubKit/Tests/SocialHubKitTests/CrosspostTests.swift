@@ -127,6 +127,25 @@ final class CrosspostTests: XCTestCase {
         XCTAssertEqual(Crosspost.statusText(pending), "Waiting until your post is published")
     }
 
+    /// Buffer didn't confirm: "checking" with the reason, never "failed" (retry shows only on failed rows).
+    func testAnUnconfirmedResultIsCheckingAndNotFailed() throws {
+        let result = CrosspostResult(["crossposts": [
+            ["channel_id": "c", "service": "mastodon", "label": "Mastodon · Ada", "mode": "now", "status": "sending",
+             "checking": true, "message": "Buffer took too long to answer."],
+            ["channel_id": "d", "service": "bluesky", "label": "Bluesky · ada", "mode": "now", "status": "sending", "checking": false],
+        ]])
+        XCTAssertEqual(result.rows.map(\.status), [.sending, .sending])
+        XCTAssertEqual(result.rows.map { Crosspost.statusText($0) },
+                       ["Checking whether it was posted… Buffer took too long to answer.", "Sending…"])
+        XCTAssertEqual(Crosspost.sentMessage(result, mode: .now),
+                       "Buffer didn’t confirm every channel. SocialHub is checking; see your post for the result.")
+        XCTAssertEqual(Crosspost.sentMessage(CrosspostResult(rows: [result.rows[1]]), mode: .now),
+                       "Some channels are still waiting. See your post for the results.")
+        // Rows cached before this field existed still decode.
+        let old = #"{"channelId":"c","service":"mastodon","label":"x","mode":"now","status":"sent"}"#
+        XCTAssertNil(try JSONDecoder().decode(CrosspostRow.self, from: Data(old.utf8)).checking)
+    }
+
     func testDetailsAccountAndPermalink() {
         let published = CrosspostRow(channelId: "ch", service: "mastodon", label: "Mastodon · @ada@example.social",
                                      status: .sent, url: "https://example.social/@ada/1")

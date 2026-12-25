@@ -219,6 +219,10 @@ test('Status on the own post: platform, account, open, queued and failed deliver
   await linkedin.getByRole('button', { name: 'Retry LinkedIn · Ada Example' }).click();
   await expect(linkedin).toHaveAttribute('data-status', 'sent');
   await expect(linkedin.getByRole('button')).toHaveCount(0);
+  // Buffer didn't confirm: the reason shows and nothing offers to send it again.
+  const threads = status.locator('[data-channel=ch_threads]');
+  await expect(threads).toContainText('Checking whether it was posted… Buffer took too long to answer.');
+  await expect(threads.getByRole('button')).toHaveCount(0);
 });
 
 test('Post details shows private crosspost states only to the author', async ({ page }) => {

@@ -169,18 +169,22 @@ public struct CrosspostRow: Codable, Hashable, Identifiable, Sendable {
     public var mode: CrosspostMode
     public var status: Status
     public var message: String?
+    /// `sending` without Buffer's confirmation: the server looks the post up; no retry until then.
+    /// Optional, so posts cached by an older version still decode.
+    public var checking: Bool?
     public var url: String?
     public var dueAt: Date?
     public var id: String { channelId }
 
     public init(channelId: String, service: String, label: String, mode: CrosspostMode = .now, status: Status,
-                message: String? = nil, url: String? = nil, dueAt: Date? = nil) {
+                message: String? = nil, checking: Bool? = nil, url: String? = nil, dueAt: Date? = nil) {
         self.channelId = channelId
         self.service = service
         self.label = label
         self.mode = mode
         self.status = status
         self.message = message
+        self.checking = checking
         self.url = url
         self.dueAt = dueAt
     }
@@ -190,7 +194,7 @@ public struct CrosspostRow: Codable, Hashable, Identifiable, Sendable {
         self.init(channelId: channel, service: json["service"].string ?? "", label: json["label"].string ?? channel,
                   mode: CrosspostMode(rawValue: json["mode"].string ?? "") ?? .now,
                   status: Status(rawValue: json["status"].string ?? "") ?? .pending,
-                  message: json["message"].text, url: json["url"].text.flatMap(Crosspost.httpsURL),
+                  message: json["message"].text, checking: json["checking"].bool, url: json["url"].text.flatMap(Crosspost.httpsURL),
                   dueAt: json["due_at"].text.flatMap(Crosspost.date))
     }
 
@@ -352,7 +356,9 @@ public enum Crosspost {
             guard let due = row.dueAt else { return row.mode == .now ? L10n.Crosspost.statusPublishing : L10n.Crosspost.statusQueued }
             return L10n.Crosspost.statusQueuedFor(date: dueText(due, timeZone: timeZone))
         case .failed: return row.message.map { L10n.Crosspost.statusFailedReason(reason: $0) } ?? L10n.Crosspost.statusFailed
-        case .sending: return L10n.Crosspost.statusSending
+        case .sending:
+            guard row.checking == true else { return L10n.Crosspost.statusSending }
+            return row.message.map { L10n.Crosspost.statusCheckingReason(reason: $0) } ?? L10n.Crosspost.statusChecking
         case .pending: return L10n.Crosspost.statusWaiting
         }
     }
@@ -369,6 +375,7 @@ public enum Crosspost {
     /// The toast after sending (web `sendCrossposts`).
     public static func sentMessage(_ result: CrosspostResult, mode: CrosspostMode) -> String {
         if result.waiting { return L10n.Crosspost.sendWaiting }
+        if result.rows.contains(where: { $0.checking == true }) { return L10n.Crosspost.sendChecking }
         if result.rows.contains(where: { $0.status == .pending || $0.status == .sending }) {
             return L10n.Crosspost.sendSomeWaiting
         }

@@ -3365,10 +3365,12 @@ extension L10n {
         public static var retrying: String { L10n.string("crosspost.retrying", "Retrying…") }
         /// Saved.
         public static var saved: String { L10n.string("crosspost.saved", "Saved.") }
+        /// Buffer didn’t confirm every channel. SocialHub is checking; see your post for the result.
+        public static var sendChecking: String { L10n.string("crosspost.sendChecking", "Buffer didn’t confirm every channel. SocialHub is checking; see your post for the result.") }
         /// {count, plural, one {Sent to # channel.} other {Sent to # channels.}}
         public static func sendDirect(count: Int) -> String { L10n.plural("crosspost.sendDirect", count: count, english: L10n.Forms(one: "Sent to %1$lld channel.", other: "Sent to %1$lld channels."), [L10n.Arg.int(count)], countIndex: 0) }
-        /// Couldn’t cross-post. You can retry from your post.
-        public static var sendError: String { L10n.string("crosspost.sendError", "Couldn’t cross-post. You can retry from your post.") }
+        /// The cross-post isn’t confirmed yet. See your post for the result.
+        public static var sendError: String { L10n.string("crosspost.sendError", "The cross-post isn’t confirmed yet. See your post for the result.") }
         /// {total, plural, one {Buffer: {failed} of # channel failed. See your post to retry.} other {Buffer: {failed} of # channels failed. See your post to retry.}}
         public static func sendFailed(total: Int, failed: String) -> String { L10n.plural("crosspost.sendFailed", count: total, english: L10n.Forms(one: "Buffer: %2$@ of %1$lld channel failed. See your post to retry.", other: "Buffer: %2$@ of %1$lld channels failed. See your post to retry."), [L10n.Arg.int(total), L10n.Arg.string(failed)], countIndex: 0) }
         /// {total, plural, one {{failed} of # channel failed. See your post to retry.} other {{failed} of # channels failed. See your post to retry.}}
@@ -3389,6 +3391,10 @@ extension L10n {
         public static var sentAs: String { L10n.string("crosspost.sentAs", "Sent as:") }
         /// {count, plural, one {# channel will be skipped: see Also post to.} other {# channels will be skipped: see Also post to.}}
         public static func skipped(count: Int) -> String { L10n.plural("crosspost.skipped", count: count, english: L10n.Forms(one: "%1$lld channel will be skipped: see Also post to.", other: "%1$lld channels will be skipped: see Also post to."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Checking whether it was posted…
+        public static var statusChecking: String { L10n.string("crosspost.statusChecking", "Checking whether it was posted…") }
+        /// Checking whether it was posted… {reason}
+        public static func statusCheckingReason(reason: String) -> String { L10n.format("crosspost.statusCheckingReason", "Checking whether it was posted… %1$@", [L10n.Arg.string(reason)]) }
         /// Failed
         public static var statusFailed: String { L10n.string("crosspost.statusFailed", "Failed") }
         /// Failed: {reason}

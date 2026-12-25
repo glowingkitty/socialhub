@@ -92,6 +92,8 @@ extension AppModel {
                          mode: .queue, status: .queued, dueAt: SharedFormatters.parseISO("2026-12-06T09:00:00Z")),
             CrosspostRow(channelId: "ch_linkedin", service: "linkedin", label: "LinkedIn · Ada Example", // i18n-ignore: synthetic account identity
                          status: .failed, message: "LinkedIn posts cannot exceed 3000 characters."), // i18n-ignore: synthetic provider response
+            CrosspostRow(channelId: "ch_threads", service: "threads", label: "Threads · @ada.example", // i18n-ignore: synthetic account identity
+                         status: .sending, message: "Buffer took too long to answer.", checking: true), // i18n-ignore: synthetic provider response
         ]
     }
 
