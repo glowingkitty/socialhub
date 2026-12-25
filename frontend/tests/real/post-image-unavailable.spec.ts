@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { account, opened, signUp } from './backend';
 import { proofCaptions } from './proof';
+import { inNewLook } from '../refined';
 
 // Marco, 12 Dec 2026 (iPhone build 202612120018): post photos stayed grey placeholders. A photo
 // that cannot be decrypted is tried again, then says "not available" with Try again, and Try
@@ -44,7 +45,12 @@ test('a post photo that cannot be loaded says so and Try again brings it back', 
   }), 'socialhub-feed-v1');
   await page.reload();
   await opened(page);
-  await page.locator('[data-pinned-post]').getByRole('button', { name: 'Open your profile' }).click();
+  // The refined row is one button; the own posts are on the profile's Posts tab either way.
+  if (await inNewLook(page)) {
+    await page.goto('/profile');
+    await opened(page);
+    await page.getByRole('tab', { name: 'Posts', exact: true }).click();
+  } else await page.locator('[data-pinned-post]').getByRole('button', { name: 'Open your profile' }).click();
   // The profile's Posts tab: a card says it in full, a grid tile in short.
   const note = page.getByRole('group', { name: 'Photo or video not available' }).or(page.locator('.post-grid-unavailable'));
   await expect(note.first()).toBeVisible({ timeout: 30_000 });

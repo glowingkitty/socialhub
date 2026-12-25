@@ -1,6 +1,6 @@
-import { addToPost, chooseAudience, isRefined } from "../post-composer";
 import { expect, test } from "@playwright/test";
 import { ownPostOnProfile } from "../latest-own-post";
+import { addToPost, chooseAudience, isRefined } from "../post-composer";
 import { account, cliDevice, signUp } from "./backend";
 import { proofCaptions } from "./proof";
 
@@ -24,12 +24,13 @@ test("publish and pin a naming poll, then vote and read results from its public 
     const composer = page.getByRole("form", { name: "Create a post" });
     await chooseAudience(composer, "Everyone");
     await addToPost(composer, "Poll");
-    const question = composer.getByRole("group", { name: "Question 1", exact: true });
-    await question.getByRole("textbox", { name: "Question 1" }).fill("What should we call the neighbourhood garden?");
-    await question.getByRole("textbox", { name: "Option 1" }).fill("The Harbour");
-    await question.getByRole("textbox", { name: "Option 2" }).fill("The Greenhouse");
+    const refined = await isRefined(page);
+    const editor = refined ? page.getByRole("dialog", { name: "Ask something" }) : composer;
+    await editor.getByRole("textbox", { name: "Question 1" }).fill("What should we call the neighbourhood garden?");
+    await editor.getByRole("textbox", { name: "Option 1" }).fill("The Harbour");
+    await editor.getByRole("textbox", { name: "Option 2" }).fill("The Greenhouse");
     await page.screenshot({ path: info.outputPath("questionnaire-editor.png"), scale: "css" });
-    if (await isRefined(page)) await page.getByRole("dialog", { name: "Ask something" }).getByRole("button", { name: "Add poll" }).click();
+    if (refined) await editor.getByRole("button", { name: "Add poll" }).click();
     else await composer.getByRole("dialog", { name: "Poll" }).getByRole("button", { name: "Done" }).click();
     captions.endStep("The author adds two options and chooses Everyone for the naming poll.");
     await composer.getByRole("button", { name: "Post", exact: true }).click();
@@ -45,7 +46,7 @@ test("publish and pin a naming poll, then vote and read results from its public 
     const pinned = page.getByRole("region", { name: "Pinned posts" }).locator(`[data-post-id="${id}"]`);
     await expect(pinned).toBeVisible();
     await pinned.locator('[data-post-action="share"]').click();
-    const link = await pinned.getByRole("textbox", { name: "Post link" }).inputValue();
+    const link = new URL(`//${(await page.getByRole("textbox", { name: "Post link" }).inputValue()).replace(/^https?:\/\//, "")}`, page.url()).href;
     captions.endStep("The poll is published and pinned above the other posts on the author’s profile.");
     await votingPage.goto(link);
     const poll = votingPage.getByRole("region", { name: "Post details" }).getByRole("region", { name: "Poll" });
