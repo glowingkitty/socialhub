@@ -11,6 +11,7 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 const STUDIO_KEY: &str = "buf_test_studio_abcdef";
@@ -24,10 +25,31 @@ struct Seen {
     body: Vec<u8>,
 }
 
+/// How the mock treats the next createPost requests, and what it accepted.
+#[derive(Default)]
+struct Buffered {
+    faults: std::collections::VecDeque<Fault>,
+    accepted: Vec<Value>,
+    upload_delay: Duration,
+    unlisted: bool,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Fault {
+    /// Buffer takes the post but answers too late.
+    Late,
+    /// Buffer takes the post, then answers 502.
+    ErrorAfter,
+    /// 502 without taking the post.
+    ErrorBefore,
+    /// A status this server doesn't know.
+    OddStatus,
+}
+
 /// A stand-in for api.buffer.com (`POST /`) and uploads.buffer.com (`POST /uploads`).
 struct BufferApi {
     base: String,
     seen: Arc<Mutex<Vec<Seen>>>,
+    state: Arc<Mutex<Buffered>>,
 }
 impl BufferApi {
     fn start() -> Self {
@@ -35,10 +57,13 @@ impl BufferApi {
         let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let seen: Arc<Mutex<Vec<Seen>>> = Arc::default();
         let log = seen.clone();
+        let state: Arc<Mutex<Buffered>> = Arc::default();
+        let shared = state.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { continue };
                 let log = log.clone();
+                let state = shared.clone();
                 std::thread::spawn(move || {
                     let mut reader = BufReader::new(stream.try_clone().unwrap());
                     let mut line = String::new();
@@ -68,11 +93,19 @@ impl BufferApi {
                         metadata,
                         body,
                     };
+                    if request.path == "/uploads" {
+                        let delay = state.lock().unwrap().upload_delay;
+                        std::thread::sleep(delay);
+                    }
                     let (status, answer) = {
                         let mut log = log.lock().unwrap();
                         log.push(request.clone());
-                        answer(&request, &log)
+                        answer(&request, &log, &mut state.lock().unwrap())
                     };
+                    if status == "late" {
+                        std::thread::sleep(Duration::from_secs(3));
+                        return;
+                    }
                     let _ = write!(
                         stream,
                         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -82,7 +115,7 @@ impl BufferApi {
                 });
             }
         });
-        Self { base, seen }
+        Self { base, seen, state }
     }
     fn seen(&self, path: &str) -> Vec<Seen> {
         self.seen
@@ -103,7 +136,7 @@ impl BufferApi {
     }
 }
 
-fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
+fn answer(request: &Seen, log: &[Seen], state: &mut Buffered) -> (&'static str, String) {
     let studio = request.authorization == format!("Bearer {STUDIO_KEY}");
     if !studio && request.authorization != format!("Bearer {KEY}") {
         return (
@@ -136,6 +169,20 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
             {"id":"c_ig","name":"me_ig","displayName":"Me","service":"instagram","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{}},
             {"id":"c_pin","name":"pins","displayName":"Pins","service":"pinterest","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{}}
         ]}}).to_string());
+    }
+    if query.contains("FindPosts") {
+        if state.unlisted {
+            return ("503 Service Unavailable", "{}".into());
+        }
+        let channel = &body["variables"]["input"]["filter"]["channelIds"][0];
+        let edges: Vec<Value> = state
+            .accepted
+            .iter()
+            .rev()
+            .filter(|post| post["channelId"] == *channel)
+            .map(|post| json!({"node": post}))
+            .collect();
+        return ("200 OK", json!({"data":{"posts":{"edges":edges,"pageInfo":{"hasNextPage":false,"endCursor":null}}}}).to_string());
     }
     if query.contains("deletePost") {
         return (
@@ -170,6 +217,24 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
         if channel == "c_sky" && earlier == 1 {
             return ("200 OK", json!({"data":{"createPost":{"message": format!("Bluesky refused the post ({KEY})")}}}).to_string());
         }
+        let fault = state.faults.pop_front();
+        if fault == Some(Fault::ErrorBefore) {
+            return ("502 Bad Gateway", "{}".into());
+        }
+        state.accepted.push(json!({
+            "id": format!("bp_{channel}_{earlier}"), "channelId": channel, "text": input["text"],
+            "status": if input["mode"] == "customScheduled" { "scheduled" } else { "sent" },
+            "createdAt": chrono::Utc::now().to_rfc3339(), "dueAt": input["dueAt"],
+            "externalLink": format!("https://social.example/{channel}/{earlier}"),
+        }));
+        match fault {
+            Some(Fault::Late) => return ("late", String::new()),
+            Some(Fault::ErrorAfter) => return ("502 Bad Gateway", "{}".into()),
+            Some(Fault::OddStatus) => {
+                return ("200 OK", json!({"data":{"createPost":{"post":{"id":format!("bp_{channel}_{earlier}"),"status":"brand_new"}}}}).to_string())
+            }
+            _ => {}
+        }
         let queued = input["mode"] == "addToQueue" || input["mode"] == "customScheduled";
         return (
             "200 OK",
@@ -189,8 +254,14 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
 }
 
 fn system(api: &BufferApi) -> System {
+    timed(api, Duration::from_secs(120), Duration::from_secs(20))
+}
+
+fn timed(api: &BufferApi, timeout: Duration, answer: Duration) -> System {
     let base = api.base.clone();
     System::configured(move |s| {
+        s.crosspost_timeout = timeout;
+        s.crosspost_answer = answer;
         s.moderation.provider = "mock".into();
         s.ai_detection.provider = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
@@ -470,9 +541,13 @@ fn alice_id(c: &mut Sdk) -> String {
 /// The cross-posting module never writes to the server's logs (the key passes through it).
 #[test]
 fn the_crosspost_module_has_no_logging() {
-    let source = include_str!("../src/crosspost.rs");
-    for needle in ["eprintln!", "println!", "tracing::", "log::", "dbg!"] {
-        assert!(!source.contains(needle), "crosspost.rs uses {needle}");
+    for source in [
+        include_str!("../src/crosspost.rs"),
+        include_str!("../src/crosspost/lookup.rs"),
+    ] {
+        for needle in ["eprintln!", "println!", "tracing::", "log::", "dbg!"] {
+            assert!(!source.contains(needle), "crosspost.rs uses {needle}");
+        }
     }
 }
 
@@ -582,4 +657,203 @@ fn scheduled_crossposts_use_the_due_time_and_each_device_held_account_key() {
         .filter(|request| String::from_utf8_lossy(&request.body).contains("deletePost"))
         .count();
     assert_eq!(cancelled, 2);
+}
+
+/// Alice with a connected Buffer account and one published post.
+fn published(s: &System, text: &str) -> (Sdk, String) {
+    let mut alice = s.user("alice", true);
+    alice.buffer_connect(KEY).unwrap();
+    let post = id(&alice.post(text, "public", None).unwrap());
+    (alice, post)
+}
+
+fn age(s: &System, post: &str, minutes: u32) {
+    s.sql(&format!(
+        "UPDATE crossposts SET updated_at=now()-interval '{minutes} minutes' WHERE post_id='{post}'"
+    ));
+}
+
+const MASTO: &str = "c_masto";
+fn masto() -> [String; 1] {
+    [MASTO.to_owned()]
+}
+
+/// Buffer took the post but its answer came too late: never "failed", and no way to send twice.
+#[test]
+fn a_timeout_after_buffer_accepted_is_checked_and_never_sent_twice() {
+    let api = BufferApi::start();
+    let s = timed(&api, Duration::from_secs(1), Duration::from_secs(20));
+    let (mut alice, post) = published(&s, "Late answer");
+    api.state.lock().unwrap().faults.push_back(Fault::Late);
+    let result = alice.crosspost(&post, &masto(), "now").unwrap();
+    let unclear = row(&result, MASTO);
+    assert_eq!(unclear["status"], "sending");
+    assert_eq!(unclear["checking"], true);
+    assert_eq!(unclear["message"], "Buffer took too long to answer.");
+
+    // "Try again" and choosing the channel again change nothing meanwhile.
+    alice.crosspost_retry(&post, &masto()).unwrap();
+    alice.crosspost(&post, &masto(), "now").unwrap();
+    assert_eq!(api.posts().len(), 1);
+
+    age(&s, &post, 2);
+    alice.crosspost_resume().unwrap();
+    let rows = alice.crossposts(&post).unwrap();
+    let settled = row(&rows, MASTO);
+    assert_eq!(settled["status"], "sent");
+    assert_eq!(settled["checking"], false);
+    assert_eq!(settled["url"], "https://social.example/c_masto/1");
+    alice.crosspost_retry(&post, &masto()).unwrap();
+    assert_eq!(api.posts().len(), 1);
+}
+
+#[test]
+fn a_server_error_is_looked_up_before_it_counts_as_sent_or_failed() {
+    let api = BufferApi::start();
+    let s = system(&api);
+    let (mut alice, taken) = published(&s, "Taken despite the error");
+    api.state
+        .lock()
+        .unwrap()
+        .faults
+        .push_back(Fault::ErrorAfter);
+    let result = alice.crosspost(&taken, &masto(), "now").unwrap();
+    assert_eq!(row(&result, MASTO)["checking"], true);
+    age(&s, &taken, 2);
+    alice.crosspost_resume().unwrap();
+    assert_eq!(
+        row(&alice.crossposts(&taken).unwrap(), MASTO)["status"],
+        "sent"
+    );
+    assert_eq!(api.posts().len(), 1);
+
+    // Same text on another post: the first one's Buffer post is not mistaken for it.
+    let lost = id(&alice
+        .post("Taken despite the error", "public", None)
+        .unwrap());
+    api.state
+        .lock()
+        .unwrap()
+        .faults
+        .push_back(Fault::ErrorBefore);
+    let result = alice.crosspost(&lost, &masto(), "now").unwrap();
+    assert_eq!(row(&result, MASTO)["checking"], true);
+    age(&s, &lost, 2);
+    alice.crosspost_resume().unwrap();
+    let rows = alice.crossposts(&lost).unwrap();
+    assert_eq!(row(&rows, MASTO)["status"], "failed");
+    assert_eq!(
+        row(&rows, MASTO)["message"],
+        "Buffer doesn’t have this post, so it wasn’t sent."
+    );
+    assert_eq!(api.posts().len(), 2);
+    let retried = alice.crosspost_retry(&lost, &masto()).unwrap();
+    assert_eq!(row(&retried, MASTO)["status"], "queued");
+    assert_eq!(api.posts().len(), 3);
+}
+
+#[test]
+fn an_unknown_buffer_status_keeps_the_post_and_its_id() {
+    let api = BufferApi::start();
+    let s = system(&api);
+    let (mut alice, post) = published(&s, "New status");
+    api.state.lock().unwrap().faults.push_back(Fault::OddStatus);
+    let result = alice.crosspost(&post, &masto(), "now").unwrap();
+    assert_eq!(row(&result, MASTO)["status"], "queued");
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM crossposts WHERE post_id='{post}' AND remote_id='bp_c_masto_1'"
+        )),
+        1
+    );
+    alice.crosspost_retry(&post, &masto()).unwrap();
+    assert_eq!(api.posts().len(), 1);
+}
+
+/// Large media outlasts the app's request: the job goes on without it and sends once.
+#[test]
+fn slow_media_is_sent_once_after_the_app_stopped_waiting() {
+    let api = BufferApi::start();
+    let s = timed(&api, Duration::from_secs(120), Duration::from_secs(1));
+    let mut alice = s.user("alice", true);
+    alice.buffer_connect(KEY).unwrap();
+    let (media, _) = photo(&mut alice);
+    let post = id(&alice
+        .post_with_media("Slow media", "public", None, &[media])
+        .unwrap());
+    api.state.lock().unwrap().upload_delay = Duration::from_secs(4);
+    let started = Instant::now();
+    let result = alice.crosspost(&post, &masto(), "now").unwrap();
+    assert!(started.elapsed() < Duration::from_secs(4));
+    assert_eq!(row(&result, MASTO)["status"], "sending");
+    assert_eq!(row(&result, MASTO)["checking"], false);
+    alice.crosspost_retry(&post, &masto()).unwrap();
+    while row(&alice.crossposts(&post).unwrap(), MASTO)["status"] == "sending" {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "never finished"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let rows = alice.crossposts(&post).unwrap();
+    assert_eq!(row(&rows, MASTO)["status"], "queued");
+    assert_eq!(api.seen("/uploads").len(), 1);
+    assert_eq!(api.posts().len(), 1);
+}
+
+/// 24 Dec 2026: an interrupted job left its rows on "sending" and the app's resume sent the post
+/// again every time. Buffer is asked instead.
+#[test]
+fn an_interrupted_job_is_looked_up_and_never_sent_again() {
+    let api = BufferApi::start();
+    let s = system(&api);
+    let (mut alice, post) = published(&s, "Interrupted");
+    alice.crosspost(&post, &masto(), "now").unwrap();
+    let interrupted = format!(
+        "UPDATE crossposts SET status='sending', message=NULL, remote_id=NULL WHERE post_id='{post}'"
+    );
+    s.sql(&interrupted);
+    age(&s, &post, 11);
+    alice.crosspost_resume().unwrap();
+    assert_eq!(
+        row(&alice.crossposts(&post).unwrap(), MASTO)["status"],
+        "sent"
+    );
+    assert_eq!(api.posts().len(), 1);
+
+    // Never handed to Buffer: "failed", and only the author's retry sends it.
+    s.sql(&interrupted);
+    age(&s, &post, 11);
+    let kept = std::mem::take(&mut api.state.lock().unwrap().accepted);
+    alice.crosspost_resume().unwrap();
+    assert_eq!(
+        row(&alice.crossposts(&post).unwrap(), MASTO)["status"],
+        "failed"
+    );
+    assert_eq!(api.posts().len(), 1);
+    api.state.lock().unwrap().accepted = kept;
+}
+
+/// A row that says "failed" although Buffer has the post (stored by an older server).
+#[test]
+fn a_retry_after_a_false_failure_adopts_the_existing_buffer_post() {
+    let api = BufferApi::start();
+    let s = system(&api);
+    let (mut alice, post) = published(&s, "False failure");
+    alice.crosspost(&post, &masto(), "now").unwrap();
+    s.sql(&format!(
+        "UPDATE crossposts SET status='failed', message='x', remote_id=NULL WHERE post_id='{post}'"
+    ));
+    api.state.lock().unwrap().unlisted = true;
+    let blocked = alice.crosspost_retry(&post, &masto()).unwrap();
+    assert_eq!(row(&blocked, MASTO)["status"], "failed");
+    assert!(row(&blocked, MASTO)["message"]
+        .as_str()
+        .unwrap()
+        .contains("wasn’t sent again"));
+    assert_eq!(api.posts().len(), 1);
+    api.state.lock().unwrap().unlisted = false;
+    let adopted = alice.crosspost_retry(&post, &masto()).unwrap();
+    assert_eq!(row(&adopted, MASTO)["status"], "sent");
+    assert_eq!(api.posts().len(), 1);
 }
