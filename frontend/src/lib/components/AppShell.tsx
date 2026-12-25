@@ -156,7 +156,7 @@ type Props = {
 );
 
 const desktopPointer = "(hover: hover) and (pointer: fine)";
-const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
+const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab, .view-pill)";
 const edgeZone = 90;
 /** Back-button names of the sections (a detail opened from the section). */
 const SECTION_BACK_KEYS: Record<Section, MessageKey> = {
