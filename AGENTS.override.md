@@ -73,14 +73,11 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
 
 ## App-wide presentation rules
 
-- **[The refined design](docs/ui/refined/README.md) is binding for web and Apple** (owner, 25 Dec 2026):
-  281 boards and all rules; it wins over other text. Compare the real app with them. Production
-  and public TestFlight only after Marco's yes.
-- Every creation flow slides up over the dimmed app as a sheet, a floating card on iPad and laptop.
-  Exception: the post box opens in place in Posts. Respect Reduce Motion.
+- Open every creation flow directly in a bottom sheet that slides up over blurred app content.
+  Respect Reduce Motion. Every app-owned modal or overlay blurs the background.
 - Give every labelled option a real icon glyph, including message long-press menus, other
-  options menus, lists and choosers. Social networks are shown in one colour.
-  A plain coloured circle is never an action icon.
+  options menus, lists and choosers. Preserve the existing
+  colourful styling where called for. A plain coloured circle is never an action icon.
 - Go directly to the requested screen. Add an intermediate chooser only when Marco explicitly
   asks for one. The People plus opens Add contact. Contact import starts at Import instead
   inside Add contact.
@@ -90,9 +87,10 @@ translations and invalid ICU messages. Details, glossary and how to add a langua
   `frontend/tests/unit/section-headers.spec.ts` checks the profile and form screens.
 - Placement (owner, 20 Dec 2026), web and native: floating view controls (grid/list, map, filter) always
   sit BOTTOM LEFT, stacked, in Posts, People, Events, Spaces and every profile tab, never inline at
-  the top (`ViewControlsDock`, `ViewControls`); small while scrolling.
+  the top (`ViewControlsDock`, `ViewControls`). Secondary actions (report, more) go in a "…" at the TOP
+  RIGHT of a full-screen view, styled like the close button; like, comment, share stay in the side stack.
   Tests: `floating-controls-placement.spec.ts`, `ViewControlsPlacementUITests`.
-- Use the shared sheet and menu primitives and verify backdrop, placement and action icons in the
+- Use the shared sheet and menu primitives and verify blur, placement and action icons in the
   affected web and Apple flows. See [the design system](frontend/src/design-system/README.md#sheets-and-action-menus).
 
 ## Private data at rest (owner rule, 19 Dec 2026)
@@ -204,9 +202,6 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
 
 ## Testing and CI
 
-- **A push or release runs only the tests of what changed plus a few core flows**; full suites (rust-test,
-  web-core, Apple) run overnight, once a day. A check over 20 minutes is a defect: fix it, never raise its limit.
-
 Apple builds and tests run on GitHub-hosted macOS. Use Tier 1 before integration and Tier 2
 for the shared full run. Use the existing targeted Apple rerun only for diagnosis. The nightly
 report reads the shared full run rather than scheduling another one. See
@@ -300,6 +295,8 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   fixed waits only for "nothing happens for N ms" checks.
 
 Frontend guidance is adapted from OpenMates; see the attribution in each local skill and rule. OpenMates source remains unchanged.
+
+- Figma layout is structural: preserve oversized shapes beyond frame edges, overlaps, framing, content order and relative screen positions. Color/style exploration must not add hero copy, marketing sections, default toolbars, or new card content. Verify reference and rendered images together plus key geometry before claiming alignment.
 
 ## OpenMates boundary (owner rule, 23 Nov 2026)
 
