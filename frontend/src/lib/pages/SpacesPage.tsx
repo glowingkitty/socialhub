@@ -600,7 +600,7 @@ export default function SpacesPage({
 /** People you met at this space: computed on this device from your own meeting records, shown only to you. */
 function MetHere({ space, spaces, panel }: { space: SpaceItem; spaces: SpaceItem[]; panel: boolean }) {
   useStore();
-  const entries = peopleMetHere({ space, spaces, events: demo.events, people: demo.people, contacts: demo.contacts });
+  const entries = peopleMetHere({ space, spaces, events: demo.events, people: REAL_BACKEND ? demo.people.filter((person) => person.id.startsWith("acct:")) : demo.people, contacts: demo.contacts });
   return (
     <section className="space-met-here" data-component="SpaceMetHere">
       <SectionHeader glyph="met">{t("spaces.metTitle")}</SectionHeader>
