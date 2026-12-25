@@ -15,8 +15,11 @@ public enum ConnectionQR {
         public var key: String?
         /// The event or space the person showing the code is at (`MetDefault.parseHint`), a public id.
         public var met: String?
-        public init(token: String, username: String, key: String? = nil, met: String? = nil) {
-            self.token = token; self.username = username; self.key = key; self.met = met
+        /// The code's one-time key (`&o=`, Marco's decision B, PA-29): opens the owner's sealed
+        /// profile-key copy for the single redemption that uses the code. Never sent to the server.
+        public var once: String?
+        public init(token: String, username: String, key: String? = nil, met: String? = nil, once: String? = nil) {
+            self.token = token; self.username = username; self.key = key; self.met = met; self.once = once
         }
     }
 
@@ -27,16 +30,17 @@ public enum ConnectionQR {
     /// The profile key: 32 bytes as unpadded base64url (web `KEY`).
     static var key: Regex<Substring> { /^[A-Za-z0-9_-]{43}$/ }
 
-    public static func text(token: String, username: String, key: String? = nil, met: String? = nil) -> String {
+    public static func text(token: String, username: String, key: String? = nil, met: String? = nil, once: String? = nil) -> String {
         var fields: [String] = []
         if !username.isEmpty { fields.append("u=\(username)") } // i18n-ignore: URL
         if let key, !key.isEmpty { fields.append("k=\(key)") } // i18n-ignore: URL
         if let met, !met.isEmpty { fields.append("m=\(met)") } // i18n-ignore: URL
+        if let once, once.wholeMatch(of: Self.key) != nil { fields.append("o=\(once)") } // i18n-ignore: URL
         return fields.isEmpty ? token : "\(token)#\(fields.joined(separator: "&"))" // i18n-ignore: URL
     }
 
-    public static func url(token: String, username: String, key: String? = nil, met: String? = nil, origin: String = ShareLinks.liveOrigin) -> String {
-        let suffix = text(token: token, username: username, key: key, met: met).components(separatedBy: "#").dropFirst().first
+    public static func url(token: String, username: String, key: String? = nil, met: String? = nil, once: String? = nil, origin: String = ShareLinks.liveOrigin) -> String {
+        let suffix = text(token: token, username: username, key: key, met: met, once: once).components(separatedBy: "#").dropFirst().first
         return "\(origin)/connect#c=\(token)" + (suffix.map { "&" + $0 } ?? "") // i18n-ignore: URL
     }
 
@@ -58,7 +62,8 @@ public enum ConnectionQR {
         let name = params["u"].flatMap { $0.wholeMatch(of: Self.username) != nil ? $0 : nil } ?? ""
         let key = params["k"].flatMap { $0.wholeMatch(of: Self.key) != nil ? $0 : nil }
         let met = params["m"].flatMap { MetDefault.parseHint($0) != nil ? $0 : nil }
-        return Code(token: token, username: name, key: key, met: met)
+        let once = params["o"].flatMap { $0.wholeMatch(of: Self.key) != nil ? $0 : nil }
+        return Code(token: token, username: name, key: key, met: met, once: once)
     }
 
     /// `URLSearchParams` of the fragment: `&`-separated, URL-encoded pairs; the first value wins.

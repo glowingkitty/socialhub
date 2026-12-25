@@ -38,7 +38,13 @@ final class NotificationService: UNNotificationServiceExtension {
             return
         }
         if let language = NotificationKeychain.loadLanguage() { L10n.override(language) }
-        let payload = NotificationPayload(userInfo: request.content.userInfo)
+        var payload = NotificationPayload(userInfo: request.content.userInfo)
+        // Privacy stage a (PA-10): the ids arrive sealed to this device ("r"); open them here and
+        // keep them in the delivered notification's userInfo for taps and actions (on device only).
+        if let routing = payload.routing {
+            payload.applyRouting(NotificationKeychain.open(routing))
+            content.userInfo = content.userInfo.merging(payload.routedUserInfo) { _, routed in routed }
+        }
         #if os(iOS)
         // A message with a booked catch-up person (from any device) cancels their nudge; the next
         // candidate takes the slot (docs/specs/catch-up-nudges.md).
