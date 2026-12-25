@@ -7,7 +7,7 @@ final class ChatPDFUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion",
                                "-SHAppearance", "light", "-SHSection", "chats", "-SHTestPDF"]
-        app.launch()
+        app.launchWithWindow()
 
         let conversation = app.buttons["chat-christopher"]
         XCTAssertTrue(conversation.waitForExistence(timeout: 10))

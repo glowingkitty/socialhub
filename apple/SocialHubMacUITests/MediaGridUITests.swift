@@ -17,7 +17,7 @@ final class MediaGridUITests: XCTestCase {
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "posts",
                                    "-ApplePersistenceIgnoreState", "YES"]
-            app.launch()
+            app.launchWithWindow()
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
             let gridToggle = app.buttons["toggle-grid"].firstMatch

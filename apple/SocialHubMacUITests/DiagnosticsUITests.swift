@@ -12,7 +12,7 @@ final class DiagnosticsUITests: XCTestCase {
     func testReportAndPrivacy() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHAppearance", "light"]
-        app.launch()
+        app.launchWithWindow()
         app.buttons["open-menu"].click()
         let report = app.buttons["settings-group-report-problem"]
         XCTAssertTrue(report.waitForExistence(timeout: 5))

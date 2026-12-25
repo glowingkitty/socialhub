@@ -18,7 +18,7 @@ final class PostsDiscoveryUITests: XCTestCase {
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                "-SHSection", "posts", "-SHAppearance", appearance,
                                "-ApplePersistenceIgnoreState", "YES"] + extra
-        app.launch()
+        app.launchWithWindow()
         return app
     }
 

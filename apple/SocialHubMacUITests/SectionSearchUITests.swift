@@ -7,7 +7,7 @@ final class SectionSearchUITests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "posts"]
-            app.launch()
+            app.launchWithWindow()
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
             window.typeKey("f", modifierFlags: .command)
@@ -46,7 +46,7 @@ final class SectionSearchUITests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
                                    "-SHSection", section]
-            app.launch()
+            app.launchWithWindow()
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
             window.typeKey("f", modifierFlags: .command)
