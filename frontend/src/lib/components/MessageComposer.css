@@ -559,3 +559,18 @@ textarea[data-component="MessageComposer"]:focus { outline: none; }
   [data-design="refined"] .chat-pane .composer-wrap[data-component="MessageComposer"] { padding-bottom: 16px; }
   [data-design="refined"] .panel-reveal[data-component="MessageComposer"] { width: 440px; }
 }
+
+/* The hint stays on one line: a long name ends in "…". */
+[data-design="refined"] .input-wrap textarea[data-component="MessageComposer"]:placeholder-shown { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+[data-design="refined"] .input-wrap textarea[data-component="MessageComposer"]::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Watch-sized windows: smaller buttons, so that the field keeps room to write. */
+@media (max-width: 260px) {
+  [data-design="refined"] .composer-wrap[data-component="MessageComposer"] { padding-inline: 0; }
+  [data-design="refined"] .composer .composer-action-row, [data-design="refined"] .composer .composer-action-normal { gap: 3px; }
+  [data-design="refined"] .composer .composer-action-row button.composer-circle { flex-basis: 44px; width: 44px; height: 44px; }
+  [data-design="refined"] .composer:not([data-has-content]) .send-slot[data-component="MessageComposer"] { margin-inline-start: -3px; }
+  [data-design="refined"] .composer .composer-action-row { align-items: center; }
+  [data-design="refined"] .composer .composer-action-normal > .composer-circle { align-self: center; }
+  [data-design="refined"] .composer .input-wrap[data-component="MessageComposer"] { padding-inline: 8px 0; }
+  [data-design="refined"] .composer .emoji[data-component="MessageComposer"] { width: 32px; }
+}
