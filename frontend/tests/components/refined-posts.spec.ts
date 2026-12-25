@@ -260,3 +260,16 @@ test("a profile's opened map keeps the button that closes it", async ({ page }) 
   await controls.getByRole("button", { name: "Hide map" }).click();
   await expect(profile.locator(".section-map-wrap.expanded")).toHaveCount(0);
 });
+
+test("a comment's time stays in one piece beside a long name", async ({ page }) => {
+  await openRefined(page, "PostComments", "dated");
+  const comment = page.locator(".comment", { hasText: "I bring the cups." });
+  await expect(comment.locator("time")).toBeVisible();
+  // Names of every length, so that the line ends inside the time for some of them.
+  const lines = await comment.locator("strong").evaluate((strong) => {
+    const name = strong.firstChild as Text;
+    const time = strong.querySelector("time")!;
+    return Array.from({ length: 60 }, (_, letters) => { name.data = "m".repeat(letters + 1); return time.getClientRects().length; });
+  });
+  expect(Math.max(...lines)).toBe(1);
+});

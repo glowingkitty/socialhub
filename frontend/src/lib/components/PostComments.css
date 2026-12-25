@@ -104,7 +104,7 @@ h3[data-component="PostComments"] {
 .comment-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
 [data-design="refined"] .comments p[data-component="PostComments"] { gap: 1px; font-size: .9375rem; line-height: 1.45; }
 [data-design="refined"] .comments p[data-component="PostComments"] > strong { font-weight: var(--weight-semibold); }
-.comment-time { margin-inline-start: 8px; color: var(--muted); font-size: .8125rem; font-weight: 400; }
+.comment-time { margin-inline-start: 8px; color: var(--muted); font-size: .8125rem; font-weight: 400; white-space: nowrap; }
 [data-design="refined"] .comments .comment-options[data-component="PostComments"] { margin-block: -2px; margin-inline: 0 -8px; box-shadow: none; }
 .comment-form { display: flex; align-items: center; gap: 8px; }
 .comment-field { position: relative; flex: 1; min-width: 0; }
