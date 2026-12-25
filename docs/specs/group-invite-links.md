@@ -25,8 +25,9 @@ Apple: `GroupInviteLinkView.swift`, `GroupJoinSheet.swift`. Tests:
 
 - **New group**: the group's name first (required; "Give the group a name.") with an optional
   photo, then **Invite people**: the 4 people you most recently chatted with (from the chats on
-  this device, newest first; filled up from your other people when there are fewer), without
-  relationship labels, and a search for everyone else. **Skip** creates a group with only you;
+  this device, newest first; filled up from your other people when there are fewer) and a search
+  for everyone else. The refined design says under each name how you know them (Close friend or
+  Met; approved board `S4PhInvite`), only on your own screen; the earlier sheet has no such label. **Skip** creates a group with only you;
   people join later by link.
 - **At the top of a group's chat** admins see **Invite people** ("Share a link or QR code ·
   N/20 members") which opens the link view below, and the people asking to join: "Anna wants to
