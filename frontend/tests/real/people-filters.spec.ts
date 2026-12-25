@@ -31,7 +31,12 @@ test("People setup publishes only the public selection and saves the private sel
   expect(calls.every(({ body }) => !body.includes("Finnish"))).toBe(true);
 
   await page.reload();
-  await openInPeopleFilter(page, refined ? [/^What you share/, /^Languages/] : ["Edit profile details"], setup);
+  if (refined) {
+    // "What you share" is a page inside the filter; only that page has a "Birth year" row.
+    await openInPeopleFilter(page, [/^What you share/], panel.getByRole("button", { name: "Birth year", exact: true }));
+    await panel.getByRole("button", { name: /^Languages/ }).click();
+    await expect(setup).toBeVisible();
+  } else await openInPeopleFilter(page, ["Edit profile details"], setup);
   await expect(languages).toHaveValue("English");
   await setup.getByRole("button", { name: "Private", exact: true }).click();
   await expect(languages).toHaveValue("English, Finnish");

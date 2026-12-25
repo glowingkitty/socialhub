@@ -164,9 +164,9 @@ test('an AI-generated public photo carries only the IPTC Digital Source Type mar
   const composer = await attach(page, { name: 'sky.jpg', mimeType: 'image/jpeg', buffer: withPhoneMetadata(await drawn(page, '#00ffff')) }, 'photo');
   await chooseAudience(composer, 'Everyone');
   const tile = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem').first();
-  await expect(tile.locator('[data-ai-check="ai"]')).toBeVisible({ timeout: 30_000 });
-  // Uploaded once more with the marker.
+  // Checked at Post, never while drafting (docs/specs/posting.md, owner 19 Dec): no label yet.
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
+  await expect(tile.locator('[data-ai-check]')).toHaveCount(0);
   const { pin, result } = await post(page, composer, 'Neon sky, labelled.');
   expect(result.moderation.ai_detection_calls).toBe(0);
   await expect(pin.locator('[data-media-badge="ai"]').first()).toBeVisible({ timeout: 30_000 });
@@ -191,7 +191,9 @@ test('IPTC AI edits in the original bypass the detector and publish clean bytes 
   const original = Buffer.concat([image.subarray(0, 2), segment(0xe1, packet), image.subarray(2)]);
   const composer = await attach(page, { name: 'edited.jpg', mimeType: 'image/jpeg', buffer: original }, 'photo');
   await chooseAudience(composer, 'Everyone');
-  await expect(composer.locator('[data-ai-check="ai"]')).toBeVisible();
+  // The original's own statement shows on the post, not on the draft (6684e3660).
+  await page.waitForTimeout(1000);
+  await expect(composer.locator('[data-ai-check]')).toHaveCount(0);
   await page.screenshot({path: testInfo.outputPath('provenance-composer.png')});
   const { pin, result } = await post(page, composer, 'Blue door, generatively edited.');
   expect(checks).toBe(0);
