@@ -209,3 +209,11 @@ test("post card: a tall photo stays whole where the card has to fit the window",
   await expect(photo).toHaveCSS("object-fit", wide ? "contain" : "cover");
   if (wide) expect((await page.locator(".post-card").boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
 });
+
+test("a profile's posts use its whole column", async ({ page }) => {
+  await page.goto("/?panel=profile:lena&design=refined#people");
+  const feed = page.getByRole("region", { name: "Profile posts" });
+  await expect(feed).toBeVisible();
+  const column = await page.locator(".profile-posts-tab").evaluate((node) => node.clientWidth - 2 * Number.parseFloat(getComputedStyle(node).paddingLeft));
+  await expect.poll(async () => Math.round((await feed.boundingBox())!.width)).toBe(Math.round(column));
+});

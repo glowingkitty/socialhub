@@ -125,6 +125,8 @@
   color: var(--muted);
 }
 
+/* An opened profile has its page margin already. */
+[data-design="refined"] .profile-page .section-body.posts-view-width[data-section="posts"] { --collection-gutter: 0px; }
 [data-design="refined"] .post-entry[data-post-highlight],
 [data-design="refined"] .post-estimate[data-component="PostsOverview"] { border-radius: var(--radius); }
 /* Like the card itself, a tall picture never makes it higher than the window. */
