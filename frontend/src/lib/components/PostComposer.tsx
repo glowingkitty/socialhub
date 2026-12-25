@@ -146,6 +146,9 @@ function rememberedAudience(value: unknown): PublishAudience {
   return value === "public" || value === "close" ? value : "met";
 }
 
+/** How many people an audience reaches, from close friends to everyone. */
+const reach = (value: PublishAudience) => ["close", "met", "public"].indexOf(value);
+
 function localAudience(key: string) {
   try { return rememberedAudience(localStorage.getItem(key)); } catch { return "met" as const; }
 }
@@ -497,7 +500,11 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     const change = audienceChange.current;
     const apply = (value: PublishAudience) => {
       state.defaultAudience = value;
-      if (state.usesDefaultAudience) state.audience = value;
+      if (!state.usesDefaultAudience) return;
+      // The choice of another device can arrive while a post is being written here for the people
+      // it showed until then: only the person writing makes that circle wider, never this.
+      const writing = !!(state.text || state.media.length || state.preparing.length || state.audio || state.poll);
+      if (!writing || reach(value) < reach(state.audience)) state.audience = value;
     };
     apply(localAudience(audienceStorageKey));
     if (account) {
