@@ -4,7 +4,7 @@ import { settled } from '../settle';
 import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, signUp, type Account, openAccount, entitle } from './backend';
+import { account, cliDevice, signUp, type Account, openAccount, entitle } from './backend';
 import { openLatestOwnPost } from '../latest-own-post';
 import { documentFiles } from '../fixtures/document-attachments.mjs';
 
@@ -263,8 +263,12 @@ test('a post reaches exactly the chosen audience, also after changing the choice
     const [b, s] = await Promise.all(contexts.map((context) => context.newPage()));
     await signUp(page, alice);
     await signUp(b, bob);
-    await signUp(s, stranger); // Alice has not met this person.
-    for (const who of [alice, bob]) await entitle(who);
+    await signUp(s, stranger); // Follows Alice, but they have never met.
+    for (const who of [alice, bob, stranger]) await entitle(who);
+    const follower = cliDevice();
+    await follower.login(stranger.email);
+    const found = follower.run(['people', '--query', alice.username]) as { people: { id: string; username: string }[] };
+    follower.run(['follow', found.people.find(({ username }) => username === alice.username)!.id]);
     await connect(page, b, alice, bob);
     await page.goto('/#posts');
     const composer = page.getByRole('form', { name: 'Create a post' });

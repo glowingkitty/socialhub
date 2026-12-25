@@ -35,7 +35,7 @@ test("the web composer schedules and edits a public post for server release whil
   const local = new Date(due.getTime() - due.getTimezoneOffset() * 60_000);
   await editor.getByLabel("Date and time").fill(local.toISOString().slice(0, 16));
   await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(list.getByText(editedBody)).toBeVisible();
+  await expect(list.getByRole("paragraph").filter({ hasText: editedBody })).toBeVisible();
   captions.endStep("The edited text and new publication time appear in the schedule list.");
   await page.screenshot({ path: info.outputPath("edited-post.png") });
 
