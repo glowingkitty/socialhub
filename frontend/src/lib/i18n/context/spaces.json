@@ -4,5 +4,9 @@
   "navigate": "Round action button: scroll to the map/location (shown lowercase in English)",
   "saved": "State of the save button",
   "save": "Button: save this space to your list",
-  "filterSaved": "Filter: saved spaces"
+  "filterSaved": "Filter: saved spaces",
+  "opensDay": "{day} is a weekday name, \"Opens Monday\"",
+  "openOn": "Screen reader: the open days, a list of weekday names",
+  "navigateAway": "Screen reader: button; {distance} is \"2.1 km\"",
+  "distanceTo": "Heading of the sheet that opens a maps app: \"2.1 km to xHain\""
 }

@@ -25,5 +25,14 @@
   "questionRequired": "{question} is the host's sign-up question",
   "questionOptional": "{question} is the host's sign-up question",
   "noticeSomeEvent": "Fallback title in an event notice when the title is unknown",
-  "noticeDismiss": "{notice} is the notice text"
+  "noticeDismiss": "{notice} is the notice text",
+  "friendsGoing": "How many people you met are going (two or more; one is named)",
+  "friendsShow": "Screen reader: {text} is \"3 friends are going\"; pressing opens the People section",
+  "dateToCalendar": "Screen reader: the date on an event page; pressing adds the event to the calendar",
+  "hostedBy": "Small line above the host's name",
+  "hostNote": "Small line under a person's name: they host this event",
+  "knownAndOthers": "Above \"Going\": people you know, then everyone else",
+  "moreEvents": "Section with other events at this place or by this host",
+  "waitingShort": "Button while the host has not decided",
+  "overShort": "Disabled button of an event in the past"
 }

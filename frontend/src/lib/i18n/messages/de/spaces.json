@@ -49,5 +49,14 @@
   "eventsTitle": "Veranstaltungen an diesem Space",
   "eventsExplainer": "Du kannst hier Veranstaltungen organisieren. Bitte kläre vorher mit den Veranstaltern des Space, dass es in Ordnung ist.",
   "createEventHere": "Veranstaltung hier erstellen",
-  "peopleTitle": "Bekannte Gesichter"
+  "peopleTitle": "Bekannte Gesichter",
+  "openingHours": "Öffnungszeiten",
+  "openNow": "Jetzt geöffnet",
+  "opensToday": "Öffnet heute",
+  "opensDay": "Öffnet {day}",
+  "openOn": "Geöffnet: {days}",
+  "closed": "Geschlossen",
+  "allDay": "Ganztägig",
+  "navigateAway": "Navigieren, {distance} entfernt",
+  "distanceTo": "{distance} bis {name}"
 }

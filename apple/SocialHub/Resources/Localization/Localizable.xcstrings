@@ -34959,6 +34959,24 @@
         }
       }
     },
+    "events.dateToCalendar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Add to calendar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Zum Kalender hinzufügen"
+          }
+        }
+      },
+      "comment": "Screen reader: the date on an event page; pressing adds the event to the calendar"
+    },
     "events.decisionAccepted": {
       "extractionState": "manual",
       "localizations": {
@@ -36299,6 +36317,66 @@
         }
       }
     },
+    "events.friendsGoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld friend is going"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld friends are going"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Freund ist dabei"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Freunde sind dabei"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "How many people you met are going (two or more; one is named)"
+    },
+    "events.friendsShow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Show people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Leute anzeigen"
+          }
+        }
+      },
+      "comment": "Screen reader: {text} is \"3 friends are going\"; pressing opens the People section"
+    },
     "events.hiddenAfterReport": {
       "extractionState": "manual",
       "localizations": {
@@ -36333,6 +36411,24 @@
         }
       }
     },
+    "events.hostNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gastgeber*in"
+          }
+        }
+      },
+      "comment": "Small line under a person's name: they host this event"
+    },
     "events.hostOnlyList": {
       "extractionState": "manual",
       "localizations": {
@@ -36349,6 +36445,24 @@
           }
         }
       }
+    },
+    "events.hostedBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hosted by"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veranstaltet von"
+          }
+        }
+      },
+      "comment": "Small line above the host's name"
     },
     "events.importedFooter": {
       "extractionState": "manual",
@@ -36485,6 +36599,68 @@
           }
         }
       }
+    },
+    "events.knownAndOthers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@others@"
+          },
+          "substitutions": {
+            "others": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ you know · %arg other"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ you know · %arg others"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@others@"
+          },
+          "substitutions": {
+            "others": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ kennst du · %arg weitere Person"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%2$@ kennst du · %arg weitere"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Above \"Going\": people you know, then everyone else"
     },
     "events.knownGoing": {
       "extractionState": "manual",
@@ -36717,6 +36893,24 @@
           }
         }
       }
+    },
+    "events.moreEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr Events"
+          }
+        }
+      },
+      "comment": "Section with other events at this place or by this host"
     },
     "events.myUpcoming": {
       "extractionState": "manual",
@@ -37317,6 +37511,24 @@
           }
         }
       }
+    },
+    "events.overShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorbei"
+          }
+        }
+      },
+      "comment": "Disabled button of an event in the past"
     },
     "events.parentPicker": {
       "extractionState": "manual",
@@ -38668,6 +38880,23 @@
         }
       }
     },
+    "events.sectionPictures": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pictures"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilder"
+          }
+        }
+      }
+    },
     "events.seeComing": {
       "extractionState": "manual",
       "localizations": {
@@ -39600,6 +39829,24 @@
           }
         }
       }
+    },
+    "events.waitingShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angefragt"
+          }
+        }
+      },
+      "comment": "Button while the host has not decided"
     },
     "events.when": {
       "extractionState": "manual",
@@ -106289,6 +106536,23 @@
         }
       }
     },
+    "spaces.allDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All day"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganztägig"
+          }
+        }
+      }
+    },
     "spaces.allSpaces": {
       "extractionState": "manual",
       "localizations": {
@@ -106319,6 +106583,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trifft sich auch hier"
+          }
+        }
+      }
+    },
+    "spaces.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschlossen"
           }
         }
       }
@@ -106407,6 +106688,24 @@
           }
         }
       }
+    },
+    "spaces.distanceTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ bis %2$@"
+          }
+        }
+      },
+      "comment": "Heading of the sheet that opens a maps app: \"2.1 km to xHain\""
     },
     "spaces.editSpace": {
       "extractionState": "manual",
@@ -106665,6 +106964,24 @@
       },
       "comment": "Round action button: scroll to the map/location (shown lowercase in English)"
     },
+    "spaces.navigateAway": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate, %1$@ away"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigieren, %1$@ entfernt"
+          }
+        }
+      },
+      "comment": "Screen reader: button; {distance} is \"2.1 km\""
+    },
     "spaces.nearby": {
       "extractionState": "manual",
       "localizations": {
@@ -106763,6 +107080,93 @@
           "stringUnit": {
             "state": "translated",
             "value": "Für diesen Beispiel-Space gibt es keine Website."
+          }
+        }
+      }
+    },
+    "spaces.openNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt geöffnet"
+          }
+        }
+      }
+    },
+    "spaces.openOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open on %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geöffnet: %1$@"
+          }
+        }
+      },
+      "comment": "Screen reader: the open days, a list of weekday names"
+    },
+    "spaces.openingHours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening hours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnungszeiten"
+          }
+        }
+      }
+    },
+    "spaces.opensDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet %1$@"
+          }
+        }
+      },
+      "comment": "{day} is a weekday name, \"Opens Monday\""
+    },
+    "spaces.opensToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens today"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet heute"
           }
         }
       }

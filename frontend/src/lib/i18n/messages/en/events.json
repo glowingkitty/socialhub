@@ -360,5 +360,15 @@
   "calendarModeKeepNote": "Entries are updated or removed when you leave, switch between Interested and Going, or the event changes.",
   "calendarModeKeep": "Add and keep them up to date",
   "calendarModeAddNote": "New events are added. Leaving, switching or changes to the event won't update or remove existing entries.",
-  "calendarModeAdd": "Only add events"
+  "calendarModeAdd": "Only add events",
+  "friendsGoing": "{count, plural, one {# friend is going} other {# friends are going}}",
+  "friendsShow": "{text}. Show people",
+  "dateToCalendar": "{date}. Add to calendar",
+  "hostedBy": "Hosted by",
+  "hostNote": "Host",
+  "knownAndOthers": "{others, plural, one {{known} you know · # other} other {{known} you know · # others}}",
+  "moreEvents": "More events",
+  "sectionPictures": "Pictures",
+  "waitingShort": "Waiting",
+  "overShort": "Over"
 }

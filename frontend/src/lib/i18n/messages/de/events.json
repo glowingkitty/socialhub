@@ -360,5 +360,15 @@
   "calendarModeKeepNote": "Einträge werden aktualisiert oder entfernt, wenn du austrittst, zwischen Interessiert und Dabei wechselst oder sich das Event ändert.",
   "calendarModeKeep": "Hinzufügen und aktuell halten",
   "calendarModeAddNote": "Neue Events werden eingetragen. Austreten, Wechseln oder Änderungen am Event aktualisieren oder entfernen bestehende Einträge nicht.",
-  "calendarModeAdd": "Nur Events hinzufügen"
+  "calendarModeAdd": "Nur Events hinzufügen",
+  "friendsGoing": "{count, plural, one {# Freund ist dabei} other {# Freunde sind dabei}}",
+  "friendsShow": "{text}. Leute anzeigen",
+  "dateToCalendar": "{date}. Zum Kalender hinzufügen",
+  "hostedBy": "Veranstaltet von",
+  "hostNote": "Gastgeber*in",
+  "knownAndOthers": "{others, plural, one {{known} kennst du · # weitere Person} other {{known} kennst du · # weitere}}",
+  "moreEvents": "Mehr Events",
+  "sectionPictures": "Bilder",
+  "waitingShort": "Angefragt",
+  "overShort": "Vorbei"
 }

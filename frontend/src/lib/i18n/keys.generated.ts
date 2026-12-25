@@ -2073,6 +2073,7 @@ export interface MessageParams {
   "events.createProject": undefined;
   "events.creationProgress": undefined;
   "events.currentConference": undefined;
+  "events.dateToCalendar": { "date": string | number };
   "events.decisionAccepted": { "name": string | number };
   "events.decisionDeclined": { "name": string | number };
   "events.decline": undefined;
@@ -2149,9 +2150,13 @@ export interface MessageParams {
   "events.findSession": undefined;
   "events.followProject": undefined;
   "events.followingProject": undefined;
+  "events.friendsGoing": { "count": number };
+  "events.friendsShow": { "text": string | number };
   "events.hiddenAfterReport": undefined;
   "events.hostListHint": undefined;
+  "events.hostNote": undefined;
   "events.hostOnlyList": undefined;
+  "events.hostedBy": undefined;
   "events.importedFooter": undefined;
   "events.interestCleared": undefined;
   "events.interestsOptional": undefined;
@@ -2160,6 +2165,7 @@ export interface MessageParams {
   "events.joinNeedsAccount": undefined;
   "events.joinOnline": undefined;
   "events.keepIt": undefined;
+  "events.knownAndOthers": { "others": number; "known": string | number };
   "events.knownGoing": undefined;
   "events.leave": undefined;
   "events.linkLabel": undefined;
@@ -2171,6 +2177,7 @@ export interface MessageParams {
   "events.meetInPerson": undefined;
   "events.metInterestedMore": { "count": number; "name": string | number };
   "events.metInterestedOne": { "name": string | number };
+  "events.moreEvents": undefined;
   "events.myUpcoming": undefined;
   "events.nearby": undefined;
   "events.noConnectionsGoing": undefined;
@@ -2206,6 +2213,7 @@ export interface MessageParams {
   "events.openWebsite": undefined;
   "events.openWebsiteFor": { "name": string | number };
   "events.organisedBy": { "name": string | number };
+  "events.overShort": undefined;
   "events.parentPicker": undefined;
   "events.peopleMaking": undefined;
   "events.peopleMakingCount": { "count": number };
@@ -2284,6 +2292,7 @@ export interface MessageParams {
   "events.searchEvents": undefined;
   "events.searchEventsPrompt": undefined;
   "events.searching": undefined;
+  "events.sectionPictures": undefined;
   "events.seeComing": undefined;
   "events.seeComingWaiting": { "count": number };
   "events.sending": undefined;
@@ -2338,6 +2347,7 @@ export interface MessageParams {
   "events.visibilityNote": undefined;
   "events.visibilitySaveFailed": undefined;
   "events.waitingReview": undefined;
+  "events.waitingShort": undefined;
   "events.when": undefined;
   "events.where": undefined;
   "events.whereMeeting": undefined;
@@ -6193,13 +6203,16 @@ export interface MessageParams {
   "spaces.addHeading": undefined;
   "spaces.addSpace": undefined;
   "spaces.addressPerLine": undefined;
+  "spaces.allDay": undefined;
   "spaces.allSpaces": undefined;
   "spaces.alsoMeetsHere": undefined;
+  "spaces.closed": undefined;
   "spaces.comeSayHello": undefined;
   "spaces.communitiesExplainer": undefined;
   "spaces.communitiesTitle": undefined;
   "spaces.communitySpaces": undefined;
   "spaces.createEventHere": undefined;
+  "spaces.distanceTo": { "distance": string | number; "name": string | number };
   "spaces.editSpace": undefined;
   "spaces.emptyNoMatch": undefined;
   "spaces.emptyNone": undefined;
@@ -6215,12 +6228,18 @@ export interface MessageParams {
   "spaces.metNote": undefined;
   "spaces.metTitle": undefined;
   "spaces.navigate": undefined;
+  "spaces.navigateAway": { "distance": string | number };
   "spaces.nearby": undefined;
   "spaces.nextPlace": undefined;
   "spaces.noFamiliarVisits": undefined;
   "spaces.noLinkedEvents": undefined;
   "spaces.noWebsite": undefined;
   "spaces.noWebsiteSample": undefined;
+  "spaces.openNow": undefined;
+  "spaces.openOn": { "days": string | number };
+  "spaces.openingHours": undefined;
+  "spaces.opensDay": { "day": string | number };
+  "spaces.opensToday": undefined;
   "spaces.otherMeetingPlaces": undefined;
   "spaces.peopleTitle": undefined;
   "spaces.save": undefined;
