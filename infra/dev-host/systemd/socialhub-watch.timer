@@ -1,0 +1,10 @@
+[Unit]
+Description=Check SocialHub production every two minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/2:30
+Persistent=true
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
