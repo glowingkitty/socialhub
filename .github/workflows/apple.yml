@@ -122,7 +122,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: apple/build/core/SocialHubCore.xcframework
-          key: tier1-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
+          key: tier1-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', '!crates/socialhub-cli/**', '!crates/socialhub-server/**', '!crates/socialhub-tui/**', '!crates/socialhub-watch/**', '!crates/socialhub-whistle/**', 'frontend/src/lib/story-prompts.json', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
       - name: Restore summary runtime
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
@@ -209,7 +209,7 @@ jobs:
         run: |
           [[ "$NATIVE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags --depth=1 origin "$NATIVE_COMMIT"
-          git diff --exit-code "$NATIVE_COMMIT" "$SOURCE_COMMIT" -- Cargo.toml Cargo.lock 'rust-toolchain*' .cargo crates apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh
+          git diff --exit-code "$NATIVE_COMMIT" "$SOURCE_COMMIT" -- Cargo.toml Cargo.lock 'rust-toolchain*' .cargo crates ':(exclude)crates/socialhub-cli' ':(exclude)crates/socialhub-server' ':(exclude)crates/socialhub-tui' ':(exclude)crates/socialhub-watch' ':(exclude)crates/socialhub-whistle' frontend/src/lib/story-prompts.json apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh
       - name: Download verified native dependencies
         if: inputs.native_run != '' && (matrix.platform != 'kit' || steps.core-smoke.outputs.run == 'true')
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

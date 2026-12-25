@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { appCrates, appleRelevant, pathDependencies } from './apple-relevant.mjs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appCrates, appleRelevant, compiledIn, pathDependencies } from './apple-relevant.mjs';
 
 const tomls = {
   'socialhub-apple-core': '[package]\nname = "socialhub-apple-core"\n[dependencies]\nsocialhub-client-core = { path = "../socialhub-client-core" }\n[dev-dependencies]\nsocialhub-server = { path = "../socialhub-server" }\n',
@@ -55,4 +56,29 @@ test('the nightly workflow is not used by Tier 1, so changing it needs no Tier 1
   assert.equal(needed('tests/release-exceptions.json'), false, 'server releases only');
   assert.equal(needed('tests/core-flows.json'), true);
   assert.equal(needed('.github/apple-daily.py'), true);
+});
+
+test('a file the shared core compiles in needs an Apple run although it lies in the web app', () => {
+  assert.equal(appleRelevant({ changed: ['frontend/src/lib/story-prompts.json'], crateToml }).needed, true);
+});
+
+// 25 Dec 2026: every server change rebuilt the shared core for five targets, about 50 Mac minutes.
+test('the core cache leaves out only crates the apps never use, and covers what the core compiles in', () => {
+  const toml = (name) => (existsSync(`crates/${name}/Cargo.toml`) ? readFileSync(`crates/${name}/Cargo.toml`, 'utf8') : null);
+  const apps = appCrates(toml);
+  assert.ok(apps.has('socialhub-client-core') && apps.has('socialhub-vad'));
+  for (const name of ['apple', 'apple-daily']) {
+    const text = readFileSync(`.github/workflows/${name}.yml`, 'utf8');
+    const cache = [...text.matchAll(/'!crates\/([\w-]+)\/\*\*'/g)].map((match) => match[1]);
+    const compare = [...text.matchAll(/':\(exclude\)crates\/([\w-]+)'/g)].map((match) => match[1]);
+    assert.ok(cache.includes('socialhub-server'), name);
+    assert.deepEqual(compare, cache, name);
+    for (const crate of cache) assert.ok(!apps.has(crate) && existsSync(`crates/${crate}`), `${name}: ${crate}`);
+    for (const file of compiledIn) assert.equal(text.split(file).length - 1, 2, `${name}: ${file}`);
+  }
+  // Every include outside the crates is known: compiled in, or read by tests only.
+  const sources = [...apps].flatMap((crate) => readdirSync(`crates/${crate}/src`, { recursive: true })
+    .filter((file) => file.endsWith('.rs') && !/(^|\/)tests\.rs$/.test(file)).map((file) => `crates/${crate}/src/${file}`));
+  const found = sources.flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/include_(?:str|bytes)!\(\s*"(?:\.\.\/)+((?:frontend|docs|apple|web|tests|privacy)\/[^"]+)"/g)].map((match) => match[1]));
+  assert.deepEqual([...new Set(found)].filter((file) => file !== 'docs/specs/generated-avatars.vectors.json').sort(), compiledIn);
 });

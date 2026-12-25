@@ -73,7 +73,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          inputs=(':(glob)Cargo.*' ':(glob)rust-toolchain*' crates apple/CoreHeaders apple/SignalImportHeaders
+          inputs=(':(glob)Cargo.*' ':(glob)rust-toolchain*' crates ':(exclude)crates/socialhub-cli' ':(exclude)crates/socialhub-server' ':(exclude)crates/socialhub-tui' ':(exclude)crates/socialhub-watch' ':(exclude)crates/socialhub-whistle'
+            frontend/src/lib/story-prompts.json apple/CoreHeaders apple/SignalImportHeaders
             apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh)
           soon="$(date -u -d '+3 hours' +%Y-%m-%dT%H:%M:%SZ)"
           runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=prepared&per_page=20" \
@@ -128,7 +129,7 @@ jobs:
           path: |
             apple/build/core/SocialHubCore.xcframework
             apple/build/core/long-chat-journal.json
-          key: full-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
+          key: full-core-Xcode26.6-${{ runner.arch }}-${{ hashFiles('Cargo.*', 'rust-toolchain*', 'crates/**', '!crates/socialhub-cli/**', '!crates/socialhub-server/**', '!crates/socialhub-tui/**', '!crates/socialhub-watch/**', '!crates/socialhub-whistle/**', 'frontend/src/lib/story-prompts.json', 'apple/CoreHeaders/**', 'apple/SignalImportHeaders/**', 'apple/scripts/build-core.sh') }}
       - name: Build the core and the summary runtime
         env:
           APPLE_CI_MODE: apple-ui   # also writes the long-chat journal that LongChatUITests read

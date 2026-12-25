@@ -18,6 +18,9 @@ const outside = [
   // Only server releases read this list (scripts/ci/release-red.mjs).
   /^tests\/release-(excused|exceptions|selection)\.json$/,
 ];
+// Files outside the app crates that the shared core compiles in (include_str!); the core's cache keys in
+// apple.yml and apple-daily.yml name them too.
+export const compiledIn = ['frontend/src/lib/story-prompts.json'];
 // The crates the Apple apps link: everything they depend on is found from these.
 export const appRoots = ['socialhub-apple-core', 'socialhub-apple-spike-bridge', 'socialhub-signal-import-bridge'];
 
@@ -100,6 +103,7 @@ export function onlyAdds(diff) {
 export function appleRelevant({ changed, crateToml, lock, patch }) {
   const apps = appCrates(crateToml);
   for (const file of changed.filter(Boolean)) {
+    if (compiledIn.includes(file)) return { needed: true, reason: `${file} is compiled into the shared core` };
     if (outside.some((pattern) => pattern.test(file))) continue;
     if (patch && stringCatalogs.includes(file) && onlyAdds(patch(file))) continue;
     const crate = file.match(/^crates\/([\w-]+)\//)?.[1];
