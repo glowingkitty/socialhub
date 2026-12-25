@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 const check = process.argv.includes("--check");
 const [source, web, swift] = process.argv.slice(2).filter((arg) => arg !== "--check");
-const { defaultPalette, palettes, tokens, rules = [] } = JSON.parse(await readFile(source, "utf8"));
+const { defaultPalette, palettes, tokens, rules = [], refined } = JSON.parse(await readFile(source, "utf8"));
 const all = Object.fromEntries(Object.values(tokens).flatMap(Object.entries));
 const variable = (name) => `var(--${name})`;
 const cssValue = ({ type, value }) => {
@@ -42,6 +42,24 @@ for (const palette of palettes) {
       ? `[data-theme="dark"]${named}${isDefault ? ', [data-theme="dark"]:not([data-palette])' : ""}`
       : `${isDefault ? ":root, " : ""}${named}`;
     css += declaration(selector, palette[mode]);
+  }
+}
+
+// The refined design (docs/ui/refined) behind its switch: web only, on top of the values above, so
+// without `data-design` nothing changes. Every appearance names every role, or a dark page would
+// keep a light value.
+if (refined) {
+  const on = '[data-design="refined"]';
+  css += declaration(`:root${on}`, Object.fromEntries(Object.values(refined.tokens).flatMap(Object.entries).map(([name, entry]) => [name, cssValue(entry)])));
+  const roles = Object.keys(refined.palettes[defaultPalette].light).sort().join();
+  for (const { id } of palettes) {
+    const named = `[data-palette="${id}"]`;
+    for (const mode of ["light", "dark"]) {
+      const colors = refined.palettes[id][mode];
+      if (Object.keys(colors).sort().join() !== roles) throw new Error(`Refined ${id} ${mode}: roles differ`);
+      const theme = mode === "dark" ? '[data-theme="dark"]' : "";
+      css += declaration(`${on}${theme}${named}${id === defaultPalette ? `, ${on}${theme}:not([data-palette])` : ""}`, colors);
+    }
   }
 }
 
