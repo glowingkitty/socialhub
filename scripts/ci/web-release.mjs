@@ -5,6 +5,8 @@
 //   Merge it into dev with `git merge -s ours` (dev already has these files) and land that merge. Then:
 //   node scripts/ci/web-release.mjs check RELEASE_SHA   types, unit tests, build and the affected specs; Tier 1 status
 //   (--rehearsal: the same tests before landing, without a status, so it cannot be released)
+//   (--screens-report RECEIPT: failing screen tests are listed and do not block. Only with Marco's own message, which
+//   is checked in the chat that runs this. Types, unit tests, build and the start of the page in both looks still block.)
 //   promote-server.mjs RELEASE_SHA --check / --release: dev's web app against main's server.
 //
 // The server embeds some files of frontend/ (its texts and emails, the story prompts, the interests). Those stay
@@ -15,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ancestor, checkStatus, fetchBranches, git, isSha, log, mainCheckout, processOutput, sha, status, tier1 } from './github.mjs';
-import { verdict } from './web-red.mjs';
+import { failingTests, verdict } from './web-red.mjs';
 
 /** Written by `frontend/scripts/i18n.mjs build` from the message files, so they fit neither main nor dev. */
 export const generated = [
@@ -25,6 +27,7 @@ export const generated = [
   'apple/SocialHubKit/Sources/SocialHubKit/L10n/Strings.generated.swift',
 ];
 const messages = 'frontend/src/lib/i18n';
+const ownerMessage = '/home/superdev/projects/OpenMates/scripts/owner_message.py';
 /** The web app: its code, the approved boards its tests compare it with, and the licences of what it ships. */
 export const webFiles = ['frontend', 'docs/ui', 'THIRD_PARTY_NOTICES.md'];
 const isWeb = (path) => webFiles.some((root) => path === root || path.startsWith(`${root}/`));
@@ -120,6 +123,17 @@ export function shownDesign(source) {
   return design;
 }
 
+/** Opens the page in both looks and fails on any error. Always blocks. */
+export const startSpec = 'tests/flows/start-both-looks.spec.ts';
+/** Screen tests known to expect the earlier look: a plain list to read, it excuses nothing by itself. */
+export const knownList = 'tests/web-release-known.json';
+
+/** Whether the check is green. `start`: exit code of the start test; `screens`: of the other screen tests. */
+export const releaseGreen = ({ build, start, screens, reportOnly }) => build === 0 && start === 0 && (reportOnly || screens === 0);
+
+/** The failing screen tests, each with its reason from the known list or marked as not looked at yet. */
+export const explained = (failing, known) => failing.map((test) => `${test}: ${known.find((entry) => test.includes(entry.test))?.reason ?? 'NOT ON THE KNOWN LIST, nobody has looked at it'}`);
+
 /** Commits of the privacy redesign: the web app would describe rules main's server does not have. */
 export const privacyStageA = (commits) => commits.filter((line) => /^\w+ privacy stage a\b/i.test(line));
 
@@ -171,7 +185,9 @@ function prepare(from, rehearsal) {
   } finally { rmSync(folder, { recursive: true, force: true }); }
 }
 
-async function check(revision, rehearsal) {
+async function check(revision, rehearsal, receipt) {
+  // Fails when the message is not Marco's or was not sent to this chat.
+  if (receipt) log(`Screen tests only report, by Marco's message: ${execFileSync('python3', [ownerMessage, 'verify', receipt], { encoding: 'utf8' }).trim()}`);
   const main = sha('origin/main');
   const from = webRelease(revision, main, rehearsal);
   if (!from) throw new Error('Make the release with: web-release.mjs prepare');
@@ -189,6 +205,8 @@ async function check(revision, rehearsal) {
     rmSync(folder, { recursive: true, force: true });
   }
   if (!specs.length) throw new Error('No spec was selected for a web release');
+  if (!git('ls-tree', '--name-only', revision, `frontend/${startSpec}`).trim()) throw new Error(`frontend/${startSpec} is missing in this release`);
+  specs = specs.filter((spec) => !spec.endsWith(startSpec));
   const count = Math.min(12, Math.ceil(specs.length / 30));
   const shards = Array.from({ length: count }, (_, n) => specs.filter((_, i) => i % count === n));
   log(`Web release ${revision.slice(0, 12)} (dev's web app ${from.slice(0, 12)}) over main ${main.slice(0, 12)}: ${specs.length} specs in ${count} sandboxes`);
@@ -209,20 +227,31 @@ async function check(revision, rehearsal) {
       log('A test machine stopped before its first check; starting it again');
     }
   };
-  const [build, ...runs] = await Promise.all([processOutput('scripts/e2b.sh', ['--revision', revision, '--timeout', '1200', 'frontend']), ...shards.map((part) => run(revision, part))]);
+  const [build, start, ...runs] = await Promise.all([processOutput('scripts/e2b.sh', ['--revision', revision, '--timeout', '1200', 'frontend']), run(revision, [startSpec]), ...shards.map((part) => run(revision, part))]);
   const { code, red } = await verdict(runs, specs, (failed) => run(main, failed), (tests) => log(`${tests.length} failing tests; checking them on main`));
   if (red.length) log(`Already red on main, not blocking: ${red.join(', ')}`);
-  const green = build.code === 0 && code === 0;
-  report(green ? 'success' : 'failure', `Web release: build ${build.code}, specs ${code}${red.length ? `, ${red.length} red on main too` : ''}`);
-  log(`Web release ${rehearsal ? 'rehearsal' : 'check'} ${green ? 'success' : 'failure'} ${revision} (build ${build.code}, specs ${code})`);
+  if (code !== 0) {
+    const known = (() => { try { return JSON.parse(git('show', `${revision}:frontend/${knownList}`)); } catch { return []; } })();
+    const failing = [...new Set(runs.flatMap(({ text }) => failingTests(text)))];
+    log(`Failing screen tests (${failing.length}), ${receipt ? 'reported only' : 'blocking'}:${explained(failing, known).map((line) => `\n  ${line}`).join('')}`);
+    const unfinished = runs.filter((one) => ![0, 1].includes(one.code)).length;
+    if (unfinished) log(`${unfinished} screen test machines gave no complete result`);
+  }
+  const green = releaseGreen({ build: build.code, start: start.code, screens: code, reportOnly: Boolean(receipt) });
+  report(green ? 'success' : 'failure', `Web release: build ${build.code}, start ${start.code}, specs ${code}${receipt ? ' (reported only)' : ''}${red.length ? `, ${red.length} red on main too` : ''}`);
+  log(`Web release ${rehearsal ? 'rehearsal' : 'check'} ${green ? 'success' : 'failure'} ${revision} (build ${build.code}, start in both looks ${start.code}, specs ${code}${receipt ? ', reported only' : ''})`);
   process.exitCode = green ? 0 : 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const rehearsal = process.argv.includes('--rehearsal');
-  const [command, revision, ...extra] = process.argv.slice(2).filter((arg) => arg !== '--rehearsal');
-  if (!['prepare', 'check'].includes(command) || extra.length || (command === 'check' && !isSha(revision ?? ''))) throw new Error('usage: web-release.mjs prepare [DEV_SHA] | check RELEASE_SHA [--rehearsal]');
+  const args = process.argv.slice(2).filter((arg) => arg !== '--rehearsal');
+  const at = args.indexOf('--screens-report');
+  const [, receipt] = at < 0 ? [] : args.splice(at, 2);
+  if (at >= 0 && !/^[0-9a-f]{16}$/.test(receipt ?? '')) throw new Error('--screens-report needs the receipt of Marco\'s message');
+  const [command, revision, ...extra] = args;
+  if (!['prepare', 'check'].includes(command) || extra.length || (command === 'check' && !isSha(revision ?? ''))) throw new Error('usage: web-release.mjs prepare [DEV_SHA] | check RELEASE_SHA [--rehearsal] [--screens-report RECEIPT]');
   fetchBranches();
   if (command === 'prepare') console.log(prepare(revision ?? sha('origin/dev'), rehearsal));
-  else await check(revision, rehearsal);
+  else await check(revision, rehearsal, receipt);
 }

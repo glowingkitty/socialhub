@@ -126,6 +126,9 @@ its boards in `docs/ui/` and `THIRD_PARTY_NOTICES.md`) on main as one commit and
 main's, because dev's emails belong to dev's server. Merge it into dev with `git merge -s ours RELEASE_SHA` and land
 that with `scripts/ci-submit.sh`. `web-release.mjs check RELEASE_SHA` runs types, unit tests, the build and the
 affected specs (`--rehearsal`: before landing, releases nothing). Then `promote-server.mjs RELEASE_SHA --check` tests dev's web app against main's server.
+It always runs the real-backend gate `web_release` in `tests/release-selection.json`. `check --screens-report RECEIPT` lists failing
+screen tests, with their reason from `frontend/tests/web-release-known.json`, instead of blocking on them; the receipt must be Marco's
+message to the chat that runs it. Types, unit tests, the build and `start-both-looks.spec.ts` always block.
 `--release` moves main only: no server deploy starts, and the web app goes live with its own deploy.
 
 Release checks reuse the face and voice pause WASM (`scripts/ci/prebuilt-wasm.mjs`, archives in

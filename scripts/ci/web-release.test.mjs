@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { earlierLooks, embedded, generated, neverTested, problems, privacyStageA, requireServer, serverRevision, shownDesign } from './web-release.mjs';
+import { earlierLooks, embedded, explained, generated, neverTested, problems, privacyStageA, releaseGreen, requireServer, serverRevision, shownDesign } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -81,4 +81,18 @@ test('only a machine that never tested anything starts again', () => {
 test('every test that keeps the earlier look is listed with its reason', () => {
   const read = (file) => ({ 'a.spec.ts': 'import { earlierLook } from "../refined";\nearlierLook(test, "tile sizes; refined: b.spec.ts");\n  earlierLook(\n    test,\n    "colours",\n  );', 'b.spec.ts': 'test("x")' })[file];
   assert.deepEqual(earlierLooks(['a.spec.ts', 'b.spec.ts'], read), ['a.spec.ts: "tile sizes; refined: b.spec.ts"', 'a.spec.ts: "colours"']);
+});
+
+test('failing screen tests block unless they only report; build and start always block', () => {
+  const ok = { build: 0, start: 0, screens: 0, reportOnly: false };
+  assert.equal(releaseGreen(ok), true);
+  assert.equal(releaseGreen({ ...ok, screens: 1 }), false);
+  assert.equal(releaseGreen({ ...ok, screens: 1, reportOnly: true }), true);
+  assert.equal(releaseGreen({ ...ok, build: 1, reportOnly: true }), false);
+  assert.equal(releaseGreen({ ...ok, start: 1, reportOnly: true }), false);
+});
+
+test('a failing screen test is listed with its reason, or as not looked at', () => {
+  assert.deepEqual(explained(['flows/a.spec.ts:3:1@phone', 'flows/b.spec.ts:3:1@phone'], [{ test: 'flows/a.spec.ts:3', reason: 'old label' }]),
+    ['flows/a.spec.ts:3:1@phone: old label', 'flows/b.spec.ts:3:1@phone: NOT ON THE KNOWN LIST, nobody has looked at it']);
 });

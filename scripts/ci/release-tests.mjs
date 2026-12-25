@@ -7,8 +7,11 @@ import { basename } from 'node:path';
 const words = (value) => value.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
 
 /** `rust` and `web`: every test file name that exists in the release (no extension). `green`: web specs passed already. */
-export function releaseTests({ config, changed, rust, web, green = [] }) {
-  const picked = { rust: new Set(config.core.rust), web: new Set(config.core.web) };
+/** `always`: web specs this kind of release must run, whatever changed. One that does not exist stops the release. */
+export function releaseTests({ config, changed, rust, web, green = [], always = [] }) {
+  const missing = always.filter((name) => !web.includes(name));
+  if (missing.length) throw new Error(`Required real-backend tests are missing in this release: ${missing.join(', ')}`);
+  const picked = { rust: new Set(config.core.rust), web: new Set([...config.core.web, ...always]) };
   const uncovered = [];
   const add = (rule) => { rule.rust.forEach((name) => picked.rust.add(name)); rule.web.forEach((name) => picked.web.add(name)); };
   for (const file of changed) {
