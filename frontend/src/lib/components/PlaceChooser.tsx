@@ -33,6 +33,8 @@ export interface PlaceChooserProps {
   heading?: string;
   /** "Only the city": the city the caller already knows (profile or position). */
   city?: MeetingPlace;
+  /** Posts: only the country, by name. */
+  country?: string;
   /** A position that needs no permission, e.g. where the post's photo was taken. */
   photoPosition?: GeoPoint;
   /** Tests and previews: these lists instead of the device's. */
@@ -56,7 +58,7 @@ export default function PlaceChooser(props: PlaceChooserProps) {
   return props.open ? <PlaceChooserSheet {...props} /> : null;
 }
 
-function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, photoPosition, source, startMap = false }: PlaceChooserProps) {
+function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, country, photoPosition, source, startMap = false }: PlaceChooserProps) {
   useStore();
   useLanguage();
   const ids = useId();
@@ -135,9 +137,9 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, pho
   const events = source?.events ?? [...demo.events, ...congressEvents];
   const spaces = source?.spaces ?? demo.spaces;
   const sections = useMemo(() => placeSections(query, {
-    events, spaces, here: position ?? undefined, city, now: source?.now, allow: [...kinds],
+    events, spaces, here: position ?? undefined, city, country, now: source?.now, allow: [...kinds],
     places: typed.length >= 2 ? found : nearby, meId: source?.meId ?? demo.me.id,
-  }), [query, events, spaces, position?.latitude, position?.longitude, city, found, nearby, allow?.join()]);
+  }), [query, events, spaces, position?.latitude, position?.longitude, city, country, found, nearby, allow?.join()]);
   const rows = placeRows(sections);
 
   function choose(choice: PlaceChoice) {
@@ -194,6 +196,7 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, pho
       {section("events", t("common.events"), "event", sections.events)}
       {section("spaces", t("common.spaces"), "space", sections.spaces)}
       {sections.city && <section className="place-chooser-section" data-section="city"><ul><li><Row row={sections.city} onPick={choose} /></li></ul></section>}
+      {sections.country && <section className="place-chooser-section" data-section="country"><ul><li><Row row={sections.country} onPick={choose} /></li></ul></section>}
       {kinds.has("place") && <section className="place-chooser-section" aria-labelledby={`${ids}-places`} data-section="places">
         <h3 id={`${ids}-places`}><RowIcon icon="place" />{t("places.pickerOtherPlaces")}</h3>
         {sections.places.length > 0 && <ul>{sections.places.map((row) => <li key={row.key}><Row row={row} onPick={choose} /></li>)}</ul>}
@@ -238,7 +241,8 @@ export function PlaceThumb({ row }: { row: Pick<PlaceRow, "icon" | "image" | "ch
 export function RowIcon({ icon }: { icon: PlaceRow["icon"] }) {
   if (icon === "event" || icon === "space") return <MentionIcon kind={icon} />;
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {icon === "city" ? <path d="M3 21V9l5-3v15M8 21V4l8 4v13M16 21v-9l5 2v7M2 21h20" />
+    {icon === "country" ? <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>
+      : icon === "city" ? <path d="M3 21V9l5-3v15M8 21V4l8 4v13M16 21v-9l5 2v7M2 21h20" />
       : <><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></>}
   </svg>;
 }

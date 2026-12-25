@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mockPlaces, stored } from "../contact-helpers";
 
 // The refined post box on the Posts page: the draft, the cursor and the page around it.
 async function open(page: Page) {
@@ -104,4 +105,48 @@ test("Escape in a sheet closes only that sheet", async ({ page }) => {
   await expect(sheet).toHaveCount(0);
   await expect(box).toHaveAttribute("data-expanded", "true");
   await expect(field).toHaveValue("Still here");
+});
+
+test("a post can show only its country: the profile's, a searched place's or a point's on the map", async ({ page }) => {
+  await mockPlaces(page);
+  const paris = { geometry: { coordinates: [2.3522, 48.8566] }, properties: { name: "Atelier Commun", osm_key: "amenity", osm_value: "arts_centre", city: "Paris", country: "France" } };
+  const { box, field } = await open(page);
+  const text = "Only the country, please.";
+  await field.fill(text);
+  const place = page.getByRole("dialog", { name: "Add a place" });
+  const line = box.locator("[data-line=place]");
+  const choose = async (country: string) => {
+    await place.getByRole("button", { name: `Country · ${country}`, exact: true }).click();
+    await expect(place).toHaveCount(0);
+    await expect(line).toContainText(country);
+  };
+  const reopen = () => line.locator(".post-box-line-open").click();
+  // From the profile, right after the city.
+  await box.getByRole("button", { name: "Add location" }).click();
+  await expect(place.locator("[data-section=city] + [data-section=country]")).toHaveCount(1);
+  await choose("Germany");
+  // From a place found by the search.
+  await page.route("https://photon.komoot.io/**", (route) => route.fulfill({ json: { features: [paris] } }));
+  await reopen();
+  await place.getByRole("searchbox").fill("Atelier");
+  await place.getByRole("button", { name: /Atelier Commun/ }).click();
+  await expect(line).toContainText("Atelier Commun");
+  await reopen();
+  await choose("France");
+  // From a point on the map.
+  await box.getByRole("button", { name: /^Remove location/ }).click();
+  await box.getByRole("button", { name: "Add location" }).click();
+  await expect(place.getByRole("button", { name: "Country · Germany" })).toBeVisible();
+  await place.locator(".place-chooser-map-button").click();
+  await place.locator(".leaflet-container").click();
+  await place.getByRole("button", { name: "Use this point" }).click();
+  await expect(line).toBeVisible();
+  await reopen();
+  await choose("France");
+  // The post carries the country and its centre, nothing of the point.
+  await box.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.locator("[data-pinned-post]")).toContainText(text);
+  const post = ((await stored(page)).posts as { text: string }[]).find((entry) => entry.text === text)!;
+  expect(post).toMatchObject({ location: { precision: "country", label: "France", latitude: 46.2276, longitude: 2.2137 } });
+  expect(JSON.stringify(post)).not.toMatch(/Atelier|Paris|48\.8|2\.35/);
 });

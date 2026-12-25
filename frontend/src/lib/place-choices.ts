@@ -18,7 +18,8 @@ export type PlaceChoice =
   | { kind: "event"; mention: MessageMention; place?: MeetingPlace; public: boolean }
   | { kind: "space"; mention: MessageMention; place?: MeetingPlace; public: boolean }
   | { kind: "place"; place: MeetingPlace }
-  | { kind: "city"; place: MeetingPlace };
+  | { kind: "city"; place: MeetingPlace }
+  | { kind: "country"; place: MeetingPlace };
 /** "text" (use the typed words as they are, "my kitchen") is opt-in: projects ask for it. */
 export type PlaceChoiceKind = "event" | "space" | "place" | "city" | "map" | "text";
 /** What the picker offers unless the caller says otherwise. */
@@ -39,12 +40,12 @@ export interface PlaceRow {
   badge?: string;
   /** An event that is on now. */
   live?: boolean;
-  icon: "event" | "space" | "city" | "place";
+  icon: "event" | "space" | "city" | "country" | "place";
   /** The item's picture (events and spaces), else the icon on a tile. */
   image?: string;
 }
 
-export interface PlaceSections { here: PlaceRow[]; events: PlaceRow[]; spaces: PlaceRow[]; city?: PlaceRow; places: PlaceRow[]; text?: PlaceRow }
+export interface PlaceSections { here: PlaceRow[]; events: PlaceRow[]; spaces: PlaceRow[]; city?: PlaceRow; country?: PlaceRow; places: PlaceRow[]; text?: PlaceRow }
 
 /** Rows per section before anything is typed, and after. */
 export const PLACE_ROWS_IDLE = 3;
@@ -64,6 +65,8 @@ export interface PlaceData {
   places?: OtherPlace[];
   /** "Only the city": the city of your position or of your profile. */
   city?: MeetingPlace;
+  /** "Country · Germany": only for posts, where it reveals the least. */
+  country?: string;
   /** Your position, only when permission is granted. */
   here?: GeoPoint;
   now?: number;
@@ -146,7 +149,7 @@ function spaceRow(space: SpaceItem, meId: string | undefined, inside: boolean): 
  * 2. Events: on now (yours, then the others), then soon, then later; within each, yours first,
  *    then by name match, distance and start. Ended events only when searched for, last.
  * 3. Spaces: yours (saved, been there), then by name match and distance.
- * 4. "Only the city", then Other places (map search).
+ * 4. "Only the city", then only the country (posts), then Other places (map search).
  * 5. With "text" allowed: the typed words as they are, always last.
  */
 export function placeSections(query: string, data: PlaceData & { meId?: string; limit?: number }): PlaceSections {
@@ -215,6 +218,11 @@ export function placeSections(query: string, data: PlaceData & { meId?: string; 
       detail: t("places.pickerOnlyCityDetail"), icon: "city" as const }
     : undefined;
 
+  const country = data.country && nameMatch(query, data.country) !== null
+    ? { key: "country", choice: { kind: "country" as const, place: { name: data.country, country: data.country } }, name: t("composer.countryNamed", { country: data.country }),
+      detail: "", icon: "country" as const }
+    : undefined;
+
   // A space is often on the map under its own name too: it is listed once, as the space, with the
   // map's address and city where the space has none.
   let others = data.places ?? [];
@@ -238,7 +246,7 @@ export function placeSections(query: string, data: PlaceData & { meId?: string; 
     ? { key: "text", choice: { kind: "place", place: { name: words, source: "typed" } }, name: t("places.pickerUseText", { text: words }), detail: "", icon: "place" }
     : undefined;
 
-  return { here: typed ? here : here.slice(0, 3), events: eventRows, spaces: spaceRows, city, places, text };
+  return { here: typed ? here : here.slice(0, 3), events: eventRows, spaces: spaceRows, city, country, places, text };
 }
 
 function stripPlace(place: OtherPlace): MeetingPlace {
@@ -253,7 +261,7 @@ export function distanceLabel(metres: number) {
 
 /** The rows in the order they are shown (keyboard and tests). */
 export function placeRows(sections: PlaceSections): PlaceRow[] {
-  return [...sections.here, ...sections.events, ...sections.spaces, ...(sections.city ? [sections.city] : []), ...sections.places, ...(sections.text ? [sections.text] : [])];
+  return [...sections.here, ...sections.events, ...sections.spaces, ...(sections.city ? [sections.city] : []), ...(sections.country ? [sections.country] : []), ...sections.places, ...(sections.text ? [sections.text] : [])];
 }
 
 /** What a post stores for the core's Buffer text (`place_ref`). */
@@ -272,6 +280,7 @@ export function placeCard(choice: PlaceChoice): { name: string; detail: string; 
     case "event": return { name: choice.mention.name, detail: [t("places.pickerEvent"), choice.mention.area].filter(Boolean).join(" · "), icon: "event" };
     case "space": return { name: choice.mention.name, detail: [t("places.pickerSpace"), choice.mention.area].filter(Boolean).join(" · "), icon: "space" };
     case "city": return { name: choice.place.city ?? choice.place.name, detail: t("places.pickerCityOnly"), icon: "city" };
+    case "country": return { name: choice.place.name, detail: "", icon: "country" };
     default: return { name: choice.place.name, detail: [choice.place.address, choice.place.city].filter(Boolean).join(", "), icon: "place" };
   }
 }

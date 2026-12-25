@@ -1086,6 +1086,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     if (request !== locationRequest.current) return;
     state.locating = "";
     state.location = exactLocation(place, name) ?? null;
+    // Its city and country, so the sheet can offer only those afterwards.
+    if (REFINED && state.location) void findCity(place);
   }
 
   /**
@@ -1496,8 +1498,14 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     const item = choice.kind === "event" ? [...demo.events, ...congressEvents].find(({ id }) => id === choice.mention.id)
       : choice.kind === "space" ? demo.spaces.find(({ id }) => id === choice.mention.id) : undefined;
     state.placeImage = item?.image ? pictureSrc(`${choice.kind}/${item.id}`, item.image) ?? "" : "";
+    if (choice.kind === "country") {
+      const only = countryLocation(choice.place.name);
+      if (only) chooseCountry(only);
+      return;
+    }
     if (choice.kind === "city") {
-      state.place = null;
+      // The country stays that of the picked place, not the profile's.
+      if (state.place?.city !== choice.place.name) state.place = null;
       const { name, latitude, longitude } = choice.place;
       if (typeof latitude !== "number" || typeof longitude !== "number") { void chooseCity(); return; }
       locationRequest.current++;
@@ -1572,7 +1580,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     ]} more={draftsApi ? [{ icon: "pencil", label: t("composer.drafts"), run: () => { state.draftsOpen = true; } }] : []} />}
     {state.picker === "audience" && <PostBoxAudienceSheet audiences={boxAudiences} audience={state.audience} onAudience={chooseAudience} onClose={() => { state.picker = ""; }}
       note={paused ? t("composer.publicPausedDetails", { date: formatDate(state.standing?.public_posts_until) }) : undefined} />}
-    <PlaceChooser open={state.picker === "location"} purpose="post" city={cityPlace} photoPosition={photoPosition} onPick={pickPlace} onClose={() => { state.picker = ""; }} />
+    <PlaceChooser open={state.picker === "location"} purpose="post" city={cityPlace} country={country?.label} photoPosition={photoPosition} onPick={pickPlace} onClose={() => { state.picker = ""; }} />
     <PlaceChooser open={state.picker === "event"} purpose="post" allow={["event"]} heading={t("places.kindEvent")}
       onPick={(choice) => { if (choice.kind === "event") setProject(choice.mention); }} onClose={() => { state.picker = ""; }} />
     {state.picker === "scheduled" && <PostScheduleSheet schedules={displayedSchedules} canSchedule={!guestAccount && !locked} at={state.scheduleAt}
