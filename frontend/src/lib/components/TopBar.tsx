@@ -14,7 +14,7 @@ interface Props {
   onShare?: () => void;
   shareOpen?: boolean;
   onProfile?: () => void;
-  /** Your own profile is open: Share stands alone. */
+  /** Your own profile is open; the bar stays as it is (docs/ui/refined, `MyProj`). */
   ownProfile?: boolean;
   avatar?: string;
   hidden?: boolean;
@@ -29,14 +29,13 @@ export default function TopBar({ onMenu, menuOpen, back, onShare, shareOpen, onP
       : onMenu ? <RoundButton icon="ellipsis" label={t("a11y.openMenu")} size={48} iconSize={26} stroke={3} aria-expanded={!!menuOpen} className="sc-appshell more-toggle" onClick={onMenu} />
       : <span />}
     {children}
-    <div className="sc-appshell header-right" data-own-profile={ownProfile || undefined}>
+    <div className="sc-appshell header-right">
       {onShare ? <button type="button" className="sc-appshell utility share" aria-label={t("a11y.shareProfile")} title={t("a11y.shareProfile")}
         aria-expanded={!!shareOpen} aria-controls="context-pane" onClick={onShare}>
         <Lucide name="share-2" size={21} stroke={2.2} />
-        <span className="sc-appshell share-label" aria-hidden="true">{t("common.share")}</span>
       </button> : null}
       {onProfile ? <button type="button" className={["sc-appshell", "my-profile", avatar ? "" : "no-photo"].filter(Boolean).join(" ")} aria-label={t("a11y.ownProfile")}
-        aria-expanded={!!ownProfile} aria-hidden={ownProfile || undefined} tabIndex={ownProfile ? -1 : undefined} onClick={onProfile}>
+        aria-expanded={!!ownProfile} onClick={onProfile}>
         {avatar ? <img src={avatar} alt="" className="sc-appshell" /> : <span className="sc-appshell profile-icon" data-testid="profile-person-icon"><PersonIcon /></span>}
       </button> : null}
     </div>

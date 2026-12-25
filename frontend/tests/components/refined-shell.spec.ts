@@ -15,6 +15,31 @@ test("top bar: menu or back on the left, Share joined to the own picture", async
   await expect(page.getByRole("button", { name: "Open menu" })).toHaveCount(0);
 });
 
+test("your own profile keeps the top bar: Share and your picture work there", async ({ page }) => {
+  await page.goto("/?design=refined#posts");
+  const bar = page.locator(".top-bar");
+  const share = bar.getByRole("button", { name: "Share your profile" });
+  const own = bar.getByRole("button", { name: "Your profile", exact: true });
+  await expect(own).toBeVisible();
+  await own.click();
+  const profile = page.getByRole("region", { name: "Profile details" });
+  await expect(profile).toBeVisible();
+  await expect(own).toHaveAttribute("aria-expanded", "true");
+  // Same size, still joined, at the right end of the bar (on wide screens the bar is as wide as the list).
+  const [button, picture, whole] = [(await share.boundingBox())!, (await own.boundingBox())!, (await bar.boundingBox())!];
+  expect([button.width, picture.width, button.x + button.width - picture.x]).toEqual([72, 60, 14]);
+  expect(whole.x + whole.width - picture.x - picture.width).toBe(wide(page) ? 20 : 12);
+  await expect(page.getByRole("button", { name: "Share your profile" })).toHaveCount(1);
+  // Both can be pressed: your picture leaves you there, Share opens your code and comes back.
+  await own.click();
+  await expect(profile).toBeVisible();
+  await share.click();
+  const close = page.getByRole("button", { name: "Close share profile" });
+  await expect(close).toHaveAccessibleDescription("Back to Profile");
+  await close.click();
+  await expect(profile).toBeVisible();
+});
+
 test("the shell's bars sit where the boards draw them", async ({ page }) => {
   await page.goto("/events?design=refined&theme=dark");
   const nav = page.getByRole("navigation", { name: "Main navigation" });

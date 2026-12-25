@@ -1376,8 +1376,8 @@ export default function AppShell({
             ref={paneMotion}
           >
             {/* Desktop, own profile: the top bar's photo and Share leave the left column and a
-                single Share button sits at the panel's top right instead. */}
-            {ownProfile && state.desktop ? (
+                single Share button sits at the panel's top right instead. The refined bar stays as it is. */}
+            {ownProfile && state.desktop && !REFINED ? (
               <div className="sc-appshell pane-share-wrap">
                 <button
                   className="sc-appshell pane-share"

@@ -16,11 +16,8 @@
   color: var(--accent);
   box-shadow: none;
 }
-[data-design="refined"] .top-bar .header-right[data-own-profile] .share.sc-appshell { width: auto; margin: 0; padding-inline: 16px 18px; border-radius: 22px; }
-[data-design="refined"] .top-bar .header-right:not([data-own-profile]) .share-label { display: none; }
 [data-design="refined"] .top-bar .share > svg { flex: none; }
 [data-design="refined"] .top-bar .my-profile.sc-appshell { position: relative; width: 60px; height: 60px; margin: 0; }
-[data-design="refined"] .top-bar .header-right[data-own-profile] .my-profile.sc-appshell { width: 0; }
 [data-design="refined"] .top-bar .my-profile.sc-appshell > :is(img, .profile-icon) { display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); }
 .back-pill[data-component="TopBar"] {
   display: flex;
