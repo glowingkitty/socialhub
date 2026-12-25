@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces, stored } from '../contact-helpers';
+import { inNewLook } from '../refined';
 
 // Marco, 28 Nov: the plus opens the scanner; a scan continues in the existing contact form,
 // prefilled; scanner ↔ form follow the drag both ways (lib/reveal-flow.ts); one back button
@@ -132,6 +133,8 @@ test('About me: messenger circles open their links; the plus adds a private one'
   await expect(circles.getByRole('link', { name: 'Email lena@example.test' })).toHaveAttribute('href', 'mailto:lena@example.test');
   await expect(circles.locator('[data-field="email"] .lock-badge')).toHaveCount(0);
   // The plus adds a private messenger.
+  // Refined: the ways not added yet wait behind the last button.
+  if (await inNewLook(page)) await circles.getByRole('button', { name: 'Edit ways to reach', exact: true }).click();
   await circles.getByRole('button', { name: 'Add WhatsApp', exact: true }).click();
   await circles.getByRole('textbox', { name: 'WhatsApp' }).fill('+49 151 5550102');
   await circles.getByRole('button', { name: 'Save', exact: true }).click();
