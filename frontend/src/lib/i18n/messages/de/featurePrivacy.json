@@ -69,7 +69,7 @@
   "dataPostsTitle": "Beiträge und Kommentare",
   "dataPostsWho": "Öffentliche Beiträge: alle. Beiträge für Menschen, die du getroffen hast: nur sie.",
   "dataPostsWhere": "Öffentliche Beiträge lesbar auf unserem Server. Beiträge für Menschen, die du getroffen hast, sind verschlüsselt.",
-  "dataPostsServer": "Öffentliche Beiträge: alles. Jeder wird vor dem Erscheinen geprüft, automatisch oder von einem Menschen. Externe Dienste können dafür Text und Bilder bekommen. Verschlüsselte Beiträge: wer, wann, wie groß und Likes.",
+  "dataPostsServer": "Öffentliche Beiträge: alles. Jeder wird vor dem Erscheinen geprüft, automatisch oder von einem Menschen. TypeSafe (USA) kann dafür Text und Bilder bekommen. Sightengine (Frankreich) kann dafür Bilder bekommen. Von Videos bekommen beide nur Standbilder. Shield von Project Arachnid (Kanada) sucht nach bekannten Missbrauchsdarstellungen von Kindern und bekommt dafür nur Fingerabdrücke, nicht die Bilder. Verschlüsselte Beiträge: wer, wann, wie groß und Likes.",
   "dataEventsTitle": "Events und Check-ins",
   "dataEventsWho": "Öffentliche Events: alle. Private Events: die Eingeladenen.",
   "dataEventsWhere": "Öffentliche Events lesbar auf unserem Server, private Events verschlüsselt.",

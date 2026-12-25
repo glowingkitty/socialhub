@@ -69,7 +69,7 @@
   "dataPostsTitle": "Posts and comments",
   "dataPostsWho": "Public posts: everyone. Posts for people you’ve met: only them.",
   "dataPostsWhere": "Public posts readable on our server. Posts for people you’ve met are encrypted.",
-  "dataPostsServer": "Public posts: everything. Each one is checked before it appears, automatically or by a person. Outside services may get text and pictures for this. Encrypted posts: author, time, size and likes.",
+  "dataPostsServer": "Public posts: everything. Each one is checked before it appears, automatically or by a person. TypeSafe (USA) may get text and pictures for this. Sightengine (France) may get pictures for this. From videos, both get only still frames. Shield by Project Arachnid (Canada) looks for known child abuse images and gets only fingerprints for that, not the pictures. Encrypted posts: author, time, size and likes.",
   "dataEventsTitle": "Events and check-ins",
   "dataEventsWho": "Public events: everyone. Private events: the people invited.",
   "dataEventsWhere": "Public events readable on our server, private events encrypted.",
