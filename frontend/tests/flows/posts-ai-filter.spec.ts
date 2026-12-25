@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { searchPosts } from '../post-views';
 
 // "Hide AI-generated media" (owner request, 29 Nov 2026): one toggle in the Posts filter, for the
 // feed and profile Posts tabs, in list, grid and map; a count of hidden posts with a way back;
@@ -6,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 async function toggle(page: Page, on: boolean) {
+  // The refined buttons step aside while the list moves on and are back at its top.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.getByRole('button', { name: 'Search and filter' }).first().click();
   const sw = page.getByRole('switch', { name: 'Hide AI-generated media' });
   if ((await sw.isChecked()) !== on) await sw.click();
@@ -37,9 +40,7 @@ test('the feed hides AI-labelled posts in list, grid and map, says how many, and
   await expect(main.locator('[data-post-id="studio-motion"]')).toHaveCount(0);
   await expect(main.locator('.ai-hidden-note')).toBeVisible();
   // Combined with search: "colour" matches the AI post, which stays hidden.
-  await page.getByRole('button', { name: 'Search and filter' }).first().click();
-  await page.getByRole('textbox', { name: 'Search posts' }).fill('colour');
-  await page.keyboard.press('Escape');
+  await searchPosts(page, 'colour');
   await expect(main.locator('[data-post-id="studio-motion"]')).toHaveCount(0);
   await expect(main.locator('.ai-hidden-note')).toContainText('1 post with AI media hidden');
   // "Show them" turns the filter off again.

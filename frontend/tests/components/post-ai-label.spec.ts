@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { healthy, preview } from '../helpers';
 import { settled } from '../settle';
+import { step } from '../post-views';
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 
@@ -77,12 +78,16 @@ test('the viewer labels only the AI items of a multi-photo post', async ({ page 
   const close = await box(viewer.getByRole('button', { name: 'Close fullscreen media' }));
   const ai = await box(label);
   const width = page.viewportSize()!.width;
-  expect(width - (ai.x + ai.width)).toBeLessThan(30);
+  // Beside the options button, which stands in the corner in both designs.
+  const options = await box(viewer.locator('.viewer-options'));
+  expect(options.x - (ai.x + ai.width)).toBeGreaterThanOrEqual(0);
+  expect(options.x - (ai.x + ai.width)).toBeLessThan(24);
+  expect(width - (options.x + options.width)).toBeLessThan(30);
   expect(Math.abs((ai.y + ai.height / 2) - (close.y + close.height / 2))).toBeLessThan(3);
-  await viewer.getByRole('button', { name: 'Next media' }).click();
+  await step(viewer.getByRole('button', { name: 'Next media' }));
   await settled(page);
   await expect(label).toHaveCount(0);
-  await viewer.getByRole('button', { name: 'Next media' }).click();
+  await step(viewer.getByRole('button', { name: 'Next media' }));
   await settled(page);
   await expect(label).toBeVisible();
 });

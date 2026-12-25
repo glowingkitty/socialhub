@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import QRCode from "qrcode";
+import { inNewLook } from "../refined";
 
 async function recordClip(page: Page, expectedText = "A garden update.") {
   const composer = page.locator("[data-post-composer]");
@@ -62,12 +63,17 @@ test("Loud mode starts the clip and switching it off pauses playback", async ({ 
   if (await prompt.isVisible()) await prompt.click();
   const filter = page.getByRole("button", { name: "Search and filter", exact: true });
   await filter.click();
-  const loud = page.getByRole("button", { name: "Loud mode" });
-  await expect(loud).toHaveAttribute("aria-pressed", "false");
+  const loud = page.getByRole("button", { name: "Loud mode" }).or(page.getByRole("switch", { name: "Loud mode" }));
+  const expectLoud = async (on: boolean) => {
+    if (await inNewLook(page)) await expect(loud).toBeChecked({ checked: on });
+    else await expect(loud).toHaveAttribute("aria-pressed", String(on));
+  };
+  await expectLoud(false);
   await loud.click();
+  await expectLoud(true);
   await expect(latest.locator("audio")).toHaveJSProperty("paused", false);
   await loud.click();
-  await expect(loud).toHaveAttribute("aria-pressed", "false");
+  await expectLoud(false);
   await expect(latest.locator("audio")).toHaveJSProperty("paused", true);
 });
 
@@ -137,5 +143,5 @@ test("recording after adding a photo keeps media and puts the waveform above the
   await card.getByRole("button", { name: /Open your latest post/ }).click();
   const viewer = page.locator('footer[data-component="PostMediaViewer"]').first();
   await expect(viewer.getByRole("button", { name: "Play audio clip" })).toBeVisible();
-  expect((await viewer.locator(".post-audio").boundingBox())!.y).toBeLessThan((await viewer.locator(".viewer-caption").boundingBox())!.y);
+  expect((await viewer.locator(".post-audio").boundingBox())!.y).toBeLessThan((await viewer.locator(".viewer-caption, .viewer-text").boundingBox())!.y);
 });

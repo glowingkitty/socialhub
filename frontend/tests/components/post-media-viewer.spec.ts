@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { healthy, listen, events, preview } from "../helpers";
 import { MEDIA_OFF } from "../media";
+import { inNewLook } from "../refined";
 
 const position = async (target: Locator) => {
   const rect = (await target.boundingBox())!;
@@ -59,6 +60,19 @@ test("autoplay, focus, custom seeking, mute and keyboard controls", async ({ pag
 test("caption fits two lines, expands upward into a scrollable sheet, and collapses", async ({ page }) => {
   await preview(page, "PostMediaViewer", "longCaption");
   const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
+  if (await inNewLook(page)) {
+    // The whole text shows at once; one taller than its place scrolls, also with the keyboard.
+    const text = viewer.getByRole("group", { name: "Full caption" });
+    await expect(text).toBeInViewport();
+    await expect(viewer.getByRole("button", { name: "Expand caption" })).toHaveCount(0);
+    await text.focus();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => text.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await preview(page, "PostMediaViewer", "emptyCaption");
+    await expect(text).toHaveCount(0);
+    await expect(viewer.locator("footer .author")).toBeVisible();
+    return;
+  }
   const previewText = viewer.locator(".viewer-caption-preview");
   await expect(previewText).toHaveCSS("-webkit-line-clamp", "2");
   expect(await previewText.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);

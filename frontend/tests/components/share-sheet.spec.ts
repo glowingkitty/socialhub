@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readBarcodes } from 'zxing-wasm/reader';
 import { preview } from '../helpers';
+import { expectBackdrop, inNewLook } from '../refined';
 
 test('the share sheet is a bottom sheet with the QR of the short link, a typeable link row and recipients', async ({ page }) => {
   await preview(page, 'ShareSheet');
@@ -10,8 +11,11 @@ test('the share sheet is a bottom sheet with the QR of the short link, a typeabl
   // Pinned to the bottom edge, over a blurred backdrop, with a close button.
   const box = (await sheet.boundingBox())!;
   const viewport = page.viewportSize()!;
-  expect(Math.abs(box.y + box.height - viewport.height)).toBeLessThanOrEqual(1);
-  expect(await sheet.evaluate((node) => getComputedStyle(node, '::backdrop').backdropFilter)).toContain('blur');
+  // On a wide window the refined design lets the sheet float a little above the edge.
+  const gap = viewport.height - box.y - box.height;
+  expect(gap).toBeGreaterThanOrEqual(-1);
+  expect(gap).toBeLessThanOrEqual(viewport.width >= 700 && await inNewLook(page) ? 24 : 1);
+  await expectBackdrop(sheet);
   await expect(sheet.getByRole('button', { name: 'Close sharing' })).toBeVisible();
   // The link is shown without its scheme and copied in full.
   const link = sheet.getByRole('textbox', { name: 'space link' });

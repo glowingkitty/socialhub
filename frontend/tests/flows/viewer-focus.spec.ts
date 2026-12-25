@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { revealPost } from '../helpers';
+import { viewControl } from '../post-views';
 
 for (const [view, media, postId] of [
   ['list', 'img', 'demo-post-folded-light'],
@@ -8,7 +9,7 @@ for (const [view, media, postId] of [
   test(`${view} pointer opens borderless ${media} and preserves keyboard controls`, async ({ page }) => {
     test.skip(media === 'video' && process.env.VITE_SOCIALHUB_MEDIA === 'none', 'Actual video surface requires the full-media fixture.');
     await page.goto('/#posts');
-    if (view === 'grid') await page.locator('.app-shell > .grid-fab').click();
+    if (view === 'grid') await viewControl(page, 'grid').click();
     // The feed is windowed: offscreen posts keep only a light wrapper until they come near.
     await revealPost(page, postId);
     const trigger = page.locator(view === 'grid' ? `button[data-post-id="${postId}"]` : `[data-post-id="${postId}"] .media-button`);

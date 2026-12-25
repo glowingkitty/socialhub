@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { healthy, revealPost } from '../helpers';
 import { DEMO_MEDIA_SHIPPED, removedMediaPrefixes } from '../media';
+import { inNewLook } from '../refined';
 
 // Media-off demo mode (src/lib/media.ts, docs/specs/media-placeholders.md): with `?media=none`
 // no file from the removable media folders is requested, and code-drawn placeholders keep every
@@ -46,7 +47,9 @@ test('main screens request no removable media and show placeholders', async ({ p
     await expect(page.locator('html')).toHaveAttribute('data-media', 'none');
     const screen = page.locator(`.app-shell[data-section="${section}"]`);
     const kind = section === 'events' || section === 'spaces' ? 'image' : 'avatar';
-    await expect.poll(() => placeholderKinds(screen), { message: section }).toContain(kind);
+    // Refined events and spaces without a photo of their own show a drawn picture of their kind.
+    if (kind === 'image' && await inNewLook(page)) await expect(screen.locator('[data-component="TypePicture"], img[src*="data-placeholder%3D%22image"]').first()).toBeVisible();
+    else await expect.poll(() => placeholderKinds(screen), { message: section }).toContain(kind);
     await expect(page.locator('video')).toHaveCount(0);
     await healthy(page);
   }

@@ -6,7 +6,7 @@ test('the Posts feed pages 10 at a time and the break links into People', async 
   const main = page.locator('#main-content');
   const entries = main.locator('.post-entry:not([data-pinned-post])');
   await expect(entries).toHaveCount(10);
-  await expect(main.locator('[data-latest-own="list"] .group-title')).toHaveText('Your latest post');
+  await expect(main.locator('[data-latest-own="list"]').getByRole('heading')).toHaveText(/Your latest post$/);
   await expect(main.locator('[data-latest-own="list"] [data-pinned-post]')).toHaveCount(1);
   const more = main.getByRole('button', { name: 'Show more posts' });
   await more.click();

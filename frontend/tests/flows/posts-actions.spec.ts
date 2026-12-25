@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
+import { closeLatestOwnPost, openLatestOwnPost, ownPostTime } from '../latest-own-post';
+import { searchPosts, viewControl } from '../post-views';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
@@ -39,10 +40,10 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   await expect(pin).toBeVisible();
   const own = await openLatestOwnPost(page);
   await actions(own.locator('..'));
-  await expect(own.getByRole('button', { name: '1 · Lena', exact: true })).toBeVisible();
+  await expect(own.getByRole('button', { name: /(^|, )1 · Lena$/ })).toBeVisible();
   await closeLatestOwnPost(page);
-  await expect(empty.getByRole('button', { name: 'Comment', exact: true })).toBeVisible();
-  const comments = card.getByRole('button', { name: '1 · Lena', exact: true });
+  await expect(empty.getByRole('button', { name: /^Comments?$/ })).toBeVisible();
+  const comments = card.getByRole('button', { name: /(^|, )1 · Lena$/ });
   const share = card.getByRole('button', { name: 'Share', exact: true });
   await comments.click();
   const commentPanel = card.getByRole('region', { name: 'Comments' });
@@ -123,7 +124,7 @@ test('a local post keeps its creation time through live updates, backgrounding a
   const pin = page.locator('#main-content [data-pinned-post]');
   await expect(pin).toContainText('An elapsed time test post');
   // The compact row shows the time as text; the opened post carries it as <time datetime>.
-  const meta = pin.locator('.latest-own-meta');
+  const meta = ownPostTime(page);
   const label = (await openLatestOwnPost(page)).locator('time');
   const creation = await label.getAttribute('datetime');
   const elapsed = (ms: number) => new Date(Date.parse(creation!) + ms);
@@ -154,10 +155,9 @@ test('the own media row has grid-size tiles and the latest post\'s map time foll
   await page.clock.setFixedTime(new Date('2026-10-22T17:32:00Z'));
   await page.goto('/#posts');
   const main = page.locator('#main-content');
-  const shell = page.locator('.app-shell');
   const pin = main.locator('[data-pinned-post]');
   await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');
-  await shell.locator('> .grid-fab').click();
+  await viewControl(page, 'grid').click();
   // The text-only latest post is not in the grid; the own media row's tiles match the others'.
   const ownTile = main.locator('[data-latest-own="grid"] .post-grid-tile').first();
   const otherTile = main.locator('.section-list .post-grid-tile').first();
@@ -167,13 +167,10 @@ test('the own media row has grid-size tiles and the latest post\'s map time foll
   const second = (await otherTile.boundingBox())!;
   expect(first.width).toBeCloseTo(second.width, 1);
   expect(first.height).toBeCloseTo(second.height, 1);
-  await shell.locator('> .map-fab').click();
+  await viewControl(page, 'map').click();
   const map = main.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
-  await shell.locator('> .filter-fab').click();
-  const search = page.getByRole('textbox', { name: 'Search posts' });
-  await search.fill('labelled the spare tools');
-  await page.getByRole('button', { name: 'Show results' }).click();
+  await searchPosts(page, 'labelled the spare tools');
   const latest = map.locator('.latest-post-marker');
   const time = latest.locator('.post-map-time');
   await expect(time).toHaveText('2 min ago');

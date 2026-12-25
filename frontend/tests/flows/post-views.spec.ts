@@ -1,14 +1,16 @@
 import { expect, test } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import * as fixtures from '../../src/lib/fixtures';
+import { postSearch, viewControl } from '../post-views';
+import { inNewLook } from '../refined';
 
 test('Posts switches between grouped list, grid and map and opens the selected post', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/#posts');
   const main = page.locator('#main-content');
-  const gridControl = page.locator('.app-shell > .grid-fab');
-  const mapControl = page.locator('.app-shell > .map-fab');
-  const filterControl = page.locator('.app-shell > .filter-fab');
+  const gridControl = viewControl(page, 'grid');
+  const mapControl = viewControl(page, 'map');
+  const filterControl = viewControl(page, 'filter');
   await expect(main.locator('.post-entry').first()).toBeVisible();
   await expect(gridControl).toHaveAccessibleName('Show grid');
   for (const control of [filterControl, mapControl, gridControl]) {
@@ -18,7 +20,8 @@ test('Posts switches between grouped list, grid and map and opens the selected p
   const [filter, map, grid] = await Promise.all([filterControl.boundingBox(), mapControl.boundingBox(), gridControl.boundingBox()]);
   expect(filter!.width).toBe(map!.width);
   expect(map!.width).toBe(grid!.width);
-  if (page.viewportSize()!.width < 900) {
+  // A row of buttons, or before the refined design a stack on the phone.
+  if (page.viewportSize()!.width < 900 && !(await inNewLook(page))) {
     expect(filter!.y - (map!.y + map!.height)).toBeCloseTo(map!.y - (grid!.y + grid!.height), 0);
   } else {
     expect(map!.x - (grid!.x + grid!.width)).toBeCloseTo(filter!.x - (map!.x + map!.width), 0);
@@ -100,7 +103,7 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(profile.locator('.post-entry').first()).toBeVisible();
   await postControls.getByRole('button', { name: 'Search and filter' }).click();
   const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
-  await postFilter.getByRole('textbox', { name: 'Search posts' }).fill('printing table');
+  await postSearch(postFilter).fill('printing table');
   await postFilter.getByRole('button', { name: 'Show results' }).click();
   // Lena's own "printing table" post is the one match (as in a666093a; 83e36419 changed the
   // counts to 0, which contradicts the toBeVisible below and the fixture).
@@ -120,7 +123,7 @@ test('profiles have independent posts and events views, maps and filters', async
   const miniMap = profile.getByRole('region', { name: 'Map of events' });
   await expect(miniMap).toBeVisible();
   const scoped = fixtures.events.filter((event) => event.attendees.includes('lena'));
-  await expect(events.locator('.gathering')).toHaveCount(scoped.length);
+  await expect(events.locator('.gathering, .item-card')).toHaveCount(scoped.length);
   await eventControls.getByRole('button', { name: 'Show map' }).click();
   await expect(profile.locator('.section-map-wrap.expanded')).toBeVisible();
   await expect(eventControls.locator('.grid-fab')).toHaveCount(0);
@@ -128,9 +131,9 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(profile.locator('.section-map-wrap.expanded')).toHaveCount(0);
   await eventControls.getByRole('button', { name: 'Search and filter' }).click();
   const eventFilter = page.getByRole('dialog', { name: 'Filter events' });
-  await eventFilter.getByRole('textbox', { name: 'Search events' }).fill(scoped[0].title);
-  await eventFilter.getByRole('button', { name: 'Show results' }).click();
-  await expect(events.locator('.gathering')).toHaveCount(1);
+  await eventFilter.getByLabel('Search events', { exact: true }).fill(scoped[0].title);
+  await eventFilter.getByRole('button', { name: /^Show (results|1 event)$/ }).click();
+  await expect(events.locator('.gathering, .item-card')).toHaveCount(1);
 });
 
 test('all eligible discovery fixtures can load and scroll in one feed', { tag: '@motion' }, async ({ page }) => {

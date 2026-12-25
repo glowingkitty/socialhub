@@ -10,7 +10,7 @@ test('the feed shows 10 posts, the Around you break and Show more posts', async 
   const entries = page.locator('.post-entry');
   await expect(entries).toHaveCount(10);
   // Grouping headings stay (the break may fall inside a group).
-  await expect(page.locator('.group-title')).toHaveText(['Berlin', 'Potsdam']);
+  await expect(page.locator('.group-heading').getByRole('heading')).toHaveText([/Berlin$/, /Potsdam$/]);
   const around = page.getByRole('region', { name: 'Around you' });
   await expect(around).toHaveCount(1);
   for (const heading of ['People nearby', 'Events nearby', 'Spaces nearby']) {
