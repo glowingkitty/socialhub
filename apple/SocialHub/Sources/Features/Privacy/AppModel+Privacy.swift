@@ -76,18 +76,18 @@ extension AppModel {
     /// Deletes the identity on the server (if any), then wipes this device.
     func deleteAccount(_ reauth: DeleteReauth?) async throws {
         if let live = guest.live { try await live.deleteAccount(reauth) }
-        await wipeDevice()
+        await wipeDevice(keepingSheet: true)
     }
 
     /// Confirms the deletion with a passkey (the OS passkey sheet), then wipes this device.
     func deleteAccount(passkey options: DeleteOptions) async throws {
         guard let live = guest.live else { throw CoreError("no_server_identity") }
         try await live.deleteAccount(passkey: options, authorizer: SystemPasskeys())
-        await wipeDevice()
+        await wipeDevice(keepingSheet: true)
     }
 
     /// Every SocialHub file, setting and key on this device; the app shows sample data again.
-    func wipeDevice() async {
+    func wipeDevice(keepingSheet: Bool = false) async {
         SpotlightSearch.shared.update(.init(account: nil))
         ContactDonations.removeAll()
         voice.discardAll()
@@ -162,7 +162,7 @@ extension AppModel {
         UserDefaults.standard.removeObject(forKey: "interestedEvents") // i18n-ignore: defaults key
         UserDefaults.standard.removeObject(forKey: "joinedListings") // i18n-ignore: defaults key
         forgetLivePosts()
-        guest.forgetLocalProfile()
+        guest.forgetLocalProfile(keepingSheet: keepingSheet)
         state = repository.loadState()
         settings = DemoSettings()
         routes = [:]

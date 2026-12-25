@@ -186,14 +186,16 @@ final class GuestSession {
     }
 
     /// After "Delete account": no local name, consent record or fixture identity remain.
-    func forgetLocalProfile() {
+    /// `keepingSheet`: the open deletion sheet still has to say that everything was deleted
+    /// (`finishDeletion` closes it).
+    func forgetLocalProfile(keepingSheet: Bool = false) {
         store.forget()
         fixtureName = ""
         fixtureConsent = nil
         identityCreatedAt = nil
         fixtureRequests = []
         fixtureRejected = []
-        privacySheet = nil
+        if !keepingSheet { privacySheet = nil }
         legalDoc = nil
     }
 

@@ -111,7 +111,9 @@ struct DeleteAccountSheet: View {
             switch step {
             case .done: doneView
             case .explain: explainView
-            case .verify, .working: verifyView
+            case .verify: verifyView
+            // A guest has nothing to confirm: the first page stays while the data is deleted.
+            case .working: if account { verifyView } else { explainView }
             }
         }
         .accessibilityIdentifier("delete-account-sheet")
@@ -153,9 +155,9 @@ struct DeleteAccountSheet: View {
         errorText
         HStack(spacing: 10) {
             Spacer(minLength: 0)
-            ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "delete-cancel", action: close)
-            ProfileButton(title: account ? L10n.Common.continue : L10n.Common.delete, kind: .danger, identifier: "delete-continue") { confirm() }
-                .opacity(options == nil || typed.trimmingCharacters(in: .whitespaces).uppercased() != "DELETE" ? 0.6 : 1)
+            ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "delete-cancel") { if step != .working { close() } }
+            ProfileButton(title: step == .working ? L10n.Privacy.deleting : account ? L10n.Common.continue : L10n.Common.delete, kind: .danger, identifier: "delete-continue") { confirm() }
+                .opacity(options == nil || step == .working || typed.trimmingCharacters(in: .whitespaces).uppercased() != "DELETE" ? 0.6 : 1)
         }
         .padding(.top, 4)
     }
@@ -232,6 +234,7 @@ struct DeleteAccountSheet: View {
     }
 
     private func confirm() {
+        guard step != .working else { return }
         guard typed.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE" else {
             error = L10n.Privacy.typeDeleteError
             return

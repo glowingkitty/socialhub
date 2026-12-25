@@ -157,8 +157,9 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
   return (
     <Modal className="privacy-dialog danger" aria-label={t("privacy.deleteAccount")} onClose={step === "working" ? undefined : onClose} data-component="DeleteAccountDialog">
       <h2>{account ? t("privacy.deleteAccountTitle") : t("privacy.deleteDataTitle")}</h2>
-      {step === "explain" ? (
-        <form onSubmit={confirm} noValidate>
+      {/* A guest has nothing to confirm: the first page stays while the data is deleted. */}
+      {step === "explain" || (step === "working" && !account) ? (
+        <form onSubmit={confirm} noValidate aria-busy={step === "working"}>
           <ul className="privacy-list">
             {account ? <>
               <li>{t("privacy.consequenceAccount")}</li>
@@ -178,8 +179,8 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
           </label>
           {error ? <p id="privacy-delete-error" className="privacy-error" role="alert">{error}</p> : null}
           <div className="privacy-actions">
-            <button type="button" className="button outline" onClick={onClose}>{t("common.cancel")}</button>
-            <button type="submit" className="button danger" disabled={!options} data-incomplete={typed.trim().toUpperCase() !== "DELETE" || undefined}>{account ? t("common.continue") : t("common.delete")}</button>
+            <button type="button" className="button outline" onClick={onClose} disabled={step === "working"}>{t("common.cancel")}</button>
+            <button type="submit" className="button danger" disabled={!options || step === "working"} data-incomplete={typed.trim().toUpperCase() !== "DELETE" || undefined}>{step === "working" ? t("privacy.deleting") : account ? t("common.continue") : t("common.delete")}</button>
           </div>
         </form>
       ) : (
