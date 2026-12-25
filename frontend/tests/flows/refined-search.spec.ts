@@ -18,6 +18,7 @@ for (const { section, field, query, only } of [
   await mapButton(page).click();
   await expect(mapButton(page)).toHaveAttribute("aria-pressed", "true");
   await expect(pins(page).first()).toBeVisible();
+  if (only) await expect(pins(page)).toHaveCount(5);
   const all = await pinNames(page);
   await mapButton(page).click();
   await expect(mapButton(page)).toHaveAttribute("aria-pressed", "false");
