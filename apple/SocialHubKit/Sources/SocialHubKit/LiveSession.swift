@@ -1396,6 +1396,11 @@ public final class LiveSession {
     /// code of yours is redeemed (push instead of polling). Cancel the task to stop.
     public func runScanWatch() async {
         while !Task.isCancelled {
+            // In airplane mode nothing is asked: the code shows and rotates without the server.
+            guard networkAvailable() else {
+                do { try await sleep(.seconds(1)) } catch { return }
+                continue
+            }
             guard let watch = try? await call("connection_code_watch"), let base = watch["url"].text else {
                 do { try await sleep(.seconds(5)) } catch { return }
                 continue

@@ -155,6 +155,26 @@ final class ScanSpeedTests: XCTestCase {
         XCTAssertTrue(bridge.ops().contains("peer_cards_publish_new"))
     }
 
+    func testAnOpenCodeAsksForScansOnlyWhileTheDeviceIsOnline() async throws {
+        let session = makeSession()
+        bridge.stubs["connection_code_watch"] = ["watch_id": "w1", "count": 0,
+                                                 "url": "https://example.org/api/connections/code/wait/w1"]
+        session.scanWaitFetch = { _ in throw URLError(.notConnectedToInternet) }
+        var asked = 0
+        var online = false
+        session.networkAvailable = {
+            asked += 1
+            return online
+        }
+        let watch = Task { await session.runScanWatch() }
+        await waitUntil { asked >= 2 }
+        XCTAssertFalse(bridge.ops().contains("connection_code_watch"), "airplane mode sends nothing")
+        online = true
+        await waitUntil { self.bridge.ops().contains("connection_code_watch") }
+        watch.cancel()
+        XCTAssertTrue(bridge.ops().contains("connection_code_watch"), "back online it waits for scans again")
+    }
+
     func testRemoveAndBlockEndsTheConnectionAndClearsTheNotice() async throws {
         let session = makeSession()
         bridge.stubs["connection_remove_block"] = ["removed": true]
