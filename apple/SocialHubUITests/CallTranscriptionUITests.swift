@@ -50,7 +50,7 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
             snapshot(app, "call-transcribe-active-\(appearance)")
             // Minimised: the pill keeps the reminder.
             app.buttons["call-minimize"].tap()
-            app.buttons["‹ Chats"].firstMatch.tap()
+            app.buttons["breadcrumb"].firstMatch.tap()
             waitFor(app.buttons["call-pill"])
             XCTAssertTrue(app.buttons["call-pill"].label.contains("being transcribed"))
             app.buttons["call-pill"].tap()
