@@ -2680,6 +2680,8 @@ extension L10n {
         public static var a11yVideoUploaded: String { L10n.string("composer.a11yVideoUploaded", "video uploaded") }
         /// Add attachment
         public static var addAttachment: String { L10n.string("composer.addAttachment", "Add attachment") }
+        /// Add to your post
+        public static var addToPost: String { L10n.string("composer.addToPost", "Add to your post") }
         /// This looks AI-generated. It will be labelled as AI on your post.
         public static var aiLooksGenerated: String { L10n.string("composer.aiLooksGenerated", "This looks AI-generated. It will be labelled as AI on your post.") }
         /// Also posting to {services} via Buffer.
@@ -2696,6 +2698,8 @@ extension L10n {
         public static var applyEditsError: String { L10n.string("composer.applyEditsError", "Couldn’t apply the photo edits.") }
         /// Applying edits…
         public static var applyingEdits: String { L10n.string("composer.applyingEdits", "Applying edits…") }
+        /// Ask something
+        public static var askSomething: String { L10n.string("composer.askSomething", "Ask something") }
         /// Close friends
         public static var audienceCloseFriends: String { L10n.string("composer.audienceCloseFriends", "Close friends") }
         /// Everyone
@@ -2704,6 +2708,8 @@ extension L10n {
         public static var audienceMetShort: String { L10n.string("composer.audienceMetShort", "Met") }
         /// People I’ve met
         public static var audiencePeopleMet: String { L10n.string("composer.audiencePeopleMet", "People I’ve met") }
+        /// Who can see it?
+        public static var audienceQuestion: String { L10n.string("composer.audienceQuestion", "Who can see it?") }
         /// Couldn’t start recording. Check microphone access and try again.
         public static var audioMicrophoneError: String { L10n.string("composer.audioMicrophoneError", "Couldn’t start recording. Check microphone access and try again.") }
         /// Couldn’t play the audio clip. Try again.
@@ -2772,6 +2778,8 @@ extension L10n {
         public static var cityNotFound: String { L10n.string("composer.cityNotFound", "The city couldn’t be found. Choose a place instead.") }
         /// Close camera
         public static var closeCamera: String { L10n.string("composer.closeCamera", "Close camera") }
+        /// Close, keep as draft
+        public static var closeKeepsDraft: String { L10n.string("composer.closeKeepsDraft", "Close, keep as draft") }
         /// Community Guidelines
         public static var communityGuidelines: String { L10n.string("composer.communityGuidelines", "Community Guidelines") }
         /// {count} / {limit}
@@ -2902,6 +2910,8 @@ extension L10n {
         public static func nearCity(city: String) -> String { L10n.format("composer.nearCity", "Near %1$@", [L10n.Arg.string(city)]) }
         /// An event has one cover photo or video.
         public static var oneCover: String { L10n.string("composer.oneCover", "An event has one cover photo or video.") }
+        /// Open {name} on {service}
+        public static func openProfile(name: String, service: String) -> String { L10n.format("composer.openProfile", "Open %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(service)]) }
         /// Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.
         public static var osmNote: String { L10n.string("composer.osmNote", "Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.") }
         /// {count, plural, other {# characters over the limit of {limit}. Shorten your post to share it.}}
@@ -10665,6 +10675,10 @@ extension L10n {
         public static var newPost: String { L10n.string("schedule.newPost", "Schedule post") }
         /// Schedule
         public static var openSchedule: String { L10n.string("schedule.openSchedule", "Schedule") }
+        /// Pick a time
+        public static var pickTime: String { L10n.string("schedule.pickTime", "Pick a time") }
+        /// Post later
+        public static var postLater: String { L10n.string("schedule.postLater", "Post later") }
         /// The post hasn’t passed the safety checks yet.
         public static var postNotApproved: String { L10n.string("schedule.postNotApproved", "The post hasn’t passed the safety checks yet.") }
         /// Post scheduled.
@@ -10691,6 +10705,14 @@ extension L10n {
         public static var sheetTitle: String { L10n.string("schedule.sheetTitle", "Schedule this post") }
         /// Time
         public static var time: String { L10n.string("schedule.time", "Time") }
+        /// Tomorrow
+        public static var tomorrow: String { L10n.string("schedule.tomorrow", "Tomorrow") }
+        /// Tomorrow at {time}
+        public static func tomorrowAt(time: String) -> String { L10n.format("schedule.tomorrowAt", "Tomorrow at %1$@", [L10n.Arg.string(time)]) }
+        /// Tonight
+        public static var tonight: String { L10n.string("schedule.tonight", "Tonight") }
+        /// Tonight at {time}
+        public static func tonightAt(time: String) -> String { L10n.format("schedule.tonightAt", "Tonight at %1$@", [L10n.Arg.string(time)]) }
         /// That was quick. Wait a minute, then schedule the next one; your post is kept.
         public static var tooFast: String { L10n.string("schedule.tooFast", "That was quick. Wait a minute, then schedule the next one; your post is kept.") }
         /// Upcoming

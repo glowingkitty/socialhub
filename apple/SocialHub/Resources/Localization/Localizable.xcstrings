@@ -23527,6 +23527,24 @@
         }
       }
     },
+    "composer.addToPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add to your post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu deinem Beitrag hinzufügen"
+          }
+        }
+      },
+      "comment": "Title of the sheet with Camera, Photo, File, Project, Event, Poll, Sketch, Later"
+    },
     "composer.aiLooksGenerated": {
       "extractionState": "manual",
       "localizations": {
@@ -23665,6 +23683,24 @@
         }
       }
     },
+    "composer.askSomething": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask something"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frag etwas"
+          }
+        }
+      },
+      "comment": "Title of the poll sheet"
+    },
     "composer.audienceCloseFriends": {
       "extractionState": "manual",
       "localizations": {
@@ -23736,6 +23772,23 @@
         }
       },
       "comment": "Audience choice in the composer: people the author has met in person"
+    },
+    "composer.audienceQuestion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can see it?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer kann es sehen?"
+          }
+        }
+      }
     },
     "composer.audioMicrophoneError": {
       "extractionState": "manual",
@@ -24318,6 +24371,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kamera schließen"
+          }
+        }
+      }
+    },
+    "composer.closeKeepsDraft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close, keep as draft"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließen, als Entwurf behalten"
           }
         }
       }
@@ -25569,6 +25639,24 @@
           }
         }
       }
+    },
+    "composer.openProfile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %1$@ on %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ auf %2$@ öffnen"
+          }
+        }
+      },
+      "comment": "Link to the author's own profile on another network"
     },
     "composer.osmNote": {
       "extractionState": "manual",
@@ -93881,6 +93969,40 @@
         }
       }
     },
+    "schedule.pickTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeit wählen"
+          }
+        }
+      }
+    },
+    "schedule.postLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post later"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Später veröffentlichen"
+          }
+        }
+      }
+    },
     "schedule.postNotApproved": {
       "extractionState": "manual",
       "localizations": {
@@ -94101,6 +94223,77 @@
           }
         }
       }
+    },
+    "schedule.tomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen"
+          }
+        }
+      },
+      "comment": "The day after today (a choice for when a post goes out)"
+    },
+    "schedule.tomorrowAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen um %1$@"
+          }
+        }
+      },
+      "comment": "{time} is a clock time like 09:00"
+    },
+    "schedule.tonight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonight"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute Abend"
+          }
+        }
+      }
+    },
+    "schedule.tonightAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonight at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute Abend um %1$@"
+          }
+        }
+      },
+      "comment": "{time} is a clock time like 20:00"
     },
     "schedule.tooFast": {
       "extractionState": "manual",

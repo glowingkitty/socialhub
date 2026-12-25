@@ -1,0 +1,5 @@
+{
+  "tomorrow": "The day after today (a choice for when a post goes out)",
+  "tonightAt": "{time} is a clock time like 20:00",
+  "tomorrowAt": "{time} is a clock time like 09:00"
+}

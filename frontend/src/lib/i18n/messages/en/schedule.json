@@ -50,5 +50,11 @@
   "waitingFull": "You have 100 posts waiting. Once one goes out or you delete one, you can schedule more.",
   "collisionPublic": "that one is public",
   "collisionMet": "that one goes to people you’ve met",
-  "collisionClose": "that one goes to close friends"
+  "collisionClose": "that one goes to close friends",
+  "postLater": "Post later",
+  "tonight": "Tonight",
+  "tomorrow": "Tomorrow",
+  "pickTime": "Pick a time",
+  "tonightAt": "Tonight at {time}",
+  "tomorrowAt": "Tomorrow at {time}"
 }

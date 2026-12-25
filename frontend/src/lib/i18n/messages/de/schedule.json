@@ -50,5 +50,11 @@
   "waitingFull": "Du hast 100 geplante Beiträge. Sobald einer rausgeht oder du einen löschst, kannst du weitere planen.",
   "collisionPublic": "der ist öffentlich",
   "collisionMet": "der geht an Leute, die du getroffen hast",
-  "collisionClose": "der geht an enge Freunde"
+  "collisionClose": "der geht an enge Freunde",
+  "postLater": "Später veröffentlichen",
+  "tonight": "Heute Abend",
+  "tomorrow": "Morgen",
+  "pickTime": "Zeit wählen",
+  "tonightAt": "Heute Abend um {time}",
+  "tomorrowAt": "Morgen um {time}"
 }

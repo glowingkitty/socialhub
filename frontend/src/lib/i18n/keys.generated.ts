@@ -1328,6 +1328,7 @@ export interface MessageParams {
   "composer.a11yTools": undefined;
   "composer.a11yVideoUploaded": undefined;
   "composer.addAttachment": undefined;
+  "composer.addToPost": undefined;
   "composer.aiLooksGenerated": undefined;
   "composer.alsoPostingTo": { "services": string | number };
   "composer.alsoPostingToQueue": { "services": string | number };
@@ -1336,10 +1337,12 @@ export interface MessageParams {
   "composer.answerError": undefined;
   "composer.applyEditsError": undefined;
   "composer.applyingEdits": undefined;
+  "composer.askSomething": undefined;
   "composer.audienceCloseFriends": undefined;
   "composer.audienceEveryone": undefined;
   "composer.audienceMetShort": undefined;
   "composer.audiencePeopleMet": undefined;
+  "composer.audienceQuestion": undefined;
   "composer.audioMicrophoneError": undefined;
   "composer.audioPlaybackError": undefined;
   "composer.audioRecordingError": undefined;
@@ -1374,6 +1377,7 @@ export interface MessageParams {
   "composer.choosePhotoType": undefined;
   "composer.cityNotFound": undefined;
   "composer.closeCamera": undefined;
+  "composer.closeKeepsDraft": undefined;
   "composer.communityGuidelines": undefined;
   "composer.counter": { "count": string | number; "limit": string | number };
   "composer.country": undefined;
@@ -1439,6 +1443,7 @@ export interface MessageParams {
   "composer.namingPlace": undefined;
   "composer.nearCity": { "city": string | number };
   "composer.oneCover": undefined;
+  "composer.openProfile": { "name": string | number; "service": string | number };
   "composer.osmNote": undefined;
   "composer.overLimit": { "count": number; "limit": string | number };
   "composer.paidExplain": undefined;
@@ -5398,6 +5403,8 @@ export interface MessageParams {
   "schedule.newMessage": undefined;
   "schedule.newPost": undefined;
   "schedule.openSchedule": undefined;
+  "schedule.pickTime": undefined;
+  "schedule.postLater": undefined;
   "schedule.postNotApproved": undefined;
   "schedule.postScheduled": undefined;
   "schedule.postText": undefined;
@@ -5411,6 +5418,10 @@ export interface MessageParams {
   "schedule.setTime": undefined;
   "schedule.sheetTitle": undefined;
   "schedule.time": undefined;
+  "schedule.tomorrow": undefined;
+  "schedule.tomorrowAt": { "time": string | number };
+  "schedule.tonight": undefined;
+  "schedule.tonightAt": { "time": string | number };
   "schedule.tooFast": undefined;
   "schedule.upcoming": undefined;
   "schedule.waiting": undefined;
