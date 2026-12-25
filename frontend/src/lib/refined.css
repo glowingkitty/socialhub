@@ -38,18 +38,18 @@
   [data-design="refined"] .app-shell::after { height: 140px; }
   :root[data-design="refined"] { --bottom-nav-bottom: max(20px, env(safe-area-inset-bottom)); --bars-drop: 0px; --bars-controls-bottom: calc(var(--bottom-nav-bottom) + 4px); }
   :root[data-design="refined"] .app-shell > .add-fab.sc-appshell { bottom: calc(var(--bottom-nav-bottom) + 4px); }
-  :root[data-design="refined"] .app-shell:not(.context-open) > .add-fab.sc-appshell { inset-inline-end: 24px; }
+  :root[data-design="refined"] .app-shell:not(.context-open) > .add-fab.sc-appshell { inset-inline-end: max(24px, var(--safe-right)); }
 }
 /* A list beside an open item (`MacPersonOpen`): the bar fills the list column and the view
    and add buttons sit above it. */
 @media (min-width: 900px) {
   :root[data-design="refined"] .app-shell.context-open > .nav-position.sc-appshell { --split-nav-center: calc(var(--list-column) / 2); width: calc(var(--list-column) - 24px); }
-  :root[data-design="refined"] .app-shell.context-open > .add-fab.sc-appshell { inset-inline-start: calc(var(--list-column) - 16px - var(--add-button)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
+  :root[data-design="refined"] .app-shell.context-open > .add-fab.sc-appshell { inset-inline-start: calc(var(--safe-left) + var(--list-column) - 16px - var(--add-button)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
   :root[data-design="refined"] .app-shell.context-open::after { inset-inline-end: auto; width: var(--list-column); }
 }
 /* A narrow window: the bar makes room for four view buttons beside it. */
 @media (min-width: 700px) and (max-width: 899px) {
-  [data-design="refined"] .app-shell:has(> .view-pill[data-count="4"]) > .nav-position.sc-appshell { inset-inline-start: max(50%, 446px); }
+  [data-design="refined"] .app-shell:has(> .view-pill[data-count="4"]) > .nav-position.sc-appshell { inset-inline-start: max(50%, calc(422px + max(24px, var(--safe-left)))); }
 }
 
 /* Back from an opened item: a pill named after the section it goes to (`TopBar` BackPill). */
