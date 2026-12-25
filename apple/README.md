@@ -1754,6 +1754,11 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
   audience and public-only reorder. Parity differences: allowed — the switch is a custom two-tab
   track (no stock Picker); native keyboard behaviour as before.
 
+- Post audio drafts on iPhone, iPad and Mac use the same play, waveform, duration and close
+  layout as the web composer. Recorded speech joins the regular post field, and removing the clip
+  preserves that text. The inline composer hides the floating view and add buttons while expanded.
+  Native haptic feedback on supported devices is an allowed difference. The Watch composer uses
+  system text entry and has no audio attachments or feed controls to mirror.
 - "Your latest post" as a compact row (5 Dec 2026, owner decision; web `LatestOwnPost.tsx`):
   new `LatestOwnPostUITests` on iPhone and iPad in light and dark
   (`testTextRowHeadingAndOpenInPlace`: heading in the city heading style, row at most avatar

@@ -332,7 +332,7 @@ public enum ComposerCopy {
 
     public static func percent(_ share: Double) -> Int { Int((max(0, min(1, share)) * 100).rounded()) }
 
-    public static func postingBar(_ stage: PostingStage, preparing: [PreparingShare], media: [Bool]) -> PostingBar {
+    public static func postingBar(_ stage: PostingStage, preparing: [PreparingShare], media: [Bool], scheduling: Bool = false) -> PostingBar {
         let video = media.contains(true)
         switch stage {
         case .preparing:
@@ -353,8 +353,9 @@ public enum ComposerCopy {
                     : media.count > 1 ? L10n.Composer.barUploadingPhotos(percent: percent) : L10n.Composer.barUploadingPhoto(percent: percent)
             }
             return PostingBar(value: 10 + Int((share * 75).rounded()), label: label)
-        case .checking: return PostingBar(value: 90, label: L10n.Composer.barPublishing)
-        case .sending: return PostingBar(value: 90, label: L10n.Composer.barSharing)
+        // A scheduled post says so instead of sharing or publishing (owner, build 14).
+        case .checking: return PostingBar(value: 90, label: scheduling ? L10n.Composer.barScheduling : L10n.Composer.barPublishing)
+        case .sending: return PostingBar(value: 90, label: scheduling ? L10n.Composer.barScheduling : L10n.Composer.barSharing)
         case .done: return PostingBar(value: 100, label: L10n.Composer.barPosted)
         }
     }
@@ -362,4 +363,21 @@ public enum ComposerCopy {
     public static var backgroundShared: String { L10n.Composer.backgroundShared }
     public static var backgroundFailed: String { L10n.Composer.backgroundFailed }
     public static var backgroundTaskTitle: String { L10n.Composer.backgroundTaskTitle }
+    public static var backgroundTaskScheduling: String { L10n.Composer.backgroundTaskScheduling }
+    public static var scheduling: String { L10n.Composer.scheduling }
+
+    /// After scheduling (owner, build 14): "Scheduled for today at 19:30", tomorrow, or the date
+    /// (web `scheduledFor` in post-schedule-copy.ts).
+    public static func scheduledFor(_ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let time = date.formatted(Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+            .hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)) // "09:00", like the web
+        if calendar.isDate(date, inSameDayAs: now) { return L10n.Composer.scheduledToday(time: time) }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
+            return L10n.Composer.scheduledTomorrow(time: time)
+        }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        var day = Date.FormatStyle(date: .omitted, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
+        if !sameYear { day = day.year() }
+        return L10n.Composer.scheduledOn(date: date.formatted(day), time: time)
+    }
 }

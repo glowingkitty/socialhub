@@ -32,9 +32,8 @@ export default async (page, { caption, checkpoint }) => {
   await composer.getByRole("button", { name: "Record audio clip" }).click();
   const recorder = page.getByRole("region", { name: "Record audio clip" });
   await recorder.getByText(/^0:04/).waitFor();
-  await recorder.getByRole("button", { name: "Stop recording" }).click();
-  const transcript = composer.getByRole("textbox", { name: "Transcript" });
-  await transcript.waitFor({ timeout: 120_000 });
+  await recorder.getByRole("button", { name: "Done", exact: true }).click();
+  await composer.getByRole("button", { name: "Remove audio clip" }).waitFor({ timeout: 120_000 });
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const card = page.locator('[data-latest-own="list"] [data-pinned-post]');
   await card.getByRole("button", { name: "Play audio clip" }).waitFor();

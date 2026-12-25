@@ -70,6 +70,7 @@ struct PostsScreen: View {
                     .environment(\.centerPostPanel, { id in
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
                     })
+                    .environment(\.keepWritingInView, { id in reader.scrollTo(id) })
                     .opacity(mapOn ? 0 : 1)
                     .allowsHitTesting(!mapOn && !composerInSheet)
                     .accessibilityHidden(mapOn || composerInSheet)
@@ -202,7 +203,7 @@ struct PostsScreen: View {
                 }
                 if !composerInSheet {
                     PostComposer(focusRequest: composeRequest, pageTap: composeTap, sharedComposer: composer,
-                                 onSent: closeCreatePostSheet)
+                                 inlineOnPosts: !mapOn, onSent: closeCreatePostSheet)
                         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
                         .frame(maxWidth: .infinity)
                         .id("discovery-composer")
@@ -374,6 +375,7 @@ struct PostsScreen: View {
 
     private var createPostSheet: some View {
         BottomSheet(close: closeCreatePostSheet) {
+            ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -395,6 +397,7 @@ struct PostsScreen: View {
                 }
                 .padding(16)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { createSheetHeight = $0 }
+                .environment(\.keepWritingInView, { id in reader.scrollTo(id) })
             }
             .frame(maxHeight: createSheetHeight ?? .infinity)
             .scrollBounceBehavior(.basedOnSize)
@@ -402,6 +405,7 @@ struct PostsScreen: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(L10n.A11y.createPost)
             .accessibilityIdentifier("post-create-sheet")
+            }
         }
         .holdsSectionModal()
     }
