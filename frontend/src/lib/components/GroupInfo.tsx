@@ -14,6 +14,8 @@ import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar, groupFullText } from "#lib/group-chats";
 import { GroupMemberPicker } from "./NewGroupDialog";
+import GroupInviteSheet from "./GroupInviteSheet";
+import { REFINED } from "#lib/refined";
 import BottomSheet from "./BottomSheet";
 import GroupInviteLink, { type InviteLinkActions } from "./GroupInviteLink";
 import type { GroupInviteLink as InviteLinkValue } from "#lib/group-invite";
@@ -105,6 +107,9 @@ export default function GroupInfo(props: Props) {
       </BottomSheet>
     );
   }
+
+  if (REFINED && view === "add") return <GroupInviteSheet groupName={chat.title} people={props.candidates} members={members.length} onAdd={props.onAdd}
+    onLink={admin ? () => setView("link") : undefined} onBack={() => setView("info")} onDone={() => setView("info")} onClose={onClose} />;
 
   return (
     <Modal aria-labelledby="group-info-title" onClose={onClose} className="group-info-dialog" data-component="GroupInfo">

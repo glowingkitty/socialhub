@@ -104,7 +104,7 @@ import LinkChatTop from "#lib/components/LinkChatTop";
 import { askedToMeet, incomingMetRequest } from "#lib/link-chats";
 import { pollSocial } from "#lib/social";
 import { useGuestAccount } from "#lib/backend/guest";
-import { GroupInviteDialog } from "#lib/components/GroupInviteLink";
+import { GroupInvite } from "#lib/components/GroupInviteLink";
 import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
@@ -2220,7 +2220,7 @@ export default function ChatsPage({
       ) : null}
       {speechUnavailable && <ReadAloudApp onClose={() => setSpeechUnavailable(false)} />}
       {selected && state.groupInvite && isGroup(selected) ? (
-        <GroupInviteDialog groupName={selected.title} members={selected.personIds.length + 1} onNotice={notify}
+        <GroupInvite groupName={selected.title} people={groupCandidates("", selected.personIds)} onAdd={(ids) => groups().add(selected!.id, ids)} members={selected.personIds.length + 1} onNotice={notify}
           onClose={() => { state.groupInvite = false; }}
           actions={{
             load: () => groups().inviteLink(selected!.id),

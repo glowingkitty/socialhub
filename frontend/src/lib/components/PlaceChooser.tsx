@@ -17,7 +17,7 @@ import "./PlaceChooser.css";
 // The map loads only when someone opens it to choose a point by hand.
 const PlaceMap = lazy(() => import("./PlaceMap"));
 
-export type PlaceChooserPurpose = "post" | "chat" | "project" | "event";
+export type PlaceChooserPurpose = "post" | "chat" | "project" | "event" | "met";
 
 export interface PlaceChooserProps {
   open: boolean;
@@ -27,6 +27,8 @@ export interface PlaceChooserProps {
   /** One tap picks; the sheet closes itself right after. */
   onPick: (choice: PlaceChoice) => void;
   onClose: () => void;
+  /** Opens with the map instead of the lists. */
+  startMap?: boolean;
   /** Instead of "Add a place", e.g. when only events are offered. */
   heading?: string;
   /** "Only the city": the city the caller already knows (profile or position). */
@@ -54,7 +56,7 @@ export default function PlaceChooser(props: PlaceChooserProps) {
   return props.open ? <PlaceChooserSheet {...props} /> : null;
 }
 
-function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, photoPosition, source }: PlaceChooserProps) {
+function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, photoPosition, source, startMap = false }: PlaceChooserProps) {
   useStore();
   useLanguage();
   const ids = useId();
@@ -66,7 +68,7 @@ function PlaceChooserSheet({ purpose, allow, onPick, onClose, heading, city, pho
   const [searching, setSearching] = useState<"" | "busy" | "failed">("");
   /** The words the map search was asked for by a tap (projects). */
   const [asked, setAsked] = useState("");
-  const [map, setMap] = useState<GeoPoint | null | false>(false);
+  const [map, setMap] = useState<GeoPoint | null | false>(startMap ? null : false);
   const [naming, setNaming] = useState(false);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);

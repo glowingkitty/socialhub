@@ -152,7 +152,6 @@ export default function PeopleLocation() {
         <span>{t("people.shownAround", { place })}</span>
         <Lucide name="chevron-down" size={18} />
       </button>
-      {hint && !open && !pull ? <p className="people-location-hint" data-testid="people-location-hint">{t("people.locationPullHint")}</p> : null}
       {open || pull ? <PeopleWhere pull={open ? null : pull} onClose={() => setOpen(false)} /> : null}
     </div>
   );

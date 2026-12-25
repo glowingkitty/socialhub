@@ -10,6 +10,9 @@ import { friendlyError } from "#lib/backend/errors";
 import { GROUP_MEMBER_MAX } from "#lib/group-chats";
 import { DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, MAX_JOIN_CHOICES, expiryText, groupInviteUrl, type GroupInviteLink } from "#lib/group-invite";
 import { t, useLanguage } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import type { Person } from "#lib/types";
+import GroupInviteSheet from "./GroupInviteSheet";
 import "./GroupInviteLink.css";
 
 export interface InviteLinkActions {
@@ -38,6 +41,13 @@ export function GroupInviteDialog({ onClose, ...props }: Props & { onClose: () =
       <GroupInviteLink {...props} />
     </BottomSheet>
   );
+}
+
+/** "Invite people" from the top of a group chat. Refined design: people first, the link behind the QR button. */
+export function GroupInvite({ people, onAdd, ...props }: Props & { members: number; people: Person[]; onAdd: (ids: string[]) => Promise<void>; onClose: () => void }) {
+  const [link, setLink] = useState(!REFINED);
+  return link ? <GroupInviteDialog {...props} />
+    : <GroupInviteSheet groupName={props.groupName} members={props.members} people={people} onAdd={onAdd} onLink={() => setLink(true)} onDone={props.onClose} onClose={props.onClose} />;
 }
 
 const ICONS = {

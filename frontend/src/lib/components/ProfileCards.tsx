@@ -4,6 +4,8 @@ import MapPreview from "./MapPreview";
 import { forwardRef, useState, type Ref } from "react";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
+import { metPlaceOf } from "#lib/met-place";
+import { REFINED } from "#lib/refined";
 import "./ProfileCards.css";
 import { type ProfileGlyph } from "./ProfileGlyphs";
 import SectionHeader from "./SectionHeader";
@@ -59,7 +61,7 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
   useStore();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
-  const place: MeetingPlace | null | undefined = contact ? contact.meetingPlace : person?.connected ? person.meetingPlace : undefined;
+  const place: MeetingPlace | null | undefined = contact ? contact.meetingPlace : person?.connected ? REFINED ? metPlaceOf(person) : person.meetingPlace : undefined;
   // A profile address only when its owner shares it with you (close friends, or everyone they've met).
   const address = contact ? contact.homeAddress : person ? sharedProfileAddress(person) : undefined;
 

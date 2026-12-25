@@ -330,3 +330,18 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
 .reach-tiles .private-form label[data-component="PrivateMessengers"] > span { display: block; text-align: start; }
 .reach-tiles[data-component="PrivateMessengers"] { min-width: 0; max-width: 100%; }
 .reach-tiles .messenger-circles[data-component="PrivateMessengers"] { max-width: 100%; }
+
+/* Refined (docs/ui/refined, `PhPerson`): round buttons, four in sight and the rest behind "+4". */
+.reach-tiles[data-compact][data-component="PrivateMessengers"] { margin: 0; gap: 14px; }
+.reach-tiles[data-compact] .messenger-circles[data-component="PrivateMessengers"] { flex-wrap: wrap; justify-content: center; gap: 14px; width: 100%; max-width: 356px; margin: 0 auto; padding: 0; overflow: visible; mask-image: none; }
+.reach-tiles[data-compact] .messenger-circles li[data-component="PrivateMessengers"] { width: 60px; order: 1; }
+.reach-tiles[data-compact] .messenger-circles li[data-entry]:nth-child(-n + 4) { order: 0; }
+.reach-tiles[data-compact] .messenger-circles li.reach-toggle { order: 0; }
+.reach-tiles[data-compact] .messenger-tile[data-component="PrivateMessengers"], .reach-toggle > button { display: grid; place-items: center; box-sizing: border-box; width: 60px; min-width: 0; height: 60px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.reach-tiles[data-compact] .messenger-tile small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.reach-tiles[data-compact] .suggest-tile { opacity: 1 !important; background: transparent !important; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
+.reach-toggle > button { font-size: 1.125rem; font-weight: var(--weight-semibold); }
+@media (prefers-reduced-motion: no-preference) {
+  .reach-tiles[data-compact] .messenger-circles li:nth-child(n + 6) { animation: reach-in var(--duration-feedback, 180ms) ease both; }
+  @keyframes reach-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+}

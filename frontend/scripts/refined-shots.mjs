@@ -38,6 +38,8 @@ const SHOTS = {
   share: preview("ShareProfile", "meeting"), "share-alone": preview("ShareProfile", "alone"), "share-scan": preview("ShareProfile", "scan"), "share-denied": preview("ShareProfile", "meeting"),
   "share-add": preview("ShareProfile", "meeting"), "share-guest": preview("AddSomeoneSheet", "guest"), "app-share": "/?panel=share#people",
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
+  "person-about": preview("pages/ProfilePage", "originAbout"), "person-reach": preview("pages/ProfilePage", "originAbout"), "person-both": preview("pages/ProfilePage", "mutual"), "person-contact": preview("pages/ProfilePage", "contactReach"), "person-new": preview("pages/ProfilePage", "following"),
+  "met-sheet": preview("MetSheet"), invite: preview("GroupInviteSheet"), place: preview("PlaceChooser"), "met-sheet-cafe": preview("MetSheet", "cafe"), "app-relation": "/people", "app-filter-set": "/people", "app-met": "/people", "app-place": "/people",
   requests: preview("PeopleRequests"), filter: preview("PeopleFilterSheet"), "filter-interests": preview("PeopleFilterSheet"), "filter-two": preview("PeopleFilterSheet", "two"), "filter-needs": preview("PeopleFilterSheet", "needs"),
   search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
   "app-where": "/people", "app-people-swipe": "/people", "app-people-pull": "/people", "app-people-down": "/people",
@@ -94,12 +96,14 @@ try {
   await Promise.all(looks.map(async ({ width, height, theme }) => {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: process.env.SHOT_LOCALE ?? "en-US" });
     page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
-    for (const name of names) {
+    page.setDefaultTimeout(15000);
+    for (const name of names) try {
       const [path, press] = name.replace("+filter", "").split(":");
       const [view, section] = path.split("@");
       if (cameraShots) await page.context().grantPermissions(["camera"]);
       await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
+      await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 40000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
       await page.waitForTimeout(name.startsWith("app-") ? 1500 : 250);
@@ -111,6 +115,14 @@ try {
       }
       if (name === "share-add") await page.locator(".share-actions .round-button").click();
       if (name.startsWith("share-") || name === "app-share") await page.waitForTimeout(1200);
+      if (name === "invite") for (const row of [0, 1]) await page.locator(".invite-rows button").nth(row).click();
+      if (name === "person-reach") { await page.locator(".reach-toggle button").click(); await page.waitForTimeout(300); }
+      if (["app-relation", "app-met", "app-place"].includes(name)) {
+        await page.locator('[data-person-id="lena"] .profile-card, [data-person-id="lena"]').first().click();
+        await page.locator(name === "app-relation" ? ".relation-button" : ".met-card").click();
+        if (name === "app-place") await page.locator(".met-sheet-field").click();
+        await page.waitForTimeout(900);
+      }
       if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
       if (name.startsWith("app-settings")) { await page.getByRole("button", { name: "Open menu" }).click(); await page.locator(".settings-me").waitFor(); }
       if (name.startsWith("app-settings-")) await page.locator(`[data-settings-group="${name.slice(13)}"] button`).click();
@@ -138,6 +150,16 @@ try {
       }
       if (name === "app-search") { await page.locator(".search-fab").click(); await page.locator(".search-bar input").fill("Le"); await page.waitForTimeout(600); }
       if (name === "app-filter") { await page.locator(".view-pill .filter-fab").click(); await page.waitForTimeout(600); }
+      if (name === "app-filter-set") {
+        await page.locator(".view-pill .filter-fab").click();
+        for (const value of ["Berlin", "1990"]) if (await page.locator(".filter-setup").count()) {
+          await page.locator(".filter-setup").first().click();
+          const field = page.locator("dialog[open] input, dialog[open] select").last();
+          await field.fill(value).catch(() => field.selectOption(value));
+          await page.locator("dialog[open] button.primary, dialog[open] .main-button").last().click();
+          await page.waitForTimeout(500);
+        }
+      }
       if (name === "app-where") { await page.getByTestId("people-location-line").click(); await page.waitForTimeout(1500); }
       if (name === "app-people-down") { await page.mouse.move(195, 500); await page.mouse.wheel(0, 520); await page.waitForTimeout(800); }
       if (name === "app-people-swipe") {
@@ -172,6 +194,9 @@ try {
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
       // The app keeps an unsent recording as a draft; the next picture starts without it.
       if (name === "app-chat-recording") { await page.locator(".voice-cancel").click(); await page.waitForTimeout(500); }
+    } catch (error) {
+      failed++;
+      console.log(`${name} ${width} ${theme}: ${error.message.split("\n")[0]} (${await page.locator("body").innerText().then((text) => text.slice(0, 160).replaceAll("\n", " "), () => "")})`);
     }
     await page.close();
   }));

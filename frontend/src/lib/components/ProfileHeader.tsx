@@ -4,6 +4,11 @@ import { t } from "#lib/i18n";
 import { meetingSummary } from "#lib/meeting-date";
 import { REFINED } from "#lib/refined";
 import MetCard from "./MetCard";
+import MetPicture from "./MetPicture";
+import Lucide from "./Lucide";
+import RoundButton from "./RoundButton";
+import ActionRow from "./ActionRow";
+import RelationSheet, { type RelationAction } from "./RelationSheet";
 import VerifiedBadge from "./VerifiedBadge";
 import AudienceIcon from "./AudienceIcon";
 import { privateNameOf, usernameOf } from "#lib/display-name";
@@ -19,7 +24,7 @@ import { contactDisplayName } from "#lib/demo";
 import { initials } from "#lib/contact-cards";
 import { messageTarget } from "#lib/invite";
 import { photoUrl } from "#lib/photo-store";
-import type { Person, SavedContact } from "#lib/types";
+import type { MeetingPlace, Person, SavedContact } from "#lib/types";
 import { UploadIcon } from "./ImageUpload";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import { importedWithoutMeeting } from "#lib/contact-cards";
@@ -80,8 +85,12 @@ interface Props {
   onShare?: () => void;
   /** Own profile: the name is edited in place (About me); tapping it goes there. */
   onEditName?: () => void;
-  /** "You met at …": scroll to the We met here card. */
+  /** "You met at …": scroll to the We met here card; refined: change where you met. */
   onMetAt?: () => void;
+  /** Refined design: your own note of where you met, when it differs from the person's data. */
+  metPlace?: MeetingPlace;
+  /** Refined design: report someone you met, from "How do you know…". */
+  onReport?: () => void;
   /** Own profile (accounts): tapping the picture or the background opens its edit sheet. */
   mediaEditable?: boolean;
   onEditPicture?: (origin: HTMLElement | null) => void;
@@ -394,7 +403,7 @@ export default function ProfileHeader(props: Props) {
       removeEventListener("resize", measure);
     };
   }, [shaped]);
-  const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
+  const [sheet, setSheet] = useState<"meet" | "remove" | "relation" | null>(null);
   // Own profile: the private name large, @username small below (lib/display-name.ts).
   const name = contact ? contactDisplayName(contact) : person ? (own ? privateNameOf(person) : person.name) : "";
   const ownHandle = own && person ? usernameOf(person) : "";
@@ -420,17 +429,43 @@ export default function ProfileHeader(props: Props) {
       ? contact.homeCities.join(" · ")
       : ""
     : [person?.homeCity ?? person?.location, person?.country].filter(Boolean).join(", ");
-  const metAt = contact ? contact.meetingPlace : person && relationOf(person) !== "other" ? person.meetingPlace : undefined;
+  const metAt = contact ? contact.meetingPlace : person && relationOf(person) !== "other" ? props.metPlace ?? person.meetingPlace : undefined;
   const bio = contact ? "" : person?.tagline;
   // Met or close friend (demo filler never counts, whatever its data says).
   const met = !contact && relationOf(person) !== "other";
   const call = met ? props.onCall : undefined;
   const centered = !!call && !!onMessage;
   const share = onShare && !contact && !own && !readOnly ? onShare : undefined;
+  /** The three-button row (docs/ui/refined, `PhPerson`): call or follow, Message, how you know each other. */
+  function refinedActions() {
+    const know = met || (contact && !importedWithoutMeeting(contact));
+    const start = contact || call ? { icon: "phone", filled: true, label: t("profile.callPerson"), onClick: props.onCall, disabled: !props.onCall } as const
+      : !met && onFollow && person ? { icon: person.following ? "user-check" : "user-plus", label: person.following ? t("profile.following") : t("profile.follow"), "aria-pressed": !!person.following, onClick: onFollow } as const : undefined;
+    const end = know ? <RoundButton tone="soft" size={60} iconSize={28} icon={relation === "close-friend" ? "heart" : "users"} filled className="relation-button" data-relation={relation}
+        label={t("people.knowButton", { status: t(RELATION_NAME[relation]) })} aria-haspopup="dialog" onClick={() => setSheet("relation")} />
+      : contact ? <RelationMenu relation={relation} extra={catchUpItem} onlyExtra />
+      : pending || props.onConfirmMet || hideMeet ? undefined
+      : <RoundButton tone="soft" size={60} iconSize={28} icon="users" label={t("profile.weMet")} onClick={() => setSheet("meet")} />;
+    return <div className="refined-actions" data-component="ProfileHeader">
+      {onMessage ? <ActionRow start={start} main={{ icon: "message-circle", filled: true, label: pendingMessage ? t("profile.requestSent") : messageLabel ?? t("profile.message"), title: messageTitle, onClick: onMessage }}
+        end={end} /> : start || end ? <div className="action-row" data-component="ActionRow">{start ? <RoundButton tone="soft" size={60} iconSize={28} {...start} /> : null}{end}</div> : null}
+      {onInvite ? <button type="button" className="refined-more-action" onClick={onInvite}><Lucide name="user-plus" size={18} />{t("people.a11yInviteName", { name: first })}</button> : null}
+      {props.onConfirmMet && !met ? <div className="pending-met-actions" data-component="ProfileHeader">
+        <button className="button primary" type="button" onClick={props.onConfirmMet}>{t("profile.confirmMet")}</button>
+        <button className="button outline" type="button" onClick={props.onDeferMet}>{t("profile.notNow")}</button>
+      </div> : pending && !met ? <PendingMetMenu name={first} onRemind={props.onRemindMet} onCancel={onWithdraw} /> : null}
+    </div>;
+  }
+  const relationActions: RelationAction[] = [
+    ...(onRemoveConnection && met ? [{ icon: "user-minus", label: t("common.remove"), onSelect: () => setSheet("remove") } as const] : []),
+    ...(props.onReport && met ? [{ icon: "flag", label: t("profile.report"), onSelect: props.onReport } as const] : []),
+    ...(share && met ? [{ icon: "share-2", label: t("common.share"), onSelect: share } as const] : []),
+    ...(catchUpItem ? [{ icon: "bell", label: catchUpItem.label, onSelect: catchUpItem.onSelect } as const] : []),
+  ];
   const relation: Relation = (contact ? contact.closeFriend : person?.closeFriend) ? "close-friend" : "met";
 
   return (
-    <section ref={section} style={circle} data-node-id="144:1577" className={["profile-header", contact ? "contact-header" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+    <section ref={section} style={circle} data-relation={REFINED ? relation : undefined} data-node-id="144:1577" className={["profile-header", contact ? "contact-header" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
       <div aria-hidden="true" className="header-circle" data-component="ProfileHeader"></div>
       {background ? (
         <div className="header-bg" data-has-background={background.generated ? undefined : "true"}
@@ -466,7 +501,7 @@ export default function ProfileHeader(props: Props) {
         ) : null}
         {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><UploadIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
-        {met && share ? (
+        {(REFINED ? !met : met) && share ? (
           <button type="button" className="button outline portrait-share" onClick={share}
             aria-label={t("profile.a11ySharePublicProfile", { name: first })}>
             {icons.share}
@@ -483,25 +518,29 @@ export default function ProfileHeader(props: Props) {
       {props.tag ? <p className="profile-tag" data-profile-tag data-component="ProfileHeader">{props.tag}</p> : null}
       {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}
       {props.lastSeen ? <p className="profile-last-seen" data-testid="profile-last-seen" data-component="ProfileHeader">{props.lastSeen}</p> : null}
-      {lives ? (
+      {lives && REFINED ? (
+        <p className="lives-in" title={lives} data-component="ProfileHeader">
+          <Lucide name="house" size={19} /><span className="sr-only">{t("profile.livesIn", { place: lives })}</span><span aria-hidden="true">{contact ? lives : person?.homeCity ?? person?.location}</span>
+        </p>
+      ) : lives ? (
         <p className="lives-in" data-component="ProfileHeader">
           {t("profile.livesIn", { place: lives })}
         </p>
       ) : null}
-      {metAt && REFINED ? <MetCard place={metAt} onEdit={onMetAt} /> : metAt ? (
+      {metAt && REFINED ? <MetCard place={metAt} picture={<MetPicture place={metAt} disc={30} />} onEdit={onMetAt} /> : metAt ? (
         <p className="met-at-line" data-component="ProfileHeader">
           <button type="button" className="met-at" onClick={onMetAt} data-component="ProfileHeader">
             {meetingSummary(metAt)}
           </button>
         </p>
       ) : null}
-      {bio ? (
+      {bio && (!REFINED || own) ? (
         <p className="description" data-component="ProfileHeader">
           {bio}
         </p>
       ) : null}
       {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
-      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      {!readOnly && REFINED && !own ? refinedActions() : !readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
             <SideAction label={t("profile.callPerson")} onClick={props.onCall} disabled={!props.onCall}>
@@ -560,6 +599,8 @@ export default function ProfileHeader(props: Props) {
       {!readOnly && contact && !props.onCall && props.onAddPhone ? (
         <button type="button" className="call-hint" onClick={props.onAddPhone} data-component="ProfileHeader">{t("profile.noPhoneAdd")}</button>
       ) : null}
+      {sheet === "relation" ? <RelationSheet name={first} photo={photo} relation={relation} actions={relationActions} onClose={() => setSheet(null)}
+        portrait={photo ? <img src={photo} alt="" /> : <span>{initials(name)}</span>} onRelation={(next) => onRelation?.(next)} /> : null}
       {sheet === "meet" ? (
         <ConfirmSheet
           title={t("profile.tellMetTitle", { name: first })}

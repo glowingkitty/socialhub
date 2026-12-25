@@ -19,6 +19,10 @@ import { GROUP_MEMBER_MAX, GROUP_NAME_MAX } from "#lib/group-chats";
 import type { GroupPhoto } from "#lib/backend/types";
 import type { Person } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import { relationOf } from "#lib/circle-order";
+import InvitePicture from "./InvitePicture";
+import Lucide from "./Lucide";
 import "./NewGroupDialog.css";
 
 interface PickerProps {
@@ -32,14 +36,37 @@ interface PickerProps {
   max?: number;
   /** Shown while the search is empty ("Recent chats"); without it, everyone is listed. */
   recent?: Person[];
+  /** Refined design: opens the invite link with its QR code. */
+  onLink?: () => void;
 }
 
-export function GroupMemberPicker({ people, selected, onToggle, search, onSearch, max = GROUP_MEMBER_MAX - 1, recent }: PickerProps) {
+export function GroupMemberPicker({ people, selected, onToggle, search, onSearch, max = GROUP_MEMBER_MAX - 1, recent, onLink }: PickerProps) {
   useLanguage();
   const full = selected.length >= max;
   const browsing = !!recent && !search.trim();
   // While browsing recent chats, people chosen through a search stay visible.
   const list = browsing ? [...recent, ...people.filter((p) => selected.includes(p.id) && !recent.some((r) => r.id === p.id))] : people;
+  if (REFINED) return (
+    <div className="invite-people" data-component="NewGroupDialog">
+      <div className="invite-search">
+        <Lucide name="search" size={20} />
+        <input type="search" aria-label={t("groups.inviteSearchName")} placeholder={t("groups.inviteSearchName")} value={search} onChange={(event) => onSearch(event.currentTarget.value)} />
+        {onLink ? <button type="button" aria-label={t("groups.inviteViaLink")} title={t("groups.inviteViaLink")} onClick={onLink}><Lucide name="qr-code" size={20} /></button> : null}
+      </div>
+      <p className="sr-only" role="status">{selected.length ? t("groups.selectedCount", { count: selected.length }) : ""}</p>
+      {list.length ? <div className="invite-rows" role="group" aria-label={t("groups.a11yPeople")}>
+        {list.map((person) => {
+          const on = selected.includes(person.id);
+          return <button key={person.id} type="button" role="checkbox" aria-checked={on} disabled={!on && full} onClick={() => onToggle(person.id)}>
+            <img src={avatarSrc(person)} alt="" />
+            <span className="invite-name"><strong dir="auto">{person.name}</strong>
+              <small dir="auto">{[person.privateName && person.privateName !== person.name ? person.privateName : "", relationOf(person) === "close" ? t("profile.relationClose") : t("profile.relationMet")].filter(Boolean).join(" · ")}</small></span>
+            <span className="invite-check" aria-hidden="true">{on ? <Lucide name="check" size={18} stroke={3} /> : null}</span>
+          </button>;
+        })}
+      </div> : <p className="group-empty" data-component="NewGroupDialog">{search ? t("chats.noPeopleMatch") : recent ? t("groups.noRecentChats") : t("groups.needConnection")}</p>}
+    </div>
+  );
   return (
     <div className="group-picker" data-component="NewGroupDialog">
       <label className="group-search" data-component="NewGroupDialog">
@@ -150,6 +177,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
 
   return (
     <BottomSheet heading={step === "details" ? t("groups.newGroup") : t("groups.invitePeople")}
+      picture={step === "people" ? <InvitePicture people={selected.length ? people.filter(({ id }) => selected.includes(id)) : recent} /> : undefined} tint={step === "people" ? "#4b3d6b" : undefined} note={step === "people" ? name.trim() : undefined}
       closeLabel={t("groups.a11yCloseNewGroup")} backLabel={t("groups.a11yBackToName")} backDisabled={!!busy}
       onBack={step === "people" ? () => setStep("details") : undefined}
       onClose={onClose} className="new-group-dialog" data-component="NewGroupDialog"

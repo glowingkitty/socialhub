@@ -137,18 +137,4 @@
 [data-design="refined"] .post-poll-editor .poll-editor-row input { min-height: 52px; padding: 0; border: 0; background: none; font-size: 16px; }
 [data-design="refined"] .post-poll-editor .poll-editor-row .button { min-width: 40px; min-height: 40px; padding: 0; border: 0; background: none; }
 [data-design="refined"] .post-poll-editor .poll-editor-actions .button { min-height: 44px; border: 0; background: var(--sheet-field); }
-
-/* Add a place */
-[data-design="refined"] .place-chooser .bottom-sheet-content { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 0; }
-[data-design="refined"] .place-chooser-search { position: relative; padding: 0 18px 6px; }
-[data-design="refined"] .place-chooser-field { min-height: 52px; padding: 0 56px 0 18px; border: 0; border-radius: 26px; background: var(--sheet-field); }
-[data-design="refined"] .place-chooser-map-button { position: absolute; top: 6px; inset-inline-end: 24px; width: 40px; height: 40px; border-radius: 50%; }
-[data-design="refined"] .place-chooser-list { min-height: 0; padding: 0 18px max(26px, env(safe-area-inset-bottom)); }
-[data-design="refined"] .place-chooser-section h3 { gap: 8px; margin: 14px 0 6px; color: var(--ink); font-size: 15px; font-weight: 600; letter-spacing: 0; }
-[data-design="refined"] .place-chooser-section h3 svg { width: 18px; height: 18px; color: var(--accent); }
-[data-design="refined"] .place-chooser-row { gap: 12px; width: calc(100% + 12px); min-height: 68px; margin-inline: -6px; padding: 6px; border-radius: 22px; }
-[data-design="refined"] .place-thumb { flex-basis: 56px; width: 56px; height: 56px; border-radius: 18px; }
-[data-design="refined"] .place-chooser-name { font-size: 16px; }
-[data-design="refined"] .place-chooser-detail { font-size: 13px; }
-[data-design="refined"] .place-chooser-near { background: var(--sheet-field); }
 @media (prefers-reduced-motion: reduce) { .post-box-network { transition: none; } }

@@ -8,6 +8,8 @@ import {
   linkedProfileId, MESSENGER_FIELDS, messengerCaption, messengerEntries, orderEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger, withReachOrder,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import PlatformIcon, { linkText, type IconPlatform } from "./PlatformIcon";
 import { t, type PlainMessageKey } from "#lib/i18n";
 import type { Person, SavedContact } from "#lib/types";
@@ -23,6 +25,9 @@ interface Props {
   /** The Edit contact form: the same tiles, always editable, working on the form's draft instead of saving. */
   draftEdit?: { draft: ContactDraft; onChange: (update: (draft: ContactDraft) => ContactDraft) => void };
 }
+
+/** Refined design: ways to reach someone shown before "+4". */
+const REACH_SHOWN = 4;
 
 const icon = ({ field, profilePlatform }: MessengerEntry): IconPlatform =>
   profilePlatform ?? (field === "other" ? "link" : field);
@@ -103,6 +108,10 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
   }
   const [form, setForm] = useState<{ field: MessengerField; value: string; replacing?: string } | null>(null);
   const [editing, setEditing] = useState(!!draftEdit);
+  // Refined design: four ways in sight, the others and the ones to add behind "+4".
+  const compact = REFINED && !draftEdit;
+  const [expanded, setExpanded] = useState(false);
+  const allShown = !compact || expanded || editing || !!form;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLElement>(null);
@@ -131,7 +140,7 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
     if (draftEdit) { draftEdit.onChange(() => draft); return true; }
     setBusy(true);
     try {
-      const empty = !messengerEntries({ accounts: draft.accounts, phone: draft.phone, email: draft.email ?? "" }).length;
+      const empty = !messengerEntries({ accounts: draft.accounts, phone: draft.phone, email: draft.email ?? "" }).length && !draft.meetingPlace;
       // A private record for a SocialHub person that holds nothing any more is removed.
       if (!contact && record && empty) await backend().contacts.remove(record.id);
       else await backend().contacts.save(draft, record?.id);
@@ -261,9 +270,9 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
   }, [record?.id, draftEdit]);
   useEffect(() => { if (form) fieldRef.current?.focus({ preventScroll: true }); }, [form?.field, form?.replacing]);
   return (
-    <section ref={root} className="about-messengers reach-tiles" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-editing={editing || undefined} data-form={draftEdit ? "" : undefined} data-component="PrivateMessengers">
+    <section ref={root} className="about-messengers reach-tiles" aria-label={name ? t("addContact.waysToReach", { name }) : t("addContact.waysToReachThem")} data-editing={editing || undefined} data-form={draftEdit ? "" : undefined} data-compact={compact || undefined} data-component="PrivateMessengers">
       <ul ref={rowRef} className="messenger-circles" data-component="PrivateMessengers">
-        {entries.map((entry, index) => {
+        {(allShown ? entries : entries.slice(0, REACH_SHOWN)).map((entry, index) => {
           const mine = !entry.shared;
           const href = entry.href ?? chatFromPhone(entry.field);
           const tile = (
@@ -306,7 +315,11 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
             </li>
           );
         })}
-        {missing.map((field) => (
+        {compact ? <li className="reach-toggle" key="toggle" data-component="PrivateMessengers">
+          <button type="button" aria-expanded={allShown} aria-label={allShown ? t("people.reachLess") : entries.length > REACH_SHOWN ? t("people.reachMore", { count: entries.length - REACH_SHOWN }) : t("people.reachEditLabel")}
+            onClick={() => { setExpanded(!allShown); setEditing(false); setForm(null); }}>{allShown ? <Lucide name="chevron-up" size={26} /> : entries.length > REACH_SHOWN ? `+${entries.length - REACH_SHOWN}` : <Lucide name="plus" size={26} />}</button>
+        </li> : null}
+        {(allShown ? missing : []).map((field) => (
           <li key={`add-${field}`} data-suggest={field} data-component="PrivateMessengers">
             <button type="button" className="messenger-tile suggest-tile" aria-label={t("people.reachAddLabel", { platform: fieldLabel(field) })}
               aria-expanded={!!form && !form.replacing && form.field === field} onClick={() => suggest(field)} data-component="PrivateMessengers">
