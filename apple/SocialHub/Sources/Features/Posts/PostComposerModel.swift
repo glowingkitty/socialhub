@@ -162,7 +162,8 @@ final class PostComposerModel {
         let change = audienceChange
         func apply(_ value: String) {
             defaultAudience = value
-            if usesDefaultAudience { audience = value }
+            guard usesDefaultAudience else { return }
+            audience = PostAudienceDefault.arriving(value, shown: audience, writing: hasDraft || audio != nil)
         }
         apply(UserDefaults.standard.string(forKey: key) ?? "met")
         guard let session = settingsSession else { return }
