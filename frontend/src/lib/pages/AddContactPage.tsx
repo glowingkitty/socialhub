@@ -341,6 +341,9 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   // Camera: requested only while the scanner shows, released when it closes or a code is read.
   useEffect(() => {
     if (mode !== "scan" || transitioning || !camera || !scanOpen) return;
+    // A guest's device setup needs no code: it runs while the camera opens, so connecting
+    // after the scan is quick (Marco, 23 Dec).
+    if (REAL_BACKEND && !scanPlatform) void connections?.prepare?.().catch(() => {});
     const abort = new AbortController();
     let stream: MediaStream | null = null;
     setCameraState({ status: "starting" });
