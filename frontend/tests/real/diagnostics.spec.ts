@@ -28,7 +28,8 @@ test("review, receive and delete a real problem report", { tag: "@phone" }, asyn
   page.on("request", (request) => { if (request.url().endsWith("/diagnostic-reports")) requests++; });
   await menu.getByRole("button", { name: "Review report" }).click();
   await expect(menu.getByText("Synthetic call connected without audio.", { exact: true })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "Close settings" })).toBeInViewport();
+  // The way out stays on screen: today's ×, the page's Back in the refined design.
+  await expect(menu.getByRole("button", { name: (await inNewLook(page)) ? "Back to Settings" : "Close settings" })).toBeInViewport();
   await expect(menu.locator("pre")).toContainText("Console");
   await expect(menu.locator("pre")).not.toContainText("synthetic-");
   expect(requests).toBe(0);
