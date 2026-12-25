@@ -1,3 +1,4 @@
+import { chooseAudience } from '../post-composer';
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from '@playwright/test';
 import { settled } from '../settle';
@@ -33,8 +34,7 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
 async function write(page: Page, text: string, audience: 'public' | 'met') {
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'People I’ve met', exact: true }).click();
+  await chooseAudience(composer, audience === 'public' ? 'Everyone' : "People I've met");
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   return composer;
 }

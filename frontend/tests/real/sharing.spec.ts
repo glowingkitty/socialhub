@@ -1,4 +1,4 @@
-import { openPostAttachmentChooser } from '../post-composer';
+import { chooseAudience, openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
@@ -56,8 +56,7 @@ async function publishMet(page: Page, text: string, photo: Buffer) {
   await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'blocks.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
+  await chooseAudience(composer, "People I've met");
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.locator('[data-pinned-post]')).toContainText(text);
 }

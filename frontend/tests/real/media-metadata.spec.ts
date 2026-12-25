@@ -1,4 +1,4 @@
-import { openPostAttachmentChooser } from '../post-composer';
+import { chooseAudience, openPostAttachmentChooser } from '../post-composer';
 /**
  * Media metadata against the real server and the WASM core (docs/specs/posting.md "Media
  * metadata"): photos and videos are stored without location, camera, dates or comments; a public
@@ -95,11 +95,6 @@ async function attach(page: Page, file: { name: string; mimeType: string; buffer
   return composer;
 }
 
-async function audience(composer: Locator, name: 'Everyone' | 'People I’ve met') {
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name, exact: true }).click();
-}
-
 async function post(page: Page, composer: Locator, text: string) {
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   const posted = page.waitForResponse((r) => r.url() === API_URL + '/posts' && r.request().method() === 'POST');
@@ -136,7 +131,7 @@ test('a photo is stored without its EXIF, GPS, camera, XMP or comment; Download 
   const original = withPhoneMetadata(await drawn(page, '#1e78c8'));
   expect(has(original, 'TestCam') && has(original, 'Berlin')).toBe(true);
   const composer = await attach(page, { name: 'phone.jpg', mimeType: 'image/jpeg', buffer: original }, 'photo');
-  await audience(composer, 'People I’ve met');
+  await chooseAudience(composer, "People I've met");
   const { pin } = await post(page, composer, 'Blue door, no metadata.');
 
   // Thumb and feed size as every viewer decrypts them.
@@ -167,7 +162,7 @@ test('an AI-generated public photo carries only the IPTC Digital Source Type mar
   await ready(page, 'metaai');
   // The mock check scores a mostly cyan picture as AI-generated.
   const composer = await attach(page, { name: 'sky.jpg', mimeType: 'image/jpeg', buffer: withPhoneMetadata(await drawn(page, '#00ffff')) }, 'photo');
-  await audience(composer, 'Everyone');
+  await chooseAudience(composer, 'Everyone');
   const tile = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem').first();
   await expect(tile.locator('[data-ai-check="ai"]')).toBeVisible({ timeout: 30_000 });
   // Uploaded once more with the marker.
@@ -195,7 +190,7 @@ test('IPTC AI edits in the original bypass the detector and publish clean bytes 
     + 'p:DigitalSourceType="https://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"/>');
   const original = Buffer.concat([image.subarray(0, 2), segment(0xe1, packet), image.subarray(2)]);
   const composer = await attach(page, { name: 'edited.jpg', mimeType: 'image/jpeg', buffer: original }, 'photo');
-  await audience(composer, 'Everyone');
+  await chooseAudience(composer, 'Everyone');
   await expect(composer.locator('[data-ai-check="ai"]')).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('provenance-composer.png')});
   const { pin, result } = await post(page, composer, 'Blue door, generatively edited.');
@@ -238,7 +233,7 @@ test('a video is stored without its capture date, location or camera', async ({ 
   const original = phoneVideo();
   for (const there of ['+52.5200', 'TestCam', '2026-05-04']) expect(has(original, there)).toBe(true);
   const composer = await attach(page, { name: 'clip.mp4', mimeType: 'video/mp4', buffer: original }, 'video');
-  await audience(composer, 'People I’ve met');
+  await chooseAudience(composer, "People I've met");
   const { pin } = await post(page, composer, 'A clip without a place.');
   const saved = await download(page, pin, 'Download video');
   expect(saved.name).toMatch(/^SocialHub video .*\.mp4$/);

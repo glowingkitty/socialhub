@@ -1,4 +1,5 @@
 import { eventForm, spaceForm } from '../gathering-forms';
+import { chooseAudience, choosePlace } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
@@ -39,19 +40,13 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: { public: 'Everyone', met: 'People I’ve met', close: 'Close friends' }[audience], exact: true }).click();
+  await chooseAudience(composer, ({ public: 'Everyone', met: "People I've met", close: 'Close friends' } as const)[audience]);
   if (locate) {
     // The shared place picker: position and nearby places mocked, nothing leaves the test machine.
     await mockPlaces(page);
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation(HERE);
-    await composer.getByRole('button', { name: 'Add location' }).click();
-    const picker = page.getByRole('dialog', { name: 'Choose location' });
-    await picker.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
-    // The picker stays open for another choice until Done.
-    await picker.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(picker).toHaveCount(0);
+    await choosePlace(composer, /xHain Hack & Makespace/);
     await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ })).toBeVisible();
   }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');

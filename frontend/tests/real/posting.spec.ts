@@ -1,4 +1,4 @@
-import { openPostAttachmentChooser } from '../post-composer';
+import { addToPost, chooseAudience } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { settled } from '../settle';
 import { openSettings } from '../settings';
@@ -55,14 +55,13 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
   if (photo) {
     const chooser = page.waitForEvent('filechooser');
-    await openPostAttachmentChooser(composer);
+    await addToPost(composer, 'Photo');
     await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: photo });
     await expect(composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem')).toHaveCount(1);
     // Prepared on this device, then uploaded in the background before Post is pressed.
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
   }
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: { public: 'Everyone', met: 'People I’ve met', close: 'Close friends' }[audience], exact: true }).click();
+  await chooseAudience(composer, ({ public: 'Everyone', met: "People I've met", close: 'Close friends' } as const)[audience]);
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   // Hold the post request briefly so the progress bar can be seen while posting.
   await page.route(API_URL + '/posts', async (route) => {
@@ -75,6 +74,8 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await expect(bar).toHaveAttribute('aria-valuenow', /\d+/);
   if (audience === 'public') await expect(composer.getByRole('status').filter({ hasText: 'Publishing…' })).toBeVisible();
   const body = (await request).postDataJSON();
+  // Only a post for everyone leaves the device readable; who sees a met or close-friends post is checked with real people below.
+  expect(body.header.visibility).toBe(audience === 'public' ? 'public' : 'private');
   await page.unroute(API_URL + '/posts');
   if (outcome === 'shown') await expect(page.locator('[data-pinned-post]')).toContainText(text);
   return body;
@@ -193,7 +194,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await tile.getByRole('button', { name: 'Remove this image' }).click();
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();
     const chooser = page.waitForEvent('filechooser');
-    await openPostAttachmentChooser(composer);
+    await addToPost(composer, 'Photo');
     await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: flaggedPhoto });
     await expect(composer.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
@@ -254,6 +255,45 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
   }
 });
 
+test('a post reaches exactly the chosen audience, also after changing the choice', async ({ page, browser, request }) => {
+  test.setTimeout(180_000);
+  const [alice, bob, stranger] = [account('reachauthor'), account('reachmet'), account('reachstranger')];
+  const contexts = [await browser.newContext(), await browser.newContext()];
+  try {
+    const [b, s] = await Promise.all(contexts.map((context) => context.newPage()));
+    await signUp(page, alice);
+    await signUp(b, bob);
+    await signUp(s, stranger); // Alice has not met this person.
+    for (const who of [alice, bob]) await entitle(who);
+    await connect(page, b, alice, bob);
+    await page.goto('/#posts');
+    const composer = page.getByRole('form', { name: 'Create a post' });
+    const texts = { met: 'Spare tickets for people I know.', close: 'Only my closest friends know this.', public: 'The bike workshop is open to all.' };
+    // Everyone was tapped first and taken back: the last choice counts.
+    if (!(await composer.isVisible())) await page.getByRole('button', { name: 'Create post', exact: true }).click();
+    await composer.getByRole('textbox', { name: 'Your post' }).fill(texts.met);
+    await chooseAudience(composer, 'Everyone');
+    const met = await publish(page, texts.met, 'met');
+    const close = await publish(page, texts.close, 'close');
+    const open = await publish(page, texts.public, 'public');
+    expect([met, close, open].map((body) => body.header.visibility)).toEqual(['private', 'private', 'public']);
+    for (const body of [met, close]) expect(JSON.stringify(body)).not.toMatch(/Spare tickets|closest friends/);
+    // Without an account only the post for everyone can be fetched.
+    const status = async (body: { header: { post_id: string } }) => (await request.get(`${API_URL}/public/posts/${body.header.post_id}`)).status();
+    await expect.poll(() => status(open)).toBe(200);
+    expect([await status(met), await status(close)]).toEqual([404, 404]);
+    await b.goto('/#posts');
+    await expect(article(b, texts.met).first()).toBeVisible();
+    await expect(article(b, texts.close)).toHaveCount(0);
+    await s.goto('/#posts');
+    await expect(article(s, texts.public).first()).toBeVisible({ timeout: 30_000 });
+    await expect(article(s, texts.met)).toHaveCount(0);
+    await expect(article(s, texts.close)).toHaveCount(0);
+  } finally {
+    for (const context of contexts) await context.close();
+  }
+});
+
 test('public PDF and Office posts expose preview images and explicit file downloads', async ({ page, request }, info) => {
   const alice = account('publicdocuments');
   await signUp(page, alice);
@@ -262,19 +302,21 @@ test('public PDF and Office posts expose preview images and explicit file downlo
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Here is the workshop schedule.');
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await chooseAudience(composer, 'Everyone');
   await composer.locator('input[data-post-attachment]').setInputFiles({
     ...documentFiles[1], name: 'Blocked.docm',
   });
   await expect(composer.getByRole('alert')).toContainText('macro-free Office');
-  await composer.locator('input[data-post-attachment]').setInputFiles(documentFiles);
+  const files = page.waitForEvent('filechooser');
+  await addToPost(composer, 'File');
+  await (await files).setFiles(documentFiles);
   await expect(composer.getByAltText('Photo preview')).toHaveCount(3);
   const published = page.waitForResponse((response) => response.url() === API_URL + '/posts' && response.request().method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   const response = await published;
   const sent = response.request().postDataJSON();
   expect(response.ok()).toBe(true);
+  expect(sent.header.visibility).toBe('public');
   expect(sent.payload.media[0].mime).toBe('image/jpeg');
   expect(sent.payload.media[0].document.filename).toBe('Workshop plan.pdf');
   expect(sent.payload.media.map((item: { document: { filename: string } }) => item.document.filename)).toEqual(documentFiles.map((file) => file.name));

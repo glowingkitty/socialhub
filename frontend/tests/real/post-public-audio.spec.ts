@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { account, cliDevice, signUp } from "./backend";
 import { API_URL } from "../../playwright.real.config";
+import { chooseAudience } from "../post-composer";
 import { openSettings } from "../settings";
 
 const notice = "Anyone can hear and download this audio, and voices can be copied by AI.";
@@ -57,10 +58,7 @@ test("public post audio: asked once, remembered, reset in Settings, and checked 
   cli.run(["development-entitlement"]);
   await page.goto("/#posts");
   const form = page.getByRole("form", { name: "Create a post" });
-  const audience = form.getByRole("button", { name: /^Audience:/ });
-  await audience.click();
-  await page.getByRole("dialog", { name: "Choose audience" }).getByRole("button", { name: "Everyone", exact: true }).click();
-  await expect(audience).toHaveAccessibleName(/Everyone/);
+  await chooseAudience(form, "Everyone");
 
   // First time: the sheet. Transcript only drops the clip and puts its transcript in the text.
   await recordClip(page);

@@ -4,6 +4,7 @@
 // About me for met people and met posts. Proof screenshots of both
 // sides, and the guest reads the owner's met post. The key exchange itself (grants, hybrid cards, stale vault, last edit wins) is covered
 // against the real server in crates/socialhub-server/tests/met_connection.rs.
+import { chooseAudience } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { chooseAudience } from '../post-composer';

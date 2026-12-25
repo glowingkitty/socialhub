@@ -1,4 +1,4 @@
-import { openPostAttachmentChooser } from '../post-composer';
+import { chooseAudience, openPostAttachmentChooser } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp } from './backend';
@@ -43,17 +43,14 @@ test('a public draft’s photo is checked for AI right after upload and posting 
   await expect(tile.locator('[data-ai-check]')).toHaveCount(0);
 
   // Everyone: the check starts at once, before Post, and the tile shows the AI label.
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await chooseAudience(composer, 'Everyone');
   await expect(tile.locator('[data-ai-check="ai"]')).toBeVisible({ timeout: 30_000 });
   expect(checks).toEqual(['POST']);
 
   // Back to Met: the label is gone; public again: shown again (the server reuses its verdict).
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
+  await chooseAudience(composer, "People I've met");
   await expect(tile.locator('[data-ai-check]')).toHaveCount(0);
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await chooseAudience(composer, 'Everyone');
   await expect(tile.locator('[data-ai-check="ai"]')).toBeVisible({ timeout: 30_000 });
 
   // Post: no further check from the browser, and the server reuses the verdict (0 new calls).
@@ -81,8 +78,7 @@ test('a real photo gets no label, and a removed one is not checked', async ({ pa
   await page.goto('/#posts');
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Blue door.');
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+  await chooseAudience(composer, 'Everyone');
   const chooser = page.waitForEvent('filechooser');
   await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'door.png', mimeType: 'image/png', buffer: await png(page, '#1e78c8') });

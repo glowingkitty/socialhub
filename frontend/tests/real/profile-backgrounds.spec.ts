@@ -1,3 +1,4 @@
+import { chooseAudience } from '../post-composer';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { acceptProfileSheet, account, cliDevice, guestName, opened, openAccount, startSignUp, type Account } from './backend';
@@ -216,8 +217,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await page.getByRole('button', { name: 'Create post', exact: true }).click();
     const composer = page.getByRole('form', { name: 'Create a post' });
     await composer.getByRole('textbox', { name: 'Your post' }).fill(publicPost);
-    await composer.getByRole('button', { name: /^Audience:/ }).click();
-    await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+    await chooseAudience(composer, 'Everyone');
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(page.locator('[data-pinned-post]')).toContainText(publicPost);
     await cp.goto('/#posts');

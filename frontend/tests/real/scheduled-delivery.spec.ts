@@ -1,3 +1,4 @@
+import { chooseAudience, schedulePost } from "../post-composer";
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { account, signUp } from "./backend";
@@ -15,21 +16,14 @@ test("the web composer schedules and edits a public post for server release whil
   const composer = page.getByRole("form", { name: "Create a post" });
   const body = "The community garden opens tomorrow at eleven.";
   await composer.getByRole("textbox", { name: "Your post" }).fill(body);
-  await composer.getByRole("button", { name: /^Audience:/ }).click();
-  await composer.getByRole("button", { name: "Everyone", exact: true }).click();
-  await composer.getByRole("button", { name: "Post", exact: true }).hover();
-  await page.mouse.down();
-  const dialog = page.getByRole("dialog", { name: "Schedule post", exact: true });
-  await expect(dialog.getByLabel("Date and time")).toBeVisible();
-  await page.mouse.up();
+  await chooseAudience(composer, "Everyone");
   const request = page.waitForResponse((response) =>
     response.url() === API_URL + "/posts" && response.request().method() === "POST",
   );
-  await dialog.getByRole("button", { name: "Schedule", exact: true }).click();
+  const list = await schedulePost(composer);
   const result = await (await request).json();
   expect(result.status).toBe("scheduled");
-  const list = page.getByRole("dialog", { name: "Scheduled posts" });
-  await expect(list.getByText(body)).toBeVisible();
+  await expect(list.getByRole("paragraph").filter({ hasText: body })).toBeVisible();
   captions.endStep("The server has approved the post and the composer shows its scheduled publication time.");
   await page.screenshot({ path: info.outputPath("scheduled-post.png") });
 

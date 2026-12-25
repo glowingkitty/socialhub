@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { openPostAttachmentChooser } from '../post-composer';
+import { openDrafts as openDraftList, openPostAttachmentChooser } from '../post-composer';
 import { account, cliDevice, logIn, signUp } from './backend';
 import { proofCaptions } from './proof';
 
@@ -30,10 +30,8 @@ async function openComposer(page: Page) {
   return composerOf(page);
 }
 
-async function openDrafts(page: Page, composer: Locator) {
-  await composer.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('button', { name: 'Drafts', exact: true }).click();
-  return page.getByRole('dialog', { name: 'Drafts' });
+async function openDrafts(_page: Page, composer: Locator) {
+  return openDraftList(composer);
 }
 
 /** The drafts list until it shows `text` (each look opens the list afresh). */
