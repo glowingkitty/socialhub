@@ -139,25 +139,32 @@ export async function backHome() {
 }
 
 /**
- * Ask this device where it is (coarse) and show you around that city or area. Turns on
- * "Update when I travel". Fails with the browser's error (denied, unavailable).
+ * Ask this device where it is (coarse): the city or area you would be shown in, or null for your
+ * home city. Nothing is changed or shared yet. Fails with the browser's error (denied, unavailable).
  */
-export async function useDeviceLocation(): Promise<ShownLocation | null> {
+export async function detectLocation(): Promise<ShownLocation | null> {
   const position = await currentPosition({ enableHighAccuracy: false, timeout: 10_000, maximumAge: 10 * 60_000 });
   const point = coarsen({ latitude: position.coords.latitude, longitude: position.coords.longitude });
-  ownLocation.auto = true;
-  ownLocation.lastCheck = Date.now();
   const named = await reverseArea(point).catch(() => undefined);
   const city = named?.city ?? nearestKnownCity(point);
   if (!city) throw new Error("unknown_city");
   const home = homeCity();
-  if (home && sameKey(city, home) && !named?.area) {
-    await apply(null);
-    return null;
-  }
-  const next: ShownLocation = { city, area: named?.area, country: named?.country, source: "device", at: Date.now(), point };
-  await apply(next);
-  return next;
+  if (home && sameKey(city, home) && !named?.area) return null;
+  return { city, area: named?.area, country: named?.country, source: "device", at: Date.now(), point };
+}
+
+/** Show you where this device is. Turns on "Update when I travel". */
+export async function showDetected(found: ShownLocation | null) {
+  ownLocation.auto = true;
+  ownLocation.lastCheck = Date.now();
+  await apply(found);
+}
+
+/** Ask this device and show you around that city or area right away. */
+export async function useDeviceLocation(): Promise<ShownLocation | null> {
+  const found = await detectLocation();
+  await showDetected(found);
+  return found;
 }
 
 /** "Update when I travel": check at most every 30 min, and only when no prompt would appear. */

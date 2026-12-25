@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { API_URL } from '../../playwright.real.config';
 import { proofCaptions } from './proof';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, openAccount, signUp, type Account, entitle } from './backend';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CRYPTO = path.join(root, 'target/debug/socialhub-crypto');
@@ -104,9 +104,7 @@ test('three browsers: a relayed mesh voice call, frames encrypted per sender, sa
     await signUp(b, bob);
     await signUp(c, carol);
     for (const who of [alice, bob, carol]) {
-      const cli = cliDevice();
-      await cli.login(who.email);
-      cli.run(['development-entitlement']);
+      await entitle(who);
     }
     // Bob and Carol only know Alice remotely; nobody has met in person.
     await connect(a, b, alice, bob);

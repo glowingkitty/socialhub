@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Modal from "#lib/Modal";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
@@ -35,13 +35,27 @@ export default function PeopleFilterSetup({ field, onClose }: Props) {
   const citiesId = useId();
   const [audience, setAudience] = useState<Audience>(field === "birthYear" ? "private" : "public");
   const [interests, setInterests] = useState(() => ownInterests(demo.me));
-  const [drafts, setDrafts] = useState(() => ({
+  const storedDrafts = () => ({
     public: draftValue(demo.me.filterProfile, field),
     private: draftValue(demo.me.privateFilterProfile, field),
-  }));
+  });
+  const [drafts, setDrafts] = useState(storedDrafts);
   const [edited, setEdited] = useState<Audience[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Saving replaces the stored details, so nothing can be typed or saved before they are here.
+  const [ready, setReady] = useState(() => !backend().filterDetails);
+  const locked = busy || !ready;
+  useEffect(() => {
+    let open = true;
+    void backend().filterDetails?.load().then(() => {
+      if (!open) return;
+      setInterests(ownInterests(demo.me));
+      setDrafts(storedDrafts());
+      setReady(true);
+    }, (problem) => { if (open) setError(friendlyError(problem, t("common.errorGeneric"))); });
+    return () => { open = false; };
+  }, [field]);
   const draft = drafts[audience];
   const interestsBackend = backend().interests;
   const canEditPublic = !REAL_BACKEND || !!interestsBackend?.publicAllowed();
@@ -111,7 +125,11 @@ export default function PeopleFilterSetup({ field, onClose }: Props) {
           if (REAL_BACKEND) {
             if (scope === "public") {
               const data = backend().publicProfile!;
-              await data.set({ filter_profile: { ...demo.me.filterProfile, ...patch } });
+              // Only what was saved as a filter field before: never a copy of the public city.
+              const { city, filter_profile } = await data.get();
+              const kept = { ...filter_profile };
+              if (kept.city === city) delete kept.city;
+              await data.set({ filter_profile: { ...kept, ...patch } });
             } else {
               await backend().sharedProfile!.setFilterProfile(field, patch[field] ?? null);
             }
@@ -143,44 +161,46 @@ export default function PeopleFilterSetup({ field, onClose }: Props) {
           <div className="people-setup-tabs" role="group" aria-label={t("people.setupTitle")}>
             {(["public", "private"] as const).map((scope) => (
               <button key={scope} type="button" className="button outline" aria-pressed={scope === audience} disabled={busy}
-                onClick={() => { setAudience(scope); setError(""); }}>
+                onClick={() => { setAudience(scope); if (ready) setError(""); }}>
                 {t(scope === "public" ? "people.setupPublic" : "people.setupPrivate")}
               </button>
             ))}
           </div>
           <p className="filter-hint">{t(audience === "public" ? "people.setupPublicHint" : "people.setupPrivateHint")}</p>
-          {audience === "private" ? <button type="button" disabled={busy} className="button outline" onClick={copy}>{t("people.setupCopy")}</button> : null}
+          {audience === "private" ? <button type="button" disabled={locked} className="button outline" onClick={copy}>{t("people.setupCopy")}</button> : null}
         </> : <p className="filter-hint">{t("people.setupOnlyFiltering")}</p>}
         {readOnly ? <p>{t("people.setupPublicAccount")}</p> : field === "interests" ? (
-          <InterestPicker key={audience} value={interests.filter((item) => item.visibility === audience)}
-            onChange={(next) => setInterests([...interests.filter((item) => item.visibility !== audience), ...next])}
-            audience={audience} checkTag={audience === "public" ? interestsBackend?.check : undefined} />
+          <fieldset className="people-setup-interests" disabled={locked}>
+            <InterestPicker key={audience} value={interests.filter((item) => item.visibility === audience)}
+              onChange={(next) => setInterests([...interests.filter((item) => item.visibility !== audience), ...next])}
+              audience={audience} checkTag={audience === "public" ? interestsBackend?.check : undefined} />
+          </fieldset>
         ) : field === "gender" ? (
           <>
             <label>{t("people.filterGender")}
-              <select value={draft.gender} onChange={(event) => edit({ ...draft, gender: event.currentTarget.value as Gender | "" })}>
+              <select value={draft.gender} disabled={locked} onChange={(event) => edit({ ...draft, gender: event.currentTarget.value as Gender | "" })}>
                 <option value="">{t("people.filterAny")}</option>
                 {genders.map((kind) => <option key={kind} value={kind}>{genderLabel(kind)}</option>)}
               </select>
             </label>
             {draft.gender === "selfDescribe" ? <label>{t("people.setupGenderDescription")}
-              <input value={draft.text} maxLength={80} onChange={(event) => edit({ ...draft, text: event.currentTarget.value })} />
+              <input value={draft.text} maxLength={80} disabled={locked} onChange={(event) => edit({ ...draft, text: event.currentTarget.value })} />
             </label> : null}
           </>
         ) : (
           <label>{inputLabel}
             {field === "city" ? <span className="filter-hint">{t("people.setupApproximate")}</span> : null}
-            <input value={draft.text} type={field === "birthYear" ? "number" : "text"} min={field === "birthYear" ? 1900 : undefined}
+            <input value={draft.text} disabled={locked} type={field === "birthYear" ? "number" : "text"} min={field === "birthYear" ? 1900 : undefined}
               max={field === "birthYear" ? year : undefined} list={field === "city" ? citiesId : undefined}
               onChange={(event) => edit({ ...draft, text: event.currentTarget.value })} />
             {field === "city" ? <datalist id={citiesId}>{Object.keys(KNOWN_CITIES).map((city) =>
               <option key={city} value={city[0].toUpperCase() + city.slice(1)} />)}</datalist> : null}
           </label>
         )}
-        {error ? <p role="alert">{error}</p> : null}
+        {error ? <p role="alert">{error}</p> : ready ? null : <p role="status" className="filter-hint">{t("common.loading")}</p>}
       </div>
       <footer className="filter-panel-footer">
-        <button className="button primary" disabled={busy} onClick={() => void save()}>{t("people.setupSave")}</button>
+        <button className="button primary" disabled={locked} onClick={() => void save()}>{t("people.setupSave")}</button>
       </footer>
     </Modal>
   );

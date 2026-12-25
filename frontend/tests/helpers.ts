@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { inNewLook } from './refined';
 export async function healthy(page:Page){
  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  const broken=await page.locator('img').evaluateAll(images=>images.filter(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth===0).map(image=>image.getAttribute('src')));
@@ -23,6 +24,14 @@ export async function expectIconToggle(toggle: Locator, expanded: boolean) {
   await expect(toggle).toHaveAttribute('aria-pressed', String(expanded));
   await expect(toggle).toHaveText('');
   expect(await toggle.evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight])).toEqual([48, 48]);
+  if (await inNewLook(toggle.page())) {
+    // One icon in both states, in a colour that stands out from what is behind it.
+    await expect(toggle.locator('svg')).toHaveCount(1);
+    await expect(toggle.locator('svg')).toBeVisible();
+    const [icon, behind] = await toggle.evaluate((element) => { const style = getComputedStyle(element); return [style.color, style.backgroundColor]; });
+    expect(icon).not.toBe(behind);
+    return;
+  }
   await expect(toggle).toHaveCSS('border-radius', '50%');
   await expect(toggle.locator('.map-icon')).toHaveCSS('opacity', '1');
   await expect(toggle.locator('.list-icon, .grid-icon')).toHaveCount(0);
@@ -62,3 +71,13 @@ export async function revealPost(page: Page, id: string) {
   await expect(entry).not.toHaveAttribute('data-windowed', 'placeholder');
   return entry;
 }
+
+/** An event or space in a list: the earlier card and the refined one (ItemCard). */
+export const GATHERING = '.gathering, .item-card';
+/** The floating view buttons: beside each other in the shell, or together in the refined row. */
+export const viewButton = (page: Page, kind: 'map' | 'grid' | 'filter') => page.locator(`.app-shell > .${kind}-fab, .app-shell > .view-pill > .${kind}-fab`);
+/** A search field by its name: a plain text field, or the refined search row's (type=search). */
+export const searchField = (scope: Page | Locator, name: string | RegExp) =>
+  scope.getByRole('textbox', { name, exact: typeof name === 'string' }).or(scope.getByRole('searchbox', { name, exact: typeof name === 'string' }));
+/** The number of results as it is said aloud while searching. */
+export const searchStatus = (page: Page) => page.locator('.global-search-status, .search-bar [role=status]');

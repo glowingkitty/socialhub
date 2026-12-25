@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { samplePdf } from "../../src/lib/components/ChatPdfViewer.preview";
 import { plaintextAt } from "../at-rest";
+import { openDrafts } from "../post-composer";
+import { inNewLook } from "../refined";
 
 /**
  * Sharing into SocialHub through the installed web app's share target
@@ -146,9 +148,7 @@ test("a file-only post starts empty and leaves the existing draft intact", async
   const regularPost = page.locator("#main-content .post-composer textarea");
   await regularPost.fill("My regular draft");
   await expect(async () => {
-    await page.locator("#main-content .post-composer").getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByRole("button", { name: "Drafts", exact: true }).click();
-    const drafts = page.getByRole("dialog", { name: "Drafts" });
+    const drafts = await openDrafts(page.locator("#main-content .post-composer"));
     try {
       await expect(drafts.getByText("My regular draft", { exact: true })).toBeVisible({ timeout: 1000 });
     } finally {
@@ -178,15 +178,22 @@ test("an event page link opens the event composer with the link and title", asyn
   const composer = page.locator('[data-component="EventComposer"]');
   await expect(composer).toBeVisible();
   await expect(composer.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
-  await expect(composer.getByRole("button", { name: "Create event", exact: true })).toBeVisible();
-  await expect(composer.getByRole("searchbox", { name: "Space", exact: true })).toBeVisible();
+  const refined = await inNewLook(page);
+  const create = composer.getByRole("button", { name: "Create event", exact: true });
+  await expect(create).toBeVisible();
+  // The refined sheet has its place and its link on pages of their own.
+  const place = composer.getByRole("searchbox", { name: refined ? "Search spaces by name or address" : "Space", exact: true });
+  if (!refined) await expect(place).toBeVisible();
   await expect(composer.getByTestId("event-prefill-note")).toBeVisible();
   await expect(composer.getByRole("textbox", { name: "Event name" })).toHaveValue("Winter makers meetup");
-  await expect.poll(() => composer.locator('input[type="url"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)))
+  if (refined) await expect(composer.getByText("https://lu.ma/winter-makers", { exact: true })).toBeVisible();
+  else await expect.poll(() => composer.locator('input[type="url"]').evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)))
     .toContain("https://lu.ma/winter-makers");
-  await composer.getByRole("searchbox", { name: "Space", exact: true }).fill("xHain");
+  if (refined) await composer.getByRole("button", { name: /^Where/ }).click();
+  await place.fill("xHain");
   await composer.getByRole("button", { name: /xHain Hack/ }).click();
-  await composer.getByRole("button", { name: "Create event", exact: true }).click();
+  if (refined) await composer.getByRole("button", { name: "Save", exact: true }).click();
+  await create.click();
   await expect(composer).toBeHidden();
 
 });

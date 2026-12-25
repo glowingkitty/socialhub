@@ -56,7 +56,9 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await page.getByRole("button", { name: "Share your profile" }).first().click();
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const url = await page.locator("html").getAttribute("data-last-copied");
-    expect(url).toMatch(/^https?:\/\/[^/]+\/connect#c=v1\./);
+    expect(url).toMatch(/^https?:\/\/[^/]+\/connect#c=v[12]\./);
+    // The owner shares a profile by QR (the Signal above): the link carries its key.
+    expect(url, "the connection link carries the QR-shared profile key").toMatch(/[#&]k=/);
     await guest.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({ json: [] }));
     await guest.goto(url!);
     await expect(guest.getByRole("dialog", { name: "Your profile" })).toBeVisible();
@@ -87,10 +89,11 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     const profile = guest.getByRole("region", { name: "Profile details" });
     await expect(profile.getByRole("tab", { name: "About me" })).toHaveAttribute("aria-selected", "true");
     const methods = profile.getByRole("region", { name: /^Ways to reach/ });
-    await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible();
+    // The owner's QR-shared profile is fetched and decrypted after the scan.
+    await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible({ timeout: 30_000 });
     await expect(guest.getByRole("log", { name: "Messages" })).toHaveCount(0);
     const beforeBio = await methods.evaluate((element) => {
-      const bio = element.parentElement?.querySelector(".panel.stack");
+      const bio = element.parentElement?.querySelector(".panel.stack, .refined-about");
       return bio ? Boolean(element.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) : false;
     });
     expect(beforeBio).toBe(true);
@@ -144,9 +147,14 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
       // the first half hour of a day the 31 minutes reach back into yesterday and can't use it up:
       // then the call must still go through, otherwise it is refused.
       const minutesToday = (Date.now() % 86_400_000) / 60_000;
+      const second = guest.waitForResponse((response) =>
+        response.url().endsWith("/calls") && response.request().method() === "POST", { timeout: 20_000 })
+        .then(async (response) => `${response.status()} ${(await response.text()).slice(0, 120)}`, () => "no call request");
       await callButton.click();
       if (minutesToday >= 32) {
-        await expect(guest.getByText(/reached the daily call limit/)).toBeVisible();
+        await expect(guest.getByText(/reached (the|its) daily call limit/).first()).toBeVisible().catch(async (error: Error) => {
+          throw new Error(`${error.message}\nThe guest's second call got: ${await second}`);
+        });
       } else {
         await expect(accept).toBeVisible();
         await accept.click();

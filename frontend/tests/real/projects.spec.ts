@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
+import { inNewLook } from '../refined';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, signedIn, openAccount, type Account } from './backend';
@@ -48,6 +49,22 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   await receiving.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
+/** The project's card in either design: the refined one's button is the title inside the card. */
+async function cardOf(scope: Page | Locator, page: Page, title: string) {
+  const button = scope.getByRole('button', { name: `View project ${title}`, exact: true });
+  const refined = await inNewLook(page);
+  const card = refined ? scope.locator('.item-card').filter({ has: page.getByRole('button', { name: `View project ${title}`, exact: true }) }) : button;
+  return { button, card, cover: refined ? card.locator('.item-card-picture > img') : card.locator('img[data-component="ProjectCard"]') };
+}
+/** What the opened project shows, in either design. */
+async function opened(page: Page) {
+  const detail = page.locator('.project-detail');
+  const refined = await inNewLook(page);
+  return { detail, refined, cover: detail.locator(refined ? '.project-open-picture > img' : 'img.project-hero'),
+    aiLabel: detail.locator(`${refined ? '.project-open-picture' : '.event-cover'} [data-media-badge="ai"]`),
+    about: async () => { if (refined) await detail.getByRole('tab', { name: 'About', exact: true }).click(); } };
+}
+
 /** Own profile → Projects → + → the filled composer; returns the create request's body. */
 async function createProject(page: Page, who: Account, p: {
   title: string; text: string; audience: RegExp; files: { name: string; mimeType: string; buffer: Buffer }[];
@@ -56,22 +73,26 @@ async function createProject(page: Page, who: Account, p: {
   await signedIn(page, who);
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await page.locator('.add-fab.profile-gathering-add').click();
-  const composer = page.getByRole('form', { name: 'Create project' });
+  const refined = await inNewLook(page);
+  const composer = page.getByRole('form', { name: refined ? 'New project' : 'Create project' });
+  // The refined design has the whole form on one screen.
+  const next = async () => { if (!refined) await composer.getByRole('button', { name: 'Continue', exact: true }).click(); };
   await composer.getByLabel('Project name').fill(p.title);
   await composer.getByLabel('Description').fill(p.text);
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await next();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or videos' }).click();
+  await composer.getByRole('button', { name: 'Add photos or videos' }).first().click();
   await (await chooser).setFiles(p.files);
   const tiles = composer.getByRole('list', { name: 'Attachments' }).getByRole('listitem');
   await expect(tiles).toHaveCount(p.files.length, { timeout: 60_000 });
   for (const f of p.files) {
     await expect(composer.getByRole('img', { name: `${f.mimeType.startsWith('video/') ? 'video' : 'photo'} uploaded` })).toBeVisible({ timeout: 120_000 });
   }
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await next();
   await composer.getByRole('radio', { name: p.audience }).check();
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
-  await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+  await (refined ? page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true })
+    : composer.getByRole('button', { name: 'Create project', exact: true })).click();
   const body = (await request).postDataJSON();
   await expect(page.getByText('Project created.')).toBeVisible({ timeout: 60_000 });
   await expect(composer).toHaveCount(0);
@@ -108,23 +129,26 @@ test('own profile: a public project with an AI-labelled photo and a video, on th
   captions.endStep('Alice adds a project with a photo and a video; both are prepared and uploaded first.');
 
   // On the tab at once (the list reloads after saving): audience and the AI label on the cover.
-  const card = page.getByRole('button', { name: `View project ${title}`, exact: true });
-  await expect(card).toBeVisible();
+  const { button, card, cover } = await cardOf(page, page, title);
+  await expect(button).toBeVisible();
   await expect(card).toContainText('Public');
   await expect(card.locator('[data-media-badge="ai"]')).toBeVisible();
-  await expect(card.locator('img[data-component="ProjectCard"]')).toHaveAttribute('src', /^blob:/);
+  await expect(cover).toHaveAttribute('src', /^blob:/);
   await settled(page);
   await page.screenshot({ path: info.outputPath('project-card.png'), scale: 'css' });
   captions.endStep('The project is on the tab with its cover and the AI generated label.');
 
-  await card.click();
-  const detail = page.locator('.project-detail');
+  await button.click();
+  const { detail, refined, cover: hero, aiLabel, about } = await opened(page);
   await expect(detail.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-  await expect(detail.locator('img.project-hero')).toHaveAttribute('src', /^blob:/);
-  await expect(detail.locator('.event-cover [data-media-badge="ai"]')).toBeVisible();
-  await expect(detail.locator('.item-badge[data-audience="public"]')).toHaveText(/Public/);
+  await expect(hero).toHaveAttribute('src', /^blob:/);
+  await expect(aiLabel).toBeVisible();
+  await expect(detail.locator(refined ? '.project-open-audience' : '.item-badge[data-audience="public"]')).toHaveText(/Public/);
+  await settled(page);
+  await page.screenshot({ path: info.outputPath('project-page-top.png'), scale: 'css' });
+  await about();
   await expect(detail.getByText('A trailer that charges phones at the market.')).toBeVisible();
-  await expect(detail.getByRole('list', { name: 'Photos and videos' }).getByRole('img', { name: 'Video' })).toBeVisible();
+  await expect((refined ? detail.locator('.project-open-media') : detail.getByRole('list', { name: 'Photos and videos' })).getByRole('img', { name: 'Video' })).toBeVisible();
   await expect(detail.getByRole('button', { name: 'Edit project' })).toBeVisible();
   await settled(page);
   await page.screenshot({ path: info.outputPath('project-page.png'), scale: 'css' });
@@ -134,7 +158,7 @@ test('own profile: a public project with an AI-labelled photo and a video, on th
   await page.goto(`/?panel=project:${sent.header.post_id}#people`);
   await signedIn(page, alice);
   await expect(detail.getByRole('heading', { name: title, level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(detail.locator('img.project-hero')).toHaveAttribute('src', /^blob:/);
+  await expect(hero).toHaveAttribute('src', /^blob:/);
   captions.endStep('Opened from its link, the project page loads by itself.');
   await captions.save();
 });
@@ -163,7 +187,7 @@ test('a met-only project: a connection sees it on the profile and its page, a st
     expect(sent.header.visibility).toBe('private');
     expect(sent.wrapped_key).toBeTruthy();
     expect(JSON.stringify(sent)).not.toContain(title);
-    const card = page.getByRole('button', { name: `View project ${title}`, exact: true });
+    const { card } = await cardOf(page, page, title);
     await expect(card).toContainText('People you’ve met');
     await expect(card.locator('[data-media-badge="ai"]')).toHaveCount(0);
     captions.endStep('Alice shares a project with people she has met: end-to-end encrypted.');
@@ -174,15 +198,16 @@ test('a met-only project: a connection sees it on the profile and its page, a st
     await b.getByRole('button', { name: new RegExp(`^View ${alice.username}`) }).first().click({ timeout: 30_000 });
     const pane = b.getByRole('region', { name: 'Profile details' });
     await pane.getByRole('tab', { name: 'Projects', exact: true }).click();
-    const bobCard = pane.getByRole('button', { name: `View project ${title}`, exact: true });
+    const { button: bobCard, cover } = await cardOf(pane, b, title);
     await expect(bobCard).toBeVisible({ timeout: 30_000 });
-    await expect(bobCard.locator('img[data-component="ProjectCard"]')).toHaveAttribute('src', /^blob:/);
+    await expect(cover).toHaveAttribute('src', /^blob:/);
     await expect(pane.locator('.add-fab.profile-gathering-add')).toHaveCount(0);
     await bobCard.click();
-    const detail = b.locator('.project-detail');
+    const { detail, refined, cover: hero, about } = await opened(b);
     await expect(detail.getByRole('heading', { name: title, level: 1 })).toBeVisible();
-    await expect(detail.locator('img.project-hero')).toHaveAttribute('src', /^blob:/);
-    await expect(detail.locator('.item-badge[data-audience="met"]')).toBeVisible();
+    await expect(hero).toHaveAttribute('src', /^blob:/);
+    await expect(detail.locator(refined ? '.project-open-audience' : '.item-badge[data-audience="met"]')).toHaveText(/People you’ve met/);
+    await about();
     await expect(detail.getByRole('button', { name: 'Report project' })).toBeVisible();
     await settled(b);
     await b.screenshot({ path: info.outputPath('connection-project.png'), scale: 'css' });

@@ -1,3 +1,4 @@
+import { chooseAudience } from '../post-composer';
 import { expect, test } from '@playwright/test';
 
 // Posting limits (owner decisions 29 Nov and 23 Dec 2026): no always-visible "posts left" counter;
@@ -37,8 +38,7 @@ test('the daily post cap is a clear note with the reset, Post waits for every au
   await expect(form.locator('[data-quota]')).toHaveCount(0);
 
   // Public and private posts share the cap.
-  await form.getByRole('button', { name: 'Audience: Everyone' }).click();
-  await form.getByRole('button', { name: 'People I’ve met', exact: true }).click();
+  await chooseAudience(form, "People I've met");
   await expect(note).toHaveText('That’s 10 posts today. You can post again tomorrow. Your draft is still here.');
   await expect(post).toHaveCount(0);
 });
@@ -59,8 +59,7 @@ test('a public video counts as 5 photo units; Met and Close friends can still ha
   await expect(note).toHaveText(
     'This post has more public photos and videos than you have left today: 3 of 15 photo units (1 video counts as 5 photos). Remove some, share it with Met or Close friends, or post it publicly tomorrow. Your draft is still here.');
   await expect(form.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
-  await form.getByRole('button', { name: 'Audience: Everyone' }).click();
-  await form.getByRole('button', { name: 'People I’ve met', exact: true }).click();
+  await chooseAudience(form, "People I've met");
   await expect(note).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();
 });

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openInviteLink } from '../refined';
 
 // Marco, 6 Dec 2026 (docs/specs/group-chats.md "Profiles from a group"): in a group chat, tapping
 // another person's name or photo opens their profile (the regular profile page), guests too
@@ -42,6 +43,7 @@ test('a guest’s profile: name, placeholder picture, "Guest", a one-to-one chat
   await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Skip' }).click();
   // Make the link; the demo's guest, Anna, asks to join and is accepted.
   await log(page).getByRole('button', { name: /Invite people/ }).click();
+  await openInviteLink(page);
   await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Close invite people' }).click();
   await log(page).getByRole('button', { name: 'Accept Anna' }).click({ timeout: 10_000 });
   await expect(log(page).getByText('Hi all, thanks for having me!')).toBeVisible();

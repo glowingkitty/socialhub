@@ -29,6 +29,7 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
+import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
 import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
@@ -2578,10 +2579,12 @@ const realBackend: Backend = {
     },
     async replies(post) {
       const page = await core<FeedPage>("post_replies", { id: post.id });
+      // The picture beside a comment is the author's own, also for people you haven't met.
+      for (const { author_id, author_key } of page.posts) if (personId(author_id) !== "me") rememberIdentityKey(personId(author_id), author_key);
       return page.posts.filter((entry) => entry.body_access === "available" && typeof entry.text === "string")
         .filter((entry) => !isBlocked(personId(entry.author_id)))
-        .reverse().map(({ id, author, author_id, text, met_author, edited_at }) => ({
-          id, author, authorId: personId(author_id), text: text!,
+        .reverse().map(({ id, author, author_id, text, met_author, edited_at, created_at }) => ({
+          id, author, authorId: personId(author_id), text: text!, createdAt: created_at,
           // The core says whether the commenter has met the post's author; links from others stay plain text.
           metAuthor: met_author === true,
           ...(edited_at ? { editedAt: edited_at } : {}),
@@ -3049,6 +3052,23 @@ const realBackend: Backend = {
       return view;
     },
   },
+  filterDetails: {
+    async load() {
+      // Waits for the session; false: nobody is signed in and no guest identity exists yet.
+      if (!await hasOwnDetails(session)) return;
+      const account = session.status?.account;
+      const [fields, me, { shared }] = await Promise.all([
+        session.phase === "signed_in" ? core<PublicProfileFields>("public_profile") : null,
+        session.phase === "signed_in" ? core<{ account?: { interests?: CorePerson["interests"] } }>("me") : null,
+        core<{ shared?: SharedProfile }>("profile"),
+      ]);
+      if (session.status?.account?.id !== account?.id) throw new Error("account_changed");
+      if (fields) applyPublicProfile(fields);
+      if (me) demo.me.interests = fromWire(me.account?.interests);
+      demo.me.privateInterests = fromWire(shared?.interests);
+      demo.me.privateFilterProfile = shared?.filter_profile ?? undefined;
+    },
+  },
   sharedProfile: {
     async get() {
       return (await core<{ shared?: SharedProfile }>("profile")).shared ?? {};
@@ -3273,7 +3293,18 @@ const realBackend: Backend = {
   publicProfile: {
     get: () => core<PublicProfileFields>("public_profile"),
     async set(fields) {
-      const saved = await core<PublicProfileFields>("public_profile_set", fields);
+      // Saving public People filter fields used to store a copy of the city with them, and everyone
+      // gets those fields: a city that is removed or changed must not stay there.
+      const change = { ...fields };
+      if ("city" in change && change.filter_profile === undefined) {
+        const now = await core<PublicProfileFields>("public_profile");
+        const next = change.city?.trim() || null;
+        if (now.filter_profile?.city && (!next || next !== now.city)) {
+          const { city: _copy, ...rest } = now.filter_profile;
+          change.filter_profile = Object.keys(rest).length ? rest : null;
+        }
+      }
+      const saved = await core<PublicProfileFields>("public_profile_set", change);
       applyPublicProfile(saved);
       return saved;
     },

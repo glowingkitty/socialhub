@@ -48,6 +48,9 @@ import { connectCard, dismissConnectCard, loadConnectCard, showConnectCard } fro
 import { bufferState, crosspostApi } from "#lib/crosspost";
 import { useGuestAccount } from "#lib/backend/guest";
 import type { PlainKey } from "../moderation-copy";
+import { REFINED } from "#lib/refined";
+import PostsFilterSheet from "#lib/components/PostsFilterSheet";
+import ComposerOverlay from "#lib/components/ComposerOverlay";
 
 export default function PostsPage({ guestPreview, connectCardPreview }: {
   guestPreview?: { posts: PublicPost[]; unavailable: boolean };
@@ -60,6 +63,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
   const sheetComposer = useRef<HTMLDivElement>(null);
   const [composerHost] = useState(() => document.createElement("div"));
   const [composerInSheet, setComposerInSheet] = useState(false);
+  const [composerClosing, setComposerClosing] = useState(false);
   const signedOut = !!guestPreview;
   const guestAccount = useGuestAccount();
   // The account that can connect Buffer (not a guest, not the demo).
@@ -74,8 +78,29 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
     // Keep the portal destination stable so moving the form preserves local state and uploads.
     const slot = composerInSheet ? sheetComposer.current : composer.current;
     slot?.append(composerHost);
+    // Refined: the plus further down brings the box in ready to write.
+    if (REFINED && composerInSheet) focusField();
     return () => composerHost.remove();
   }, [composerHost, composerInSheet, signedOut]);
+  /** Focus without moving the page: it stays exactly where the reader was. */
+  function focusField() {
+    composerHost.querySelector<HTMLTextAreaElement>("[data-post-composer] textarea")?.focus({ preventScroll: true });
+  }
+  /**
+   * Refined (boards "Plus button motion"): at the top of the page the box opens in place; further
+   * down it comes in from the top over the page, and closing it leaves the reader where they were.
+   */
+  function openComposer() {
+    if (window.scrollY < 90) { focusField(); return; }
+    // The empty slot keeps its height, so nothing below moves.
+    if (composer.current) composer.current.style.minHeight = `${composer.current.offsetHeight}px`;
+    setComposerInSheet(true);
+  }
+  function closeComposer() {
+    setComposerInSheet(false);
+    setComposerClosing(false);
+    if (composer.current) composer.current.style.minHeight = "";
+  }
   const guestPosts = guestPreview?.posts;
   useEffect(() => { guestPosts?.forEach(registerPublicPostMedia); }, [guestPosts]);
   useEffect(() => {
@@ -85,7 +110,8 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
   }, [signedOut]);
   const focusComposer = () => {
     if (floating.maps.posts) setMapView("posts", false);
-    focusPostComposer(composer.current);
+    if (REFINED) openComposer();
+    else focusPostComposer(composer.current);
   };
   const state = useMutableState(() => ({
     filter: "all" as CircleFilter,
@@ -167,7 +193,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
 
   useEffect(() => {
     if (page.url.searchParams.get("compose")) {
-      if (!signedOut) setComposerInSheet(true);
+      if (!signedOut) { if (REFINED) openComposer(); else setComposerInSheet(true); }
       const url = new URL(page.url.href);
       url.searchParams.delete("compose");
       void goto(url.pathname + url.search + url.hash, {
@@ -259,10 +285,13 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
       </div>
     </>
   );
+  const filterCount = floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length;
   return (
     <>
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
-      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
+      {REFINED ? <PostsFilterSheet relation={state.filter} visibility={state.visibility} count={filterCount}
+        onRelation={(value) => { state.filter = value; }} onVisibility={(value) => { state.visibility = value; }} />
+        : <FilterPanel section="posts" count={filterCount} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>}
       {openPosts.length ? (
         <PostSheet
           label={openPosts.length === 1 ? t("posts.sheetPost") : t("posts.sheetPostsFrom", { count: openPosts.length, place: openPosts[0]!.location?.label ?? t("posts.here") })}
@@ -278,8 +307,10 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
         onConnect={() => { connectCard.settingsRequest += 1; }}
         onDismiss={() => { if (connectCardPreview) setPreviewClosed(true); else void dismissConnectCard(); }} />}
       {!signedOut && <>
-        <div ref={composer} className="posts-composer-slot" hidden={composerInSheet} />
-        {composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
+        <div ref={composer} className="posts-composer-slot" hidden={composerInSheet && !REFINED} />
+        {REFINED && composerInSheet && <ComposerOverlay ref={sheetComposer} closing={composerClosing}
+          onClose={() => setComposerClosing(true)} onClosed={closeComposer} />}
+        {!REFINED && composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
           onClose={() => setComposerInSheet(false)}>
           <div className="post-create-heading">
             <h2>{t("a11y.createPost")}</h2>
@@ -288,8 +319,8 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
           </div>
           <div ref={sheetComposer} />
         </BottomSheet>}
-        {createPortal(<PostComposer onPublished={(_, scheduled) => {
-          if (!scheduled) setComposerInSheet(false);
+        {createPortal(<PostComposer keepOpen={REFINED && composerInSheet} onClose={() => { if (REFINED && composerInSheet) setComposerClosing(true); }} onPublished={(_, scheduled) => {
+          if (!scheduled) { if (REFINED && composerInSheet) setComposerClosing(true); else closeComposer(); }
         }} />, composerHost)}
       </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}

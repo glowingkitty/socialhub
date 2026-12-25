@@ -51,9 +51,15 @@ test('a PDF shared through the installed web target arrives in two independent e
       devices.push(cli);
     }
     const [senderDevice, ...recipientDevices] = devices;
+    const recipientIds = recipientDevices.map((device) => device.run(['me']).id);
+    // The recipients' CLI devices only grant the entitlement. Signed out, their unclaimed key
+    // packages go, so each chat gets the recipient's open web device (the server claims any free
+    // package). A chat of CLI devices alone never adds the sender's web device: no device in it
+    // comes online again, and the share sheet leaves a chat still waiting for this device out.
+    for (const device of recipientDevices) device.run(['logout']);
     for (const [index, peer] of peers.entries()) {
       await connect(page, peer, sender, recipients[index]);
-      const recipientId = recipientDevices[index].run(['me']).id;
+      const recipientId = recipientIds[index];
       const chat = senderDevice.run(['chat-create', recipientId]);
       senderDevice.run(['chat-send', chat.id, 'Ready to share files.']);
     }
@@ -88,7 +94,13 @@ test('a PDF shared through the installed web target arrives in two independent e
     const sheet = page.getByRole('dialog', { name: 'Share to SocialHub' });
     await expect(sheet.getByRole('region', { name: '1 item' }).getByText(/2 pages/)).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'New event' })).toHaveCount(0);
-    for (const { username } of recipients) await sheet.getByRole('button', { name: `${username}, Chat` }).click();
+    // A chat still waiting for the other device joins the open list once it is ready (it changes
+    // in place; the sheet used to keep the list from when it opened).
+    for (const { username } of recipients) {
+      const target = sheet.getByRole('button', { name: `${username}, Chat` });
+      await expect(target).toBeVisible({ timeout: 60_000 });
+      await target.click();
+    }
     await expect(sheet.getByText('Sent separately to each – no group is created.')).toBeVisible();
     proof.endStep('The web share target shows one PDF with a rendered preview and two selected recipients.');
     await sheet.getByRole('button', { name: 'Send to 2' }).click();
@@ -404,6 +416,17 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
       if (!/overpass-api|photon|nominatim|tile\./.test(request.url())) benRequests.push(request.url() + ' ' + (request.postDataBuffer()?.toString('latin1') ?? ''));
     });
     const ana = guestName('ana'), ben = guestName('ben');
+    // The QR answers on both devices (Ana's key registration, Ben's scan and redeem), so a
+    // rare failure to open "Where did you meet?" says which step the server refused.
+    const qrAnswers: string[] = [];
+    for (const [who, page] of [['ana', a], ['ben', b]] as const) {
+      page.on('response', async (response) => {
+        const path = new URL(response.url()).pathname;
+        if (!/\/connections\/(code|qr-keys)/.test(path)) return;
+        const body = response.ok() ? '' : ` ${(await response.text().catch(() => '')).slice(0, 200)}`;
+        qrAnswers.push(`${who} ${response.request().method()} ${path} ${response.status()}${body}`);
+      });
+    }
     for (const [page, name] of [[a, ana], [b, ben]] as const) {
       await page.goto('/#people');
       await opened(page);
@@ -423,7 +446,9 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
 
-    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible();
+    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible().catch((error: Error) => {
+      throw new Error(`${error.message}\nQR requests: ${qrAnswers.join(' | ') || 'none'}`);
+    });
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
     // After a scan the picker may already be open (it tries the location by itself).
     const addPlace = b.getByRole('button', { name: /Add where you met/ });
@@ -443,25 +468,33 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await a.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(ben) }).click();
     await messages(a).waitFor();
     const mic = a.getByRole('button', { name: 'Record a voice message' });
-    // Locked with the reason (the composer may still be waiting for Ben's device, so no click).
-    await expect(mic).toHaveAttribute('aria-disabled', 'true');
+    // Locked with the reason; a tap offers a free account instead of recording (since e21260ae).
     await expect(mic).toHaveAttribute('aria-describedby', 'composer-attach-hint');
-    await expect(a.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
+    await expect(a.locator('#composer-attach-hint')).toHaveText('Sign up to send voice messages and files');
+    const accountSheet = a.getByRole('dialog', { name: 'SocialHub account' });
+    await mic.click();
+    await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
+    await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(accountSheet).toHaveCount(0);
     await a.locator(".composer-action-toggle").click();
-    await expect(a.getByRole('button', { name: 'Add attachment', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await a.getByRole('button', { name: 'Add attachment', exact: true }).click();
+    await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
+    await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
 
-    // Ben's Chats show where he met Ana in the list and search. The headers show only the names.
+    // Ben's chat search finds Ana by where they met; the row shows only the name and the last
+    // message (a4fd94a26, 16 Dec 2026). The headers show only the names.
     await b.goto('/#chats');
     await opened(b);
     const benRow = b.getByRole('button', { name: new RegExp(`^Open conversation with ${ana}`) }).first();
-    await expect(benRow.locator('.met')).toHaveText('· Zebra Loft Testplace', { timeout: 60_000 });
+    await expect(benRow).toBeVisible({ timeout: 60_000 });
+    await expect(benRow).not.toContainText('Zebra Loft');
     await benRow.click();
     await expect(b.locator('.chat-header').last().locator('.partner strong')).toHaveText(ana);
     await b.goto('/#chats');
     await opened(b);
-    await b.keyboard.press('Control+f');
-    await b.getByRole('textbox', { name: 'Search chats', exact: true }).fill('Zebra Loft');
+    await b.getByRole('button', { name: 'Search and filter', exact: true }).press('Control+f');
+    await b.getByRole('textbox', { name: 'Search chats', exact: true }).or(b.getByRole('searchbox', { name: 'Search chats', exact: true })).fill('Zebra Loft');
     await expect(b.locator('.chat-item').filter({ hasText: ana })).toBeVisible();
     await expect(a.locator('.chat-header').last().locator('.partner strong')).toHaveText(ben);
     expect(benRequests.filter((r) => /Zebra Loft|Zebra%20Loft|Zebra\+Loft/.test(r))).toEqual([]);

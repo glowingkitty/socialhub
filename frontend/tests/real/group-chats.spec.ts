@@ -8,7 +8,7 @@ import { expect, test, type Page, type Request } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, type Account, openAccount } from './backend';
+import { account, signUp, type Account, openAccount, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const NAME = 'Supper club Kreuzberg';
@@ -77,15 +77,16 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     // Finding people by username needs a paid plan on both sides (`/people` lists only paid,
     // validated accounts): the three test accounts get the development entitlement.
     for (const a of [alice, bob, carol]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     // Bob and Carol only know Alice; the group works anyway (Alice vouches for both).
     await connect(page, bobPage, alice, bob);
     await connect(page, carolPage, alice, carol);
     const wire = record([page, bobPage, carolPage]);
     captions.endStep('Three accounts; Alice has met Bob and Carol.');
+
+    // "Connection accepted" can lie over the chat's header: close it, as a person would.
+    await page.addLocatorHandler(page.locator('html:not(:has(dialog[open])) .notification-banner'), () => page.locator('.notification-close').first().click());
 
     // Create: the plus opens the chooser; "New group" is its first entry.
     await page.goto('/#chats');
@@ -123,7 +124,7 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     // The Groups filter shows it.
     await carolPage.getByRole('button', { name: 'Search and filter' }).click();
     const filters = carolPage.getByRole('dialog', { name: 'Filter chats', exact: true });
-    await filters.getByRole('tab', { name: 'Groups' }).click();
+    await filters.getByRole('tab', { name: 'Groups' }).or(filters.locator('.choice-pill').filter({ hasText: 'Groups' })).click();
     await filters.getByRole('button', { name: 'Show results' }).click();
     await expect(carolPage.getByRole('button', { name: new RegExp(`Open conversation with ${NAME}, group`) })).toBeVisible();
     await openGroup(carolPage, new RegExp(`Open conversation with ${NAME}, group`));

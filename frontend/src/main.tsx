@@ -1,3 +1,5 @@
+// First: the design choice is on <html> before any style or component loads.
+import "#lib/refined";
 import "#lib/design/generated/tokens.css";
 import "@fontsource/lexend-deca/400.css";
 import "@fontsource/lexend-deca/500.css";
@@ -8,6 +10,7 @@ import "#lib/overlays.css";
 import "#lib/themes.css";
 import "#lib/compact.css";
 import "#lib/landscape.css";
+import "#lib/refined.css";
 import "#lib/test-motion.css";
 import { exposePrivatePrefsForTests, loadPrivatePrefs } from "#lib/secure-store";
 import { initI18n } from "#lib/i18n";

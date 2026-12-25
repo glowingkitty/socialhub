@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { expectHeading } from '../person';
+import { inNewLook } from '../refined';
 
 // People default order and "Shown around …" (docs/specs/people-location.md). Apple:
 // PeopleLocationUITests.swift and PeopleOrderTests.swift.
@@ -23,6 +25,8 @@ async function mockMap(page: Page) {
   return reverse;
 }
 
+/** The refined design changes the city only with "Show me here". */
+const confirm = async (page: Page) => { if (await inNewLook(page)) await page.getByTestId('people-location-confirm').click(); };
 const groups = (page: Page) => page.locator('.section-list[data-section="people"] > .section-group');
 
 test('default order: people you met visiting your city, then new people, then people you met who live here', async ({ page }) => {
@@ -30,8 +34,7 @@ test('default order: people you met visiting your city, then new people, then pe
   await page.goto('/#people');
   const first = groups(page).first();
   await expect(first).toHaveAttribute('data-group', 'in-town');
-  await expect(first.locator('.group-title')).toHaveText('In town now');
-  await expect(first.locator('.group-kicker')).toHaveText('Visiting Berlin');
+  await expectHeading(first, 'Visiting Berlin', 'In town now');
   // Lena lives in Hamburg and is in Berlin now.
   await expect(first.locator('[data-person-id="lena"]')).toBeVisible();
   const keys = await groups(page).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-group') ?? ''));
@@ -52,18 +55,24 @@ test('shown around: tap reveals the area on a map, pick another city, then back 
   const panel = page.getByTestId('people-location-panel');
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('map-area')).toBeVisible();
+  const refined = await inNewLook(page);
+  // The refined design says so when the search opens.
+  if (refined) await panel.getByTestId('people-location-search').click();
   await expect(panel).toContainText('never your exact location');
 
   await panel.getByTestId('people-location-search').fill('Hamb');
-  await panel.getByRole('option', { name: /^Hamburg/ }).first().click();
+  await panel.getByRole(refined ? 'button' : 'option', { name: /^Hamburg/ }).first().click();
+  await confirm(page);
   await expect(line).toHaveText(/Shown around Hamburg/);
   const first = groups(page).first();
   await expect(first).toHaveAttribute('data-group', 'in-town');
-  await expect(first.locator('.group-kicker')).toHaveText("People you've met in Hamburg");
+  await expect(first.locator('.group-kicker, .section-kicker')).toHaveText("People you've met in Hamburg");
 
+  if (refined) await line.click();
   await panel.getByTestId('people-location-home').click();
+  await confirm(page);
   await expect(line).toHaveText(/Shown around Berlin/);
-  await expect(groups(page).first().locator('.group-kicker')).toHaveText('Visiting Berlin');
+  await expect(groups(page).first().locator('.group-kicker, .section-kicker')).toHaveText('Visiting Berlin');
 });
 
 test('use my location: only a rounded point is looked up and only the area name is shown', async ({ page, context }) => {
@@ -73,10 +82,13 @@ test('use my location: only a rounded point is looked up and only the area name 
   await page.goto('/#people');
   await page.getByTestId('people-location-line').click();
   await page.getByTestId('people-location-device').click();
+  if (await inNewLook(page)) await expect(page.getByTestId('people-location-panel').getByRole('heading')).toContainText('Berlin Mitte');
+  await confirm(page);
   await expect(page.getByTestId('people-location-line')).toHaveText(/Shown around Berlin Mitte/);
   expect(reverse).toHaveLength(1);
   expect(reverse[0].searchParams.get('lat')).toBe('52.50');
   expect(reverse[0].searchParams.get('lon')).toBe('13.40');
+  if (await inNewLook(page)) await page.getByTestId('people-location-line').click();
   await expect(page.getByTestId('people-location-auto')).toBeChecked();
   // Nothing finer than the rounded point is kept on the device either.
   const stored = await page.evaluate(() => (globalThis as any).__shStored('socialhub-own-location-v1') ?? '');
@@ -86,13 +98,17 @@ test('use my location: only a rounded point is looked up and only the area name 
 test('pull hint shows the first two visits only; scrolling up past the top opens the panel', async ({ page }) => {
   await mockMap(page);
   await page.goto('/#people');
-  await expect(page.getByTestId('people-location-hint')).toHaveText("Pull down to change where you're shown");
-  // The visit count is sealed asynchronously (lib/secure-store.ts).
-  await page.evaluate(() => (globalThis as any).__shFlush());
-  await page.reload();
-  await expect(page.getByTestId('people-location-hint')).toBeVisible();
-  await page.evaluate(() => (globalThis as any).__shFlush());
-  await page.reload();
+  await expect(page.getByTestId('people-location-line')).toBeVisible();
+  // The refined design has no hint; the button itself opens the same place.
+  if (!await inNewLook(page)) {
+    await expect(page.getByTestId('people-location-hint')).toHaveText("Pull down to change where you're shown");
+    // The visit count is sealed asynchronously (lib/secure-store.ts).
+    await page.evaluate(() => (globalThis as any).__shFlush());
+    await page.reload();
+    await expect(page.getByTestId('people-location-hint')).toBeVisible();
+    await page.evaluate(() => (globalThis as any).__shFlush());
+    await page.reload();
+  }
   await expect(page.getByTestId('people-location-line')).toBeVisible();
   await expect(page.getByTestId('people-location-hint')).toHaveCount(0);
 

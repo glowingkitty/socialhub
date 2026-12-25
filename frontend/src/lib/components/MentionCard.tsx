@@ -2,11 +2,26 @@ import { demo } from "#lib/demo";
 import { itemProjects } from "#lib/gatherings";
 import { postMedia } from "#lib/demo-post-store";
 import { pictureSrc } from "#lib/media";
+import { pictureType } from "#lib/type-pictures";
 import { mentionDetail } from "#lib/chat-mentions";
 import type { MessageMention } from "#lib/types";
 import MentionIcon from "./MentionIcon";
 import { t } from "#lib/i18n";
 import "./MentionCard.css";
+
+function mentioned(mention: MessageMention) {
+  return mention.kind === "project"
+    ? itemProjects.get(mention.id) ?? demo.projects.find(({ id }) => id === mention.id)
+    : (mention.kind === "event" ? demo.events : demo.spaces).find(({ id }) => id === mention.id);
+}
+/** The mentioned item's own picture, when this device has it. */
+export function mentionCover(mention: MessageMention): string | undefined {
+  const item = mentioned(mention);
+  const localCover = item && postMedia(item)[0];
+  return localCover?.thumbnail || (item?.image ? pictureSrc(`${mention.kind}/${mention.id}`, item.image) : undefined);
+}
+/** Which drawn picture stands in without one. */
+export const mentionPictureType = (mention: MessageMention) => pictureType((mentioned(mention) ?? {}) as Parameters<typeof pictureType>[0]);
 
 interface Props {
   mention: MessageMention;
@@ -25,11 +40,7 @@ export default function MentionCard({ mention, onOpen }: Props) {
     event: "chats.a11yOpenEvent",
     project: "chats.a11yOpenProject",
   } as const;
-  const item = mention.kind === "project"
-    ? itemProjects.get(mention.id) ?? demo.projects.find(({ id }) => id === mention.id)
-    : (mention.kind === "event" ? demo.events : demo.spaces).find(({ id }) => id === mention.id);
-  const localCover = item && postMedia(item)[0];
-  const cover = localCover?.thumbnail || (item?.image ? pictureSrc(`${mention.kind}/${mention.id}`, item.image) : undefined);
+  const cover = mentionCover(mention);
   const contents = <>
     <span className="mention-card-mark" data-component="MentionCard">{cover ? <img src={cover} alt="" loading="lazy" /> : <MentionIcon kind={mention.kind} />}</span>
     <span className="mention-card-text" data-component="MentionCard">

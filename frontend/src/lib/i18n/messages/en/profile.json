@@ -389,5 +389,15 @@
   "birthdayInvalid": "That date doesn’t exist.",
   "birthdaySaveFailed": "Couldn’t save.",
   "birthdayNeedsAccount": "Birthdays need an account.",
-  "noPhoneAdd": "No phone number – add one"
+  "noPhoneAdd": "No phone number – add one",
+  "shareMyCode": "My code",
+  "shareScan": "Scan",
+  "a11yShareSwitch": "Show my code or scan one",
+  "scanTheirCode": "Scan their code",
+  "meetingHere": "You’re meeting here",
+  "shareLink": "Share link",
+  "scanFromPhoto": "From a photo",
+  "scanPhotoNoCode": "No code found that SocialHub can open. Try another photo.",
+  "scanCameraDenied": "Camera access was denied. Allow it in your browser settings, or use a photo of the code.",
+  "scanCameraBusy": "The camera is in use by another app. Close it and try again."
 }

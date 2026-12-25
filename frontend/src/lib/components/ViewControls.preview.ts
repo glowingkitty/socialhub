@@ -6,10 +6,12 @@ export default {
   gridOn: false,
   onMap: action("map"),
   onGrid: action("grid"),
+  onSearch: action("search"),
 };
 
 export const variants = {
   grid: { gridOn: true },
   map: { mapOn: true },
+  people: { onGrid: undefined },
   collapsed: { initiallyCollapsed: true },
 };

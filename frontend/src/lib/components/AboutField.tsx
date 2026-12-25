@@ -41,8 +41,13 @@ export default function AboutField({ label, icon, value, placeholder, maxLength,
   const cancelling = useRef(false);
   const saving = useRef(false);
   const input = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
-  useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+  /** Something was typed since editing began. */
+  const typed = useRef(false);
+  // The value may arrive after the field was opened (the private profile loads and decrypts late):
+  // an untouched field follows it, so leaving the field never saves the old or empty text over it.
+  useEffect(() => { if (!editing || !typed.current) setDraft(value); }, [value, editing]);
   const start = () => {
+    typed.current = false;
     setDraft(value);
     setError("");
     setStatus("");
@@ -72,7 +77,7 @@ export default function AboutField({ label, icon, value, placeholder, maxLength,
   async function save(text = draft, picked?: CityOption) {
     if (saving.current) return;
     const next = text.replace(/[ \t]+$/gm, "").trim();
-    if (next === value.trim()) {
+    if (!typed.current || next === value.trim()) {
       setEditing(false);
       return;
     }
@@ -116,7 +121,7 @@ export default function AboutField({ label, icon, value, placeholder, maxLength,
           <Field ref={input} aria-labelledby={`${id}-label`} value={draft} maxLength={maxLength} placeholder={placeholder}
             rows={multiline ? 4 : undefined} list={city ? `${id}-cities` : undefined} autoComplete="off"
             aria-invalid={!!error || undefined} aria-describedby={`${id}-count`}
-            onChange={(event) => { setDraft(event.currentTarget.value); setError(""); }}
+            onChange={(event) => { typed.current = true; setDraft(event.currentTarget.value); setError(""); }}
             onKeyDown={onKey}
             onBlur={(event) => {
               // Tapping Cancel or ✓ handles itself; anything else saves what was typed.

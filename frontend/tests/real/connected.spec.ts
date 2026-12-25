@@ -1,9 +1,13 @@
+import { eventForm, spaceForm } from '../gathering-forms';
 import { expect, test, type Page } from '@playwright/test';
+import { relation, showResults } from '../list-filter';
+import { chooseAudience, choosePlace } from '../post-composer';
+import { inNewLook } from '../refined';
 import { readFile } from 'node:fs/promises';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
+import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount, entitle as entitleAccount } from './backend';
 import { HERE, mockPlaces } from '../contact-helpers';
 
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
@@ -15,13 +19,9 @@ async function connections(page: Page) {
   return sheet;
 }
 
-/** The development entitlement (paid, validated profile) from a CLI device of each account. */
+/** The development entitlement (paid, validated profile) for each account (backend.ts entitle()). */
 async function entitle(...accounts: Account[]) {
-  for (const a of accounts) {
-    const cli = cliDevice();
-    await cli.login(a.email);
-    cli.run(['development-entitlement']);
-  }
+  for (const a of accounts) await entitleAccount(a);
 }
 
 async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
@@ -42,16 +42,14 @@ async function publish(page: Page, text: string, audience: 'public' | 'met' | 'c
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: { public: 'Everyone', met: 'People I’ve met', close: 'Close friends' }[audience], exact: true }).click();
+  await chooseAudience(composer, ({ public: 'Everyone', met: "People I've met", close: 'Close friends' } as const)[audience]);
   if (locate) {
     // The shared place picker: position and nearby places mocked, nothing leaves the test machine.
     await mockPlaces(page);
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation(HERE);
-    await composer.getByRole('button', { name: 'Add location' }).click();
-    await composer.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
-    await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ })).toBeVisible();
+    await choosePlace(composer, /xHain Hack & Makespace/);
+    await expect(composer.getByRole('button', { name: /^Change location xHain Hack & Makespace/ }).first()).toBeVisible();
   }
   const request = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
@@ -88,16 +86,15 @@ test('two browser users exchange encrypted chat text and a file, then reopen his
     captions.endStep('Start a conversation and send a message through the encrypted chat.');
 
     await recipient.goto('/#chats');
-    await recipient.getByRole('button', { name: new RegExp(a.username) }).first().click();
+    // Notifications carry the name too: open the chat itself.
+    await recipient.getByRole('button', { name: new RegExp(`^Open conversation with ${a.username}`) }).click();
     await expect(messages(recipient).getByText(text)).toBeVisible();
     const fileText = 'Only the conversation can read this document.';
     // Files go up as encrypted chunks (`/media/{id}/chunks/{n}`, b80cbb58), which can start as
     // soon as the file is chosen: listen before choosing it.
     const upload = recipient.waitForRequest((req) => /\/media\/[^/]+\/chunks\/\d+$/.test(req.url()) && req.method() === 'PUT');
-    const fileChooser = recipient.waitForEvent('filechooser');
-    await recipient.locator(".composer-action-toggle").click();
-    await recipient.getByRole('button', { name: 'File', exact: true }).click();
-    await (await fileChooser).setFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
+    // One "Add attachment" input takes photos and files alike (chat-files.spec.ts).
+    await recipient.getByLabel('Choose an attachment').setInputFiles({ name: 'meeting.txt', mimeType: 'text/plain', buffer: Buffer.from(fileText) });
     await recipient.getByRole('textbox', { name: 'Message', exact: true }).fill('See the meeting notes.');
     await recipient.getByRole('button', { name: 'Send', exact: true }).click();
     const attachmentRequest = await upload;
@@ -142,8 +139,8 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await settings.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Search and filter' }).click();
     const peopleFilters = page.getByRole('dialog', { name: 'Filter people' });
-    await peopleFilters.getByRole('tab', { name: 'Close friends' }).click();
-    await peopleFilters.getByRole('button', { name: 'Show results' }).click();
+    await relation(peopleFilters, 'Close friends').click();
+    await showResults(peopleFilters).click();
     await expect(page.getByText(reader.username, { exact: true })).toBeVisible();
     captions.endStep('Connect the accounts, add a close friend and filter the People grid.');
 
@@ -194,7 +191,7 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     // The comment shows at once; reload only after the server has it (a public comment is
     // checked first), or the reload can cut the request off.
     const commented = recipient.waitForResponse((r) => r.url() === API_URL + '/posts' && r.request().method() === 'POST');
-    await card.getByRole('button', { name: 'Post', exact: true }).click();
+    await card.getByRole('button', { name: /^Post( comment)?$/ }).click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
     const comment = await commented;
     expect(comment.ok()).toBeTruthy();
@@ -204,11 +201,22 @@ test('public feed filters, likes and replies work, and close-friend removal rota
     await card.locator('[data-post-action="comments"]').click();
     await expect(card.getByText('I can bring a map.')).toBeVisible();
 
+    // The refined design opens comments in a sheet over the page.
+    if (await inNewLook(recipient)) await recipient.getByRole('button', { name: 'Close comments' }).click();
     await recipient.getByRole('button', { name: 'Search and filter' }).click();
     const filters = recipient.getByRole('dialog', { name: 'Filter posts' });
-    await filters.getByLabel('Newest').check();
-    await filters.getByLabel('Post visibility').selectOption('public');
-    await filters.getByRole('button', { name: 'Show results' }).click();
+    if (await inNewLook(recipient)) {
+      const sheet = recipient.getByRole('dialog').filter({ visible: true });
+      for (const [setting, value] of [['Sort', /^Newest/], ['Post visibility', 'Public posts']] as const) {
+        await sheet.getByRole('button', { name: new RegExp(`^${setting}`) }).click();
+        await sheet.getByRole('radio', { name: value, exact: true }).click();
+        await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+      }
+    } else {
+      await filters.getByLabel('Newest').check();
+      await filters.getByLabel('Post visibility').selectOption('public');
+    }
+    await showResults(filters).click();
     await expect(article(recipient, publicText)).toBeVisible();
     await expect(article(recipient, after)).toHaveCount(0);
     await settled(recipient);
@@ -273,30 +281,28 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   const spaceName = `Community workshop (${info.project.name})`;
   await page.goto('/#events');
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
-  const event = page.getByRole('form', { name: 'Create event' });
-  await event.getByLabel('Event name').fill(eventName);
+  const event = await eventForm(page);
+  await event.form.getByLabel('Event name').fill(eventName);
+  await event.form.getByLabel('Description').fill('Meet on the riverbank.');
   const day = new Date(Date.now() + 7 * 86400_000);
   const future = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  await event.getByLabel('Start date').fill(future);
-  await event.getByLabel('Start time').fill('16:00');
-  await event.getByLabel('End date').fill(future);
-  await event.getByLabel('End time').fill('18:00');
-  await event.getByLabel('Description').fill('Meet on the riverbank.');
-  await event.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(event.getByRole('button', { name: 'Add a new space' })).toBeVisible();
-  await expect(event.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
-  await event.getByLabel('Search interests').fill('cycling');
-  await event.getByRole('button', { name: 'Cycling', exact: true }).click();
+  await event.setWhen({ start: future, from: '16:00', until: '18:00' });
+  await event.to('tags');
+  await expect(event.root.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await event.root.getByLabel('Search interests').fill('cycling');
+  await event.root.getByRole('button', { name: 'Cycling', exact: true }).click();
   await addEventSpace(page, event, 'Riverbank hall', 'Maybachufer, Berlin');
   await page.screenshot({ path: info.outputPath('event-creation.png'), scale: 'css' });
-  await event.getByRole('button', { name: 'Continue', exact: true }).click();
-  await event.getByRole('button', { name: 'Create event', exact: true }).click();
+  await event.submit();
   // The new event opens right away.
   await expect(page.getByRole('heading', { name: eventName, exact: true })).toBeVisible();
-  await page.locator("article.detail").getByRole('button', { name: 'Join event' }).click();
-  await expect(page.locator("article.detail").getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // The button says Going at once; a reload before the server's answer would cut the request off.
+  const joined = page.waitForResponse((response) => /\/events\/[^/]+\/rsvp$/.test(new URL(response.url()).pathname) && response.request().method() !== 'GET');
+  await page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Join event' }).click();
+  await expect(page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect((await joined).ok()).toBeTruthy();
   await page.reload();
-  await expect(page.locator("article.detail").getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await settled(page);
   await page.screenshot({ path: info.outputPath('joined-event.png'), scale: 'css' });
   captions.endStep('Create and join a public event. Reload to verify attendance.');
@@ -304,34 +310,50 @@ test('a public event and a saved space survive reload @phone', async ({ page }, 
   await page.goto('/#spaces');
   await signedIn(page, a);
   await page.getByRole('button', { name: 'Add space', exact: true }).click();
-  const space = page.getByRole('dialog', { name: 'Add space' });
-  await expect(space.getByRole('searchbox', { name: 'Location', exact: true })).toHaveValue('');
-  await expect(space.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
-  await expect(space.getByRole('list', { name: 'Suggested interests' }).getByRole('button')).toHaveCount(6);
-  await expect(space).not.toContainText(/browser demo/i);
-  await space.getByLabel('Space name').fill(spaceName);
-  await space.getByLabel('Location').fill('10 Canal Road');
-  await space.getByLabel('City').fill('Berlin');
-  await space.getByLabel('Category').fill('Workshop');
-  await space.getByLabel('Hours').fill('16:00–18:00');
-  await space.getByLabel('Description').fill('Tools and tables for local groups.');
+  const space = await spaceForm(page);
+  await space.to('tags');
+  await expect(space.root.getByRole('button', { name: 'Show all', exact: true })).toHaveAttribute('aria-expanded', 'false');
+  await expect(space.root.getByRole('list', { name: 'Suggested interests' }).getByRole('button')).toHaveCount(6);
+  await space.to('address');
+  await expect(space.root.getByRole('searchbox', { name: 'Location', exact: true })).toHaveValue('');
+  await space.root.getByLabel('Location').fill('10 Canal Road');
+  await space.root.getByLabel('City').fill('Berlin');
+  await space.to('main');
+  await expect(space.root).not.toContainText(/browser demo/i);
+  await space.root.getByLabel('Space name').fill(spaceName);
+  if (space.refined) await space.root.getByRole('radio', { name: 'Makerspace' }).check({ force: true });
+  else await space.root.getByLabel('Category').fill('Workshop');
+  await space.root.getByLabel('Hours').fill('16:00–18:00');
+  await space.root.getByLabel('Description').fill('Tools and tables for local groups.');
   await page.screenshot({ path: info.outputPath('space-creation.png'), scale: 'css' });
-  await space.getByRole('button', { name: 'Add space' }).click();
-  await expect(space).toHaveCount(0);
+  await space.submit();
+  await expect(space.root).toHaveCount(0);
   await page.getByRole('button', { name: `View ${spaceName}`, exact: true }).click();
-  await page.getByRole('button', { name: 'Saved', exact: true }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  // The refined cards beside the page have a Save button too.
+  const opened = page.getByRole('region', { name: 'Space details' });
+  await opened.getByRole('button', { name: 'Saved', exact: true }).click();
+  await opened.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(opened.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await expect(opened.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
   await page.getByRole('button', { name: 'Edit space', exact: true }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit space' });
-  await expect(edit.getByLabel('Location')).toHaveValue('10 Canal Road');
-  await edit.getByLabel('Description').fill('A meeting room with tools and tables.');
-  await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
+  const edit = await spaceForm(page, 'Edit space');
+  await edit.to('address');
+  await expect(edit.root.getByLabel('Location')).toHaveValue('10 Canal Road');
+  await edit.to('main');
+  await edit.root.getByLabel('Description').fill('A meeting room with tools and tables.');
+  // The open form holds the new text too: only the server's answer says that it is saved.
+  const changed = page.waitForResponse((response) => /\/spaces\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PATCH');
+  await edit.submit();
+  expect((await changed).ok()).toBeTruthy();
+  await expect(edit.root).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Space details' }).getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
+  // Until the account is back the page shows the signed-out view, then it is built anew on its first tab.
+  await expect(opened.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Space details' }).getByText('A meeting room with tools and tables.', { exact: true })).toBeVisible();
   await settled(page);
   await page.screenshot({ path: info.outputPath('saved-space.png'), scale: 'css' });
   captions.endStep('Create and save a community space. Reload to verify the saved state.');

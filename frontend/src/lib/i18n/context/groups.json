@@ -14,5 +14,7 @@
   "expired": "Invite link state",
   "expiresInDays": "Only used for 2 days or more",
   "namePlaceholder": "Example group name",
-  "noAccountYet": "Appended after the join request line; starts with a space and a dot"
+  "noAccountYet": "Appended after the join request line; starts with a space and a dot",
+  "inviteSearchName": "search field in Invite people",
+  "inviteCount": "main button: how many people are chosen"
 }

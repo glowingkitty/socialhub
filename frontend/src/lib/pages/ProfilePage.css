@@ -297,3 +297,19 @@
 .sc-profilepage[hidden] {
   display: none !important;
 }
+
+/* Refined (docs/ui/refined, `PhPerson`): one column, the sections under their round icons. */
+/* The space at the end lets the last button (Save interests) scroll clear of the bottom bar. */
+[data-design="refined"] .profile-page .profile-section-pane > .page-content { box-sizing: border-box; width: 100%; max-width: none; padding: 0 var(--gutter, 16px) calc(var(--bottom-nav-bottom, 20px) + var(--bottom-nav-height, 64px) + 24px); }
+.refined-about.sc-profilepage { display: grid; gap: 26px; margin-top: 26px; }
+.refined-about.sc-profilepage > section { display: grid; gap: 12px; }
+.refined-about p { margin: 0; font-size: 1rem; line-height: 1.55; }
+.refined-about .muted { color: var(--muted); font-size: .9375rem; }
+@media (min-width: 700px) {
+  [data-design="refined"] .profile-page .profile-section-pane > .page-content { max-width: 688px; margin-inline: auto; padding-inline: 24px; }
+}
+/* The opened person beside the list sits a little lighter than the page (`MacPersonOpen`). */
+@media (min-width: 900px) {
+  [data-design="refined"] .context-pane.sc-appshell:has(.profile-page) { --profile-ground: color-mix(in srgb, var(--page) 55%, var(--surface)); background: var(--profile-ground); border-color: transparent; }
+  [data-design="refined"] .context-pane.sc-appshell .profile-page.sc-profilepage { background: transparent; }
+}

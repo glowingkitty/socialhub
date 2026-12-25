@@ -596,7 +596,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       await setState(s.view.id, "ended", serverReason).catch(() => {});
     }
     // The caller's device writes the history line (an ordinary encrypted chat message).
-    if (s.role === "caller" && !s.recorded && reason !== "unsupported" && reason !== "microphone" && reason !== "not_allowed") {
+    if (s.role === "caller" && !s.recorded && reason !== "unsupported" && reason !== "microphone" && reason !== "not_allowed"
+      // Refused by the server before it rang (guest daily minutes): no call took place.
+      && reason !== "guest_limit") {
       s.recorded = true;
       const outcome = wasActive ? "completed" : serverReason;
       // "Started" goes first, so the lines stay in order.

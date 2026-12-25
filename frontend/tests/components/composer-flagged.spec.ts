@@ -1,3 +1,4 @@
+import { isRefined } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { preview } from '../helpers';
 
@@ -95,7 +96,8 @@ test('static states: marked image and highlighted text', async ({ page }) => {
 
 test('the composer shows "You can post again on <date>" only while posting is restricted', async ({ page }) => {
   await preview(page, 'PostComposer', 'publicPaused');
-  const paused = page.locator('[data-paused-notice]');
+  // The refined box says it in "Who can see it?", which this preview opens.
+  const paused = await isRefined(page) ? page.getByRole('dialog', { name: 'Who can see it?' }) : page.locator('[data-paused-notice]');
   await expect(paused).toContainText(/You can post publicly again on \d+ \w+ 20\d\d\./);
   await expect(paused).toContainText('Moderation status');
   await expect(page.locator('form')).not.toContainText(NO_STRIKES);

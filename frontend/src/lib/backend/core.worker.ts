@@ -496,7 +496,7 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     if (SIGN_IN.has(m.op)) { masterStored = false; recentChat = undefined; }
     await commit();
     result = await afterCommit(m.op, result);
-    if (SIGN_IN.has(m.op) || m.op === "guest_start" || m.op === "guest_connect") await pushQr();
+    if (SIGN_IN.has(m.op) || m.op === "guest_start" || m.op === "guest_connect" || QR_MATERIAL.has(m.op)) await pushQr();
   }
   if (query) {
     const projection = result as Projection;
@@ -543,6 +543,12 @@ async function afterCommit(op: string, result: unknown): Promise<unknown> {
   }
   return result;
 }
+/** Calls that can publish or replace the QR-shared profile (its key goes into every QR and
+ * connection link) or this device's QR key: the QR worker gets fresh material after each, so
+ * Share never draws a code from material made before the profile's first publish. */
+const QR_MATERIAL = new Set(["profile_shared_set", "profile_private_filter_set", "profile_location_set",
+  "profile_private_name_set", "profile_key_rotate", "connection_code", "qr_key_ensure", "peer_cards_sync",
+  "private_profile_image_set_checked", "private_profile_background_set_checked"]);
 const SIGN_IN = new Set(["signup", "login", "passkey_login_finish", "pairing_finish", "password_login", "password_login_code", "recover", "authenticator_login"]);
 
 self.onmessage = (event: MessageEvent<Incoming>) => {

@@ -3,8 +3,12 @@
  * connection level is shown: the post composer and audience picker, the author's post icons,
  * profiles (Met / Close friend), events, projects and the People and Posts filters.
  *   GLOBE = Public / Everyone · PEOPLE (two persons) = Met · STAR = Close friends.
- * The heart is reserved for likes. Apple: `AudienceIcon` in SocialHubKit (same mapping).
+ * The refined design draws a filled heart for close friends instead of the star.
+ * Apple: `AudienceIcon` in SocialHubKit (same mapping).
  */
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
+
 export type AudienceKind = "public" | "met" | "close";
 
 export const AUDIENCE_ICON: Record<AudienceKind, "globe" | "people" | "star"> = {
@@ -16,6 +20,12 @@ export const AUDIENCE_ICON: Record<AudienceKind, "globe" | "people" | "star"> = 
 export const isAudienceKind = (value: string): value is AudienceKind => value in AUDIENCE_ICON;
 
 export default function AudienceIcon({ kind, size = 18, className, external }: { kind: AudienceKind; size?: number; className?: string; external?: boolean }) {
+  // The badge "also posted elsewhere" has no Lucide counterpart: that globe keeps its drawing.
+  if (REFINED && !(kind === "public" && external)) return (
+    <span className={["audience-icon", className].filter(Boolean).join(" ")} data-audience-icon={AUDIENCE_ICON[kind]} style={{ display: "inline-flex" }}>
+      <Lucide name={kind === "public" ? "globe" : kind === "met" ? "users" : "heart"} size={size} filled={kind === "close"} />
+    </span>
+  );
   const common = {
     width: size, height: size, viewBox: "0 0 18 18", "aria-hidden": true as const, fill: "none", stroke: "currentColor",
     strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const,

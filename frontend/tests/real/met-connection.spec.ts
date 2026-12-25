@@ -4,6 +4,7 @@
 // About me for met people and met posts. Proof screenshots of both
 // sides, and the guest reads the owner's met post. The key exchange itself (grants, hybrid cards, stale vault, last edit wins) is covered
 // against the real server in crates/socialhub-server/tests/met_connection.rs.
+import { chooseAudience } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
@@ -70,8 +71,7 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await a.getByRole('button', { name: 'Create post', exact: true }).click();
     const composer = a.getByRole('form', { name: 'Create a post' });
     await composer.getByRole('textbox', { name: 'Your post' }).fill(metPost);
-    await composer.getByRole('button', { name: /^Audience:/ }).click();
-    await composer.getByRole('button', { name: 'People I’ve met', exact: true }).click();
+    await chooseAudience(composer, "People I've met");
     await composer.getByRole('button', { name: 'Post', exact: true }).click();
     await expect(a.locator('[data-pinned-post]')).toContainText(metPost, { timeout: 30_000 });
     await a.goto('/#people');
@@ -98,6 +98,11 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await place.fill('Zebra Loft Testplace');
     await place.press('Enter');
     await b.getByRole('button', { name: 'Save and share' }).click();
+    // The sheet closes once the place is sent. Open gap in the app (seen 25 Dec 2026): reloading while
+    // it still says "Sharing…" keeps the place on this device only, and it isn't sent afterwards
+    // (reconcile_meeting_places in the core takes it for an older private note). Fix that in the
+    // core, then test the interrupted case on its own.
+    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toHaveCount(0, { timeout: 30_000 });
     await showToCamera(b, null);
     captions.endStep('A new guest scans the QR code and saves where they met');
 

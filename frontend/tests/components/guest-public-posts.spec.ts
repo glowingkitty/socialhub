@@ -17,11 +17,14 @@ test('the author row has no background or shadow, also when it cannot be tapped'
 
 test('a guest public post keeps its location and platform links, and opens its map pin', async ({ page }) => {
   await page.goto('/dev/preview/pages/PostsPage?chrome=0&variant=guest');
-  await expect(page.locator('[data-group="city:berlin"]').getByRole('heading', { name: 'Berlin', exact: true })).toBeVisible();
+  await expect(page.locator('[data-group="city:berlin"]').getByRole('heading', { name: /(^| )Berlin$/ })).toBeVisible();
   const post = page.locator('[data-post-id="guest-1"]');
   await post.getByRole('button', { name: 'Post details', exact: true }).click();
   const details = page.getByRole('dialog', { name: 'Post details', exact: true });
-  await expect(details.getByRole('link', { name: 'Mastodon' })).toHaveAttribute('href', 'https://example.com/post/1');
+  // Its button opens the post where it was published, in a new tab.
+  await page.evaluate(() => { window.open = (url) => { document.documentElement.dataset.opened = String(url); return null; }; });
+  await details.getByRole('button', { name: 'Open post on Mastodon' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-opened', 'https://example.com/post/1');
   await details.getByRole('button', { name: 'Close', exact: true }).click();
   await post.getByRole('button', { name: 'Show Berlin on the map' }).focus();
   await page.keyboard.press('Enter');
@@ -37,7 +40,7 @@ test('the public list switches to its chosen media grid', async ({ page }) => {
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAen63NgAAAAASUVORK5CYII=', 'base64'),
   }));
   await page.goto('/dev/preview/pages/PostsPage?chrome=0&variant=guest');
-  await expect(page.locator('[data-group="city:berlin"]').getByRole('heading', { name: 'Berlin', exact: true })).toBeVisible();
+  await expect(page.locator('[data-group="city:berlin"]').getByRole('heading', { name: /(^| )Berlin$/ })).toBeVisible();
   await page.evaluate(async () => {
     const modulePath = '/src/lib/floating.ts';
     const { floating } = await import(modulePath);

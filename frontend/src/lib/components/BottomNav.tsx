@@ -8,8 +8,9 @@ import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
 import { switchTab } from "#lib/panels";
 import { t } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
 interface Props {
-  active: Section;
+  active: Section | null;
   palette?: string;
 }
 
@@ -49,7 +50,7 @@ export default function BottomNav(props: NavigationProps) {
               aria-current={active === item ? "page" : undefined}
               data-component="BottomNav"
             >
-              <Icon name={item} width={28} height={28}></Icon>
+              <Icon name={item} width={REFINED ? 22 : 28} height={REFINED ? 22 : 28}></Icon>
               <NavBadge section={item} />
               <span data-component="BottomNav">
                 {t(SECTION_KEYS[item])}

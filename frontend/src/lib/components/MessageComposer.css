@@ -517,3 +517,60 @@ textarea[data-component="MessageComposer"]:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   .voice-hold-mic[data-component="MessageComposer"], .voice-lock[data-component="MessageComposer"] { animation: none; }
 }
+
+/* The refined design (docs/ui/refined): "+", one field with emoji and stickers behind one button,
+   and the microphone, or Send once there is something to send. */
+[data-design="refined"] .composer-wrap[data-component="MessageComposer"] { position: relative; max-width: 664px; padding: 0 12px; }
+[data-design="refined"] .chat-pane .composer-wrap[data-component="MessageComposer"] { flex: none; }
+[data-design="refined"] .input-wrap[data-component="MessageComposer"] { align-items: flex-end; min-height: 48px; padding: 0; padding-inline: 16px 4px; border-radius: 24px; }
+[data-design="refined"] .input-wrap textarea[data-component="MessageComposer"] { min-height: 48px; padding: 13px 0; font-size: 1rem; line-height: 22px; border-radius: 0; }
+[data-design="refined"] .emoji[data-component="MessageComposer"] { width: 44px; min-height: 48px; color: var(--muted); }
+[data-design="refined"] .emoji[data-component="MessageComposer"][aria-expanded="true"] { color: var(--accent); }
+[data-design="refined"] .composer-action-row button.mic.composer-circle { background: var(--accent); color: var(--inverse); }
+[data-design="refined"] .send-slot[data-component="MessageComposer"] { --send-width: 48px; margin-inline-start: -8px; }
+[data-design="refined"] .composer[data-has-content] .send-slot[data-component="MessageComposer"] { margin-inline-start: 0; }
+[data-design="refined"] .send[data-component="MessageComposer"] { display: grid; place-items: center; height: 48px; min-height: 48px; padding: 0; border-radius: 50%; }
+[data-design="refined"] .composer-schedule-hint button { box-shadow: none; }
+
+/* Recording: one box in the field's place with x, the level, the time and Send. */
+[data-design="refined"] .composer[data-voice] { padding: 12px; border-radius: 32px; background: var(--surface); }
+[data-design="refined"] .composer[data-voice] .composer-action-toggle { display: none; }
+[data-design="refined"] .composer[data-voice] .composer-action-normal { align-items: center; gap: 12px; }
+[data-design="refined"] .composer[data-voice] .voice-strip[data-component="MessageComposer"] { gap: 12px; min-height: 56px; padding: 0; border: 0; border-radius: 0; background: none; }
+[data-design="refined"] .composer[data-voice] .voice-strip[data-component="MessageComposer"] .voice-cancel { width: 56px; height: 56px; background: var(--surface-strong); }
+[data-design="refined"] .composer[data-voice] .voice-strip[data-component="MessageComposer"] :is(.voice-pause, .voice-play) { width: 44px; height: 44px; }
+[data-design="refined"] .composer[data-voice] .voice-bars[data-component="MessageComposer"] { gap: 4px; height: 36px; }
+[data-design="refined"] .composer[data-voice] .voice-bars[data-component="MessageComposer"] > span { flex-basis: 4px; background: var(--accent); }
+[data-design="refined"] .composer[data-voice] .voice-time[data-component="MessageComposer"] { color: var(--ink); font-size: 1.0625rem; font-weight: var(--weight-semibold); }
+[data-design="refined"] .composer[data-voice] .voice-dot[data-component="MessageComposer"] { display: none; }
+[data-design="refined"] .composer[data-voice] .send-slot[data-component="MessageComposer"] { --send-width: 56px; }
+[data-design="refined"] .composer[data-voice] .send[data-component="MessageComposer"] { height: 56px; min-height: 56px; }
+
+/* The panel: the phone's whole width at the bottom; a floating card above the field from iPad on. */
+@media (max-width: 699px) {
+  [data-design="refined"] .panel-reveal[data-component="MessageComposer"] { --emoji-panel-height: 380px; margin-inline: -12px; }
+  [data-design="refined"] .panel-reveal[data-component="MessageComposer"][data-open] { margin-top: 12px; }
+}
+@media (min-width: 700px) {
+  [data-design="refined"] .panel-reveal[data-component="MessageComposer"] { --emoji-panel-height: 380px; position: absolute; z-index: 74; inset-inline-end: 68px; bottom: calc(100% + 16px); width: 420px; max-width: calc(100% - 80px); }
+  [data-design="refined"] .panel-reveal[data-open] .panel-clip[data-component="MessageComposer"] { overflow: visible; }
+}
+@media (min-width: 900px) {
+  [data-design="refined"] .chat-pane .composer-wrap[data-component="MessageComposer"] { padding-bottom: 16px; }
+  [data-design="refined"] .panel-reveal[data-component="MessageComposer"] { width: 440px; }
+}
+
+/* The hint stays on one line: a long name ends in "…". */
+[data-design="refined"] .input-wrap textarea[data-component="MessageComposer"]:placeholder-shown { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+[data-design="refined"] .input-wrap textarea[data-component="MessageComposer"]::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Watch-sized windows: smaller buttons, so that the field keeps room to write. */
+@media (max-width: 260px) {
+  [data-design="refined"] .composer-wrap[data-component="MessageComposer"] { padding-inline: 0; }
+  [data-design="refined"] .composer .composer-action-row, [data-design="refined"] .composer .composer-action-normal { gap: 3px; }
+  [data-design="refined"] .composer .composer-action-row button.composer-circle { flex-basis: 44px; width: 44px; height: 44px; }
+  [data-design="refined"] .composer:not([data-has-content]) .send-slot[data-component="MessageComposer"] { margin-inline-start: -3px; }
+  [data-design="refined"] .composer .composer-action-row { align-items: center; }
+  [data-design="refined"] .composer .composer-action-normal > .composer-circle { align-self: center; }
+  [data-design="refined"] .composer .input-wrap[data-component="MessageComposer"] { padding-inline: 8px 0; }
+  [data-design="refined"] .composer .emoji[data-component="MessageComposer"] { width: 32px; }
+}

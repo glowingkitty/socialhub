@@ -1,3 +1,4 @@
+import { inNewLook } from '../refined';
 import { test, expect, type Page } from '@playwright/test';
 import { openSettings } from '../settings';
 
@@ -68,9 +69,11 @@ test('voice call from the header: code, mute, minimise to the header control and
   // "…" has the call button's size (both `.chat-call`).
   const more = (await page.locator('.chat-header .chat-more').boundingBox())!;
   expect(Math.abs(back.width - more.width)).toBeLessThan(1);
-  expect(more.x + more.width).toBeLessThanOrEqual(back.x + 0.5);
+  // The refined header has the call first, then "…"; the earlier one the other way round.
+  const [left, right] = await inNewLook(page) ? [back, more] : [more, back];
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x + 0.5);
   const name = (await page.locator('.chat-header .partner').boundingBox())!;
-  expect(name.x + name.width).toBeLessThanOrEqual(more.x + 0.5);
+  expect(name.x + name.width).toBeLessThanOrEqual(left.x + 0.5);
   await expect(page.getByRole('button', { name: 'Call Lena' })).toHaveCount(0);
   await expect(pill(page)).toHaveCount(0);
   await expect(page.locator('html.call-open')).toHaveCount(0);
@@ -120,7 +123,8 @@ test('header: only "…" and one call button; press and hold starts a video call
   await expect(more).toBeVisible();
   await expect(header.getByRole('button', { name: /video call/i })).toHaveCount(0);
   const [moreBox, callBox] = [await more.boundingBox(), await call.boundingBox()];
-  expect(callBox!.x).toBeGreaterThan(moreBox!.x);
+  if (await inNewLook(page)) expect(callBox!.x).toBeLessThan(moreBox!.x);
+  else expect(callBox!.x).toBeGreaterThan(moreBox!.x);
   // Press and hold: a video call (the preview shows the own camera at once).
   await call.hover();
   await page.mouse.down();
@@ -295,11 +299,16 @@ test('group chats have a group call button (Marco, 6 Dec 2026); the relay settin
   await log(page).waitFor();
   await expect(page.getByRole('button', { name: 'Call Friday Makers' })).toBeVisible();
   await page.goto('/#people');
-  await openSettings(page, 'Privacy and security');
-  const relay = page.getByRole('switch', { name: 'Always relay calls to hide my IP address' });
+  // The refined page keeps the switch in the sheet of its Calls row.
+  const openPrivacy = async () => {
+    await openSettings(page, 'Privacy and security');
+    if (await inNewLook(page)) await page.getByTestId('calls-row').click();
+  };
+  await openPrivacy();
+  const relay = page.getByRole('switch', { name: /^Always relay calls/ });
   await expect(relay).not.toBeChecked();
   await relay.check();
   await page.reload();
-  await openSettings(page, 'Privacy and security');
-  await expect(page.getByRole('switch', { name: 'Always relay calls to hide my IP address' })).toBeChecked();
+  await openPrivacy();
+  await expect(page.getByRole('switch', { name: /^Always relay calls/ })).toBeChecked();
 });

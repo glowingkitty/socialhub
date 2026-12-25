@@ -17,3 +17,17 @@
   display: inline-flex; align-items: center; gap: 7px; font-size: var(--font-small); color: var(--muted);
 }
 .interest-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
+/* Refined: tags wrap, each with its icon; a shared one takes the accent surface. */
+[data-design="refined"] .interest-chip[data-component="InterestChips"] {
+  gap: 7px;
+  height: var(--tag-height);
+  padding: 0 14px 0 11px;
+  border: 0;
+  border-radius: calc(var(--tag-height) / 2);
+  background: var(--surface-strong);
+  font-size: var(--font-tag);
+  font-weight: var(--weight-medium);
+}
+[data-design="refined"] .interest-chip.shared[data-component="InterestChips"] { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-medium); }
+[data-design="refined"] .interest-chip[data-component="InterestChips"] svg { flex: none; }

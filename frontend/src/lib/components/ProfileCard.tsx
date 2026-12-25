@@ -1,6 +1,7 @@
 import DummyLabel from "./DummyLabel";
 import { t } from "#lib/i18n";
 import { Highlight } from "#lib/search";
+import { REFINED } from "#lib/refined";
 import {
   Fragment,
   useEffect,
@@ -27,10 +28,13 @@ interface Props {
   onOpen: () => void;
   variant?: "public" | "private" | "portrait";
   mode?: "background" | "portrait";
+  /** Refined design: a small line under the name (home city, "Host", where you both met them). */
+  note?: string;
 }
 export default function ProfileCard(props: Props) {
   useStore();
   const { person, query, onOpen, variant = "public", mode } = props;
+  const note = REFINED ? props.note : undefined;
   const fullName =
     variant === "private" ? person.privateName || person.name : person.name;
   const displayName = props.firstNameOnly ? fullName.trim().split(/\s+/)[0] : fullName;
@@ -47,7 +51,7 @@ export default function ProfileCard(props: Props) {
         data-pinch-open
         onClick={onOpen}
         aria-label={[t("profile.a11yViewProfile", { name: fullName }), props.dummy ? t("profile.a11yDummySuffix") : ""].join("")}
-        aria-description={person.guest ? t("profile.guestTag") : undefined}
+        aria-description={[person.guest ? t("profile.guestTag") : "", note].filter(Boolean).join(", ") || undefined}
         data-node-id={"3:334"}
         className={[
           "profile-card card",
@@ -114,6 +118,7 @@ export default function ProfileCard(props: Props) {
         >
           <strong data-component="ProfileCard"><Highlight text={displayName} query={query} /></strong>
           {person.guest && <span className="card-guest-status" data-component="ProfileCard">{t("profile.guestTag")}</span>}
+          {note ? <span className="card-note" data-component="ProfileCard">{note}</span> : null}
         </div>
       </button>
     </>

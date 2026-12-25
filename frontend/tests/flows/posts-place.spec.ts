@@ -1,3 +1,4 @@
+import { choosePlace, isRefined, openPlaces } from '../post-composer';
 import { expect, test } from '@playwright/test';
 import { HERE, mockPlaces, stored } from '../contact-helpers';
 
@@ -23,15 +24,23 @@ test('the composer uses the shared place picker: a nearby venue is posted with i
   await page.goto('/#posts');
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Soldering evening.');
-  await composer.getByRole('button', { name: 'Add location' }).click();
-  const picker = composer.getByRole('dialog', { name: 'Choose location' });
+  const picker = await openPlaces(composer);
+  if (await isRefined(page)) {
+    // One tap picks it, and nothing is chosen before that.
+    await expect(composer.locator('[data-line=place]')).toHaveCount(0);
+    await expect(picker.getByRole('button', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
+    await expect(picker.getByRole('button', { name: /Mainzer Straße/ })).toHaveCount(0);
+    await picker.getByRole('button', { name: /xHain Hack & Makespace/ }).click();
+    await expect(picker).toHaveCount(0);
+  } else {
   await expect(picker.getByRole('group', { name: 'Where is this post from?' })).toBeVisible();
   const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
   await expect(nearby.getByRole('radio', { name: /Mainzer Straße/ })).toHaveCount(0);
   // The space here is also on the map: one row, the space with the map venue's city.
   await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
-  await expect(composer.getByRole('button', { name: 'Change location xHain Hack & Makespace, Berlin' })).toBeVisible();
+  }
+  await expect(composer.getByRole('button', { name: 'Change location xHain Hack & Makespace, Berlin' }).first()).toBeVisible();
   await expect(composer.getByRole('button', { name: 'Remove location xHain Hack & Makespace, Berlin' })).toBeVisible();
   // Only reverse lookups at this spot left the browser (the nearby list, and the city of the
   // preselected event); the post text never does.
@@ -53,6 +62,26 @@ test('composer place: pick a nearby venue, change it to just the city, then remo
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).fill('Repair café tonight.');
   const add = composer.getByRole('button', { name: 'Add location' });
+  if (await isRefined(page)) {
+    const line = composer.locator('[data-line=place]');
+    await choosePlace(composer, /xHain Hack & Makespace/);
+    await expect(line).toContainText('xHain Hack & Makespace');
+    // The line opens the same sheet; the city replaces the venue.
+    await line.getByRole('button', { name: /^Change location/ }).click();
+    const again = page.getByRole('dialog', { name: 'Add a place' });
+    await again.getByRole('button', { name: /^Only the city: Berlin/ }).click();
+    await expect(again).toHaveCount(0);
+    await expect(line).toHaveText('Berlin');
+    await line.getByRole('button', { name: 'Remove location Berlin' }).click();
+    await expect(line).toHaveCount(0);
+    await expect(add).toBeVisible();
+    await composer.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(page.locator('[data-pinned-post]')).toContainText('Repair café tonight.');
+    const plain = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((entry) => entry.text === 'Repair café tonight.');
+    expect(plain).toBeTruthy();
+    expect(plain?.location).toBeUndefined();
+    return;
+  }
   await add.click();
   const picker = composer.getByRole('dialog', { name: 'Choose location' });
   const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
@@ -105,10 +134,15 @@ test('tapping a post’s place opens the Posts map there with that post highligh
   await expect(marker).toHaveCount(1);
   await expect(marker).toBeInViewport();
   // Centred close up on the spot: the highlighted pin sits near the middle of the map.
-  const box = (await map.boundingBox())!;
-  const pin = (await marker.boundingBox())!;
-  expect(Math.abs(pin.x + pin.width / 2 - (box.x + box.width / 2))).toBeLessThan(box.width * 0.25);
-  expect(Math.abs(pin.y + pin.height / 2 - (box.y + box.height / 2))).toBeLessThan(box.height * 0.3);
+  // The map draws its pins again once it has its final size: measure a pin that is there (it was gone at the
+  // moment of measuring in 5 of 160 runs, on main as well).
+  await expect(async () => {
+    const box = (await map.boundingBox())!;
+    const pin = await marker.boundingBox({ timeout: 1000 });
+    expect(pin).not.toBeNull();
+    expect(Math.abs(pin!.x + pin!.width / 2 - (box.x + box.width / 2))).toBeLessThan(box.width * 0.25);
+    expect(Math.abs(pin!.y + pin!.height / 2 - (box.y + box.height / 2))).toBeLessThan(box.height * 0.3);
+  }).toPass({ timeout: 5000 });
 });
 
 test('the place is also a keyboard button with the same action', async ({ page }) => {

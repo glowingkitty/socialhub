@@ -363,5 +363,9 @@
   "formBirthday": "Geburtstag",
   "formNotes": "Notizen",
   "photoChange": "Foto ändern",
-  "photoAdd": "Foto hinzufügen"
+  "photoAdd": "Foto hinzufügen",
+  "addSomeone": "Jemanden hinzufügen",
+  "addWithoutScanning": "Ohne Scannen hinzufügen",
+  "byHand": "Von Hand",
+  "noOneWithUsername": "Niemanden mit diesem Benutzernamen gefunden."
 }

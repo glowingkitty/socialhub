@@ -1,3 +1,4 @@
+import { inNewLook } from '../refined';
 import { expect, test, type Page } from '@playwright/test';
 
 // Marco, 6 Dec 2026 (docs/specs/disappearing-messages.md): disappearing messages for whole
@@ -26,10 +27,16 @@ async function choose(page: Page, label: string) {
 test('top line and chat info set the timer; each change adds a system line', async ({ page }) => {
   await openChat(page, 'Christopher');
   const top = log(page).getByTestId('disappearing-top');
-  await expect(top).toContainText('Off');
-
-  // The row at the chat start opens the chat settings.
-  await top.click();
+  // The refined start mentions the timer only while one is set; "…" always has the setting.
+  const refined = await inNewLook(page);
+  if (refined) {
+    await expect(top).toHaveCount(0);
+    await page.getByRole('button', { name: 'Chat info' }).click();
+  } else {
+    await expect(top).toContainText('Off');
+    // The row at the chat start opens the chat settings.
+    await top.click();
+  }
   await page.getByTestId('chat-disappearing').click();
   const picker = page.getByRole('dialog', { name: 'Disappearing messages' });
   await expect(picker.getByRole('radio')).toHaveText(['Off', '30 seconds', '5 minutes', '1 hour', '8 hours', '1 day', '1 week', '4 weeks']);
@@ -39,7 +46,9 @@ test('top line and chat info set the timer; each change adds a system line', asy
   await expect(log(page).getByText('You set disappearing messages to 1 hour')).toBeVisible();
   await expect(top).toContainText('1 hour');
 
-  await page.getByRole('button', { name: 'Chat info' }).click();
+  // Both ways lead to the setting: "…", and the refined start's timer line.
+  if (refined) await top.click();
+  else await page.getByRole('button', { name: 'Chat info' }).click();
   const row = page.getByTestId('chat-disappearing');
   await expect(row).toContainText('1 hour');
   await row.click();
@@ -47,14 +56,16 @@ test('top line and chat info set the timer; each change adds a system line', asy
   await expect(row).toContainText('Off');
   await page.getByRole('button', { name: /^Back to the chat/ }).click();
   await expect(log(page).getByText('You turned off disappearing messages')).toBeVisible();
-  await expect(top).toContainText('Off');
+  if (refined) await expect(top).toHaveCount(0);
+  else await expect(top).toContainText('Off');
 });
 
 test('a message sent with a 30 s timer shows the timer and vanishes; older ones stay', async ({ page }) => {
   await page.clock.install();
   await openChat(page, 'Christopher');
   await sendText(page, 'Before the timer');
-  await log(page).getByTestId('disappearing-top').click();
+  if (await inNewLook(page)) await page.getByRole('button', { name: 'Chat info' }).click();
+  else await log(page).getByTestId('disappearing-top').click();
   await page.getByTestId('chat-disappearing').click();
   await choose(page, '30 seconds');
   await page.getByRole('button', { name: /^Back to the chat/ }).click();
@@ -75,8 +86,13 @@ test('a message sent with a 30 s timer shows the timer and vanishes; older ones 
 
 test('groups: an admin changes it for everyone', async ({ page }) => {
   await openChat(page, 'Friday Makers');
-  await log(page).getByTestId('disappearing-top').click();
+  if (await inNewLook(page)) {
+    await page.getByRole('button', { name: 'Chat info' }).click();
+    await page.getByTestId('chat-disappearing').click();
+  } else await log(page).getByTestId('disappearing-top').click();
   await choose(page, '1 week');
+  const back = page.getByRole('button', { name: /^Back to the chat/ });
+  if (await inNewLook(page)) await back.click();
   await expect(log(page).getByText('You set disappearing messages to 1 week')).toBeVisible();
   await page.getByRole('button', { name: 'Chat info' }).click();
   await expect(page.getByTestId('chat-disappearing')).toContainText('1 week');

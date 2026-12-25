@@ -19,6 +19,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  type CSSProperties,
 } from "react";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
@@ -40,6 +41,10 @@ import PostReport from "./PostReport";
 import { animateLike, HEART_PATH } from "./like-motion";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
+import { REFINED } from "#lib/refined";
+import { usePictureTint } from "#lib/picture-tint";
+import { locationText } from "#lib/post-location";
+import Lucide from "./Lucide";
 import { t } from "#lib/i18n";
 
 /**
@@ -417,7 +422,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   }
 
   // The card's Like animation (like-motion.ts) plus heart waves rippling outward (owner, 3 Dec 2026).
-  const likeHeart = useRef<SVGSVGElement>(null);
+  const likeHeart = useRef<SVGSVGElement & HTMLSpanElement>(null);
   const likeBurst = useRef<HTMLSpanElement>(null);
   const likeCount = useRef<HTMLElement>(null);
   const likeWaves = useRef<(SVGSVGElement | null)[]>([]);
@@ -442,8 +447,12 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
     }
   }
 
+  const canReport = !dummy && !own && !!backend().posts.report && !guestPublic;
+
   let media: ReactNode;
   const posterSrc = attachment ? attachment.poster || attachment.feed || attachment.thumbnail : post.image ? pictureSrc(`post/${post.id}`, post.image, shape) : undefined;
+  // The picture's colour flows into the background around it (PostMediaViewer.css).
+  const tint = usePictureTint(REFINED ? posterSrc ?? attachment?.thumbnail ?? (post.video ? videoPlaceholder(`post/${post.id}`, shape) : undefined) : undefined);
   if (clip) {
     media = (<>
       {posterSrc && !videoReady ? <img className="viewer-poster" src={posterSrc} alt="" aria-hidden="true" draggable={false} /> : null}
@@ -487,7 +496,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   }
 
   return (
-    <div className="viewer-item" data-post-id={post.id} data-focus-mode={focused || undefined} data-entering={entering || undefined} onKeyDown={onKeyDown}>
+    <div className="viewer-item" style={tint ? { "--viewer-tint": tint } as CSSProperties : undefined} data-post-id={post.id} data-focus-mode={focused || undefined} data-entering={entering || undefined} data-comments={(REFINED && drawerOpen) || undefined} onKeyDown={onKeyDown}>
       <div
         ref={gesture.stage}
         {...gesture.stageHandlers}
@@ -506,13 +515,13 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
       {details && <PostDetails post={post} own={own} onClose={() => setDetails(false)} />}
       <div className="viewer-chrome" data-hidden={focused || undefined} inert={focused} aria-hidden={focused}>
         <button className="viewer-close" type="button" aria-label={t("posts.a11yCloseFullscreen")} onClick={(event) => dismiss(undefined, event.detail > 0)}>
-          ×
+          {REFINED ? <Lucide name="x" size={24} /> : "×"}
         </button>
-        {!draft && !dummy && !own && !!backend().posts.report && !guestPublic && <button className="viewer-options" type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
+        {!draft && (REFINED || canReport) && <button className="viewer-options" type="button" aria-label={t("posts.a11yPostOptions")} aria-haspopup="menu" aria-expanded={!!options}
           onClick={({ currentTarget }) => {
             const { right, bottom } = currentTarget.getBoundingClientRect();
             setOptions({ x: right, y: bottom + 6, opener: currentTarget });
-          }}>⋯</button>}
+          }}>{REFINED ? <Lucide name="ellipsis" size={24} /> : "⋯"}</button>}
         {!draft && mediaIsAi(post, position) && <AiLabel className="viewer-ai ai-badge" />}
         {onPrevious && <button className="viewer-previous" type="button" aria-label={t("posts.a11yPreviousMedia")} onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label={t("posts.a11yNextMedia")} onClick={() => gesture.navigate(1)}><Chevron /></button>}
@@ -523,15 +532,16 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
               {[0, 1].map((wave) => <svg key={wave} ref={(node) => { likeWaves.current[wave] = node; }} className="viewer-like-wave" width="24" height="22" viewBox="0 0 24 22">
                 <path d={HEART_PATH} />
               </svg>)}
-              <svg ref={likeHeart} className="viewer-heart" width="24" height="22" viewBox="0 0 24 22"><path d={HEART_PATH} /></svg>
+              {REFINED ? <span ref={likeHeart} className="viewer-heart-icon"><Lucide name="heart" size={23} filled={post.liked} /></span>
+                : <svg ref={likeHeart} className="viewer-heart" width="24" height="22" viewBox="0 0 24 22"><path d={HEART_PATH} /></svg>}
             </span>
             <small ref={likeCount}>{post.likes}</small>
           </button>
           <button type="button" aria-label={t("posts.a11yShowComments")} aria-expanded={panel === "comments"} onClick={() => toggleDrawer("comments")}>
-            <Icon name="comment" /><small>{post.comments.length}</small>
+            {REFINED ? <Lucide name="message-circle" size={23} /> : <Icon name="comment" />}<small>{post.comments.length}</small>
           </button>
           {!dummy && (!post.status || post.status === "published") && <button type="button" aria-label={t("posts.share")} aria-haspopup="dialog" aria-expanded={sharing} onClick={() => { setCaptionOpen(false); setSharing(true); }}>
-            <Icon name="share" />
+            {REFINED ? <Lucide name="share-2" size={23} /> : <Icon name="share" />}
           </button>}
         </aside>}
         {captionOpen && <button className="viewer-caption-shade" type="button" aria-label={t("posts.a11yDismissCaption")} tabIndex={-1} onClick={() => setCaptionOpen(false)} />}
@@ -574,7 +584,10 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
             </button>}
           </footer> : <footer data-component="PostMediaViewer">
             {audio ? <PostAudioPlayer key={post.id} clip={audio} onPlaying={setClipPlaying} /> : null}
-            {caption && (
+            {caption && REFINED ? (
+              // The whole text, always (Marco, 24 Dec 2026); only one taller than the picture leaves room for scrolls.
+              <div className="viewer-text" tabIndex={0} role="group" aria-label={t("posts.a11yFullCaption")}><Highlight text={caption} query={query} /></div>
+            ) : caption && (
               <div className="viewer-caption" data-truncated={truncated || undefined}>
                 <p ref={preview} className="viewer-caption-preview" aria-hidden={captionOpen}><Highlight text={caption} query={query} /></p>
                 <section
@@ -611,7 +624,19 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 }}>{t("posts.downloadDocument")}</button>
               </div>
             ) : null}
-            <div className="viewer-author-row">
+            {REFINED ? <div className="viewer-author-row">
+              <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
+                <img src={avatarSrc(author)} alt="" width={48} height={48} className="avatar" />
+                <strong><Highlight text={postAuthorName(author, post, false, own)} query={query} /></strong>
+              </button>
+              <div className="viewer-meta">
+                <button type="button" aria-label={t("posts.details")} onClick={() => setDetails(true)}>
+                  <AudienceIcon kind={post.audience} size={14} external={hasExternalPosts(post, own)} />
+                </button>
+                <span>{[created === undefined ? post.time : formatPostTime(created, now), post.location ? locationText(post.location) : ""].filter(Boolean).join(" · ")}</span>
+              </div>
+              {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>{t("posts.viewPost")}</button>}
+            </div> : <div className="viewer-author-row">
               <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
@@ -623,18 +648,21 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
                 <AudienceIcon kind={post.audience} size={18} external={hasExternalPosts(post, own)} />
               </button>
               {onViewPost && <button className="viewer-post-link" type="button" onClick={() => dismiss(onViewPost)}>{t("posts.viewPost")}</button>}
-            </div>
+            </div>}
           </footer>}
         </div>
         {options && <ActionsMenu label={t("posts.a11yPostOptions")} anchor={options} opener={options.opener} onClose={() => setOptions(undefined)}
-          actions={[{ id: "report", icon: "report" as const, label: t("posts.reportPost"), danger: true, run: () => setReport(true) }]} />}
+          actions={[
+            ...(REFINED ? [{ id: "details", icon: "audience" as const, label: t("posts.details"), run: () => setDetails(true) }] : []),
+            ...(canReport ? [{ id: "report", icon: "report" as const, label: t("posts.reportPost"), danger: true, run: () => setReport(true) }] : []),
+          ]} />}
         {report && <PostReport post={post} authorName={postAuthorName(author, post, false, own)}
           onClose={(gone) => { setReport(false); if (gone) dismiss(); }} />}
         {sharing && <PostShare post={post} own={own} publicVisitor={guestPublic} onClose={() => setSharing(false)} />}
         {drawerShown && !draft && (
           <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-panel={drawerShown} data-closing={!drawerOpen || undefined} inert={!drawerOpen}>
-            <button className="drawer-close" type="button" aria-label={t("posts.a11yCloseComments")} onClick={closeDrawer}>×</button>
-            <PostComments post={post} guestPublic={guestPublic} dummy={dummy} />
+            {REFINED ? null : <button className="drawer-close" type="button" aria-label={t("posts.a11yCloseComments")} onClick={closeDrawer}>×</button>}
+            <PostComments post={post} guestPublic={guestPublic} dummy={dummy} onClose={closeDrawer} />
           </section>
         )}
       </div>
@@ -644,6 +672,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
 
 /** A plain chevron: the viewer's up and down arrows are hints, not buttons. */
 function Chevron({ up = false }: { up?: boolean }) {
+  if (REFINED) return <Lucide name={up ? "chevron-up" : "chevron-down"} size={22} />;
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
       <path d={up ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />

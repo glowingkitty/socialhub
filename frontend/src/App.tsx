@@ -37,6 +37,7 @@ import { AccountGate as RealAccountGate } from "socialhub-real-entry";
 import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocument";
 import { RemovalRequestPage } from "#lib/components/RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
+import { closeLearnMore, isLearnMorePath, learnMoreOpen } from "#lib/learn-more";
 import { backend } from "#lib/backend";
 import { t, useLanguage } from "#lib/i18n";
 import "./App.css";
@@ -44,6 +45,7 @@ const removalPage = (pathname: string) => pathname.replace(/\/$/, "") === REMOVA
 const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
 const Artboards = lazy(() => import("./Artboards"));
+const LearnMorePage = lazy(() => import("#lib/components/LearnMorePage"));
 // Real-backend test build only; `null` (and tree-shaken) in the public fixture demo.
 const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 
@@ -234,6 +236,10 @@ export default function App() {
     if (legacy)
       void goto(sectionHref(legacy, { url }), { replace: true, reset: false });
   }, [href, legacy]);
+  // Old /learn-more links open the layer over the app's start instead of replacing it.
+  useEffect(() => {
+    if (isLearnMorePath(page.url.pathname)) void goto("/?about=1", { replace: true, reset: false });
+  }, [page.url.pathname]);
   useEffect(() => {
     const legal = legalDocFromPath(page.url.pathname);
     if (legal) document.title = `${LEGAL_TITLE[legal]} · MySocialHub demo`;
@@ -273,6 +279,11 @@ export default function App() {
       </>
     );
   }
+  // Learn more (docs/specs/learn-more.md): a layer over whatever is open (`?about=1`), inside the
+  // account gate so guests can sign up from it; the app stays mounted, so closing returns to the
+  // same spot. It never opens by itself.
+  if (learnMoreOpen(page.url) && !page.url.pathname.startsWith("/dev/"))
+    content = <>{content}<Suspense fallback={null}><LearnMorePage onClose={closeLearnMore} /></Suspense></>;
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (

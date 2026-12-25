@@ -76,7 +76,7 @@ test('a backup file with its key, a restore, cloud backup and a new device', asy
 test('bringing history to this browser from another device', async ({ page }) => {
   await page.goto('/#people');
   const menu = await openSettings(page, 'Backups');
-  await menu.getByRole('button', { name: 'Bring history to this browser' }).click();
+  await menu.getByRole('button', { name: /^Bring history (to this browser|here)$/ }).click();
   const setup = page.getByRole('dialog', { name: 'Bring your chat history' });
   await expect(setup.getByRole('button', { name: /From a backup file/ })).toBeVisible();
   await expect(setup.getByRole('button', { name: /Continue without history/ })).toBeVisible();

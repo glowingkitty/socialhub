@@ -1,0 +1,110 @@
+/*
+ * The refined design (docs/ui/refined) behind its switch: what no single component owns.
+ * Colours, type, radii and shadows come from design/tokens.json; each part's rules are in its own
+ * file under [data-design="refined"]. Without the switch nothing here applies.
+ */
+:root[data-design="refined"] {
+  --control-ink: var(--accent);
+  --control-muted: var(--muted);
+  --bottom-nav-bottom: max(16px, env(safe-area-inset-bottom));
+  --pane-gap: 16px;
+  --list-column: 400px;
+  --bars-edge-bottom: calc(var(--bottom-nav-bottom) + 8px);
+}
+/* Shadows only under floating things: buttons are flat and only give when pressed. */
+:root[data-design="refined"] :is(button, [role="button"], a.button, .bottom-nav a, .my-profile, .switcher a, a.menu-item) { filter: none; }
+
+/* Sheets and dialogs dim the app behind them; nothing is blurred. */
+[data-design="refined"] :is(dialog:modal, [popover]:popover-open)::backdrop { background: var(--scrim, rgb(8 5 3 / .5)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-design="refined"] :is(.modal-backdrop, .settings-backdrop, .ag-dialog) { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* A menu's layer covers the page itself, so it carries the one scrim. */
+:root[data-design="refined"] dialog.focus-menu[data-component="FocusMenu"] { background: var(--scrim, rgb(8 5 3 / .5)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-design="refined"] dialog.focus-menu[data-component="FocusMenu"]::backdrop { background: transparent; }
+
+/* The list fades into the page behind the bar. */
+[data-design="refined"] .app-shell::after {
+  content: "";
+  position: fixed;
+  z-index: 20;
+  inset: auto 0 0;
+  height: 176px;
+  background: linear-gradient(to bottom, transparent, var(--page) 72%);
+  pointer-events: none;
+  transition: opacity 250ms;
+}
+[data-design="refined"] .app-shell:is([data-chrome-hidden], .chat-pane-open, .detail-open, :has(> .view-pill .map-fab[data-map-on]))::after { opacity: 0; }
+
+/* The bar of the five sections and the add button. */
+[data-design="refined"] .nav-position.sc-appshell { width: min(420px, 100vw - 2 * var(--gutter)); }
+[data-design="refined"] .add-fab.sc-appshell { inset-inline-end: max(var(--gutter), env(safe-area-inset-right)); width: var(--add-button); height: var(--add-button); box-shadow: var(--float-shadow); }
+/* Phones: as far from the edge as the view buttons are on the other side (landscape.css has the earlier 12px). */
+@media (max-width: 699px) {
+  :root[data-design="refined"] .app-shell > .add-fab.sc-appshell { inset-inline-end: calc(var(--gutter) + var(--safe-right, 0px)); }
+}
+@media (min-width: 700px) {
+  [data-design="refined"] .app-shell::after { height: 140px; }
+  :root[data-design="refined"] { --bottom-nav-bottom: max(20px, env(safe-area-inset-bottom)); --bars-drop: 0px; --bars-controls-bottom: calc(var(--bottom-nav-bottom) + 4px); }
+  :root[data-design="refined"] .app-shell > .add-fab.sc-appshell { bottom: calc(var(--bottom-nav-bottom) + 4px); }
+  :root[data-design="refined"] .app-shell:not(.context-open) > .add-fab.sc-appshell { inset-inline-end: max(24px, var(--safe-right)); }
+}
+/* A list beside an open item (`MacPersonOpen`): the bar fills the list column and the view
+   and add buttons sit above it. */
+@media (min-width: 900px) {
+  :root[data-design="refined"] .app-shell.context-open > .nav-position.sc-appshell { --split-nav-center: calc(var(--list-column) / 2); width: calc(var(--list-column) - 24px); }
+  :root[data-design="refined"] .app-shell.context-open > .add-fab.sc-appshell { inset-inline-start: calc(var(--safe-left) + var(--list-column) - 16px - var(--add-button)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
+  :root[data-design="refined"] .app-shell.context-open::after { inset-inline-end: auto; width: var(--list-column); }
+}
+/* The same controls in an opened profile: the shell's margins, and the add button (56px, was 67px) on the bar's middle line. */
+@media (min-width: 261px) and (max-width: 899px) {
+  html:root[data-design="refined"] .profile-view-section { --profile-controls-left: calc(var(--gutter) + var(--safe-left, 0px)); }
+}
+@media (min-width: 900px), (min-width: 730px) and (min-height: 500px) {
+  html[data-design="refined"] .profile-post-compose-fab.sc-appshell { bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - var(--add-button) / 2); }
+}
+/* A narrow window: the bar makes room for four view buttons beside it. */
+@media (min-width: 700px) and (max-width: 899px) {
+  [data-design="refined"] .app-shell:has(> .view-pill[data-count="4"]) > .nav-position.sc-appshell { inset-inline-start: max(50%, calc(422px + max(24px, var(--safe-left)))); }
+}
+
+/* Back from an opened item: a pill named after the section it goes to (`TopBar` BackPill). */
+:root[data-design="refined"] body :is(.back-wrap .back.sc-profilepage, .back.sc-eventspage, .back.sc-spacespage, .detail-back, .project-breadcrumb) {
+  gap: 4px;
+  width: fit-content;
+  height: 44px;
+  min-height: 44px;
+  margin-inline-start: 0;
+  padding: 0;
+  padding-inline: 10px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: var(--weight-semibold);
+}
+:root[data-design="refined"] .back-wrap .icon :is(img, svg) { width: 9px; height: 16px; margin-inline: 6px; }
+
+/* Beside the list (laptop, iPad sideways) an open item has a round close button instead of back. */
+.pane-close { display: none; }
+@media (min-width: 900px) {
+  :root[data-design="refined"] .context-pane { border-radius: 32px; }
+  :root[data-design="refined"] .context-pane :is(.back-wrap .back.sc-profilepage, .back.sc-eventspage, .back.sc-spacespage, .detail-back, .project-breadcrumb) {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    font-size: 0;
+  }
+  :root[data-design="refined"] .context-pane :is(.back-wrap .back.sc-profilepage, .back.sc-eventspage, .back.sc-spacespage, .detail-back, .project-breadcrumb) > :not(.pane-close) { display: none; }
+  :root[data-design="refined"] .context-pane .pane-close { display: block; }
+  /* The request card is as wide as the list column allows, not the window. */
+  :root[data-design="refined"] .context-open .request-card { width: clamp(168px, calc(var(--list-column) - 2 * var(--request-button) - 2 * var(--request-gap) - 48px), 260px); }
+}

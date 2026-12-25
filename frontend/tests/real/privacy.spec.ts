@@ -8,7 +8,7 @@ import { readZip } from '../../src/lib/privacy/zip';
 import { MAILBOX, account, addContact, signUp, openAccount } from './backend';
 import { mockPlaces } from '../contact-helpers';
 import { API_URL } from '../../playwright.real.config';
-import { openSettings } from '../settings';
+import { openDeleteAccount, openSettings } from '../settings';
 
 async function openMenu(page: Page, group?: Parameters<typeof openSettings>[1]) {
   await openSettings(page, group);
@@ -53,8 +53,7 @@ test('an account exports its server data and deletes itself after re-authenticat
   await exporting.getByRole('button', { name: 'Done' }).click();
 
   // Delete: explanation, confirmation, then re-authentication.
-  await openMenu(page);
-  await page.getByRole('button', { name: 'Delete account' }).click();
+  await openDeleteAccount(page);
   const dialog = page.getByRole('dialog', { name: 'Delete account' });
   await expect(dialog.getByText('Your account, email address, username, passkeys and sign-ins are deleted from our server.')).toBeVisible();
   await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');

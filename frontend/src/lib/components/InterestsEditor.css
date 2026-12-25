@@ -3,3 +3,4 @@
 .interests-editor .ie-note { min-height: 1.2em; font-size: var(--font-small); color: var(--muted); }
 .interests-editor .ie-note.error { color: #a52a2a; }
 .interests-editor .ie-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.interests-editor .ie-fields { display: contents; }

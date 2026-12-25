@@ -82,18 +82,18 @@ html:root .profile-view-section {
   html:root .context-pane.sc-appshell,
   html:root .context-pane.share-dialog.sc-appshell {
     inset-inline-end: calc(var(--pane-gap) + var(--safe-right));
-    width: calc(100% - 430px - var(--pane-gap) - var(--safe-left) - var(--safe-right));
+    width: calc(100% - var(--list-column) - var(--pane-gap) - var(--safe-left) - var(--safe-right));
   }
   html:root .share-dialog.sc-appshell:not(.context-pane) {
-    inset-inline-start: calc(430px + var(--safe-left));
-    width: calc(100vw - 430px - var(--pane-gap) - var(--safe-left) - var(--safe-right));
+    inset-inline-start: calc(var(--list-column) + var(--safe-left));
+    width: calc(100vw - var(--list-column) - var(--pane-gap) - var(--safe-left) - var(--safe-right));
   }
   html:root .app-shell.context-open > .nav-position.sc-appshell,
   html:root .detail-open.sc-appshell > .nav-position {
-    inset-inline-start: calc(var(--split-nav-center, 215px) + var(--safe-left));
+    inset-inline-start: calc(var(--split-nav-center, calc(var(--list-column) / 2)) + var(--safe-left));
   }
   html:root .app-shell.context-open > .add-fab.sc-appshell {
-    inset-inline-start: calc(var(--safe-left) + 430px - 24px - 67px);
+    inset-inline-start: calc(var(--safe-left) + var(--list-column) - 24px - 67px);
   }
 }
 

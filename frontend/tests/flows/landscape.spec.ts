@@ -5,7 +5,9 @@
 // the side-by-side layout from 900px like any window, profile headers and share screens that fit
 // the short height, and full-screen viewers that show the whole image (aspect-fit).
 // Native: SocialHubUITests/LandscapeTests.swift, SocialHubKit LandscapeLayout.
+import { isRefined } from '../post-composer';
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { inNewLook } from '../refined';
 
 test.beforeEach(({}, info) => {
   test.skip(info.project.name !== 'phone', 'Sets its own landscape viewports.');
@@ -56,7 +58,7 @@ for (const size of SIZES) {
         await noOverflow(page);
         await inSafeArea(page.locator('.bottom-nav'), size);
         await inSafeArea(page.locator('.app-shell > .add-fab'), size);
-        await inSafeArea(page.locator('.header-left .more-toggle'), size);
+        await inSafeArea(page.locator('.app-header .more-toggle'), size);
         await inSafeArea(page.locator('.header-right .share'), size);
         const filter = page.locator('.filter-fab').filter({ visible: true });
         if (await filter.count()) await inSafeArea(filter.first(), size);
@@ -71,9 +73,9 @@ for (const size of SIZES) {
       await noOverflow(page);
       const box = (await pane.boundingBox())!;
       if (wide(size)) {
-        // The list keeps its 430px column after the left inset; the pane ends 14px before the right one.
-        expect(box.x).toBeGreaterThanOrEqual(430 + size.side - 1);
-        expect(Math.round(size.width - box.x - box.width)).toBe(14 + size.side);
+        // The list keeps its column (430px, refined 400px) after the left inset; the pane ends 14px before the right one.
+        expect(box.x).toBeGreaterThanOrEqual((await isRefined(page) ? 400 : 430) + size.side - 1);
+        expect(Math.round(size.width - box.x - box.width)).toBe((await isRefined(page) ? 16 : 14) + size.side);
       } else {
         expect(Math.round(box.x)).toBe(0);
         expect(Math.round(box.width)).toBe(size.width);
@@ -95,17 +97,20 @@ for (const size of SIZES) {
       expect(((await name.boundingBox())!).y + 31).toBeLessThanOrEqual(size.height);
       await page.goto('/#posts');
       await page.getByRole('button', { name: 'Share your profile' }).first().click();
-      const qr = page.locator('.share-profile .qr-card');
+      const qr = page.locator('.share-profile .qr-card, .share-look .share-code');
       await expect(qr).toBeVisible();
       await noOverflow(page);
       const qrBox = (await qr.boundingBox())!;
       expect(qrBox.y + qrBox.height).toBeLessThanOrEqual(size.height);
-      if (!wide(size)) {
+      // The refined page covers the window at every size.
+      const refined = await inNewLook(page);
+      if (refined || !wide(size)) {
         // Full screen: QR code on the left, name and contact methods beside it, all visible.
-        const h1 = (await page.locator('.share-profile h1').boundingBox())!;
+        const h1 = (await page.getByRole('region', { name: 'Share profile', exact: true }).locator('h1').boundingBox())!;
         expect(h1.x).toBeGreaterThan(qrBox.x + qrBox.width);
         expect(h1.y + h1.height).toBeLessThanOrEqual(size.height);
-        await inSafeArea(page.locator('.share-profile .back-link'), size);
+        await inSafeArea(page.getByRole('button', { name: 'Close share profile' }), size);
+        if (refined) for (const part of [qr, page.getByRole('button', { name: 'Share link' }), page.getByRole('button', { name: 'Add someone without scanning' })]) await inSafeArea(part, size);
       }
     });
 

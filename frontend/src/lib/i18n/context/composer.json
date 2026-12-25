@@ -53,5 +53,8 @@
   "photoFilterNone": "No photo filter",
   "photoCropTo": "{shape} is \"Square\", \"4:5\" or \"16:9\"",
   "photoFilterStrength": "{filter} is a filter name",
-  "pinnedSpot": "A place picked on the map without a name"
+  "pinnedSpot": "A place picked on the map without a name",
+  "addToPost": "Title of the sheet with Camera, Photo, File, Project, Event, Poll, Sketch, Later",
+  "askSomething": "Title of the poll sheet",
+  "openProfile": "Link to the author's own profile on another network"
 }

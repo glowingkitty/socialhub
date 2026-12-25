@@ -3,15 +3,23 @@
 // its own inside, Close top right, Esc and swipe down to close, focus moved in and back, and the map
 // left where it was; the same on profile maps. The active map toggle shows its icon in the
 // contrasting colour in every palette and in light and dark mode. Native: PostSheetUITests.
+import { searchField, viewButton } from '../helpers';
+import { isRefined } from '../post-composer';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 
 async function openPostsMapPin(page: Page) {
   await mockPlaces(page);
   await page.goto('/#posts');
-  await page.getByRole('button', { name: 'Search and filter' }).click();
-  await page.getByRole('textbox', { name: 'Search posts' }).fill('A table full of half-finished ideas');
-  await page.getByRole('button', { name: 'Show results' }).click();
+  if (await isRefined(page)) {
+    // Search has its own row; it steps aside for the view buttons once closed, the words stay.
+    await page.getByRole('button', { name: 'Search this section' }).click();
+    await searchField(page, 'Search posts').fill('A table full of half-finished ideas');
+  } else {
+    await page.getByRole('button', { name: 'Search and filter' }).click();
+    await page.getByRole('textbox', { name: 'Search posts' }).fill('A table full of half-finished ideas');
+    await page.getByRole('button', { name: 'Show results' }).click();
+  }
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
@@ -108,7 +116,7 @@ for (const theme of ['light', 'dark']) {
   test(`the active map toggle shows a contrasting icon in every palette (${theme})`, async ({ page }) => {
     for (const palette of ['terracotta', 'lagoon', 'orchid']) {
       await page.goto(`/?palette=${palette}&theme=${theme}#posts`);
-      const toggle = page.locator('.app-shell > .map-fab');
+      const toggle = viewButton(page, 'map');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       const contrast = await toggle.evaluate((element) => {
@@ -118,7 +126,8 @@ for (const theme of ['light', 'dark']) {
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
         const icon = getComputedStyle(element.querySelector('svg')!).stroke;
-        const background = getComputedStyle(element).backgroundColor;
+        const own = getComputedStyle(element).backgroundColor;
+        const background = own === 'rgba(0, 0, 0, 0)' ? getComputedStyle(element.parentElement!).backgroundColor : own;
         const [a, b] = [luminance(icon), luminance(background)];
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       });

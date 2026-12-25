@@ -242,5 +242,7 @@
   "communityJoinRequests": "Join requests",
   "communityQuestions": "Join questions",
   "communityQuestionsHint": "Enter up to five questions, one per line.",
-  "communityNoRequests": "No pending join requests."
+  "communityNoRequests": "No pending join requests.",
+  "inviteSearchName": "Search a name",
+  "inviteCount": "Invite {count, number}"
 }

@@ -1,0 +1,140 @@
+/* The refined design's post box (docs/ui/refined, boards PhPub, PhPlus, S4*). PostBox.tsx. */
+[data-design="refined"] .post-composer {
+  grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 720px; padding: 6px 8px 8px;
+  border: 0; border-radius: 28px; background: var(--surface); box-shadow: none;
+}
+[data-design="refined"] .post-composer:not([data-expanded]) { gap: 6px; }
+[data-design="refined"] .post-composer[data-expanded] { padding: 16px 12px 12px; }
+[data-design="refined"] .post-composer:not([data-expanded]) .post-box-text { margin-bottom: -6px; }
+
+.post-box-text { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.post-box-text .over-limit-host { grid-template-columns: minmax(0, 1fr); }
+[data-design="refined"] .post-composer .post-box-text textarea.composer-field-surface {
+  width: 100%; height: 50px; min-height: 50px; max-height: none; margin: 0; padding: 13px 12px; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; resize: none; overflow: hidden; font-size: 17px; line-height: 24px; color: var(--ink); transition: none;
+}
+[data-design="refined"] .post-composer[data-expanded] .post-box-text textarea.composer-field-surface { height: 27px; min-height: 27px; padding: 0 6px; font-size: 18px; line-height: 1.45; }
+[data-design="refined"] .post-composer .post-box-text textarea.composer-field-surface:focus-visible { outline: none; }
+[data-design="refined"] .post-composer .post-box-text[data-closable] textarea.composer-field-surface { padding-inline-end: 46px; }
+[data-design="refined"] .post-composer[data-expanded] .post-box-text textarea.composer-field-surface:placeholder-shown { height: 78px; }
+[data-design="refined"] .post-composer textarea.composer-field-surface::placeholder { color: var(--muted); opacity: 1; }
+.post-box-close.round-button { position: absolute; z-index: 1; top: -6px; inset-inline-end: -2px; }
+.post-box-close::after { content: ""; position: absolute; inset: -4px; }
+
+/* Phones: menu, share and profile sit over the page and would cover the first line while writing
+   (owner, 23 Dec 2026). They come back as soon as the cursor leaves the box. */
+@media (max-width: 899px) {
+  [data-design="refined"] .app-shell[data-section="posts"]:has(#main-content .posts-composer-slot .post-composer:focus-within) > .app-header { visibility: hidden; pointer-events: none; }
+}
+
+/* Attachments */
+[data-design="refined"] .post-composer .composer-media-list { gap: 8px; margin: 0; padding: 0; scrollbar-width: none; }
+[data-design="refined"] .post-composer .composer-media-preview { width: 84px; height: 84px; }
+[data-design="refined"] .post-composer .composer-media-preparing { width: 180px; border-radius: 18px; }
+[data-design="refined"] .post-composer .composer-media-preview :is(img, .composer-tile-open) { border-radius: 18px; }
+[data-design="refined"] .post-composer .composer-media-preview > button:not(.composer-tile-open, .composer-tile-flag-remove) {
+  top: 5px; inset-inline-end: 5px; width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; background: rgb(0 0 0 / .65); box-shadow: none;
+}
+[data-design="refined"] .post-composer .composer-media-preview > button:not(.composer-tile-open, .composer-tile-flag-remove)::after { content: ""; position: absolute; inset: -5px -5px -9px -9px; } /* 40px: the middle of the picture opens it */
+[data-design="refined"] .post-composer .composer-media-preview > .composer-tile-ai { inset-inline: 5px auto; }
+
+/* Place, time and linked event */
+.post-box-lines { display: grid; gap: 2px; margin-block: -6px; }
+.post-box-line { display: flex; align-items: center; min-width: 0; }
+.post-box-line-open { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; padding: 0 6px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-align: start; }
+.post-box-line-open svg { flex: none; color: var(--accent); }
+.post-box-line-open span { min-width: 0; overflow-wrap: anywhere; }
+.post-box-line small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.post-box-line-remove { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; background: none; color: var(--muted); }
+
+/* Other profiles */
+.post-box-networks { display: grid; gap: 8px; min-width: 0; }
+.post-box-network-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 2px; }
+.post-box-network { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--surface-strong); color: var(--muted); transition: background-color 150ms ease, color 150ms ease; }
+.post-box-network[aria-checked=true] { background: var(--accent); color: var(--inverse); }
+.post-box-network[data-wrong]::after {
+  content: "!"; position: absolute; top: -3px; inset-inline-end: -3px; display: grid; place-items: center; width: 18px; height: 18px;
+  border: 2px solid var(--surface); border-radius: 50%; background: var(--error); color: var(--surface); font-size: 11px; line-height: 1; font-weight: 700;
+}
+.post-box-network .crosspost-platform-icon { width: 21px; height: 21px; }
+/* One colour for every network, everywhere in the refined design (Marco, 25 Dec 2026). */
+[data-design="refined"] .crosspost-platform-icon[data-service] { background: currentColor; }
+.post-box-username { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 36px; margin-inline-start: auto; padding: 0 4px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.post-box-username span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-box-username svg { flex: none; color: var(--accent); }
+.post-box-notes { display: grid; gap: 4px; margin: 0; padding: 0 6px; list-style: none; color: var(--error); font-size: 13px; font-weight: 600; }
+
+/* + · microphone · who can see it · place · Post */
+.post-box-tools { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: visible; }
+.post-box-tools[data-open] { gap: 6px; }
+.post-box-tools > .round-button[data-component="RoundButton"] { color: var(--accent); }
+/* The narrowest phones with the longer "Schedule": everything a little smaller, then two rows. */
+.post-box-tools[data-fit="small"] { gap: 4px; }
+.post-box-tools[data-fit="small"] > :is(.round-button, .post-box-place) { width: 36px !important; height: 36px !important; }
+.post-box-tools[data-fit="small"] .post-box-submit { padding-inline: 12px; }
+.post-box-tools[data-fit="wrap"] { flex-wrap: wrap; }
+.post-box-space { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.post-box-compact { display: flex; justify-content: flex-end; gap: 8px; overflow: hidden; color: var(--muted); }
+.post-box-compact .crosspost-platform-icon { flex: none; width: 15px; height: 15px; }
+.post-box-audience { display: flex; flex: none; padding: 3px; border-radius: 21px; background: var(--surface-strong); }
+.post-box-audience button { position: relative; display: grid; place-items: center; width: 38px; height: 36px; padding: 0; border-radius: 18px; background: none; color: var(--muted); }
+.post-box-tools[data-open] .post-box-audience button { width: 34px; height: 34px; }
+.post-box-audience button::after { content: ""; position: absolute; inset: -5px 0; }
+.post-box-audience button[aria-pressed=true] { background: var(--accent); color: var(--inverse); }
+.round-button.post-box-audience-one { display: none; }
+.post-box-tools:not([data-fit="full"]) .post-box-audience { display: none; }
+.post-box-tools:not([data-fit="full"]) .post-box-audience-one { display: grid; }
+.post-box-place { position: relative; display: block; flex: none; padding: 0; overflow: hidden; border-radius: 50%; color: #fff3e4; }
+.post-box-place :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.post-box-place[data-chosen] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.post-box-submit { flex: none; height: 44px; padding: 0 20px; border-radius: 22px; background: var(--accent); color: var(--inverse); font-size: 16px; font-weight: 600; white-space: nowrap; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
+[data-design="refined"] .post-composer .composer-status { padding-inline: 6px; }
+
+/* Linked project or event, poll */
+[data-design="refined"] .post-composer .composer-project-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding-inline: 6px; font-size: 14px; }
+[data-design="refined"] .post-composer .composer-project-row img { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; }
+[data-design="refined"] .post-composer .composer-project-row strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+[data-design="refined"] .post-composer .composer-project-row .button { min-width: 40px; padding: 0; border: 0; background: none; }
+
+/* Sheets */
+.post-box-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.post-box-tiles button { display: grid; justify-items: center; gap: 9px; min-width: 0; padding: 16px 2px 13px; border-radius: 24px; background: var(--sheet-field); color: var(--ink); font-size: 14px; font-weight: 600; }
+.post-box-tiles span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.post-box-tiles svg { color: var(--accent); }
+.post-box-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 8px; border-radius: 24px; background: var(--sheet-field); color: var(--ink); font-size: 15px; font-weight: 600; }
+.post-box-choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.post-box-choices button { display: grid; justify-items: center; align-content: center; gap: 8px; padding: 18px 6px 15px; border-radius: 26px; background: var(--sheet-field); color: var(--ink); font-size: 15px; font-weight: 600; }
+.post-box-choices button > :first-child { color: var(--accent); }
+.post-box-choices button[aria-pressed=true] { background: var(--accent); color: var(--inverse); }
+.post-box-choices button[aria-pressed=true] > :first-child { color: inherit; }
+.post-box-sheet-note { margin-top: 14px; text-align: center; }
+
+/* Post later: the time, my other posts near it, and what is waiting */
+[data-design="refined"] .post-schedule-time { gap: 14px; margin: 0; }
+[data-design="refined"] .message-schedule :is(.post-schedule-fields input, .message-schedule-editor :is(input, textarea)) { width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--sheet-field); color: var(--ink); font-size: 16px; }
+[data-design="refined"] .message-schedule .message-schedule-editor textarea { padding-block: 14px; }
+[data-design="refined"] .message-schedule label { color: var(--muted); font-size: 13px; }
+[data-design="refined"] .post-schedule-collision { padding: 12px 14px; border-radius: 20px; background: var(--sheet-field); }
+[data-design="refined"] .post-schedule-collision[data-collision="same"] { border: 2px solid var(--error); }
+[data-design="refined"] .post-schedule-collision .text-button { min-height: 40px; padding: 0; color: var(--accent); font-weight: 600; }
+[data-design="refined"] .post-schedule-buffer { text-align: center; }
+[data-design="refined"] .message-schedule-upcoming { margin: 22px 0 0; color: var(--ink); font-size: 15px; }
+[data-design="refined"] .message-schedule ul { gap: 8px; margin: 10px 0 0; }
+[data-design="refined"] .message-schedule li { padding: 12px 14px; border: 0; border-radius: 20px; background: var(--sheet-field); }
+[data-design="refined"] .message-schedule li time { color: var(--muted); font-size: 13px; }
+[data-design="refined"] .message-schedule li .button { min-height: 40px; border: 0; background: var(--surface-strong); }
+
+/* Poll */
+[data-design="refined"] .post-poll-editor { gap: 12px; margin: 0; }
+[data-design="refined"] .post-poll-editor fieldset { gap: 8px; padding: 0; border: 0; }
+[data-design="refined"] .post-poll-editor legend { margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+[data-design="refined"] .post-poll-editor fieldset:only-of-type legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-design="refined"] .post-poll-editor textarea { min-height: 56px; padding: 16px 18px; border: 0; border-radius: 24px; background: var(--sheet-field); font-size: 17px; font-weight: 600; line-height: 24px; resize: none; field-sizing: content; }
+[data-design="refined"] .post-poll-editor .poll-editor-row { gap: 12px; min-height: 52px; padding-inline: 18px 8px; border-radius: 26px; background: var(--sheet-field); }
+[data-design="refined"] .post-poll-editor .poll-editor-row::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: #7fd6c2; }
+[data-design="refined"] .post-poll-editor .poll-editor-row:nth-of-type(3n + 2)::before { background: #ffd166; }
+[data-design="refined"] .post-poll-editor .poll-editor-row:nth-of-type(3n)::before { background: #ff8fa3; }
+[data-design="refined"] .post-poll-editor .poll-editor-row input { min-height: 52px; padding: 0; border: 0; background: none; font-size: 16px; }
+[data-design="refined"] .post-poll-editor .poll-editor-row .button { min-width: 40px; min-height: 40px; padding: 0; border: 0; background: none; }
+[data-design="refined"] .post-poll-editor .poll-editor-actions .button { min-height: 44px; border: 0; background: var(--sheet-field); }
+@media (prefers-reduced-motion: reduce) { .post-box-network { transition: none; } }

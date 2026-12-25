@@ -1,3 +1,4 @@
+import { schedulePost } from "../post-composer";
 import { plaintextAt } from "../at-rest";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -105,21 +106,16 @@ test("recorded post audio survives reload and is published through the encrypted
       requests.push(`${response.request().method()} ${path} ${response.status()}`);
     }
   });
-  await postButton.hover();
-  await page.mouse.down();
-  const schedule = page.getByRole("dialog", { name: "Schedule post", exact: true });
-  await expect(schedule).toBeVisible();
-  await page.mouse.up();
   const request = page.waitForResponse((response) =>
     response.url() === API_URL + "/posts" && response.request().method() === "POST");
-  await schedule.getByRole("button", { name: "Schedule", exact: true }).click();
+  const list = await schedulePost(composer);
   const result = await (await request.catch(async (cause) => {
     const coreErrors = await page.evaluate(() => (window as Window & { __postAudioCoreErrors?: string[] }).__postAudioCoreErrors);
     throw new Error(`Schedule request missing. Core errors: ${JSON.stringify(coreErrors)}. Responses: ${requests.join(", ")}`, { cause });
   })).json();
   expect(result.status).toBe("scheduled");
   expect(result.id).toMatch(/^[a-f0-9-]{36}$/);
-  await expect(page.getByRole("dialog", { name: "Scheduled posts" }).getByText(caption)).toBeVisible();
+  await expect(list.getByRole("paragraph").filter({ hasText: spoken })).toBeVisible();
   await page.screenshot({ path: info.outputPath("scheduled-post-audio.png") });
   captions.endStep("Schedule the post with its audio and encrypted transcript.");
 

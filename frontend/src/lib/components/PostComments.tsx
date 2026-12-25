@@ -1,12 +1,18 @@
 import { backend } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { API_URL } from "#lib/backend/mode";
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./PostComments.css";
 import type { Comment, Post } from "#lib/types";
 import { demo, notify, saveDemo } from "#lib/demo";
+import { REFINED } from "#lib/refined";
+import { avatarSrc } from "#lib/media";
+import { formatPostTime, usePostClock } from "#lib/post-time";
+import Lucide from "./Lucide";
+import RoundButton from "./RoundButton";
+import SectionHeader from "./SectionHeader";
 import { FILLER_HINT } from "#lib/demo-filler";
 import { DummyHint } from "./DummyLabel";
 import ActionsMenu from "./ActionsMenu";
@@ -18,11 +24,23 @@ import { t } from "#lib/i18n";
 import { limitMessage, quotaError } from "#lib/post-quota";
 import { dayFirstDate } from "#lib/moderation-copy";
 
+const EmojiPanel = lazy(() => import("./EmojiPanel"));
+const PostAudioRecorder = lazy(() => import("./PostAudioRecorder"));
+
 interface Props {
   post: Post;
   guestPublic?: boolean;
   /** Demo filler: its sample comments only, nothing loaded or sent. */
   dummy?: boolean;
+  /** Refined design: the round close button beside the heading. */
+  onClose?: () => void;
+}
+
+/** The picture beside a comment: yours, a known person's, else the one made from their key. */
+function commentAvatar(comment: Comment) {
+  if (comment.authorId === demo.me.id || (!comment.authorId && comment.author === demo.me.name)) return avatarSrc(demo.me);
+  const known = demo.people.find((person) => comment.authorId ? person.id === comment.authorId : person.name === comment.author);
+  return avatarSrc(known ?? { id: comment.authorId ?? comment.author, name: comment.author, avatar: "" });
 }
 
 /** Web addresses in a comment: `https://…`, `www.…` or a bare `name.tld/…`. */
@@ -55,8 +73,12 @@ export function CommentText({ text, links }: { text: string; links: boolean }) {
 /** A comment sent from this device that isn't in the list (yet): being checked, held or stopped. */
 type LocalComment = Comment & { status: "pending" | "held" | "blocked" };
 
-export default function PostComments({ post, guestPublic, dummy = false }: Props) {
+export default function PostComments({ post, guestPublic, dummy = false, onClose }: Props) {
   useStore();
+  const now = usePostClock();
+  const field = useRef<HTMLInputElement>(null);
+  const [emoji, setEmoji] = useState(false);
+  const [recording, setRecording] = useState(false);
   const guestAccount = useGuestAccount();
   const inputId = useId();
   const replyRef = useLocalValue("");
@@ -157,13 +179,19 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
 
   return (
     <section aria-label={t("posts.a11yComments")} className="comments" data-component="PostComments">
-      <h3 data-component="PostComments">{comments ? t("posts.commentsHeadingCount", { count: comments.length }) : t("posts.commentsHeading")}</h3>
+      {REFINED ? <header className="comments-head">
+        <SectionHeader icon="message-circle">{t("posts.commentsHeading")}</SectionHeader>
+        {onClose ? <RoundButton icon="x" label={t("posts.a11yCloseComments")} onClick={onClose} /> : null}
+      </header> : <h3 data-component="PostComments">{comments ? t("posts.commentsHeadingCount", { count: comments.length }) : t("posts.commentsHeading")}</h3>}
+      <CommentList>
       {comments?.map((reply) => {
         const actions = canMenu ? actionsFor(reply) : [];
         return (
           <div key={reply.id} className="comment" data-comment-id={reply.id} data-component="PostComments">
+            {REFINED ? <img className="comment-avatar" src={commentAvatar(reply)} alt="" width={40} height={40} /> : null}
             <p data-component="PostComments">
-              <strong data-component="PostComments">{reply.author}</strong>
+              <strong data-component="PostComments">{reply.author}{REFINED && reply.createdAt
+                ? <time className="comment-time" dateTime={reply.createdAt}>{formatPostTime(Date.parse(reply.createdAt), now, true)}</time> : null}</strong>
               <span data-component="PostComments"><CommentText text={reply.text} links={links(reply)} />{reply.editedAt
                 ? <small className="comment-edited" title={t("posts.commentEditedAt", { date: dayFirstDate(reply.editedAt, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) })}> {t("posts.editedMark")}</small> : null}</span>
             </p>
@@ -174,7 +202,7 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
                   const box = event.currentTarget.getBoundingClientRect();
                   setMenu(menu?.comment.id === reply.id ? null : { comment: reply, x: box.right, y: box.bottom + 6, opener: event.currentTarget });
                 }}>
-                <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3.5" cy="9" r="1.6" fill="currentColor" /><circle cx="9" cy="9" r="1.6" fill="currentColor" /><circle cx="14.5" cy="9" r="1.6" fill="currentColor" /></svg>
+                {REFINED ? <Lucide name="ellipsis" size={18} /> : <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3.5" cy="9" r="1.6" fill="currentColor" /><circle cx="9" cy="9" r="1.6" fill="currentColor" /><circle cx="14.5" cy="9" r="1.6" fill="currentColor" /></svg>}
               </button>
             ) : null}
           </div>
@@ -206,13 +234,48 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
       {comments?.length === 0 && !local.length && !closed && <p className="muted" data-component="PostComments">
         {t(guestAccount ? "posts.commentsEmptyGuest" : "posts.commentsEmpty")}
       </p>}
+      </CommentList>
       {guestAccount ? (
         <button type="button" className="text-button comment-signup" onClick={() => guestAccount("signup")}>
           {t("posts.commentSignup")}
         </button>
       ) : dummy ? (
         <DummyHint>{FILLER_HINT.post}</DummyHint>
-      ) : closed ? null : (
+      ) : closed ? null : REFINED ? <>
+        {recording ? <Suspense fallback={null}>
+          {/* A comment is text: the words go into the field, the recording itself isn't sent. */}
+          <PostAudioRecorder onClose={() => setRecording(false)} onRecorded={(clip, failed) => {
+            setRecording(false);
+            if (failed) { notify(t("posts.noSpeech")); return; }
+            replyRef.current = [replyRef.current.trim(), clip.transcript.text].filter(Boolean).join(" ").slice(0, 1000);
+            requestAnimationFrame(() => field.current?.focus());
+          }} />
+        </Suspense> : <form onSubmit={comment} className="comment-form">
+          <span className="comment-field">
+            <label htmlFor={inputId} className="sr-only">{t("posts.addComment")}</label>
+            <input ref={field} id={inputId} placeholder={t("posts.addComment")} maxLength={1000} value={replyRef.current} autoComplete="off"
+              onInput={(event) => { replyRef.current = event.currentTarget.value; }} />
+            <button type="button" className="comment-emoji" aria-label={t("emoji.tabEmoji")} title={t("emoji.tabEmoji")} aria-expanded={emoji}
+              aria-controls={emoji ? `${inputId}-emoji` : undefined} onClick={() => setEmoji(!emoji)}>
+              <Lucide name={emoji ? "keyboard" : "smile"} size={20} />
+            </button>
+          </span>
+          {replyRef.current.trim()
+            ? <RoundButton type="submit" icon="send" label={t("posts.a11yPostComment")} tone="primary" size={48} disabled={sending} />
+            : <RoundButton icon="mic" label={t("composer.recordAudio")} tone="primary" size={48} onClick={() => { setEmoji(false); setRecording(true); }} />}
+        </form>}
+        {emoji && !recording ? <Suspense fallback={null}>
+          <EmojiPanel id={`${inputId}-emoji`} open stickers={false} keepFocus onSticker={() => {}} onEmoji={(char) => {
+            const input = field.current;
+            const text = replyRef.current;
+            const start = input?.selectionStart ?? text.length;
+            const next = text.slice(0, start) + char + text.slice(input?.selectionEnd ?? start);
+            if (next.length > 1000) return;
+            replyRef.current = next;
+            requestAnimationFrame(() => input?.setSelectionRange(start + char.length, start + char.length));
+          }} />
+        </Suspense> : null}
+      </> : (
         <form onSubmit={comment} data-component="PostComments">
           <label htmlFor={inputId} className="sr-only" data-component="PostComments">{t("posts.addComment")}</label>
           <input id={inputId} placeholder={t("posts.addCommentPlaceholder")} maxLength={1000} value={replyRef.current}
@@ -264,6 +327,11 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
       ) : null}
     </section>
   );
+}
+
+/** Refined design: the comments scroll on their own above the field. */
+function CommentList({ children }: { children: ReactNode }) {
+  return REFINED ? <div className="comment-list">{children}</div> : <>{children}</>;
 }
 
 /** Why comments are closed on your own post that isn't public yet (web and Apple share the copy). */

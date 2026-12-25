@@ -148,3 +148,23 @@ dialog.group-info-dialog::backdrop {
 .new-group-dialog .ng-invite,
 .new-group-dialog .group-picker { display: flex; flex-direction: column; min-height: 0; }
 .new-group-dialog .group-people { min-height: 4rem; overflow: auto; align-content: start; }
+
+/* Refined (docs/ui/refined, `S4PhInvite`): the search with the QR button inside, people as cards. */
+.invite-people { display: grid; gap: 16px; }
+.invite-search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 6px 0 18px; border-radius: 26px; background: var(--sheet-field); color: var(--ink); }
+.invite-search:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.invite-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font-size: 1rem; outline: none; }
+.invite-search button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--surface-strong); color: var(--accent); }
+.invite-rows { display: grid; gap: 8px; }
+.invite-rows > button { display: flex; align-items: center; gap: 13px; min-height: 70px; padding: 7px; padding-inline-end: 14px; border-radius: 24px; background: var(--sheet-field); color: var(--ink); text-align: start; }
+.invite-rows img { flex: none; width: 56px; height: 56px; border-radius: 18px; object-fit: cover; }
+.invite-name { flex: 1; min-width: 0; display: grid; }
+.invite-name > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-name strong { font-size: 1rem; font-weight: var(--weight-semibold); }
+.invite-name small { font-size: .8125rem; opacity: .82; }
+.invite-check { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid currentColor; border-radius: 50%; }
+[aria-checked="true"] > .invite-check { border-color: var(--accent); background: var(--accent); color: var(--inverse); }
+.invite-picture { display: flex; align-items: center; justify-content: center; height: 180px; background: linear-gradient(120deg, #4f6f9c, #7a4f8f 60%, #a3495f); }
+.invite-picture > img { box-sizing: border-box; width: 92px; height: 92px; border: 4px solid #fff; border-radius: 50%; object-fit: cover; }
+.invite-picture > img + img { margin-inline-start: -10px; }
+.group-invite-sheet .invite-note { margin: 14px 4px 0; font-size: .8125rem; }

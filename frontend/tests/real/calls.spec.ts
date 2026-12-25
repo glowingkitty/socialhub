@@ -9,20 +9,20 @@
  *   Rust reference (`socialhub-crypto call_frame_open`) and with no other key.
  * - Signalling never reaches the server in plaintext: no SDP, candidates or fingerprints in
  *   any request.
- * - Ringing on two devices, "Answered on another device", the same security code on both sides,
- *   decline, missed, and the history lines.
+ * - Ringing on two devices (the other device stops ringing once one answers), the same security
+ *   code on both sides, decline, missed, and the history lines.
+ * - An ended call has no screen: it closes at once (owner, 16 Dec 2026); an unanswered outgoing
+ *   call leaves the "Leave a voice message" prompt in the chat. Only network failures keep it.
  */
 import { chromium, expect, test, type Browser, type Page, type Request } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { API_URL } from '../../playwright.real.config';
-import { openSettings } from '../settings';
+import { inNewLook } from '../refined';
+import { closeSettings, openSettings } from '../settings';
 import { proofCaptions } from './proof';
-import {
-  acceptProfileSheet, account, cliDevice, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp,
-  type Account,
-} from './backend';
+import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp, type Account, entitle } from './backend';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CRYPTO = path.join(root, 'target/debug/socialhub-crypto');
@@ -30,6 +30,10 @@ const LONG = { timeout: 45_000 };
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const callScreen = (page: Page) => page.getByRole('dialog', { name: /^Call with / });
 const incoming = (page: Page) => page.getByRole('alertdialog');
+/** The compact "Leave a message" prompt the chat keeps after an unanswered outgoing call. */
+const leavePrompt = (page: Page) => page.locator('.call-leave-prompt');
+/** The call ended on this page: its screen closes at once, without "Call ended". */
+const closed = (page: Page) => expect(callScreen(page)).toHaveCount(0, LONG);
 const MARKERS = ['v=0', 'a=fingerprint', 'candidate:', 'a=ice-ufrag', 'a=ice-pwd', 'IN IP4', 'typ relay', 'typ host'];
 
 async function context(browser: Browser) {
@@ -122,9 +126,7 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await logIn(calleePhone, bob, await enrollAuthenticator(callee));
@@ -148,7 +150,9 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
 
     await hook(callee, (h) => h.tap(40));
     await callee.getByRole('button', { name: `Accept call from ${alice.username}` }).click();
-    await expect(calleePhone.getByText('Answered on another device')).toBeVisible(LONG);
+    // The phone stops ringing: its incoming sheet closes, no call screen opens there.
+    await expect(incoming(calleePhone)).toHaveCount(0, LONG);
+    await expect(callScreen(calleePhone)).toHaveCount(0);
     await expect(callScreen(callee).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
     await expect(callScreen(caller).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
     captions.endStep('Bob answers on the laptop; the phone stops ringing.');
@@ -201,7 +205,8 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await expect(caller.locator('html.call-open')).toHaveCount(0);
     await pip.getByRole('button', { name: /^Return to the call, / }).click();
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
-    await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
+    await closed(callee);
+    await closed(caller);
     // One card per call (Marco, 13 Dec 2026): kind, start time and length; no "started" line.
     const ended = /^Voice call · \d{1,2}:\d{2}(?:\s?[AP]M)? · \d+ (?:s|min)/;
     await expect(messages(callee).locator('[data-component="CallCard"] .call-card-head').filter({ hasText: ended })).toBeVisible(LONG);
@@ -274,7 +279,9 @@ test('met in person: direct voice and video keep flowing without the signaling A
     }, LONG).toBe(true);
     await Promise.all(contexts.map((c) => c.unroute(api)));
     await callScreen(owner).getByRole('button', { name: 'End call' }).click();
-    await expect(callScreen(friend).getByRole('status')).toHaveText('Call ended', LONG);
+    // Hanging up reaches the other side once the API is back: both screens close.
+    await closed(friend);
+    await closed(owner);
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
   }
@@ -297,31 +304,35 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     // Decline.
     await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await friend.getByRole('button', { name: `Decline call from ${a.username}` }).click(LONG);
-    await expect(callScreen(owner).getByRole('status')).toHaveText('Declined', LONG);
+    await closed(owner);
     await expect(messages(owner).locator('[data-system="call"]').filter({ hasText: 'Declined voice call' })).toBeVisible(LONG);
-    captions.endStep('The guest declines; the chat says so.');
-
-    // A declined call stays on screen with "Leave a voice message" and Close (FaceTime;
+    // The screen closes at once; the chat keeps "Leave a voice message" and Close (FaceTime;
     // docs/specs/calls.md "Leave a message").
-    await expect(callScreen(owner).getByRole('button', { name: 'Leave a voice message' })).toBeVisible(LONG);
-    await callScreen(owner).getByRole('button', { name: 'Close' }).click();
-    await expect(callScreen(owner)).toHaveCount(0, LONG);
+    await expect(leavePrompt(owner).getByRole('button', { name: 'Leave a voice message' })).toBeVisible(LONG);
+    captions.endStep('The guest declines; the chat says so and offers a voice message.');
+    await leavePrompt(owner).getByRole('button', { name: 'Close' }).click();
+    await expect(leavePrompt(owner)).toHaveCount(0);
 
     // Missed: nobody answers within the ring time (12 s in the test stack).
     await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await expect(incoming(friend)).toBeVisible(LONG);
-    await expect(callScreen(owner).getByRole('status')).toHaveText('No answer', { timeout: 60_000 });
+    await expect(callScreen(owner)).toHaveCount(0, { timeout: 60_000 });
     await expect(incoming(friend)).toHaveCount(0, LONG);
+    await expect(leavePrompt(owner).getByRole('button', { name: 'Leave a voice message' })).toBeVisible(LONG);
     await openChat(friend, a.username);
     await expect(messages(friend).locator('[data-system="call"].missed').filter({ hasText: 'Missed voice call' })).toBeVisible(LONG);
     captions.endStep('Nobody answers: “Missed voice call” for the guest.');
 
     // "Always relay" on: even someone met in person never learns the owner's address.
-    await callScreen(owner).getByRole('button', { name: 'Close' }).click();
-    await expect(callScreen(owner)).toHaveCount(0, LONG);
+    await leavePrompt(owner).getByRole('button', { name: 'Close' }).click();
+    await expect(leavePrompt(owner)).toHaveCount(0);
     await openSettings(owner, 'Privacy and security');
-    await owner.getByRole('switch', { name: 'Always relay calls to hide my IP address' }).check();
+    // The refined page keeps the switch in the sheet of its Calls row.
+    if (await inNewLook(owner)) await owner.getByTestId('calls-row').click();
+    await owner.getByRole('switch', { name: /^Always relay calls/ }).check();
     await owner.keyboard.press('Escape');
+    // On a phone Settings covers the chats until it is closed itself.
+    await closeSettings(owner);
     await openChat(owner, friendName);
     await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await friend.getByRole('button', { name: `Accept call from ${a.username}` }).click(LONG);
@@ -329,7 +340,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     const c = await candidates(owner);
     expect(new Set(c.local)).toEqual(new Set(['relay']));
     await callScreen(friend).getByRole('button', { name: 'End call' }).click();
-    await expect(callScreen(owner).getByRole('status')).toHaveText('Call ended', LONG);
+    await closed(owner);
     captions.endStep('With “Always relay”, only relay addresses leave the device.');
 
     // Owner, 30 Nov 2026: a connected guest and account have the same calls: voice and video,
@@ -347,7 +358,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
       await expect(callScreen(callee).getByLabel(`${callerName}’s camera`)).toBeVisible(LONG);
       await expect(callScreen(caller).getByText(/only call people/)).toHaveCount(0);
       await callScreen(caller).getByRole('button', { name: 'End call' }).click();
-      await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
+      await closed(callee);
     }
     captions.endStep('The guest and the account video call each other, both ways.');
   } finally {
@@ -369,9 +380,7 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await startChat(caller, bob.username);
@@ -448,22 +457,26 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
         return canvas.captureStream(10);
       };
     });
-    await callScreen(caller).getByRole('button', { name: 'Share your screen' }).click();
-    await expect(callScreen(caller).getByText('You are sharing your screen')).toBeVisible();
-    const shared = callScreen(callee).locator('.call-zoom');
-    await expect(shared).toHaveAccessibleName(new RegExp(`${alice.username}’s shared screen`), LONG);
-    await expect.poll(() => shared.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBe(1280);
-    await callScreen(callee).getByRole('button', { name: 'Zoom in' }).click();
-    await expect(shared).toHaveAttribute('data-scale', '1.50');
-    captions.endStep('Alice shares her screen; Bob sees it full size and zooms in.');
-    await callScreen(caller).getByRole('button', { name: 'Stop sharing your screen' }).click();
-    await expect(shared).toHaveCount(0, LONG);
+    // Phones and tablets can't share their screen: no button there (screenShareSupport).
+    if (await caller.evaluate(() => /iPhone|iPad|Android/i.test(navigator.userAgent))) {
+      await expect(callScreen(caller).getByRole('button', { name: 'Share your screen' })).toHaveCount(0);
+    } else {
+      await callScreen(caller).getByRole('button', { name: 'Share your screen' }).click();
+      await expect(callScreen(caller).getByText('You are sharing your screen')).toBeVisible();
+      const shared = callScreen(callee).locator('.call-zoom');
+      await expect(shared).toHaveAccessibleName(new RegExp(`${alice.username}’s shared screen`), LONG);
+      await expect.poll(() => shared.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBe(1280);
+      await callScreen(callee).getByRole('button', { name: 'Zoom in' }).click();
+      await expect(shared).toHaveAttribute('data-scale', '1.50');
+      captions.endStep('Alice shares her screen; Bob sees it full size and zooms in.');
+      await callScreen(caller).getByRole('button', { name: 'Stop sharing your screen' }).click();
+      await expect(shared).toHaveCount(0, LONG);
+    }
 
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
-    await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
-    // Both screens close by themselves about 1.5 s later (owner, 12 Dec 2026), without Close.
-    for (const page of [caller, callee]) await expect(callScreen(page)).toHaveCount(0, { timeout: 4000 });
-    captions.endStep('Ended: “Call ended” briefly, then both screens close by themselves.');
+    // Both screens close at once (owner, 16 Dec 2026), without Close.
+    for (const page of [callee, caller]) await closed(page);
+    captions.endStep('Ended: both screens close at once.');
     for (const [name, page] of [['caller', caller], ['callee', callee]] as const) {
       const lines = await messages(page).locator('[data-system="call"]').allTextContents().catch(() => ['(no log)']);
       console.log(`${name} records ${JSON.stringify(await page.evaluate(() => (window as unknown as { __socialhubCalls: { records: unknown } }).__socialhubCalls.records))} lines ${JSON.stringify(lines)} url ${page.url()}`);
@@ -492,9 +505,7 @@ test('a voice call becomes video both ways mid-call; the answering side hangs up
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await startChat(caller, bob.username);
@@ -511,10 +522,9 @@ test('a voice call becomes video both ways mid-call; the answering side hangs up
       await expect(remote).toBeVisible(LONG);
       await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBeGreaterThan(0);
     }
-    // Bob hangs up: Alice's screen says "Call ended" and closes by itself, like Bob's.
+    // Bob hangs up: Alice's screen closes at once, like Bob's (owner, 16 Dec 2026).
     await callScreen(callee).getByRole('button', { name: 'End call' }).click();
-    await expect(callScreen(caller).getByRole('status')).toHaveText('Call ended', LONG);
-    for (const page of [callee, caller]) await expect(callScreen(page)).toHaveCount(0, { timeout: 4000 });
+    for (const page of [callee, caller]) await closed(page);
   } finally {
     await Promise.all(contexts.map((c) => c.close()));
     await browser.close();
@@ -536,9 +546,7 @@ test('a relay this device cannot reach: both sides get a plain network reason, n
     await signUp(caller, alice);
     await signUp(callee, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connectRemotely(caller, callee, alice, bob);
     await startChat(caller, bob.username);

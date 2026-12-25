@@ -38,3 +38,6 @@ export async function ownPostOnProfile(page: Page, id: string): Promise<Locator>
   await expect(card).toBeVisible();
   return card;
 }
+
+/** When the latest own post was written: beside its place in the row, above the title in the refined design. */
+export const ownPostTime = (page: Page) => page.locator('[data-latest-own="list"] :is(.latest-own-meta, .section-kicker)');

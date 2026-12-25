@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { tick } from "#lib/haptics";
 import { backend } from "#lib/backend";
 import { demo, notify, saveDemo } from "#lib/demo";
@@ -11,7 +11,10 @@ import { setInterested } from "#lib/event-interest";
 import { conferenceLabel, starLocked } from "#lib/conference";
 import { SignupForm } from "./EventDetailParts";
 import { askCalendar } from "#lib/calendar-prompt";
+import { REFINED } from "#lib/refined";
 import ActionIcon from "./ActionIcon";
+import ActionRow from "./ActionRow";
+import Lucide from "./Lucide";
 import "./JoinButton.css";
 
 /**
@@ -19,7 +22,9 @@ import "./JoinButton.css";
  * account's private list; a member's event answers "going". Joining opens the calendar entry.
  * Apple: JoinButton.swift.
  */
-export default function JoinButton({ event, compact = false }: { event: EventItem; compact?: boolean }) {
+export default function JoinButton({ event, compact = false, row }: { event: EventItem; compact?: boolean;
+  /** The refined design's three-button row: `start` stands where the star would be when there is none (your own event). */
+  row?: { start?: ReactNode; end: ReactNode } }) {
   const guest = !!useGuestAccount();
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(false);
@@ -102,7 +107,7 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
     void run(() => set(true), "events.rsvpNoticeGoing", true);
   }
   const label = compact
-    ? t(pending ? RSVP_LABELS.pending : going ? "events.leave" : "events.join")
+    ? t(pending ? RSVP_LABELS.pending : going ? REFINED ? "events.statusGoing" : "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
   const star = !own && !pending && !declined && !over ? (
     <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={!!event.dummy || locked}
@@ -116,13 +121,23 @@ export default function JoinButton({ event, compact = false }: { event: EventIte
   const main = (
     <button type="button" data-component="JoinButton" aria-pressed={going || pending} disabled={over || declined || !!event.dummy || locked}
       className={["join-button", compact ? "compact" : "", going ? "going" : "", pending ? "pending" : ""].filter(Boolean).join(" ")}
-      onClick={press}>
+      aria-label={REFINED && compact && going ? t(RSVP_LABELS.leave) : undefined} onClick={press}>
       {!compact && <ActionIcon name={going ? "select" : "calendar"} size={20} />}
+      {compact && REFINED ? <Lucide name={going ? "check" : pending ? "clock" : "calendar-plus"} size={18} /> : null}
       {label}
     </button>
   );
+  const wide = row ? <ActionRow
+    start={!own && !pending && !declined && !over ? { icon: "star", label: t(RSVP_LABELS.interested), filled: interested, "aria-pressed": interested, disabled: !!event.dummy || locked, onClick: toggleInterest } : row.start}
+    main={{
+      icon: going ? "check" : pending ? "clock" : "calendar-plus", className: going || pending ? "chosen" : undefined, "aria-pressed": going || pending, disabled: over || declined || !!event.dummy || locked, onClick: press,
+      // Pressing it again leaves or withdraws: only the picture and a short word say so on the button.
+      name: over ? undefined : pending ? t(RSVP_LABELS.pending) : going ? t(RSVP_LABELS.leave) : undefined,
+      label: t(over ? "events.overShort" : pending ? "events.waitingShort" : going ? "events.statusGoing" : asks ? RSVP_LABELS.ask : RSVP_LABELS.join),
+    }}
+    end={row.end} /> : null;
   return <>
-    {compact ? <span className="join-actions">{star}{main}</span> : <>{main}{star}</>}
+    {wide ?? (compact ? <span className="join-actions">{REFINED ? null : star}{main}</span> : <>{main}{star}</>)}
     {!compact && locked ? <small className="event-muted" role="note">{t("events.starNeedsConference", { name: conferenceLabel(event) })}</small> : null}
     {!compact && declined ? <small className="event-muted" role="status">{t(RSVP_LABELS.declined)}</small> : null}
     {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}

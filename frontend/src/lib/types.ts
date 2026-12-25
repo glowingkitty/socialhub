@@ -5,7 +5,8 @@ export interface Comment { id: string; author: string; text: string;
    * who have not are shown as plain text. Absent: the demo's own sample network (met). */ metAuthor?: boolean;
   /** Your own comment on a public post while it is checked, or after the check stopped it. */ status?: 'pending' | 'blocked' | 'held';
   /** Why your comment was not published (statement of reasons). */ statement?: ModerationStatement;
-  editedAt?: string; }
+  editedAt?: string;
+  /** When it was written (accounts; the demo's older samples have none). */ createdAt?: string; }
 /**
  * A statement of reasons (docs/specs/posting.md "Strikes"): what was decided, why, that it was
  * automatic, and how to appeal. Shown only to the person it is about.

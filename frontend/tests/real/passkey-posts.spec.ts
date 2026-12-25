@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { openSettings } from '../settings';
+import { inNewLook } from '../refined';
+import { closeSettings, openSettings } from '../settings';
+import { openPasskeys } from '../security';
 import { account, addContact, cliDevice, enrollAuthenticator, mailCode, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
@@ -25,6 +27,12 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();
   expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
 
+  // Settings → Security says how many there are.
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  const security = await openSettings(page, 'Security');
+  if (await inNewLook(page)) await expect(security.getByTestId('security-passkeys')).toContainText('1');
+  await closeSettings(page);
+  await openAccount(page);
   await sheet.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Before you sign out' })).toHaveCount(0);
@@ -75,18 +83,20 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await signedIn(page, a);
   await expectContact(page, 'Fia Holm');
 
-  const security = await openSettings(page, 'Security');
-  await security.getByRole('button', { name: 'Rename passkey' }).click();
+  await openSettings(page, 'Security');
+  const keys = await openPasskeys(page);
+  await keys.getByRole('button', { name: 'Rename passkey' }).click();
   const rename = page.getByRole('dialog', { name: 'Rename passkey' });
   await rename.getByLabel('Passkey name').fill('Travel key');
   await rename.getByRole('button', { name: 'Rename passkey' }).click();
-  await expect(security.getByText('Travel key', { exact: true })).toBeVisible();
+  await expect(keys.getByText('Travel key', { exact: true })).toBeVisible();
   expect(bodies.some((body) => body.includes('Travel key'))).toBe(false);
 
-  await security.getByRole('button', { name: 'Remove passkey' }).click();
+  await keys.getByRole('button', { name: 'Remove passkey' }).click();
   const remove = page.getByRole('dialog', { name: 'Remove passkey' });
   await remove.getByRole('button', { name: 'Remove passkey' }).click();
-  await expect(security.getByText('Travel key', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Travel key', { exact: true })).toHaveCount(0);
+  await closeSettings(page);
 
   await page.goto('/#people');
   await openAccount(page);

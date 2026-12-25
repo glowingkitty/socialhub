@@ -548,5 +548,11 @@
   "loadingOlder": "Ältere Nachrichten werden geladen…",
   "startNotifications": "Mitteilungen",
   "startOn": "An",
-  "startMuted": "Stumm"
+  "startMuted": "Stumm",
+  "catchUpHeading": "Mal wieder melden?",
+  "yourTurn": "Du bist dran",
+  "sayHi": "Hallo sagen",
+  "a11yReplyTo": "{name} antworten",
+  "composerTo": "Nachricht an {name}",
+  "a11yCatchUpMore": "Weitere Möglichkeiten für {name}"
 }

@@ -1,0 +1,28 @@
+/* "Also posting via Buffer:" under the post composer (BufferChannels.tsx). */
+.buffer-channels { display: grid; gap: 4px; padding: 10px 12px; border-radius: 14px; background: var(--surface-soft); border: 1px solid var(--line); }
+.buffer-channels h3 { margin: 0 0 2px; font-size: .85rem; font-weight: 650; color: var(--muted); }
+.buffer-channels > ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.buffer-channels > ul > li + li { border-top: 1px solid var(--line); }
+.buffer-channel {
+  display: grid; grid-template-columns: 30px 1fr 26px; align-items: center; gap: 10px;
+  width: 100%; min-height: 48px; padding: 6px 0; background: transparent; text-align: start; border-radius: 10px;
+}
+:root button.buffer-channel, :root button.buffer-channel:not(:disabled):active { filter: none; }
+.buffer-channel[aria-checked=false] .buffer-channel-who, .buffer-channel[aria-checked=false] .buffer-channel-icon { opacity: .55; }
+.buffer-channel-icon .crosspost-platform-icon { width: 22px; height: 22px; }
+.buffer-channel-who { display: grid; min-width: 0; line-height: 1.25; }
+.buffer-channel-name { font-weight: 600; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buffer-channel-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buffer-channel-check {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px solid var(--line); color: var(--inverse);
+}
+.buffer-channel[aria-checked=true] .buffer-channel-check { background: var(--accent); border-color: var(--accent); }
+.buffer-channel:active { transform: scale(.98); }
+.buffer-channels .crosspost-problems { margin-inline-start: 40px; }
+.buffer-channels-note { margin: 2px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.buffer-channels-sent { margin-top: 4px; font-size: .8rem; color: var(--muted); }
+.buffer-channels-sent p { margin: 2px 0 0; white-space: pre-wrap; color: var(--ink); line-height: 1.4; }
+.buffer-channels-compact { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: .8rem; }
+.buffer-channels-mark .crosspost-platform-icon { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .buffer-channel:active { transform: none; } }

@@ -6,10 +6,18 @@
 import { useState } from "react";
 import { t } from "#lib/i18n";
 import { FIRST_ASK_AUDIENCE, type CheckinAudience, type CheckinSettings } from "#lib/checkins";
-import type { EventItem, SpaceItem } from "#lib/types";
+import type { EventItem, Person, SpaceItem } from "#lib/types";
 import BottomSheet from "./BottomSheet";
 import ActionIcon from "./ActionIcon";
 import AudienceIcon from "./AudienceIcon";
+import { useItemPicture } from "#lib/item-picture";
+import { avatarSrc } from "#lib/media";
+import { REFINED } from "#lib/refined";
+import { pictureType, typePictureColour } from "#lib/type-pictures";
+import { MainButton } from "./ActionRow";
+import { SheetToggle } from "./FormSheet";
+import Lucide from "./Lucide";
+import TypePicture from "./TypePicture";
 import "./Checkins.css";
 
 type Target = { kind: "event"; event: EventItem } | { kind: "space"; space: SpaceItem };
@@ -18,6 +26,8 @@ interface Props {
   target: Target;
   settings: CheckinSettings;
   busy: boolean;
+  /** People you met who are checked in there. */
+  here?: Person[];
   onClose: () => void;
   onCheckIn: (choice: { audience: CheckinAudience; notify: boolean }) => void;
 }
@@ -29,14 +39,34 @@ const AUDIENCES: { value: CheckinAudience; label: "checkins.audienceNobody" | "c
   { value: "close", label: "checkins.audienceClose", hint: "checkins.audienceCloseHint" },
 ];
 
-export default function CheckinSheet({ target, settings, busy, onClose, onCheckIn }: Props) {
+export default function CheckinSheet({ target, settings, busy, here = [], onClose, onCheckIn }: Props) {
   const ask = target.kind === "space" && !settings.asked;
   const [audience, setAudience] = useState<CheckinAudience>(ask ? FIRST_ASK_AUDIENCE : settings.audience);
   const [notify, setNotify] = useState(ask ? false : settings.notify);
+  const picture = useItemPicture(target.kind === "event" ? target.event : target.space, "feed");
   const title = target.kind === "event" ? target.event.title : target.space.title;
   const where = target.kind === "event"
     ? [target.event.date, target.event.time, target.event.venue].filter(Boolean).join(" · ")
     : target.space.address;
+  if (REFINED) {
+    const item = target.kind === "event" ? target.event : target.space;
+    const place = target.kind === "event" ? target.event.venue || title : title;
+    return <BottomSheet className="checkin-sheet refined" heading={t("checkins.areYouAt", { place })} note={target.kind === "event" && place !== title ? t("checkins.isOn", { title }) : where} data-component="CheckinSheet"
+      picture={picture.src ? <img src={picture.src} alt="" onError={picture.onError} /> : <TypePicture type={picture.type} />} tint={typePictureColour(pictureType(item))} onClose={onClose}
+      footer={<MainButton icon="map-pin" label={t("checkins.checkIn")} disabled={busy} onClick={() => onCheckIn({ audience, notify: audience !== "nobody" && notify })} />}>
+      {here.length ? <p className="checkin-here"><span>{here.slice(0, 3).map((person) => <img key={person.id} src={avatarSrc(person)} alt="" />)}</span>{t("checkins.friendsHere", { count: here.length })}</p> : null}
+      {ask ? <>
+        <div className="checkin-tiles" role="radiogroup" aria-label={t("checkins.whoToTell")}>
+          {AUDIENCES.map((option) => <label key={option.value} data-selected={audience === option.value ? "" : undefined}>
+            <input type="radio" name="checkin-audience" value={option.value} checked={audience === option.value} aria-description={t(option.hint)} onChange={() => setAudience(option.value)} />
+            {option.value === "nobody" ? <Lucide name="lock" size={28} /> : <AudienceIcon kind={option.value} size={28} />}<span>{t(option.label)}</span>
+          </label>)}
+        </div>
+        <div className="sheet-group"><SheetToggle icon="bell" checked={notify} disabled={audience === "nobody"} onChange={setNotify} note={t("checkins.alsoNotifyHint")}>{t("checkins.alsoNotify")}</SheetToggle></div>
+      </> : null}
+      <p className="checkin-sheet-explain">{t(target.kind === "event" ? "checkins.eventExplain" : "checkins.spaceExplain")}</p>
+    </BottomSheet>;
+  }
   return (
     <BottomSheet heading={title} onClose={onClose} className="checkin-sheet" data-component="CheckinSheet"
       footer={<button type="button" className="button primary checkin-sheet-go" disabled={busy}

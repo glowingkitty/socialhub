@@ -242,5 +242,7 @@
   "communityJoinRequests": "Beitrittsanfragen",
   "communityQuestions": "Fragen zum Beitritt",
   "communityQuestionsHint": "Gib bis zu fünf Fragen ein, eine pro Zeile.",
-  "communityNoRequests": "Keine offenen Beitrittsanfragen."
+  "communityNoRequests": "Keine offenen Beitrittsanfragen.",
+  "inviteSearchName": "Name suchen",
+  "inviteCount": "{count, number} einladen"
 }

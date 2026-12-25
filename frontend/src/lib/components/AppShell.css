@@ -211,12 +211,12 @@
 }
 /* Side-by-side layout: the detail pane keeps one gap to the window's top, right and bottom
    edges (owner request 30 Nov 2026; Apple AppShell.paneGap). */
-:root { --pane-gap: 14px; }
+/* --pane-gap and --list-column (the list beside an open item): styles.css. */
 @media (min-width: 900px) {
   .share-dialog.sc-appshell {
     --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
-    inset-block: var(--pane-gap) var(--pane-gap); inset-inline: 430px var(--pane-gap);
-    width: calc(100vw - 430px - var(--pane-gap));
+    inset-block: var(--pane-gap) var(--pane-gap); inset-inline: var(--list-column) var(--pane-gap);
+    width: calc(100vw - var(--list-column) - var(--pane-gap));
     height: calc(100dvh - 2 * var(--pane-gap));
     border-radius: 35px;
     box-shadow: var(--shadow);
@@ -242,12 +242,12 @@
 }
 @media (min-width: 900px) {
   .detail-open.sc-appshell .app-header:where(.sc-appshell) {
-    width: 430px;
+    width: var(--list-column);
     padding-inline-start: 24px;
     padding-inline-end: 31px;
   }
   .detail-open.sc-appshell .nav-position:where(.sc-appshell) {
-    inset-inline-start: 215px;
+    inset-inline-start: calc(var(--list-column) / 2);
   }
 }
 @media (max-width: 260px) {
@@ -448,7 +448,7 @@
 @media (min-width: 900px) {
   .context-open.sc-appshell .app-header:where(.sc-appshell),
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) {
-    width: 430px;
+    width: var(--list-column);
   }
   .context-open.sc-appshell .app-header:where(.sc-appshell) {
     padding-inline-start: 24px;
@@ -482,7 +482,7 @@
   .context-pane.sc-appshell,
   .context-pane.share-dialog.sc-appshell {
     inset-block: var(--pane-gap) var(--pane-gap); inset-inline: auto var(--pane-gap);
-    width: calc(100% - 430px - var(--pane-gap));
+    width: calc(100% - var(--list-column) - var(--pane-gap));
     height: calc(100dvh - 2 * var(--pane-gap));
     border: 1px solid var(--line);
     border-radius: 35px;
@@ -851,7 +851,7 @@
     width: 256px;
   }
   .app-shell.context-open > .add-fab.sc-appshell {
-    inset-inline-start: calc(430px - var(--row-edge) - 67px);
+    inset-inline-start: calc(var(--list-column) - var(--row-edge) - 67px);
     inset-inline-end: auto;
   }
   /* The 430px list column fits the nav and two edge controls. Stack extra
@@ -873,6 +873,49 @@
     --filter-control-left: var(--row-edge);
   }
 
+}
+/* Tablets in portrait: the buttons fit beside the centred tab bar, so they share its row (Apple
+   `BottomNav.fitsButtonsBeside`). An open chat's narrow list column keeps them stacked. */
+@media (min-width: 730px) and (max-width: 899px) and (min-height: 500px) {
+  .app-shell.sc-appshell:not(.chat-split) {
+    --row-center: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2);
+    --row-control-bottom: calc(var(--row-center) - 24px);
+  }
+  .app-shell:not(.chat-split) > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
+    inset-inline-start: calc(10px + var(--row-x, 0px));
+    bottom: var(--row-control-bottom);
+  }
+  .app-shell:not(.chat-split):has(> .grid-fab) > .map-fab.sc-appshell { --row-x: 56px; }
+  .app-shell:not(.chat-split):has(> .map-fab:not(.fab-hidden)):not(:has(> .grid-fab)) > .filter-fab.sc-appshell { --row-x: 56px; }
+  .app-shell:not(.chat-split):has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 112px; }
+  .app-shell:not(.chat-split) > .add-fab.sc-appshell { bottom: calc(var(--row-center) - 33.5px); }
+  .app-shell[data-chrome-hidden]:not(.chat-split) > :is(.add-fab, .filter-fab, .map-fab, .view-fab, .grid-fab, .options-fab).sc-appshell {
+    translate: none;
+  }
+  .app-shell:not(.chat-split) .shell-stage .filter-panel:not([data-profile-search]) {
+    --filter-control-bottom: var(--row-control-bottom);
+  }
+  /* The People tip sits above the row, not over the tab bar. */
+  .people-filter-tip { bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px); }
+  /* Detail screens and profiles keep the tab bar: their controls share its row too. */
+  html .context-pane .profile-view-section,
+  html .context-pane .detail-options-fab.sc-appshell {
+    --filter-control-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - 24px);
+    --bars-drop: 0px;
+  }
+  html .context-pane .detail-options-fab.sc-appshell { bottom: var(--filter-control-bottom); }
+  html .profile-post-compose-fab.sc-appshell {
+    --bars-drop: 0px;
+    bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) / 2 - 33.5px);
+  }
+  html .context-pane .profile-view-section :is(.map-fab, .grid-fab, .view-fab).sc-appshell { bottom: var(--filter-control-bottom); }
+  html .context-pane .profile-view-section .profile-view-controls:has(.grid-fab) .map-fab.sc-appshell,
+  html .context-pane .profile-view-section .profile-view-controls:has(.map-fab):not(:has(.grid-fab)) .filter-fab.sc-appshell {
+    inset-inline-start: calc(var(--profile-controls-left) + 56px);
+  }
+  html .context-pane .profile-view-section .profile-view-controls:has(.grid-fab) .filter-fab.sc-appshell {
+    inset-inline-start: calc(var(--profile-controls-left) + 112px);
+  }
 }
 /* The scroll fades are visible beneath the shell controls only. The gaps
    between the control groups keep their original page contrast. */
@@ -1008,3 +1051,6 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
   pointer-events: none;
   transition: none;
 }
+/* Learn more button (docs/specs/learn-more.md); hidden with the ••• menu on phone detail screens. */
+.more-info.sc-appshell { color: var(--ink); }
+.more-info.sc-appshell[hidden] { display: none !important; }

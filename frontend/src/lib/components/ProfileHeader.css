@@ -570,3 +570,24 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Refined (docs/ui/refined, `PhPerson`, `PadPersonOpen`, `MacPersonOpen`). */
+@media (min-width: 261px) {
+  html[data-design="refined"] :is(.context-pane.sc-appshell, body) .profile-page .profile-header[data-component="ProfileHeader"] { padding: 118px 16px 14px; --portrait: 156px; }
+  html[data-design="refined"] :is(.context-pane.sc-appshell, body) .profile-page .profile-header .header-circle[data-component="ProfileHeader"] { top: -540px; width: 760px; height: 760px; }
+  [data-design="refined"] .profile-header :is(.portrait-wrap, .portrait)[data-component="ProfileHeader"] { width: var(--portrait, 156px); height: var(--portrait, 156px); }
+  [data-design="refined"] .profile-header .portrait[data-component="ProfileHeader"] { box-shadow: 0 0 0 5px var(--profile-ground, var(--page)); }
+  [data-design="refined"] .profile-header h1[data-component="ProfileHeader"] { margin-top: 14px; font-size: 2rem; line-height: 40px; font-weight: var(--weight-semibold); }
+  [data-design="refined"] .profile-header .lives-in[data-component="ProfileHeader"] { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 6px; color: var(--ink); font-size: 1rem; font-weight: var(--weight-medium); line-height: 1.4; }
+  [data-design="refined"] .profile-header .lives-in > svg { flex: none; color: var(--accent); }
+  [data-design="refined"] .profile-header :is(.profile-last-seen, .profile-handle)[data-component="ProfileHeader"] { margin: 0; font-size: .8125rem; line-height: 1.4; }
+  [data-design="refined"] .profile-header .met-card { margin: 14px auto 0; }
+}
+.refined-actions { display: grid; justify-items: center; gap: 12px; margin-top: 20px; }
+.refined-actions .side-action.relation-trigger[data-component="ProfileHeader"] { width: 60px; min-width: 60px; height: 60px; border-radius: 50%; box-shadow: none; }
+.refined-more-action { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: none; color: var(--accent); font-size: .9375rem; font-weight: var(--weight-medium); }
+@media (min-width: 700px) {
+  html[data-design="refined"] :is(.context-pane.sc-appshell, body) .profile-page .profile-header[data-component="ProfileHeader"] { padding-top: 130px; --portrait: 172px; }
+  html[data-design="refined"] :is(.context-pane.sc-appshell, body) .profile-page .profile-header .header-circle[data-component="ProfileHeader"] { top: -1150px; width: 1400px; height: 1400px; }
+  [data-design="refined"] .profile-header .portrait[data-component="ProfileHeader"] { box-shadow: 0 0 0 6px var(--profile-ground, var(--page)); }
+}

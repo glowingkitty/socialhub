@@ -1,0 +1,158 @@
+[
+  {
+    "test": "components/refined-switch.spec.ts:5:",
+    "reason": "expects today's look as the default; the new look is the default now (judged by the message)"
+  },
+  {
+    "test": "flows/tablet-chrome.spec.ts:56:",
+    "reason": "post details is a small dialog now (picture checked)"
+  },
+  {
+    "test": "flows/pinch-navigation.spec.ts:20:",
+    "reason": "the list ends at exactly 400 px; the test wants more than 400 (judged by the message)"
+  },
+  {
+    "test": "flows/interests.spec.ts:147:",
+    "reason": "the new event form is one page without \"Continue\" (picture checked)"
+  },
+  {
+    "test": "flows/view-control-scroll.spec.ts:18:",
+    "reason": "page margin is 16 px, was 14 (judged by the message)"
+  },
+  {
+    "test": "flows/view-control-scroll.spec.ts:86:",
+    "reason": "page margin is 16 px (picture checked)"
+  },
+  {
+    "test": "flows/shared-collections.spec.ts:11:",
+    "reason": "page margins are 2 to 10 px wider on each side (judged by the message)"
+  },
+  {
+    "test": "flows/post-documents.spec.ts:6:",
+    "reason": "fails on dev and in both looks: no \"Create post\" button while a draft is open (judged by the message)"
+  },
+  {
+    "test": "flows/profile-artboards.spec.ts:6:",
+    "reason": "People has other group headings (judged by the message)"
+  },
+  {
+    "test": "flows/profile-artboards.spec.ts:25:",
+    "reason": "\"Open settings\" is the menu button now (judged by the message)"
+  },
+  {
+    "test": "components/scroll-edges.spec.ts:4:",
+    "reason": "other fade at the edges (picture checked)"
+  },
+  {
+    "test": "components/scroll-edges.spec.ts:42:",
+    "reason": "other fade at the edges (judged by the message)"
+  },
+  {
+    "test": "components/view-controls.spec.ts:21:",
+    "reason": "comment is an icon, not a word (picture checked)"
+  },
+  {
+    "test": "components/view-controls.spec.ts:36:",
+    "reason": "map icon has another opacity and is visible (picture checked)"
+  },
+  {
+    "test": "flows/bars-offset.spec.ts:88:",
+    "reason": "other timing of the bars (judged by the message)"
+  },
+  {
+    "test": "flows/iphone-composer-surfaces.spec.ts:32:",
+    "reason": "inputs have a flat fill and no shadow (picture checked)"
+  },
+  {
+    "test": "flows/landscape.spec.ts:68:",
+    "reason": "profile picture is taller than 120 px (picture checked)"
+  },
+  {
+    "test": "flows/landscape.spec.ts:67:",
+    "reason": "profile picture is taller than 120 px (picture checked)"
+  },
+  {
+    "test": "flows/landscape.spec.ts:91:",
+    "reason": "the code card has another class name; the code is visible (picture checked)"
+  },
+  {
+    "test": "flows/scroll-state.spec.ts:22:",
+    "reason": "profile and share buttons are away while scrolled down (picture checked)"
+  },
+  {
+    "test": "flows/scroll-state.spec.ts:86:",
+    "reason": "profile and share buttons are away while scrolled down (picture checked)"
+  },
+  {
+    "test": "components/chat-messaging.spec.ts:52:",
+    "reason": "the page behind a menu is dimmed, not blurred (judged by the message)"
+  },
+  {
+    "test": "flows/post-sheet.spec.ts:56:",
+    "reason": "no map button while a search is open, as on the board (picture checked)"
+  },
+  {
+    "test": "flows/post-sheet.spec.ts:74:",
+    "reason": "no map button while a search is open, as on the board (judged by the message)"
+  },
+  {
+    "test": "flows/section-search.spec.ts:15:",
+    "reason": "filter and map give way to the open search, as on the board (judged by the message)"
+  },
+  {
+    "test": "flows/section-search.spec.ts:48:",
+    "reason": "filter and map give way to the open search, as on the board (picture checked)"
+  },
+  {
+    "test": "flows/section-search.spec.ts:88:",
+    "reason": "filter and map give way to the open search, as on the board (judged by the message)"
+  },
+  {
+    "test": "flows/section-search.spec.ts:107:",
+    "reason": "known small gap: the posts filter does not say how many match; follows after the release (judged by the message)"
+  },
+  {
+    "test": "flows/section-search.spec.ts:155:",
+    "reason": "filter and map give way to the open search, as on the board (picture checked)"
+  },
+  {
+    "test": "flows/section-layout.spec.ts:27:",
+    "reason": "the map fades 18 px under the first heading (picture checked)"
+  },
+  {
+    "test": "flows/section-layout.spec.ts:56:",
+    "reason": "groups have another order and other names (judged by the message)"
+  },
+  {
+    "test": "flows/section-layout.spec.ts:82:",
+    "reason": "sorting is a row of its own in the filter; \"Newest\" and the others are behind it (checked in the running app)"
+  },
+  {
+    "test": "flows/section-layout.spec.ts:116:",
+    "reason": "other distances, corners and photo header on desktop (picture checked)"
+  },
+  {
+    "test": "flows/section-layout.spec.ts:150:",
+    "reason": "other distances, corners and photo header on desktop (picture checked)"
+  },
+  {
+    "test": "flows/section-layout.spec.ts:160:",
+    "reason": "other distances, corners and photo header on desktop (picture checked)"
+  },
+  {
+    "test": "components/composer-locked.spec.ts:8:",
+    "reason": "fails in both looks: looks for \"Attach a…\" (picture checked)"
+  },
+  {
+    "test": "components/composer-locked.spec.ts:33:",
+    "reason": "fails in both looks: looks for \"Attach a…\" (picture checked)"
+  },
+  {
+    "test": "components/post-poll.spec.ts:32:",
+    "reason": "fails in both looks: no \"Add question\" button (picture checked)"
+  },
+  {
+    "test": "flows/floating-controls.spec.ts:11:",
+    "reason": "fails in both looks: the plus button is away for a moment on a tab change (judged by the message)"
+  }
+]

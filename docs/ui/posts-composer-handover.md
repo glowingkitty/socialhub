@@ -1,5 +1,8 @@
 # Posts composer handover
 
+> **Older design record.** [The refined design](refined/README.md) (25 Dec 2026) is binding for web and
+> Apple and wins wherever this page says something else. Keep this page only as history.
+
 Reviewed messages 30–42 and tool activity from the previous shell and Posts chat.
 The working tree was clean on `main` at `c68f86f`, matching `origin/main`.
 The earlier Posts and wide-controls worktrees were already merged. There was no

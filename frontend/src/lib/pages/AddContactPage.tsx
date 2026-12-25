@@ -2,6 +2,7 @@ import { parseGroupInvite } from "#lib/group-invite";
 import { queueConnectionScan } from "#lib/connection-scan";
 import { parseConnectionQr } from "#lib/connection-qr";
 import { takeAccepted } from "#lib/accepted-contact";
+import { takeAddHandoff } from "#lib/add-handoff";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "#lib/components/PersonIcon";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
@@ -148,11 +149,14 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   // Just accepted a connection request in People: "where you met" for them, prefilled with the
   // private name and photo they sent (docs/specs/invite-links.md).
   const [accepted] = useState(() => (editing || initialView !== "scan" ? null : takeAccepted()));
-  const [mode, setMode] = useState<Mode>(editing || initialView !== "scan" || accepted ? "form" : "scan");
+  // Found on the refined "Share my profile" page (lib/add-handoff.ts): goes on from there.
+  const [handed] = useState(() => (editing || initialView !== "scan" || accepted ? null : takeAddHandoff()));
+  const [handing, setHanding] = useState(!!handed && handed.kind !== "form");
+  const [mode, setMode] = useState<Mode>(editing || initialView !== "scan" || accepted || handed?.kind === "form" ? "form" : "scan");
   const [draft, setDraft] = useState<ContactDraft | null>(() =>
     editing ? draftFromContact(editing) : accepted
       ? { ...emptyDraft(), name: accepted.name, accounts: [profileLinkAccount(accepted.personId)] }
-      : initialView !== "scan" ? emptyDraft() : null,
+      : initialView !== "scan" || handed?.kind === "form" ? emptyDraft() : null,
   );
   const [scanPlatform, setScanPlatform] = useState<TypedPlatform | null>(null);
   const [focusName, setFocusName] = useState(false);
@@ -206,6 +210,16 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     if (initialView === "add-platform" && !editing) setScanPlatform("instagram");
     if (initialView === "add-platform") changeMode("scan");
   }, []);
+
+  useEffect(() => {
+    if (!handed) return;
+    // After the sheet around the page has taken the focus.
+    if (handed.kind === "form") requestAnimationFrame(() => setFocusName(true));
+    else if (handed.kind === "person") select(handed.person);
+    else if (handed.kind === "account" ? !accept(handed.parsed, handed.via) : !scanned(handed.text)) setHanding(false);
+  }, []);
+  // The camera stays off until what was handed over is in the form.
+  useEffect(() => { if (mode === "form") setHanding(false); }, [mode]);
 
   // Editing another contact through the URL replaces the draft.
   useEffect(() => {
@@ -340,7 +354,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   // Camera: requested only while the scanner shows, released when it closes or a code is read.
   useEffect(() => {
-    if (mode !== "scan" || transitioning || !camera || !scanOpen) return;
+    if (mode !== "scan" || transitioning || handing || !camera || !scanOpen) return;
     const abort = new AbortController();
     let stream: MediaStream | null = null;
     setCameraState({ status: "starting" });
@@ -377,7 +391,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       stream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [mode, transitioning, camera, cameraAttempt, scanOpen]);
+  }, [mode, transitioning, handing, camera, cameraAttempt, scanOpen]);
 
   // Minimized scanner (desktop): the username search is the main action.
   useEffect(() => {

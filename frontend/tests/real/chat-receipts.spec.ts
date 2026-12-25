@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { proofCaptions } from './proof';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
-import { openSettings } from '../settings';
+import { account, openAccount, signUp, type Account, entitle } from './backend';
+import { closeSettings, openSettings } from '../settings';
 
 // Marco, 6 Dec 2026: end-to-end encrypted Delivered and Read. Delivered always; Read only while
 // both people in a one-to-one chat have read receipts on (reciprocal); off by default
@@ -57,18 +57,30 @@ test('Delivered always; Read only when both have read receipts on; either side t
   try {
     await signUp(page, a);
     await signUp(friend, b);
-    for (const x of [a, b]) { const cli = cliDevice(); await cli.login(x.email); cli.run(['development-entitlement']); }
+    for (const x of [a, b]) await entitle(x);
     await connect(page, friend, a, b);
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(b.username) }).click({ timeout: 30_000 });
     await log(page).waitFor();
+    // Bob has seen the empty chat and loses his connection, so his device can't have the message.
+    await openChatWith(friend, a.username);
+    await friend.waitForTimeout(5_000); // a few refreshes: his app has read the chat, still empty
+    await friend.getByRole('button', { name: 'Back to chats' }).first().click();
+    await expect(log(friend)).toHaveCount(0);
+    await other.setOffline(true);
     await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Did it arrive?');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(status(page, 'Sent')).toBeVisible({ timeout: 45_000 });
 
-    // Bob's browser gets it (he even opens the chat): Delivered, never Read (off by default).
-    await openChatWith(friend, a.username);
+    // He opens the chat before the message is there: once it arrives it is still marked as new.
+    // From the list, without a page load: his app keeps running.
+    await friend.getByRole('button', { name: new RegExp(`^Open conversation with ${a.username}`) }).first().click();
+    await log(friend).waitFor();
+    await friend.waitForTimeout(1_000); // the chat has looked at this device's copy
+    await expect(log(friend).getByText('Did it arrive?', { exact: true })).toHaveCount(0);
+    await other.setOffline(false);
+    // Bob's browser gets it: Delivered, never Read (off by default).
     await expect(log(friend).getByText('Did it arrive?', { exact: true })).toBeVisible({ timeout: 45_000 });
     const firstUnread = log(friend).locator(".chat-unread-divider");
     await expect(firstUnread).toHaveText("1 new message");
@@ -97,8 +109,9 @@ test('Delivered always; Read only when both have read receipts on; either side t
     const toggle = menu.getByTestId('read-receipts-default');
     await expect(toggle).not.toBeChecked();
     await toggle.check();
-    await expect(menu.getByRole('group', { name: 'Read receipts' }).getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
-    await friend.keyboard.press('Escape');
+    await expect(menu.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
+    // On a phone Settings covers the chats until it is closed.
+    await closeSettings(friend);
     await openChatWith(friend, a.username);
     await expect(status(page, 'Read')).toBeVisible({ timeout: 60_000 });
     await expect(log(friend).locator(".chat-unread-divider")).toHaveCount(0);

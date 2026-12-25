@@ -54,14 +54,18 @@ export function isStrangerPhoto(message: Message, index: number) {
     && !demo.people.some((person) => person.id === message.authorId && person.connected);
 }
 
+export function setStrangerPhotoProtection(on: boolean) {
+  enabled = on;
+  try { localStorage.setItem(setting, enabled ? "on" : "off"); } catch { /* Session setting still applies. */ }
+  changed();
+}
+
 export function ChatPhotoProtectionSetting() {
   const block = useStrangerPhotoSetting();
   return <div className="reminder-settings">
     <label className="call-relay-toggle">
       <input type="checkbox" role="switch" checked={block} onChange={(event) => {
-        enabled = event.currentTarget.checked;
-        try { localStorage.setItem(setting, enabled ? "on" : "off"); } catch { /* Session setting still applies. */ }
-        changed();
+        setStrangerPhotoProtection(event.currentTarget.checked);
       }} />
       <span>{t("chats.blockStrangerNudity")}</span>
     </label>

@@ -1,6 +1,9 @@
 import { interestLabel, isShared } from "#lib/interests";
 import { t, useLanguage } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import { interestIcon } from "#lib/interest-icons";
 import { LockGlyph } from "./InterestGlyphs";
+import Lucide from "./Lucide";
 import "./InterestChips.css";
 
 interface Props {
@@ -29,7 +32,7 @@ export default function InterestChips({ items, mine: viewer, own = false }: Prop
           return (
             <li key={key} className={["interest-chip", both ? "shared" : "", own && hidden ? "private" : ""].filter(Boolean).join(" ")}
               data-interest={key} data-shared={both || undefined} data-component="InterestChips">
-              {own && hidden ? <LockGlyph /> : null}
+              {own && hidden ? <LockGlyph size={REFINED ? 17 : undefined} /> : REFINED ? <Lucide name={interestIcon(key)} size={17} /> : null}
               <span>{interestLabel(key)}</span>
               {both ? <span className="sr-only">{t("interests.a11yBothLikeSuffix")}</span> : null}
               {own && hidden ? <span className="sr-only">{t("interests.a11yPrivateSuffix")}</span> : null}

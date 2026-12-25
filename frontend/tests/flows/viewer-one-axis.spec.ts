@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { step } from "../post-views";
+import { inNewLook } from "../refined";
 
 // Marco, 27 Nov: the fullscreen viewer moves between items up and down only; hidden controls
 // stay hidden across items until a tap; the up and down arrows are subtle translucent chevrons.
@@ -58,7 +60,7 @@ test("pulling down past the first feed item closes the viewer", async ({ page })
   const item = viewer.locator(".viewer-item");
   while (await previous.isVisible()) {
     const current = (await item.elementHandle())!;
-    await previous.click();
+    await step(previous);
     await expect.poll(() => current.evaluate(element => element.isConnected)).toBe(false);
   }
   const box = (await stage.boundingBox())!;
@@ -101,9 +103,17 @@ test("hidden controls stay hidden across items until a tap shows them", async ({
 
 test("up and down are subtle translucent chevrons: no border, no solid fill, 44px targets", async ({ page }) => {
   const { viewer } = await open(page);
+  const refined = await inNewLook(page);
   for (const name of ["Next media"]) {
     const arrow = viewer.getByRole("button", { name, exact: true });
     await expect(arrow.locator("svg")).toBeVisible();
+    if (refined && page.viewportSize()!.width < 900) {
+      // Touch swipes there; the keyboard still finds the arrow.
+      await expect(arrow).toHaveCSS("opacity", "0");
+      await page.keyboard.press("Tab");
+      await arrow.focus();
+      await expect(arrow).toHaveCSS("opacity", "1");
+    }
     const style = await arrow.evaluate((element) => {
       const own = getComputedStyle(element);
       const disc = getComputedStyle(element, "::before");
@@ -118,9 +128,11 @@ test("up and down are subtle translucent chevrons: no border, no solid fill, 44p
     expect(style.width).toBeGreaterThanOrEqual(44);
     expect(style.height).toBeGreaterThanOrEqual(44);
     const alpha = Number(/rgba\(.*,\s*([\d.]+)\)/.exec(style.disc)?.[1] ?? 1);
-    expect(alpha).toBeLessThan(0.5);
-    expect(style.blur).toContain("blur");
+    // The refined design has round dark buttons here (measured in refined-posts.spec.ts).
+    if (!refined) expect(alpha).toBeLessThan(0.5);
+    if (!refined) expect(style.blur).toContain("blur");
     // No ring for a mouse click; the ring is for keyboard focus only (:focus-visible).
+    if (refined && page.viewportSize()!.width < 900) return;
     await arrow.click();
     expect(await arrow.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
   }

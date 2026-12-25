@@ -29,12 +29,15 @@ test("guests can open community event and space details @phone", async ({ page }
   await page.goto("/#events");
   await page.getByRole("button", { name: "View Community Repair Night", exact: true }).click();
   const event = page.getByRole("region", { name: "Event details", exact: true });
-  await expect(event.getByRole("link", { name: "Source Community Workshop" })).toHaveAttribute("href", source.url);
+  // An event has one action, its website, which falls back to the listing it came from.
+  await expect(event.getByRole("link", { name: "Open website (Community Workshop)" })).toHaveAttribute("href", source.url);
   await event.getByRole("button", { name: "Back to Events", exact: true }).click();
   await expect(event).toHaveCount(0);
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Spaces", exact: true }).click();
   await page.getByRole("button", { name: "View Community Workshop", exact: true }).click();
   const space = page.getByRole("region", { name: "Space details", exact: true });
-  await expect(space.getByRole("link", { name: "Source Community Workshop" })).toHaveAttribute("href", source.url);
+  await space.getByRole("tab", { name: "About", exact: true }).click();
+  // A space credits its listing with a plain link named after the source (94b701748).
+  await expect(space.locator(".gathering-source").getByRole("link", { name: "Community Workshop", exact: true })).toHaveAttribute("href", source.url);
 });

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inNewLook } from '../refined';
 
 // Marco, 28 Nov 2026 (docs/specs/group-chats.md): "New group" lives in the existing plus /
 // "Start a conversation" chooser; group info manages members, admins, name, photo, mute and
@@ -36,7 +37,7 @@ test('create a group from the chooser, chat, and find it with the Groups filter'
   await page.goto('/#chats');
   await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Filter chats', exact: true });
-  await panel.getByRole('tab', { name: 'Groups', exact: true }).click();
+  await panel.getByRole('tab', { name: 'Groups', exact: true }).or(panel.locator('.choice-pill').filter({ has: page.getByRole('radio', { name: 'Groups', exact: true }) })).click();
   await panel.getByRole('button', { name: 'Show results', exact: true }).click();
   const row = page.getByRole('button', { name: /^Open conversation with Climbing crew, group/ });
   await expect(row).toBeVisible();
@@ -73,7 +74,8 @@ test('invite people: the 4 most recent chats, a search for more, no relationship
   await dialog.getByLabel('Group name').fill('Picnic');
   await dialog.getByRole('button', { name: 'Next' }).click();
   const invite = page.getByRole('dialog', { name: 'Invite people' });
-  await expect(invite.getByText('Recent chats')).toBeVisible();
+  // The refined sheet shows the same four without a heading.
+  if (!await inNewLook(page)) await expect(invite.getByText('Recent chats')).toBeVisible();
   const people = invite.getByRole('group', { name: 'People' });
   await expect(people.getByRole('checkbox')).toHaveCount(4);
   // The newest chat comes first: write to someone further down, and they move to the top.
@@ -91,12 +93,15 @@ test('invite people: the 4 most recent chats, a search for more, no relationship
   await again.getByRole('button', { name: 'Next' }).click();
   await expect(people.getByRole('checkbox').first()).toContainText(fourth);
   await expect(people.getByRole('checkbox')).toHaveCount(4);
-  await expect(people).not.toContainText('Close friend');
-  await expect(people).not.toContainText('Met');
-  await invite.getByRole('searchbox', { name: 'Search for more people' }).fill('noah');
+  // The refined board says under each name how you know them; the earlier sheet never did.
+  if (!await inNewLook(page)) {
+    await expect(people).not.toContainText('Close friend');
+    await expect(people).not.toContainText('Met');
+  }
+  await invite.getByRole('searchbox').fill('noah');
   await expect(people.getByRole('checkbox')).toHaveCount(1);
   await people.getByRole('checkbox', { name: /^Noah/ }).click();
-  await invite.getByRole('searchbox', { name: 'Search for more people' }).fill('');
+  await invite.getByRole('searchbox').fill('');
   // Someone chosen through the search stays listed with the recent people.
   await expect(people.getByRole('checkbox', { name: /^Noah/ })).toHaveAttribute('aria-checked', 'true');
   await expect(invite.getByText('1 selected')).toBeVisible();
@@ -130,9 +135,10 @@ test('group info: rename, add, make admin, remove and leave, each with a line in
   await expect(info(page).getByRole('heading', { name: 'Supper club 🍝' })).toBeVisible();
 
   await info(page).getByRole('button', { name: 'Add people' }).click();
-  const adding = page.getByRole('dialog', { name: 'Add people' });
+  const refined = await inNewLook(page);
+  const adding = page.getByRole('dialog', { name: refined ? 'Invite people' : 'Add people' });
   await adding.getByRole('checkbox', { name: /^Ben/ }).click();
-  await adding.getByRole('button', { name: 'Add', exact: true }).click();
+  await adding.getByRole('button', { name: refined ? /^Invite 1/ : 'Add', exact: true }).click();
   await expect(info(page).getByText('4 members · end-to-end encrypted')).toBeVisible();
 
   await info(page).getByRole('button', { name: 'Options for Lena' }).click();

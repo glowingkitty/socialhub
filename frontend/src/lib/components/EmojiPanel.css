@@ -148,3 +148,29 @@
     overflow: hidden;
   }
 }
+
+/* The refined design (docs/ui/refined, R2Emoji and R2Stickers): tabs on top, line icons. */
+[data-design="refined"] .emoji-panel[data-component="EmojiPanel"] { --emoji-panel-height: 380px; gap: 14px; padding: 14px 16px 0; border: 0; border-radius: 28px 28px 0 0; background: var(--surface); overflow: hidden; }
+[data-design="refined"] .panel-body[data-component="EmojiPanel"] { gap: 10px; }
+[data-design="refined"] .panel-tabs[data-component="EmojiPanel"] { flex: none; gap: 0; padding: 4px; border: 0; border-radius: 28px; background: var(--page); }
+[data-design="refined"] .panel-tab[data-component="EmojiPanel"] { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 40px; min-height: 40px; padding: 0; border-radius: 24px; font-size: 1rem; font-weight: var(--weight-medium); }
+[data-design="refined"] .panel-tab[data-component="EmojiPanel"][aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
+[data-design="refined"] .panel-top[data-component="EmojiPanel"], [data-design="refined"] .categories.packs[data-component="EmojiPanel"] { flex: none; padding: 0; }
+[data-design="refined"] .categories[data-component="EmojiPanel"] { justify-content: space-between; gap: 2px; }
+[data-design="refined"] .categories.packs[data-component="EmojiPanel"] { justify-content: flex-start; gap: 8px; }
+[data-design="refined"] .category[data-component="EmojiPanel"] { flex: 0 1 44px; min-width: 36px; width: 44px; height: 44px; border-radius: 16px; color: var(--muted); }
+[data-design="refined"] .category[data-component="EmojiPanel"][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+[data-design="refined"] .category.pack[data-component="EmojiPanel"] { flex: none; width: 52px; height: 48px; }
+[data-design="refined"] .category.pack[data-component="EmojiPanel"] img { width: 34px; height: 34px; }
+[data-design="refined"] .category.manage[data-component="EmojiPanel"] { margin-inline-start: auto; }
+.emoji-search-row { display: flex; align-items: center; gap: 4px; }
+[data-design="refined"] .emoji-search[data-component="EmojiPanel"] { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 22px; }
+[data-design="refined"] .panel-scroll[data-component="EmojiPanel"] { padding: 0 0 20px; }
+[data-design="refined"] .panel-heading[data-component="EmojiPanel"] { margin: 4px 0 6px; font-size: .8125rem; font-weight: var(--weight-medium); }
+[data-design="refined"] .emoji-grid[data-component="EmojiPanel"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+[data-design="refined"] .emoji-cell[data-component="EmojiPanel"] { height: 46px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--font-family); font-size: 2rem; }
+[data-design="refined"] .sticker-grid[data-component="EmojiPanel"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 700px) {
+  [data-design="refined"] .emoji-panel[data-component="EmojiPanel"] { gap: 16px; border-radius: 28px; background: var(--surface-strong); box-shadow: 0 10px 40px var(--shade); }
+  [data-design="refined"] .emoji-grid[data-component="EmojiPanel"] { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}

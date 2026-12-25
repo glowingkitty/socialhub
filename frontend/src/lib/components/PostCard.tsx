@@ -23,6 +23,8 @@ import { useContext, useLayoutEffect, useRef, useState, useId } from "react";
 import { useStore } from "#lib/store";
 import { useLocalValue } from "./component-state";
 import "./PostCard.css";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import type { Person, Post } from "#lib/types";
 import { personById, saveDemo } from "#lib/demo";
 import Icon from "./Icon";
@@ -65,6 +67,8 @@ interface Props {
   onMediaOpen?: (index: number) => void;
   startsWithComments?: boolean;
 }
+/** From this length the card may grow taller than the screen instead of squeezing its media (PostCard.css). */
+const LONG_TEXT = 500;
 export default function PostCard(props: Props) {
   useStore();
   const { post, query, onAuthor, onMediaOpen, startsWithComments = false } = props;
@@ -92,7 +96,7 @@ export default function PostCard(props: Props) {
   const unavailable = pending && mediaUnavailable(post);
   const ai = postHasAi(post);
   const videoPlaceholderVisible = !!post.video && videoOff(post.video);
-  const heart = useRef<SVGSVGElement>(null);
+  const heart = useRef<SVGSVGElement & HTMLSpanElement>(null);
   const burst = useRef<HTMLSpanElement>(null);
   const count = useRef<HTMLSpanElement>(null);
   const [liking, setLiking] = useState(false);
@@ -237,10 +241,43 @@ export default function PostCard(props: Props) {
         ]
           .filter(Boolean)
           .join(" ")}
+        data-long-text={post.text.length > LONG_TEXT || post.text.split("\n").length > 8 || undefined}
         data-component="PostCard"
       >
         <header data-component="PostCard">
-          <div className="post-head-row" data-component="PostCard">
+          {REFINED ? (
+            // Picture and name open the author's profile; the line below has its own buttons:
+            // who can see it (Post details), the share link and the place.
+            <div className="post-head" data-component="PostCard">
+              <Author onClick={props.guestPublic ? undefined : () => onAuthor(author.id)} className="author"
+                aria-label={props.guestPublic ? undefined : own ? t("posts.a11yOpenYourProfile") : t("posts.a11yOpenProfile", { name: postAuthorName(author, post, shared, own) })}
+                aria-describedby={props.guestPublic ? undefined : authorMetaId} data-component="PostCard">
+                <img src={avatarSrc(author)} alt="" width={48} height={48} className="avatar" data-component="PostCard" />
+                <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared, own)} query={query} /></strong>
+              </Author>
+              <div className="post-meta" data-component="PostCard">
+                {shared ? null : <button type="button" className="post-audience-icon" data-audience={post.audience} data-post-action="audience"
+                  aria-label={t("posts.details")} title={t(AUDIENCE_LABEL[post.audience])} data-component="PostCard" onClick={() => setDialog("details")}>
+                  <AudienceIcon kind={post.audience} size={14} external={external} />
+                </button>}
+                {own && !asPublic && post.sharedByLink && post.audience !== "public" ? <button type="button" className="post-link-icon" data-shared-by-link data-post-action="link"
+                  aria-label={t("posts.a11ySharedByLink")} title={t("posts.sharedByLinkHint")} data-component="PostCard" onClick={() => { if (!sharing) toggle("share"); }}>
+                  <Lucide name="link" size={14} />
+                </button> : null}
+                <span id={authorMetaId} className="post-meta-time" data-component="PostCard">
+                  {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}
+                  {post.editedAt ? <span className="post-edited" data-edited title={t("posts.editedAt", { date: dayFirstDate(post.editedAt, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}
+                    data-component="PostCard"> {t("posts.editedMark")}</span> : null}
+                </span>
+                {post.location ? <>
+                  <span aria-hidden="true">·</span>
+                  {shared ? <span className="post-place" title={t("posts.sharedFrom", { place: locationText(post.location) })} data-component="PostCard">{locationText(post.location)}</span>
+                    : <button type="button" className="post-place" data-post-action="location" aria-label={t("posts.showOnMap", { place: locationText(post.location) })}
+                      onClick={openLocation} data-component="PostCard"><Highlight text={locationText(post.location)} query={query} /></button>}
+                </> : null}
+              </div>
+            </div>
+          ) : <div className="post-head-row" data-component="PostCard">
           {/* The picture and name are one tap target of their own: the author's profile on its
               Posts tab, never the post (owner request, 6 Dec 2026). */}
           <Author
@@ -299,9 +336,9 @@ export default function PostCard(props: Props) {
                 onClick={() => setDialog("details")}>
                 <AudienceIcon kind={post.audience} external={external} />
               </button> : null}
-          </div>
+          </div>}
           {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">{t("posts.paidLabel")}</p> : null}
-          {post.location && !shared ? (
+          {post.location && !shared && !REFINED ? (
             // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
             <button type="button" className="post-location-button" data-component="PostCard" onClick={openLocation}>
               {t("posts.showOnMap", { place: locationText(post.location) })}
@@ -315,7 +352,7 @@ export default function PostCard(props: Props) {
                 const box = event.currentTarget.getBoundingClientRect();
                 setMenu(menu ? null : { x: box.right, y: box.bottom + 6, opener: event.currentTarget });
               }}>
-              <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3.5" cy="9" r="1.6" fill="currentColor" /><circle cx="9" cy="9" r="1.6" fill="currentColor" /><circle cx="14.5" cy="9" r="1.6" fill="currentColor" /></svg>
+              {REFINED ? <Lucide name="ellipsis" size={20} /> : <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="3.5" cy="9" r="1.6" fill="currentColor" /><circle cx="9" cy="9" r="1.6" fill="currentColor" /><circle cx="14.5" cy="9" r="1.6" fill="currentColor" /></svg>}
             </button>
           ) : null}
         </header>
@@ -353,7 +390,7 @@ export default function PostCard(props: Props) {
         {/* Only the author: where this public post was cross-posted through Buffer. */}
         {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay={!props.sharedLink} covered={fullscreenRef.current !== null} onPlaying={setAudioPlaying} />}
         <p
-          className={["post-text"].filter(Boolean).join(" ")}
+          className="post-text"
           data-component="PostCard"
         >
           <Highlight text={reference?.text ?? gatherings.text} query={query} />
@@ -452,23 +489,23 @@ export default function PostCard(props: Props) {
           >
             <span className="heart-wrap" data-component="PostCard">
               <span ref={burst} className="like-burst" aria-hidden="true" data-component="PostCard" />
-              <svg ref={heart} className="heart" width="24" height="22" viewBox="0 0 24 22" aria-hidden="true" data-component="PostCard">
+              {REFINED ? <span ref={heart} className="heart-icon"><Lucide name="heart" size={23} filled={post.liked} /></span> : <svg ref={heart} className="heart" width="24" height="22" viewBox="0 0 24 22" aria-hidden="true" data-component="PostCard">
                 <path d="M12 20.3 10.6 19C5.4 14.4 2 11.3 2 7.5A5.4 5.4 0 0 1 7.5 2c1.7 0 3.4.8 4.5 2.1A6 6 0 0 1 16.5 2 5.4 5.4 0 0 1 22 7.5c0 3.8-3.4 6.9-8.6 11.5L12 20.3Z" />
-              </svg>
+              </svg>}
             </span>
             <span ref={count} className="like-count" aria-hidden="true" data-component="PostCard">
-              {post.likes}
+              {REFINED && !post.likes ? null : post.likes}
             </span>
           </button>
           <button type="button" aria-expanded={panel === "comments"} aria-controls={panel === "comments" ? panelId : undefined}
-            data-post-action="comments" onClick={() => toggle("comments")} className="counts" data-component="PostCard">
-            <Icon name="comment" width={16} height={16} />
-            <span>{commentLabel}</span>
+            data-post-action="comments" onClick={() => toggle("comments")} className="counts" aria-label={REFINED ? [t("posts.commentsHeading"), post.comments.length ? commentLabel : ""].filter(Boolean).join(", ") : undefined} data-component="PostCard">
+            {REFINED ? <><Lucide name="message-circle" size={23} />{post.comments.length ? <span>{post.comments.length}</span> : null}</> : <><Icon name="comment" width={16} height={16} />
+            <span>{commentLabel}</span></>}
           </button>
           {shareable ? (
             <button type="button" aria-haspopup="dialog" aria-expanded={sharing}
-              data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" data-component="PostCard">
-              <Icon name="share" width={18} height={18} /> {t("posts.share")}
+              data-post-action="share" onClick={() => toggle("share")} className="icon-action post-share-action" aria-label={REFINED ? t("posts.share") : undefined} data-component="PostCard">
+              {REFINED ? <Lucide name="share-2" size={23} /> : <><Icon name="share" width={18} height={18} /> {t("posts.share")}</>}
             </button>
           ) : null}
         </footer>}
@@ -476,7 +513,7 @@ export default function PostCard(props: Props) {
         {mountedPanel && (
           <div id={panelId} ref={revealRef} className="comments-reveal" data-panel={mountedPanel} data-open={open || undefined} data-component="PostCard" inert={!open}>
             <div data-component="PostCard">
-              <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} />
+              <PostComments post={post} guestPublic={props.guestPublic} dummy={dummy} onClose={() => toggle("comments")} />
             </div>
           </div>
         )}

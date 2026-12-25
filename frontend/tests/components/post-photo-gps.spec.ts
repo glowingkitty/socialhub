@@ -1,3 +1,4 @@
+import { openPlaces } from "../post-composer";
 import { expect, test } from "@playwright/test";
 import { preview } from "../helpers";
 
@@ -48,8 +49,8 @@ test("a locally attached GPS photo biases search and the upload variants lose Ex
   });
   await expect(page.locator(".composer-media-preview")).toHaveCount(1);
 
-  await page.getByRole("button", { name: "Add location", exact: true }).click();
-  const search = page.getByRole("textbox", { name: "Where is this post from?" });
+  const places = await openPlaces(page.getByRole("form", { name: "Create a post" }));
+  const search = places.getByRole("textbox", { name: "Where is this post from?" }).or(places.getByRole("searchbox"));
   await expect(search).toBeVisible();
   expect(await page.getByLabel("Selected place").count()).toBe(0);
   await page.route(/photon.*\/api\//, (route) => route.fulfill({ json: { features: [] } }));

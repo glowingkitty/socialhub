@@ -7,11 +7,12 @@
  * and after Alice turns the link off a new browser is told it doesn't work. Every request is
  * recorded: the link's key, the group name, the names and the messages never reach the server.
  */
+import { openInviteLink } from '../refined';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { account, cliDevice, signUp, guestName, type Account, openAccount } from './backend';
+import { account, signUp, guestName, type Account, openAccount, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const NAME = 'Rooftop garden crew';
@@ -60,9 +61,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, bobPage, alice, bob);
     const wire = record([page, bobPage, guestPage, carolPage, latePage]);
@@ -84,6 +83,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
 
     // "Invite people" at the top of the chat: the link with its QR code; approval is the default.
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await openInviteLink(page);
     const view = page.getByRole('dialog', { name: 'Invite people' });
     const who = view.getByRole('combobox', { name: 'Who can join' });
     const urlText = view.getByTestId('group-invite-url');
@@ -119,10 +119,14 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(guestPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     // No history from before joining.
     await expect(messages(guestPage).getByText('Before the link: seedlings on Saturday.')).toHaveCount(0);
-    // Guests: text only; the attach button explains why.
+    // Guests: text only; File explains why and offers a free account (since e21260ae).
+    await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Sign up to send voice messages and files');
     await guestPage.locator(".composer-action-toggle").click();
-    await expect(guestPage.getByRole('button', { name: 'File' })).toHaveAttribute('aria-disabled', 'true');
-    await expect(guestPage.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
+    await guestPage.getByRole('button', { name: 'Add attachment', exact: true }).click();
+    const accountSheet = guestPage.getByRole('dialog', { name: 'SocialHub account' });
+    await expect(accountSheet.getByText('Sign up to send voice messages and files')).toBeVisible();
+    await accountSheet.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(accountSheet).toHaveCount(0);
     await send(guestPage, 'Hi all, I can water on Sundays.');
     captions.endStep('A guest opens the link, gives a name, accepts the terms and joins without an account.');
 
@@ -133,6 +137,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // "Anyone with the link can join": Carol (an account, connected to nobody here) just taps
     // Join, and a member's device adds her without a request.
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await openInviteLink(page);
     await who.selectOption({ label: 'Anyone with the link can join' });
     await expect(who).toHaveValue('0', { timeout: 30_000 });
     await view.getByRole('button', { name: 'Close invite people' }).click();
@@ -144,7 +149,10 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(carolSheet).toHaveCount(0, { timeout: 90_000 });
     await expect(carolPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await carolPage.locator(".composer-action-toggle").click();
-    await expect(carolPage.getByRole('button', { name: 'File' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(carolPage.getByRole('button', { name: 'Add attachment', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+    // Close the actions again: they replace the message field while open.
+    await carolPage.locator(".composer-action-toggle").click();
+    await expect(carolPage.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
     captions.endStep('With "Anyone with the link can join", Carol, signed in, joins with one tap.');
 
     // Everyone reads new messages, end to end.

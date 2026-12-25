@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
-import type { ListGroup, ListSection } from "#lib/list-groups";
+import { groupIcon, type ListGroup, type ListSection } from "#lib/list-groups";
+import { REFINED } from "#lib/refined";
+import SectionHeader from "./SectionHeader";
 import "./SectionList.css";
 import { t } from "#lib/i18n";
 
@@ -40,7 +42,11 @@ export default function SectionList<T>({ section, idPrefix = section, groups, ch
             aria-label={group.heading ? undefined : t(flatListLabel[section])}
             data-component="SectionList"
           >
-            {group.heading ? (
+            {group.heading && REFINED ? (
+              <header className={["group-heading", index > 0 ? "later" : ""].filter(Boolean).join(" ")} data-component="SectionList">
+                <SectionHeader id={id} level={2} icon={groupIcon(group.key)} kicker={group.heading.kicker}>{group.heading.title}</SectionHeader>
+              </header>
+            ) : group.heading ? (
               <header className={["group-heading", index > 0 ? "later" : ""].filter(Boolean).join(" ")} data-component="SectionList">
                 {group.heading.kicker ? (
                   <p className="group-kicker" data-component="SectionList">

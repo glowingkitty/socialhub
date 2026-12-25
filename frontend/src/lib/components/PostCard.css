@@ -482,14 +482,15 @@ header[data-component="PostCard"]:has(.post-options) {
   .post-card[data-component="PostCard"] > :not(.media-button, .comments-reveal, .post-text) { flex-shrink: 0; }
   .post-card[data-component="PostCard"] > .post-text {
     flex-shrink: 0;
-    max-block-size: min(25dvh, 12rem);
-    overflow-y: auto;
   }
   .post-card[data-component="PostCard"] > .media-button,
   .post-card[data-component="PostCard"] > .comments-reveal {
     min-block-size: 0;
   }
   .post-card[data-component="PostCard"] > .comments-reveal[data-open] { overflow-y: auto; }
+  /* A long text is never cut off: the card grows past the screen and the media keeps its size. */
+  .post-card[data-component="PostCard"][data-long-text] { max-block-size: none; }
+  .post-card[data-component="PostCard"][data-long-text] > .media-button { flex-shrink: 0; max-block-size: 75dvh; }
   .post-card[data-component="PostCard"] .media-button:not(.post-media-pending)::before {
     content: "";
     display: block;
@@ -553,3 +554,93 @@ header[data-component="PostCard"]:has(.post-options) {
   margin-block-start: 0;
   padding-block-start: 3px;
 }
+
+/* Refined design (docs/ui/refined, board "Posts"). */
+[data-design="refined"] .post-card[data-component="PostCard"] { border: 0; border-radius: var(--radius); box-shadow: none; }
+[data-design="refined"] .post-card header[data-component="PostCard"] { padding: 12px 14px 0; }
+[data-design="refined"] .post-card header[data-component="PostCard"]:has(.post-options) { padding-inline-end: 56px; }
+/* The picture and the name are one button over both lines; the second line lies on it with its own buttons. */
+.post-head[data-component="PostCard"] { display: grid; grid-template: 1fr 1fr / 60px minmax(0, 1fr); height: 48px; }
+[data-design="refined"] .post-head > .author[data-component="PostCard"] {
+  grid-area: 1 / 1 / 3 / 3;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  min-width: 0;
+}
+.post-head > .author .avatar { flex: none; width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+[data-design="refined"] .post-head > .author strong[data-component="PostCard"] {
+  min-width: 0;
+  padding-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: var(--weight-semibold);
+  line-height: 21px;
+}
+.post-meta[data-component="PostCard"] {
+  grid-area: 2 / 2;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.post-meta button { position: relative; padding: 0; background: transparent; color: inherit; font: inherit; pointer-events: auto; }
+.post-meta button:is(:hover, :active) { background: transparent; box-shadow: none; filter: none; color: var(--ink); }
+.post-meta :is(.post-audience-icon, .post-link-icon) { display: grid; place-items: center; flex: none; width: 14px; height: 18px; border-radius: 4px; }
+/* Easier to hit than they look. */
+.post-meta button::after { content: ""; position: absolute; inset: -4px -5px -12px; }
+.post-meta .audience-icon { margin: 0; }
+.post-meta .post-meta-time { flex: none; }
+.post-meta .post-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-design="refined"] .post-options[data-component="PostCard"] { top: 14px; inset-inline-end: 8px; width: 44px; height: 44px; background: transparent; box-shadow: none; }
+[data-design="refined"] .post-paid-label[data-component="PostCard"] { margin-inline-start: 60px; }
+[data-design="refined"] .post-card .post-text[data-component="PostCard"],
+[data-design="refined"] .post-card.text-only .post-text[data-component="PostCard"] {
+  padding: 12px 16px;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+[data-design="refined"] .post-card.text-only .post-text[data-component="PostCard"] { padding-bottom: 6px; }
+[data-design="refined"] .post-card img.post-media[data-component="PostCard"],
+[data-design="refined"] .post-card .feed-video video { object-fit: cover; }
+@media (min-width: 900px) {
+  /* A tall picture whose frame gives up height to fit the window stays whole. */
+  [data-design="refined"] .post-card.portrait :is(img.post-media[data-component="PostCard"], .feed-video video) { object-fit: contain; }
+}
+[data-design="refined"] .post-card footer[data-component="PostCard"] {
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0;
+  min-height: 60px;
+  padding: 6px;
+}
+[data-design="refined"] .post-card footer[data-component="PostCard"] > button,
+[data-design="refined"] .post-card footer .icon-action[data-component="PostCard"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: var(--weight-semibold);
+}
+[data-design="refined"] .post-card footer[data-component="PostCard"] > button:hover,
+[data-design="refined"] .post-card footer[data-component="PostCard"] > button[aria-expanded="true"] { background: var(--accent-soft); }
+.heart-icon, .viewer-heart-icon { display: grid; }
+[data-design="refined"] .post-card .liked .heart-icon { color: var(--accent); }
+[data-design="refined"] .post-card :is(.like-burst) { border-color: var(--accent); }
+[data-design="refined"] .post-card .like-count[data-component="PostCard"] { min-width: 0; color: var(--ink); font-size: .9375rem; }
+[data-design="refined"] .post-card .like-count[data-component="PostCard"]:empty { display: none; }

@@ -9,6 +9,7 @@
  */
 import { KNOWN_CITIES, knownCity } from "./places";
 import type { GeoPoint } from "./types";
+import type { LucideName } from "./design/generated/lucide";
 import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
 /** A message key without placeholders. */
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
@@ -49,6 +50,18 @@ export function validSort(section: ListSection, sort: string | undefined): ListS
 export interface ListHeading {
   kicker?: string;
   title: string;
+}
+/** The round icon of a group's heading in the refined design: a pin for places, a globe without one, else by its kind. */
+export function groupIcon(key: string): LucideName {
+  if (key === "in-town") return "plane-landing";
+  if (key === "mine") return "calendar-check";
+  if (key === "interested") return "star";
+  if (key === "saved") return "bookmark";
+  // No city ("Around the world").
+  if (key.startsWith("other:") || key.endsWith(":unplaced")) return "globe";
+  if (key === "results") return "search";
+  if (key === "discover") return "compass";
+  return key.startsWith("time:") ? "calendar" : "map-pin";
 }
 export interface ListGroup<T> {
   key: string;

@@ -1,4 +1,5 @@
-import { openPostAttachmentChooser } from '../post-composer';
+import { chooseAudience, openPostAttachmentChooser } from '../post-composer';
+import { inNewLook } from '../refined';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
@@ -60,8 +61,7 @@ async function publishPhoto(page: Page, text: string, audience: 'public' | 'met'
   await openPostAttachmentChooser(composer);
   await (await chooser).setFiles({ name: 'story.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
-  await composer.getByRole('button', { name: /^Audience:/ }).click();
-  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'People I’ve met', exact: true }).click();
+  await chooseAudience(composer, audience === 'public' ? 'Everyone' : "People I've met");
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.locator('[data-pinned-post]')).toContainText(text, { timeout: 60_000 });
 }
@@ -71,17 +71,21 @@ async function createProject(page: Page, who: Account, photo: Buffer) {
   await signedIn(page, who);
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await page.locator('.add-fab.profile-gathering-add').click();
-  const composer = page.getByRole('form', { name: 'Create project' });
+  // The refined design has the whole form on one screen.
+  const refined = await inNewLook(page);
+  const composer = page.getByRole('form', { name: refined ? 'New project' : 'Create project' });
+  const next = async () => { if (!refined) await composer.getByRole('button', { name: 'Continue', exact: true }).click(); };
   await composer.getByLabel('Project name').fill(PROJECT);
   await composer.getByLabel('Description').fill('Fixing lamps and bikes together on Sundays.');
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await next();
   const chooser = page.waitForEvent('filechooser');
-  await composer.getByRole('button', { name: 'Add photos or videos' }).click();
+  await composer.getByRole('button', { name: 'Add photos or videos' }).first().click();
   await (await chooser).setFiles({ name: 'project.png', mimeType: 'image/png', buffer: photo });
   await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 120_000 });
-  await composer.getByRole('button', { name: 'Continue', exact: true }).click();
+  await next();
   await composer.getByRole('radio', { name: /^Everyone/ }).check();
-  await composer.getByRole('button', { name: 'Create project', exact: true }).click();
+  await (refined ? page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true })
+    : composer.getByRole('button', { name: 'Create project', exact: true })).click();
   await expect(page.getByText('Project created.')).toBeVisible({ timeout: 60_000 });
 }
 
@@ -126,6 +130,36 @@ test('About me story: public and private items; a connection sees all, a strange
   // B connects first, so A's met post is sealed for B when it is published.
   const second = await browser.newContext();
   const bPage = await second.newPage();
+  // What B's device gets for A's projects and posts (StoryView resolves the linked items there),
+  // added to a failure below so a missing project or photo says which side dropped it.
+  const bSources: string[] = [];
+  bPage.on('response', async (response) => {
+    const path = new URL(response.url()).pathname;
+    if (!/\/people\/[^/]+\/(posts|projects)$|public/.test(path) || response.request().method() !== 'GET') return;
+    const text = await response.text().catch(() => '');
+    const body = (() => { try { return JSON.parse(text) as Record<string, unknown>; } catch { return null; } })();
+    const short = (id: unknown) => String(id).slice(0, 8);
+    const describe = (x: unknown) => {
+      const v = x as Record<string, unknown>;
+      const project = v.project ? `>${short(v.project)}` : '';
+      const posts = Array.isArray(v.posts) ? `>${(v.posts as unknown[]).map(short).join('+')}` : '';
+      return `${short(v.id)}/${String(v.body_access ?? v.kind ?? '')}${project}${posts}`;
+    };
+    const ids = (list: unknown) => Array.isArray(list) ? list.map(describe).join(',') : '';
+    const findStory = (value: unknown, depth = 0): unknown[] | undefined => {
+      if (!value || typeof value !== 'object' || depth > 6) return undefined;
+      const record = value as Record<string, unknown>;
+      if (Array.isArray(record.story)) return record.story;
+      for (const child of Object.values(record)) {
+        const found = findStory(child, depth + 1);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    const story = findStory(body);
+    if (!body?.items && !body?.posts && !story) return;
+    bSources.push(`${path.replace(/\/people\/[^/]+/, '/people/:id')} ${response.status()} ${ids(body?.items)}${ids(body?.posts)}${story ? ` story=${ids(story)}` : ''}`);
+  });
   await signUp(bPage, b);
   await entitle(b);
   await connect(page, bPage, a, b);
@@ -191,8 +225,21 @@ test('About me story: public and private items; a connection sees all, a strange
     const pane = bPage.getByRole('region', { name: 'Profile details' });
     await pane.getByRole('tab', { name: 'About me', exact: true }).click({ timeout: 10_000 });
     await pane.locator('.about-story').waitFor({ timeout: 10_000 }).catch(() => {});
+    // The linked project and photos load after the story's text items; read the story once
+    // all of them are in (the order is still checked exactly).
+    await expect(pane.locator('.about-story .story-entry')).toHaveCount(expected.length, { timeout: 15_000 }).catch(() => {});
     return order(pane.locator('.about-story'));
-  }, { timeout: 120_000, intervals: [3_000, 5_000] }).toEqual(expected);
+  }, { timeout: 120_000, intervals: [3_000, 5_000] }).toEqual(expected).catch(async (error: Error) => {
+    // What B's app shows of A's projects and posts outside the story.
+    const pane = bPage.getByRole('region', { name: 'Profile details' });
+    const tab = async (name: string, items: string) => {
+      await pane.getByRole('tab', { name, exact: true }).click({ timeout: 5_000 }).catch(() => {});
+      await bPage.waitForTimeout(3_000);
+      return (await pane.locator(items).allInnerTexts().catch(() => [])).map((text) => text.replace(/\s+/g, ' ').slice(0, 40)).join(' / ');
+    };
+    const shown = `Projects tab: ${await tab('Projects', 'article, li, button')} || Posts tab: ${await tab('Posts', '[data-post-id], article')}`;
+    throw new Error(`${error.message}\nB's project and post requests: ${bSources.slice(-4).join(' | ') || 'none'}\n${shown}`);
+  });
   const bPane = bPage.getByRole('region', { name: 'Profile details' });
   await bPane.getByRole('button', { name: `Open photo post: ${MET_PHOTO}` }).click();
   await expect(bPage.getByRole('dialog', { name: 'Post' })).toContainText(MET_PHOTO);

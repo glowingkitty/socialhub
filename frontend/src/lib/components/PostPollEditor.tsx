@@ -1,4 +1,5 @@
 import { t } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
 import type { PostPollDefinition } from "#lib/types";
 import "./PostPoll.css";
 
@@ -22,10 +23,10 @@ export default function PostPollEditor({ poll, disabled, requiresPublic, onChang
     {requiresPublic && <p role="status">{t("posts.pollPublic")}</p>}
     {poll.questions.map((question, index) => <fieldset key={index} disabled={disabled}>
       <legend>{t("posts.pollQuestion", { number: index + 1 })}</legend>
-      <textarea rows={2} maxLength={160} aria-label={t("posts.pollQuestion", { number: index + 1 })}
+      <textarea rows={REFINED ? 1 : 2} maxLength={160} placeholder={REFINED ? t("posts.pollQuestion", { number: index + 1 }) : undefined} aria-label={t("posts.pollQuestion", { number: index + 1 })}
         value={question.prompt} onChange={(event) => edit(index, { ...question, prompt: event.currentTarget.value })} />
       {question.options.map((option, choice) => <div className="poll-editor-row" key={choice}>
-        <input type="text" maxLength={80}
+        <input type="text" maxLength={80} placeholder={REFINED ? t("posts.pollOption", { number: choice + 1 }) : undefined}
           aria-label={t("posts.pollOption", { number: choice + 1 })} value={option}
           onChange={(event) => edit(index, { ...question, options: question.options.map((item, position) => position === choice ? event.target.value : item) })} />
         {question.options.length > 2 && <button type="button" className="button"

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { inNewLook } from '../refined';
 
 /**
  * Posts section (owner request, 6 Dec 2026): a post author's picture and name are one tap target
@@ -32,12 +33,15 @@ test('the latest-post row: the picture opens your profile’s Posts tab, the tex
   await page.goto('/#posts');
   const row = page.locator('#main-content .latest-own-row');
   await expect(row).toBeVisible();
-  const avatar = row.getByRole('button', { name: 'Open your profile' });
+  // The refined row is one button; your profile opens from your picture at the top right.
+  const refined = await inNewLook(page);
+  const avatar = refined ? page.getByRole('button', { name: 'Your profile', exact: true }) : row.getByRole('button', { name: 'Open your profile' });
   const box = await avatar.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);
   expect(box!.width).toBeGreaterThanOrEqual(44);
   await avatar.click();
-  await expect(page).toHaveURL(/panel=profile(%3A|:)me/);
+  await expect(page).toHaveURL(refined ? /profile/ : /panel=profile(%3A|:)me/);
+  if (refined) await postsTab(page).click();
   await expect(postsTab(page)).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('dialog', { name: 'Your latest post' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Fullscreen post media' })).toHaveCount(0);
@@ -52,9 +56,15 @@ test('the latest-post row: the picture opens your profile’s Posts tab, the tex
 test('the latest-post row is two buttons, none nested in the other, reachable by keyboard', async ({ page }) => {
   await page.goto('/#posts');
   const row = page.locator('#main-content .latest-own-row');
-  await expect(row.getByRole('button')).toHaveCount(2);
   expect(await row.locator('button button').count()).toBe(0);
-  await row.getByRole('button', { name: 'Open your profile' }).focus();
+  if (await inNewLook(page)) {
+    await expect(row.getByRole('button')).toHaveCount(1);
+    await row.getByRole('button').focus();
+    await page.keyboard.press('Shift+Tab');
+  } else {
+    await expect(row.getByRole('button')).toHaveCount(2);
+    await row.getByRole('button', { name: 'Open your profile' }).focus();
+  }
   await page.keyboard.press('Tab');
   await expect(row.getByRole('button', { name: /^Open your latest post/ })).toBeFocused();
 });

@@ -64,6 +64,8 @@ test('voice message: record, preview, send, and play with waveform, scrubbing an
   await expect(player).toBeVisible();
   // The waveform from the sender's device (64 bars), resampled to fit the bubble: every bar is
   // visible inside the waveform, none cut off, and they differ in height.
+  // The player draws the bars once it is in view, a moment after the bubble appears.
+  await expect(player.locator('.cf-bars[data-layer="base"] > span')).not.toHaveCount(0);
   const heights = await player.locator('.cf-bars[data-layer="base"] > span').evaluateAll((bars) => bars.map((b) => (b as HTMLElement).style.height));
   expect(heights.length).toBeGreaterThanOrEqual(16);
   expect(heights.length).toBeLessThanOrEqual(64);

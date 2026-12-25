@@ -35,6 +35,7 @@ import MediaBadges from "#lib/components/MediaBadges";
 import { postMedia } from "#lib/demo-post-store";
 import type { Post } from "#lib/types";
 import Icon from "#lib/components/Icon";
+import PaneClose from "#lib/components/PaneClose";
 import { sectionHref } from "#lib/navigation";
 import GatheringUnavailable from "#lib/components/GatheringUnavailable";
 import { panels, openPanel, closePanel } from "#lib/panels";
@@ -50,10 +51,15 @@ import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
-import { DEMO_TODAY, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
+import { DEMO_TODAY, distanceKm, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
+import { knownCity } from "#lib/places";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem } from "#lib/types";
+import { REFINED } from "#lib/refined";
+import { EventFilterSheet } from "#lib/components/GatheringFilterSheet";
+import { eventNarrowingCount, matchesWhen, noEventNarrowing, withinDistance } from "#lib/gathering-filters";
+import EventOpen from "#lib/components/EventOpen";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
@@ -101,6 +107,7 @@ export default function EventsPage({
     selectionOverride: null as string | null,
     filter: "all",
     interests: [] as string[],
+    narrowing: noEventNarrowing,
   }));
   const profileView = profile ? profileViewsOf(profile.personId).events : undefined;
   const filters = profileView ?? state;
@@ -171,25 +178,31 @@ export default function EventsPage({
       : congressEvents.filter((item) => item.parentEventId && matchesGathering(searchText, item, item.host));
   const mapExpanded = allItems.length > 0 && (profileView?.map ?? (!!floating.maps.events && !panel));
   const visibleParentIds = new Set(allItems.filter((item) => !item.parentEventId).map((item) => item.id));
+  const itemEventDate = (event: EventItem) => event.startsAt ? new Date(event.startsAt) : eventDate(event.date, event.time);
+  const eventPlace = (item: EventItem) => item.latitude !== undefined && item.longitude !== undefined
+    ? { latitude: item.latitude, longitude: item.longitude } : undefined;
+  const today = REAL_BACKEND ? new Date() : DEMO_TODAY;
+  const narrowed = eventNarrowingCount(state.narrowing) > 0;
+  const cityHere = knownCity(circleContext(sample ? sampleMe : demo.me).city);
   const listed = allItems.filter(
     (item) =>
+      (!narrowed || (matchesWhen(state.narrowing.when, itemEventDate(item)?.getTime() ?? NaN, item.endsAt ? Date.parse(item.endsAt) : undefined, today) &&
+        (!state.narrowing.friends || goingPeople(item).length > 0) &&
+        withinDistance(state.narrowing.distance, cityHere, REAL_BACKEND && !item.dummy ? eventPlace(item) : gatheringPoint(item), distanceKm))) &&
       (!item.parentEventId || !visibleParentIds.has(item.parentEventId)) &&
       (filters.filter === "all" || !item.dummy && (filters.filter === "going" ? item.going : (item.interested || item.rsvp?.mine === "interested"))) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
-  const items = filters.filter === "all" && !state.interests.length
+  const items = filters.filter === "all" && !state.interests.length && !narrowed
     ? [...listed, ...sessionResults.filter((session) => !listed.some((item) => item.id === session.id))] : listed;
 
   // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
   // Created and real events are on the map only with a found place (never a made-up spot).
   // Sessions of a conference are never pins: the conference is one.
   const mapItems = items.filter((item) => !item.parentEventId && (!item.body || item.latitude !== undefined));
-  const itemEventDate = (event: EventItem) => event.startsAt ? new Date(event.startsAt) : eventDate(event.date, event.time);
   const sort = profileView?.sort ?? sortOf("events");
   const here = circleContext(sample ? sampleMe : demo.me).city;
-  const eventPlace = (item: EventItem) => item.latitude !== undefined && item.longitude !== undefined
-    ? { latitude: item.latitude, longitude: item.longitude } : undefined;
   const group = (list: EventItem[], filler: boolean): ListGroup<EventItem>[] =>
     sort === "upcoming"
       ? groupByUpcoming(list, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !filler ? new Date() : DEMO_TODAY)
@@ -201,10 +214,13 @@ export default function EventsPage({
   // "My upcoming events" tops the unfiltered Events tab, whatever city they are in.
   const startOf = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
   const now = (REAL_BACKEND ? new Date() : DEMO_TODAY).getTime();
-  const upcoming = !profile && !state.locationFilter && !query.trim() && filters.filter === "all" && !state.interests.length
+  const upcoming = !profile && !state.locationFilter && !query.trim() && filters.filter === "all" && !state.interests.length && !narrowed
     ? upcomingJoined([...items, ...allItems.filter((item) => item.parentEventId && !items.some((other) => other.id === item.id))], now, startOf) : [];
   const shownMine = state.allUpcoming ? upcoming : upcoming.slice(0, UPCOMING_SHOWN);
-  const mineGroup: ListGroup<EventItem>[] = shownMine.length ? [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }] : [];
+  const mineGroup: ListGroup<EventItem>[] = (REFINED ? [
+    { key: "mine", heading: { title: t("events.youreGoing") }, items: shownMine.filter((item) => item.going) },
+    { key: "interested", heading: { title: t("events.rsvpInterested") }, items: shownMine.filter((item) => !item.going) },
+  ] : [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }]).filter((entry) => entry.items.length);
   const mineIds = new Set(shownMine.map((item) => item.id));
   const nearbyItems = items.filter((item) => !mineIds.has(item.id));
   const groups = state.locationFilter
@@ -246,6 +262,20 @@ export default function EventsPage({
   // Opened by id (a chat mention) but not in this account's list: say so instead of a list.
   if (panel && initialSelectedId && !selected)
     return <GatheringUnavailable kind="event" backLabel={backLabel} onBack={onClose || closePanel} />;
+
+  if (REFINED && selected) {
+    const event = selected;
+    // Still to come: at the same space or by the same host, soonest first.
+    const more = allItems.filter((item) => item.id !== event.id && !item.dummy && !item.parentEventId && startOf(item) >= now &&
+      (!!event.spaceId && item.spaceId === event.spaceId || !!event.hostId && item.hostId === event.hostId)).sort((a, b) => startOf(a) - startOf(b)).slice(0, 6);
+    return <>
+      {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
+      <EventOpen key={event.id} event={event} sessions={sessions} hasConference={!!event.parentEventId && visibleParentIds.has(event.parentEventId)}
+        interested={interestedMet} more={more} hosts={matchingHosts} query={query} mine={mine} sample={sample} backLabel={backLabel}
+        onBack={() => select("")} onSpace={venue} onEvent={openScheduleItem}
+        onPerson={(id) => panel ? void openPanel({ kind: "profile", id }) : goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }))} />
+    </>;
+  }
 
   return (
     <>
@@ -306,6 +336,7 @@ export default function EventsPage({
                 aria-label={t("events.backTo", { label: backLabel })}
                 className={["sc-eventspage", "back"].filter(Boolean).join(" ")}
               >
+                <PaneClose />
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
                 {backLabel}
               </button>
@@ -588,7 +619,11 @@ export default function EventsPage({
               >
                 {t("common.events")}
               </h1>
-              {(!inProfile || allItems.length > 0) && <FilterPanel
+              {REFINED && (!inProfile || allItems.length > 0) ? <EventFilterSheet count={listItems.length} filter={filters.filter} onFilter={(value) => { filters.filter = value; }}
+                interests={state.interests} onInterests={(value) => { state.interests = value; }} options={interestOptions(allItems.map((item) => item.interests), mine)} mine={mine}
+                value={state.narrowing} onChange={(value) => { state.narrowing = value; }}
+                local={profileView ? { id: filterId, query, onSearch: (value) => { profileView.query = value; }, sort, onSort: (value) => { profileView.sort = value; } } : undefined} /> : null}
+              {!REFINED && (!inProfile || allItems.length > 0) && <FilterPanel
                 section="events"
                 count={listItems.length}
                 local={profileView ? {
@@ -651,7 +686,7 @@ export default function EventsPage({
                 groups={groups}
                 empty={
                   <p className={["sc-eventspage", "empty"].filter(Boolean).join(" ")}>
-                    {gatheringEmptyText("event", { search: query, filter: filters.filter, interests: state.interests, nothingText: profile?.empty })}
+                    {gatheringEmptyText("event", { search: query, filter: filters.filter, interests: state.interests, nothingText: profile?.empty, narrowed })}
                   </p>
                 }
               >
@@ -668,7 +703,7 @@ export default function EventsPage({
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}
-                    {group.key === "mine" && upcoming.length > UPCOMING_SHOWN && (
+                    {group.key === mineGroup.at(-1)?.key && upcoming.length > UPCOMING_SHOWN && (
                       <button type="button" className="button outline show-all-upcoming" aria-expanded={state.allUpcoming}
                         onClick={() => (state.allUpcoming = !state.allUpcoming)}>
                         {state.allUpcoming ? t("events.showFewer") : t("events.showAll", { count: upcoming.length })}

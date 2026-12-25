@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '../motion';
+import { expectBackdrop, inNewLook } from '../refined';
 
 /** Count camera requests (no real camera in tests). */
 async function stubCamera(page: Page) {
@@ -15,7 +16,7 @@ async function stubCamera(page: Page) {
 }
 const cameraCalls = (page: Page) => page.evaluate(() => (window as unknown as { __camera: { count: number } }).__camera.count);
 
-test('People plus opens a blurred bottom sheet and Escape restores People', async ({ page }) => {
+test('People plus opens a bottom sheet over the set-back app and Escape restores People', async ({ page }) => {
   await stubCamera(page);
   await page.goto('/#people');
   const fab = page.getByRole('button', { name: 'Add contact', exact: true });
@@ -25,8 +26,10 @@ test('People plus opens a blurred bottom sheet and Escape restores People', asyn
   await expect(sheet.getByRole('link', { name: 'Import instead' })).toBeVisible();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
-  await expect.poll(() => sheet.evaluate((element) => getComputedStyle(element, '::backdrop').backdropFilter)).toContain('blur(');
-  await expect.poll(() => sheet.evaluate((element) => Math.abs(innerHeight - element.getBoundingClientRect().bottom))).toBeLessThan(1);
+  await expectBackdrop(sheet);
+  // From iPad on the refined sheet is a card that floats 24px above the edge.
+  const gap = await inNewLook(page) && page.viewportSize()!.width >= 700 ? 24 : 0;
+  await expect.poll(() => sheet.evaluate((element) => innerHeight - element.getBoundingClientRect().bottom)).toBeCloseTo(gap, 0);
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(fab).toBeFocused();

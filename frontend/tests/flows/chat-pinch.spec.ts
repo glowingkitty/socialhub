@@ -8,7 +8,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 async function pincher(page: Page) {
   const session = await page.context().newCDPSession(page);
   return async (target: Locator) => {
-    await target.scrollIntoViewIfNeeded();
+    // In the middle of the screen, clear of whatever floats over the lower edge.
+    await target.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     const box = (await target.boundingBox())!;
     const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + box.height / 2);
     const points = (spread: number) => [{ x: x - spread, y, id: 1 }, { x: x + spread, y, id: 2 }];

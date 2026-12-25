@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { inNewLook } from '../refined';
 
 // One share sheet for every kind (docs/specs/short-links.md).
 const SHORT = /^[^/]+\/s\/[a-z0-9-]{3,15}$/;
 
 test('a profile shares through the bottom sheet with a short link and no Repost or Quote', async ({ page }) => {
   await page.goto('/?panel=profile%3Aamina#people');
-  await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Share', exact: true }).click();
+  const profile = page.getByRole('region', { name: 'Profile details' });
+  // The refined button is an icon on the portrait, named in full.
+  await profile.getByRole('button', { name: await inNewLook(page) ? /^Share Amina.*’s public profile$/ : 'Share', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: /^Share Amina.*’s profile/ });
   await expect(sheet).toHaveClass(/bottom-sheet/);
   await expect(sheet.getByRole('textbox', { name: 'Profile link' })).toHaveValue(SHORT);

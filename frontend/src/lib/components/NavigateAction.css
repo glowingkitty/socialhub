@@ -1,2 +1,14 @@
 .navigate-sheet a { display: flex; align-items: center; gap: .75rem; min-height: 48px; color: var(--ink); text-decoration: none; font-weight: 600; }
 .navigate-sheet a img { width: 22px; height: 22px; }
+
+/* Refined (docs/ui/refined, `PhSpA`, `S4PhNavigate`). */
+.navigate-round { align-content: center; gap: 3px; text-decoration: none; font-size: .75rem; font-weight: var(--weight-semibold); line-height: 14px; white-space: nowrap; }
+.navigate-round > span { color: var(--ink); }
+[data-design="refined"] .navigate-sheet .map-preview { height: 190px; min-height: 0; border: 0; border-radius: 0; }
+/* The sheet keeps the colour as far down as the map reaches, so no seam shows below it. */
+[data-design="refined"] dialog.navigate-sheet { --sheet-picture: 190px; }
+.navigate-tiles { display: flex; gap: 10px; }
+.navigate-sheet a.navigate-tile { flex: 1; flex-direction: column; justify-content: center; gap: 9px; min-width: 0; padding: 18px 6px 15px; border-radius: 26px; background: var(--sheet-field); font-size: .9375rem; font-weight: var(--weight-semibold); }
+.navigate-sheet a.navigate-tile > svg { color: var(--accent); }
+.navigate-sheet a.navigate-tile:first-child { background: var(--accent); color: var(--inverse); }
+.navigate-sheet a.navigate-tile:first-child > svg { color: inherit; }

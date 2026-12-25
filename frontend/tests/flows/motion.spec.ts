@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import { settled } from '../settle';
+import { inNewLook } from '../refined';
 
 // Page transitions: 360 ms ease-in-out, transform/opacity only, no horizontal scrollbars.
 const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
@@ -103,8 +104,10 @@ test('Add contact rises from the bottom before starting the camera', { tag: '@mo
     const animation = element.getAnimations()[0];
     return animation ? (animation.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform) : [];
   });
-  expect(keyframes).toEqual(['translateY(100%)', 'translateY(0px)']);
-  await expect.poll(() => page.locator('html').getAttribute('data-contact-camera-bottom')).toBe(String(page.viewportSize()!.height));
+  // From iPad on the refined sheet is a card that comes to rest 24px above the edge.
+  const floats = await inNewLook(page) && page.viewportSize()!.width >= 700;
+  expect(keyframes).toEqual(floats ? ['translateY(calc(100% + 24px))', 'none'] : ['translateY(100%)', 'translateY(0px)']);
+  await expect.poll(() => page.locator('html').getAttribute('data-contact-camera-bottom')).toBe(String(page.viewportSize()!.height - (floats ? 24 : 0)));
 });
 
 test('the sheet drives the scanner → form transition: a short drag springs back, a long one rises; Back reverses it', { tag: '@motion' }, async ({ page }) => {

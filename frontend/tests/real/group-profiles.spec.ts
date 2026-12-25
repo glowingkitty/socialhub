@@ -6,8 +6,9 @@
  * chat with her (the shared group vouches for it) which Anna reads end to end; Carol's is her public
  * profile (no private details). Report sends a profile report.
  */
+import { openInviteLink } from '../refined';
 import { expect, test, type Page } from '@playwright/test';
-import { account, cliDevice, signUp, guestName } from './backend';
+import { account, signUp, guestName, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const NAME = 'Board games night';
@@ -41,9 +42,7 @@ test('a group member’s name opens their profile: guest card and one-to-one cha
     const [guestPage, carolPage] = await Promise.all(contexts.map((c) => c.newPage()));
     await signUp(page, alice);
     await signUp(carolPage, carol);
-    const cli = cliDevice();
-    await cli.login(alice.email);
-    cli.run(['development-entitlement']);
+    await entitle(alice);
 
     // A group with only Alice, and an open link.
     await page.goto('/#chats');
@@ -54,12 +53,14 @@ test('a group member’s name opens their profile: guest card and one-to-one cha
     await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Skip' }).click();
     await expect(page.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await openInviteLink(page);
     const view = page.getByRole('dialog', { name: 'Invite people' });
-    const who = view.getByRole('radiogroup', { name: 'Who can join' });
-    await expect(view.getByTestId('group-invite-url')).toHaveText(/\/g\//, { timeout: 30_000 });
-    await who.getByRole('radio', { name: 'Anyone with the link can join' }).click();
-    await expect(who.getByRole('radio', { name: 'Anyone with the link can join' })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
-    const link = new URL((await view.getByTestId('group-invite-url').textContent())!);
+    // The link is the QR code's data-url; who can join is a menu (group-invite-links.spec.ts).
+    const who = view.getByRole('combobox', { name: 'Who can join' });
+    await expect(view.getByTestId('group-invite-url')).toHaveAttribute('data-url', /\/g\//, { timeout: 30_000 });
+    await who.selectOption({ label: 'Anyone with the link can join' });
+    await expect(who).toHaveValue('0', { timeout: 30_000 });
+    const link = new URL((await view.getByTestId('group-invite-url').getAttribute('data-url'))!);
     await view.getByRole('button', { name: 'Close invite people' }).click();
 
     await join(guestPage, link, anna);

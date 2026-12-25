@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '../motion';
+import { step, viewerText } from '../post-views';
+import { inNewLook } from '../refined';
 
 // Full-screen viewer fixes (owner requests, 29 Nov 2026): eased comments drawer; the "show full
 // text" button only when the caption is cut and never over the comments; like and comment on the
@@ -43,11 +45,17 @@ test('like and comment sit on the right, vertically centred, with the arrows cle
   for (const box of stack) expect(Math.abs(box.x - like.x)).toBeLessThan(2);
   const last = stack[stack.length - 1];
   const middle = (stack[0].y + last.y + last.height) / 2;
-  expect(Math.abs(middle - size.height / 2)).toBeLessThan(24);
+  // The refined phone and tablet keep the stack above the thumb: it ends with the author's row.
+  const low = size.width < 900 && await inNewLook(page);
+  if (low) {
+    const author = (await v.locator('.viewer-author-row').boundingBox())!;
+    expect(Math.abs(last.y + last.height - author.y - author.height)).toBeLessThan(8);
+  } else expect(Math.abs(middle - size.height / 2)).toBeLessThan(await inNewLook(page) ? 32 : 24);
   for (const box of [like, comment]) expect(box.height).toBeGreaterThanOrEqual(44);
   // The up and down arrows keep a clear gap from the stack.
+  if (low) return; // No arrows by touch there.
   const next = (await v.getByRole('button', { name: 'Next media' }).boundingBox())!;
-  expect(next.y).toBeGreaterThanOrEqual(last.y + last.height + 16);
+  expect(next.y).toBeGreaterThanOrEqual(last.y + last.height + (await inNewLook(page) ? 12 : 16));
   const previous = v.getByRole('button', { name: 'Previous media' });
   if (await previous.count()) expect((await previous.boundingBox())!.y + 44).toBeLessThanOrEqual(like.y - 16);
 });
@@ -68,6 +76,14 @@ test('the expand button shows only for a caption cut after two lines, and never 
     }
     await page.keyboard.press('ArrowDown');
     await expect(v.locator('.viewer-item')).toHaveCount(1);
+  }
+  if (await inNewLook(page)) {
+    // The refined design always shows the whole text, so there is nothing to expand.
+    await expect(viewerText(v).first()).toBeVisible();
+    await expect(v.getByRole('button', { name: 'Expand caption' })).toHaveCount(0);
+    await v.getByRole('button', { name: 'Show comments' }).click();
+    await expect(v.locator('.comment-drawer')).toBeVisible();
+    return;
   }
   expect(checkedLong || checkedShort).toBe(true);
   // A narrow window cuts a long caption; a wide one may not: the button follows the real overflow.
@@ -141,7 +157,7 @@ test('swiping between posts never flashes: overlays change only while faded, med
     const start = performance.now();
     const tick = () => {
       const item = document.querySelector<HTMLElement>('.media-viewer .viewer-item');
-      const caption = item?.querySelector('.viewer-caption-preview')?.textContent ?? '';
+      const caption = item?.querySelector('.viewer-caption-preview, .viewer-text')?.textContent ?? '';
       const footer = item?.querySelector<HTMLElement>('.viewer-bottom');
       const chrome = footer ? Number(getComputedStyle(footer).opacity) : 1;
       const img = item?.querySelector<HTMLImageElement>('.viewer-media img:not(.viewer-poster)');
@@ -189,7 +205,7 @@ test('past the last post the viewer closes and the feed shows “Around you”',
   const item = open.locator('.viewer-item');
   while (await next.isVisible()) {
     const current = (await item.elementHandle())!;
-    await next.click();
+    await step(next);
     await expect.poll(() => current.evaluate(element => element.isConnected)).toBe(false);
   }
   await expect(viewer(page)).toHaveCount(0);

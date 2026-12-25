@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { me, posts } from '../../src/lib/fixtures';
 import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
+import { postSearch, viewControl } from '../post-views';
+import { inNewLook } from '../refined';
 
 const own = '[data-author-id="me"]';
 const pinned = '[data-pinned-post]';
@@ -13,35 +15,34 @@ test('the latest own post precedes both discovery layouts and follows search and
   const composer = main.getByRole('form', { name: 'Create a post' });
   const pin = main.locator(pinned);
   await expect(composer).toBeVisible();
-  await expect(main.locator('.group-kicker').first()).toHaveText('Posts from close friends nearby');
+  await expect(main.locator('.section-list').locator('.group-kicker, .section-kicker').first()).toHaveText('Posts from close friends nearby');
   await expect(main.getByText('Your posts', { exact: true })).toHaveCount(0);
   await expect(main.locator(own)).toHaveCount(1);
   await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', 'true');
-  await expect(main.locator('[data-latest-own="list"] .group-title')).toHaveText('Your latest post');
+  await expect(main.locator('[data-latest-own="list"]').getByRole('heading')).toHaveText(/Your latest post$/);
   expect((await pin.boundingBox())!.width).toBeLessThanOrEqual(720);
-  const shell = page.locator('.app-shell');
-  const grid = shell.locator('> .grid-fab');
+  const grid = viewControl(page, 'grid');
   await grid.click();
   // The grid: the own media posts in one row above, never mixed into the others' grid.
   const ownGrid = main.locator('[data-latest-own="grid"]');
   await expect(ownGrid.locator('.post-grid-tile').first()).toBeVisible();
-  await expect(ownGrid.locator('.group-title')).toHaveText('Your latest post');
+  await expect(ownGrid.getByRole('heading')).toHaveText(/Your latest post$/);
   await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-author-id', me.id);
   await expect(main.locator('.section-list .post-grid-tile').first()).toBeVisible();
   await expect(main.locator(`.section-list ${own}`)).toHaveCount(0);
   await expect(main.locator(pinned)).toHaveCount(0);
 
-  await shell.locator('> .map-fab').click();
+  await viewControl(page, 'map').click();
   await expect(page.getByRole('region', { name: 'Map of posts' })).toBeVisible();
-  await shell.locator('> .map-fab').click();
+  await viewControl(page, 'map').click();
   await grid.click();
   await page.keyboard.press('Control+f');
-  const field = page.getByRole('textbox', { name: 'Search posts' });
+  const field = postSearch(page);
   await expect(field).toBeFocused();
   await field.fill('shared workbench');
   await expect(pin).toContainText('shared workbench');
   // The latest own post and Ellie's "open workbench" post.
-  await expect(page.locator('.global-search-status')).toContainText('2 results');
+  await expect(page.getByRole('status').filter({ hasText: '2 results' }).first()).toBeAttached();
   await expect(main.locator('.post-entry[data-post-id="open-workbench"] .post-text mark')).toHaveText('shared workbench');
   // The compact row is plain text; the opened post highlights the match.
   await expect((await openLatestOwnPost(page)).locator('.post-text mark')).toHaveText('shared workbench');
@@ -51,8 +52,13 @@ test('the latest own post precedes both discovery layouts and follows search and
   await expect(main.locator('.post-text mark')).toHaveText('lamp prototype');
   await field.fill('');
   await field.press('Escape');
-  await shell.locator('> .filter-fab').click();
-  await page.getByRole('dialog', { name: 'Filter posts' }).getByRole('combobox', { name: 'Post visibility' }).selectOption('public');
+  await viewControl(page, 'filter').click();
+  const filter = page.getByRole('dialog', { name: 'Filter posts' });
+  if (await inNewLook(page)) {
+    await filter.getByRole('button', { name: /^Post visibility/ }).click();
+    await filter.getByRole('radio', { name: 'Public posts' }).check({ force: true });
+    await filter.getByRole('button', { name: 'Done' }).click();
+  } else await filter.getByRole('combobox', { name: 'Post visibility' }).selectOption('public');
   await expect(pin).toHaveCount(0);
 });
 
@@ -64,7 +70,9 @@ test('publishing from Posts stays there, replaces the pin and retains full own h
   const pin = main.locator(pinned);
   await page.getByRole('button', { name: 'Create post', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Create post', exact: true });
-  await expect(sheet.getByRole('textbox', { name: 'Your post' })).toBeVisible();
+  // At the top of the page the refined design writes in the page's own box; the sheet is for further down.
+  if (await inNewLook(page)) await expect(field).toBeFocused();
+  else await expect(sheet.getByRole('textbox', { name: 'Your post' })).toBeVisible();
   await field.fill('First new post.');
   await form.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(pin).toContainText('First new post.');

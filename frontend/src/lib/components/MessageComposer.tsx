@@ -13,6 +13,8 @@ import { useStore } from "#lib/store";
 import { t, useLanguage } from "#lib/i18n";
 import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import type { ChatMediaPolicy, LinkPreview, MeetingPlace, MessageMention, MessageSticker, PostPollDefinition } from "#lib/types";
@@ -85,6 +87,8 @@ interface Props {
    * keeps running while you move around the app, and its draft is restored here.
    */
   voiceChat?: { id: string; title: string };
+  /** Refined: who the message goes to, in the field ("Message Lena"); the chat's title without it. */
+  recipient?: string;
 }
 
 type VoiceView = VoiceLive | ({ phase: "preview" } & VoicePreview);
@@ -627,10 +631,28 @@ export default function MessageComposer(props: Props) {
   }, [disabled]);
 
   const panelOpen = panelRef.current;
+  // Refined, phone: the panel takes the keyboard's place at the bottom, so the tab bar steps aside.
+  useEffect(() => {
+    if (!REFINED || !panelOpen) return;
+    const root = document.documentElement;
+    root.toggleAttribute("data-emoji-open", true);
+    return () => root.removeAttribute("data-emoji-open");
+  }, [panelOpen]);
   const ownProjects = projectOptions().filter((item) => item.own || item.ownerId === demo.me.id);
   const pollReady = poll.questions.every(({ prompt, options }) =>
     prompt.trim() && options.length >= 2 && options.every((option) => option.trim()));
+  const cameraShown = !!onSendFile && (cameraKind !== "none" || !!onLockedAttachment);
+  function openCamera() {
+    if (attachLockedReason) { openLockedAttachment(); return; }
+    if (panelRef.current) closePanel(false);
+    setSecondaryPanel(null);
+    if (cameraKind === "camera") setCameraOpen(true);
+    else cameraInputRef.current?.click();
+  }
   const chatActions: ComposerAction[] = [
+    // Refined: the camera stands behind "+", so the field keeps one button and the microphone.
+    ...(REFINED && cameraShown ? [{ icon: "camera" as const, label: t("chats.a11yTakePhotoVideo"),
+      unavailable: !!attachLockedReason && !onLockedAttachment, run: openCamera }] : []),
     { icon: "file", label: t("composer.addAttachment"), unavailable: !!attachLockedReason && !onLockedAttachment, run: () => {
       if (attachLockedReason) openLockedAttachment(); else fileInputRef.current?.click();
     } },
@@ -787,6 +809,7 @@ export default function MessageComposer(props: Props) {
         }}
         className="composer"
         data-has-content={hasContent || undefined}
+        data-voice={(voice && !holding) || undefined}
         data-component="MessageComposer"
       >
         <input
@@ -859,7 +882,7 @@ export default function MessageComposer(props: Props) {
           <textarea
             ref={inputRef}
             aria-label={t("chats.a11yMessage")}
-            placeholder={t("chats.composerPlaceholder")}
+            placeholder={REFINED && voiceChat?.title ? t("chats.composerTo", { name: props.recipient ?? voiceChat.title }) : t("chats.composerPlaceholder")}
             data-composer-input
             rows={1}
             onKeyDown={keydown}
@@ -894,7 +917,7 @@ export default function MessageComposer(props: Props) {
             className="emoji"
             data-component="MessageComposer"
           >
-            {panelOpen ? (
+            {REFINED ? <Lucide name={panelOpen ? "keyboard" : "sticker"} size={panelOpen ? 21 : 20} /> : panelOpen ? (
               <svg className="keyboard-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="5" width="20" height="14" rx="3" />
                 <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" />
@@ -904,18 +927,12 @@ export default function MessageComposer(props: Props) {
             )}
           </button>
         </div>
-          {onSendFile && (cameraKind !== "none" || onLockedAttachment) && !voice && !hasContent ? (
+          {!REFINED && cameraShown && !voice && !hasContent ? (
             <button type="button" className="camera composer-circle" aria-label={t("chats.a11yTakePhotoVideo")}
               aria-disabled={attachLockedReason && !onLockedAttachment ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
               {...hintHover}
-              onClick={() => {
-                if (attachLockedReason) { openLockedAttachment(); return; }
-                if (panelRef.current) closePanel(false);
-                setSecondaryPanel(null);
-                if (cameraKind === "camera") setCameraOpen(true);
-                else cameraInputRef.current?.click();
-              }}
+              onClick={openCamera}
               disabled={disabled || sendingRef.current}
               data-component="MessageComposer">
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -935,10 +952,10 @@ export default function MessageComposer(props: Props) {
               onClick={(event) => { if (attachLockedReason || event.detail === 0) record(); }}
               disabled={disabled || sendingRef.current}
               data-component="MessageComposer">
-              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              {REFINED ? <Lucide name="mic" size={22} /> : <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="9" y="3" width="6" height="11" rx="3" />
                 <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-              </svg>
+              </svg>}
             </button>
           ) : null}
         <div className="send-slot" data-component="MessageComposer">
@@ -960,7 +977,7 @@ export default function MessageComposer(props: Props) {
             className="send"
             data-component="MessageComposer"
           >
-            {t("common.send")}
+            {REFINED ? <><Lucide name="send" size={22} /><span className="sr-only">{t("common.send")}</span></> : t("common.send")}
           </button>
         </div>
         </ComposerActionRow>

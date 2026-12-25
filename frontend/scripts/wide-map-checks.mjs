@@ -36,6 +36,25 @@ export async function checkMapSurface(canvas, width, theme) {
 }
 
 export async function switchMapTheme(page, theme) {
+  if (await page.evaluate(() => document.documentElement.dataset.design === "refined")) {
+    // The refined settings: Open menu, Appearance, then a row with its own sheet of choices.
+    await page.locator('button[aria-label="Open menu"]:visible').first().click();
+    const menu = page.getByRole("dialog", { name: "Settings", exact: true });
+    const group = menu.getByRole("group", { name: "Appearance", exact: true });
+    await expect(menu).toBeVisible();
+    if (!(await group.isVisible())) await menu.getByRole("button", { name: "Appearance", exact: true }).click();
+    await menu.getByTestId("appearance-theme").click();
+    const value = `input[type=radio][value="${theme}"]`;
+    const sheet = page.locator("dialog[open]").filter({ has: page.locator(value) });
+    await sheet.locator("label").filter({ has: page.locator(value) }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(async () => {
+      if (await menu.isVisible()) await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
+    await expect(page.locator("html")).toHaveAttribute("data-map-theme", theme);
+    return;
+  }
   await page.getByRole("button", { name: "Open settings" }).click();
   await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Appearance", exact: true }).click();
   await page.getByRole("combobox", { name: "Appearance" }).selectOption(theme);
@@ -48,7 +67,7 @@ export async function switchMapTheme(page, theme) {
 export async function runWideMapChecks(page, section, base, capture) {
   const main = page.locator("#main-content");
   const canvas = main.locator(".map.osm .leaflet-container");
-  const map = page.locator(".app-shell > .map-fab");
+  const map = page.locator(".app-shell .map-fab");
   await page.setViewportSize({ width: mapWidths[0], height: 1080 });
   await page.goto(new URL("/?theme=light#" + section, base).href);
   if (section === "events" || section === "spaces") {

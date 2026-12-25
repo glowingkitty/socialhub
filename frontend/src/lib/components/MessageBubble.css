@@ -176,3 +176,25 @@
 
 .bubble-footer[data-component] { display: flex; align-items: flex-end; gap: .25rem; }
 .bubble-footer[data-component] time { margin-inline-start: auto; }
+
+/* The refined design (docs/ui/refined, PhChat and PhProjChat). */
+[data-design="refined"] .message-row[data-component="MessageBubble"] { margin: 4px 0; }
+[data-design="refined"] .bubble[data-component="MessageBubble"]:not(.sticker) {
+  --chat-message-font: .9375rem;
+  --chat-message-line-height: 1.45;
+  max-width: min(80%, 448px);
+  padding: 10px 14px;
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: none;
+}
+[data-design="refined"] .own[data-component="MessageBubble"] .bubble[data-component="MessageBubble"]:not(.sticker) { border-radius: 20px 20px 6px 20px; }
+[data-design="refined"] .bubble[data-component="MessageBubble"] time[data-component="MessageBubble"] { margin-top: 2px; font-size: .75rem; line-height: 1.5; }
+[data-design="refined"] .bubble.has-project[data-component="MessageBubble"]:not(.sticker) { width: 270px; max-width: 86%; overflow: hidden; }
+[data-design="refined"] .bubble[data-component="MessageBubble"] strong[data-component="MessageBubble"] { font-size: .8125rem; font-weight: var(--weight-semibold); }
+.bubble-project { display: block; width: calc(100% + 28px); margin: -10px -14px 6px; padding: 0; background: none; color: var(--ink); text-align: start; }
+.bubble-project + .bubble-project { margin-top: 0; }
+.bubble-project-picture { display: block; height: 92px; overflow: hidden; }
+.bubble-project-picture > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bubble-project-name { display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; font-size: .9375rem; font-weight: var(--weight-semibold); line-height: 1.4; overflow-wrap: anywhere; }
+.bubble-project-name > svg { flex: none; color: var(--accent); }
+button.bubble-project:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; border-radius: 20px; }

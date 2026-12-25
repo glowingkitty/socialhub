@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { preview } from "../helpers";
 import { openSettings } from "../settings";
+import { expectBackdrop } from "../refined";
 
 test("web chat plays recorded voice without requesting the native speech model", async ({ page }) => {
   await page.addInitScript(() => { window.speechSynthesis.getVoices = () => []; });
@@ -19,7 +20,7 @@ test("web chat plays recorded voice without requesting the native speech model",
   await expect(sheet).toContainText("iPhone, iPad and Mac");
   await expect(sheet.getByRole("link", { name: "Get the app" }))
     .toHaveAttribute("href", "https://testflight.apple.com/join/fhNxjpA7");
-  expect(await sheet.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backdropFilter)).toMatch(/blur/);
+  await expectBackdrop(sheet);
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
 

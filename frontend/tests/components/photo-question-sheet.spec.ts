@@ -12,7 +12,7 @@ test("the sheet explains the routine check and offers yes, no and not sure", asy
   for (const name of ["Yes, looks like them", "No", "Not sure"]) {
     const button = sheet.getByRole("button", { name, exact: true });
     await expect(button).toBeVisible();
-    await expect(button.locator("[data-action-icon]")).toHaveCount(1);
+    await expect(button.locator("svg")).toHaveCount(1);
   }
   await sheet.getByRole("button", { name: "Learn more" }).click();
   const policy = page.locator('[data-legal="privacy"]');

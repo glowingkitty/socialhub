@@ -1,3 +1,4 @@
+import { inNewLook } from '../refined';
 import { test, expect, type Page } from '../motion';
 import { events, listen, preview } from '../helpers';
 
@@ -118,7 +119,8 @@ test('emoji panel: opens in the keyboard area, inserts at the caret, searches, r
   await panel.getByRole('button', { name: 'Food & drink' }).click();
   await expect(panel.getByRole('button', { name: 'Food & drink' })).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.getByRole('button', { name: 'pizza', exact: true })).toBeInViewport();
-  // Search.
+  // Search (behind its own button in the refined design).
+  if (await inNewLook(page)) await panel.getByRole('button', { name: 'Search emoji' }).click();
   await panel.getByRole('searchbox', { name: 'Search emoji' }).fill('coffee');
   await expect(panel.getByRole('region', { name: 'Emoji search results' }).getByRole('button', { name: 'hot beverage' })).toBeVisible();
   await panel.getByRole('searchbox', { name: 'Search emoji' }).fill('zzzq');

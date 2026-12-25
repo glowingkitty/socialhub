@@ -10,7 +10,7 @@ import { personById, demo } from "#lib/demo";
 import { avatarSrc } from "#lib/media";
 import {
   acceptCall, callEngine, calls, declineCall, dismissCall, hangUp, installCallEngine, loadRelaySetting,
-  minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen, transcribeCall,
+  keepsReason, minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen, transcribeCall,
 } from "#lib/calls/state";
 import { createDemoCallEngine, demoCallAnswer } from "#lib/calls/demo";
 import { callEnded, leaveMessage, leaveMessageFromPrompt, leaveOffer } from "#lib/calls/leave-message";
@@ -71,8 +71,9 @@ export default function CallLayer() {
   const ringing = calls.current?.phase === "incoming";
   useEffect(() => { if (ringing) pauseForCall(); }, [ringing]);
   const call = calls.current;
-  // An ended call has no screen: it closes at once (network failures keep theirs, with the reason).
-  const closing = !!call && call.phase === "ended" && !call.ended?.startsWith("network");
+  // An ended call has no screen: it closes at once. A call the network kept from connecting, or
+  // one that could not start (guest minutes, not met, no microphone), keeps its reason.
+  const closing = !!call && call.phase === "ended" && !keepsReason(call);
   useEffect(() => { if (call && closing) callEnded(call); }, [call?.id, closing]);
   useEffect(() => { if (call && !closing && leaveOffer.current) leaveOffer.current = null; }, [call?.id, closing]);
   const offer = leaveOffer.current;

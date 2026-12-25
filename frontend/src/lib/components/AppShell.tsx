@@ -5,6 +5,7 @@ import { reducedMotion } from "#lib/motion";
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
 import SpaceComposer from "./SpaceComposer";
 import AddGlyph from "./AddGlyph";
+import SearchBar from "./SearchBar";
 
 import { watchScrollActivity } from "#lib/scroll-activity";
 import { congressEvents } from "#lib/conference-schedule";
@@ -59,6 +60,9 @@ import {
 import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ViewControls from "./ViewControls";
+import Lucide from "./Lucide";
+import TopBar from "./TopBar";
+import { REFINED } from "#lib/refined";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
@@ -74,6 +78,7 @@ import VoiceMiniPlayer from "./VoiceMiniPlayer";
 import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
+import { learnMoreHref, openLearnMore } from "#lib/learn-more";
 import RemovalRequestForm from "./RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
@@ -103,6 +108,7 @@ import ProfileLinkSettings from "./ProfileLinkSettings";
 import InviteSheet from "./InviteSheet";
 import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
+import RefinedSettings from "./refined-settings/RefinedSettings";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import ReportProblem, { DiagnosticSettings } from "./Diagnostics";
 import { sendDiagnosticReport } from "#lib/diagnostics/submit";
@@ -150,7 +156,7 @@ type Props = {
 );
 
 const desktopPointer = "(hover: hover) and (pointer: fine)";
-const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab)";
+const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .filter-fab, .map-fab, .grid-fab, .options-fab, .view-pill)";
 const edgeZone = 90;
 /** Back-button names of the sections (a detail opened from the section). */
 const SECTION_BACK_KEYS: Record<Section, MessageKey> = {
@@ -166,6 +172,9 @@ const PANEL_LABEL_KEYS: Record<Panel["kind"], MessageKey> = {
   share: "a11y.shareProfile", profile: "a11y.profileDetails", contact: "a11y.contactDetails", chat: "a11y.chatDetails",
   event: "a11y.eventDetails", post: "a11y.postDetails", project: "a11y.projectDetails", space: "a11y.spaceDetails",
 };
+
+/** Watch size: the view buttons are left out (ViewControls.css), so a kept search has no magnifier. */
+const noViewButtons = () => matchMedia("(max-width: 260px)").matches;
 
 export default function AppShell({
   section,
@@ -302,10 +311,11 @@ export default function AppShell({
     state.moderationStatus = true;
     state.menuOpen = true;
   }, [moderationLink]);
-  // `/?settings=security` (a security alert, docs/specs/account-security.md): Settings → Security.
+  // `/?settings=security` (a security alert, docs/specs/account-security.md): Settings → Security;
+  // `privacy` from a Learn more privacy sheet (docs/specs/learn-more.md).
   const settingsLink = page.url.searchParams.get("settings");
   useEffect(() => {
-    if (settingsLink !== "security" && settingsLink !== "plan") return;
+    if (settingsLink !== "security" && settingsLink !== "plan" && settingsLink !== "privacy") return;
     const url = new URL(window.location.href);
     url.searchParams.delete("settings");
     window.history.replaceState(window.history.state, "", url);
@@ -389,7 +399,8 @@ export default function AppShell({
   useMount(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (event.key === "Escape" && state.menuOpen) {
+      // A sheet opened from the refined settings closes itself first (its own dialog handles Escape).
+      if (event.key === "Escape" && state.menuOpen && !(REFINED && document.querySelector("dialog[open]"))) {
         event.preventDefault();
         event.stopPropagation();
         state.menuOpen = false;
@@ -412,6 +423,13 @@ export default function AppShell({
     ui.search = "";
     demo.sectionQueries[section] = "";
     saveDemo();
+  }
+
+  /** Closes the refined search row without clearing it: list, grid and map stay narrowed. */
+  function keepSearch() {
+    if (noViewButtons()) { searchField.current?.blur(); return; }
+    state.searchOpen = false;
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".app-shell > .view-pill .search-fab")?.focus({ preventScroll: true }));
   }
 
   useLayoutEffect(() => {
@@ -474,8 +492,9 @@ export default function AppShell({
   const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
     || sectionHasItems(section);
   const peopleProfileOpen = section === "people" && (panel?.kind === "profile" || panel?.kind === "contact");
-  const filterVisible = !peopleProfileOpen && hasItems && FILTER_SECTIONS.includes(section);
-  const mapVisible = !peopleProfileOpen && hasItems && MAP_SECTIONS.includes(section);
+  const listOpen = !peopleProfileOpen || (REFINED && state.desktop);
+  const filterVisible = listOpen && hasItems && FILTER_SECTIONS.includes(section);
+  const mapVisible = listOpen && hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
   const hasGrid = hasItems && section === "posts";
   const gridOn = floating.postsGrid;
@@ -570,6 +589,9 @@ export default function AppShell({
   // Back is a step down in the in-app history depth that lib/panels.ts records per entry.
   const depthRef = useRef(0);
   const panelKey = panel ? (panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`) : "";
+  // The refined bars stay away until the list moves back, so another section or panel brings them back itself.
+  // The map too: opened from a post further down, its close button would stay hidden with the bars.
+  useEffect(() => { if (REFINED) restoreChrome(); }, [mapOn, panelKey, restoreChrome, section]);
   useLayoutEffect(() => {
     const pane = document.getElementById("context-pane");
     const depth = (history.state as { appDepth?: number } | null)?.appDepth ?? 0;
@@ -697,7 +719,23 @@ export default function AppShell({
             onShare={() => void openOwn({ kind: "share" }, "share")}
           ></CompactNav>
         </div>
-        <header
+        {REFINED ? <TopBar
+          hidden={chromeHidden}
+          inert={chromeHidden || (covered && panel?.kind === "share")}
+          menuOpen={state.menuOpen}
+          onMenu={phoneDetail ? undefined : () => (state.menuOpen = !state.menuOpen)}
+          onShare={() => void openOwn({ kind: "share" }, "share")}
+          shareOpen={panel?.kind === "share"}
+          ownProfile={ownProfile}
+          onProfile={() => void openOwn({ kind: "profile", id: "me" }, "profile")}
+          avatar={ownAvatar}
+        >
+          {!panel && section === "people" ? (
+            <a className="sc-appshell beta-link" href={testFlightInvite}>
+              <strong>{t("shell.betaBrand")}</strong><span>{t("shell.tryIphoneBeta")}</span>
+            </a>
+          ) : null}
+        </TopBar> : <header
           aria-hidden={chromeHidden || undefined}
           inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "app-header"].filter(Boolean).join(" ")}
@@ -740,6 +778,20 @@ export default function AppShell({
                 <Icon name={"search"}></Icon>
               </button>
             </div>
+            {/* Learn more (docs/specs/learn-more.md): the explainer opens only from here (and the
+                guest screen, Settings → About), as a layer over the current screen. */}
+            <button
+              aria-label={t("shell.moreInfo")}
+              title={t("shell.moreInfo")}
+              hidden={phoneDetail || undefined}
+              onClick={openLearnMore}
+              data-testid="more-info"
+              className={["sc-appshell", "utility more-info"].filter(Boolean).join(" ")}
+            >
+              <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><circle cx="12" cy="7.6" r=".6" fill="currentColor" />
+              </svg>
+            </button>
           </div>
           {!panel && section === "people" ? (
             <a className="sc-appshell beta-link" href={testFlightInvite}>
@@ -795,8 +847,12 @@ export default function AppShell({
               )}
             </button>
           </div>
-        </header>
-        {state.menuOpen ? (
+        </header>}
+        {state.menuOpen && REFINED ? <RefinedSettings key={`settings-${settingsRequest}`} signedIn={signedIn} guestAccount={guestAccount} avatar={ownAvatar}
+          initialOpen={state.settingsGroup} moderation={state.moderationStatus} onModerationShown={() => { state.moderationStatus = false; }}
+          onClose={() => { state.menuOpen = false; }} onSearch={() => { state.searchOpen = !state.searchOpen; }}
+          onProfile={() => void openOwn({ kind: "profile", id: "me" }, "profile")} onPalette={palette} onLegal={setLegalDoc} onPrivacyDialog={setPrivacyDialog} />
+        : state.menuOpen ? (
           <>
             <div className="settings-backdrop" aria-hidden="true" />
             <SettingsMenu
@@ -1056,6 +1112,7 @@ export default function AppShell({
                   id: "about", label: t("settings.groupAbout"), icon: "about",
                   content: <>
                     <p className="sc-appshell">{t("settings.aboutText")}</p>
+                    <p className="sc-appshell"><a href={learnMoreHref()} onClick={(event) => { event.preventDefault(); state.menuOpen = false; openLearnMore(); }}>{t("settings.learnMoreLink")}</a></p>
               {!REAL_BACKEND && <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {t("settings.samplePopulation")}
                 <select
@@ -1149,7 +1206,13 @@ export default function AppShell({
             />
           </>
         ) : null}
-        {state.searchOpen ? (
+        {/* A kept search (Enter, reload, another section) leaves the row closed: the magnifier shows it and opens it again.
+            At watch size, which has no magnifier, the row stays. */}
+        {REFINED && (state.searchOpen || (listOpen && !!ui.search && noViewButtons())) ? (
+          <SearchBar inputRef={searchField} label={t(SECTION_SEARCH_KEYS[section])} value={ui.search} results={floating.resultCounts[section]}
+            filterId={filterVisible ? filterPanelId(section) : undefined} onClose={closeSearch} onDone={keepSearch}
+            onChange={(value) => { ui.search = value; demo.sectionQueries[section] = value; saveDemo(); }} />
+        ) : state.searchOpen ? (
           <>
             <div
               className={["sc-appshell", "global-search"]
@@ -1213,10 +1276,11 @@ export default function AppShell({
         <div
           aria-hidden={chromeHidden || undefined}
           inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
+          onClickCapture={REFINED ? () => { state.menuOpen = false; } : undefined}
           className={["sc-appshell", "nav-position"].filter(Boolean).join(" ")}
         >
           <VoiceMiniPlayer />
-          <BottomNav active={section} palette={ui.palette} scrollRootToTop={scrollRootToTop} />
+          <BottomNav active={REFINED && state.menuOpen ? null : section} palette={ui.palette} scrollRootToTop={scrollRootToTop} />
         </div>
         {(filterVisible || mapVisible) && <ViewControls
           filterId={filterPanelId(section)}
@@ -1227,6 +1291,7 @@ export default function AppShell({
           sectionCollapse={{ collapsed: state.sectionControlsCollapsed, collapse: collapseSectionControls, restore: restoreChrome }}
           inert={covered}
           search={ui.search}
+          onSearch={REFINED && filterVisible ? () => { state.searchOpen = !state.searchOpen; } : undefined}
           onMap={() => setMapView(section, !mapOn)}
           onGrid={hasGrid ? () => {
             floating.postsGrid = !gridOn;
@@ -1252,7 +1317,7 @@ export default function AppShell({
           aria-haspopup={section === "people" ? "dialog" : undefined}
           className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
         >
-          <AddGlyph />
+          {REFINED ? <Lucide name="plus" size={26} /> : <AddGlyph />}
         </button>
         <NotificationBanners />
         {notificationAsk.card ? (
@@ -1311,8 +1376,8 @@ export default function AppShell({
             ref={paneMotion}
           >
             {/* Desktop, own profile: the top bar's photo and Share leave the left column and a
-                single Share button sits at the panel's top right instead. */}
-            {ownProfile && state.desktop ? (
+                single Share button sits at the panel's top right instead. The refined bar stays as it is. */}
+            {ownProfile && state.desktop && !REFINED ? (
               <div className="sc-appshell pane-share-wrap">
                 <button
                   className="sc-appshell pane-share"
@@ -1391,6 +1456,7 @@ export default function AppShell({
                         {panel.kind === "project" ? (
                           <ProjectDetail
                             projectId={panel.id}
+                            backLabel={detailBackLabel}
                             onBack={closePanel}
                             onOpen={(kind, id) => openPanel({ kind, id }, { preserveParent: true })}
                           />

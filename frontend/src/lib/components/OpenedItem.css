@@ -1,0 +1,132 @@
+/* An opened event or space (docs/ui/refined, `PhEvA`, `PhSpA`, `PadEvA`, `MacEvA`). */
+.opened-item {
+  --opened-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  --opened-soft: color-mix(in srgb, var(--ink) 82%, var(--opened-top));
+  --opened-top: color-mix(in srgb, var(--opened-tint) 30%, var(--page));
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  padding: var(--crumb-top, 14px) var(--gutter) 40px;
+  color: var(--ink);
+}
+[data-theme="dark"] .opened-item { --opened-top: var(--opened-tint); --opened-glass: rgb(16 14 14 / .48); }
+.opened-item::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 640px;
+  background: linear-gradient(to bottom, var(--opened-top), color-mix(in srgb, var(--opened-top) 72%, var(--page)) 38%, transparent);
+}
+.opened-item > .back { margin-bottom: 0 !important; }
+/* On the smallest screen the picture slides under the way back, never over it. */
+@media (max-width: 260px) { .opened-item > .back { position: relative; z-index: 3; } }
+.opened-back { display: flex; align-items: center; gap: 4px; }
+.opened-head { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 14px 0; text-align: center; }
+.opened-titles { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 640px; }
+.opened-item h1 { margin: 0; font-size: 1.75rem; font-weight: var(--weight-semibold); line-height: 36px; overflow-wrap: anywhere; }
+
+.opened-cover { position: relative; display: block; width: 100%; max-width: 440px; height: 180px; overflow: hidden; border-radius: 32px; box-shadow: 0 18px 50px var(--shade); }
+.opened-cover[data-square] { width: 200px; height: 200px; }
+.opened-cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.opened-cover .gathering-map-credit { top: auto; bottom: 0; }
+
+.friends-pill { display: flex; align-items: center; gap: 10px; padding: 5px 18px 5px 5px; border-radius: 27px; background: var(--accent); color: var(--inverse); font-size: .9375rem; font-weight: var(--weight-semibold); text-align: start; }
+.friends-pill > span:first-child { display: flex; flex: none; }
+.friends-pill img { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--accent); }
+.friends-pill img + img { margin-inline-start: -6px; }
+.opened-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.opened-fact { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; background: var(--opened-glass); color: var(--ink); font-size: .9375rem; font-weight: var(--weight-semibold); }
+.opened-fact > svg { flex: none; color: var(--accent); }
+.opened-note { max-width: 420px; color: var(--opened-soft); font-size: .875rem; }
+
+.space-strip { position: relative; display: flex; width: 100%; max-width: 420px; height: 92px; overflow: hidden; border-radius: 28px; background: var(--opened-glass); text-align: start; }
+.space-strip-picture { flex: none; width: 92px; }
+.space-strip-picture > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.space-strip-open { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 0 12px; background: none; color: inherit; text-align: start; }
+.space-strip-open::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: 28px; }
+.space-strip-open:focus-visible { outline: none; }
+.space-strip-open:focus-visible::after { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.opened-item .space-strip-open { filter: none; scale: none; }
+.space-strip-name { display: -webkit-box; overflow: hidden; font-size: 1rem; font-weight: var(--weight-semibold); line-height: 21px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.space-strip-distance { color: var(--opened-soft); font-size: .875rem; }
+.space-strip-map { flex: none; width: 104px; }
+.space-strip-map .map { height: 100% !important; }
+.space-strip-map .leaflet-control-attribution { font-size: .5rem; }
+
+.map-card { width: 100%; overflow: hidden; border-radius: 24px; background: var(--surface); text-align: start; }
+.opened-head .map-card { max-width: 420px; background: var(--opened-glass); }
+.map-card .map { height: 170px !important; }
+.opened-head .map-card .map { height: 120px !important; }
+.map-card-foot { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; }
+.map-card-text { display: grid; flex: 1; min-width: 0; font-size: .875rem; color: var(--muted); overflow-wrap: anywhere; }
+.map-card-text > strong { color: var(--ink); font-size: 1rem; font-weight: var(--weight-semibold); }
+
+.opened-section { display: flex; flex-direction: column; gap: 26px; max-width: 640px; margin: 0 auto; padding: 6px 0 24px; }
+.opened-block { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.opened-text { font-size: 1rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.opened-cards { display: grid; gap: 12px; }
+.opened-section .item-card-picture { height: 140px; }
+@media (min-width: 700px) {
+  .opened-cover, .opened-cover[data-square] { height: 220px; }
+  .opened-cover[data-square] { width: 220px; }
+  .opened-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.host-pill { align-self: flex-start; display: flex; align-items: center; gap: 11px; padding: 6px 18px 6px 6px; border-radius: 30px; background: var(--surface); color: var(--ink); font-size: .9375rem; font-weight: var(--weight-semibold); text-align: start; }
+.host-pill > img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+.host-pill > .host-pill-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.host-pill small { display: block; color: var(--muted); font-size: .8125rem; font-weight: 400; }
+
+/* A space's pictures reach the page's edges and fade into its colour. */
+.opened-pictures { position: relative; height: 256px; margin: calc(-44px - var(--crumb-top, 14px)) calc(-1 * var(--gutter)) 0; overflow: hidden; }
+.opened-pictures > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.opened-pictures > :first-child { mask-image: linear-gradient(to bottom, #000 calc(100% - 100px), transparent); }
+.opened-pictures .picture-mosaic { height: 100%; border-radius: 0; gap: 4px; }
+.opened-pictures .gathering-map-credit { top: auto; bottom: 0; z-index: 1; }
+.opened-count { position: absolute; z-index: 1; right: 14px; bottom: 30px; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 10px; border-radius: 17px; background: rgb(16 14 14 / .6); color: #fff; font-size: .875rem; font-weight: var(--weight-semibold); }
+.opened-item[data-kind="space"] .opened-head { padding-top: 6px; }
+@media (min-width: 700px) { .opened-pictures { height: 300px; } }
+.picture-mosaic { display: grid; grid-template-columns: 2fr 1fr; grid-auto-rows: 120px; gap: 8px; overflow: hidden; border-radius: 24px; }
+.picture-mosaic > * { min-width: 0; margin: 0; padding: 0; overflow: hidden; border-radius: 0; background: var(--surface-strong); }
+.picture-mosaic > :first-child { grid-row: span 2; }
+.picture-mosaic[data-count="1"] > *, .picture-mosaic[data-count="2"] > * { grid-row: span 2; }
+.picture-mosaic[data-count="1"] > *, .picture-mosaic[data-count="4"] > :nth-child(n + 4) { grid-column: 1 / -1; }
+.picture-mosaic[data-count="4"] > :nth-child(n + 4) { height: 170px; }
+.picture-mosaic[data-count="4"] { grid-auto-rows: minmax(120px, auto); }
+.opened-pictures .picture-mosaic { grid-auto-rows: calc(50% - 2px); }
+.picture-mosaic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.opened-item .picture-mosaic > button { filter: none; scale: none; }
+.picture-credits { color: var(--muted); font-size: .875rem; }
+.picture-credits ul { display: grid; gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; }
+
+.space-rating { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font-size: 1rem; }
+.space-rating > svg { color: var(--accent); }
+.space-rating > b { font-weight: var(--weight-semibold); }
+.space-rating > span { color: var(--opened-soft); }
+.hours-card { display: flex; align-items: center; gap: 22px; padding: 11px 18px; border-radius: 24px; background: var(--opened-glass); color: var(--ink); text-align: start; }
+.hours-card strong { display: block; font-size: 1rem; font-weight: var(--weight-semibold); line-height: 22px; }
+.hours-card-time { color: var(--opened-soft); font-size: .875rem; }
+.hours-week { display: flex; gap: 7px; }
+.hours-week > span { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: .6875rem; line-height: 13px; }
+.hours-week > span[data-open] { color: var(--ink); font-weight: var(--weight-semibold); }
+.hours-week i { display: flex; align-items: flex-end; height: 28px; }
+.hours-week i::before { content: ""; width: 9px; height: var(--bar); border-radius: 5px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.hours-week [data-open] i::before { background: var(--accent); }
+.hours-list { display: grid; gap: 2px; margin: 0; }
+.hours-list > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 16px; border-radius: 16px; background: var(--surface); }
+.hours-list > div[data-today] { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
+.hours-list dd { margin: 0; }
+.opened-section > :is(.space-linked-communities, .space-met-here, .space-linked-events) { display: flex; flex-direction: column; gap: 14px; }
+.opened-item .catalog-removal-footer { text-align: center; }
+
+/* The page's colour and pictures reach the very top of the pane, like a profile's header. */
+@media (min-width: 261px) and (max-width: 899px) {
+  .detail-pane-open.sc-appshell:not(.chat-pane-open) ~ .context-pane.sc-appshell:not(:has(.profile-header)):has(.opened-item) { --pane-top: 0px; }
+}
+
+/* A section's cards come first; what else one can do there follows as a quiet line with its button. The section bar already names it. */
+.opened-section .space-explainer { order: 1; justify-items: center; padding: 6px 12px 0; border: 0; background: none; box-shadow: none; text-align: center; }
+.opened-section .space-explainer .section-header { display: none; }
+.opened-section :is(.space-met-here, .space-linked-events, .space-linked-communities) { padding: 0; }
+.opened-section > .space-strip { max-width: none; background: var(--surface); }
+.opened-section .item-card p { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }

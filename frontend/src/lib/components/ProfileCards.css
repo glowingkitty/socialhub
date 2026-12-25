@@ -222,3 +222,5 @@ h2[data-component="ProfileCards"] {
 }
 
 .about-rows .contact-notes { margin: 0; white-space: pre-wrap; }
+/* Refined: the cards share the sections' column (docs/ui/refined, `PhPerson`). */
+[data-design="refined"] .profile-page .profile-cards[data-component="ProfileCards"] { width: 100%; max-width: none; margin-top: 26px; }

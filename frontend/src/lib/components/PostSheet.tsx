@@ -10,6 +10,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import Modal from "#lib/Modal";
 import { reducedMotion } from "#lib/motion";
 import "./PostSheet.css";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import { t } from "#lib/i18n";
 
 /** How far a downward swipe must travel (or how fast) before it closes the sheet. */
@@ -143,7 +145,7 @@ export default function PostSheet({ label, closeLabel = t("posts.closePost"), on
         {onNext && <button type="button" className="post-sheet-next" aria-label={t("posts.a11yNextMedia")} onClick={onNext}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
         </button>}
-        <button ref={close} type="button" className="post-sheet-close" aria-label={closeLabel} onClick={onClose} data-component="PostSheet">×</button>
+        <button ref={close} type="button" className="post-sheet-close" aria-label={closeLabel} onClick={onClose} data-component="PostSheet">{REFINED ? <Lucide name="x" size={20} /> : "×"}</button>
       </div>
       <div className="post-sheet-body stack" data-component="PostSheet">{children}</div>
     </Modal>

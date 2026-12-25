@@ -13,7 +13,7 @@ import { demo, saveDemo } from "#lib/demo";
 import type { HomeAddress, HomeVisibility } from "#lib/types";
 import HomeAddressInput from "./HomeAddressInput";
 import { CITY_MAX, ownProfileApi, PRIVATE_ABOUT_MAX, PUBLIC_ABOUT_MAX } from "#lib/own-profile";
-import { ownPublic } from "#lib/public-directory";
+import { ownPublic, ownShownCity } from "#lib/public-directory";
 import { usernameOf } from "#lib/display-name";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { homeFromPlace, placeFromHome } from "#lib/backend/contact-map";
@@ -73,7 +73,8 @@ export default function OwnAbout({ account, nameEditor }: Props) {
   if (!api) return null;
   const me = demo.me;
   const publicAbout = publicFields ? publicFields.about ?? "" : ownPublic.about ?? me.publicAbout ?? "";
-  const publicCity = publicFields ? publicFields.city ?? "" : ownPublic.city ?? "";
+  // Without a public city, one saved for the People filters is shown to everyone: it is edited here too.
+  const publicCity = publicFields ? publicFields.city || publicFields.filter_profile?.city || "" : ownShownCity();
   const publicName = publicFields ? publicFields.name ?? "" : ownPublic.name ?? "";
 
   async function savePublic(change: Partial<PublicProfileFields>) {

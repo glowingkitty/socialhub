@@ -141,3 +141,26 @@
   flex: 1 0 100%;
   min-width: 0;
 }
+
+/* Refined design: the text, the picture flush at the end; the time stands above the heading. */
+[data-design="refined"] .latest-own-row[data-component="LatestOwnPost"] {
+  min-height: 64px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px;
+  box-shadow: none;
+}
+[data-design="refined"] .latest-own-open[data-component="LatestOwnPost"] {
+  gap: 12px;
+  min-height: 64px;
+  padding-block: 0;
+  padding-inline: 16px;
+  border-radius: 22px;
+}
+[data-design="refined"] .latest-own-open[data-component="LatestOwnPost"]:has(.latest-own-thumb) { padding-inline-end: 0; }
+[data-design="refined"] .latest-own-text[data-component="LatestOwnPost"] {
+  font-size: .9375rem;
+  font-weight: 400;
+  line-height: 20px;
+}
+[data-design="refined"] .latest-own-thumb[data-component="LatestOwnPost"] { width: 64px; height: 64px; border-radius: 0; }

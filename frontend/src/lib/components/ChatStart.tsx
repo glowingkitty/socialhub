@@ -1,3 +1,6 @@
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
+import MetCard from "./MetCard";
 import MapPreview from "./MapPreview";
 import NavigateAction from "./NavigateAction";
 import { disappearingLabel } from "#lib/disappearing";
@@ -13,6 +16,8 @@ interface Props {
   profileHref: string;
   onProfile?: (event: React.MouseEvent) => void;
   meeting?: ChatStartMeeting | null;
+  /** Refined: the place opens where you can change it (their profile). */
+  onMeeting?: () => void;
   /** Demo chats have no encryption to report. */
   encryption?: { postQuantum?: boolean; hint?: React.ReactNode } | null;
   demoNote?: string;
@@ -28,12 +33,28 @@ const BELL = "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5Zm4 4h4";
 const BELL_OFF = `${BELL}M4 4l16 16`;
 
 /** The start of a one-to-one chat: who this is, how you met, and how the chat is set up. */
-export default function ChatStart({ name, avatar, profileHref, onProfile, meeting, encryption, demoNote, settings }: Props) {
+export default function ChatStart({ name, avatar, profileHref, onProfile, meeting, onMeeting, encryption, demoNote, settings }: Props) {
   const place = meeting?.name?.trim() || meeting?.city?.trim() || "";
   const city = meeting?.city?.trim();
   const when = meeting?.date && meeting.date.length >= 4 ? meetingDetail(meeting.date) : "";
   const point = typeof meeting?.latitude === "number" && typeof meeting.longitude === "number"
     ? { latitude: meeting.latitude, longitude: meeting.longitude } : null;
+  // The refined start: where you met and how the chat is encrypted. The name stands in the header,
+  // the settings behind "…"; a disappearing chat still says so here.
+  if (REFINED) return <section className="chat-start refined" data-testid="chat-start" data-component="ChatStart">
+    {place ? <div className="chat-start-meeting" data-system="meeting"><MetCard place={{ name: place, date: meeting?.date }} onEdit={onMeeting}
+      picture={point ? <MapPreview {...point} zoom={15} small passive description={t("places.mapOfMeetingPlace")} /> : undefined} />
+      {point ? <NavigateAction round={44} place={{ name: place, address: city ?? "", ...point }} /> : null}</div> : null}
+    {encryption ? <p className="chat-start-lock device-note">
+      <span data-encryption={encryption.postQuantum ? "post-quantum" : "classical"}>
+        <Lucide name="lock" size={14} />{encryption.postQuantum ? t("privacy.chatStartPq") : t("privacy.chatStartClassic")}
+        {encryption.hint ? <small>{encryption.hint}</small> : null}
+      </span>
+    </p> : demoNote ? <p className="chat-start-lock device-note"><span><Lucide name="lock" size={14} />{demoNote}</span></p> : null}
+    {settings?.disappearing ? <button type="button" className="chat-start-timer" data-testid="disappearing-top" data-on="" onClick={settings.onOpen}>
+      <Lucide name="clock" size={14} />{t("chats.disappearingTitle")}: {disappearingLabel(settings.disappearing)}
+    </button> : null}
+  </section>;
   return <section className="chat-start" data-testid="chat-start" data-component="ChatStart">
     <a className="chat-start-who" href={profileHref} onClick={onProfile}>
       <img src={avatar} alt="" />

@@ -67,6 +67,21 @@ const previewClip = {
 };
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
+  // The refined design's box (docs/ui/refined, PhPub/PhPlus): open it with `design=refined`.
+  refinedEmpty: { preview: { audience: 'public', publicAudience: true, crosspost: { api: previewApi(previewConnected, 0), view: previewConnected } } },
+  refinedWriting: { preview: {
+    text: 'Soldering evening at xHain. Bring something that is broken!', media: photos, audience: 'public', publicAudience: true,
+    location: { precision: 'exact', label: 'xHain Hack & Makespace, Berlin', latitude: 52.5132, longitude: 13.4561 },
+    crosspost: { api: previewApi(previewConnected, 0), view: previewConnected },
+  } },
+  refinedLater: { preview: {
+    text: 'Day 1 at Congress: come say hi at the hardware table!', audience: 'public', publicAudience: true, scheduleAt: at(1),
+    crosspost: { api: previewApi(previewConnected, 0), view: previewConnected },
+  } },
+  refinedTooLong: { preview: {
+    text: 'Market day! ' + 'Fresh bread, cheese and the first oranges of the season. '.repeat(6), audience: 'public', publicAudience: true,
+    crosspost: { api: previewApi({ ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, 0), view: { ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] } },
+  } },
   questionnaire: { preview: { audience: 'public', publicAudience: true, poll: namingPoll } },
   audioClip: { preview: { text: audioPostText, audio: previewClip } },
   // The first post for Everyone with a clip asks once: audio, or only the transcript.

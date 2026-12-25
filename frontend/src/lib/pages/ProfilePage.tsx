@@ -1,5 +1,8 @@
 import { startCall } from "#lib/calls/state";
 import ProfileSections from "#lib/components/ProfileSections";
+import Lucide from "#lib/components/Lucide";
+import { REFINED } from "#lib/refined";
+import { SECTION_ICONS } from "#lib/refined-icons";
 import AddGlyph from "#lib/components/AddGlyph";
 import AvatarViewer from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
@@ -47,12 +50,14 @@ import {
 import "./ProfilePage.css";
 import "#lib/components/LocalProfileSheet.css";
 import Icon from "#lib/components/Icon";
+import PaneClose from "#lib/components/PaneClose";
 import { sectionHref } from "#lib/navigation";
 import { openPanel } from "#lib/panels";
 import { ownPostTarget, clearOwnPostTarget } from "#lib/own-post-route";
 import { usePage } from "#lib/router";
 import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
+import "#lib/components/ProjectOpen.css";
 import ProjectComposer from "#lib/components/ProjectComposer";
 import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
@@ -63,6 +68,10 @@ import { ConfirmSheet } from "#lib/components/ProfileHeader";
 import ContactImageCrop from "#lib/components/ContactImageCrop";
 import { ImageFileInput } from "#lib/components/ImageUpload";
 import ReportDialog from "#lib/components/ReportDialog";
+import MetSheet from "#lib/components/MetSheet";
+import PersonGrid from "#lib/components/PersonGrid";
+import SectionHeader from "#lib/components/SectionHeader";
+import { metPlaceOf, saveMetPlace } from "#lib/met-place";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import { lastSeenLine } from "#lib/last-seen";
 import ProfilePosts from "#lib/components/ProfilePosts";
@@ -142,7 +151,7 @@ const TAB_LABELS: Record<string, PlainKey> = {
   Posts: "common.posts", "About me": "profile.tabAbout", [MUTUAL_TAB]: "profile.tabMutual", Events: "common.events", Projects: "profile.tabProjects",
 };
 const TAB_GLYPHS: Record<string, ProfileGlyph> = { Posts: "posts", Events: "events", Projects: "projects", [MUTUAL_TAB]: "mutual" };
-const tabLabel = (tab: string) => (TAB_LABELS[tab] ? t(TAB_LABELS[tab]) : tab);
+const tabLabel = (tab: string) => (REFINED && tab === MUTUAL_TAB ? t("people.bothMet") : TAB_LABELS[tab] ? t(TAB_LABELS[tab]) : tab);
 
 export default function ProfilePage({
   personId = "me",
@@ -163,6 +172,8 @@ export default function ProfilePage({
     /** Block and report from the profile (owner, 6 Dec 2026). */
     blockAsk: false,
     reporting: false,
+    /** Refined design: "Where you met" is open. */
+    metSheet: false,
     /** The message request sheet is open (docs/specs/message-requests.md). */
     tab: "Posts",
     signup: false,
@@ -308,7 +319,7 @@ export default function ProfilePage({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  const tabOrder = wideTabs
+  const tabOrder = wideTabs && !REFINED
     ? contact ? ["About me", "Posts", "Events", "Projects"] : ["Posts", "Events", "Projects", "About me", MUTUAL_TAB] // i18n-ignore: tab ids
     : contact ? CONTACT_TABS : PERSON_TABS;
   const tabs = tabOrder.filter((tab) => tab !== MUTUAL_TAB || mutuals.length > 0);
@@ -540,6 +551,27 @@ export default function ProfilePage({
     notify(t("profile.requestWithdrawn"));
   }
 
+  /** About me in the refined design (docs/ui/refined, `PhPerson`): interests, then the description and the details. */
+  function refinedAbout() {
+    const interests = visibleInterests(person, { own, publicView: publicProfile || guestSample, met: !guestSample && relationOf(person) !== "other" });
+    const text = aboutText || person.tagline;
+    // The line under the name in the earlier design: the boards' header has none, so it stands here.
+    const line = aboutText && person.tagline !== aboutText ? person.tagline : "";
+    const city = !aboutCity ? filterProfile.city && t("story.fromCity", { city: filterProfile.city })
+      : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity });
+    const gender = filterProfile.gender && filterProfile.gender.kind !== "preferNotToSay" ? filterProfile.gender.description || genderLabel(filterProfile.gender.kind) : "";
+    return <div className="sc-profilepage refined-about">
+      {interests.length ? <section><SectionHeader icon="sparkles">{t("interests.title")}</SectionHeader>
+        <InterestChips items={interests} mine={ownMatchKeys(demo.me)} own={own} /></section> : null}
+      <section><SectionHeader icon="text">{t("shell.description")}</SectionHeader>
+        {line ? <p className="sc-profilepage about-text">{line}</p> : null}
+        <p className={`sc-profilepage about-text${text ? "" : " muted"}`}>{text || (own ? t("story.emptyOwn") : t("story.emptyOther", { name: person.name.split(" ")[0] }))}</p>
+        {[city, gender, filterProfile.languages?.join(", ")].filter(Boolean).map((line) => <p key={line} className="sc-profilepage muted">{line}</p>)}
+        {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? <p className="sc-profilepage muted">{t("profile.contactDetailsAfterAccept")}</p> : null}
+      </section>
+    </div>;
+  }
+
   const backName = backLabel ?? t("common.people");
   function renderSection(section: string, active: boolean) {
     return (
@@ -576,7 +608,7 @@ export default function ProfilePage({
                 {!ownEditable && (publicProfile || relationOf(person) === "other") && aboutPerson.publicLinks?.length ? (
                   <PublicLinks links={aboutPerson.publicLinks} />
                 ) : null}
-                {ownEditable ? null : <section
+                {ownEditable ? null : REFINED ? refinedAbout() : <section
                   className={["sc-profilepage", "panel stack"]
                     .filter(Boolean)
                     .join(" ")}
@@ -628,7 +660,10 @@ export default function ProfilePage({
               </>
             ) : (
               <>
-                {section === MUTUAL_TAB ? (
+                {section === MUTUAL_TAB && REFINED ? (
+                  <PersonGrid label={t("profile.familiarFaces")} people={mutuals} note={(mutual) => metPlaceOf(mutual)?.name}
+                    onOpen={(mutual) => panel ? openPanel({ kind: "profile", id: mutual.id }) : void goto(sectionHref("people", { query: { person: mutual.id, panel: `profile:${mutual.id}` } }))} />
+                ) : section === MUTUAL_TAB ? (
                   <>
                     <h2
                       className={["sc-profilepage", "subheading"]
@@ -680,7 +715,7 @@ export default function ProfilePage({
                     ) : (
                       <>
                         <div
-                          className={["sc-profilepage", "stack"]
+                          className={["sc-profilepage", REFINED ? "project-cards" : "stack"]
                             .filter(Boolean)
                             .join(" ")}
                         >
@@ -755,6 +790,7 @@ export default function ProfilePage({
             onClick={onBack || (() => goto(sectionHref("people")))}
             className={["sc-profilepage", "back"].filter(Boolean).join(" ")}
           >
+            <PaneClose />
             <Icon name={"memberBack"}></Icon>
             <span className={["sc-profilepage"].filter(Boolean).join(" ")}>
               {backName}
@@ -817,7 +853,10 @@ export default function ProfilePage({
             if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
             requestAnimationFrame(() => requestAnimationFrame(() => nameEditor.current?.()));
           } : undefined}
-          onMetAt={showMetHere}
+          onShareOwn={ownEditable && !guestAccount ? () => openPanel({ kind: "share" }, { preserveParent: true }) : undefined}
+          metPlace={REFINED && !contact ? metPlaceOf(person) : undefined}
+          onReport={otherPerson ? () => (state.reporting = true) : undefined}
+          onMetAt={REFINED ? () => (state.metSheet = true) : showMetHere}
           onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
             if (mediaContact && !mediaContact.photoId) {
               contactPhotoInput.current?.click();
@@ -872,6 +911,8 @@ export default function ProfilePage({
             notify(t("profile.reportThanks"));
           }} />
         ) : null}
+        {state.metSheet ? <MetSheet name={(contact ? contactDisplayName(contact) : person.name).split(" ")[0]} value={contact ? contact.meetingPlace : metPlaceOf(person)}
+          onSave={(place) => saveMetPlace(contact ? { contact } : { person }, place)} onClose={() => (state.metSheet = false)} /> : null}
         {state.sharing ? <ProfileShareSheet person={displayPerson} onClose={() => (state.sharing = false)} /> : null}
         {state.mediaSheet ? (
           mediaContact
@@ -895,7 +936,7 @@ export default function ProfilePage({
         </p>
         {!guestPerson && (
           <ProfileSections key={tabKey} fitTabs={!own} tabs={tabs} selected={state.tab}
-            label={t("profile.a11yTabs")} title={tabLabel} select={selectTab}>
+            label={t("profile.a11yTabs")} title={tabLabel} icon={REFINED ? (tab) => <Lucide name={SECTION_ICONS[tab] ?? "sparkles"} size={24} stroke={2.2} /> : undefined} select={selectTab}>
             {renderSection}
           </ProfileSections>
         )}

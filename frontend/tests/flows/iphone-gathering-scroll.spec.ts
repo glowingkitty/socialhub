@@ -1,7 +1,9 @@
 import { expect, test } from "../motion";
 
 const count = 500;
-const fixtureCard = 'button.gathering[aria-label^="View Gathering "]';
+const fixtureCard = 'button[aria-label^="View Gathering "]';
+/** The whole card: the picture is inside the button, or beside it in the refined design. */
+const fixtureSlot = `.gathering-slot:has(${fixtureCard})`;
 const baseline = process.env.SH_GATHERING_BASELINE === "1";
 // Fixed-size synthetic tiles keep network and provider availability out of the comparison.
 const tile = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAAACXBIWXMAAAABAAAAAQBPJcTWAAADzklEQVR4nO3asQmAMBRF0ew/obiAUwi2dpJCA97zuAP8IqfL2I8t1Tm55Qfr1cbyCz4OAN0DAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOnG7IMw+9MAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPQAsPR8hnvY8oP1agAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQDoAAEgHAADpAAAgHQAApAMAgHQAAJAOAADSAQBAOgAASAcAAOkAACAdAACkAwCAdAAAkA4AANIBAEA6AABIBwAA6QAAIB0AAKQDAIB0AACQDgAA0gEAQLoL7hQpDsE4wUUAAAAASUVORK5CYII=", "base64");
@@ -35,7 +37,7 @@ for (const section of ["events", "spaces"]) {
     const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : undefined;
     await cdp?.send("HeapProfiler.collectGarbage");
     const heapBefore = await cdp?.send("Runtime.getHeapUsage");
-    const result = await cards.first().evaluate(async (card, fixtureCard) => {
+    const result = await cards.first().evaluate(async (card, fixtureSlot) => {
       let owner: HTMLElement | null = card.parentElement;
       while (owner && !["auto", "scroll"].includes(getComputedStyle(owner).overflowY)) owner = owner.parentElement;
       const scroller = owner ?? document.scrollingElement!;
@@ -58,10 +60,10 @@ for (const section of ["events", "spaces"]) {
         scrollPx: scroller.scrollTop, totalPx: end,
         frames: frameMs.length, p95FrameMs: frameMs[Math.floor(frameMs.length * 0.95)],
         slowFrames: frameMs.filter((ms) => ms > 32).length,
-        cardImages: document.querySelectorAll(`${fixtureCard} .image-wrap img`).length,
-        cardMaps: document.querySelectorAll(`${fixtureCard} :is(.map-preview, .leaflet-container)`).length,
+        cardImages: document.querySelectorAll(`${fixtureSlot} :is(.image-wrap, .item-card-picture) img`).length,
+        cardMaps: document.querySelectorAll(`${fixtureSlot} :is(.map-preview, .leaflet-container)`).length,
       };
-    }, fixtureCard);
+    }, fixtureSlot);
     await cdp?.send("HeapProfiler.collectGarbage");
     const heapAfter = await cdp?.send("Runtime.getHeapUsage");
     const dom = await cdp?.send("Memory.getDOMCounters");

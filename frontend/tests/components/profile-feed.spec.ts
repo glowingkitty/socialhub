@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {inNewLook} from '../refined';
 import {preview,healthy,listen,events as previewEvents} from '../helpers';
 import * as fixtures from '../../src/lib/fixtures';
 import {visiblePosts} from '../../src/lib/circles';
@@ -21,7 +22,8 @@ test('People cover returns to colour on hover and focus while the avatar stays o
  // A visible fade on the shared collection hover timing (180 ms since 6116735b, was 240 ms).
  const fade=await cover.evaluate(element=>({duration:parseFloat(getComputedStyle(element).transitionDuration),token:getComputedStyle(element).getPropertyValue('--collection-hover-duration').trim()}));
  expect(fade.token).toBe('180ms');expect(fade.duration).toBeCloseTo(.18,3);
- expect(await card.evaluate(element=>getComputedStyle(element).filter)).toContain('drop-shadow(');
+ // The refined design's cards lie flat (components/refined-people.spec.ts).
+ if(!await inNewLook(page))expect(await card.evaluate(element=>getComputedStyle(element).filter)).toContain('drop-shadow(');
  await page.screenshot({path:testInfo.outputPath('profile-rest.png')});
  await card.hover();
  await expect(cover).toHaveCSS('opacity','0');

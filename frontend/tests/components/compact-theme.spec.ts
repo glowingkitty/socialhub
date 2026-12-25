@@ -1,5 +1,6 @@
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {healthy} from '../helpers';
+import {inNewLook} from '../refined';
 
 const palettes=['terracotta','lagoon','orchid'] as const;
 function rgb(colour:string):number[]{
@@ -28,7 +29,7 @@ for(const height of [197,613])test(`Watch ${height} stays OLED black with legibl
  test.setTimeout(90_000);
  await page.setViewportSize({width:162,height});await page.emulateMedia({reducedMotion:'reduce'});
  const examples=[
-  {component:'pages/PeoplePage',text:'.group-title',surface:false},
+  {component:'pages/PeoplePage',text:'.group-heading h2',surface:false},
   {component:'pages/PostsPage',text:'.post-card .post-text',surface:true},
   {component:'PostCard',variant:'ai',text:'.post-text',surface:true},
   {component:'GatheringCard',text:'.metadata',surface:true},
@@ -103,15 +104,16 @@ for(const height of [197,613])test(`Watch ${height} stays OLED black with legibl
 });
 
 test('phone and laptop retain each palette and explicit dark theme',async({page})=>{
+ const refined={terracotta:'rgb(251, 245, 238)',lagoon:'rgb(242, 249, 248)',orchid:'rgb(250, 245, 252)'},refinedDark={terracotta:'rgb(21, 16, 13)',lagoon:'rgb(11, 23, 25)',orchid:'rgb(23, 16, 31)'};
  const lightPages={terracotta:'rgb(252, 248, 241)',lagoon:'rgb(242, 249, 248)',orchid:'rgb(250, 245, 252)'};
  const darkPages={terracotta:'rgb(21, 16, 14)',lagoon:'rgb(11, 23, 25)',orchid:'rgb(23, 16, 31)'};
  for(const palette of palettes){
   await bare(page,'ProfileCard',palette);
   const pageColour=await page.locator('html').evaluate(element=>getComputedStyle(element).getPropertyValue('--page').trim());
-  expect(rgb(pageColour)).toEqual(rgb(lightPages[palette]));
+  expect(rgb(pageColour)).toEqual(rgb((await inNewLook(page)?refined:lightPages)[palette]));
   {const url=new URL(page.url());url.searchParams.set('theme','dark');await page.goto(url.toString());}
   await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();
-  await expect(page.locator('html')).toHaveCSS('background-color',darkPages[palette]);
+  await expect(page.locator('html')).toHaveCSS('background-color',(await inNewLook(page)?refinedDark:darkPages)[palette]);
  }
 });
 
@@ -154,7 +156,12 @@ test('Watch black surfaces override every explicit dark palette without recolour
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await expect(page.locator('html')).toHaveCSS('background-color','rgb(0, 0, 0)');
   await expect(page.locator('body')).toHaveCSS('background-color','rgb(0, 0, 0)');
-  await expect(page.locator('.qr-card')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(page.locator('.qr-card, .share-code')).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(page.getByRole('img',{name:/QR code opening/})).toHaveCSS('filter','none');
+  if(await inNewLook(page)){
+   const close=await page.getByRole('button',{name:'Close share profile',exact:true}).evaluate(element=>({colour:getComputedStyle(element).color,background:getComputedStyle(element).backgroundColor}));
+   expect(contrast(close.colour,close.background)).toBeGreaterThanOrEqual(4.5);await healthy(page);continue;
+  }
   await expect(page.locator('.portrait')).toHaveCSS('filter','none');
   const back=await page.getByRole('button',{name:'Close share profile',exact:true}).locator('.icon').evaluate(element=>({paint:getComputedStyle(element,'::after').backgroundColor,mask:getComputedStyle(element,'::after').maskImage}));
   expect(back.mask).toContain('profile-share-weui-back-filled.svg');expect(contrast(back.paint,'#000')).toBeGreaterThanOrEqual(4.5);

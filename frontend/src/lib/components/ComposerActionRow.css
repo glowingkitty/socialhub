@@ -95,3 +95,8 @@
 }
 .composer-project-row > svg { padding: 10px; background: var(--accent-soft); }
 .composer-project-row > strong { overflow-wrap: anywhere; }
+
+[data-design="refined"] .composer-field-surface.composer-field-surface { border: 0; background: var(--surface); box-shadow: none; }
+[data-design="refined"] .composer-action-row { gap: 8px; }
+[data-design="refined"] .composer-action-normal, [data-design="refined"] .composer-action-options { gap: 8px; padding: 0; }
+[data-design="refined"] .composer-action-row button.composer-circle { flex-basis: 48px; width: 48px; height: 48px; background: var(--surface-strong); box-shadow: none; color: var(--ink); }

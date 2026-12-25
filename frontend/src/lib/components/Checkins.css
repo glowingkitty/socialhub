@@ -39,3 +39,20 @@
 .here-now-person { display: grid; gap: 4px; min-width: 0; }
 .here-now-caption { display: flex; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); }
 .here-now-empty, .here-now-hidden { font-size: .85rem; color: var(--muted); }
+
+/* Refined (docs/ui/refined, `S4PhCheckin`). */
+.checkin-sheet.refined .bottom-sheet-picture { height: 146px; }
+[data-design="refined"] .checkin-sheet.refined .bottom-sheet-picture > :is(img, svg) { height: 100%; }
+.checkin-sheet.refined .bottom-sheet-content { display: grid; gap: 16px; text-align: center; }
+.checkin-here { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: .9375rem; }
+.checkin-here > span { display: flex; }
+.checkin-here img { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sheet-top); object-fit: cover; }
+.checkin-here img + img { margin-inline-start: -8px; }
+.checkin-tiles { display: flex; gap: 10px; }
+.checkin-tiles label { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; gap: 9px; min-width: 0; padding: 18px 6px 15px; border-radius: 26px; background: var(--sheet-field); font-size: .9375rem; font-weight: var(--weight-semibold); }
+.checkin-tiles :is(svg, .audience-icon) { color: var(--accent); }
+.checkin-tiles label[data-selected] { background: var(--accent); color: var(--inverse); }
+.checkin-tiles label[data-selected] :is(svg, .audience-icon) { color: inherit; }
+.checkin-tiles input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+.checkin-tiles label:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.checkin-sheet.refined .sheet-toggle { text-align: start; }

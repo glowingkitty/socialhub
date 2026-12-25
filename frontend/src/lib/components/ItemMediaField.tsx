@@ -4,6 +4,8 @@ import type { PhotoEdit } from "#lib/photo-edit";
 import { rasterAttachment } from "#lib/svg-attachments";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import PhotoEditor from "./PhotoEditor";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import { mediaProvenance } from "#lib/backend/media-provenance";
@@ -139,7 +141,7 @@ export default function ItemMediaField({ max, value, onChange, itemId, label, di
       ) : null}
       {value.length < max ? (
         <button type="button" className="button outline item-media-add" disabled={disabled} onClick={() => input.current?.click()}>
-          <UploadIcon /> {label}
+          {REFINED ? <Lucide name="camera" size={20} /> : <UploadIcon />} {label}
         </button>
       ) : null}
       <input ref={input} type="file" hidden accept={POST_MEDIA_ACCEPT} multiple={max > 1}

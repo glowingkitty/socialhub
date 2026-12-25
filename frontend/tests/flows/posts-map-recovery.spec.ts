@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { viewControl } from '../post-views';
 
 async function openGrid(page: Page) {
   await mockPlaces(page);
   await page.goto('/#posts');
-  await page.locator('.app-shell > .grid-fab').click();
+  await viewControl(page, 'grid').click();
   await expect(page.locator('.post-grid').first()).toBeVisible();
 }
 
@@ -17,8 +18,8 @@ async function expectMap(page: Page) {
 
 test('Posts waits for a measured canvas and loads the map on repeat grid/map/list switches', async ({ page }) => {
   await openGrid(page);
-  const mapToggle = page.locator('.app-shell > .map-fab');
-  const gridToggle = page.locator('.app-shell > .grid-fab');
+  const mapToggle = viewControl(page, 'map');
+  const gridToggle = viewControl(page, 'grid');
   const hidden = await page.addStyleTag({ content: '.people-map-canvas { display: none }' });
   await mapToggle.click();
   await expect(page.locator('.people-map-canvas')).toBeAttached();
@@ -53,7 +54,7 @@ for (const failures of [1, 2]) {
         return setView.apply(this, args);
       };
     }, failures);
-    await page.locator('.app-shell > .map-fab').click();
+    await viewControl(page, 'map').click();
     if (failures === 2) await page.getByRole('button', { name: 'Try again', exact: true }).click();
     await expectMap(page);
   });

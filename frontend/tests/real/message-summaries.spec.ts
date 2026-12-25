@@ -5,7 +5,7 @@
  * summary's text never appears in what leaves the browser.
  */
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { account, cliDevice, enrollAuthenticator, logIn, openAccount, signUp, type Account } from './backend';
+import { account, enrollAuthenticator, logIn, openAccount, signUp, type Account, entitle } from './backend';
 
 const SUMMARY = 'The workshop moves to Friday in the big room; please set out the tables at five.';
 const REPLACEMENT = 'The Friday workshop is in the big room, and the key goes back to reception.';
@@ -58,7 +58,7 @@ test('a summary made on one device shows on the other participant and on a secon
     bob.on('request', watch);
     await signUp(page, a);
     await signUp(bob, b);
-    for (const x of [a, b]) { const cli = cliDevice(); await cli.login(x.email); cli.run(['development-entitlement']); }
+    for (const x of [a, b]) await entitle(x);
     await connect(page, bob, a, b);
 
     await page.goto('/#chats');

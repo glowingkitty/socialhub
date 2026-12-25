@@ -1,0 +1,267 @@
+{
+  "$comment": "Learn more sections and their privacy sheets (docs/specs/learn-more.md). One shared source for web and Apple; texts are learnMore.<id>Title|Body and featurePrivacy.<id>Process|Who|More|Limit. `depends`: code the sheet's claims rest on; when one changes, tests/unit/learn-more.spec.ts fails until the EN and DE texts are reviewed and `node scripts/learn-more-review.mjs <id>` records the new state. `pa`: privacy-architecture requirements (docs/specs/privacy-architecture.md) the sheet depends on; once that spec exists, each row (including its status) is part of the review. A sheet only describes a PA protection once its stage is switched on in production.",
+  "topics": [
+    {
+      "id": "connect",
+      "glyph": "qr",
+      "setting": "privacy",
+      "dataTypes": [
+        "privateProfile",
+        "met"
+      ],
+      "sources": [
+        [
+          "app",
+          "crates/socialhub-crypto/src/qr.rs",
+          "Qr"
+        ],
+        [
+          "test",
+          "crates/socialhub-server/tests/offline_qr.rs",
+          "Qr"
+        ],
+        [
+          "test",
+          "crates/socialhub-server/tests/blocks.rs",
+          "Blocking"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-crypto/src/qr.rs",
+        "crates/socialhub-client-core/src/private_profile.rs",
+        "crates/socialhub-server/src/social.rs",
+        "crates/socialhub-server/src/directory.rs"
+      ],
+      "pa": [
+        "PA-1",
+        "PA-2",
+        "PA-4",
+        "PA-15",
+        "PA-26",
+        "PA-28",
+        "PA-29",
+        "PA-30",
+        "PA-31",
+        "PA-32",
+        "PA-33",
+        "PA-36",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    },
+    {
+      "id": "remember",
+      "glyph": "met",
+      "setting": null,
+      "dataTypes": [
+        "met",
+        "notes"
+      ],
+      "sources": [
+        [
+          "app",
+          "crates/socialhub-client-core/src/contact_model.rs",
+          "Met"
+        ],
+        [
+          "test",
+          "crates/socialhub-server/tests/met_connection.rs",
+          "Met"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-client-core/src/contact_model.rs",
+        "crates/socialhub-server/src/social.rs"
+      ],
+      "pa": [
+        "PA-1",
+        "PA-3",
+        "PA-14",
+        "PA-26",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    },
+    {
+      "id": "chats",
+      "glyph": "chat",
+      "setting": "privacy",
+      "dataTypes": [
+        "chats",
+        "calls",
+        "seen"
+      ],
+      "sources": [
+        [
+          "app",
+          "crates/socialhub-crypto/src/mls.rs",
+          "Chats"
+        ],
+        [
+          "app",
+          "crates/socialhub-crypto/src/calls.rs",
+          "Calls"
+        ],
+        [
+          "test",
+          "crates/socialhub-server/tests/message_requests.rs",
+          "Requests"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-crypto/src/mls.rs",
+        "crates/socialhub-crypto/src/calls.rs",
+        "crates/socialhub-server/src/chat.rs",
+        "crates/socialhub-server/src/calls.rs",
+        "crates/socialhub-client-core/src/last_seen.rs"
+      ],
+      "pa": [
+        "PA-5",
+        "PA-6",
+        "PA-7",
+        "PA-8",
+        "PA-9",
+        "PA-10",
+        "PA-15",
+        "PA-17",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    },
+    {
+      "id": "posts",
+      "glyph": "posts",
+      "setting": null,
+      "dataTypes": [
+        "posts"
+      ],
+      "sources": [
+        [
+          "code",
+          "crates/socialhub-server/src/moderation.rs",
+          "Moderation"
+        ],
+        [
+          "app",
+          "crates/socialhub-client-core/src/items.rs",
+          "Posts"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-server/src/moderation.rs",
+        "crates/socialhub-server/src/social.rs"
+      ],
+      "pa": [
+        "PA-13",
+        "PA-37",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    },
+    {
+      "id": "events",
+      "glyph": "events",
+      "setting": "privacy",
+      "dataTypes": [
+        "events"
+      ],
+      "sources": [
+        [
+          "code",
+          "crates/socialhub-server/src/checkins.rs",
+          "Events"
+        ],
+        [
+          "test",
+          "crates/socialhub-server/tests/checkins.rs",
+          "Events"
+        ],
+        [
+          "code",
+          "crates/socialhub-server/src/gatherings.rs",
+          "Events"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-server/src/checkins.rs",
+        "crates/socialhub-server/src/gatherings.rs"
+      ],
+      "pa": [
+        "PA-11",
+        "PA-12",
+        "PA-24",
+        "PA-25",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    },
+    {
+      "id": "spaces",
+      "glyph": "community",
+      "setting": "privacy",
+      "dataTypes": [
+        "events"
+      ],
+      "sources": [
+        [
+          "code",
+          "crates/socialhub-server/src/checkins.rs",
+          "Spaces"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-server/src/checkins.rs"
+      ],
+      "pa": [
+        "PA-27",
+        "PA-34",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    },
+    {
+      "id": "projects",
+      "glyph": "projects",
+      "setting": null,
+      "dataTypes": [
+        "posts"
+      ],
+      "sources": [
+        [
+          "code",
+          "crates/socialhub-server/src/gatherings.rs",
+          "Projects"
+        ],
+        [
+          "test",
+          "crates/socialhub-server/tests/events_projects.rs",
+          "Projects"
+        ]
+      ],
+      "depends": [
+        "crates/socialhub-server/src/gatherings.rs",
+        "crates/socialhub-server/src/moderation.rs"
+      ],
+      "pa": [
+        "PA-34",
+        "PA-35",
+        "PA-16",
+        "PA-18",
+        "PA-19",
+        "PA-21"
+      ]
+    }
+  ]
+}

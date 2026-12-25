@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
+import { inNewLook } from '../refined';
 import { openSettings } from '../settings';
 import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account } from './backend';
 
@@ -135,17 +136,30 @@ test('reply reminder delay is an account setting: changed on one device, shown o
     const settings = async (page: Page) => {
       // A fresh load reads the account's setting from the server.
       await fresh(page, a);
-      await openSettings(page, 'Notifications and reminders');
-      return page.getByRole('group', { name: 'Reply reminders' });
+      const menu = await openSettings(page, 'Notifications and reminders');
+      return await inNewLook(page) ? menu : page.getByRole('group', { name: 'Reply reminders' });
     };
-    await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('2880');
+    // A select; in the refined settings a row that opens the choices in a sheet.
+    const expectDelay = async (page: Page, value: string, label: string) => {
+      const group = await settings(page);
+      if (await inNewLook(page)) await expect(group.getByTestId('reply-reminders')).toContainText(label, SYNC);
+      else await expect(group.getByLabel('Reply reminders')).toHaveValue(value, SYNC);
+    };
+    const choose = async (page: Page, label: string) => {
+      const group = await settings(page);
+      if (!await inNewLook(page)) return void await group.getByLabel('Reply reminders').selectOption({ label });
+      await group.getByTestId('reply-reminders').click();
+      await page.getByRole('dialog', { name: 'Reply reminders' }).getByRole('radio', { name: label, exact: true }).click();
+    };
+    await expectDelay(laptop, '2880', 'After 2 days');
     const write = laptop.waitForRequest((req) => req.url() === `${API_URL}/reply-reminders` && req.method() === 'PUT');
-    await (await settings(laptop)).getByLabel('Reply reminders').selectOption({ label: 'After 3 days' });
+    await choose(laptop, 'After 3 days');
     expect((await write).postDataJSON()).toEqual({ delay_minutes: 4320 });
-    await expect((await settings(phone)).getByLabel('Reply reminders')).toHaveValue('4320', SYNC);
-    await (await settings(phone)).getByLabel('Reply reminders').selectOption({ label: 'Off' });
-    await fresh(laptop, a);
-    await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('off', SYNC);
+    await expectDelay(phone, '4320', 'After 3 days');
+    const off = phone.waitForResponse((res) => res.url() === `${API_URL}/reply-reminders` && res.request().method() === 'PUT');
+    await choose(phone, 'Off');
+    expect((await off).ok()).toBe(true);
+    await expectDelay(laptop, 'off', 'Off');
   } finally {
     await phoneContext.close();
   }

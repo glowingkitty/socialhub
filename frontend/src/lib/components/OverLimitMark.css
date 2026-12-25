@@ -1,0 +1,16 @@
+/* The part of the post text a Buffer account would refuse (OverLimitMark.tsx). */
+.over-limit-host { position: relative; display: grid; }
+.over-limit-host > .over-limit-backdrop, .over-limit-host > .over-limit-field { grid-area: 1 / 1; }
+.over-limit-backdrop {
+  /* Same box and type as the field, so the mark lines up; the text itself stays invisible. */
+  font: inherit; line-height: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: break-word;
+  color: transparent; pointer-events: none; overflow: hidden; box-sizing: border-box; height: 100%; scrollbar-width: none;
+}
+.over-limit-backdrop mark {
+  color: transparent; border-radius: 3px;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--error) 30%, transparent) 0 4px, color-mix(in srgb, var(--error) 16%, transparent) 4px 8px);
+  text-decoration: underline wavy var(--error); text-decoration-skip-ink: none; text-underline-offset: 3px;
+}
+.over-limit-host > .over-limit-field { background: transparent; position: relative; }
+.over-limit-note { margin: 0; color: var(--error); font-size: .8rem; font-weight: 600; min-height: 0; }
+.over-limit-note:empty { display: none; }

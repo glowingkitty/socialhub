@@ -23,6 +23,14 @@ import InterestChips from "#lib/components/InterestChips";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
 import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
+import Lucide from "#lib/components/Lucide";
+import { REFINED } from "#lib/refined";
+import { SpaceFilterSheet } from "#lib/components/GatheringFilterSheet";
+import { isOpenNow, noSpaceNarrowing, spaceNarrowingCount, withinDistance } from "#lib/gathering-filters";
+import { matchesSpaceTypes } from "#lib/space-types";
+import SpaceOpen, { type SpaceSection } from "#lib/components/SpaceOpen";
+import { goto } from "#lib/router";
+import { SECTION_ICONS } from "#lib/refined-icons";
 import { listingAttribution } from "#lib/listing-attribution";
 import NavigateAction from "#lib/components/NavigateAction";
 import { t, useLanguage } from "#lib/i18n";
@@ -46,10 +54,12 @@ import {
 } from "./page-state";
 import "./SpacesPage.css";
 import Icon from "#lib/components/Icon";
+import PaneClose from "#lib/components/PaneClose";
 import { sectionHref } from "#lib/navigation";
 import GatheringUnavailable from "#lib/components/GatheringUnavailable";
 import { panels, openPanel, closePanel } from "#lib/panels";
-import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
+import { demo, ui, personById, saveDemo } from "#lib/demo";
+import { saveSpace } from "#lib/space-save";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, setMapView, sortOf } from "#lib/floating";
@@ -95,8 +105,9 @@ export default function SpacesPage({
     selectionOverride: null as string | null,
     filter: "all",
     interests: [] as string[],
+    narrowing: noSpaceNarrowing,
     editingSpace: null as SpaceItem | null,
-    detailTab: "about" as "about" | "events" | "communities" | "met",
+    detailTab: (REFINED ? "events" : "about") as "about" | "events" | "communities" | "met" | "people" | "pictures",
     creatingEvent: false,
   }));
   // The shell's map button expands the overview map to full screen (list mode only).
@@ -140,8 +151,13 @@ export default function SpacesPage({
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
+  const narrowed = spaceNarrowingCount(state.narrowing) > 0;
+  const cityHere = knownCity(circleContext(sample ? sampleMe : demo.me).city);
   let items = allItems.filter(
     (item) =>
+      (!narrowed || (matchesSpaceTypes(item.category, state.narrowing.types) && (!state.narrowing.open || isOpenNow(item.hours, new Date())) &&
+        (!state.narrowing.friends || item.visitors.length > 0) &&
+        withinDistance(state.narrowing.distance, cityHere, REAL_BACKEND && !item.dummy && item.latitude === undefined ? undefined : gatheringPoint(item), distanceKm))) &&
       (state.filter === "all" || !item.dummy && item.saved) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
@@ -157,12 +173,16 @@ export default function SpacesPage({
   // By distance by default, with saved spaces pinned on top of their city.
   const nearest = (list: SpaceItem[]) => sortOf("spaces") === "name" ? list
     : savedFirst(list, knownCity(here), gatheringPoint, distanceKm);
-  const groups = [...group(nearest(listItems.filter(item => !item.dummy)), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
+  // The refined list opens with the saved spaces, whatever city they are in.
+  const pinned = REFINED && sortOf("spaces") !== "name" && state.filter === "all" && !narrowed && !state.interests.length && !state.locationFilter && !query.trim()
+    ? listItems.filter(item => item.saved && !item.dummy) : [];
+  const savedGroup: ListGroup<SpaceItem>[] = pinned.length ? [{ key: "saved", heading: { title: t("spaces.saved") }, items: nearest(pinned) }] : [];
+  const groups = [...savedGroup, ...group(nearest(listItems.filter(item => !item.dummy && !pinned.includes(item))), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
   // The space open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 
   function select(id: string) {
-    state.detailTab = "about";
+    state.detailTab = REFINED ? "events" : "about";
     state.editingSpace = null;
     if (inShell || panel) {
       if (id) openPanel({ kind: "space", id });
@@ -178,8 +198,23 @@ export default function SpacesPage({
   if (panel && initialSelectedId && !selected)
     return <GatheringUnavailable kind="space" backLabel={backLabel} onBack={onClose || closePanel} />;
 
-  return (
-    <>
+  const eventsSection = selected && <div className="sc-spacespage space-linked-events">
+                  <SpaceExplainer glyph="events" title={t("spaces.eventsTitle")}
+                    action={!selected.dummy && !sample ? <button className="button primary" type="button" onClick={() => { state.creatingEvent = true; }}>
+                      <Icon name="add" width={18} height={18} /> {t("spaces.createEventHere")}
+                    </button> : undefined}>
+                    {t("spaces.eventsExplainer")}
+                  </SpaceExplainer>
+                  {linkedEvents.map(event => (
+                    <GatheringCard key={event.id} kind="event" item={event} compact query=""
+                      onOpen={() => openLinkedEvent(event)} />
+                  ))}
+                  {result?.error && <p role="alert">{result.error}</p>}
+                  {!linkedEvents.length && (!REAL_BACKEND || result?.events) && <p>{t("spaces.noLinkedEvents")}</p>}
+                </div>;
+  const communitiesSection = selected && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
+                  onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />;
+  const dialogs = <>
       {editingSpace && editingSpace.id === selected?.id && (
         <SpaceComposer key={editingSpace.id} space={editingSpace} onClose={() => { state.editingSpace = null; }}
           onSave={async (draft) => { await backend().spaces!.update(editingSpace.id, draft); }} />
@@ -188,6 +223,20 @@ export default function SpacesPage({
         <EventComposer spaceId={selected.id} onClose={() => { state.creatingEvent = false; }}
           onSaved={(id) => { state.creatingEvent = false; void openPanel({ kind: "event", id }, { preserveParent: true }); }} />
       )}
+  </>;
+  if (REFINED && selected) return <>
+    {dialogs}
+    {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
+    <SpaceOpen key={selected.id} space={selected} section={state.detailTab as SpaceSection} onSection={(tab) => { state.detailTab = tab; }}
+      events={eventsSection} communities={communitiesSection} metHere={<MetHere space={selected} spaces={allItems} panel={panel} />}
+      hosts={matchingHosts} query={query} mine={mine} sample={sample} backLabel={backLabel} onBack={() => select("")}
+      onEdit={() => { state.editingSpace = selected!; }}
+      onPerson={(id) => panel ? void openPanel({ kind: "profile", id }) : goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }))} />
+  </>;
+
+  return (
+    <>
+      {dialogs}
       {connectivity.offline && <OfflineBanner text={offlineFeed()} />}
       <div
         className={[
@@ -244,6 +293,7 @@ export default function SpacesPage({
                 aria-label={t("events.backTo", { label: backLabel })}
                 className={["sc-spacespage", "back"].filter(Boolean).join(" ")}
               >
+                <PaneClose />
                 <Icon name={"memberBack"} width={14} height={24}></Icon>
                 {backLabel}
               </button>
@@ -312,11 +362,7 @@ export default function SpacesPage({
                     <NavigateAction place={{ name: selected.title, address: selected.address || selected.title,
                       latitude: selected.latitude, longitude: selected.longitude }} />
                     <GatheringAction icon="bookmark" label={selected.saved ? t("spaces.saved") : t("spaces.save")}
-                      aria-pressed={selected.saved} disabled={sample || fillerSelected} onClick={() => {
-                        const spaces = backend().spaces;
-                        if (spaces) void spaces.save(selected!.id, !selected!.saved).catch((error: Error) => notify(error.message));
-                        else toggleSpace(selected!.id);
-                      }} />
+                      aria-pressed={selected.saved} disabled={sample || fillerSelected} onClick={() => saveSpace(selected!)} />
                     {!selected.dummy && <GatheringShare kind="space" id={selected.id} round />}
                     {selected.website && <GatheringAction icon="audience" label={t("spaces.website")} href={selected.website} />}
                     {selected.own && !sample && <GatheringAction icon="edit" label={t("spaces.editSpace")}
@@ -327,26 +373,13 @@ export default function SpacesPage({
                 <div className="gathering-sections">
                 <ProfileSections key={selected.id} fitTabs tabs={["about", "events", "communities", "met"]} selected={state.detailTab}
                   label={t("common.spaces")}
+                  icon={REFINED ? (tab) => <Lucide name={SECTION_ICONS[tab] ?? "sparkles"} size={24} stroke={2.2} /> : undefined}
                   title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : tab === "met" ? t("spaces.tabMet") : t("groups.communityTab")}
                   select={tab => { state.detailTab = tab as typeof state.detailTab; }}>
                   {tab => <>
-                {tab === "communities" && <SpaceCommunities key={selected.id} space={selected} spaces={allItems}
-                  onCreated={({ channelId }) => openPanel({ kind: "chat", id: channelId })} />}
+                {tab === "communities" && communitiesSection}
                 {tab === "met" && <MetHere space={selected} spaces={allItems} panel={panel} />}
-                {tab === "events" && <div className="sc-spacespage space-linked-events">
-                  <SpaceExplainer glyph="events" title={t("spaces.eventsTitle")}
-                    action={!selected.dummy && !sample ? <button className="button primary" type="button" onClick={() => { state.creatingEvent = true; }}>
-                      <Icon name="add" width={18} height={18} /> {t("spaces.createEventHere")}
-                    </button> : undefined}>
-                    {t("spaces.eventsExplainer")}
-                  </SpaceExplainer>
-                  {linkedEvents.map(event => (
-                    <GatheringCard key={event.id} kind="event" item={event} compact query=""
-                      onOpen={() => openLinkedEvent(event)} />
-                  ))}
-                  {result?.error && <p role="alert">{result.error}</p>}
-                  {!linkedEvents.length && (!REAL_BACKEND || result?.events) && <p>{t("spaces.noLinkedEvents")}</p>}
-                </div>}
+                {tab === "events" && eventsSection}
                 {tab === "about" &&
                 <div
                   className={["sc-spacespage", "information"]
@@ -494,7 +527,9 @@ export default function SpacesPage({
               >
                 {t("common.spaces")}
               </h1>
-              <FilterPanel section="spaces" count={listItems.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
+              {REFINED ? <SpaceFilterSheet count={listItems.length} filter={state.filter} onFilter={(value) => { state.filter = value as typeof state.filter; }}
+                interests={state.interests} onInterests={(value) => { state.interests = value; }} options={interestOptions(allItems.map((item) => item.interests), mine)} mine={mine}
+                value={state.narrowing} onChange={(value) => { state.narrowing = value; }} /> : <FilterPanel section="spaces" count={listItems.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
                   <div
                     aria-label={t("spaces.filterSpaces")}
                     className={["sc-spacespage", "filters"]
@@ -528,13 +563,13 @@ export default function SpacesPage({
                   </div>
                   <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}
                     mine={mine} onChange={(selected) => (state.interests = selected)} />
-                </FilterPanel>
+                </FilterPanel>}
               <SectionList
                 section="spaces"
                 groups={groups}
                 empty={
                   <p className={["sc-spacespage", "empty"].filter(Boolean).join(" ")}>
-                    {gatheringEmptyText("space", { search: query, filter: state.filter, interests: state.interests })}
+                    {gatheringEmptyText("space", { search: query, filter: state.filter, interests: state.interests, narrowed })}
                   </p>
                 }
               >
@@ -565,7 +600,7 @@ export default function SpacesPage({
 /** People you met at this space: computed on this device from your own meeting records, shown only to you. */
 function MetHere({ space, spaces, panel }: { space: SpaceItem; spaces: SpaceItem[]; panel: boolean }) {
   useStore();
-  const entries = peopleMetHere({ space, spaces, events: demo.events, people: demo.people, contacts: demo.contacts });
+  const entries = peopleMetHere({ space, spaces, events: demo.events, people: REAL_BACKEND ? demo.people.filter((person) => person.id.startsWith("acct:")) : demo.people, contacts: demo.contacts });
   return (
     <section className="space-met-here" data-component="SpaceMetHere">
       <SectionHeader glyph="met">{t("spaces.metTitle")}</SectionHeader>

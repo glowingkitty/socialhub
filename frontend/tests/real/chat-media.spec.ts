@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { proofCaptions } from './proof';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, openAccount, signUp, type Account, entitle } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -58,9 +58,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await signUp(page, alice);
     await signUp(bobPage, bob);
     for (const a of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(a.email);
-      cli.run(['development-entitlement']);
+      await entitle(a);
     }
     await connect(page, bobPage, alice, bob);
     const bodies: Buffer[] = [];
@@ -192,9 +190,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
     for (const account of [alice, bob, carol]) {
-      const cli = cliDevice();
-      await cli.login(account.email);
-      cli.run(['development-entitlement']);
+      await entitle(account);
     }
     await connect(page, bobPage, alice, bob);
     await connect(page, carolPage, alice, carol);
@@ -233,7 +229,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await action(row(page, 'Meet by the blue gate'), 'Copy');
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Meet by the blue gate');
     await action(original, 'Reply');
-    await expect(bobPage.getByRole('button', { name: new RegExp(`Reply to ${alice.username}`) })).toBeVisible();
+    await expect(bobPage.getByRole('button', { name: new RegExp(`Reply to ${alice.username} Meet by the blue gate`) })).toBeVisible();
     await text(bobPage, 'I will bring tools');
     await row(bobPage, 'I will bring tools').getByRole('button', { name: /Meet by the blue gate/ }).click();
     await expect(original).toBeInViewport();
@@ -321,6 +317,8 @@ test('encrypted message actions and media lifetimes across three browser context
     await action(row(page, 'Delete this for everyone'), 'Delete');
     await page.getByRole('button', { name: 'Delete for everyone' }).click();
     await expect(row(bobPage, 'This message was deleted')).toBeVisible();
+    // Bob can see the deletion before Alice's dialog has closed, and nobody types behind an open dialog.
+    await expect(page.getByRole('dialog', { name: 'Delete messages' })).toHaveCount(0);
     await text(page, 'Delete this for my account');
     await action(row(page, 'Delete this for my account'), 'Delete');
     await page.getByRole('button', { name: 'Delete for me' }).click();
@@ -388,9 +386,7 @@ test('deleting queued or failed sends prevents later delivery', async ({ page, b
     await signUp(page, alice);
     await signUp(bobPage, bob);
     for (const person of [alice, bob]) {
-      const cli = cliDevice();
-      await cli.login(person.email);
-      cli.run(['development-entitlement']);
+      await entitle(person);
     }
     await connect(page, bobPage, alice, bob);
     const open = async (target: Page, name: string) => {
@@ -455,7 +451,9 @@ test('deleting queued or failed sends prevents later delivery', async ({ page, b
 
     await page.context().unroute(sendRequest);
     await page.reload();
-    await open(page, bob.username);
+    // On a phone the chat itself reopens and covers the list.
+    if (page.viewportSize()!.width >= 720) await open(page, bob.username);
+    else await messages(page).waitFor();
     await send('This subsequent message should arrive');
     await bobPage.goto('/#chats');
     await open(bobPage, alice.username);

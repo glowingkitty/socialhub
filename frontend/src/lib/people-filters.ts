@@ -39,20 +39,23 @@ export interface PeopleFilters {
   minAge: number;
   maxAge: number;
   gender: Gender | "";
-  language: string;
+  /** Any of these. */
+  languages: string[];
   shared: "" | "communities" | "events";
   meeting: "" | "inPerson" | "online";
 }
 
 export const emptyPeopleFilters: PeopleFilters = {
   relation: "all", interests: [], distance: 0, minAge: 0, maxAge: 0, gender: "",
-  language: "", shared: "", meeting: "",
+  languages: [], shared: "", meeting: "",
 };
 const storageKey = "socialhub-people-filters-v1";
 
 export function loadPeopleFilters(): PeopleFilters {
   try {
-    return { ...emptyPeopleFilters, ...JSON.parse(localStorage.getItem(storageKey) ?? "{}") };
+    // Older versions kept one language.
+    const { language, ...saved } = JSON.parse(localStorage.getItem(storageKey) ?? "{}") as Partial<PeopleFilters> & { language?: string };
+    return { ...emptyPeopleFilters, ...(language ? { languages: [language] } : {}), ...saved };
   } catch {
     return { ...emptyPeopleFilters };
   }
@@ -79,14 +82,14 @@ export function activePeopleFilters(saved: PeopleFilters, profile: PeopleFilterP
     minAge: isFilterReady("birthYear", profile) ? saved.minAge : 0,
     maxAge: isFilterReady("birthYear", profile) ? saved.maxAge : 0,
     gender: isFilterReady("gender", profile) ? saved.gender : "",
-    language: isFilterReady("languages", profile) ? saved.language : "",
+    languages: isFilterReady("languages", profile) ? saved.languages : [],
   };
 }
 
 export function peopleFilterCount(filters: PeopleFilters) {
   return filters.interests.length + [
     filters.relation !== "all", filters.distance, filters.minAge || filters.maxAge, filters.gender,
-    filters.language, filters.shared, filters.meeting,
+    filters.languages.length, filters.shared, filters.meeting,
   ].filter(Boolean).length;
 }
 
@@ -101,7 +104,7 @@ export function matchesPeopleFilters(
   if (filter.shared === "communities" && !context.sharedCommunity) return false;
   if (filter.meeting && context.meeting !== filter.meeting) return false;
   if (filter.gender && theirs.gender?.kind !== filter.gender) return false;
-  if (filter.language && !theirs.languages?.some((name) => fold(name) === fold(filter.language))) return false;
+  if (filter.languages.length && !theirs.languages?.some((name) => filter.languages.some((wanted) => fold(name) === fold(wanted)))) return false;
   if (filter.minAge || filter.maxAge) {
     const age = theirs.birthYear ? year - theirs.birthYear : undefined;
     if (age === undefined || age < filter.minAge || (filter.maxAge && age > filter.maxAge)) return false;

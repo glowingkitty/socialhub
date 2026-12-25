@@ -1,0 +1,23 @@
+.search-bar[data-component="SearchBar"] { position: fixed; z-index: 55; inset-inline: 0; bottom: var(--keyboard, 0px); display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+.search-bar .round-button { flex: none; }
+.search-bar .search-bar-filter { color: var(--accent); }
+.search-bar .search-bar-filter[data-active] { background: var(--accent-soft); }
+.search-bar-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 52px; padding: 0 18px; border: 1.5px solid var(--accent); border-radius: 26px; background: var(--surface); cursor: text; }
+.search-bar-field > svg { flex: none; color: var(--accent); }
+.search-bar-field > input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 1.0625rem; caret-color: var(--accent); }
+.search-bar-field > input::placeholder { color: var(--muted); opacity: 1; }
+.search-bar-field > input::-webkit-search-cancel-button { display: none; }
+.search-bar-field:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+@media (min-width: 700px) {
+  .search-bar[data-component="SearchBar"] { gap: 10px; padding-inline: 24px; }
+}
+/* The section bar stays in the middle of a wide window; elsewhere the search takes its place. */
+@media (max-width: 1099px) {
+  [data-design="refined"] .app-shell:has(> .search-bar) > :is(.nav-position, .add-fab) { visibility: hidden; }
+}
+[data-design="refined"] .app-shell:has(> .search-bar) > .view-pill { visibility: hidden; }
+@media (min-width: 1100px) {
+  .search-bar[data-component="SearchBar"] { inset-inline: 24px auto; bottom: 24px; width: min(440px, calc(50vw - 240px)); padding: 0; }
+  .search-bar .round-button { width: 56px !important; height: 56px !important; }
+  .search-bar-field { height: 56px; border-radius: 28px; font-size: 1.125rem; }
+}

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openSettings } from "../settings";
+import { openBackupCodes } from "../security";
 import { account, enrollAuthenticator, mailCode, openGuestLogin, opened, signUp, signedIn } from "./backend";
 
 for (const totp of [false, true]) {
@@ -9,8 +10,8 @@ for (const totp of [false, true]) {
     await signUp(owner, a);
     if (totp) await enrollAuthenticator(owner);
 
-    const security = await openSettings(owner, "Security");
-    await security.getByRole("button", { name: "Generate backup codes" }).click();
+    await openSettings(owner, "Security");
+    await (await openBackupCodes(owner)).getByRole("button", { name: "Generate backup codes" }).click();
     const saved = owner.getByRole("dialog", { name: "Save your backup codes" });
     await expect(saved.locator("code")).toHaveCount(5);
     const backupCode = (await saved.locator("code").first().textContent())!;
@@ -39,8 +40,8 @@ for (const totp of [false, true]) {
     await form.getByLabel("Recovery key or backup code").fill(backupCode);
     await submit.click();
     await signedIn(reset, a);
-    const updated = await openSettings(reset, "Security");
-    const remaining = updated.getByText("Unused codes: 4");
+    await openSettings(reset, "Security");
+    const remaining = (await openBackupCodes(reset)).getByText("Unused codes: 4");
     await expect(remaining).toBeVisible();
     if (process.env.SOCIALHUB_EXPORT_PROOF === "1") {
       await remaining.scrollIntoViewIfNeeded();

@@ -1,5 +1,7 @@
 import { expect, test } from '../motion';
 import { settled } from '../settle';
+import { viewControl } from '../post-views';
+import { inNewLook } from '../refined';
 
 for (const profile of [false, true]) {
   test(`${profile ? 'profile Posts' : 'Posts'} eases the centered width both ways`, { tag: '@motion' }, async ({ page }) => {
@@ -7,7 +9,17 @@ for (const profile of [false, true]) {
     await page.goto(profile ? '/?panel=profile:lena#people' : '/#posts');
     const feed = page.getByRole('region', { name: profile ? 'Profile posts' : 'Posts by city' });
     const scope = profile ? page.getByRole('group', { name: 'Profile post views' }) : page.locator('.app-shell');
-    const toggle = scope.locator('> .grid-fab');
+    const toggle = profile ? viewControl(scope, 'grid') : viewControl(page, 'grid');
+    if (profile && await inNewLook(page)) {
+      // An opened refined profile has one column of 640px; list and grid share it, so nothing moves.
+      await expect(feed).toHaveCSS('width', '640px');
+      await settled(page);
+      const before = await toggle.boundingBox();
+      await toggle.click();
+      await expect(feed).toHaveCSS('width', '640px');
+      expect(await toggle.boundingBox()).toEqual(before);
+      return;
+    }
     const from = profile ? 1280 : 720;
     const to = profile ? 720 : 1280;
     await expect(feed).toHaveCSS('width', `${from}px`);
@@ -42,7 +54,7 @@ for (const profile of [false, true]) {
         });
         transition.finish();
         return { frames, duration };
-      }, profile ? '.profile-view-controls > .grid-fab' : '.app-shell > .grid-fab');
+      }, profile ? '.profile-view-controls .grid-fab' : '.app-shell > .grid-fab, .app-shell > .view-pill > .grid-fab');
       expect(samples.duration).toBe(220);
       const [low, high] = [Math.min(before, after), Math.max(before, after)];
       expect(samples.frames[0].width).toBeCloseTo(before, 0);

@@ -19,6 +19,8 @@ import { locationText } from "#lib/post-location";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostAudioPlayer from "./PostAudioPlayer";
 import { mediaUnavailable, pendingMediaCount, postAudio, postMedia } from "#lib/demo-post-store";
+import { REFINED } from "#lib/refined";
+import SectionHeader from "./SectionHeader";
 import "./SectionList.css";
 import "./LatestOwnPost.css";
 import { t } from "#lib/i18n";
@@ -26,10 +28,11 @@ import { t } from "#lib/i18n";
 /** The most own media posts the grid row can show (the widest grid has 3 columns). */
 export const LATEST_OWN_GRID_MAX = 3;
 
-function Heading({ id }: { id: string }) {
+function Heading({ id, kicker }: { id: string; kicker?: string }) {
   return (
     <header className="group-heading latest-own-heading" data-component="SectionList">
-      <h2 id={id} className="group-title" data-component="SectionList">{t("posts.yourLatestPost")}</h2>
+      {REFINED ? <SectionHeader id={id} level={2} icon="pencil" kicker={kicker}>{t("posts.yourLatestPost")}</SectionHeader>
+        : <h2 id={id} className="group-title" data-component="SectionList">{t("posts.yourLatestPost")}</h2>}
     </header>
   );
 }
@@ -52,7 +55,7 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
   const text = visibleText || (video ? t("posts.latestVideo") : media ? t("posts.latestPhoto") : clip ? t("composer.postAudio") : "");
   return (
     <section className="latest-own-post" aria-labelledby={id} data-latest-own="list" data-component="LatestOwnPost">
-      <Heading id={id} />
+      <Heading id={id} kicker={time} />
       {collapsed ?? <div className="latest-own-row" data-pinned-post data-post-id={post.id} data-author-id={post.authorId}
         data-has-media={media || undefined}
         data-has-audio={clip ? true : undefined}
@@ -60,16 +63,16 @@ export function LatestOwnRow({ post, onOpen, onAuthor, collapsed, covered }: { p
         data-component="LatestOwnPost">
         {clip && <PostAudioPlayer key={post.id} clip={clip} allowAutoplay covered={covered} />}
         {/* The picture is its own tap target: your profile on its Posts tab (owner, 6 Dec 2026). */}
-        <button type="button" className="latest-own-author" aria-label={t("posts.a11yOpenYourProfile")}
+        {REFINED ? null : <button type="button" className="latest-own-author" aria-label={t("posts.a11yOpenYourProfile")}
           onClick={() => onAuthor(post.authorId)} data-component="LatestOwnPost">
           <img className="latest-own-avatar" src={avatarSrc(author)} alt="" width={47} height={47} data-component="LatestOwnPost" />
-        </button>
+        </button>}
         <button type="button" className="latest-own-open"
           aria-label={visibleText ? t("posts.a11yOpenLatestText", { text: visibleText }) : t("posts.a11yOpenLatest")}
           onClick={onOpen} data-component="LatestOwnPost">
           <span className="latest-own-body" data-component="LatestOwnPost">
             <span className="latest-own-text" data-component="LatestOwnPost">{text}</span>
-            {meta ? <small className="latest-own-meta" data-component="LatestOwnPost">{meta}</small> : null}
+            {meta && !REFINED ? <small className="latest-own-meta" data-component="LatestOwnPost">{meta}</small> : null}
           </span>
           {media ? (
             <span className="latest-own-thumb" data-latest-thumb data-component="LatestOwnPost">

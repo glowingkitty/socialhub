@@ -13,3 +13,5 @@
 .crosspost-platform-icon[data-service=linkedin] { background: #0a66c2; }
 .crosspost-platform-icon[data-service=discord] { background: #5865f2; }
 .crosspost-platform-icon[data-service=telegram] { background: #26a5e4; }
+/* The refined design shows every network in one colour, the text's. */
+:root[data-design="refined"] .crosspost-platform-icon[data-service] { background: currentColor; }

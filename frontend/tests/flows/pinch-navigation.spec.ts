@@ -4,7 +4,7 @@ import { mockPlaces } from "../contact-helpers";
 async function pincher(page: Page) {
   const session = await page.context().newCDPSession(page);
   return async (target: Locator, opening: boolean) => {
-    await target.scrollIntoViewIfNeeded();
+    await target.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const box = (await target.boundingBox())!;
     const x = Math.round(Math.max(60, Math.min(page.viewportSize()!.width - 60, box.x + box.width / 2)));
     const y = Math.round(Math.max(100, Math.min(page.viewportSize()!.height - 130, box.y + box.height / 2)));
@@ -21,8 +21,8 @@ test("open and close People, Events, Spaces and Chats with a pinch", async ({ pa
   const pinch = await pincher(page);
   for (const [section, card, label] of [
     ["people", ".people-grid .profile-card", "Profile details"],
-    ["events", "button.gathering", "Event details"],
-    ["spaces", "button.gathering", "Space details"],
+    ["events", "button.gathering, .item-card", "Event details"],
+    ["spaces", "button.gathering, .item-card", "Space details"],
     ["chats", "button.chat-item", "Chat details"],
   ]) {
     await page.goto(`/#${section}`);

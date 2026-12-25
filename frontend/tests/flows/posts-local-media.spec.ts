@@ -4,6 +4,7 @@ import { openSettings } from '../settings';
 import { openLatestOwnPost, ownPostOnProfile } from '../latest-own-post';
 
 import { svgFile } from '../fixtures/document-attachments.mjs';
+import { postSearch, step, viewControl, viewerText } from '../post-views';
 
 async function picture(page: Page, name: string, width: number, height: number, orientation?: number) {
   const mimeType = name.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
@@ -96,7 +97,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   const id = (await pin.getAttribute('data-post-id'))!;
   // The row opens media in the viewer, which has no media count; the post's full card (count,
   // feed-size picture) opens from the grid's own row: viewer, then View post.
-  await page.locator('.app-shell > .grid-fab').click();
+  await viewControl(page, 'grid').click();
   await page.locator(`#main-content [data-latest-own="grid"] .post-grid-tile[data-post-id="${id}"]`).click();
   await page.getByRole('dialog', { name: 'Fullscreen post media' }).getByRole('button', { name: 'View post' }).click();
   const card = page.getByRole('region', { name: 'Post details' });
@@ -127,7 +128,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   // The stage also holds the neighbouring post's picture for swiping (d3a67f2c): use the current one.
   const shown = viewer.locator('.stage img:not(.viewer-neighbor)');
   const first = await shown.getAttribute('src');
-  await viewer.getByRole('button', { name: 'Next media' }).click();
+  await step(viewer.getByRole('button', { name: 'Next media' }));
   await expect(shown).not.toHaveAttribute('src', first!);
   await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
   await expect(viewer).toHaveCount(0);
@@ -136,16 +137,16 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await expect(pin).toHaveAttribute('data-post-id', id);
   await expect(pin.locator('[data-latest-thumb] img')).toHaveAttribute('src', /^blob:/);
   await page.keyboard.press('Control+f');
-  await page.getByRole('textbox', { name: 'Search posts' }).fill('two images');
+  await postSearch(page).fill('two images');
   await expect(pin).toContainText('two images');
   // The opened post (the viewer) highlights the match in its caption.
   const found = await openLatestOwnPost(page);
-  await expect(found.locator('.viewer-caption-preview mark')).toHaveText('two images');
+  await expect(viewerText(found).locator('mark')).toHaveText('two images');
   await found.getByRole('button', { name: 'Close fullscreen media' }).click();
   await expect(found).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Search posts' }).press('Escape');
+  await postSearch(page).press('Escape');
   await openSettings(page, 'About');
-  await expect(page.getByText('Demo posts and media stay on this device.')).toBeVisible();
+  await expect(page.getByText(/^(Demo posts and media stay|Only) on this device\.?$/)).toBeVisible();
   await page.getByRole('button', { name: 'Reset demo data' }).click();
   await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');
   await page.reload();

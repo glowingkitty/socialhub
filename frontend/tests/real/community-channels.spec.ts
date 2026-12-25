@@ -75,16 +75,17 @@ test('a Space owner edits the place and starts its official community @phone', a
   const space = cli.run(['space-create', studio, '--city', 'Berlin', '--address', studio, '--coordinates', '52.52,13.405']);
   await page.goto(`/?panel=space:${space.id}#spaces`);
   captions.begin();
-  await expect(page.getByRole('button', { name: 'About', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
   await page.getByRole('button', { name: 'Edit space' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit space' });
   await edit.getByLabel('Hours').fill('Sundays, 10 to 16');
   await edit.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByText('Sundays, 10 to 16')).toBeVisible();
-  await page.getByRole('button', { name: 'Communities', exact: true }).click();
+  await expect(page.getByText('Sundays, 10 to 16').filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Communities', exact: true }).click();
   await page.getByRole('button', { name: 'Start a community' }).click();
   const create = page.getByRole('dialog', { name: 'New community' });
-  await expect(create.getByRole('checkbox', { name: studio, exact: true })).toBeChecked();
+  // Linked Spaces are toggle buttons in a searchable list (94b701748).
+  await expect(create.getByRole('button', { name: studio, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await create.getByLabel('Community name').fill('Studio Collective');
   await page.screenshot({ path: info.outputPath('community-from-space.png') });
   captions.endStep('A Space owner starts a community with the Space already selected.');

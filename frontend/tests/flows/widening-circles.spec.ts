@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
 import { healthy, showAllPosts } from '../helpers';
 import { stored } from '../contact-helpers';
+import { knowButton, relationChoice, showAllWays } from '../person';
 import * as fixtures from '../../src/lib/fixtures';
 
 // Marco's 27 Nov list: People and Posts in widening circles (a–e) with demo filler last, no
@@ -11,8 +12,8 @@ import * as fixtures from '../../src/lib/fixtures';
 async function sections(page: Page, item: '[data-person-id]' | '[data-post-id]') {
   return page.locator('#main-content .section-group').evaluateAll((nodes, item) => nodes.map((node) => ({
     key: node.getAttribute('data-group') ?? '',
-    kicker: node.querySelector('.group-kicker')?.textContent?.trim() ?? '',
-    title: node.querySelector('h2')?.textContent?.trim() ?? '',
+    kicker: node.querySelector('.group-kicker, .section-kicker')?.textContent?.trim() ?? '',
+    title: (node.querySelector('h2 .section-titles') ? [...node.querySelector('h2 .section-titles')!.childNodes].filter((part) => part.nodeType === Node.TEXT_NODE).map((part) => part.textContent).join('') : node.querySelector('h2')?.textContent)?.trim() ?? '',
     ids: [...node.querySelectorAll(item)].map((element) => element.getAttribute('data-person-id') ?? element.getAttribute('data-post-id')!),
   })), item);
 }
@@ -56,9 +57,9 @@ test('close-friend status is never sent anywhere while sorting or changing it', 
   page.on('request', (request) => requests.push(request));
   await page.goto('/people?person=christopher');
   const header = page.locator('.context-pane .profile-header');
-  await header.getByRole('button', { name: 'Connection: Met' }).click();
-  await page.getByRole('menu', { name: 'Connection' }).getByRole('menuitemradio', { name: 'Close friend' }).click();
-  await expect(header.getByRole('button', { name: 'Connection: Close friend' })).toBeVisible();
+  await knowButton(header, 'Met').click();
+  await relationChoice(page, 'Close friend').click();
+  await expect(knowButton(header, 'Close friend')).toBeVisible();
   expect((await stored(page)).people.find((person: { id: string }) => person.id === 'christopher').closeFriend).toBe(true);
   // Christopher now sorts into the close-friend cards (on this device only).
   await page.goto('/#people');
@@ -82,15 +83,15 @@ test('Follow only for people you have not met: never for met people or close fri
     await expect(header.getByRole('button', { name: 'Message', exact: true })).toBeVisible();
     await expect(header.getByRole('button', { name: /^Follow(ing)?$/ })).toHaveCount(follow ? 1 : 0);
     // Filler is never shown as a connection.
-    if (id.startsWith('example-person-')) await expect(header.getByRole('button', { name: /^Connection:/ })).toHaveCount(0);
+    if (id.startsWith('example-person-')) await expect(knowButton(header)).toHaveCount(0);
   }
 });
 
 test('You’ve both met: only real shared connections, never filler, hidden when there are none', async ({ page }) => {
   await page.goto('/people?person=marco');
   const pane = page.locator('.context-pane');
-  await pane.getByRole('tab', { name: 'We both have met', exact: true }).click();
-  const ids = await pane.locator('.mutual-grid button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+  await pane.getByRole('tab', { name: /^(We both have met|Both met)$/ }).click();
+  const ids = await pane.locator('.mutual-grid button, .person-grid button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
   expect(ids.join(' ')).toMatch(/Lena/);
   expect(ids.join(' ')).toMatch(/Christopher/);
   expect(ids.join(' ')).toMatch(/Ava/);
@@ -100,9 +101,9 @@ test('You’ve both met: only real shared connections, never filler, hidden when
   // Nobody in common: no tab at all.
   await page.goto('/people?person=jonas');
   await expect(pane.getByRole('tablist', { name: 'Profile sections' })).toBeVisible();
-  await expect(pane.getByRole('tab', { name: 'We both have met', exact: true })).toHaveCount(0);
+  await expect(pane.getByRole('tab', { name: /^(We both have met|Both met)$/ })).toHaveCount(0);
   await page.goto('/people?person=example-person-5');
-  await expect(pane.getByRole('tab', { name: 'We both have met', exact: true })).toHaveCount(0);
+  await expect(pane.getByRole('tab', { name: /^(We both have met|Both met)$/ })).toHaveCount(0);
 });
 
 test('private messengers: only visible to you, stored in your own contact data, never sent', async ({ page }) => {
@@ -112,6 +113,7 @@ test('private messengers: only visible to you, stored in your own contact data, 
   const pane = page.locator('.context-pane');
   await pane.getByRole('tab', { name: 'About me', exact: true }).click();
   const card = pane.getByRole('region', { name: 'Ways to reach Lena' });
+  await showAllWays(page, card);
   // Shared and private entries use the same captions.
   await expect(card.locator('[data-field="email"]:not([data-private]) .lock-badge')).toHaveCount(0);
   // Ways not added yet are greyed tiles in the same row; tapping one opens the inline field below it.
@@ -174,6 +176,7 @@ test('a saved contact’s Message uses the messengers you added, by priority', a
   await page.goto('/?panel=contact:robin#people');
   const pane = page.getByRole('region', { name: 'Contact details' });
   const card = pane.getByRole('region', { name: 'Ways to reach Robin' });
+  await showAllWays(page, card);
   // Everything saved for a contact is yours: locked.
   for (const [type, label, value] of [['instagram', 'Instagram', '@robin.sketches'], ['whatsapp', 'WhatsApp', '+49 151 5550102']]) {
     await card.getByRole('button', { name: `Add ${label}`, exact: true }).click();

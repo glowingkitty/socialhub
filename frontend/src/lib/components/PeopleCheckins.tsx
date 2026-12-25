@@ -66,7 +66,7 @@ export default function PeopleCheckins({ onOpen }: { onOpen: (id: string) => voi
         people={peopleAt(id)} onLeave={mine ? () => void checkOutSpace() : undefined} onOpen={onOpen} />;
     })}
     {sheet ? <CheckinSheet target={sheet.kind === "event" ? { kind: "event", event: sheet.event } : { kind: "space", space: sheet.space }}
-      settings={checkinState.settings} busy={checkinState.busy} onClose={() => setSheet(null)}
+      here={sheet.kind === "space" ? peopleAt(sheet.space.id) : []} settings={checkinState.settings} busy={checkinState.busy} onClose={() => setSheet(null)}
       onCheckIn={({ audience, notify }) => {
         const done = sheet.kind === "event" ? checkInEvent(sheet.event, events) : checkInSpace(sheet.space, audience, notify);
         void done.then(() => setSheet(null), () => {});

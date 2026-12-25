@@ -65,3 +65,23 @@ export function watchScrollActivity(scroller: HTMLElement | Window, onScroll: ()
     scrollEndTarget.removeEventListener("scrollend", finish);
   };
 }
+
+/**
+ * The refined design's bars (docs/ui/refined, `R2Scroll`): they leave while the list moves on and
+ * come back as soon as it moves back or reaches its top. Small jitters change nothing.
+ */
+export function watchScrollDirection(scroller: HTMLElement | Window, onForward: () => void, onBack: () => void) {
+  const position = () => scroller instanceof HTMLElement ? scroller.scrollTop : window.scrollY;
+  let last = position();
+  const scroll = () => {
+    const y = position();
+    if (Math.abs(y - last) < 6) return;
+    const forward = y > last && y > 40;
+    last = y;
+    if (forward) {
+      if (!hasBlockingSurface()) onForward();
+    } else onBack();
+  };
+  scroller.addEventListener("scroll", scroll, { passive: true });
+  return () => scroller.removeEventListener("scroll", scroll);
+}

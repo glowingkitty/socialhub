@@ -1,3 +1,5 @@
+import { showPeople } from '../gatherings';
+import { inNewLook } from '../refined';
 import { expect, test } from '@playwright/test';
 
 // Interested (docs/specs/events-projects.md "Interested and who sees it") in the browser-local demo:
@@ -5,8 +7,13 @@ import { expect, test } from '@playwright/test';
 test('interested and going replace each other and leave clears both', async ({ page }) => {
   await page.goto('/?panel=event:crafting#events');
   await expect(page.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
-  await expect(page.getByText(/you met are interested · \d+ going/)).toBeVisible();
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
+  // Whom you met with an interest, and how many go: one line, or the People section.
+  if (await inNewLook(page)) {
+    await showPeople(pane);
+    await expect(pane.getByRole('list', { name: 'People you know who are going' }).or(pane.getByRole('group', { name: 'People you know who are going' })).getByRole('button').first()).toBeVisible();
+    await expect(pane.getByRole('heading', { name: /Interested$/ })).toBeVisible();
+  } else await expect(page.getByText(/you met are interested · \d+ going/)).toBeVisible();
   const star = pane.getByRole('button', { name: 'Interested', exact: true });
   await expect(star).toHaveAttribute('aria-pressed', 'false');
   await star.click();

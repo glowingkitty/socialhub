@@ -1,6 +1,7 @@
 import { chromium, test, expect } from '@playwright/test';
 import { fakeCameraFile, mockPlaces, stored } from '../contact-helpers';
 import { fakeCameraArgs } from '../../scripts/fake-camera.mjs';
+import { inNewLook } from '../refined';
 
 const profiles = [
   { app: 'LinkedIn', platform: 'linkedin', qr: 'https://www.linkedin.com/in/socialhub-example/?fromQR=1', url: 'https://www.linkedin.com/in/socialhub-example/', label: 'socialhub-example' },
@@ -42,6 +43,9 @@ test('add Bluesky and Mastodon by handle from a saved contact', async ({ page })
   await form.getByLabel('Name', { exact: true }).fill('Robin Example');
   await form.getByRole('button', { name: 'Save contact' }).click();
   const contact = page.getByRole('region', { name: 'Ways to reach Robin' });
+  await expect(contact).toBeVisible();
+  // Refined: the ways not added yet wait behind the last button.
+  if (await inNewLook(page)) await contact.getByRole('button', { name: 'Edit ways to reach', exact: true }).click();
   for (const { platform, handle, label, href } of [
     { platform: 'bluesky', handle: '@robin.bsky.social', label: 'Bluesky', href: 'https://bsky.app/profile/robin.bsky.social' },
     { platform: 'mastodon', handle: '@robin@social.example.org', label: 'Mastodon', href: 'https://social.example.org/@robin' },

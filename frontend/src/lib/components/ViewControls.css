@@ -48,6 +48,93 @@
     transition-delay: 0s, 120ms;
   }
 }
+/* A profile's own row, beside its posts. */
+.profile-view-controls .view-pill { --pill-edge: var(--profile-controls-left); bottom: var(--filter-control-bottom); }
+@media (min-width: 900px) {
+  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: var(--list-column); width: 44px; }
+}
+/* A list beside an open item: the bar fills the list column, the view buttons sit above it. */
+@media (min-width: 900px) {
+  .app-shell.context-open > .view-pill { --pill-edge: calc(16px + env(safe-area-inset-left)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 16px); }
+}
 @media (max-width: 260px) {
   .options-fab.sc-appshell { display: none; }
 }
+
+/* Refined (docs/ui/refined, `floats` and `R2Scroll`): one pill with the view buttons. Moving on
+   through the list pulls it to the edge, where a tap or moving back opens it again. */
+.view-pill {
+  --pill-edge: max(var(--gutter), env(safe-area-inset-left));
+  position: fixed;
+  z-index: 25;
+  bottom: calc(var(--bars-controls-bottom) + 4px);
+  inset-inline-start: var(--pill-edge);
+  display: flex;
+  overflow: hidden;
+  width: calc(var(--pill-count) * 48px + 4px);
+  height: 48px;
+  padding: 0 2px;
+  border-radius: 24px;
+  background: var(--surface-strong);
+  box-shadow: var(--float-shadow);
+}
+.view-pill:not([data-collapsed])[data-count="0"] { visibility: hidden; }
+[data-design="refined"] .view-pill > .sc-appshell:is(.search-fab, .grid-fab, .map-fab, .filter-fab) {
+  position: relative;
+  /* Places by section and width (AppShell.css) are for buttons of their own; here the row places them. */
+  inset: auto !important;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 24px;
+  background: none;
+  color: var(--ink);
+  box-shadow: none;
+  scale: 1;
+  translate: none;
+}
+[data-design="refined"] .view-pill > .sc-appshell:is(.search-fab[data-active], .map-fab[data-map-on], .grid-fab[data-grid-on], .filter-fab[data-active]) { outline: 0; color: var(--accent); }
+/* No filled circle behind the map icon: that is the earlier look (AppShell.css), and hides an icon in the same colour. */
+:root[data-design="refined"] .view-pill > .map-fab.sc-appshell[aria-pressed="true"] { background: none; color: var(--accent); }
+/* Small: only the button that opens the row again; the others wait behind it. */
+[data-design="refined"] .view-pill[data-collapsed] > .sc-appshell:not(.options-fab) { opacity: 0; translate: -40px 0; }
+[data-design="refined"] .view-pill > .sc-appshell:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -2px; }
+[data-design="refined"] .view-pill > .sc-appshell.fab-hidden { display: none; }
+[data-design="refined"] .view-pill > .options-fab.sc-appshell {
+  position: absolute;
+  inset: 0 auto auto 0 !important;
+  width: 44px;
+  height: 48px;
+  border-radius: 0 24px 24px 0;
+  background: none;
+  color: var(--accent);
+  box-shadow: none;
+  scale: 1;
+  translate: none;
+}
+[data-design="refined"] .view-pill[data-collapsed] {
+  bottom: calc(var(--bottom-nav-bottom) + 8px);
+  inset-inline-start: 0;
+  width: calc(44px + env(safe-area-inset-left));
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .view-pill { transition: bottom .38s cubic-bezier(.3, .9, .3, 1), width .38s cubic-bezier(.3, .9, .3, 1), inset-inline-start .38s cubic-bezier(.3, .9, .3, 1), border-radius .38s; }
+}
+@media (min-width: 700px) {
+  .view-pill { --pill-edge: max(24px, env(safe-area-inset-left)); bottom: calc(var(--bottom-nav-bottom) + 8px); }
+}
+/* A profile's own row, beside its posts. */
+.profile-view-controls .view-pill { --pill-edge: var(--profile-controls-left); bottom: var(--filter-control-bottom); }
+@media (min-width: 900px) {
+  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: var(--list-column); width: 44px; }
+}
+/* A list beside an open item: the bar fills the list column, the view buttons sit above it. */
+@media (min-width: 900px) {
+  .app-shell.context-open > .view-pill { --pill-edge: calc(16px + env(safe-area-inset-left)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 16px); }
+}
+@media (max-width: 260px) { .view-pill { display: none; } }

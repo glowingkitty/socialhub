@@ -35,8 +35,8 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   await startSignUp(page, a);
   const first = page.getByRole('dialog', { name: 'Introduce yourself' });
   await expect(first.getByRole('region', { name: 'Private photo' })).toBeVisible();
-  await first.getByRole('button', { name: 'Continue' }).click();
-  await expect(first.getByRole('alert')).toHaveText('Add the name you introduce yourself with.');
+  // Continue waits for the private name (and the private photo) instead of answering with an error.
+  await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await page.screenshot({ path: info.outputPath('signup-private-name-missing.png') });
   await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
@@ -56,7 +56,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   const copyCode = async () => {
     await page.getByRole('button', { name: 'Copy connection link' }).click();
     const url = await page.locator('html').getAttribute('data-last-copied');
-    expect(url).toMatch(/\/connect#c=v1\./);
+    expect(url).toMatch(/\/connect#c=v[12]\./);
     return url!;
   };
   const token = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get('c');

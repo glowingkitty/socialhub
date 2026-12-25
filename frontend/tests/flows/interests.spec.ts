@@ -1,15 +1,12 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
+import { openFilter, pickInterest, resetButton, showButton, showMet, withInterests } from '../filters';
+import { inNewLook } from '../refined';
 
 // Interests (docs/specs/interests.md) in the browser-local demo: picking with synonyms, own tags
 // (limit and the guidelines check), public/private visibility, the shared-interest highlight and
 // the Interests filter with its count badge in People, Events and Spaces.
 
 const chips = (page: Page) => page.locator('.interest-chip-row').first();
-
-async function openFilter(page: Page, section: string) {
-  await page.getByRole('button', { name: 'Search and filter', exact: true }).click();
-  return page.getByRole('dialog', { name: `Filter ${section}`, exact: true });
-}
 
 test('own profile: pick by synonym, add own tags (checked, at most five), save as public or private', async ({ page }) => {
   const requests: Request[] = [];
@@ -101,26 +98,27 @@ test('People: Interests filter in the existing menu, with the count badge; priva
   await page.goto('/#people');
   const trigger = page.getByRole('button', { name: 'Search and filter', exact: true });
   let panel = await openFilter(page, 'people');
-  const interests = panel.getByRole('group', { name: 'Interests' });
-  // Yoga is only Amina's private interest (not met): not an option.
-  await expect(interests.getByRole('checkbox', { name: /^Yoga/ })).toHaveCount(0);
-  await interests.getByRole('checkbox', { name: /^Climbing/ }).check();
-  await panel.getByRole('button', { name: 'Show results', exact: true }).click();
+  await withInterests(panel, async (interests) => {
+    await interests.getByRole('checkbox', { name: /^Climbing/ }).check({ force: true });
+    // Yoga is only Amina's private interest (not met): not an option.
+    await expect(interests.getByRole('checkbox', { name: /^Yoga/ })).toHaveCount(0);
+  });
+  await showButton(panel).click();
   await expect(trigger.locator('.filter-count')).toHaveText('1');
   await expect(page.locator('[data-person-id="lena"]').first()).toBeAttached();
   await expect(page.locator('[data-person-id="christopher"]')).toHaveCount(0);
   await expect(page.locator('[data-person-id="amina"]')).toHaveCount(0);
 
   panel = await openFilter(page, 'people');
-  await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Board games/ }).check();
-  await panel.getByRole('tab', { name: 'Connected', exact: true }).click();
-  await panel.getByRole('button', { name: 'Show results', exact: true }).click();
+  await pickInterest(panel, /^Board games/);
+  await showMet(panel);
+  await showButton(panel).click();
   await expect(trigger.locator('.filter-count')).toHaveText('3');
   await expect(page.locator('[data-person-id="christopher"]').first()).toBeAttached();
 
   panel = await openFilter(page, 'people');
-  await panel.getByRole('button', { name: 'Reset filters', exact: true }).click();
-  await panel.getByRole('button', { name: 'Show results', exact: true }).click();
+  await resetButton(panel).click();
+  await showButton(panel).click();
   await expect(trigger.locator('.filter-count')).toHaveCount(0);
   await expect(page.locator('[data-person-id="amina"]').first()).toBeAttached();
 });
@@ -129,8 +127,8 @@ test('Events and Spaces carry interest tags and filter by them, with the count b
   await page.goto('/#events');
   const trigger = page.getByRole('button', { name: 'Search and filter', exact: true });
   let panel = await openFilter(page, 'events');
-  await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Repair/ }).check();
-  await panel.getByRole('button', { name: 'Show results', exact: true }).click();
+  await pickInterest(panel, /^Repair/);
+  await showButton(panel).click();
   await expect(trigger.locator('.filter-count')).toHaveText('1');
   await expect(page.getByRole('button', { name: 'View Evening Bike Repair', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View Sunday Drawing Circle', exact: true })).toHaveCount(0);
@@ -139,8 +137,8 @@ test('Events and Spaces carry interest tags and filter by them, with the count b
 
   await page.goto('/#spaces');
   panel = await openFilter(page, 'spaces');
-  await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Board games/ }).check();
-  await panel.getByRole('button', { name: 'Show results', exact: true }).click();
+  await pickInterest(panel, /^Board games/);
+  await showButton(panel).click();
   await expect(page.getByRole('button', { name: 'Search and filter', exact: true }).locator('.filter-count')).toHaveText('1');
   await expect(page.getByRole('button', { name: 'View Common Ground Café', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View The Open Studio', exact: true })).toHaveCount(0);
@@ -163,8 +161,8 @@ test('creating an event suggests shared tags that can filter events', async ({ p
 
   await page.goto('/#events');
   const panel = await openFilter(page, 'events');
-  await panel.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Climbing/ }).check();
-  await panel.getByRole('button', { name: 'Show results', exact: true }).click();
+  await pickInterest(panel, /^Climbing/);
+  await showButton(panel).click();
   await expect(page.getByRole('button', { name: 'View Bouldering meetup', exact: true })).toBeVisible();
 });
 

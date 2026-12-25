@@ -13,10 +13,29 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { API_URL, FAKE_CAMERA } from '../../playwright.real.config';
-import { openSettings } from '../settings';
+import { closeSettings, openSettings } from '../settings';
+import { chooseSecondStep, expectSecondStep } from '../security';
 
 /** Signed in (no name on screen since 28 Nov 2026: AccountGate marks <html data-signed-in>). */
 export const signedInMarker = (page: Page) => page.locator('html[data-signed-in]');
+
+/**
+ * Open the People filter and one of its buttons or rows, signed in. Right after a load the page is
+ * rebuilt once when the session is back, which closes a filter opened before that: wait for the
+ * session, and begin again if the filter went away in between.
+ */
+export async function openInPeopleFilter(page: Page, steps: (string | RegExp)[], then: Locator) {
+  await expect(signedInMarker(page)).toHaveCount(1, { timeout: 30_000 });
+  const panel = page.getByRole('dialog', { name: 'Filter people', exact: true });
+  await expect(async () => {
+    if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Search and filter', exact: true }).click({ timeout: 2_000 });
+    // A new try begins at the filters, not on the page the last one had reached.
+    const back = panel.getByRole('button', { name: 'Back', exact: true });
+    if (await back.isVisible()) await back.click({ timeout: 2_000 });
+    for (const name of steps) await panel.getByRole('button', { name }).click({ timeout: 2_000 });
+    await expect(then).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
 /** Open the account sheet: Settings → Account and profile → Account, sync and log out. */
 export async function openAccount(page: Page) {
   const menu = await openSettings(page, 'Account and profile');
@@ -24,6 +43,7 @@ export async function openAccount(page: Page) {
   return page.getByRole('dialog', { name: 'Account' });
 }
 import { writeFileSync } from 'node:fs';
+import { eventForm, spaceForm } from '../gathering-forms';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 /** The server writes codes here in development mode (`.local/development-mailbox/<id>`). */
@@ -169,8 +189,8 @@ function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
  * set up the app and make it the second step. Returns the setup key.
  */
 export async function enrollAuthenticator(page: Page) {
-  const menu = await openSettings(page, 'Security');
-  await menu.getByRole('radio', { name: /^Authenticator app/ }).click();
+  await openSettings(page, 'Security');
+  await chooseSecondStep(page, 'Authenticator app');
   const dialog = page.getByRole('dialog', { name: 'Set up an authenticator app' });
   await expect(dialog.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
   const secret = (await dialog.getByLabel('Setup key', { exact: true }).textContent())!.replace(/\s/g, '');
@@ -180,8 +200,8 @@ export async function enrollAuthenticator(page: Page) {
   await dialog.getByLabel('Code from the app').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(menu.getByRole('radio', { name: /^Authenticator app/ })).toBeChecked();
-  await page.keyboard.press('Escape');
+  await expectSecondStep(page, 'Authenticator app');
+  await closeSettings(page);
   return secret;
 }
 
@@ -373,12 +393,14 @@ export function guestName(label: string) {
  */
 export async function showToCamera(page: Page, png: Buffer | null) {
   // A separate context: pages opened with browser.newPage() can't open more pages.
-  const scratch = await page.context().browser()!.newContext();
+  // The camera picture is the same for every project: no phone scale or mobile layout.
+  const scratch = await page.context().browser()!.newContext({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
   const frame = await scratch.newPage();
   try {
     await frame.setViewportSize({ width: 640, height: 480 });
-    // null: an empty white frame (nothing to scan).
-    await frame.setContent(png ? `<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:300px;height:300px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>` : '<body style="margin:0;background:#fff;height:480px"></body>');
+    // null: an empty white frame (nothing to scan). 460 px is twice the QR's own 230: every module
+    // keeps its shape (at 300 px some were stretched and a few codes couldn't be read at all).
+    await frame.setContent(png ? `<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:460px;height:460px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>` : '<body style="margin:0;background:#fff;height:480px"></body>');
     writeFileSync(FAKE_CAMERA, await frame.screenshot({ type: 'jpeg', quality: 95 }));
   } finally {
     await scratch.close();
@@ -399,16 +421,17 @@ export async function acceptRequest(page: Page, name: string, timeout = 30_000) 
  * Event creation names a space: add a new one on the spot with a real address (found on the
  * map; the first result), which the event then uses.
  */
-export async function addEventSpace(page: Page, composer: ReturnType<Page['locator']>, name: string, query: string) {
-  await composer.getByRole('button', { name: 'Add a new space' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Add space' }).or(page.locator('.space-composer'));
-  await sheet.getByLabel('Space name').fill(name);
-  await sheet.getByLabel('Location', { exact: true }).fill(query);
-  await sheet.getByRole('button', { name: 'Find on the map' }).click();
-  await sheet.locator('.space-place-results button').first().click();
-  await sheet.getByRole('button', { name: 'Add space', exact: true }).click();
-  const chosen = composer.getByRole('group', { name: 'Chosen space' });
-  await chosen.or(sheet.getByRole('alert')).first().waitFor({ timeout: 15_000 });
-  if (await sheet.getByRole('alert').isVisible()) throw new Error(`space was not created: ${await sheet.getByRole('alert').innerText()}`);
-  await expect(chosen).toContainText(name);
+export async function addEventSpace(page: Page, event: Awaited<ReturnType<typeof eventForm>>, name: string, query: string) {
+  await event.to('where');
+  await event.root.getByRole('button', { name: 'Add a new space' }).click();
+  const space = await spaceForm(page);
+  await space.root.getByLabel('Space name').fill(name);
+  await space.to('address');
+  await space.root.getByLabel('Location', { exact: true }).fill(query);
+  await space.root.getByRole('button', { name: 'Find on the map' }).click();
+  await space.root.locator('.space-place-results button, .sheet-rows .sheet-row').first().click();
+  await space.submit();
+  await expect.poll(async () => await space.root.count() === 0 || await space.root.getByRole('alert').isVisible(), { timeout: 15_000 }).toBe(true);
+  if (await space.root.count()) throw new Error(`space was not created: ${await space.root.getByRole('alert').innerText()}`);
+  await event.expectSpace(name);
 }

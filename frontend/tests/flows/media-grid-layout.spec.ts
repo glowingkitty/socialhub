@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { pageMargin, viewControl } from '../post-views';
+import { inNewLook } from '../refined';
 
 async function checkGrid(grid: Locator, columns: number, width: number) {
   await expect(grid).toBeVisible();
@@ -40,14 +42,19 @@ for (const [width, columns] of [[390, 2], [768, 2], [1200, 3], [1512, 3]]) {
     await mockPlaces(page);
     await page.goto('/#events');
     const events = page.locator('#main-content .list.sc-eventspage');
-    await expect(events.locator('.gathering').first()).toBeVisible();
+    await expect(events.locator('.gathering, .item-card').first()).toBeVisible();
     const eventBounds = (await events.boundingBox())!;
-    expect(eventBounds.width).toBe(Math.min(width - 28, 1280));
+    const refined = await inNewLook(page);
+    const content = Math.min(width - 2 * await pageMargin(page), 1280);
+    // Refined events keep to a narrower list on wide windows; the posts' photos still take the full width.
+    if (refined) expect(eventBounds.width).toBeLessThanOrEqual(content);
+    else expect(eventBounds.width).toBe(content);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
-    await page.locator('.app-shell > .grid-fab').click();
+    await viewControl(page, 'grid').click();
     const grid = page.locator('#main-content .section-list .post-grid').first();
-    await checkGrid(grid, columns, eventBounds.width);
-    expect((await grid.boundingBox())!.x).toBeCloseTo(eventBounds.x, 0);
+    // Refined photos stand three in a row from the tablet on (PostGrid.css).
+    await checkGrid(grid, refined && width >= 768 ? 3 : columns, content);
+    if (!refined) expect((await grid.boundingBox())!.x).toBeCloseTo(eventBounds.x, 0);
   });
 }
 
@@ -57,15 +64,20 @@ test('profile Posts fills its pane, while the left split list keeps two columns'
   const grid = profile.locator('.post-grid').first();
   const width = page.viewportSize()!.width;
   const wide = width >= 900;
-  // The desktop context pane has a 1px border on each side.
-  await checkGrid(grid, wide ? 3 : 2, wide ? width - 444 - 2 - 28 : width - 28);
+  // The desktop context pane has a 1px border on each side. An opened profile is a page of its own in
+  // the refined design, with one column (ProfilePage.css).
+  const pane = profile.locator('.profile-section-pane > .page-content');
+  if (await inNewLook(page)) {
+    await expect(grid).toBeVisible();
+    await checkGrid(grid, wide ? 3 : 2, await pane.evaluate((node) => node.clientWidth - 2 * Number.parseFloat(getComputedStyle(node).paddingLeft)));
+  } else await checkGrid(grid, wide ? 3 : 2, wide ? width - 444 - 2 - 28 : width - 28);
 
   // Open a post from the section grid. The narrow list is still visible beside its detail.
   await page.goto('/#posts');
   const main = page.locator('#main-content');
-  await page.locator('.app-shell > .grid-fab').click();
+  await viewControl(page, 'grid').click();
   await main.locator('.section-list .post-grid-tile').first().click();
   await page.getByRole('button', { name: 'View post' }).click();
   await expect(page.getByRole('region', { name: 'Post details' })).toBeVisible();
-  if (wide) await checkGrid(main.locator('.section-list .post-grid').first(), 2, 430 - 48);
+  if (wide) await checkGrid(main.locator('.section-list .post-grid').first(), 2, (await inNewLook(page) ? 400 : 430) - 48);
 });

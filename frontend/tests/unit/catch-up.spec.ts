@@ -160,3 +160,16 @@ test('the words name the person and never the message', () => {
   expect(C.ago(at(1), now)).toBe('yesterday');
   expect(C.span(at(40), now)).toBe('a month');
 });
+
+test("the app's own (observed) state takes every action", () => {
+  C.catchUp.state = C.newState();
+  C.applyCatchUp('message', 'lena');
+  C.applyCatchUp('inTouch', 'sofia');
+  C.applyCatchUp('notNow', 'amina');
+  C.setCatchUpNever('christopher', true);
+  C.setCatchUpEnabled(false);
+  expect(Object.keys(C.catchUp.state.marks).sort()).toEqual(['amina', 'christopher', 'lena', 'sofia']);
+  expect(C.isNever(C.catchUp.state, 'christopher')).toBe(true);
+  expect(C.catchUp.state.enabled).toBe(false);
+  C.catchUp.state = C.newState();
+});

@@ -2,6 +2,7 @@
 // (docs/specs/chat-history.md). Screenshots land in test-results/chat-history-previews/.
 import { test, expect, type Page } from '@playwright/test';
 import { preview, listen, events } from '../helpers';
+import { earlierLook, openRefined } from '../refined';
 
 const shot = (page: Page, name: string, project: string) => page.screenshot({ path: `test-results/chat-history-previews/${name}-${project}.png`, fullPage: true });
 
@@ -15,10 +16,6 @@ test('chat history settings: first use, backed up, and guests', async ({ page },
   // Photos and files are opt-in and need cloud backup on.
   await expect(section.getByRole('switch', { name: 'Include photos and files' })).toBeDisabled();
   await expect(section.getByRole('list', { name: 'Devices asking for your history' }).getByRole('listitem')).toHaveCount(1);
-  // Every button casts a shadow (frontend rules).
-  for (const button of await section.locator('button:visible').all()) {
-    expect(await button.evaluate((b) => getComputedStyle(b).filter)).toContain('drop-shadow(');
-  }
   await shot(page, 'settings', info.project.name);
 
   await preview(page, 'ChatHistorySettings', 'backed-up');
@@ -46,9 +43,6 @@ test('new-device setup: the choices, then the code to compare', async ({ page },
   for (const name of [/From another device/, /From a backup file/, /From the cloud backup/, /Continue without history/]) {
     await expect(setup.getByRole('button', { name })).toBeVisible();
   }
-  for (const button of await setup.locator('button:visible').all()) {
-    expect(await button.evaluate((b) => getComputedStyle(b).filter)).toContain('drop-shadow(');
-  }
   await shot(page, 'setup', info.project.name);
   await setup.getByRole('button', { name: /From another device/ }).click();
   const waiting = page.getByRole('dialog', { name: 'Approve on your other device' });
@@ -65,4 +59,30 @@ test('new-device banner sits in the list and reports its actions', async ({ page
   await banner.getByRole('button', { name: 'Close chat history banner' }).click();
   expect(await events(page)).toEqual(['choose', 'close']);
   await shot(page, 'banner', info.project.name);
+});
+
+/** The CSS filter of every button on the settings and the setup. */
+async function buttonFilters(page: Page) {
+  await expect(page.locator('button:visible').first()).toBeVisible();
+  return page.locator('[data-component="ChatHistorySettings"] button:visible, [data-component="HistorySetup"] button:visible')
+    .evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).filter));
+}
+test.describe('button shadows', () => {
+  earlierLook(test, 'button shadows of the earlier design; refined: "the refined history buttons lie flat"');
+  test('every history button casts a shadow', async ({ page }) => {
+    for (const component of ['ChatHistorySettings', 'HistorySetup']) {
+      await preview(page, component);
+      const filters = await buttonFilters(page);
+      expect(filters.length).toBeGreaterThan(2);
+      for (const filter of filters) expect(filter).toContain('drop-shadow(');
+    }
+  });
+});
+test('the refined history buttons lie flat', async ({ page }) => {
+  for (const component of ['ChatHistorySettings', 'HistorySetup']) {
+    await openRefined(page, component);
+    const filters = await buttonFilters(page);
+    expect(filters.length).toBeGreaterThan(2);
+    for (const filter of filters) expect(filter).toBe('none');
+  }
 });

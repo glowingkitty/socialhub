@@ -2,6 +2,7 @@
 // own top and never inherits the scroll offset of the screen it was opened from; sheets and
 // overlays sit against the viewport; the page behind a sheet does not scroll while it is open;
 // Back restores the previous screen's scroll position. Native: route views start at their top.
+import { GATHERING } from '../helpers';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 
 const inView = async (page: Page, locator: Locator) => {
@@ -55,7 +56,7 @@ test('an event opened from a far-scrolled Events list starts at its top; Back re
   await page.goto('/#events');
   const before = await scrollPage(page, 1500);
   // An event card in the scrolled list (a tap on the mini map expands the map instead).
-  await page.locator('.gathering').filter({ visible: true }).last().click();
+  await page.locator(GATHERING).filter({ visible: true }).last().click();
   const pane = page.locator('#context-pane');
   await expect(pane).toBeVisible();
   expect(await pane.evaluate((element) => element.scrollTop)).toBe(0);

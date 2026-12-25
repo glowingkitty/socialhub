@@ -5,6 +5,12 @@ import { demo, ui, saveDemo } from "#lib/demo";
 import { useStore } from "#lib/store";
 import type { Section } from "#lib/types";
 import "./FilterPanel.css";
+import { REFINED } from "#lib/refined";
+import ChoicePills from "./ChoicePills";
+import Lucide from "./Lucide";
+import RoundButton from "./RoundButton";
+import { MainButton } from "./ActionRow";
+import { FilterRow } from "./FilterParts";
 import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i18n";
 /** A message key without placeholders. */
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
@@ -26,6 +32,13 @@ interface Props {
   count?: number;
   onReset: () => void;
   children: ReactNode;
+  /** Refined design: the main button's words ("Show 24 people"); else "Show results". */
+  showLabel?: string;
+  /** Refined design: a page of the sheet in place of the filters (all interests), with Back and Done. */
+  page?: { title: string; content: ReactNode } | null;
+  onBack?: () => void;
+  /** The section's own filters show the sort order themselves. */
+  ownSort?: boolean;
   local?: {
     id: string;
     query: string;
@@ -39,7 +52,7 @@ interface Props {
  * A section's search and filter popover. Its round button lives in the app shell (always
  * mounted, so switching tabs never makes it flicker) and targets this panel by id.
  */
-export default function FilterPanel({ section, active = false, activeCount, count, onReset, children, local }: Props) {
+export default function FilterPanel({ section, active = false, activeCount, count, onReset, children, local, showLabel, page, onBack, ownSort }: Props) {
   useStore();
   const id = local?.id ?? filterPanelId(section);
   const panel = useRef<HTMLDivElement>(null);
@@ -71,6 +84,31 @@ export default function FilterPanel({ section, active = false, activeCount, coun
     saveDemo();
   }
 
+  const close = () => panel.current?.hidePopover();
+  const reset = () => { if (!REFINED || local) search(""); if (sorts) changeSort(DEFAULT_SORT); onReset(); };
+  function refined() {
+    return <>
+      <header className="filter-sheet-header">
+        {page ? <button type="button" onClick={onBack}><Lucide name="chevron-left" size={20} stroke={2.4} />{t("common.back")}</button>
+        : <button type="button" onClick={reset}><Lucide name="rotate-ccw" size={18} />{t("people.filterReset")}</button>}
+        <h2>{page?.title ?? t("people.filterTitle")}</h2>
+        <RoundButton icon="x" label={t("shell.closeFilters")} size={40} iconSize={20} onClick={close} />
+      </header>
+      <div className="filter-sheet-content" key={page ? page.title : ""}>
+        {page ? page.content : <>
+          {local ? <label className="filter-options-search"><Lucide name="search" size={20} />
+            <input type="search" aria-label={t(SEARCH_KEYS[section])} placeholder={t(SEARCH_KEYS[section])} value={local.query} onChange={(event) => search(event.currentTarget.value)} />
+          </label> : null}
+          {children}
+          {sorts && !ownSort ? <FilterRow icon="arrow-up-down" title={t("shell.sort")}>
+            <ChoicePills single label={t("shell.sort")} choices={sorts.map((option) => ({ id: option.id, label: t(option.labelKey) }))} selected={[sort]} onChange={([value]) => changeSort(value as ListSort)} />
+          </FilterRow> : null}
+        </>}
+      </div>
+      <MainButton icon="check" label={page ? t("common.done") : showLabel ?? t("shell.showResults")} onClick={page ? onBack : close} />
+    </>;
+  }
+
   return (
     <div
       id={id}
@@ -79,10 +117,17 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       data-section={section}
       data-profile-search={!!local || undefined}
       onKeyDown={(event) => {
+        if (event.key === "Escape" && page && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          onBack?.();
+          return;
+        }
         if (event.key !== "Escape" || (event.target instanceof Element && event.target.closest("dialog"))) return;
         event.preventDefault();
         event.stopPropagation();
-        search("");
+        // Refined: the search has its own bar, so closing the filters keeps it.
+        if (!REFINED || local) search("");
         panel.current?.hidePopover();
       }}
       role="dialog"
@@ -91,9 +136,11 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       onToggle={(event) => {
         const expanded = event.currentTarget.matches(":popover-open");
         floating.filters[id] = { active, open: expanded, count: activeCount };
-        if (expanded && (section !== "people" || matchMedia("(pointer: fine)").matches)) event.currentTarget.querySelector<HTMLInputElement>(".filter-search input")?.focus({ preventScroll: true });
+        if (!expanded) onBack?.();
+        if (!REFINED && expanded && (section !== "people" || matchMedia("(pointer: fine)").matches)) event.currentTarget.querySelector<HTMLInputElement>(".filter-search input")?.focus({ preventScroll: true });
       }}
     >
+      {REFINED ? refined() : <>
       <header className="filter-panel-header">
         <h2>{t(FILTER_KEYS[section])}</h2>
         <button aria-label={t("shell.closeFilters")} onClick={() => panel.current?.hidePopover()}>×</button>
@@ -142,9 +189,10 @@ export default function FilterPanel({ section, active = false, activeCount, coun
       {children}
       </div>
       <footer className="filter-panel-footer">
-        <button className="button outline" onClick={() => { search(""); if (sorts) changeSort(DEFAULT_SORT); onReset(); }}>{t("shell.resetFilters")}</button>
+        <button className="button outline" onClick={reset}>{t("shell.resetFilters")}</button>
         <button className="button primary" onClick={() => panel.current?.hidePopover()}>{t("shell.showResults")}</button>
       </footer>
+      </>}
     </div>
   );
 }

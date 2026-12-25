@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { openPostAttachmentChooser } from '../post-composer';
+import { isRefined, openDrafts as openDraftList, openPostAttachmentChooser } from '../post-composer';
 import { account, cliDevice, logIn, signUp } from './backend';
 import { proofCaptions } from './proof';
 
@@ -30,10 +30,8 @@ async function openComposer(page: Page) {
   return composerOf(page);
 }
 
-async function openDrafts(page: Page, composer: Locator) {
-  await composer.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('button', { name: 'Drafts', exact: true }).click();
-  return page.getByRole('dialog', { name: 'Drafts' });
+async function openDrafts(_page: Page, composer: Locator) {
+  return openDraftList(composer);
 }
 
 /** The drafts list until it shows `text` (each look opens the list afresh). */
@@ -75,8 +73,16 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     const chooser = page.waitForEvent('filechooser');
     await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'canal.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, '#2f8f5b') });
-    await page.getByRole('button', { name: 'Create post', exact: true }).click();
-    await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
+    const refined = await isRefined(page);
+    if (refined) {
+      // Refined: the box is written in where it stands. While it is open there is no plus and no sheet.
+      await expect(composer).toHaveAttribute('data-expanded', 'true');
+      await expect(page.getByRole('button', { name: 'Create post', exact: true })).toHaveCount(0);
+      await expect(createSheet).toHaveCount(0);
+    } else {
+      await page.getByRole('button', { name: 'Create post', exact: true }).click();
+      await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
+    }
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });
     await draftListed(page, composer, 'Picnic by the canal');
@@ -87,9 +93,16 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
       expect(body).toContain('"purpose":"post_draft"');
     }
     await page.screenshot({ path: info.outputPath('phone-draft.png'), scale: 'css' });
-    captions.endStep('The phone opens the same draft in the creation sheet while its photo uploads. The draft is stored end-to-end encrypted.');
-    await createSheet.getByRole('button', { name: 'Close new item' }).click();
+    captions.endStep('The phone keeps the draft open while its photo uploads. The draft is stored end-to-end encrypted.');
+    if (refined) {
+      // The × is there while the text is being written; it leaves the draft as it is.
+      const close = composer.getByRole('button', { name: 'Close, keep as draft', exact: true });
+      await composer.getByRole('textbox', { name: 'Your post' }).click();
+      await close.click();
+      await expect(close).toHaveCount(0);
+    } else await createSheet.getByRole('button', { name: 'Close new item' }).click();
     await expect(createSheet).toHaveCount(0);
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
 
     // The laptop lists the draft and opens it with its photo, decrypted there.

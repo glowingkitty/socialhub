@@ -5,7 +5,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 test('See plans acknowledges the live launch gift and opens Billing', { tag: '@phone' }, async ({ page }, testInfo) => {
   const received = account('launch-gift');
-  await startSignUp(page, received);
+  await startSignUp(page, received, undefined, { dismissGift: false });
   await skipProfilePhotos(page, received.username, { dismissGift: false });
 
   const gift = page.getByRole('dialog', { name: 'You’re one of the first 100' });

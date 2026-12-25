@@ -279,3 +279,46 @@ time[data-component="ChatListItem"] {
   font-style: italic;
   font-synthesis: style;
 }
+
+/* The refined list (docs/ui/refined, R2ChatsC): plain rows; "Your turn" rows are cards. */
+[data-design="refined"] .chat-item.chat-item[data-component="ChatListItem"] {
+  height: auto;
+  min-height: 0;
+  gap: 12px;
+  padding: 11px 4px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  box-shadow: none;
+}
+[data-design="refined"] .chat-item.chat-item[data-component="ChatListItem"]:is(:hover, .selected) { background: var(--surface); }
+[data-design="refined"] .chat-item.chat-item.turn[data-component="ChatListItem"] { padding: 12px; padding-inline-end: 72px; border-radius: 22px; background: var(--surface); }
+[data-design="refined"] .chat-item.chat-item .portrait[data-component="ChatListItem"] { width: 56px; height: 56px; }
+[data-design="refined"] .chat-item.chat-item .copy[data-component="ChatListItem"] { gap: 1px; }
+[data-design="refined"] .chat-item.chat-item .heading[data-component="ChatListItem"] { flex-wrap: nowrap; align-items: center; gap: 6px; }
+[data-design="refined"] .chat-item.chat-item strong[data-component="ChatListItem"] { font-size: 1rem; font-weight: var(--weight-semibold); line-height: 1.35; }
+[data-design="refined"] .chat-item.chat-item time[data-component="ChatListItem"] { font-size: .8125rem; line-height: 1.4; }
+[data-design="refined"] .chat-item.chat-item .excerpt[data-component="ChatListItem"] { padding: 0; font-size: .9375rem; line-height: 1.35; line-clamp: 1; -webkit-line-clamp: 1; word-break: break-all; }
+[data-design="refined"] .chat-item.chat-item.is-unread time[data-component="ChatListItem"] { color: var(--accent); font-weight: var(--weight-medium); }
+[data-design="refined"] .chat-item.chat-item:is(.is-unread, .turn) .excerpt[data-component="ChatListItem"] { color: var(--ink); font-weight: var(--weight-medium); }
+[data-design="refined"] .chat-item.chat-item.is-unread:not(.turn) .excerpt[data-component="ChatListItem"] { padding-inline-end: 44px; }
+[data-design="refined"] .chat-item.chat-item.turn .excerpt[data-component="ChatListItem"] { line-clamp: 2; -webkit-line-clamp: 2; word-break: normal; }
+[data-design="refined"] .chat-item.turn :is(time, .unread, .row-flag.waiting)[data-component="ChatListItem"] { display: none; }
+[data-design="refined"] .row-flag.pinned[data-component="ChatListItem"], [data-design="refined"] .row-flag.waiting[data-component="ChatListItem"] { color: var(--accent); }
+[data-design="refined"] .chat-item.chat-item .unread[data-component="ChatListItem"] {
+  inset-inline-end: 4px;
+  bottom: 13px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  font-size: .8125rem;
+  font-weight: var(--weight-semibold);
+}
+@media (min-width: 700px) {
+  [data-design="refined"] .app-shell:not(.context-open) .chat-item.chat-item[data-component="ChatListItem"] { gap: 14px; padding: 10px 6px; }
+  [data-design="refined"] .app-shell:not(.context-open) .chat-item.chat-item.turn[data-component="ChatListItem"] { padding: 14px; padding-inline-end: 76px; }
+  [data-design="refined"] .app-shell:not(.context-open) .chat-item.chat-item .portrait[data-component="ChatListItem"] { width: 60px; height: 60px; }
+  [data-design="refined"] .app-shell:not(.context-open) .chat-item.chat-item strong[data-component="ChatListItem"] { font-size: 1.0625rem; }
+  [data-design="refined"] .app-shell:not(.context-open) .chat-item.chat-item .unread[data-component="ChatListItem"] { inset-inline-end: 6px; }
+}

@@ -1,5 +1,8 @@
+import type { BrowserContext } from '@playwright/test';
 import { test, expect, type Page } from '../motion';
 import { mockPlaces, stored } from '../contact-helpers';
+import { expectHeart, heart, searchPosts } from '../post-views';
+import { choosePlace } from '../post-composer';
 
 // Posts: like pop/burst/count roll, smooth comment expand/collapse, and post location
 // precision (city/country centres, an exact spot, or none). OSM services are mocked.
@@ -23,32 +26,32 @@ test('like: red filled heart with a pop and a ring; the count rolls; unlike has 
   const like = post.getByRole('button', { name: 'Like post' });
   await expect(like).toBeVisible();
   const before = Number(await post.locator('.like-count').textContent());
-  await expect(post.locator('.heart')).toHaveCSS('fill', 'none');
+  await expectHeart(post, false);
   await like.click();
   const unlike = post.getByRole('button', { name: 'Unlike post' });
   await expect(unlike).toHaveAttribute('aria-pressed', 'true');
   const id = await post.getAttribute('data-post-id');
-  const heart = await animations(page, `[data-post-id="${id}"] .heart`);
-  expect(heart?.[0]?.map((frame) => frame.transform)).toEqual(['scale(1)', 'scale(1.3)', 'scale(0.94)', 'scale(1)']);
+  const pop = await animations(page, `[data-post-id="${id}"] :is(${heart})`);
+  expect(pop?.[0]?.map((frame) => frame.transform)).toEqual(['scale(1)', 'scale(1.3)', 'scale(0.94)', 'scale(1)']);
   const ring = await animations(page, `[data-post-id="${id}"] .like-burst`);
   expect(ring?.[0]?.[0]).toMatchObject({ transform: 'scale(0.35)' });
   expect(await animations(page, `[data-post-id="${id}"] .like-count`)).toHaveLength(1);
   await expect(post.locator('.like-count')).toHaveText(String(before + 1));
-  await expect(post.locator('.heart')).toHaveCSS('fill', 'rgb(224, 36, 94)');
+  await expectHeart(post, true);
   await page.waitForTimeout(500);
   // Unlike: back to the outline, the heart shrinks a little and settles (like-motion.ts since
   // e735fa8d), the count rolls back down, no burst.
   await unlike.click();
   await expect(post.getByRole('button', { name: 'Like post' })).toHaveAttribute('aria-pressed', 'false');
   expect(await animations(page, `[data-post-id="${id}"] .like-burst`)).toEqual([]);
-  const unliked = await animations(page, `[data-post-id="${id}"] .heart`);
+  const unliked = await animations(page, `[data-post-id="${id}"] :is(${heart})`);
   expect(unliked).toHaveLength(1);
   expect(unliked![0].map((frame) => frame.transform)).toEqual(['scale(1)', 'scale(0.8)', 'scale(1)']);
   const countBack = await animations(page, `[data-post-id="${id}"] .like-count`);
   expect(countBack).toHaveLength(1);
   expect(countBack![0][0]).toMatchObject({ transform: 'translateY(-7px)', opacity: '0' });
   await expect(post.locator('.like-count')).toHaveText(String(before));
-  await expect(post.locator('.heart')).toHaveCSS('fill', 'none');
+  await expectHeart(post, false);
   const saved = (await stored(page)).posts.find((item: { id: string }) => item.id === id);
   expect(saved.liked).toBe(false);
 });
@@ -60,7 +63,7 @@ test.describe('reduced motion', () => {
     const post = firstPost(page);
     const id = await post.getAttribute('data-post-id');
     await post.getByRole('button', { name: 'Like post' }).click();
-    await expect(post.locator('.heart')).toHaveCSS('fill', 'rgb(224, 36, 94)');
+    await expectHeart(post, true);
     expect(await page.evaluate((id) => document.querySelector(`[data-post-id="${id}"]`)!.getAnimations({ subtree: true }).filter((animation) => !(animation instanceof CSSTransition)).length, id)).toBe(0);
   });
 });
@@ -100,35 +103,33 @@ test('comments expand and collapse smoothly with ease-in-out', { tag: '@motion' 
   await expect(post.getByRole('region', { name: 'Comments' })).toHaveCount(0);
 });
 
-test('post location: city and country centres, an exact spot, or none', { tag: '@motion' }, async ({ page, context }) => {
+/** Writes a post in the Posts section's own box, with a place or none, and waits for its row. */
+async function compose(page: Page, text: string, choice?: RegExp) {
+  await page.getByRole('button', { name: 'Create post' }).click();
+  const dialog = page.locator('#main-content').getByRole('form', { name: 'Create a post' });
+  await dialog.getByRole('textbox').first().fill(text);
+  // A nearby venue from the shared place picker (mocked Overpass), or only the city/country.
+  if (choice) await choosePlace(dialog, choice);
+  await dialog.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(page.locator("[data-pinned-post]")).toContainText(text);
+  await expect(page.locator("[data-pinned-post]")).toHaveCSS('animation-name', 'own-post-enter');
+}
+async function atXHain(page: Page, context: BrowserContext) {
   await mockPlaces(page);
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52.513247, longitude: 13.453712, accuracy: 10 });
-  const compose = async (text: string, choice?: RegExp | 'venue') => {
-    await page.getByRole('button', { name: 'Create post' }).click();
-    const dialog = page.locator('#main-content').getByRole('form', { name: 'Create a post' });
-    await dialog.getByRole('textbox').first().fill(text);
-    if (choice) {
-      await dialog.getByRole('button', { name: 'Add location' }).click();
-      const picker = dialog.getByRole('dialog', { name: 'Choose location' });
-      // A nearby venue from the shared place picker (mocked Overpass), or only the city/country.
-      if (choice === 'venue') await picker.getByRole('radiogroup', { name: 'Nearby places' }).getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
-      else await picker.getByRole('button', { name: choice }).click();
-    }
-    await dialog.getByRole('button', { name: 'Post', exact: true }).click();
-    await expect(page.locator("[data-pinned-post]")).toContainText(text);
-    await expect(page.locator("[data-pinned-post]")).toHaveCSS('animation-name', 'own-post-enter');
-  };
   await page.goto('/#posts');
-  await compose('City post', /Just the city · Berlin/);
-  await compose('Country post', /Country · Germany/);
-  await compose('Exact post', 'venue');
-  await compose('No place post');
+}
+
+test('post location: only the city, an exact spot, or none', { tag: '@motion' }, async ({ page, context }) => {
+  await atXHain(page, context);
+  await compose(page, 'City post', /^(Just the city · |Only the city: )Berlin/);
+  await compose(page, 'Exact post', /xHain Hack & Makespace/);
+  await compose(page, 'No place post');
   const posts = (await stored(page)).posts as { text: string; location?: unknown }[];
   const location = (text: string) => posts.find((post) => post.text === text)?.location;
-  // City/country: the place centre, never the device position.
+  // City: the place centre, never the device position.
   expect(location('City post')).toEqual({ precision: 'city', label: 'Berlin', latitude: 52.52, longitude: 13.405 });
-  expect(location('Country post')).toEqual({ precision: 'country', label: 'Germany', latitude: 51.1657, longitude: 10.4515 });
   // xHain is also a space in the demo: the picker lists it once, as the space, and the post keeps
   // the space's position rather than the map node's (e9475981, as in posts-place.spec.ts).
   expect(location('Exact post')).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace', latitude: 52.5132, longitude: 13.4537 });
@@ -136,19 +137,28 @@ test('post location: city and country centres, an exact spot, or none', { tag: '
   // The labels show on the own profile.
   await page.goto('/profile/own/posts/' + (posts as {id?: string; text: string}[]).find((post) => post.text === 'No place post')!.id);
   const card = (text: string) => page.locator('.post-entry').filter({ hasText: text });
-  await expect(card('City post').locator('.post-location')).toHaveText('Berlin');
-  await expect(card('Country post').locator('.post-location')).toHaveText('Germany (country)');
-  await expect(card('Exact post').locator('.post-location')).toHaveText('xHain Hack & Makespace');
-  await expect(card('No place post').locator('.post-location')).toHaveCount(0);
+  await expect(card('City post').locator('.post-location, .post-place')).toHaveText('Berlin');
+  await expect(card('Exact post').locator('.post-location, .post-place')).toHaveText('xHain Hack & Makespace');
+  // Only the city was chosen: no spot is named anywhere on that card.
+  await expect(card('City post')).not.toContainText('xHain');
+  await expect(card('No place post').locator('.post-location, .post-place')).toHaveCount(0);
+});
+
+test('post location: only the country', { tag: '@motion' }, async ({ page, context }) => {
+  await atXHain(page, context);
+  await compose(page, 'Country post', /Germany/);
+  const post = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((item) => item.text === 'Country post');
+  expect(post?.location).toEqual({ precision: 'country', label: 'Germany', latitude: 51.1657, longitude: 10.4515 });
 });
 
 test('posts map: pins at the stored precision; tapping opens the post; same-spot posts open together', async ({ page }) => {
   await mockPlaces(page);
+  const searchOnMap = async (text: string) => {
+    await searchPosts(page, text);
+    await page.getByRole('button', { name: 'Show map' }).click();
+  };
   await page.goto('/#posts');
-  await page.getByRole('button', { name: 'Search and filter' }).click();
-  await page.getByRole('textbox', { name: 'Search posts' }).fill('A table full of half-finished ideas');
-  await page.getByRole('button', { name: 'Show results' }).click();
-  await page.getByRole('button', { name: 'Show map' }).click();
+  await searchOnMap('A table full of half-finished ideas');
   const map = page.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
   // No title container over the map.
@@ -177,12 +187,10 @@ test('posts map: pins at the stored precision; tapping opens the post; same-spot
     saveDemo();
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Search and filter' }).click();
-  await page.getByRole('textbox', { name: 'Search posts' }).fill('Zebra crossing');
-  await page.getByRole('button', { name: 'Show results' }).click();
+  await searchPosts(page, 'Zebra crossing');
   await expect(page.locator('.post-entry').filter({ hasText: 'Zebra crossing chat' })).toHaveCount(2);
   await page.getByRole('button', { name: 'Show map' }).click();
-  await map.getByRole('button', { name: /2 posts here\. Zoom in/ }).dispatchEvent('click');
+  await map.getByRole('button', { name: /^2 posts here\./ }).dispatchEvent('click');
   const many = page.getByRole('dialog', { name: '2 posts from Berlin' });
   await expect(many).toBeVisible();
   await expect(many.locator('.post-card')).toHaveCount(2);

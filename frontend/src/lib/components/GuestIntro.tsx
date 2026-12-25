@@ -1,4 +1,5 @@
 import { t, useLanguage } from "#lib/i18n";
+import { learnMoreHref, openLearnMore } from "#lib/learn-more";
 import "./GuestIntro.css";
 
 export default function GuestIntro({ onSignup, hasGuestData = false }: { onSignup: () => void; hasGuestData?: boolean }) {
@@ -18,10 +19,8 @@ export default function GuestIntro({ onSignup, hasGuestData = false }: { onSignu
           <p>{t("onboarding.guestDataNote")}</p>
         </aside>
       ) : null}
-      <details>
-        <summary>{t("onboarding.learnMore")}</summary>
-        <p>{t("onboarding.guestLearnMoreBody")}</p>
-      </details>
+      {/* The explainer page (docs/specs/learn-more.md): what it's for and who can read what. */}
+      <a className="guest-learn-more" href={learnMoreHref()} onClick={(event) => { event.preventDefault(); openLearnMore(); }}>{t("onboarding.learnMore")}</a>
       {/* Imprint, Terms, Privacy and Guidelines live in Settings → Legal (one or two taps from every
           screen); the consent sheet links Terms and Privacy. */}
     </section>

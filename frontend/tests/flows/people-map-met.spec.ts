@@ -135,6 +135,6 @@ test('a met connection who shares with everyone met shows a house; a close-frien
   };
   await expect((await about('noah')).getByText('Kastanienallee 18', { exact: false })).toBeVisible();
   const christopher = await about('christopher');
-  await expect(christopher.getByText('You met at', { exact: false }).first()).toBeVisible();
+  await expect(christopher.getByText(/^You met (at|here)/).first()).toBeVisible();
   await expect(christopher.getByText('Werkhofstraße', { exact: false })).toHaveCount(0);
 });

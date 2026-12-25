@@ -2,6 +2,7 @@
 // window's top, right and bottom edges (one token, --pane-gap), in chats and every other section,
 // at several widths. Native: AppShell.paneGap.
 import { test, expect, type Page } from '@playwright/test';
+import { inNewLook } from '../refined';
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) < 900, 'The side-by-side layout starts at 900 px.');
 
@@ -28,7 +29,9 @@ for (const width of [900, 1200, 1440, 1920]) {
         return Math.max(top, right, bottom) - Math.min(top, right, bottom);
       }).toBeLessThanOrEqual(1);
       const box = (await pane.boundingBox())!;
-      expect(Math.round(box.y)).toBe(14);
+      // The refined share page covers the window.
+      const refined = await inNewLook(page);
+      expect(Math.round(box.y)).toBe(!refined ? 14 : name === 'share' ? 0 : 16);
     });
   }
 }

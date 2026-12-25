@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ownPostTime } from '../latest-own-post';
+import { viewControl } from '../post-views';
+import { inNewLook } from '../refined';
 
 /**
  * "Your latest post" on the Posts screen (owner decision, 5 Dec 2026): no stray comment link, the
@@ -8,8 +11,8 @@ import { expect, test, type Page } from '@playwright/test';
 const main = (page: Page) => page.locator('#main-content');
 
 async function headingStyle(page: Page) {
-  const titles = main(page).locator('.group-title');
-  await expect(titles.first()).toHaveText('Your latest post');
+  const titles = main(page).locator('.group-heading').getByRole('heading');
+  await expect(titles.first()).toHaveText(/Your latest post$/);
   const [own, city] = await titles.evaluateAll((nodes) => nodes.slice(0, 2).map((node) => {
     const style = getComputedStyle(node);
     return `${style.fontSize}/${style.fontWeight}/${style.lineHeight}/${style.color}`;
@@ -29,14 +32,14 @@ test('list: no stray comment link, a compact row that opens the post and returns
   await expect(row).toHaveCount(1);
   await expect(main(page).locator('[data-latest-own] article.post-card')).toHaveCount(0);
   const rowBox = (await row.boundingBox())!;
-  const avatar = (await row.locator('.latest-own-avatar').boundingBox())!;
   const feedAvatar = (await main(page).locator('article.post-card .author .avatar').first().boundingBox())!;
-  expect(avatar.width).toBe(feedAvatar.width);
-  expect(rowBox.height).toBeLessThanOrEqual(avatar.height + 16);
+  // The refined row has no picture of its own; it is as low as with one.
+  if (!(await inNewLook(page))) expect((await row.locator('.latest-own-avatar').boundingBox())!.width).toBe(feedAvatar.width);
+  expect(rowBox.height).toBeLessThanOrEqual(feedAvatar.height + 16);
   const text = row.locator('.latest-own-text');
   const lineHeight = await text.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
   expect((await text.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
-  await expect(row.locator('.latest-own-meta')).toBeVisible();
+  await expect(ownPostTime(page)).toBeVisible();
   // The fixture's latest post is text only: no thumbnail.
   await expect(row.locator('[data-latest-thumb]')).toHaveCount(0);
   // Others' posts start right below the row.
@@ -63,7 +66,7 @@ test('list: no stray comment link, a compact row that opens the post and returns
 
 test('grid: one row of own media posts, as many as the grid has columns, never in the others\' grid', async ({ page }) => {
   await page.goto('/#posts');
-  await page.locator('.app-shell > .grid-fab').click();
+  await viewControl(page, 'grid').click();
   const own = main(page).locator('[data-latest-own="grid"]');
   await expect(own.locator('.post-grid-tile').first()).toBeVisible();
   await headingStyle(page);
@@ -92,10 +95,13 @@ test('a media post: thumbnail in the row, opened in the full-screen viewer', asy
   await expect(row.locator('[data-latest-thumb] img')).toBeVisible();
   const thumb = (await row.locator('[data-latest-thumb]').boundingBox())!;
   expect(Math.round(thumb.width)).toBe(Math.round(thumb.height));
-  await expect(row.locator('.latest-own-meta')).toContainText('xHain');
+  // The refined row names the time above it; the place is in the open post.
+  const place = await inNewLook(page) ? page.locator('.viewer-meta') : row.locator('.latest-own-meta');
+  if (!(await inNewLook(page))) await expect(place).toContainText('xHain');
   await row.click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
   await expect(viewer).toBeVisible();
+  if (await inNewLook(page)) await expect(place).toContainText('xHain');
   await expect(viewer.getByRole('button', { name: 'Like post' })).toBeVisible();
 });
 
@@ -112,6 +118,6 @@ test('the latest own post advances to the first post in the ordered feed', async
   await page.goto('/#posts');
   const first = await page.locator('#main-content .section-list .post-entry').first().getAttribute('data-post-id');
   await page.locator('.latest-own-open').click();
-  await page.getByRole('dialog', { name: 'Your latest post' }).getByRole('button', { name: 'Next media' }).click();
+  await page.getByRole('dialog', { name: 'Your latest post' }).getByRole('button', { name: 'Next media' }).press('Enter');
   await expect(page.locator('dialog.media-viewer .viewer-item')).toHaveAttribute('data-post-id', first ?? '');
 });

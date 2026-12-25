@@ -1,10 +1,18 @@
+import { addToPost, isRefined, openPlaces } from "../post-composer";
 import { expect, test, type Locator } from "@playwright/test";
 import { HERE, mockPlaces } from "../contact-helpers";
 
 async function checkSheet(sheet: Locator) {
   // As tall as its content: nothing empty above the heading.
-  expect(await sheet.evaluate((dialog) => dialog.querySelector(".bottom-sheet-header")!.getBoundingClientRect().top - dialog.getBoundingClientRect().top)).toBeLessThan(2);
-  expect(await sheet.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backdropFilter)).toContain("blur(");
+  // The refined sheets may open with a picture there, and dim the app behind them instead of blurring it.
+  if (await isRefined(sheet.page())) {
+    const backdrop = await sheet.evaluate((dialog) => { const { backdropFilter, backgroundColor } = getComputedStyle(dialog, "::backdrop"); return { backdropFilter, backgroundColor }; });
+    expect(backdrop.backdropFilter).toBe("none");
+    expect(backdrop.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  } else {
+    expect(await sheet.evaluate((dialog) => dialog.querySelector(".bottom-sheet-header")!.getBoundingClientRect().top - dialog.getBoundingClientRect().top)).toBeLessThan(2);
+    expect(await sheet.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backdropFilter)).toContain("blur(");
+  }
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeVisible();
 }
 
@@ -43,6 +51,19 @@ test("Location opens the map sheet and Share sends only the selected place", asy
 test("post secondary actions use one shared sheet at a time", async ({ page }) => {
   await page.goto("/#posts");
   const composer = page.getByRole("form", { name: "Create a post" });
+  if (await isRefined(page)) {
+    for (const [tile, title] of [["", "Add a place"], ["Poll", "Ask something"], ["Project", "Your projects"], ["Event", "Event"], ["Drafts", "Drafts"], ["Later", "Post later"]] as const) {
+      if (tile) await addToPost(composer, tile);
+      else await openPlaces(composer);
+      const sheet = page.getByRole("dialog", { name: title, exact: true });
+      await checkSheet(sheet);
+      await expect(page.locator("dialog[open]")).toHaveCount(1);
+      await sheet.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+    }
+    await expect(composer.getByRole("button", { name: "Post", exact: true })).toHaveCount(0);
+    return;
+  }
   for (const [action, title, fromMore] of [
     ["Add location", "Choose location", false],
     [/^Audience:/, "Choose audience", false],

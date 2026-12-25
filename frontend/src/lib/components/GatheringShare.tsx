@@ -5,7 +5,9 @@ import { shareRecipients } from "#lib/share-recipients";
 import { gatheringShared } from "#lib/shared-items";
 import { longLinkFor } from "#lib/short-link";
 import type { ItemAudience } from "#lib/types";
+import { REFINED } from "#lib/refined";
 import GatheringAction from "./GatheringAction";
+import RoundButton from "./RoundButton";
 import Icon from "./Icon";
 import ShareSheet, { useShortLink } from "./ShareSheet";
 import { t } from "#lib/i18n";
@@ -19,7 +21,7 @@ export default function GatheringShare({ kind, id, audience = "public", authorId
   { kind: "event" | "project" | "space"; id: string; audience?: ItemAudience; authorId?: string; own?: boolean; round?: boolean }) {
   const [open, setOpen] = useState(false);
   return <>
-    {round ? <GatheringAction icon="share" label={t("common.share")} onClick={() => setOpen(true)} /> :
+    {round && REFINED ? <RoundButton icon="share-2" label={t("common.share")} tone="soft" size={60} iconSize={26} onClick={() => setOpen(true)} /> : round ? <GatheringAction icon="share" label={t("common.share")} onClick={() => setOpen(true)} /> :
     <button className="button outline" type="button" onClick={() => setOpen(true)}>
       <Icon name="share" width={18} height={18} /> {t("common.share")}
     </button>}
@@ -27,7 +29,7 @@ export default function GatheringShare({ kind, id, audience = "public", authorId
   </>;
 }
 
-function GatheringShareSheet({ kind, id, audience, authorId, own, onClose }:
+export function GatheringShareSheet({ kind, id, audience, authorId, own, onClose }:
   { kind: "event" | "project" | "space"; id: string; audience: ItemAudience; authorId?: string; own: boolean; onClose: () => void }) {
   const guest = useGuestAccount();
   const long = longLinkFor(kind, id).href;

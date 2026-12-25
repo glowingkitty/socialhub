@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { inNewLook } from '../refined';
 import { openSettings } from '../settings';
 
 // Media sync on the web (docs/specs/media-sync.md, Marco 6 Dec 2026): photos are kept in this
@@ -20,20 +21,35 @@ const bubble = (page: Page, text: string) =>
 test('Storage & data lists kept photos per chat and the largest files, and deletes them in this browser only', async ({ page }) => {
   await page.goto('/?media-demo#people');
   const menu = await openSettings(page, 'Storage & data');
-  const chats = menu.getByRole('list', { name: 'Storage by chat' });
+  // The refined page opens each list from its row, in a sheet; the earlier one shows them in place.
+  const refined = await inNewLook(page);
+  const show = async (row: string) => {
+    if (!refined) return;
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.settings-sheet')).toHaveCount(0);
+    await menu.getByTestId(row).click();
+  };
+  if (refined) {
+    await menu.getByRole('region', { name: 'Storage in this browser' }).getByTestId('settings-more').click();
+    await expect(page.getByRole('dialog', { name: 'Storage in this browser' })).toContainText('Deleting only frees space in this browser. It never affects other people or your other devices.');
+    await page.keyboard.press('Escape');
+    await menu.getByTestId('storage-by-chat-row').click();
+  } else await expect(menu.getByText('Deleting only frees space in this browser. It never affects other people or your other devices.')).toBeVisible();
+  const chats = page.getByRole('list', { name: 'Storage by chat' });
   await expect(chats.locator('li')).toHaveCount(2);
   await expect(chats.locator('li').first()).toContainText('Christopher');
   await expect(chats.locator('li').first()).toContainText('3 files');
   await expect(chats.locator('li').nth(1)).toContainText('Friday Makers');
   await expect(chats.locator('li').nth(1)).toContainText('2 files');
-  const largest = menu.getByRole('list', { name: 'Largest files' });
+  await show('storage-largest-row');
+  const largest = page.getByRole('list', { name: 'Largest files' });
   await expect(largest.locator('li')).toHaveCount(5);
   await expect(largest.locator('li img').first()).toBeVisible();
-  await expect(menu.getByText('Deleting only frees space in this browser. It never affects other people or your other devices.')).toBeVisible();
 
   // One file.
   await largest.getByRole('button', { name: /^Delete photo from Friday Makers/ }).first().click();
   await expect(largest.locator('li')).toHaveCount(4);
+  await show('storage-by-chat-row');
   await expect(chats.locator('li').nth(1)).toContainText('1 file');
   // A whole chat, after confirming.
   await chats.getByRole('button', { name: 'Delete media in this chat: Christopher' }).click();
@@ -42,25 +58,38 @@ test('Storage & data lists kept photos per chat and the largest files, and delet
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(chats.locator('li')).toHaveCount(1);
   await expect(chats).not.toContainText('Christopher');
+  await show('storage-largest-row');
   await expect(largest.locator('li')).toHaveCount(1);
 });
 
 test('auto-download switches start from the defaults and persist in this browser', async ({ page }) => {
   await page.goto('/#people');
   let menu = await openSettings(page, 'Storage & data');
-  const videosMobile = () => menu.getByRole('switch', { name: 'Videos on mobile data' });
-  await expect(menu.getByRole('switch', { name: 'Photos on mobile data' })).toBeChecked();
-  await expect(menu.getByRole('switch', { name: 'Voice messages on Wi-Fi' })).toBeChecked();
-  await expect(videosMobile()).not.toBeChecked();
-  await expect(menu.getByRole('switch', { name: 'Files on mobile data' })).not.toBeChecked();
-  await expect(menu.getByText('Files over 100 MB always wait for a tap.')).toBeVisible();
-  await expect(menu.getByText('Media from people you haven’t accepted never downloads by itself.')).toBeVisible();
-  await videosMobile().check();
-  await menu.getByRole('switch', { name: 'Photos on Wi-Fi' }).uncheck();
+  // The refined page has one row per type; its two switches open in a sheet.
+  const refined = await inNewLook(page);
+  const withSwitch = async (id: string, name: string, then: (control: Locator) => Promise<void>) => {
+    if (refined) await menu.getByTestId(`auto-download-${id}`).click();
+    await then(page.getByRole('switch', { name }));
+    if (!refined) return;
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.settings-sheet')).toHaveCount(0);
+  };
+  const checked = (control: Locator) => expect(control).toBeChecked();
+  const unchecked = (control: Locator) => expect(control).not.toBeChecked();
+  await withSwitch('photo', 'Photos on mobile data', checked);
+  await withSwitch('voice', 'Voice messages on Wi-Fi', checked);
+  await withSwitch('video', 'Videos on mobile data', unchecked);
+  await withSwitch('file', 'Files on mobile data', unchecked);
+  if (refined) await menu.getByRole('region', { name: 'Auto-download' }).getByTestId('settings-more').click();
+  await expect(page.getByText('Files over 100 MB always wait for a tap.')).toBeVisible();
+  await expect(page.getByText('Media from people you haven’t accepted never downloads by itself.')).toBeVisible();
+  if (refined) await page.keyboard.press('Escape');
+  await withSwitch('video', 'Videos on mobile data', (control) => control.check());
+  await withSwitch('photo', 'Photos on Wi-Fi', (control) => control.uncheck());
   await page.reload();
   menu = await openSettings(page, 'Storage & data');
-  await expect(videosMobile()).toBeChecked();
-  await expect(menu.getByRole('switch', { name: 'Photos on Wi-Fi' })).not.toBeChecked();
+  await withSwitch('video', 'Videos on mobile data', checked);
+  await withSwitch('photo', 'Photos on Wi-Fi', unchecked);
 });
 
 test('unknown sender: photos stay covered, videos stay blurred, and voice waits for a tap', async ({ page }) => {

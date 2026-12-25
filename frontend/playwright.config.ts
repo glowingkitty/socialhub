@@ -53,7 +53,8 @@ export default defineConfig({
   webServer: deployed ? undefined : {
     command: process.env.SH_CHAT_BENCH_BUILD ? 'pnpm preview' : 'pnpm dev',
     // VITE_SOCIALHUB_MEDIA=none runs the suite in media-off mode (src/lib/media.ts, tests/media.ts).
-    env: { VITE_SOCIALHUB_TEST: '1', VITE_SOCIALHUB_MEDIA: process.env.VITE_SOCIALHUB_MEDIA ?? '' },
+    // Specs were written for the earlier design; VITE_SOCIALHUB_DESIGN=refined runs them in the one users get.
+    env: { VITE_SOCIALHUB_TEST: '1', VITE_SOCIALHUB_DESIGN: process.env.VITE_SOCIALHUB_DESIGN ?? 'current', VITE_SOCIALHUB_MEDIA: process.env.VITE_SOCIALHUB_MEDIA ?? '' },
     url: 'http://127.0.0.1:5187/people',
     reuseExistingServer: !ci,
     timeout: 90000,

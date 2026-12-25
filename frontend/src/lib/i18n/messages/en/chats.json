@@ -548,5 +548,11 @@
   "loadingOlder": "Loading earlier messages…",
   "startNotifications": "Notifications",
   "startOn": "On",
-  "startMuted": "Muted"
+  "startMuted": "Muted",
+  "catchUpHeading": "Time to catch up?",
+  "yourTurn": "Your turn",
+  "sayHi": "Say hi",
+  "a11yReplyTo": "Reply to {name}",
+  "composerTo": "Message {name}",
+  "a11yCatchUpMore": "More choices for {name}"
 }

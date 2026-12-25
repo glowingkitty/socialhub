@@ -15,7 +15,10 @@ import {
   autoCheck, backHome, chooseLocation, hintDone, homeCity, ownLocation, setAuto, shownPlace, shownPoint, shownRadius, takeHint,
   useDeviceLocation,
 } from "#lib/own-location";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import MapPreview from "./MapPreview";
+import PeopleWhere, { WHERE_OPEN_PX } from "./PeopleWhere";
 import "./PeopleLocation.css";
 
 /** Pull distance (px) past the top that opens the panel. */
@@ -67,24 +70,24 @@ export default function PeopleLocation() {
     const atTop = () => scrollParent(node).scrollTop <= 0 && (document.scrollingElement?.scrollTop ?? 0) <= 0;
     const touchStart = (event: Event) => {
       const touch = (event as TouchEvent).touches[0];
-      start = atTop() && touch ? touch.clientY : null;
+      start = atTop() && touch && !document.querySelector("dialog[open]") ? touch.clientY : null;
       distance = 0;
     };
     const touchMove = (event: Event) => {
       const touch = (event as TouchEvent).touches[0];
       if (start === null || !touch) return;
       distance = Math.max(0, touch.clientY - start);
-      setPull(Math.min(distance, PULL_OPEN_PX * 1.5));
+      setPull(REFINED ? distance : Math.min(distance, PULL_OPEN_PX * 1.5));
     };
     const touchEnd = () => {
-      if (start !== null && distance >= PULL_OPEN_PX) reveal(true);
+      if (start !== null && distance >= (REFINED ? WHERE_OPEN_PX : PULL_OPEN_PX)) reveal(true);
       start = null;
       distance = 0;
       setPull(0);
     };
     const onWheel = (event: Event) => {
       const { deltaY } = event as WheelEvent;
-      if (!atTop() || deltaY >= 0) {
+      if (!atTop() || deltaY >= 0 || document.querySelector("dialog[open]")) {
         wheel = 0;
         return;
       }
@@ -142,6 +145,16 @@ export default function PeopleLocation() {
   }
 
   if (!place) return null;
+  if (REFINED) return (
+    <div ref={line} className="people-location" data-component="PeopleLocation">
+      <button type="button" className="people-location-pill" data-testid="people-location-line" aria-haspopup="dialog" aria-expanded={open} onClick={() => reveal(true)}>
+        <Lucide name="map-pin" size={18} />
+        <span>{t("people.shownAround", { place })}</span>
+        <Lucide name="chevron-down" size={18} />
+      </button>
+      {open || pull ? <PeopleWhere pull={open ? null : pull} onClose={() => setOpen(false)} /> : null}
+    </div>
+  );
   return (
     <div className="people-location" data-component="PeopleLocation" data-open={open || undefined}>
       <div ref={line} className="people-location-pull" style={{ height: pull ? `${pull}px` : undefined }} aria-hidden="true">

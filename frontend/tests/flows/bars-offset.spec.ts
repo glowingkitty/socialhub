@@ -4,11 +4,14 @@
 // only once the list or pane is back at its top (user-testing fixes, 0abee53e). The detail screen's
 // floating back button hides and returns with the top bars. One shared offset
 // (components/bars-offset.css). Phones only. Native: FloatingButtonsUITests.
+import { viewButton } from '../helpers';
+import { isRefined } from '../post-composer';
 import { test, expect, type Page } from '@playwright/test';
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) >= 900, 'Phones: wide screens keep their controls beside the tab bar.');
 
-const EDGE = 10; // --bottom-nav-bottom: max(10px, safe-area inset)
+// Where the buttons rest with the bars hidden: 10px, in the refined design 24px (--bars-edge-bottom).
+const edge = async (page: Page) => await isRefined(page) ? 24 : 10;
 
 /** The floating controls actually on top at their own centre, with their bottom edge. */
 const controls = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.add-fab, .options-fab, .filter-fab, .map-fab, .grid-fab, .view-fab')]
@@ -64,7 +67,7 @@ for (const [name, url] of SCREENS) {
     expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const height = page.viewportSize()!.height;
     const lowest = Math.max(...hidden.map((control) => control.bottom));
-    expect(Math.abs(lowest - (height - EDGE)), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
+    expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
     for (const control of hidden) expect(control.bottom, `${control.name} stays on screen`).toBeLessThanOrEqual(height);
     if (url.includes('panel=')) {
       const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();
@@ -72,6 +75,8 @@ for (const [name, url] of SCREENS) {
     }
     await expect.poll(scrolled(page)).toBeGreaterThan(1);
     await page.evaluate(() => document.dispatchEvent(new TouchEvent("touchend", { touches: [] })));
+    // In the refined lists the bars wait until the list moves back (R2Scroll); an opened page brings them back at rest.
+    if (await isRefined(page) && !url.includes('panel=')) await page.evaluate(() => window.scrollBy(0, -60));
     await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
     const again = await settledControls(page);
     const barAgain = await navTop(page);
@@ -83,7 +88,7 @@ for (const [name, url] of SCREENS) {
 test('the floating buttons move with the same timing as the tab bar', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#posts');
-  await expect(page.locator('.app-shell > .filter-fab')).toBeVisible();
+  await expect(viewButton(page, 'filter')).toBeVisible();
   const timing = await page.evaluate(() => {
     const of = (selector: string) => {
       const style = getComputedStyle(document.querySelector(selector)!);
@@ -91,7 +96,7 @@ test('the floating buttons move with the same timing as the tab bar', async ({ p
       const index = properties.indexOf('translate');
       return index < 0 ? null : { duration: style.transitionDuration.split(', ')[index], easing: style.transitionTimingFunction.split(/,\s(?![^(]*\))/)[index] };
     };
-    return { bar: of('.nav-position'), add: of('.app-shell > .add-fab'), filter: of('.app-shell > .filter-fab') };
+    return { bar: of('.nav-position'), add: of('.app-shell > .add-fab'), filter: of('.app-shell > .filter-fab, .app-shell > .view-pill') };
   });
   expect(timing.bar).not.toBeNull();
   expect(timing.add).toEqual(timing.bar);
@@ -106,7 +111,7 @@ test('reduced motion: no slide, the buttons still end up at the edge', async ({ 
   expect(property).not.toContain('translate');
   await hideBars(page);
   const hidden = await settledControls(page);
-  expect(Math.abs(Math.max(...hidden.map((control) => control.bottom)) - (page.viewportSize()!.height - EDGE))).toBeLessThanOrEqual(2);
+  expect(Math.abs(Math.max(...hidden.map((control) => control.bottom)) - (page.viewportSize()!.height - await edge(page)))).toBeLessThanOrEqual(2);
 });
 
 test('an open chat: no floating button covers the message field or the tab bar', async ({ page }) => {

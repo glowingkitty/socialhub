@@ -1,5 +1,8 @@
 # City sections, population controls and motion
 
+> **Older design record.** [The refined design](refined/README.md) (25 Dec 2026) is binding for web and
+> Apple and wins wherever this page says something else. Keep this page only as history.
+
 > Historical evidence: Svelte/SvelteKit descriptions and measurements below refer to the previous frontend. The [2026-10-24 architecture](../specs/architecture.md#confirmed-stack-and-rendering-decisions--2026-10-24) supersedes that framework selection with static React/TypeScript/Vite. Prior passing checks do not verify the React migration; see [current migration evidence](../reports/react-migration.md).
 
 People and Posts now group met people by shared current city, nearest first,
