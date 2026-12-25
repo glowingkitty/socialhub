@@ -16,7 +16,7 @@
 // Web counterparts: frontend/src/lib/components/ShareProfile.tsx, ShareProfile.css,
 // frontend/src/lib/invite-link.ts, frontend/src/lib/navigation.ts (sectionHref),
 // frontend/src/lib/demo.ts (sharePresets), frontend/src/lib/demo-requests.ts,
-// frontend/src/lib/connection-qr.ts
+// frontend/src/lib/connection-qr.ts, frontend/src/lib/backend/real.ts (watchScans)
 import SwiftUI
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -106,7 +106,14 @@ struct ShareProfileScreen: View {
             // The code may name the public event or space you are at (docs/specs/met-default.md).
             let owner = model
             session.connectionMetHint = { [weak owner] in owner?.ownMetHint }
-            await session.runConnectionCodes()
+            // Told the moment a code is used (long-poll, Marco 23 Dec: speed after a scan): a
+            // haptic, the next one-time code at once, and who connected (ScanNoticeCard.swift).
+            session.onScanned = { Haptics.success() }
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await session.runConnectionCodes() }
+                group.addTask { await session.runScanWatch() }
+            }
+            session.onScanned = nil
         }
         // The profile link is ready before the pill is tapped (the share sheet needs the URL).
         .task(id: canInvite) {
