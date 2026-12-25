@@ -53,3 +53,12 @@ export function split(names, seconds, count) {
   }
   return parts.map((part) => part.names);
 }
+
+/** Tier 1's real-backend specs (paths) in groups of about equal time: one per eight specs, at most as many
+ * machines as a web release uses. Together they are exactly the given specs. */
+export function realShards(specs, config) {
+  const byName = new Map(specs.map((spec) => [basename(spec, '.spec.ts'), spec]));
+  if (byName.size !== specs.length) throw new Error('Two real-backend specs share a file name');
+  const count = Math.min(config.web_release.sandboxes, Math.ceil(specs.length / 8));
+  return split([...byName.keys()], config.seconds.web, count).map((names) => names.map((name) => byName.get(name)));
+}

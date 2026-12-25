@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { releaseTests, split } from './release-tests.mjs';
+import { realShards, releaseTests, split } from './release-tests.mjs';
 
 const config = JSON.parse(readFileSync('tests/release-selection.json', 'utf8'));
 const rust = ['login', 'contacts_sync', 'chat_sync', 'posting', 'billing', 'quotas', 'schema_upgrade', 'privacy', 'legal_kit', 'group_calls', 'calls'];
@@ -36,4 +36,16 @@ test('a web release always runs its gate, and a gate test that does not exist st
   assert.throws(() => pick([], { always: ['calls', 'devices'] }), /missing in this release: devices/);
   const gate = config.web_release.web;
   assert.deepEqual(split(gate, config.seconds.web, config.web_release.sandboxes).flat().sort(), gate);
+});
+
+test("Tier 1's real-backend specs are spread over machines, each exactly once", () => {
+  const specs = Array.from({ length: 60 }, (_, n) => `tests/real/spec-${n}.spec.ts`).concat(['tests/real/calls.spec.ts', 'tests/real/chat-files.spec.ts', 'tests/real/chat-media.spec.ts']);
+  const parts = realShards(specs, config);
+  assert.equal(parts.length, 8);
+  assert.deepEqual(parts.flat().sort(), [...specs].sort());
+  const slow = parts.filter((part) => part.some((spec) => /\/(calls|chat-files|chat-media)\.spec/.test(spec)));
+  assert.equal(slow.length, 3, 'the slowest files do not share a machine');
+  assert.deepEqual(realShards(specs.slice(0, 3), config).length, 1);
+  assert.deepEqual(realShards([], config), []);
+  assert.throws(() => realShards(['tests/real/a.spec.ts', 'tests/other/a.spec.ts'], config), /share a file name/);
 });

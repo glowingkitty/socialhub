@@ -10,6 +10,7 @@ import {
 import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
 import { verdict } from './web-red.mjs';
+import { realShards } from './release-tests.mjs';
 import { baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
 
@@ -431,8 +432,12 @@ try {
   const real = selected('real');
   record.real_specs = real; // a release of this exact revision does not repeat what is green here
   save();
-  const backend = !real.length ? Promise.resolve(0) : realRun(revision, real)
-    .then((run) => judge('real backend', 'real_red_on_dev', [run], real, (specs) => realRun(base, specs)));
+  // Like the release check: every selected test, each group on its own machine with its own server and
+  // database (25 Dec: 63 files one after another took 40 minutes). A lost machine still blocks.
+  const realParts = realShards(real, JSON.parse(readFileSync('tests/release-selection.json', 'utf8')));
+  if (realParts.length > 1) log(`Tier 1 real backend runs ${real.length} specs in ${realParts.length} parallel sandboxes`);
+  const backend = !real.length ? Promise.resolve(0) : Promise.all(realParts.map((part) => realRun(revision, part)))
+    .then((runs) => judge('real backend', 'real_red_on_dev', runs, real, (specs) => realRun(base, specs)));
   const existsAt = (commit, spec) => {
     try { git('cat-file', '-e', `${commit}:frontend/${spec.replace(/^frontend\//, '')}`); return true; } catch { return false; }
   };
