@@ -169,9 +169,7 @@ final class ProfileUITests: SocialHubUITestCase {
 
     func testProfileMediaGridFillsItsContainer() {
         let app = launch()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+        personCard(app, "lena").tap()
         waitFor(element(app, "profile-posts-grid"))
         let tiles = ["drawing", "studio-motion", "quiet-sunday"].map {
             app.buttons["post-tile-\($0)"]
@@ -198,9 +196,7 @@ final class ProfileUITests: SocialHubUITestCase {
 
     func testProfilePostsDefaultToMediaGrid() {
         let app = launch()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+        personCard(app, "lena").tap()
         waitFor(element(app, "profile-posts-grid"))
         XCTAssertEqual(app.buttons["toggle-grid"].label, "Show list")
         XCTAssertEqual(app.buttons["toggle-map"].label, "Show map")
@@ -226,9 +222,7 @@ final class ProfileUITests: SocialHubUITestCase {
 
     func testProfileEventsReuseMiniMapAndFilters() {
         let app = launch()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+        personCard(app, "lena").tap()
         selectEventsTab(app)
         waitFor(element(app, "community-map"))
         XCTAssertFalse(app.buttons["toggle-grid"].exists)
@@ -294,9 +288,7 @@ final class ProfileUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-share-profile")
 
             app.buttons["share-back"].tap()
-            let lena = app.buttons["person-lena"]
-            waitFor(lena)
-            lena.tap()
+            personCard(app, "lena").tap()
             waitFor(element(app, "profile-posts-grid"))
             waitFor(app.buttons["post-tile-drawing"])
             snapshot(app, "\(device)-\(appearance)-person-posts-grid")

@@ -48,6 +48,20 @@ class SocialHubUITestCase: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)", file: file, line: line)
     }
 
+    /// A person's card in People, scrolled into reach like a person would. Check-ins, requests and fresh
+    /// faces stand above the grid and the list loads lazily, so a card further down does not exist at first.
+    /// Slow swipes: a flick runs past a card between two looks.
+    @discardableResult
+    func personCard(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let card = app.buttons["person-\(id)"].firstMatch
+        let list = app.scrollViews["people-list"].firstMatch
+        waitFor(list, file: file, line: line)
+        for _ in 0..<24 where !(card.exists && card.isHittable) { list.swipeUp(velocity: .slow) }
+        waitFor(card, file: file, line: line)
+        XCTAssertTrue(card.isHittable, "person-\(id) cannot be reached by scrolling", file: file, line: line)
+        return card
+    }
+
     /// Tap a row of the open ••• menu. On a phone the menu scrolls (like the web's max-height menu),
     /// so lower rows (Export my data, Delete account, palettes, Log out) may first need a swipe.
     func tapMenuItem(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {

@@ -119,9 +119,7 @@ final class LandscapeUITests: SocialHubUITestCase {
 
     func testProfileOpensBesideTheListOnWideScreensAndShowsItsTabs() {
         let app = landscape()
-        let lena = app.buttons["person-lena"]
-        waitFor(lena)
-        lena.tap()
+        personCard(app, "lena").tap()
         waitFor(app.buttons["breadcrumb"])
         let name = any(app, "profile-name")
         waitFor(name)
@@ -129,7 +127,8 @@ final class LandscapeUITests: SocialHubUITestCase {
         XCTAssertLessThanOrEqual(name.frame.maxY, app.windows.firstMatch.frame.maxY)
         if wideScreen(app) {
             // Side by side: the list stays next to the profile.
-            XCTAssertTrue(app.buttons["person-marco"].isHittable)
+            XCTAssertTrue(app.scrollViews["people-list"].firstMatch.isHittable)
+            XCTAssertTrue(app.buttons["person-lena"].firstMatch.isHittable)
         }
         shot(app, "profile")
         for tab in ["About me", "Events", "Projects"] where app.buttons["profile-tab-\(tab)"].exists {
@@ -221,7 +220,7 @@ final class LandscapeUITests: SocialHubUITestCase {
 
     func testViewersRotateAndFitTheImage() {
         let app = landscape()
-        app.buttons["person-lena"].tap()
+        personCard(app, "lena").tap()
         let picture = app.buttons["profile-change-pictures"].firstMatch
         waitFor(picture)
         picture.tap()

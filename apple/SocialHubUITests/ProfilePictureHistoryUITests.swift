@@ -35,9 +35,7 @@ final class ProfilePictureHistoryUITests: SocialHubUITestCase {
     }
 
     private func openChristophersPicture(_ app: XCUIApplication) {
-        let person = app.buttons["person-christopher"]
-        waitFor(person)
-        person.tap()
+        personCard(app, "christopher").tap()
         let picture = app.buttons["profile-change-pictures"].firstMatch
         waitFor(picture)
         picture.tap()

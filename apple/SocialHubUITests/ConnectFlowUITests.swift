@@ -244,11 +244,7 @@ final class ConnectFlowUITests: SocialHubUITestCase {
 
     func testAboutCirclesOpenTheirLinksAndThePlusAddsALockedPrivateMessenger() {
         let app = launch()
-        let card = app.buttons["person-lena"]
-        let list = app.scrollViews["people-list"]
-        waitFor(list)
-        for _ in 0..<14 where !(card.exists && card.isHittable) { list.swipeUp() }
-        card.tap()
+        personCard(app, "lena").tap()
         waitFor(app.buttons["profile-tab-About me"])
         app.buttons["profile-tab-About me"].tap()
         let circles = any(app, "private-messengers")
@@ -310,11 +306,7 @@ final class ConnectFlowUITests: SocialHubUITestCase {
             app.terminate()
 
             app = launch(appearance: appearance)
-            let card = app.buttons["person-lena"]
-            let list = app.scrollViews["people-list"]
-            waitFor(list)
-            for _ in 0..<14 where !(card.exists && card.isHittable) { list.swipeUp() }
-            card.tap()
+            personCard(app, "lena").tap()
             waitFor(app.buttons["profile-tab-About me"])
             app.buttons["profile-tab-About me"].tap()
             let circles = any(app, "private-messengers")
