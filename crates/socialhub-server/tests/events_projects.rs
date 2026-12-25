@@ -564,7 +564,11 @@ fn an_event_that_is_over_opens_by_id_for_exactly_the_same_people() {
     let mut linked = s.user("linked_over", true);
     let mut friend = s.user("friend_over", true);
     let mut outsider = s.user("outsider_over", true);
+    let mut pal = s.user("pal_over", true);
     connect(&mut host, &mut friend);
+    connect(&mut host, &mut pal);
+    let pal_id = id(&pal.account);
+    host.set_close(&pal_id, true, true).unwrap();
     let public = create(&mut host, event("Over picnic"), "public", &[]);
     let private = create(&mut host, event("Over dinner"), "close", &[]);
     let deleted = create(&mut host, event("Over deleted"), "public", &[]);
@@ -580,6 +584,7 @@ fn an_event_that_is_over_opens_by_id_for_exactly_the_same_people() {
         assert_eq!(view["item"]["title"], "Over picnic", "{name}");
     }
     assert_eq!(host.event_get(&private).unwrap()["item"]["title"], "Over dinner");
+    assert_eq!(pal.event_get(&private).unwrap()["item"]["title"], "Over dinner");
     assert!(friend.event_get(&private).is_err(), "case 1: friend.event_get(&private) must be refused");
     assert!(outsider.event_get(&private).is_err(), "case 2: outsider.event_get(&private) must be refused");
     assert!(guest.event_get(&deleted).is_err(), "case 3: guest.event_get(&deleted) must be refused");
