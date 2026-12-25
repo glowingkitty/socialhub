@@ -1,0 +1,117 @@
+import { expect, test } from "@playwright/test";
+import { openRefined } from "../refined";
+
+const wide = (page: import("@playwright/test").Page) => page.viewportSize()!.width >= 700;
+
+test("top bar: menu or back on the left, Share joined to the own picture", async ({ page }) => {
+  await openRefined(page, "TopBar");
+  expect(await page.getByRole("button", { name: "Open menu" }).boundingBox()).toMatchObject({ width: 48, height: 48, x: wide(page) ? 24 : 16 });
+  const share = (await page.getByRole("button", { name: "Share your profile" }).boundingBox())!;
+  const own = (await page.getByRole("button", { name: "Your profile", exact: true }).boundingBox())!;
+  expect(own).toMatchObject({ width: 60, height: 60 });
+  expect(share.x + share.width - own.x).toBe(14);
+  await openRefined(page, "TopBar", "back");
+  await expect(page.getByRole("button", { name: "Back to People" })).toHaveText("People");
+  await expect(page.getByRole("button", { name: "Open menu" })).toHaveCount(0);
+});
+
+test("the shell's bars sit where the boards draw them", async ({ page }) => {
+  await page.goto("/events?design=refined&theme=dark");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  const box = (await nav.boundingBox())!;
+  expect(box.height).toBe(64);
+  expect(box.width).toBe(wide(page) ? 420 : width - 32);
+  expect(height - box.y - box.height).toBe(wide(page) ? 20 : 16);
+  await expect(nav).toHaveCSS("backdrop-filter", "none");
+  const pill = (await page.locator(".view-pill").boundingBox())!;
+  expect(pill).toMatchObject({ x: wide(page) ? 24 : 16, width: 148, height: 48 });
+  const add = (await page.locator(".add-fab").boundingBox())!;
+  expect(add).toMatchObject({ width: 56, height: 56 });
+  // The view buttons and the add button share one line.
+  expect(pill.y + pill.height / 2).toBe(add.y + add.height / 2);
+});
+
+test("moving on through a list makes the view buttons small, moving back brings the bars back", async ({ page }) => {
+  test.skip(wide(page), "phone layout");
+  await page.goto("/events?design=refined&theme=dark");
+  const pill = page.locator(".view-pill");
+  await expect(page.locator(".item-card").first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect(pill).toHaveAttribute("data-collapsed", "true");
+  await expect.poll(async () => (await pill.boundingBox())!.width).toBe(44);
+  expect((await pill.boundingBox())!.x).toBe(0);
+  const restore = page.getByRole("button", { name: "Show controls" });
+  await expect(restore).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect(pill).not.toHaveAttribute("data-collapsed");
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect(pill).toHaveAttribute("data-collapsed", "true");
+  await restore.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Search and filter" })).toBeFocused();
+});
+
+test("sheet: colour from the picture, one main button, dimmed without blur", async ({ page }) => {
+  await openRefined(page, "BottomSheet", "picture");
+  const sheet = page.getByRole("dialog", { name: "Post later" });
+  await expect(sheet).toBeVisible();
+  const box = (await sheet.boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.width).toBe(wide(page) ? 480 : width);
+  expect(Math.round(height - box.y - box.height)).toBe(wide(page) ? 24 : 0);
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+  await expect(sheet).toHaveCSS("border-top-left-radius", "36px");
+  expect((await sheet.locator(".bottom-sheet-picture").boundingBox())!.height).toBe(180);
+  expect(await sheet.evaluate((node) => getComputedStyle(node, "::backdrop").backdropFilter)).toBe("none");
+  expect(await sheet.evaluate((node) => getComputedStyle(node, "::backdrop").backgroundColor)).toBe("rgba(8, 5, 3, 0.5)");
+  expect((await sheet.getByRole("button", { name: "Set time" }).boundingBox())!.height).toBe(56);
+  await page.evaluate(() => document.addEventListener("preview-action", (event) => { document.body.dataset.action = (event as CustomEvent).detail; }));
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).toHaveAttribute("data-action", "close");
+});
+
+test("section row: the open one is centred with a line as long as its title", async ({ page }) => {
+  for (const [variant, name] of [["", "Posts"], ["middle", "Both met"], ["last", "Projects"]]) {
+    await openRefined(page, "ProfileSections", variant);
+    const tab = page.getByRole("tab", { name });
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    const centre = page.viewportSize()!.width / 2;
+    const middle = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      return box.x + box.width / 2;
+    };
+    await expect.poll(async () => Math.abs(await middle("[role=tab][aria-selected=true]") - centre)).toBeLessThan(1.5);
+    await expect.poll(async () => Math.abs(await middle(".profile-sections-line") - centre)).toBeLessThan(1.5);
+    const title = (await tab.locator(".profile-section-title").boundingBox())!;
+    expect(Math.abs((await page.locator(".profile-sections-line").boundingBox())!.width - title.width)).toBeLessThan(2);
+  }
+  await page.evaluate(() => document.addEventListener("preview-action", (event) => { document.body.dataset.action = (event as CustomEvent).detail; }));
+  await page.getByRole("tab", { name: "Projects" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("body")).toHaveAttribute("data-action", "Events");
+});
+
+test("iPad and split view: the buttons line up with the bar, or sit above it", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto("/posts?design=refined&theme=dark");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav).toBeVisible();
+  const at = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  let bar = (await nav.boundingBox())!, pill = await at(".app-shell > .view-pill"), add = await at(".add-fab");
+  expect(pill.x + pill.width).toBeLessThan(bar.x);
+  expect(bar.x + bar.width).toBeLessThan(add.x);
+  expect(add.y + add.height / 2).toBe(bar.y + bar.height / 2);
+  expect(820 - add.x - add.width).toBe(24);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/people?design=refined&theme=dark");
+  await page.locator(".profile-card").first().click();
+  await expect(page.locator(".app-shell.context-open")).toBeVisible();
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBe(406);
+  bar = (await nav.boundingBox())!; pill = await at(".app-shell > .view-pill"); add = await at(".add-fab");
+  expect(bar.x).toBe(12);
+  expect(pill.y + pill.height).toBeLessThan(bar.y);
+  expect(add.x + add.width).toBe(414);
+  expect(add.y + add.height / 2).toBe(pill.y + pill.height / 2);
+});

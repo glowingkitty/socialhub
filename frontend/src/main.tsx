@@ -10,6 +10,7 @@ import "#lib/overlays.css";
 import "#lib/themes.css";
 import "#lib/compact.css";
 import "#lib/landscape.css";
+import "#lib/refined.css";
 import "#lib/test-motion.css";
 import { exposePrivatePrefsForTests, loadPrivatePrefs } from "#lib/secure-store";
 import { initI18n } from "#lib/i18n";

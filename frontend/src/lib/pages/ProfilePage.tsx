@@ -1,5 +1,8 @@
 import { startCall } from "#lib/calls/state";
 import ProfileSections from "#lib/components/ProfileSections";
+import Lucide from "#lib/components/Lucide";
+import { REFINED } from "#lib/refined";
+import { SECTION_ICONS } from "#lib/refined-icons";
 import AddGlyph from "#lib/components/AddGlyph";
 import AvatarViewer from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
@@ -895,7 +898,7 @@ export default function ProfilePage({
         </p>
         {!guestPerson && (
           <ProfileSections key={tabKey} fitTabs={!own} tabs={tabs} selected={state.tab}
-            label={t("profile.a11yTabs")} title={tabLabel} select={selectTab}>
+            label={t("profile.a11yTabs")} title={tabLabel} icon={REFINED ? (tab) => <Lucide name={SECTION_ICONS[tab] ?? "sparkles"} size={24} stroke={2.2} /> : undefined} select={selectTab}>
             {renderSection}
           </ProfileSections>
         )}

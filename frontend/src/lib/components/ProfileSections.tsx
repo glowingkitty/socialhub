@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { REFINED } from "#lib/refined";
+import { reducedMotion } from "#lib/motion";
 import "./ProfileSections.css";
 
 interface Props {
@@ -7,6 +9,8 @@ interface Props {
   fitTabs?: boolean;
   label: string;
   title: (tab: string) => string;
+  /** The refined design's icon above each title. */
+  icon?: (tab: string) => ReactNode;
   select: (tab: string) => void;
   children: (tab: string, active: boolean) => ReactNode;
 }
@@ -33,7 +37,19 @@ const closest = (centres: number[], x: number) => {
   return end - (centres[end] - x) / (centres[end] - centres[end - 1]);
 };
 
-export default function ProfileSections({ tabs, selected, fitTabs, title, label, select, children }: Props) {
+/** The refined design keeps the open section centred and moves its colour with the swipe. */
+const labelSpace = 48;
+function sweep(index: number, page: number) {
+  const offset = page - index;
+  if (Math.abs(offset) >= 1) return "linear-gradient(var(--ink), var(--ink))";
+  if (offset === 0) return "linear-gradient(var(--accent), var(--accent))";
+  const at = Math.round((offset > 0 ? offset : 1 + offset) * 100);
+  const [from, to] = offset > 0 ? ["var(--ink)", "var(--accent)"] : ["var(--accent)", "var(--ink)"];
+  return `linear-gradient(to right, ${from} ${at - 6}%, ${to} ${at + 6}%)`;
+}
+
+export default function ProfileSections({ tabs, selected, fitTabs: fit, title, icon, label, select, children }: Props) {
+  const fitTabs = fit && !REFINED;
   const bar = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const pager = useRef<HTMLDivElement>(null);
@@ -45,12 +61,15 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
   const [barFits, setBarFits] = useState(false);
   const [barSize, setBarSize] = useState({ visible: 0, labels: 0 });
   const [centres, setCentres] = useState<number[]>([]);
+  const [widths, setWidths] = useState<number[]>([]);
   const [motion, setMotion] = useState<{ page: number; from: number; height: number; dragging: boolean } | null>(null);
   const active = Math.max(0, tabs.indexOf(selected));
   const page = motion?.page ?? active;
   const left = Math.floor(page);
   const right = Math.ceil(page);
   const centre = (centres[left] ?? 0) + ((centres[right] ?? 0) - (centres[left] ?? 0)) * (page - left);
+  // The line is as long as the open title and stretches a little on its way to the next one.
+  const line = (widths[left] ?? 0) + ((widths[right] ?? 0) - (widths[left] ?? 0)) * (page - left) + Math.sin(Math.PI * (page - left)) * 40;
   const alignEnds = !!fitTabs && !barFits && barSize.visible > 0;
   const minScroll = barSize.visible / 2 - 16;
   const maxScroll = Math.max(minScroll, barSize.labels - barSize.visible / 2 + 16);
@@ -61,8 +80,9 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
     const strip = bar.current;
     if (!node || !strip) return;
     const measure = () => {
-      const buttons = Array.from(node.children, button => button as HTMLElement);
+      const buttons = [...node.querySelectorAll<HTMLElement>("[role=tab]")];
       setCentres(buttons.map(button => button.offsetLeft + button.offsetWidth / 2));
+      setWidths(buttons.map(button => Math.max(0, button.offsetWidth - labelSpace)));
       const gap = Number.parseFloat(getComputedStyle(node).columnGap) || 0;
       const total = buttons.reduce((width, button) => width + button.offsetWidth, 0) +
         gap * Math.max(0, buttons.length - 1);
@@ -72,7 +92,7 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(strip);
-    for (const button of node.children) observer.observe(button);
+    for (const button of node.querySelectorAll("[role=tab]")) observer.observe(button);
     return () => observer.disconnect();
   }, [fitTabs, tabs.join("|")]);
 
@@ -213,13 +233,28 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
     const from = position.current ?? page;
     position.current = null;
     selectIndex(next);
+    if (REFINED && !reducedMotion()) return glide(from, next, height);
     setMotion({ page: next, from, height, dragging: false });
     timer.current = setTimeout(() => setMotion(null), snapDuration);
   }
 
+  /** Moves the page, the titles, their colour and the line together. */
+  function glide(from: number, next: number, height: number) {
+    const began = performance.now();
+    const advance = () => {
+      const progress = Math.min(1, (performance.now() - began) / snapDuration);
+      if (progress === 1) return setMotion(null);
+      const eased = progress * progress * (3 - 2 * progress);
+      setMotion({ page: from + (next - from) * eased, from, height, dragging: true });
+      timer.current = setTimeout(advance, 1000 / 60);
+    };
+    clearTimeout(timer.current);
+    advance();
+  }
+
   return (
     <>
-      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-fit-tabs={barFits || undefined}
+      <div ref={bar} className="profile-sections-bar tabs" role="tablist" data-icons={!!icon || undefined} data-fit-tabs={barFits || undefined}
         data-at-start={alignEnds && scroll <= minScroll + 1 || undefined} data-at-end={alignEnds && scroll >= maxScroll - 1 || undefined}
         aria-label={label} {...handlers("bar")}>
         <div ref={track} className="profile-sections-track" data-dragging={motion?.dragging || undefined}>
@@ -227,10 +262,14 @@ export default function ProfileSections({ tabs, selected, fitTabs, title, label,
             <button type="button" role="tab" data-tab={tab} key={tab} aria-selected={index === active}
               style={{ "--profile-tab-accent": `${Math.max(0, 1 - Math.abs(index - page)) * 100}%` } as CSSProperties}
               tabIndex={index === active ? 0 : -1} onKeyDown={(event) => onTabKey(event, index)}
-              onClick={() => selectIndex(index)}>
-              {title(tab)}
+              onClick={() => REFINED && index !== active ? settle(index, pager.current?.offsetHeight ?? 0) : selectIndex(index)}>
+              {REFINED ? <>
+                {icon ? <span className="profile-section-icon" data-on={Math.abs(index - page) < .5 || undefined} aria-hidden="true">{icon(tab)}</span> : null}
+                <span className="profile-section-title" style={{ backgroundImage: sweep(index, page) }}>{title(tab)}</span>
+              </> : title(tab)}
             </button>
           ))}
+          {REFINED ? <span className="profile-sections-line" aria-hidden="true" style={{ width: Math.round(line), left: centre }} /> : null}
         </div>
       </div>
       <div ref={pager} className="profile-sections-pager" data-dragging={motion?.dragging || undefined}

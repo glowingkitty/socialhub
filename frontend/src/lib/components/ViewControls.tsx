@@ -1,6 +1,8 @@
-import { watchScrollActivity } from "#lib/scroll-activity";
+import { watchScrollActivity, watchScrollDirection } from "#lib/scroll-activity";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import { floating } from "#lib/floating";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ViewChromeContext } from "#lib/view-chrome";
 import Icon from "./Icon";
 import "./ViewControls.css";
@@ -16,13 +18,15 @@ interface Props {
   search?: string;
   onMap?: () => void;
   onGrid?: () => void;
+  /** Refined design: search has its own button in front. */
+  onSearch?: () => void;
   initiallyCollapsed?: boolean;
   restoreOnly?: boolean;
   sectionCollapse?: { collapsed: boolean; collapse: () => void; restore: () => void };
 }
 
 export default function ViewControls({
-  filterId, onMap, filterVisible = true, mapVisible = !!onMap, mapOn, gridOn, inert, search, onGrid, initiallyCollapsed = false, restoreOnly = false,
+  filterId, onMap, filterVisible = true, mapVisible = !!onMap, mapOn, gridOn, inert, search, onGrid, onSearch, initiallyCollapsed = false, restoreOnly = false,
   sectionCollapse,
 }: Props) {
   const filter = floating.filters[filterId];
@@ -50,7 +54,7 @@ export default function ViewControls({
   useLayoutEffect(() => {
     if (!tracking) return;
     const pane = handle.current?.closest<HTMLElement>(".context-pane");
-    return watchScrollActivity(pane ?? window, () => {
+    return (REFINED ? watchScrollDirection : watchScrollActivity)(pane ?? window, () => {
       if (collapseSection) collapseSection();
       else {
         setCollapsedFor(filterId);
@@ -59,9 +63,14 @@ export default function ViewControls({
     }, restoreSection ?? (() => setCollapsedFor("")));
   }, [collapseSection, restoreSection, filterId, hideChrome, tracking]);
 
-  return (
-    <>
+  const controls = <>
       {!restoreOnly && <>
+      {REFINED && onSearch ? (
+        <button type="button" className="sc-appshell view-fab search-fab" aria-label={t("shell.searchThisSection")}
+          data-stack-hidden={collapsed || undefined} inert={inert || collapsed} onClick={onSearch}>
+          <Lucide name="search" size={21} />
+        </button>
+      ) : null}
       {onGrid ? (
         <button
           type="button"
@@ -72,8 +81,8 @@ export default function ViewControls({
           inert={inert || collapsed}
           onClick={onGrid}
         >
-          <GridIcon />
-          <ListIcon />
+          {REFINED ? <Lucide name={gridOn ? "text" : "layout-grid"} size={21} /> : <><GridIcon />
+          <ListIcon /></>}
         </button>
       ) : null}
       <button
@@ -87,10 +96,10 @@ export default function ViewControls({
         onClick={onMap}
         className={`sc-appshell view-fab map-fab${mapVisible ? "" : " fab-hidden"}`}
       >
-        <svg className="sc-appshell view-fab-icon map-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
+        {REFINED ? <Lucide name="map" size={21} /> : <svg className="sc-appshell view-fab-icon map-icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round">
           <path d="M2.5 5.5 8.5 3l7 2.5 6-2.5v15.5l-6 2.5-7-2.5-6 2.5z" />
           <path d="M8.5 3v15.5M15.5 5.5V21" />
-        </svg>
+        </svg>}
       </button>
       <button
         ref={filterButton}
@@ -107,7 +116,7 @@ export default function ViewControls({
         data-active={active || undefined}
         aria-description={filter?.count ? t("a11y.activeFilters", { count: filter.count }) : undefined}
       >
-        <Icon name="filter" />
+        {REFINED ? <Lucide name="funnel" size={21} /> : <Icon name="filter" />}
         {active ? (filter?.count
           ? <span className="filter-indicator filter-count" aria-hidden="true">{filter.count}</span>
           : <span className="filter-indicator" />) : null}
@@ -131,12 +140,14 @@ export default function ViewControls({
           }
         }}
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        {REFINED ? <Lucide name="sliders-horizontal" size={20} /> : <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="m6 15 6-6 6 6" strokeLinejoin="round" />
-        </svg>
+        </svg>}
       </button>
-    </>
-  );
+    </>;
+  if (!REFINED) return controls;
+  const count = restoreOnly ? 0 : Number(!!onSearch) + Number(!!onGrid) + Number(mapVisible) + Number(filterVisible);
+  return <div className="view-pill" style={{ "--pill-count": count } as CSSProperties} data-count={count} data-collapsed={collapsed || undefined}>{controls}</div>;
 }
 
 function ListIcon() {

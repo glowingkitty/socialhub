@@ -23,6 +23,9 @@ import InterestChips from "#lib/components/InterestChips";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
 import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
+import Lucide from "#lib/components/Lucide";
+import { REFINED } from "#lib/refined";
+import { SECTION_ICONS } from "#lib/refined-icons";
 import { listingAttribution } from "#lib/listing-attribution";
 import NavigateAction from "#lib/components/NavigateAction";
 import { t, useLanguage } from "#lib/i18n";
@@ -49,7 +52,8 @@ import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
 import GatheringUnavailable from "#lib/components/GatheringUnavailable";
 import { panels, openPanel, closePanel } from "#lib/panels";
-import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
+import { demo, ui, personById, saveDemo } from "#lib/demo";
+import { saveSpace } from "#lib/space-save";
 import GatheringCard from "#lib/components/GatheringCard";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, setMapView, sortOf } from "#lib/floating";
@@ -312,11 +316,7 @@ export default function SpacesPage({
                     <NavigateAction place={{ name: selected.title, address: selected.address || selected.title,
                       latitude: selected.latitude, longitude: selected.longitude }} />
                     <GatheringAction icon="bookmark" label={selected.saved ? t("spaces.saved") : t("spaces.save")}
-                      aria-pressed={selected.saved} disabled={sample || fillerSelected} onClick={() => {
-                        const spaces = backend().spaces;
-                        if (spaces) void spaces.save(selected!.id, !selected!.saved).catch((error: Error) => notify(error.message));
-                        else toggleSpace(selected!.id);
-                      }} />
+                      aria-pressed={selected.saved} disabled={sample || fillerSelected} onClick={() => saveSpace(selected!)} />
                     {!selected.dummy && <GatheringShare kind="space" id={selected.id} round />}
                     {selected.website && <GatheringAction icon="audience" label={t("spaces.website")} href={selected.website} />}
                     {selected.own && !sample && <GatheringAction icon="edit" label={t("spaces.editSpace")}
@@ -327,6 +327,7 @@ export default function SpacesPage({
                 <div className="gathering-sections">
                 <ProfileSections key={selected.id} fitTabs tabs={["about", "events", "communities", "met"]} selected={state.detailTab}
                   label={t("common.spaces")}
+                  icon={REFINED ? (tab) => <Lucide name={SECTION_ICONS[tab] ?? "sparkles"} size={24} stroke={2.2} /> : undefined}
                   title={tab => tab === "about" ? t("spaces.tabAbout") : tab === "events" ? t("common.events") : tab === "met" ? t("spaces.tabMet") : t("groups.communityTab")}
                   select={tab => { state.detailTab = tab as typeof state.detailTab; }}>
                   {tab => <>

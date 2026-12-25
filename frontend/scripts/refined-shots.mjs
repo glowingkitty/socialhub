@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Photographs the refined design's shared parts and the five sections, to hold beside the boards
+// (docs/ui/refined, shoot.mjs). Run in E2B:
+//   e2b-run --cwd frontend -- node scripts/refined-shots.mjs [name …]
+// Result: frontend/test-results/refined/app/<name>-<width>-<dark|light>.png (never committed).
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { chromium } from "@playwright/test";
+
+const base = "http://127.0.0.1:5187";
+const preview = (component, variant) => `/dev/preview/${component}?chrome=0${variant ? `&variant=${variant}` : ""}`;
+const SHOTS = {
+  heading: preview("SectionHeader"), "heading-title": preview("SectionHeader", "title"),
+  round: preview("RoundButton", "soft"), "round-close": preview("RoundButton"), "round-add": preview("RoundButton", "primary"),
+  actions: preview("ActionRow"), "actions-event": preview("ActionRow", "event"), "actions-long": preview("ActionRow", "long"),
+  sections: preview("ProfileSections"), "sections-middle": preview("ProfileSections", "middle"),
+  pills: preview("ChoicePills"), "pills-interests": preview("ChoicePills", "interests"), tags: preview("InterestChips"), "tags-own": preview("InterestChips", "own"),
+  sheet: preview("BottomSheet", "picture"), "sheet-plain": preview("BottomSheet", "plain"), "sheet-steps": preview("BottomSheet", "steps"),
+  nav: preview("BottomNav"), top: preview("TopBar"), "top-back": preview("TopBar", "back"), "top-own": preview("TopBar", "ownProfile"),
+  view: preview("ViewControls"), "view-people": preview("ViewControls", "people"), "view-small": preview("ViewControls", "collapsed"),
+  card: preview("ItemCard"), "card-going": preview("ItemCard", "going"), "card-space": preview("ItemCard", "space"), "card-long": preview("ItemCard", "long"),
+  "card-event": preview("GatheringCard"), "card-saved": preview("GatheringCard", "space"),
+  met: preview("MetCard"), "met-long": preview("MetCard", "long"),
+  "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
+  "app-person": "/people", "app-scrolled": "/spaces",
+};
+const wanted = process.argv.slice(2);
+const names = wanted.length ? wanted : Object.keys(SHOTS);
+const server = spawn("pnpm", ["dev"], { stdio: "ignore", detached: true, env: { ...process.env, VITE_SOCIALHUB_TEST: "1" } });
+const browser = await chromium.launch();
+let failed = 0;
+try {
+  for (let tries = 0; ; tries++) {
+    if (await fetch(`${base}/people`).then((response) => response.ok, () => false)) break;
+    if (tries > 300) throw new Error("The dev server did not start.");
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  mkdirSync("test-results/refined/app", { recursive: true });
+  const looks = [[390, 844], [820, 1180], [1440, 900]].flatMap(([width, height]) => ["dark", "light"].map((theme) => ({ width, height, theme })));
+  await Promise.all(looks.map(async ({ width, height, theme }) => {
+    const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "en-US" });
+    page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
+    for (const name of names) {
+      await page.goto(`${base}${SHOTS[name]}${SHOTS[name].includes("?") ? "&" : "?"}design=refined&theme=${theme}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
+      await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
+        .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
+      await page.waitForTimeout(name.startsWith("app-") ? 1500 : 250);
+      if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
+      if (name === "app-scrolled") { await page.mouse.move(195, 500); await page.mouse.wheel(0, 260); await page.waitForTimeout(800); }
+      await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
+    }
+    await page.close();
+  }));
+} finally {
+  await browser.close();
+  process.kill(-server.pid);
+}
+console.log(`${names.length} views at three widths, dark and light; ${failed} page errors`);
+process.exit(failed ? 1 : 0);

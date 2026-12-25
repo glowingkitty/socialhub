@@ -1,0 +1,40 @@
+[data-design="refined"] .top-bar.app-header.sc-appshell { height: 80px; padding: 12px 12px 4px 16px; }
+[data-design="refined"] .top-bar .more-toggle.sc-appshell { display: grid; color: var(--accent); }
+[data-design="refined"] .top-bar .share.sc-appshell {
+  display: flex;
+  align-items: center;
+  width: 72px;
+  height: 44px;
+  margin: 0;
+  margin-inline-end: -14px;
+  padding: 0;
+  padding-inline-start: 18px;
+  border-radius: 22px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  background: var(--surface-strong);
+  color: var(--accent);
+  box-shadow: none;
+}
+[data-design="refined"] .top-bar .header-right[data-own-profile] .share.sc-appshell { width: auto; margin: 0; padding-inline: 16px 18px; border-radius: 22px; }
+[data-design="refined"] .top-bar .header-right:not([data-own-profile]) .share-label { display: none; }
+[data-design="refined"] .top-bar .share > svg { flex: none; }
+[data-design="refined"] .top-bar .my-profile.sc-appshell { position: relative; width: 60px; height: 60px; margin: 0; }
+[data-design="refined"] .top-bar .header-right[data-own-profile] .my-profile.sc-appshell { width: 0; }
+[data-design="refined"] .top-bar .my-profile.sc-appshell > :is(img, .profile-icon) { display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--page); }
+.back-pill[data-component="TopBar"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 18px 0 10px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .9375rem;
+  font-weight: var(--weight-semibold);
+}
+.back-pill[data-component="TopBar"] > svg { flex: none; color: var(--accent); }
+@media (min-width: 700px) {
+  [data-design="refined"] .top-bar.app-header.sc-appshell { padding: 14px 20px 2px 24px; }
+}

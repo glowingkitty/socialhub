@@ -59,6 +59,9 @@ import {
 import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import ViewControls from "./ViewControls";
+import Lucide from "./Lucide";
+import TopBar from "./TopBar";
+import { REFINED } from "#lib/refined";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import PostDetail from "./PostDetail";
 import ProjectDetail from "./ProjectDetail";
@@ -476,8 +479,9 @@ export default function AppShell({
   const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
     || sectionHasItems(section);
   const peopleProfileOpen = section === "people" && (panel?.kind === "profile" || panel?.kind === "contact");
-  const filterVisible = !peopleProfileOpen && hasItems && FILTER_SECTIONS.includes(section);
-  const mapVisible = !peopleProfileOpen && hasItems && MAP_SECTIONS.includes(section);
+  const listOpen = !peopleProfileOpen || (REFINED && state.desktop);
+  const filterVisible = listOpen && hasItems && FILTER_SECTIONS.includes(section);
+  const mapVisible = listOpen && hasItems && MAP_SECTIONS.includes(section);
   const mapOn = !!floating.maps[section];
   const hasGrid = hasItems && section === "posts";
   const gridOn = floating.postsGrid;
@@ -572,6 +576,8 @@ export default function AppShell({
   // Back is a step down in the in-app history depth that lib/panels.ts records per entry.
   const depthRef = useRef(0);
   const panelKey = panel ? (panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`) : "";
+  // The refined bars stay away until the list moves back, so another section or panel brings them back itself.
+  useEffect(() => { if (REFINED) restoreChrome(); }, [panelKey, restoreChrome, section]);
   useLayoutEffect(() => {
     const pane = document.getElementById("context-pane");
     const depth = (history.state as { appDepth?: number } | null)?.appDepth ?? 0;
@@ -699,7 +705,23 @@ export default function AppShell({
             onShare={() => void openOwn({ kind: "share" }, "share")}
           ></CompactNav>
         </div>
-        <header
+        {REFINED ? <TopBar
+          hidden={chromeHidden}
+          inert={chromeHidden || (covered && panel?.kind === "share")}
+          menuOpen={state.menuOpen}
+          onMenu={phoneDetail ? undefined : () => (state.menuOpen = !state.menuOpen)}
+          onShare={panel?.kind === "space" || panel?.kind === "event" ? undefined : () => void openOwn({ kind: "share" }, "share")}
+          shareOpen={panel?.kind === "share"}
+          ownProfile={ownProfile}
+          onProfile={() => void openOwn({ kind: "profile", id: "me" }, "profile")}
+          avatar={ownAvatar}
+        >
+          {!panel && section === "people" ? (
+            <a className="sc-appshell beta-link" href={testFlightInvite}>
+              <strong>{t("shell.betaBrand")}</strong><span>{t("shell.tryIphoneBeta")}</span>
+            </a>
+          ) : null}
+        </TopBar> : <header
           aria-hidden={chromeHidden || undefined}
           inert={chromeHidden || (covered && panel?.kind === "share") || undefined}
           className={["sc-appshell", "app-header"].filter(Boolean).join(" ")}
@@ -811,7 +833,7 @@ export default function AppShell({
               )}
             </button>
           </div>
-        </header>
+        </header>}
         {state.menuOpen ? (
           <>
             <div className="settings-backdrop" aria-hidden="true" />
@@ -1244,6 +1266,7 @@ export default function AppShell({
           sectionCollapse={{ collapsed: state.sectionControlsCollapsed, collapse: collapseSectionControls, restore: restoreChrome }}
           inert={covered}
           search={ui.search}
+          onSearch={REFINED && filterVisible ? () => { state.searchOpen = !state.searchOpen; } : undefined}
           onMap={() => setMapView(section, !mapOn)}
           onGrid={hasGrid ? () => {
             floating.postsGrid = !gridOn;
@@ -1269,7 +1292,7 @@ export default function AppShell({
           aria-haspopup={section === "people" ? "dialog" : undefined}
           className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
         >
-          <AddGlyph />
+          {REFINED ? <Lucide name="plus" size={26} /> : <AddGlyph />}
         </button>
         <NotificationBanners />
         {notificationAsk.card ? (

@@ -76,3 +76,61 @@ dialog.bottom-sheet[data-sheet-heading]:modal {
 @media (prefers-reduced-motion: reduce) {
   dialog.bottom-sheet:modal { animation: none; }
   }
+
+/* Refined (docs/ui/refined, `S4`): the picture on top, its colour flowing down, a centred title and
+   one main button. Full width on the phone, a floating card on iPad and laptop. */
+[data-design="refined"] dialog.bottom-sheet:modal {
+  --sheet-top: var(--surface);
+  --sheet-field: color-mix(in srgb, var(--surface-strong) 70%, transparent);
+  width: 100%;
+  border: 0;
+  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+  background: var(--surface);
+}
+[data-design="refined"] dialog.bottom-sheet[data-tinted]:modal {
+  --sheet-top: color-mix(in srgb, var(--sheet-tint) 28%, var(--surface));
+  --sheet-field: color-mix(in srgb, var(--surface) 72%, transparent);
+  background: linear-gradient(to bottom, var(--sheet-top) 150px, color-mix(in srgb, var(--sheet-top) 42%, var(--surface)) max(62%, 260px), var(--surface) max(100%, 420px));
+}
+[data-design="refined"][data-theme="dark"] dialog.bottom-sheet[data-tinted]:modal {
+  --sheet-top: var(--sheet-tint);
+  --sheet-field: rgb(16 14 14 / .45);
+}
+[data-design="refined"] .bottom-sheet-picture { position: relative; flex: none; margin-bottom: -4px; }
+[data-design="refined"] .bottom-sheet-picture > :is(img, svg, video) { display: block; width: 100%; height: auto; max-height: 40dvh; object-fit: cover; }
+[data-design="refined"] .bottom-sheet-picture::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 70px;
+  background: linear-gradient(to bottom, transparent, var(--sheet-top));
+  pointer-events: none;
+}
+[data-design="refined"] .bottom-sheet-header { position: static; display: block; padding: 22px 64px 18px; border: 0; text-align: center; }
+[data-design="refined"] [data-picture] .bottom-sheet-header { padding-top: 0; }
+[data-design="refined"] .bottom-sheet-title { display: block; }
+[data-design="refined"] .bottom-sheet-header h2 { font-size: 1.375rem; line-height: 28px; font-weight: var(--weight-semibold); }
+[data-design="refined"] .bottom-sheet-note { margin-top: 3px; color: color-mix(in srgb, var(--ink) 82%, var(--sheet-top)); font-size: var(--font-button); line-height: 1.4; }
+/* The whole top edge still takes the downward swipe; the board shows no grip. */
+[data-design="refined"] .bottom-sheet-handle { position: absolute; z-index: 1; inset: 0 72px auto; width: auto; height: 48px; }
+[data-design="refined"] .bottom-sheet-handle::before { content: none; }
+[data-design="refined"] :is(.bottom-sheet-x, .bottom-sheet-header .bottom-sheet-close) { position: absolute; z-index: 2; top: 14px; }
+[data-design="refined"] .bottom-sheet-x { inset-inline-end: 14px; }
+[data-design="refined"] .bottom-sheet-header .bottom-sheet-close { inset-inline-start: 14px; padding: 0; }
+[data-design="refined"] .bottom-sheet-content { padding: 0 18px max(26px, env(safe-area-inset-bottom)); }
+[data-design="refined"] .bottom-sheet-content:has(+ .bottom-sheet-footer) { padding-bottom: 0; }
+[data-design="refined"] .bottom-sheet-footer { justify-content: center; margin-top: 18px; padding: 0 18px max(26px, env(safe-area-inset-bottom)); border: 0; }
+[data-design="refined"] .bottom-sheet-footer .main-button { flex: 0 1 auto; min-width: 200px; max-width: 100%; height: 56px; padding-inline: 24px; border-radius: 28px; }
+@media (min-width: 700px) {
+  [data-design="refined"] dialog.bottom-sheet:modal {
+    bottom: 24px;
+    width: min(100% - 48px, var(--bottom-sheet-width, 480px));
+    max-height: calc(100dvh - 48px);
+    border-radius: var(--sheet-radius);
+    animation-name: floating-sheet-open;
+  }
+}
+@keyframes floating-sheet-open {
+  from { transform: translateY(calc(100% + 24px)); }
+  to { transform: none; }
+}
