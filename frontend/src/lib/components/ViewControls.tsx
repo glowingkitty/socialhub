@@ -47,6 +47,8 @@ export default function ViewControls({
   // An opened map moves the page to itself; its own button has to stay to close it again.
   const tracking = canCollapse && !restoreOnly && !inert && !filter?.open && !blocked && !(REFINED && mapOn);
 
+  // Opened from a post further down, the buttons may already be away: the one that closes the map comes back.
+  useEffect(() => { if (REFINED && mapOn) setCollapsedFor(""); }, [mapOn]);
   useEffect(() => {
     if (previousScope.current === filterId) return;
     previousScope.current = filterId;
