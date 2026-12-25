@@ -21,11 +21,12 @@ import type { Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { connectionQrText } from "#lib/connection-qr";
+import type { QrUpcoming } from "#lib/backend/types";
 import { ownCodeMetHint } from "#lib/met-context";
 import { events, record } from "#lib/diagnostics/log";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "./PersonIcon";
-import { social } from "#lib/social";
+import { social, type PendingRequest } from "#lib/social";
 import { demoRequests } from "#lib/demo-requests";
 import { goto } from "#lib/router";
 import { t, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
@@ -61,6 +62,9 @@ export default function ShareProfile(props: Props) {
   let settingsRef = useLocalValue(false),
     inviteRef = useLocalValue<string>("");
   const [inviteBusy, setInviteBusy] = useState(false);
+  // Who just connected by scanning (PA-30): shown at once, with Remove and block.
+  const [scanNotice, setScanNotice] = useState<PendingRequest | null>(null);
+  const [removing, setRemoving] = useState(false);
   let selectedRef = useLocalValue(["Public profile"]), // i18n-ignore: channel id
     presetRef = useLocalValue("Just saying hello"); // i18n-ignore: preset id
   const gestures = useLocalValue({ touchY: 0, swipeX: 0, swipeY: 0 });
@@ -142,8 +146,8 @@ export default function ShareProfile(props: Props) {
     let timer: ReturnType<typeof setTimeout>;
     const opened = performance.now();
     let synced = false;
-    const show = async (token: string, profileKey: string | null | undefined, username: string) => {
-      const url = connectionQrText(token, username, profileKey, undefined, await ownCodeMetHint());
+    const show = async (token: string, profileKey: string | null | undefined, username: string, once?: string) => {
+      const url = connectionQrText(token, username, profileKey, undefined, await ownCodeMetHint(), once);
       if (url === shareUrlRef.current) return;
       const image = await QRCode.toDataURL(url, {
         width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
@@ -173,7 +177,8 @@ export default function ShareProfile(props: Props) {
     };
     // Codes made on this device for each 25-second slot, a few slots ahead: shown at once,
     // also offline, and rotated here by the clock even while the core is busy.
-    let upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[] = [];
+    let upcoming: QrUpcoming[] = [];
+    let shown = "";
     let profileKey: string | null | undefined;
     const refill = async () => {
       // From the QR worker first (material in memory, never behind a network call), then
@@ -182,6 +187,8 @@ export default function ShareProfile(props: Props) {
       if (!local) return false;
       upcoming = local.upcoming;
       profileKey = local.profile_key;
+      // A sealed one-time copy per code, in the background (decision B, PA-29).
+      connections.publishCopies?.(upcoming);
       return true;
     };
     const refresh = async () => {
@@ -199,7 +206,8 @@ export default function ShareProfile(props: Props) {
         }
         if (!active) return;
         const code = upcoming.find((c) => c.starts_at_ms <= Date.now()) ?? upcoming[0];
-        await show(code.token, profileKey, "");
+        shown = code.token;
+        await show(code.token, profileKey, "", code.once);
         if (!active) return;
         timer = setTimeout(refresh, Math.max(250, code.ends_at_ms - Date.now() + 50));
         if (upcoming.length <= 3) void refill().catch(() => {});
@@ -219,7 +227,17 @@ export default function ShareProfile(props: Props) {
     void refresh();
     // A changed profile key reaches the next batch (local; queued behind other core work).
     connections.refreshMaterial?.();
-    return () => { active = false; clearTimeout(timer); };
+    // A scan answers at once (long-poll): the used code goes away right now and the next one
+    // shows; then who connected (their sealed introduction).
+    const stopWatch = connections.watchScans?.(() => {
+      upcoming = upcoming.filter((code) => code.token !== shown);
+      clearTimeout(timer);
+      void refresh();
+      void connections.scanned?.().then((row) => {
+        if (active && row) setScanNotice(row);
+      }).catch(() => {});
+    });
+    return () => { active = false; clearTimeout(timer); stopWatch?.(); };
   }, [connections]);
   useEffect(() => {
     if (typeof window === "undefined" || live) return;
@@ -277,6 +295,19 @@ export default function ShareProfile(props: Props) {
     } catch {
       settingsRef.current = true;
       statusRef.current = t("profile.copyManually");
+    }
+  }
+  async function removeScanner() {
+    if (!scanNotice || !connections?.removeAndBlock) return;
+    setRemoving(true);
+    try {
+      await connections.removeAndBlock(scanNotice.personId);
+      statusRef.current = t("profile.scanRemoved", { name: scanNotice.name });
+      setScanNotice(null);
+    } catch (error) {
+      statusRef.current = friendlyError(error, t("profile.scanRemoveFailed"));
+    } finally {
+      setRemoving(false);
     }
   }
   function openRequests() {
@@ -396,6 +427,19 @@ export default function ShareProfile(props: Props) {
             )}
           </div>
           <h1 data-component="ShareProfile">{displayName}</h1>
+          {scanNotice ? (
+            <div className="scan-notice" role="status" data-testid="scan-notice" data-component="ShareProfile">
+              <img src={scanNotice.avatar} alt="" className="scan-notice-photo" data-component="ShareProfile" />
+              <div className="scan-notice-text" data-component="ShareProfile">
+                <strong data-component="ShareProfile">{t("profile.scanConnected", { name: scanNotice.name })}</strong>
+                <p data-component="ShareProfile">{t("profile.scanRemoveNote")}</p>
+                <div className="scan-notice-actions" data-component="ShareProfile">
+                  <button type="button" className="button outline" disabled={removing} onClick={() => setScanNotice(null)} data-component="ShareProfile">{t("profile.scanKeep")}</button>
+                  <button type="button" className="button danger" disabled={removing} onClick={() => void removeScanner()} data-testid="scan-remove-block" data-component="ShareProfile">{removing ? t("profile.scanRemoving") : t("profile.scanRemoveBlock")}</button>
+                </div>
+              </div>
+            </div>
+          ) : null}
           <span aria-live={"polite"} className="sr-only" data-component="ShareProfile">
             {!live && person.id === "me" && active.name ? t("profile.sharingProfileNamed", { name: active.name }) : t("profile.sharingProfile")}
           </span>
