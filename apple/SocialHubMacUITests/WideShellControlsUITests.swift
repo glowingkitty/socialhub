@@ -283,8 +283,11 @@ final class WideShellControlsUITests: XCTestCase {
                                    "-SHAppearance", appearance, "-SHSection", "posts",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()
+            app.activate()
+            // On the CI Macs the app can start without a window: open one, as a person would.
             let window = app.windows.firstMatch
-            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            if !window.waitForExistence(timeout: 5) { app.typeKey("n", modifierFlags: .command) }
+            XCTAssertTrue(window.waitForExistence(timeout: 20))
             XCTAssertGreaterThanOrEqual(window.frame.width, 900)
             let prefix = "mac-\(appearance)-wide"
             let posts = app.buttons["tab-posts"]
