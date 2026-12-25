@@ -10,7 +10,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
         let start = (now / 25_000).rounded(.down) * 25_000
         let upcoming: [JSONValue] = (0..<8).map { i in
             ["token": .string("v2.\(Int(start / 25_000) + i).\(String(repeating: String(i), count: 150))"),
-             "starts_at_ms": .number(start + Double(i) * 25_000), "ends_at_ms": .number(start + Double(i + 1) * 25_000)]
+             "starts_at_ms": .number(start + Double(i) * 25_000), "ends_at_ms": .number(start + Double(i + 1) * 25_000),
+             // Decision B: each code's own one-time key (43 characters, different per code).
+             "once": .string(String(repeating: "o", count: 42) + String(i))]
         }
         return ["token": upcoming[0]["token"], "refresh_in_ms": .number(start + 25_000 - now),
                 "profile_key": .string(String(repeating: "K", count: 43)), "upcoming": .array(upcoming)]
