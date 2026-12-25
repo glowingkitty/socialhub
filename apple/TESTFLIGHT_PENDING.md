@@ -31,4 +31,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Opening + in the post composer no longer makes the card jump.
 - fixed: VoiceOver finds the post text field once, and the post composer field can be tapped again.
 - fixed: VoiceOver reads the suggested address in the contact form instead of only “Address suggestions”.
+- fixed: Contact form: fields near the top edge react to taps again while the form is scrolled.
 <!-- pending:end -->

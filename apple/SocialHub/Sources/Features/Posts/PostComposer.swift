@@ -155,9 +155,8 @@ struct PostComposer: View {
     @State private var composerVisible = true
     @State private var scrollVisible = true
     @FocusState private var textFocused: Bool
-    @Environment(\.keepWritingInView) private var keepWritingInView
+    @Environment(\.scrollChrome) private var chrome
     @State private var followWriting = 0
-    private static let toolRowID = "post-composer-tools"
 
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
@@ -261,7 +260,10 @@ struct PostComposer: View {
                 flagNote(ComposerCopy.mediaFlagNote(count: composer.flaggedItems.count, category: first.category, reason: first.reason),
                          identifier: "post-media-flag")
             }
-            toolRow.id(Self.toolRowID)
+            toolRow
+                #if os(iOS)
+                .background(KeepAboveKeyboard(request: followWriting, keyboardTop: chrome.keyboardTop))
+                #endif
             if picker == .audio {
                 PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
                     composer.finishRecording(clip, transcriptionFailed: failed)
@@ -747,11 +749,6 @@ struct PostComposer: View {
                 // Writing on at the end: once the field has grown, the page follows, so the last line and
                 // the buttons below it stay above the keyboard. Editing further up doesn't move the page.
                 if textFocused, new.count > old.count, new.hasPrefix(old) { followWriting += 1 }
-            }
-            .task(id: followWriting) {
-                guard followWriting > 0 else { return }
-                await Task.yield()
-                if textFocused { keepWritingInView(Self.toolRowID) }
             }
             .onChange(of: textFocused) { _, focused in
                 #if os(macOS)

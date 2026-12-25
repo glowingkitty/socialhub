@@ -122,11 +122,6 @@ private struct ClosePostContainerKey: EnvironmentKey {
     static let defaultValue: (() -> Void)? = nil
 }
 
-/// Scrolls just as far as needed to show a view of the post composer while the text grows.
-private struct KeepWritingInViewKey: EnvironmentKey {
-    static let defaultValue: (String) -> Void = { _ in }
-}
-
 /// The list a card is in (web `PostListScopeContext`): its place opens that list's map.
 private struct PostListScopeKey: EnvironmentKey {
     static let defaultValue: PostListScope = .feed
@@ -136,11 +131,6 @@ extension EnvironmentValues {
     var centerPostPanel: (String) -> Void {
         get { self[CenterPostPanelKey.self] }
         set { self[CenterPostPanelKey.self] = newValue }
-    }
-
-    var keepWritingInView: (String) -> Void {
-        get { self[KeepWritingInViewKey.self] }
-        set { self[KeepWritingInViewKey.self] = newValue }
     }
 
     var postListScope: PostListScope {
