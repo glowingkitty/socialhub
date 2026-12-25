@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { openSettings } from '../settings';
+import { inNewLook } from '../refined';
+import { closeSettings, openSettings } from '../settings';
 import { account, addContact, cliDevice, enrollAuthenticator, mailCode, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
@@ -25,6 +26,12 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();
   expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
 
+  // Settings → Security says how many there are.
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  const security = await openSettings(page, 'Security');
+  if (await inNewLook(page)) await expect(security.getByTestId('security-passkeys')).toContainText('1');
+  await closeSettings(page);
+  await openAccount(page);
   await sheet.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Before you sign out' })).toHaveCount(0);
