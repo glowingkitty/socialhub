@@ -54,7 +54,7 @@ async function cardOf(scope: Page | Locator, page: Page, title: string) {
   const button = scope.getByRole('button', { name: `View project ${title}`, exact: true });
   const refined = await inNewLook(page);
   const card = refined ? scope.locator('.item-card').filter({ has: page.getByRole('button', { name: `View project ${title}`, exact: true }) }) : button;
-  return { button, card, cover: refined ? card.locator('.item-card-picture img') : card.locator('img[data-component="ProjectCard"]') };
+  return { button, card, cover: refined ? card.locator('.item-card-picture > img') : card.locator('img[data-component="ProjectCard"]') };
 }
 /** What the opened project shows, in either design. */
 async function opened(page: Page) {
