@@ -35,16 +35,17 @@ test("without a known meeting place there is no card", async ({ page }) => {
   await expect(page.getByText("You’re meeting here")).toHaveCount(0);
 });
 
-for (const [width, height] of [[320, 568], [390, 664], [1024, 700]])
-  test(`everything fits or scrolls at ${width}×${height}`, async ({ page }) => {
+for (const [width, height] of [[320, 568], [390, 664], [768, 1024], [1024, 700], [1440, 900]])
+  test(`everything fits without scrolling at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openRefined(page, "ShareProfile", "meeting");
     await expect(page.locator(".share-code img")).toBeVisible();
     const [close, group] = [await page.locator(".share-close").boundingBox(), await page.locator(".share-switch").boundingBox()];
     expect(close!.x + close!.width).toBeLessThanOrEqual(group!.x);
     expect(group!.x + group!.width).toBeLessThanOrEqual(width);
-    await page.getByRole("button", { name: "Share link" }).scrollIntoViewIfNeeded();
-    await expect(page.getByRole("button", { name: "Share link" })).toBeInViewport({ ratio: 1 });
+    // With the meeting place and the people waiting, the most the page can hold.
+    for (const part of [page.getByTestId("share-meeting"), page.getByRole("button", { name: "Share link" }), page.locator(".share-pending")]) await expect(part).toBeInViewport({ ratio: 1 });
+    expect(await page.locator(".share-look").evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(0);
     await healthy(page);
   });
 
@@ -57,6 +58,18 @@ for (const [width, height] of [[667, 375], [844, 390], [932, 430]])
     for (const part of [page.locator(".share-code"), page.getByRole("button", { name: "Share link" }), page.locator(".share-pending")]) await expect(part).toBeInViewport({ ratio: 1 });
     await healthy(page);
   });
+
+test("at watch width the code fills the page and every control is reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 162, height: 613 });
+  await openRefined(page, "ShareProfile", "meeting");
+  const code = (await page.locator(".share-code").boundingBox())!;
+  expect([Math.round(code.x), Math.round(code.width)]).toEqual([16, 130]);
+  for (const button of await page.getByRole("region", { name: "Share profile" }).getByRole("button").all()) {
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await healthy(page);
+});
 
 test("a refused camera says so, can be asked again, and a photo still works", async ({ page }) => {
   await mockPlaces(page);
