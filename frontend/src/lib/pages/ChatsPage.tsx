@@ -14,7 +14,10 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import { setChatMute } from "#lib/notification-settings";
 import FilterPanel from "#lib/components/FilterPanel";
-import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
+import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches, type ChatWho } from "#lib/chat-filter";
+import ChoicePills from "#lib/components/ChoicePills";
+import { FilterRow } from "#lib/components/FilterParts";
+import type { LucideName } from "#lib/components/Lucide";
 import {
   Fragment,
   useCallback,
@@ -179,6 +182,7 @@ let replyFocus = "";
 /** When an entry of the open chat was sent (a call: when it started). */
 const entrySentAt = (entry: ChatEntry) => entry.kind === "message" ? entry.message.sentAt
   : (entry.card.started ?? entry.card.ended ?? entry.card.transcript)?.sentAt;
+const WHO_ICONS: Record<ChatWho, LucideName> = { all: "message-circle", close: "heart", met: "heart-handshake", groups: "users" };
 /** Its day; a demo message without a date has only words for it ("Yesterday"). */
 const entryDay = (entry: ChatEntry, now: number) => messageDay(entrySentAt(entry), now)
   ?? (entry.kind === "message" && !/\d/.test(entry.message.time) ? entry.message.time : undefined);
@@ -1288,6 +1292,13 @@ export default function ChatsPage({
             </h1>
           </div>
           <FilterPanel section="chats" count={conversations.length} active={filtering > 0} activeCount={filtering} onReset={clearFilters}>
+            {REFINED ? <FilterRow icon="message-circle" title={t("people.filterShow")}>
+              <ChoicePills single label={t("chats.a11yShowChatsWith")} selected={[chatFilter.who]} onChange={([who]) => (chatFilter.who = who as ChatWho)}
+                choices={CHAT_WHO.map(({ id, labelKey }) => ({ id, label: t(labelKey), icon: WHO_ICONS[id] }))} />
+              <ChoicePills label={t("people.filterTitle")} selected={[...(chatFilter.unread ? ["unread"] : []), ...(chatFilter.unanswered ? ["unanswered"] : [])]}
+                onChange={(on) => { chatFilter.unread = on.includes("unread"); chatFilter.unanswered = on.includes("unanswered"); }}
+                choices={[{ id: "unread", label: t("chats.filterUnread"), icon: "mail" }, { id: "unanswered", label: t("chats.filterUnanswered"), icon: "reply" }]} />
+            </FilterRow> : <>
             <div role="tablist" aria-label={t("chats.a11yShowChatsWith")} className="sc-chatspage tabs chat-who">
               {CHAT_WHO.map(({ id, labelKey }) => (
                 <button key={id} role="tab" aria-selected={chatFilter.who === id} onClick={() => (chatFilter.who = id)} className="sc-chatspage">
@@ -1321,6 +1332,7 @@ export default function ChatsPage({
               </button>
               </span>
             </div>
+            </>}
           </FilterPanel>
           {filtering ? (
             <p role="status" className="sc-chatspage filtered-hint">

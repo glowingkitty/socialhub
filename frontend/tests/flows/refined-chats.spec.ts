@@ -132,6 +132,46 @@ test("the camera stands behind the plus", async ({ page }) => {
   await expect(page.locator(".composer-action-options").getByRole("button").first()).toHaveAttribute("aria-label", "Take a photo or video");
 });
 
+test("the filter narrows the list, search has its own bar", async ({ page }) => {
+  await page.goto("/chats?design=refined&theme=dark");
+  await expect(page.locator(".your-turn")).toBeVisible();
+  await page.getByRole("button", { name: "Search and filter" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter chats" });
+  await sheet.locator("[data-choice='groups']").click();
+  await expect(sheet.getByRole("radio", { name: "Groups" })).toBeChecked();
+  await sheet.locator("[data-choice='unread']").click();
+  await page.screenshot({ path: `test-results/refined/app/chat-filter-${test.info().project.name}.png` });
+  await sheet.getByRole("button", { name: "Show results" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".conversation-list .chat-item")).toHaveCount(1);
+  await expect(page.locator(".filtered-hint")).toContainText("Groups · Unread");
+  await page.locator(".filtered-hint button").click();
+  await expect(page.locator(".conversation-list .chat-item")).toHaveCount(4);
+  await page.getByRole("button", { name: "Search this section" }).click();
+  await page.getByRole("searchbox").first().fill("sofia");
+  await page.screenshot({ path: `test-results/refined/app/chat-search-${test.info().project.name}.png` });
+  await expect(page.locator(".conversation-list .chat-item")).toHaveCount(1);
+});
+
+test("the recording box: x, wave, time and send; x throws it away", async ({ page, context }) => {
+  await context.grantPermissions(["microphone"]).catch(() => {});
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const audio = new AudioContext(), tone = audio.createOscillator(), out = audio.createMediaStreamDestination();
+      tone.connect(out); tone.start();
+      return out.stream;
+    };
+  });
+  await chat(page);
+  await page.getByRole("button", { name: "Record a voice message" }).click();
+  const box = page.locator(".composer .voice-strip, .voice-strip").first();
+  await expect(box).toBeVisible();
+  expect(await page.locator(".voice-cancel").boundingBox()).toMatchObject({ width: 56, height: 56 });
+  await page.locator(".voice-cancel").click();
+  await expect(field(page)).toBeVisible();
+  await expect(page.locator(".own .bubble.voice")).toHaveCount(0);
+});
+
 test("without the switch the chat keeps its look", async ({ page }) => {
   await page.goto("/chats?panel=chat%3Alena&design=current");
   await expect(page.locator(".chat-start-who")).toBeVisible();
