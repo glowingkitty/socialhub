@@ -210,6 +210,37 @@ test("post card: a tall photo stays whole where the card has to fit the window",
   if (wide) expect((await page.locator(".post-card").boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
 });
 
+test("open post: a finger swipes to the next photo, and the hidden arrows still work by name", async ({ page }) => {
+  test.skip(width(page) >= 900, "touch, on phone and iPad");
+  await page.goto("/posts?design=refined&theme=dark");
+  await page.getByRole("button", { name: "Open photo fullscreen" }).first().click();
+  const viewer = page.getByRole("dialog", { name: "Fullscreen post media" });
+  const media = viewer.locator(".viewer-media :is(img, video)").first();
+  const current = () => media.evaluate((node) => node.getAttribute("alt") || node.getAttribute("src") || node.getAttribute("poster"));
+  await expect(media).toBeVisible();
+  await settled(page);
+  const first = await current();
+
+  const session = await page.context().newCDPSession(page);
+  const { height } = page.viewportSize()!;
+  const swipe = async (from: number, to: number) => {
+    const at = (y: number) => [{ x: 150, y: Math.round(height * y), id: 1 }];
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
+    for (const part of [.25, .5, .75, 1]) await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + (to - from) * part) });
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipe(.55, .2);
+  await expect.poll(current).not.toBe(first);
+  await swipe(.2, .55);
+  await expect.poll(current).toBe(first);
+
+  // A screen reader finds the arrow by its name and presses it without a touch at its place.
+  const next = viewer.getByRole("button", { name: "Next media", exact: true });
+  await expect(next).toHaveCSS("opacity", "0");
+  await next.evaluate((button: HTMLElement) => button.click());
+  await expect.poll(current).not.toBe(first);
+});
+
 test("a profile's posts use its whole column", async ({ page }) => {
   await page.goto("/?panel=profile:lena&design=refined#people");
   const feed = page.getByRole("region", { name: "Profile posts" });
