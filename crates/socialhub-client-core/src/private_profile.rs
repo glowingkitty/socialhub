@@ -383,7 +383,7 @@ fn open_full(
     Ok((shared, Value::Object(media), legacy_home))
 }
 
-fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
+pub(crate) fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
     decoded(v)
         .ok()
         .filter(|k| k.len() == 32)
@@ -391,7 +391,7 @@ fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
 }
 
 impl<T: Transport> Client<T> {
-    fn own_private(&self) -> &Value {
+    pub(crate) fn own_private(&self) -> &Value {
         &self.state["private_profile"]
     }
 
@@ -774,7 +774,10 @@ impl<T: Transport> Client<T> {
         Ok(qr_key(&key))
     }
 
-    /// A connection code plus `profile_key` for the QR text (`token#u=name&k=<profile_key>`).
+    /// A connection code for the QR text. While the server's `qr_private` switch is off it carries
+    /// `profile_key` as before (`token#u=name&k=<profile_key>`); with it on `profile_key` is `null`
+    /// (docs/specs/privacy-architecture.md PA-4): the scanner gets the key in the issuer's
+    /// end-to-end encrypted peer card or the code's one-time copy, so a photo opens nothing.
     pub fn connection_code_with_profile(&mut self) -> Result<Value> {
         // The photo shown to whoever scans is a nicety: a device that can't refresh it yet (a
         // newly paired watch still receiving the account's keys) still shows its code.
@@ -782,9 +785,17 @@ impl<T: Transport> Client<T> {
             let _ = self.sync_qr_photo();
             let _ = self.sync_qr_media();
         }
+        // Creates the key on first use, so peer cards can carry it.
         let key = self.private_profile_qr_key()?;
+        if self.state["qr_private"].is_null() {
+            let _ = self.connections_synced();
+        }
         let mut code = self.connection_code()?;
-        code["profile_key"] = json!(key);
+        code["profile_key"] = if self.qr_private() {
+            Value::Null
+        } else {
+            json!(key)
+        };
         Ok(code)
     }
 
@@ -798,10 +809,19 @@ impl<T: Transport> Client<T> {
         crate::qr_codes::codes_from_material(&self.qr_material_shown()?, self.qr_now(), count)
     }
 
-    /// [`Self::qr_material`] with the profile key the QR carries (once published).
+    /// Whether a QR code leaves the profile key out (PA-4). Unknown (nothing synced yet) counts
+    /// as yes, so a key never goes into a code by mistake.
+    pub(crate) fn qr_private(&self) -> bool {
+        self.state["qr_private"] != false
+    }
+
+    /// [`Self::qr_material`] as shown: with the profile key (once published) only while
+    /// [`Self::qr_private`] is off.
     pub fn qr_material_shown(&self) -> Result<Value> {
         let key = match key_bytes(&self.own_private()["key"]) {
-            Some(key) if self.own_private()["published"] == true => json!(qr_key(&key)),
+            Some(key) if !self.qr_private() && self.own_private()["published"] == true => {
+                json!(qr_key(&key))
+            }
             _ => Value::Null,
         };
         self.qr_material(key)
@@ -831,6 +851,36 @@ impl<T: Transport> Client<T> {
         if let Some(k) = key.as_str().and_then(|k| parse_key(k).ok()) {
             self.remember_peer_profile_key(peer_id, &k);
         }
+    }
+
+    /// [`Self::open_fetched`] plus the home address, as `private_profile_refresh` returns it.
+    pub(crate) fn open_fetched_profile(
+        &mut self,
+        owner_id: &str,
+        key: &[u8],
+        record: &Value,
+    ) -> Result<Value> {
+        let mut out = self.open_fetched(owner_id, key, record)?;
+        // The private picture and background manifests too, so both open at once; the owner's
+        // peer card replaces them when it arrives.
+        let version = record["version"].as_u64().context("invalid_record")?;
+        if let Ok((_, media)) = open_with_media(key, owner_id, version, &record["envelope"]) {
+            for (field, state) in [("image", "peer_images"), ("background", "peer_backgrounds")] {
+                if media[field].is_object() {
+                    if !self.state[state].is_object() {
+                        self.state[state] = json!({});
+                    }
+                    self.state[state][owner_id] = media[field].clone();
+                }
+            }
+            self.persist()?;
+        }
+        let home = self.peer_home_address(owner_id);
+        if !home.is_null() {
+            out["shared"]["home_address"] = home.clone();
+            out["home_address"] = crate::contact_model::place_view(&home);
+        }
+        Ok(out)
     }
 
     fn open_fetched(&mut self, owner_id: &str, key: &[u8], response: &Value) -> Result<Value> {

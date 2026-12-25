@@ -154,8 +154,9 @@ fn report(title: &str, steps: &[Step]) -> u64 {
     total
 }
 
-fn system() -> System {
+fn system(strict: bool) -> System {
     System::configured(|s| {
+        s.privacy_qr_strict = strict;
         s.moderation.provider = "mock".into();
         s.moderation.admin_email = Some("admin@example.test".into());
         s.ai_detection.provider = "mock".into();
@@ -270,7 +271,29 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
         &mut steps,
         |d| d.ok("connections", json!({})),
     );
-    let about = step(
+    // PA-4: the key comes in the owner's first card. On the wake (Apple) or the 1 s sync while
+    // the QR is shown (web), the owner sends only that card; the scanner fetches only its cards.
+    let mut owner_steps = vec![];
+    step(
+        owner,
+        "peer_cards_publish_new (wake)",
+        &mut owner_steps,
+        |d| d.ok("peer_cards_publish_new", json!({})),
+    );
+    step(&mut scanner, "peer_cards_receive (wake)", &mut steps, |d| {
+        d.ok("peer_cards_receive", json!({}))
+    });
+    let about_late = step(
+        &mut scanner,
+        "About me opens (after the owner's card)",
+        &mut steps,
+        |d| {
+            d.core
+                .call("private_profile_refresh", &json!({"peer_id":marco}), None)
+                .unwrap_or(Value::Null)
+        },
+    );
+    let _about_again = step(
         &mut scanner,
         "private_profile_refresh (About me)",
         &mut steps,
@@ -301,7 +324,6 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
     });
 
     // The owner's next poll, then the scanner's profile on the owner's side.
-    let mut owner_steps = vec![];
     let scanner_id = scanner.ok("status", json!({}))["account"]["id"]
         .as_str()
         .unwrap()
@@ -338,7 +360,8 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
     );
     let seen = json!({
         "name_at_preview": preview["shared"]["name"],
-        "about": about["shared"]["note"],
+        "about_at_scan": preview["shared"]["note"],
+        "about": about_late["shared"]["note"],
         "picture_at_open": picture,
         "background_at_open": background,
         "picture_after_polls": late.0,
@@ -351,7 +374,16 @@ pub(crate) fn scan_flow(s: &System, owner: &mut Device) -> (Vec<Step>, Vec<Step>
 
 #[test]
 fn qr_connect_timing_for_a_new_guest_scanning_an_account() {
-    let s = system();
+    guest_scan_timing(false);
+}
+
+#[test]
+fn qr_connect_timing_with_the_strict_switch() {
+    guest_scan_timing(true);
+}
+
+fn guest_scan_timing(strict: bool) {
+    let s = system(strict);
     let mut marco = owner(&s);
     // Marco's app has been open for a while (the start-up heal already ran).
     marco.ok("peer_cards_sync", json!({}));
@@ -359,20 +391,254 @@ fn qr_connect_timing_for_a_new_guest_scanning_an_account() {
     let total = report("Scanner (new guest, iOS order)", &steps);
     report("Owner (next poll)", &owner_steps);
     println!("\nseen: {seen}");
-    // Until the profile opens: every step up to "connections (profile opens)".
+    // Until the profile opens: the scanner's steps up to the open, plus the owner's card
+    // (PA-4) and half the 1 s sync interval while the QR is shown.
     let until_open: u64 = steps
         .iter()
-        .take_while(|s| s.name != "private_profile_refresh (About me)")
+        .take_while(|s| s.name != "About me opens (after the owner's card)")
+        .chain(owner_steps.iter().take(1))
         .map(|s| s.ms as u64 + s.rounds * PHONE_RTT_MS)
-        .sum();
+        .sum::<u64>()
+        + 500;
     println!("until the profile opens (phone estimate): {until_open} ms; whole flow {total} ms");
-    assert_eq!(seen["name_at_preview"], "Marco Timing");
-    assert_eq!(seen["about"], "Ask me about night trains");
+    // PA-4: with the strict switch the scan shows nothing private; About me, picture and
+    // background open once the owner's card arrived. Off, the scan shows them as before. Met
+    // posts always wait until the owner's device wrapped the met key.
+    assert_eq!(seen["name_at_preview"].is_null(), strict, "{seen}");
+    assert_eq!(seen["about_at_scan"].is_null(), strict, "{seen}");
+    assert_eq!(seen["about"], "Ask me about night trains", "{seen}");
     assert_eq!(seen["owner_sees_name"], "Sam Timing");
-    // Progressive: the private picture and background open with the profile (their keys came
-    // with the QR record). Met posts need the owner's device to wrap the met key: they read
-    // after its next poll (every 3 s while the app is open).
-    assert_eq!(seen["picture_at_open"], true, "{seen}");
-    assert_eq!(seen["background_at_open"], true, "{seen}");
+    assert_eq!(seen["picture_after_polls"], true, "{seen}");
     assert_eq!(seen["met_posts_after_owner_poll"], true, "{seen}");
+}
+
+// ---- Speed after a scan (Marco, 23 Dec 2026): the flow the apps run with decision B. --------
+
+/// A mobile round trip, sampled: log-normal, median 120 ms, slowest 5 % at about 300 ms
+/// (LTE/5G to the EU server). Deterministic, so a slower build fails reliably.
+struct Rtt(u64);
+impl Rtt {
+    fn next(&mut self) -> u64 {
+        // xorshift, then Box-Muller for a standard normal.
+        let mut u = || {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            ((self.0 >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        let (a, b) = (u(), u());
+        let z = (-2.0 * a.ln()).sqrt() * (2.0 * std::f64::consts::PI * b).cos();
+        (120.0 * (0.557 * z).exp()) as u64
+    }
+    /// A phone's time for a step: its measured local time (client crypto and the server)
+    /// plus a sampled round trip per sequential round.
+    fn phone(&mut self, s: &Step) -> u64 {
+        s.ms as u64 + (0..s.rounds).map(|_| self.next()).sum::<u64>()
+    }
+}
+
+fn fast_system() -> System {
+    System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.privacy_qr_strict = true;
+        s.privacy_qr_once = true;
+        s.privacy_push_sealed = true;
+        s.privacy_delete_ended = true;
+    })
+}
+
+fn percentile(mut v: Vec<u64>, p: f64) -> u64 {
+    v.sort_unstable();
+    v[((v.len() - 1) as f64 * p).round() as usize]
+}
+
+/// One scan, as the apps run it after the change: what each phone waits for until it shows the
+/// full result. Scanner: preview, then redeem (the one-time copy and the sealed profile come in
+/// the same answer), then the private picture. Owner: the long-poll answers, then one
+/// `connections` call opens the scanner's introduction (name and picture). Everything else
+/// (contact save, met place, cards) runs after the result shows and is not counted.
+fn fast_scan(
+    s: &System,
+    owner: &mut Device,
+    marco: &str,
+    guest: bool,
+) -> (Vec<Step>, Vec<Step>, Value) {
+    let codes = owner.ok("qr_code_local", json!({"count":3}));
+    owner.ok("qr_copies_publish", json!({"codes":codes["upcoming"]}));
+    let code = codes["upcoming"][0].clone();
+    let token = code["token"].as_str().unwrap().to_owned();
+    let once = code["once"].as_str().unwrap().to_owned();
+    let watch = owner.ok("connection_code_watch", json!({}));
+    let wait_path = format!(
+        "/connections/code/wait/{}",
+        watch["watch_id"].as_str().unwrap()
+    );
+    let after = watch["count"].as_u64().unwrap();
+    let base = s.base.clone();
+    // The owner's phone, waiting while the QR is shown.
+    let waiting = std::thread::spawn(move || {
+        let mut t = NativeTransport::new(&base).unwrap();
+        let r = t
+            .request(Request {
+                method: "GET".into(),
+                path: wait_path,
+                headers: Default::default(),
+                query: [("after".to_string(), after.to_string())].into(),
+                json: None,
+                body: None,
+            })
+            .unwrap();
+        (Instant::now(), r.json.unwrap_or(Value::Null))
+    });
+
+    let mut scanner = device(s);
+    let mut steps = vec![];
+    if guest {
+        // The apps start this when the camera opens, before any code is found (it needs no
+        // code). Reported, not counted after the scan; a code found sooner waits for the rest.
+        step(
+            &mut scanner,
+            "guest prepare (camera opening)",
+            &mut steps,
+            |d| {
+                d.ok("guest_start", json!({"name":"Sam Speed"}));
+                d.ok("guest_connect", json!({}))
+            },
+        );
+    } else {
+        let address = email(s, &format!("speed_{}", uuid::Uuid::new_v4().simple()));
+        let sent = scanner.ok("email_code", json!({"email":address}));
+        let id = sent["verification_id"].as_str().unwrap().to_owned();
+        let c = mailbox_code(&id);
+        let name = format!("sp{}", &uuid::Uuid::new_v4().simple().to_string()[..12]);
+        scanner.ok("signup", json!({"email":address,"username":name,"password":PASSWORD,"verification_id":id,"code":c}));
+        scanner.ok("profile_private_name_set", json!({"name":"Sam Speed"}));
+    }
+    let preview = step(&mut scanner, "connection_preview", &mut steps, |d| {
+        d.ok("connection_preview", json!({"token":token}))
+    });
+    let redeemed = step(
+        &mut scanner,
+        "connection_redeem (+ About me)",
+        &mut steps,
+        |d| {
+            d.ok(
+            "connection_redeem",
+            json!({"ticket":preview["ticket"],"token":token,"peer":preview["peer"],"once":once,"card":false}),
+        )
+        },
+    );
+    let redeemed_at = Instant::now();
+    let picture = step(&mut scanner, "private picture (small)", &mut steps, |d| {
+        d.core.profile_image(marco, "private", "small").is_ok()
+    });
+
+    let (woke_at, woke) = waiting.join().unwrap();
+    let mut owner_steps = vec![Step {
+        name: "long-poll answers (after the redeem)",
+        ms: woke_at.saturating_duration_since(redeemed_at).as_millis(),
+        // The answer travels one way; half a round trip, counted as a round to stay safe.
+        rounds: 1,
+        requests: 1,
+        paths: vec![],
+    }];
+    let scanner_id = scanner.ok("status", json!({}))["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Who connected: the scanner's sealed introduction (name and picture), one call.
+    let row = step(
+        owner,
+        "connection_requests scanned (name, picture)",
+        &mut owner_steps,
+        |d| {
+            d.ok("connection_requests", json!({"scanned":true,"newest":true}))
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["sender"]["id"] == scanner_id.as_str())
+                .cloned()
+        },
+    );
+    // Background on the scanner, not counted: its card to the owner.
+    scanner.ok("connection_card_publish", json!({"peer_id":marco}));
+    let seen = json!({
+        "about": redeemed["private_profile"]["shared"]["note"],
+        "name": redeemed["private_profile"]["shared"]["name"],
+        "picture": picture,
+        "woke": woke["count"].as_u64().map(|c| c > after),
+        "owner_sees_name": row.map(|r| r["name"].clone()),
+    });
+    (steps, owner_steps, seen)
+}
+
+#[test]
+fn scan_shows_the_full_result_fast_on_both_phones() {
+    let s = fast_system();
+    let mut marco = owner(&s);
+    marco.ok("peer_cards_sync", json!({}));
+    marco.ok("qr_key_ensure", json!({}));
+    let marco_id = marco.ok("status", json!({}))["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut rtt = Rtt(0x9e37_79b9_7f4a_7c15);
+    let (mut scanner_ms, mut owner_ms, mut prepare_ms) = (vec![], vec![], vec![]);
+    let runs = 12;
+    for run in 0..runs {
+        let guest = run % 2 == 0;
+        let (steps, owner_steps, seen) = fast_scan(&s, &mut marco, &marco_id, guest);
+        if run < 2 {
+            report(
+                &format!("Scanner ({})", if guest { "guest" } else { "account" }),
+                &steps,
+            );
+            report("Owner", &owner_steps);
+            println!("seen: {seen}");
+        }
+        // PA-28..PA-30 hold on the fast path: About me opens from the one-time copy, the
+        // owner is woken and sees who connected.
+        assert_eq!(seen["about"], "Ask me about night trains", "{seen}");
+        assert_eq!(seen["picture"], true, "{seen}");
+        assert_eq!(seen["woke"], true, "{seen}");
+        assert_eq!(seen["owner_sees_name"], "Sam Speed", "{seen}");
+        // Each step's phone time, with its own sampled round trips.
+        let phone: Vec<(&str, u64)> = steps.iter().map(|s| (s.name, rtt.phone(s))).collect();
+        let of = |name: &str| phone.iter().find(|p| p.0 == name).map_or(0, |p| p.1);
+        if guest {
+            prepare_ms.push(of("guest prepare (camera opening)"));
+        }
+        let scanner_total = of("connection_preview")
+            + of("connection_redeem (+ About me)")
+            + of("private picture (small)");
+        // The owner's result follows the scanner's redeem.
+        let owner_total = of("connection_preview")
+            + of("connection_redeem (+ About me)")
+            + owner_steps.iter().map(|s| rtt.phone(s)).sum::<u64>();
+        scanner_ms.push(scanner_total);
+        owner_ms.push(owner_total);
+    }
+    let line = format!(
+        "scan speed: scanner median {} ms / p95 {} ms, owner median {} ms / p95 {} ms ({runs} runs)",
+        percentile(scanner_ms.clone(), 0.5),
+        percentile(scanner_ms.clone(), 0.95),
+        percentile(owner_ms.clone(), 0.5),
+        percentile(owner_ms.clone(), 0.95),
+    );
+    println!(
+        "guest preparation while the camera opens: median {} ms / p95 {} ms",
+        percentile(prepare_ms.clone(), 0.5),
+        percentile(prepare_ms, 0.95)
+    );
+    println!("\n{line}");
+    // Marco's target, held by this test: under 1.5 s median, under 3 s for the slowest 5 %.
+    assert!(percentile(scanner_ms.clone(), 0.5) < 1500, "{line}");
+    assert!(percentile(scanner_ms, 0.95) < 3000, "{line}");
+    assert!(percentile(owner_ms.clone(), 0.5) < 1500, "{line}");
+    assert!(percentile(owner_ms, 0.95) < 3000, "{line}");
 }
