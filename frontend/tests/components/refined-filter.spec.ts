@@ -82,7 +82,8 @@ test("search row: close, field and filter in one line", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("3 results");
   await field.press("End");
   await field.press("n");
+  await field.press("Enter");
   await page.getByRole("button", { name: "Close search" }).click();
-  expect(await events(page)).toEqual(["search:Len", "close"]);
+  expect(await events(page)).toEqual(["search:Len", "done", "close"]);
   await healthy(page);
 });

@@ -79,7 +79,11 @@ test("search: results under their own heading, kept over a reload, closing bring
   await expect(page.locator('[data-person-id="lena"]').first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Requests" })).toHaveCount(0);
   await expect(page.locator(".nav-position")).not.toBeVisible();
+  // Kept over a reload: the row is closed, the heading and the magnifier say what is searched.
   await page.reload();
+  await expect(page.getByRole("heading", { name: "“Lena”" })).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await page.getByRole("button", { name: "Search this section" }).first().click();
   await expect(field).toHaveValue("Lena");
   await page.getByRole("button", { name: "Close search" }).click();
   await expect(field).toHaveCount(0);

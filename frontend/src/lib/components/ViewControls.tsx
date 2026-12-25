@@ -33,7 +33,9 @@ export default function ViewControls({
   const chrome = useContext(ViewChromeContext);
   const blocked = chrome?.blocked ?? false;
   const hideChrome = chrome?.hide;
-  const active = filter?.active || !!search?.trim();
+  // The refined magnifier shows a kept search itself; the funnel then stands for the filters alone.
+  const active = filter?.active || (!(REFINED && onSearch) && !!search?.trim());
+  const searched = search?.trim() ? [t("people.resultsFor"), t("people.resultsQuery", { query: search.trim() })].join(" ") : undefined;
   const [collapsedFor, setCollapsedFor] = useState(initiallyCollapsed ? filterId : "");
   const handle = useRef<HTMLButtonElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
@@ -68,7 +70,8 @@ export default function ViewControls({
   const controls = <>
       {!restoreOnly && <>
       {REFINED && onSearch ? (
-        <button type="button" className="sc-appshell view-fab search-fab" aria-label={t("shell.searchThisSection")}
+        <button type="button" className="sc-appshell view-fab search-fab" aria-label={t("shell.searchThisSection")} data-active={!!searched || undefined}
+          aria-description={searched}
           data-stack-hidden={collapsed || undefined} inert={inert || collapsed} onClick={onSearch}>
           <Lucide name="search" size={21} />
         </button>

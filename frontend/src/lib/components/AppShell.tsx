@@ -173,6 +173,9 @@ const PANEL_LABEL_KEYS: Record<Panel["kind"], MessageKey> = {
   event: "a11y.eventDetails", post: "a11y.postDetails", project: "a11y.projectDetails", space: "a11y.spaceDetails",
 };
 
+/** Watch size: the view buttons are left out (ViewControls.css), so a kept search has no magnifier. */
+const noViewButtons = () => matchMedia("(max-width: 260px)").matches;
+
 export default function AppShell({
   section,
   children,
@@ -420,6 +423,13 @@ export default function AppShell({
     ui.search = "";
     demo.sectionQueries[section] = "";
     saveDemo();
+  }
+
+  /** Closes the refined search row without clearing it: list, grid and map stay narrowed. */
+  function keepSearch() {
+    if (noViewButtons()) { searchField.current?.blur(); return; }
+    state.searchOpen = false;
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".app-shell > .view-pill .search-fab")?.focus({ preventScroll: true }));
   }
 
   useLayoutEffect(() => {
@@ -1195,10 +1205,11 @@ export default function AppShell({
             />
           </>
         ) : null}
-        {/* A search kept from before (reload, another section) shows its bar, so it can be changed or closed. */}
-        {REFINED && (state.searchOpen || (listOpen && !!ui.search)) ? (
+        {/* A kept search (Enter, reload, another section) leaves the row closed: the magnifier shows it and opens it again.
+            At watch size, which has no magnifier, the row stays. */}
+        {REFINED && (state.searchOpen || (listOpen && !!ui.search && noViewButtons())) ? (
           <SearchBar inputRef={searchField} label={t(SECTION_SEARCH_KEYS[section])} value={ui.search} results={floating.resultCounts[section]}
-            filterId={filterVisible ? filterPanelId(section) : undefined} onClose={closeSearch}
+            filterId={filterVisible ? filterPanelId(section) : undefined} onClose={closeSearch} onDone={keepSearch}
             onChange={(value) => { ui.search = value; demo.sectionQueries[section] = value; saveDemo(); }} />
         ) : state.searchOpen ? (
           <>
