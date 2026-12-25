@@ -90,7 +90,7 @@ dialog.bottom-sheet[data-sheet-heading]:modal {
 [data-design="refined"] dialog.bottom-sheet[data-tinted]:modal {
   --sheet-top: color-mix(in srgb, var(--sheet-tint) 28%, var(--surface));
   --sheet-field: color-mix(in srgb, var(--surface) 72%, transparent);
-  background: linear-gradient(to bottom, var(--sheet-top) 150px, color-mix(in srgb, var(--sheet-top) 42%, var(--surface)) max(62%, 260px), var(--surface) max(100%, 420px));
+  background: linear-gradient(to bottom, var(--sheet-top) var(--sheet-picture, 150px), color-mix(in srgb, var(--sheet-top) 42%, var(--surface)) max(62%, 260px), var(--surface) max(100%, 420px));
 }
 [data-design="refined"][data-theme="dark"] dialog.bottom-sheet[data-tinted]:modal {
   --sheet-top: var(--sheet-tint);

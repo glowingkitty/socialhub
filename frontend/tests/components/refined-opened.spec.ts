@@ -89,3 +89,10 @@ test("navigate: a map, the distance and two maps apps; one app needs no question
   await openRefined(page, "NavigateAction", "other");
   await expect(page.getByRole("link", { name: "Navigate, 2.1 km away" })).toHaveAttribute("href", /google\.com\/maps/);
 });
+
+test("an opened event speaks German: its section and its date", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("socialhub-language", "de"));
+  await openRefined(page, "EventOpen");
+  await expect(page.getByRole("tab", { name: "Über das Event" })).toBeVisible();
+  await expect(page.locator(".opened-fact").first()).toHaveText(/^(Mo|Di|Mi|Do|Fr|Sa|So)\., \d{1,2}\. /);
+});

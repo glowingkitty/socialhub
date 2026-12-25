@@ -5,10 +5,12 @@ import { FILLER_HINT } from "#lib/demo-filler";
 import { goingPeople } from "#lib/event-people";
 import { placePhotos, useItemPicture, useItemTint } from "#lib/item-picture";
 import { avatarSrc } from "#lib/media";
+import { eventDate } from "#lib/list-groups";
 import { SECTION_ICONS } from "#lib/refined-icons";
 import { Highlight } from "#lib/search";
 import { distanceOf } from "#lib/space-facts";
 import { t } from "#lib/i18n";
+import { formatDate } from "#lib/i18n/format";
 import type { EventItem, Person } from "#lib/types";
 import CatalogRemoval from "./CatalogRemoval";
 import ConferenceChanges from "./ConferenceChanges";
@@ -70,8 +72,11 @@ export default function EventOpen({ event, sessions, hasConference, interested, 
     ...(!online ? ["place" as const] : []), ...(photos.length ? ["pictures" as const] : []), ...(more.length ? ["more" as const] : [])];
   const [chosen, setSection] = useState<Section>(sections[0]);
   const section = sections.includes(chosen) ? chosen : "about";
-  const titles: Record<Section, string> = { schedule: t("events.schedule"), about: t("spaces.tabAbout"), people: t("common.people"), place: t("places.kindPlace"), pictures: t("events.sectionPictures"), more: t("events.moreEvents") };
+  const titles: Record<Section, string> = { schedule: t("events.schedule"), about: t("events.sectionAbout"), people: t("common.people"), place: t("places.kindPlace"), pictures: t("events.sectionPictures"), more: t("events.moreEvents") };
 
+  // The demo's dates are English words; a single day is shown in the reader's language.
+  const day = /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/.test(event.date) ? eventDate(event.date, event.time) : null;
+  const dateText = day ? formatDate(day, { weekday: "short", month: "short", day: "numeric" }) : event.date;
   const names = (ids: string[]) => personById(ids[0]).name.split(" ")[0];
   const friends = familiar.length ? familiar.length > 1 ? t("events.friendsGoing", { count: familiar.length }) : t("events.familiarGoingOne", { name: names(familiar) })
     : interested.length ? interested.length > 1 ? t("events.metInterestedMore", { name: names(interested), count: interested.length - 1 }) : t("events.metInterestedOne", { name: names(interested) }) : "";
@@ -138,7 +143,7 @@ export default function EventOpen({ event, sessions, hasConference, interested, 
       </div>
       <div className="opened-facts">
         {event.cancelled ? <span className="opened-fact event-cancelled">{t("events.cancelled")}</span> : null}
-        {event.date ? <button type="button" className="opened-fact" disabled={!!event.dummy} aria-label={t("events.dateToCalendar", { date: event.date })} title={t("events.addToCalendar")} onClick={() => addEventToCalendar(event, sample)}><Lucide name="calendar" size={18} />{event.date}</button> : null}
+        {event.date ? <button type="button" className="opened-fact" disabled={!!event.dummy} aria-label={t("events.dateToCalendar", { date: dateText })} title={t("events.addToCalendar")} onClick={() => addEventToCalendar(event, sample)}><Lucide name="calendar" size={18} />{dateText}</button> : null}
         {event.time ? <span className="opened-fact"><Lucide name="clock" size={18} />{event.time.replace(/\s*–\s*/, " – ")}</span> : null}
         {event.ticketRequired ? <TicketBadge /> : null}
       </div>

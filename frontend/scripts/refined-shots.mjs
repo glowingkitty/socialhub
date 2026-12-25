@@ -79,10 +79,9 @@ async function chatStep(page, name) {
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : Object.keys(SHOTS);
 const server = spawn("pnpm", ["dev"], { stdio: "ignore", detached: true, env: { ...process.env, VITE_SOCIALHUB_TEST: "1" } });
-const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 // The scan page needs a camera: Chromium's test picture, which only the full build has.
 const cameraShots = names.some((name) => name.startsWith("share"));
-const browser = await chromium.launch(cameraShots ? { channel: "chromium", args: ["--use-fake-device-for-media-stream"] } : {});
+const browser = await chromium.launch({ ...(cameraShots ? { channel: "chromium" } : {}), args: ["--use-fake-device-for-media-stream", ...(cameraShots ? [] : ["--use-fake-ui-for-media-stream"])] });
 let failed = 0;
 try {
   for (let tries = 0; ; tries++) {
@@ -98,9 +97,8 @@ try {
     for (const name of names) {
       const [path, press] = name.replace("+filter", "").split(":");
       const [view, section] = path.split("@");
-      await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
       if (cameraShots) await page.context().grantPermissions(["camera"]);
-      await page.goto(`${base}${SHOTS[name]}${SHOTS[name].includes("?") ? "&" : "?"}design=refined&theme=${theme}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
