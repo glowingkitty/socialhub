@@ -89,6 +89,17 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
+test("item card text: title, details and the People name weight", async ({ page }) => {
+  await openRefined(page, "ProfileCard");
+  const weight = await page.locator(".profile-card strong").first().evaluate((node) => getComputedStyle(node).fontWeight);
+  for (const variant of ["", "space"]) {
+    await openRefined(page, "GatheringCard", variant);
+    await expect(page.locator(".item-card-title")).toHaveCSS("font-size", "16px");
+    await expect(page.locator(".item-card-title")).toHaveCSS("font-weight", weight);
+    await expect(page.locator(".item-card-meta")).toHaveCSS("font-size", "13px");
+  }
+});
+
 test("events and spaces use the same card", async ({ page }) => {
   await openRefined(page, "GatheringCard");
   await expect(page.locator(".item-card-tile")).toContainText("23");
