@@ -4520,6 +4520,10 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Refined settings (25 Dec 2026, TASK-9595, web only so far, behind the design switch): menu order and
+  names, one colour per group, own profile on top, list and page side by side from 900 px
+  (`refined-settings/RefinedSettings.tsx`, docs/specs/settings-design.md). iPhone, iPad, Mac and Apple
+  Watch follow once the shared Apple parts of the refined design exist. Defect until then.
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
   Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.
 
