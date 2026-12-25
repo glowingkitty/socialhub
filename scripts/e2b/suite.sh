@@ -231,9 +231,13 @@ run_suite() {
       step "cargo test --workspace"; cargo test --locked --workspace --no-fail-fast -- --test-threads=2
       step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture ;;
     web-core)
+      local rest=()
       for arg in "$@"; do
         if [[ "$arg" == "--project=pwa" ]]; then export SOCIALHUB_PWA_TEST=1; fi
+        # Every named test at phone size, also those without the @phone tag.
+        if [[ "$arg" == "--phone-size" ]]; then export SOCIALHUB_PHONE_SIZE=1; rest+=(--project=phone); else rest+=("$arg"); fi
       done
+      set -- "${rest[@]}"
       rust_toolchain; wasm_bindgen
       services  # before browsers: both use apt, which takes a lock
       # One big build at a time: with 8 GB, two or three at once hung the machine (24 Dec 2026). Only the

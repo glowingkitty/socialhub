@@ -51,11 +51,12 @@ fi
 [[ -n "$runner" && -f "$runner" ]] || { echo "e2b: standalone E2B runner not found (set SOCIALHUB_E2B_RUNNER)" >&2; exit 2; }
 [[ -x "$python" ]] || { echo "e2b: runner Python not found at $python (set SOCIALHUB_E2B_PYTHON)" >&2; exit 2; }
 
-revision=HEAD timeout=3600 external_repo="" media=full proof_dir="" relay_only=""
+revision=HEAD timeout=3600 external_repo="" media=full design="" proof_dir="" relay_only=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) external_repo="$2"; shift 2 ;;
     --media) media="$2"; shift 2 ;;
+    --design) design="$2"; shift 2 ;;
     --proof-dir) proof_dir="$2"; shift 2 ;;
     --relay-only) relay_only=1; shift ;;
     --revision) revision="$2"; shift 2 ;;
@@ -67,6 +68,7 @@ done
 [[ $# -gt 0 ]] || { echo "e2b: name a suite (see --help)" >&2; exit 2; }
 suite="$1"; shift
 [[ "$media" == full || "$media" == none ]] || { echo "e2b: --media must be full or none" >&2; exit 2; }
+[[ "$design" =~ ^(current|refined)?$ ]] || { echo "e2b: --design must be current or refined" >&2; exit 2; }
 
 if [[ -n "$external_repo" ]]; then
   [[ "$suite" == shell && "${1:-}" == -- && $# -gt 1 ]] \
@@ -75,7 +77,7 @@ if [[ -n "$external_repo" ]]; then
   shift
   command=("$@")
 else
-  command=(env "VITE_SOCIALHUB_MEDIA=$media" bash scripts/e2b/suite.sh "$suite" "$@")
+  command=(env "VITE_SOCIALHUB_MEDIA=$media" ${design:+"VITE_SOCIALHUB_DESIGN=$design"} bash scripts/e2b/suite.sh "$suite" "$@")
 fi
 if [[ -n "$relay_only" ]]; then
   # Device-owned history phase 2 (docs/specs/chat-history.md): early deletion and device-scoped
@@ -90,6 +92,8 @@ if [[ -n "$proof_dir" ]]; then
   trap 'rm -f -- "$proof_data"' EXIT
   command=(env SOCIALHUB_EXPORT_PROOF=1 "${command[@]}")
 fi
+# The launcher only waits: with a thread per CPU core, a dozen parallel launchers hit the process limit of a chat.
+export TOKIO_WORKER_THREADS="${TOKIO_WORKER_THREADS:-2}"
 sha="$(git -C "$root" rev-parse --verify "$revision^{commit}")"
 if ! git -C "$root" diff --quiet HEAD -- || ! git -C "$root" diff --cached --quiet; then
   [[ "$revision" == HEAD ]] && echo "e2b: note: uncommitted changes are NOT part of this run (testing ${sha:0:12})" >&2

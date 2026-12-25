@@ -30,3 +30,10 @@ test('the parts hold every test once and are balanced', () => {
   assert.deepEqual(parts, [['a'], ['b', 'c', 'd']]);
   assert.deepEqual(split(['a'], {}, 3), [['a']]);
 });
+
+test('a web release always runs its gate, and a gate test that does not exist stops it', () => {
+  assert.deepEqual(pick([], { always: ['calls'] }).web, ['account-contacts', 'calls', 'chat-sending', 'login', 'posting']);
+  assert.throws(() => pick([], { always: ['calls', 'devices'] }), /missing in this release: devices/);
+  const gate = config.web_release.web;
+  assert.deepEqual(split(gate, config.seconds.web, config.web_release.sandboxes).flat().sort(), gate);
+});

@@ -38,7 +38,7 @@ export default defineConfig({
   projects: [
     // Every flow in Chromium (passkeys need its virtual authenticator).
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: camera, permissions: ['geolocation', 'camera', 'microphone'], viewport: { width: 1440, height: 900 }, ...(proof ? { video: { mode: 'on', size: { width: 1440, height: 900 } } } : {}) } },
-    { name: 'phone', grep: /@phone/, use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', launchOptions: camera, permissions: ['geolocation', 'camera', 'microphone'], viewport: { width: 390, height: 844 }, ...(proof ? { video: { mode: 'on', size: { width: 390, height: 844 } } } : {}) } },
+    { name: 'phone', ...(process.env.SOCIALHUB_PHONE_SIZE === '1' ? {} : { grep: /@phone/ }), use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium', launchOptions: camera, permissions: ['geolocation', 'camera', 'microphone'], viewport: { width: 390, height: 844 }, ...(proof ? { video: { mode: 'on', size: { width: 390, height: 844 } } } : {}) } },
     {
       name: "pwa",
       testMatch: "**/pwa.spec.ts",

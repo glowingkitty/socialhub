@@ -317,6 +317,8 @@ test('encrypted message actions and media lifetimes across three browser context
     await action(row(page, 'Delete this for everyone'), 'Delete');
     await page.getByRole('button', { name: 'Delete for everyone' }).click();
     await expect(row(bobPage, 'This message was deleted')).toBeVisible();
+    // Bob can see the deletion before Alice's dialog has closed, and nobody types behind an open dialog.
+    await expect(page.getByRole('dialog', { name: 'Delete messages' })).toHaveCount(0);
     await text(page, 'Delete this for my account');
     await action(row(page, 'Delete this for my account'), 'Delete');
     await page.getByRole('button', { name: 'Delete for me' }).click();

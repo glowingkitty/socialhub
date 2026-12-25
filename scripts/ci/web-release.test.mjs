@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { embedded, generated, problems, privacyStageA, requireServer, serverRevision } from './web-release.mjs';
+import { earlierLooks, embedded, explained, generated, neverTested, problems, privacyStageA, releaseGreen, requireServer, serverRevision, shownDesign } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -44,7 +44,9 @@ test('a web release is dev’s whole web app with main’s embedded files, and n
   assert.match(check({ release: { ...release, 'frontend/gone.ts': 'g1' } }).join(), /gone\.ts is not dev's version/);
   const { 'frontend/new.ts': _, ...part } = release;
   assert.match(check({ release: part }).join(), /new\.ts is not dev's version/);
-  for (const file of ['crates/socialhub-server/src/api.rs', 'infra/x', 'apple/SocialHub/Sources/App/AppModel.swift', 'scripts/ci/submit.mjs']) {
+  assert.deepEqual(check({ changed: [...changed, 'docs/ui/refined/gen.py'], dev: { ...dev, 'docs/ui/refined/gen.py': 'b' }, release: { ...release, 'docs/ui/refined/gen.py': 'b' } }), []);
+  assert.match(check({ dev: { ...dev, 'docs/ui/refined/gen.py': 'b' } }).join(), /gen\.py is not dev's version/);
+  for (const file of ['docs/uix', 'docs/legal/imprint.md', 'crates/socialhub-server/src/api.rs', 'infra/x', 'apple/SocialHub/Sources/App/AppModel.swift', 'scripts/ci/submit.mjs']) {
     assert.match(check({ changed: [...changed, file] }).join(), /not part of the web app/, file);
   }
 });
@@ -61,4 +63,36 @@ test('production must run main’s server, seen through earlier web-only release
 
 test('the privacy redesign is named by its subject, so a rebase does not hide it', () => {
   assert.deepEqual(privacyStageA(['1 Privacy stage a, server: x', '2 Learn more: privacy sheets', '3 Privacy stage A, web: y', '4 Privacy stage about', '5 A note lands later, after privacy stage a']), ['1 Privacy stage a, server: x', '3 Privacy stage A, web: y']);
+});
+
+test('a release is tested in the look its build shows', () => {
+  assert.equal(shownDesign('const DEFAULT: Design = known(import.meta.env?.VITE_SOCIALHUB_DESIGN) ?? "refined";'), 'refined');
+  assert.equal(shownDesign('    return asked ?? known(storage?.getItem(KEY)) ?? "current";\n  } catch {\n    return asked ?? fallback;'), 'current');
+  assert.throws(() => shownDesign('export const design = "refined";'), /Cannot tell/);
+});
+
+test('only a machine that never tested anything starts again', () => {
+  assert.equal(neverTested({ code: 1, text: "OS can't spawn worker thread" }), true);
+  assert.equal(neverTested({ code: 1, text: '=== web lint and type checks === (1m)\nerror' }), false);
+  assert.equal(neverTested({ code: 1, text: '=== CI test selection and release gate === (0m)\n✖ x' }), false);
+  assert.equal(neverTested({ code: 0, text: '' }), false);
+});
+
+test('every test that keeps the earlier look is listed with its reason', () => {
+  const read = (file) => ({ 'a.spec.ts': 'import { earlierLook } from "../refined";\nearlierLook(test, "tile sizes; refined: b.spec.ts");\n  earlierLook(\n    test,\n    "colours",\n  );', 'b.spec.ts': 'test("x")' })[file];
+  assert.deepEqual(earlierLooks(['a.spec.ts', 'b.spec.ts'], read), ['a.spec.ts: "tile sizes; refined: b.spec.ts"', 'a.spec.ts: "colours"']);
+});
+
+test('failing screen tests block unless they only report; build and start always block', () => {
+  const ok = { build: 0, start: 0, screens: 0, reportOnly: false };
+  assert.equal(releaseGreen(ok), true);
+  assert.equal(releaseGreen({ ...ok, screens: 1 }), false);
+  assert.equal(releaseGreen({ ...ok, screens: 1, reportOnly: true }), true);
+  assert.equal(releaseGreen({ ...ok, build: 1, reportOnly: true }), false);
+  assert.equal(releaseGreen({ ...ok, start: 1, reportOnly: true }), false);
+});
+
+test('a failing screen test is listed with its reason, or as not looked at', () => {
+  assert.deepEqual(explained(['flows/a.spec.ts:3:1@phone', 'flows/b.spec.ts:3:1@phone'], [{ test: 'flows/a.spec.ts:3', reason: 'old label' }]),
+    ['flows/a.spec.ts:3:1@phone: old label', 'flows/b.spec.ts:3:1@phone: NOT ON THE KNOWN LIST, nobody has looked at it']);
 });

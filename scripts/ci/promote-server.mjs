@@ -85,6 +85,7 @@ const limit = String(config.limit_minutes * 60);
 const names = (folder, ending) => git('ls-tree', '--name-only', revision, folder).split('\n').filter((file) => file.endsWith(ending)).map((file) => file.slice(folder.length, -ending.length));
 const tier1Record = (() => { try { return JSON.parse(readFileSync(join(state, 'candidates', `${revision}.json`), 'utf8')); } catch { return {}; } })();
 const tests = releaseTests({
+  always: web ? config.web_release.web : [],
   config, changed, rust: names('crates/socialhub-server/tests/', '.rs'), web: names('frontend/tests/real/', '.spec.ts'),
   green: tier1Record.state === 'success' && tier1Record.backend === 0 && !tier1Record.real_red_on_dev?.length
     ? (tier1Record.real_specs ?? []).map((spec) => spec.replace(/^.*\/|\.spec\.ts$/g, '')) : [],
@@ -149,7 +150,7 @@ log(`Server tests: ${toRun.rust.join(', ') || (web ? 'none, the server is main\'
 log(`Real-backend tests: ${toRun.web.join(', ') || 'none left'}${tests.reused.length ? `; already green on this revision: ${tests.reused.join(', ')}` : ''}`);
 if (tests.uncovered.length) log(`No direct test, core flows only: ${tests.uncovered.join(', ')}`);
 const rustParts = split(toRun.rust, config.seconds.rust, config.sandboxes.rust);
-const webParts = split(toRun.web, config.seconds.web, config.sandboxes.web);
+const webParts = split(toRun.web, config.seconds.web, web ? config.web_release.sandboxes : config.sandboxes.web);
 const webArgs = (part) => ['web-core', ...part.map((name) => `tests/real/${name}.spec.ts`), '--retries=0'];
 const jobs = [
   ...rustParts.map((part, n) => [`rust-test ${n + 1}/${rustParts.length}`, 'rust-test', '-p', 'socialhub-server', ...part.flatMap((name) => ['--test', name]), '--no-fail-fast', '--', '--test-threads=4']),
