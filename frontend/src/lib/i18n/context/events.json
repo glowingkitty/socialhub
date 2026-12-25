@@ -13,6 +13,8 @@
   "externalLinkOn": "{host} is a website name such as lu.ma",
   "eventBlockedReason": "{reason} is the moderation reason from the server",
   "createEvent": "Button and dialog title",
+  "newProject": "Title of the form for a new project",
+  "createShort": "Button: create what the form describes",
   "openTitle": "{title} is an event or place name",
   "online": "The event happens online (not at an address)",
   "timesAreIn": "{zone} is a time zone name such as Europe/Berlin",

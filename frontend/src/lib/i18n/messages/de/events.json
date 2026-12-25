@@ -218,6 +218,8 @@
   "projectUpdated": "Projekt aktualisiert.",
   "projectCreated": "Projekt erstellt.",
   "createProject": "Projekt erstellen",
+  "newProject": "Neues Projekt",
+  "createShort": "Erstellen",
   "projectComposerHeading": "Zeig, woran du arbeitest",
   "projectName": "Name des Projekts",
   "addPhotosVideos": "Fotos oder Videos hinzufügen",

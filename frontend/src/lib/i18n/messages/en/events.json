@@ -218,6 +218,8 @@
   "projectUpdated": "Project updated.",
   "projectCreated": "Project created.",
   "createProject": "Create project",
+  "newProject": "New project",
+  "createShort": "Create",
   "projectComposerHeading": "Share what you’re making",
   "projectName": "Project name",
   "addPhotosVideos": "Add photos or videos",

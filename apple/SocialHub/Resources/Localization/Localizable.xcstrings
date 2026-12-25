@@ -1111,40 +1111,6 @@
         }
       }
     },
-    "addContact.addSomeone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add someone"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jemanden hinzufügen"
-          }
-        }
-      }
-    },
-    "addContact.addWithoutScanning": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add someone without scanning"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ohne Scannen hinzufügen"
-          }
-        }
-      }
-    },
     "addContact.addYourPeople": {
       "extractionState": "manual",
       "localizations": {
@@ -1500,23 +1466,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Browser konnte den Kontakt nicht speichern. Versuch es noch mal."
-          }
-        }
-      }
-    },
-    "addContact.byHand": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By hand"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Von Hand"
           }
         }
       }
@@ -4616,23 +4565,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Nachrichten"
-          }
-        }
-      }
-    },
-    "addContact.noOneWithUsername": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No one found with this username."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Niemanden mit diesem Benutzernamen gefunden."
           }
         }
       }
@@ -12334,23 +12266,6 @@
         }
       }
     },
-    "chats.a11yCatchUpMore": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More choices for %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weitere Möglichkeiten für %1$@"
-          }
-        }
-      }
-    },
     "chats.a11yChatInfo": {
       "extractionState": "manual",
       "localizations": {
@@ -13638,23 +13553,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deine %1$@-Reaktion entfernen (%2$@)"
-          }
-        }
-      }
-    },
-    "chats.a11yReplyTo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reply to %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ antworten"
           }
         }
       }
@@ -14999,24 +14897,6 @@
         }
       }
     },
-    "chats.catchUpHeading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time to catch up?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mal wieder melden?"
-          }
-        }
-      },
-      "comment": "heading above one person you haven't talked to for a while"
-    },
     "chats.chatFallbackName": {
       "extractionState": "manual",
       "localizations": {
@@ -15205,24 +15085,6 @@
           }
         }
       }
-    },
-    "chats.composerTo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Message %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nachricht an %1$@"
-          }
-        }
-      },
-      "comment": "placeholder of the message field; {name} is a first name or a group's name"
     },
     "chats.conversationCount": {
       "extractionState": "manual",
@@ -20360,24 +20222,6 @@
         }
       }
     },
-    "chats.sayHi": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Say hi"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hallo sagen"
-          }
-        }
-      },
-      "comment": "short button that opens the chat with that person"
-    },
     "chats.screenshotWarning": {
       "extractionState": "manual",
       "localizations": {
@@ -22001,24 +21845,6 @@
       },
       "comment": "when: a formatted date"
     },
-    "chats.yourTurn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your turn"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du bist dran"
-          }
-        }
-      },
-      "comment": "heading above chats waiting for your reply"
-    },
     "checkins.alsoNotify": {
       "extractionState": "manual",
       "localizations": {
@@ -22052,24 +21878,6 @@
           }
         }
       }
-    },
-    "checkins.areYouAt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Are you at %1$@?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bist du bei %1$@?"
-          }
-        }
-      },
-      "comment": "Heading of the check-in sheet; {place} is a space name"
     },
     "checkins.atTheEvent": {
       "extractionState": "manual",
@@ -22343,48 +22151,6 @@
         }
       }
     },
-    "checkins.friendsHere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld friend is here"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld friends are here"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Freund ist hier"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Freunde sind hier"
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "People you met who are checked in there"
-    },
     "checkins.hereNow": {
       "extractionState": "manual",
       "localizations": {
@@ -22435,24 +22201,6 @@
           }
         }
       }
-    },
-    "checkins.isOn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ is on"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ läuft gerade"
-          }
-        }
-      },
-      "comment": "Small line: the event taking place now"
     },
     "checkins.liveNear": {
       "extractionState": "manual",
@@ -23779,24 +23527,6 @@
         }
       }
     },
-    "composer.addToPost": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add to your post"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu deinem Beitrag hinzufügen"
-          }
-        }
-      },
-      "comment": "Title of the sheet with Camera, Photo, File, Project, Event, Poll, Sketch, Later"
-    },
     "composer.aiLooksGenerated": {
       "extractionState": "manual",
       "localizations": {
@@ -23935,24 +23665,6 @@
         }
       }
     },
-    "composer.askSomething": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask something"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frag etwas"
-          }
-        }
-      },
-      "comment": "Title of the poll sheet"
-    },
     "composer.audienceCloseFriends": {
       "extractionState": "manual",
       "localizations": {
@@ -24024,23 +23736,6 @@
         }
       },
       "comment": "Audience choice in the composer: people the author has met in person"
-    },
-    "composer.audienceQuestion": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Who can see it?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wer kann es sehen?"
-          }
-        }
-      }
     },
     "composer.audioMicrophoneError": {
       "extractionState": "manual",
@@ -24623,23 +24318,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kamera schließen"
-          }
-        }
-      }
-    },
-    "composer.closeKeepsDraft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close, keep as draft"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schließen, als Entwurf behalten"
           }
         }
       }
@@ -25891,24 +25569,6 @@
           }
         }
       }
-    },
-    "composer.openProfile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open %1$@ on %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ auf %2$@ öffnen"
-          }
-        }
-      },
-      "comment": "Link to the author's own profile on another network"
     },
     "composer.osmNote": {
       "extractionState": "manual",
@@ -33758,24 +33418,6 @@
         }
       }
     },
-    "events.addCoverShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cover"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Titelbild"
-          }
-        }
-      },
-      "comment": "Button with a camera icon on the picture of a new event: add a photo or video"
-    },
     "events.addEvent": {
       "extractionState": "manual",
       "localizations": {
@@ -33894,24 +33536,6 @@
           }
         }
       }
-    },
-    "events.addressAfterSignup": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Address after sign-up"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresse nach Anmeldung"
-          }
-        }
-      },
-      "comment": "Switch: only people who signed up see the address"
     },
     "events.addressArea": {
       "extractionState": "manual",
@@ -34238,24 +33862,6 @@
         }
       },
       "comment": "Host's list: this sign-up waits for the host's decision"
-    },
-    "events.askQuestion": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask a question"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Frage stellen"
-          }
-        }
-      },
-      "comment": "Button: add a question to the sign-up"
     },
     "events.askedHost": {
       "extractionState": "manual",
@@ -35111,24 +34717,6 @@
         }
       }
     },
-    "events.chooseSpace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a space or online"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Space oder online wählen"
-          }
-        }
-      },
-      "comment": "Small line on the Where row while nothing is chosen"
-    },
     "events.closeNewItem": {
       "extractionState": "manual",
       "localizations": {
@@ -35197,24 +34785,6 @@
         }
       }
     },
-    "events.confirmEveryone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I confirm everyone"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich bestätige alle"
-          }
-        }
-      },
-      "comment": "Switch: the host accepts each sign-up"
-    },
     "events.connectFirst": {
       "extractionState": "manual",
       "localizations": {
@@ -35231,24 +34801,6 @@
           }
         }
       }
-    },
-    "events.create": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erstellen"
-          }
-        }
-      },
-      "comment": "Main button that creates the event or space"
     },
     "events.createEvent": {
       "extractionState": "manual",
@@ -35285,6 +34837,24 @@
         }
       }
     },
+    "events.createShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellen"
+          }
+        }
+      },
+      "comment": "Button: create what the form describes"
+    },
     "events.creationProgress": {
       "extractionState": "manual",
       "localizations": {
@@ -35318,24 +34888,6 @@
           }
         }
       }
-    },
-    "events.dateToCalendar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Add to calendar"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Zum Kalender hinzufügen"
-          }
-        }
-      },
-      "comment": "Screen reader: the date on an event page; pressing adds the event to the calendar"
     },
     "events.decisionAccepted": {
       "extractionState": "manual",
@@ -36591,24 +36143,6 @@
         }
       }
     },
-    "events.filterFriendsGoing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Friends are going"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freunde gehen hin"
-          }
-        }
-      },
-      "comment": "Filter switch: people you met are going"
-    },
     "events.filterGoing": {
       "extractionState": "manual",
       "localizations": {
@@ -36626,42 +36160,6 @@
         }
       },
       "comment": "Filter: events I'm going to"
-    },
-    "events.filterImGoing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I’m going"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich gehe hin"
-          }
-        }
-      },
-      "comment": "Filter switch"
-    },
-    "events.filterImInterested": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I’m interested"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich bin interessiert"
-          }
-        }
-      },
-      "comment": "Filter switch: events marked with the star"
     },
     "events.findOnMap": {
       "extractionState": "manual",
@@ -36731,66 +36229,6 @@
         }
       }
     },
-    "events.friendsGoing": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld friend is going"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld friends are going"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Freund ist dabei"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Freunde sind dabei"
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "How many people you met are going (two or more; one is named)"
-    },
-    "events.friendsShow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Show people"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Leute anzeigen"
-          }
-        }
-      },
-      "comment": "Screen reader: {text} is \"3 friends are going\"; pressing opens the People section"
-    },
     "events.hiddenAfterReport": {
       "extractionState": "manual",
       "localizations": {
@@ -36825,24 +36263,6 @@
         }
       }
     },
-    "events.hostNote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Host"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gastgeber*in"
-          }
-        }
-      },
-      "comment": "Small line under a person's name: they host this event"
-    },
     "events.hostOnlyList": {
       "extractionState": "manual",
       "localizations": {
@@ -36859,24 +36279,6 @@
           }
         }
       }
-    },
-    "events.hostedBy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hosted by"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veranstaltet von"
-          }
-        }
-      },
-      "comment": "Small line above the host's name"
     },
     "events.importedFooter": {
       "extractionState": "manual",
@@ -37013,68 +36415,6 @@
           }
         }
       }
-    },
-    "events.knownAndOthers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@others@"
-          },
-          "substitutions": {
-            "others": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ you know · %arg other"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ you know · %arg others"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%#@others@"
-          },
-          "substitutions": {
-            "others": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ kennst du · %arg weitere Person"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%2$@ kennst du · %arg weitere"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "Above \"Going\": people you know, then everyone else"
     },
     "events.knownGoing": {
       "extractionState": "manual",
@@ -37308,24 +36648,6 @@
         }
       }
     },
-    "events.moreEvents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More events"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehr Events"
-          }
-        }
-      },
-      "comment": "Section with other events at this place or by this host"
-    },
     "events.myUpcoming": {
       "extractionState": "manual",
       "localizations": {
@@ -37360,41 +36682,23 @@
         }
       }
     },
-    "events.newEvent": {
+    "events.newProject": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "New event"
+            "value": "New project"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neues Event"
+            "value": "Neues Projekt"
           }
         }
       },
-      "comment": "Heading of the sheet that creates an event"
-    },
-    "events.nextMonth": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Next month"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächster Monat"
-          }
-        }
-      },
-      "comment": "Screen reader: calendar button"
+      "comment": "Title of the form for a new project"
     },
     "events.noConnectionsGoing": {
       "extractionState": "manual",
@@ -37962,24 +37266,6 @@
         }
       }
     },
-    "events.overShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Over"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorbei"
-          }
-        }
-      },
-      "comment": "Disabled button of an event in the past"
-    },
     "events.parentPicker": {
       "extractionState": "manual",
       "localizations": {
@@ -38099,24 +37385,6 @@
           }
         }
       }
-    },
-    "events.previousMonth": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous month"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voriger Monat"
-          }
-        }
-      },
-      "comment": "Screen reader: calendar button"
     },
     "events.privateEncrypted": {
       "extractionState": "manual",
@@ -39348,41 +38616,6 @@
         }
       }
     },
-    "events.sectionAbout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Über das Event"
-          }
-        }
-      },
-      "comment": "Section of an opened event: description, tags, host"
-    },
-    "events.sectionPictures": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pictures"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bilder"
-          }
-        }
-      }
-    },
     "events.seeComing": {
       "extractionState": "manual",
       "localizations": {
@@ -39445,24 +38678,6 @@
           }
         }
       }
-    },
-    "events.severalDays": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Several days"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehrere Tage"
-          }
-        }
-      },
-      "comment": "Switch: the event ends on another day"
     },
     "events.shareEvent": {
       "extractionState": "manual",
@@ -39566,60 +38781,6 @@
         }
       }
     },
-    "events.showEvents": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "No events"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld event"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld events"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Keine Events"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Event anzeigen"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Events anzeigen"
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "Main button of the filter sheet; closes it"
-    },
     "events.showFewer": {
       "extractionState": "manual",
       "localizations": {
@@ -39722,24 +38883,6 @@
           }
         }
       }
-    },
-    "events.signupPage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign-up"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anmeldung"
-          }
-        }
-      },
-      "comment": "Heading: how people sign up for the event"
     },
     "events.similarDismiss": {
       "extractionState": "manual",
@@ -39945,24 +39088,6 @@
         }
       }
     },
-    "events.spaceSearchShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search spaces"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spaces suchen"
-          }
-        }
-      },
-      "comment": "Placeholder of the search field"
-    },
     "events.spacesFound": {
       "extractionState": "manual",
       "localizations": {
@@ -40099,24 +39224,6 @@
           }
         }
       }
-    },
-    "events.ticketAndLink": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ticket and link"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ticket und Link"
-          }
-        }
-      },
-      "comment": "Heading: ticket needed, event page on another platform"
     },
     "events.ticketRequired": {
       "extractionState": "manual",
@@ -40442,42 +39549,6 @@
         }
       }
     },
-    "events.waitingShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waiting"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Angefragt"
-          }
-        }
-      },
-      "comment": "Button while the host has not decided"
-    },
-    "events.whatHappens": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What happens there?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was passiert dort?"
-          }
-        }
-      },
-      "comment": "Placeholder of the description of a new event"
-    },
     "events.when": {
       "extractionState": "manual",
       "localizations": {
@@ -40494,114 +39565,6 @@
           }
         }
       }
-    },
-    "events.whenDate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Date: %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datum: %1$@"
-          }
-        }
-      },
-      "comment": "Screen reader: button that opens the calendar"
-    },
-    "events.whenTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time: %1$@ to %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uhrzeit: %1$@ bis %2$@"
-          }
-        }
-      },
-      "comment": "Screen reader: button that opens date and time"
-    },
-    "events.whenToday": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Today"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heute"
-          }
-        }
-      },
-      "comment": "Filter"
-    },
-    "events.whenTomorrow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tomorrow"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Morgen"
-          }
-        }
-      },
-      "comment": "Filter: the next day"
-    },
-    "events.whenWeek": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This week"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Woche"
-          }
-        }
-      },
-      "comment": "Filter: events until Sunday"
-    },
-    "events.whenWeekend": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weekend"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wochenende"
-          }
-        }
-      },
-      "comment": "Filter: this Saturday and Sunday"
     },
     "events.where": {
       "extractionState": "manual",
@@ -44606,24 +43569,6 @@
         }
       }
     },
-    "groups.inviteCount": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite %1$lld"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld einladen"
-          }
-        }
-      },
-      "comment": "main button: how many people are chosen"
-    },
     "groups.inviteLink": {
       "extractionState": "manual",
       "localizations": {
@@ -44674,24 +43619,6 @@
           }
         }
       }
-    },
-    "groups.inviteSearchName": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search a name"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name suchen"
-          }
-        }
-      },
-      "comment": "search field in Invite people"
     },
     "groups.inviteViaLink": {
       "extractionState": "manual",
@@ -70131,24 +69058,6 @@
       },
       "comment": "Section title for people without a known city"
     },
-    "people.bothMet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Both met"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beide getroffen"
-          }
-        }
-      },
-      "comment": "short tab title: people you both have met"
-    },
     "people.changeAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -71037,24 +69946,6 @@
         }
       }
     },
-    "people.filterReset": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zurücksetzen"
-          }
-        }
-      },
-      "comment": "clears all filters; short, beside the sheet's title"
-    },
     "people.filterShared": {
       "extractionState": "manual",
       "localizations": {
@@ -71071,66 +69962,6 @@
           }
         }
       }
-    },
-    "people.filterShow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeigen"
-          }
-        }
-      },
-      "comment": "heading above the choices Nearby, Close friends, Met…"
-    },
-    "people.filterShowPeople": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld person"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld people"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Person zeigen"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Leute zeigen"
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "main button of the filter sheet"
     },
     "people.filterTip": {
       "extractionState": "manual",
@@ -71165,24 +69996,6 @@
           }
         }
       }
-    },
-    "people.filterTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
-          }
-        }
-      },
-      "comment": "title of the filter sheet"
     },
     "people.groupConnections": {
       "extractionState": "manual",
@@ -71595,42 +70408,6 @@
         }
       }
     },
-    "people.knowButton": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Change how you know each other"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@. Ändern, woher ihr euch kennt"
-          }
-        }
-      },
-      "comment": "screen-reader text of the round button with a heart or people icon; status is Close friend or Met"
-    },
-    "people.knowTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How do you know %1$@?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Woher kennst du %1$@?"
-          }
-        }
-      },
-      "comment": "title of the sheet with Close friend and Met"
-    },
     "people.lastSeenOlder": {
       "extractionState": "manual",
       "localizations": {
@@ -71923,24 +70700,6 @@
         }
       }
     },
-    "people.locationHomeShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Home"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuhause"
-          }
-        }
-      },
-      "comment": "pill that sets the shown city back to the home city"
-    },
     "people.locationNoHome": {
       "extractionState": "manual",
       "localizations": {
@@ -71992,24 +70751,6 @@
         }
       }
     },
-    "people.locationSeenIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People you’ve met see you in"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leute, die du getroffen hast, sehen dich in"
-          }
-        }
-      },
-      "comment": "above the city name on the map; the city follows on its own line"
-    },
     "people.locationSetHome": {
       "extractionState": "manual",
       "localizations": {
@@ -72026,24 +70767,6 @@
           }
         }
       }
-    },
-    "people.locationShowHere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show me here"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hier anzeigen"
-          }
-        }
-      },
-      "comment": "main button: show me in the chosen city to people I've met"
     },
     "people.locationTitle": {
       "extractionState": "manual",
@@ -72132,76 +70855,6 @@
       },
       "comment": "Card tagline: the place where you met this contact in person"
     },
-    "people.metHere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You met here"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hier habt ihr euch getroffen"
-          }
-        }
-      }
-    },
-    "people.metHereChange": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Change where you met"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ort des Treffens ändern"
-          }
-        }
-      }
-    },
-    "people.metHereIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You met here in %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hier getroffen: %1$@"
-          }
-        }
-      },
-      "comment": "small line above the place's name; {when} is a month and year or a year (June 2025)"
-    },
-    "people.metHereWhen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You met here %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hier getroffen: %1$@"
-          }
-        }
-      },
-      "comment": "small line above the place's name; {when} is relative (yesterday, last week)"
-    },
     "people.metLocal": {
       "extractionState": "manual",
       "localizations": {
@@ -72218,114 +70871,6 @@
           }
         }
       }
-    },
-    "people.metPicture": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Map of %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Karte von %1$@"
-          }
-        }
-      },
-      "comment": "screen-reader text of the map where you met"
-    },
-    "people.metPlaceNone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where did you meet?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wo habt ihr euch getroffen?"
-          }
-        }
-      },
-      "comment": "title of the sheet before a place is chosen"
-    },
-    "people.metSearchPlace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search a place or event"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ort oder Event suchen"
-          }
-        }
-      },
-      "comment": "button that opens the place search"
-    },
-    "people.metWhenAdd": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add when"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wann?"
-          }
-        }
-      },
-      "comment": "button to add the month you met"
-    },
-    "people.metWhere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where you met %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wo du %1$@ getroffen hast"
-          }
-        }
-      },
-      "comment": "small line under the place's name"
-    },
-    "people.metWhereAddress": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where you met %1$@ · %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wo du %1$@ getroffen hast · %2$@"
-          }
-        }
-      },
-      "comment": "small line under the place's name, with its address"
     },
     "people.noMatch": {
       "extractionState": "manual",
@@ -72669,66 +71214,6 @@
         }
       }
     },
-    "people.reachLess": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show fewer ways to reach them"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weniger Kontaktwege zeigen"
-          }
-        }
-      },
-      "comment": "screen-reader text of the button that folds the second row"
-    },
-    "people.reachMore": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld more way to reach them"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld more ways to reach them"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weiteren Kontaktweg zeigen"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld weitere Kontaktwege zeigen"
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "screen-reader text of the +4 button"
-    },
     "people.reachMoveLeft": {
       "extractionState": "manual",
       "localizations": {
@@ -72813,42 +71298,6 @@
           }
         }
       }
-    },
-    "people.resultsFor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Results for"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ergebnisse für"
-          }
-        }
-      },
-      "comment": "small line above the search text"
-    },
-    "people.resultsQuery": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "“%1$@”"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%1$@“"
-          }
-        }
-      },
-      "comment": "the search text as a heading, in quotes"
     },
     "people.savePublicProfile": {
       "extractionState": "manual",
@@ -86396,23 +84845,6 @@
         }
       }
     },
-    "profile.a11yShareSwitch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show my code or scan one"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meinen Code zeigen oder einen scannen"
-          }
-        }
-      }
-    },
     "profile.a11ySharedDisplayName": {
       "extractionState": "manual",
       "localizations": {
@@ -89231,23 +87663,6 @@
         }
       }
     },
-    "profile.meetingHere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You’re meeting here"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ihr trefft euch hier"
-          }
-        }
-      }
-    },
     "profile.message": {
       "extractionState": "manual",
       "localizations": {
@@ -91242,91 +89657,6 @@
         }
       }
     },
-    "profile.scanCameraBusy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The camera is in use by another app. Close it and try again."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Kamera wird von einer anderen App verwendet. Schließ sie und versuch es noch mal."
-          }
-        }
-      }
-    },
-    "profile.scanCameraDenied": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Camera access was denied. Allow it in your browser settings, or use a photo of the code."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Kamerazugriff wurde verweigert. Erlaube ihn in den Browsereinstellungen oder nimm ein Foto des Codes."
-          }
-        }
-      }
-    },
-    "profile.scanFromPhoto": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From a photo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aus einem Foto"
-          }
-        }
-      }
-    },
-    "profile.scanPhotoNoCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No code found that SocialHub can open. Try another photo."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Code gefunden, den SocialHub öffnen kann. Versuch es mit einem anderen Foto."
-          }
-        }
-      }
-    },
-    "profile.scanTheirCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan their code"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Code scannen"
-          }
-        }
-      }
-    },
     "profile.scanToConnect": {
       "extractionState": "manual",
       "localizations": {
@@ -91466,40 +89796,6 @@
         }
       }
     },
-    "profile.shareLink": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share link"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link teilen"
-          }
-        }
-      }
-    },
-    "profile.shareMyCode": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "My code"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mein Code"
-          }
-        }
-      }
-    },
     "profile.shareNote": {
       "extractionState": "manual",
       "localizations": {
@@ -91564,23 +89860,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profil von %1$@ teilen"
-          }
-        }
-      }
-    },
-    "profile.shareScan": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scannen"
           }
         }
       }
@@ -93830,108 +92109,6 @@
         }
       }
     },
-    "requests.psGoodFaithConfirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "I confirm this"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ich bestätige das"
-          }
-        }
-      }
-    },
-    "requests.psReasonIntimate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intimate image"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intimes Bild"
-          }
-        }
-      }
-    },
-    "requests.psReasonIntimateDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shared without consent"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ohne Einwilligung geteilt"
-          }
-        }
-      }
-    },
-    "requests.psReasonSextortion": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sextortion"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sextortion"
-          }
-        }
-      }
-    },
-    "requests.psReasonSextortionDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Threat to share intimate images"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drohung, intime Bilder zu teilen"
-          }
-        }
-      }
-    },
-    "requests.psRemovalIntro": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask us to remove something on SocialHub. You don’t need an account."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bitte uns, etwas auf SocialHub zu entfernen. Du brauchst kein Konto."
-          }
-        }
-      }
-    },
     "requests.rejectLabel": {
       "extractionState": "manual",
       "localizations": {
@@ -95740,40 +93917,6 @@
         }
       }
     },
-    "schedule.pickTime": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pick a time"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zeit wählen"
-          }
-        }
-      }
-    },
-    "schedule.postLater": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Post later"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Später veröffentlichen"
-          }
-        }
-      }
-    },
     "schedule.postNotApproved": {
       "extractionState": "manual",
       "localizations": {
@@ -95994,77 +94137,6 @@
           }
         }
       }
-    },
-    "schedule.tomorrow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tomorrow"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Morgen"
-          }
-        }
-      },
-      "comment": "The day after today (a choice for when a post goes out)"
-    },
-    "schedule.tomorrowAt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tomorrow at %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Morgen um %1$@"
-          }
-        }
-      },
-      "comment": "{time} is a clock time like 09:00"
-    },
-    "schedule.tonight": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tonight"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heute Abend"
-          }
-        }
-      }
-    },
-    "schedule.tonightAt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tonight at %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heute Abend um %1$@"
-          }
-        }
-      },
-      "comment": "{time} is a clock time like 20:00"
     },
     "schedule.tooFast": {
       "extractionState": "manual",
@@ -99068,23 +97140,6 @@
         }
       }
     },
-    "settings.moreAbout": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Learn more"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehr erfahren"
-          }
-        }
-      }
-    },
     "settings.networkCellular": {
       "extractionState": "manual",
       "localizations": {
@@ -100649,1441 +98704,6 @@
         }
       }
     },
-    "settings.psAccount": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account and app"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konto und App"
-          }
-        }
-      }
-    },
-    "settings.psAccountSection": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konto"
-          }
-        }
-      }
-    },
-    "settings.psAudienceMetShort": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People I’ve met"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getroffene"
-          }
-        }
-      }
-    },
-    "settings.psAutoAlways": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Immer"
-          }
-        }
-      }
-    },
-    "settings.psAutoBigFiles": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Big files"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Große Dateien"
-          }
-        }
-      }
-    },
-    "settings.psAutoCellular": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mobile data only"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur mobile Daten"
-          }
-        }
-      }
-    },
-    "settings.psAutoKept": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where it’s kept"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wo es gilt"
-          }
-        }
-      }
-    },
-    "settings.psAutoNever": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Never"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie"
-          }
-        }
-      }
-    },
-    "settings.psAutoStrangers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People you haven’t accepted"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht angenommene Leute"
-          }
-        }
-      }
-    },
-    "settings.psAutoWifi": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi only"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur WLAN"
-          }
-        }
-      }
-    },
-    "settings.psBirthdayDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In the morning"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Am Morgen"
-          }
-        }
-      }
-    },
-    "settings.psBlockNudes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Block nudes from strangers"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nacktbilder von Fremden blocken"
-          }
-        }
-      }
-    },
-    "settings.psBlockNudesDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checked on this device"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auf diesem Gerät geprüft"
-          }
-        }
-      }
-    },
-    "settings.psBlocked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blocked and declined"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Blockiert und abgelehnt"
-          }
-        }
-      }
-    },
-    "settings.psBringHere": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bring history here"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf hierher holen"
-          }
-        }
-      }
-    },
-    "settings.psCalendar": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add joined events to calendar"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Events in den Kalender eintragen"
-          }
-        }
-      }
-    },
-    "settings.psCalendarDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asks each time"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fragt jedes Mal"
-          }
-        }
-      }
-    },
-    "settings.psCardBackground": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "With background"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mit Hintergrund"
-          }
-        }
-      }
-    },
-    "settings.psCardPortrait": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full portrait"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ganzes Porträt"
-          }
-        }
-      }
-    },
-    "settings.psCatchUpDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Up to two a week"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Höchstens zwei pro Woche"
-          }
-        }
-      }
-    },
-    "settings.psCheckins": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check-ins"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check-ins"
-          }
-        }
-      }
-    },
-    "settings.psCheckinsDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At events and saved spaces"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bei Events und gespeicherten Orten"
-          }
-        }
-      }
-    },
-    "settings.psCheckinsOff": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Off"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aus"
-          }
-        }
-      }
-    },
-    "settings.psCloudBackup": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encrypted cloud backup"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verschlüsselte Cloud-Sicherung"
-          }
-        }
-      }
-    },
-    "settings.psCodesLeft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld left"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld left"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld übrig"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld übrig"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "settings.psContacts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contacts"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kontakte"
-          }
-        }
-      }
-    },
-    "settings.psCopyLink": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy profile link"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profil-Link kopieren"
-          }
-        }
-      }
-    },
-    "settings.psCopyLinkDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anyone with it can message you"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wer ihn hat, kann dir schreiben"
-          }
-        }
-      }
-    },
-    "settings.psDeclinedConnections": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Declined connection requests"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abgelehnte Verbindungsanfragen"
-          }
-        }
-      }
-    },
-    "settings.psDemoData": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demo data"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demodaten"
-          }
-        }
-      }
-    },
-    "settings.psDemoTools": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demo and tools"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demo und Werkzeuge"
-          }
-        }
-      }
-    },
-    "settings.psDeviceLogs": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Device logs"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geräteprotokolle"
-          }
-        }
-      }
-    },
-    "settings.psDiagnosticsNotice": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Messages and files are never collected. You review everything before it’s sent."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nachrichten und Dateien werden nie erfasst. Du prüfst alles vor dem Senden."
-          }
-        }
-      }
-    },
-    "settings.psDocuments": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documents"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dokumente"
-          }
-        }
-      }
-    },
-    "settings.psEmail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Email"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "E-Mail"
-          }
-        }
-      }
-    },
-    "settings.psEmailDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only while no app is installed"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur ohne installierte App"
-          }
-        }
-      }
-    },
-    "settings.psEmailNativeApp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not sent: your app notifies you"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht nötig: App installiert"
-          }
-        }
-      }
-    },
-    "settings.psExportDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A copy to download"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine Kopie zum Herunterladen"
-          }
-        }
-      }
-    },
-    "settings.psFindMe": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find me by username or number"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Über Nutzername oder Nummer finden"
-          }
-        }
-      }
-    },
-    "settings.psHideFromPeople": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide me from People"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht in Leute zeigen"
-          }
-        }
-      }
-    },
-    "settings.psHideFromPeopleDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your link still works"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Link funktioniert weiter"
-          }
-        }
-      }
-    },
-    "settings.psHistoryApps": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In the apps"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In den Apps"
-          }
-        }
-      }
-    },
-    "settings.psHistoryKeep": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep history in this browser"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlauf im Browser behalten"
-          }
-        }
-      }
-    },
-    "settings.psHistoryLoss": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If you lose your devices"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wenn deine Geräte weg sind"
-          }
-        }
-      }
-    },
-    "settings.psKeySaved": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gespeichert"
-          }
-        }
-      }
-    },
-    "settings.psLanguageAuto": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatic"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatisch"
-          }
-        }
-      }
-    },
-    "settings.psLanguageRegion": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Language and maps"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprache und Karten"
-          }
-        }
-      }
-    },
-    "settings.psLastActive": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last active"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt aktiv"
-          }
-        }
-      }
-    },
-    "settings.psLastActiveDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only people you’ve met"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur getroffene Leute"
-          }
-        }
-      }
-    },
-    "settings.psLook": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Look"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aussehen"
-          }
-        }
-      }
-    },
-    "settings.psMessageRequests": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Message requests"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nachrichtenanfragen"
-          }
-        }
-      }
-    },
-    "settings.psMessageRequestsDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From people you haven’t met"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Von Unbekannten"
-          }
-        }
-      }
-    },
-    "settings.psModelsNone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No on-device model is downloaded."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kein Modell auf diesem Gerät geladen."
-          }
-        }
-      }
-    },
-    "settings.psMutedSpaces": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Don’t suggest at"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht vorschlagen bei"
-          }
-        }
-      }
-    },
-    "settings.psNearbyDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Location stays on this device"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Standort bleibt auf diesem Gerät"
-          }
-        }
-      }
-    },
-    "settings.psNone": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "None"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine"
-          }
-        }
-      }
-    },
-    "settings.psNotificationsBlocked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications are blocked in this browser. Allow them in the site settings (the icon next to the address), then reload."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mitteilungen sind in diesem Browser blockiert. Erlaube sie in den Website-Einstellungen (Symbol neben der Adresse) und lade neu."
-          }
-        }
-      }
-    },
-    "settings.psPasskeys": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passkeys and devices"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passkeys und Geräte"
-          }
-        }
-      }
-    },
-    "settings.psPasskeysRow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passkeys"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Passkeys"
-          }
-        }
-      }
-    },
-    "settings.psProfile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profile"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profil"
-          }
-        }
-      }
-    },
-    "settings.psPublicAudio": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio in public posts"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio in öffentlichen Beiträgen"
-          }
-        }
-      }
-    },
-    "settings.psPublicAudioAsk": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask each time"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jedes Mal fragen"
-          }
-        }
-      }
-    },
-    "settings.psPublicAudioAudio": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Audio"
-          }
-        }
-      }
-    },
-    "settings.psPublicAudioTranscript": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcript"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transkript"
-          }
-        }
-      }
-    },
-    "settings.psReach": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Who can reach you"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wer dich erreichen kann"
-          }
-        }
-      }
-    },
-    "settings.psReadReceipts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Read receipts"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lesebestätigungen"
-          }
-        }
-      }
-    },
-    "settings.psReadReceiptsDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only if you both have them on"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur wenn ihr beide sie anhabt"
-          }
-        }
-      }
-    },
-    "settings.psRelay": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Always relay calls"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anrufe immer weiterleiten"
-          }
-        }
-      }
-    },
-    "settings.psRelayDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hides your IP address"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbirgt deine IP-Adresse"
-          }
-        }
-      }
-    },
-    "settings.psReminders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reminders"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erinnerungen"
-          }
-        }
-      }
-    },
-    "settings.psResetDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only on this device"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur auf diesem Gerät"
-          }
-        }
-      }
-    },
-    "settings.psResetLink": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset profile link"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Profil-Link zurücksetzen"
-          }
-        }
-      }
-    },
-    "settings.psResetLinkDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Old links stop working"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alte Links werden ungültig"
-          }
-        }
-      }
-    },
-    "settings.psScreenshotDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only one you want to share"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur einen, den du teilen willst"
-          }
-        }
-      }
-    },
-    "settings.psSeen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What others see"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was andere sehen"
-          }
-        }
-      }
-    },
-    "settings.psStorageDeleting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deleting"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Löschen"
-          }
-        }
-      }
-    },
-    "settings.psSummaries": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Summaries"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zusammenfassungen"
-          }
-        }
-      }
-    },
-    "settings.psTestDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checks each of your devices"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prüft jedes deiner Geräte"
-          }
-        }
-      }
-    },
-    "settings.psTheme": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Light or dark"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hell oder dunkel"
-          }
-        }
-      }
-    },
-    "settings.psThisDevice": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This device"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieses Gerät"
-          }
-        }
-      }
-    },
-    "settings.psUsernameDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your username: public, can’t be changed"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Nutzername: öffentlich, fest"
-          }
-        }
-      }
-    },
-    "settings.psWhereTheyArrive": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where they arrive"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wo sie ankommen"
-          }
-        }
-      }
-    },
-    "settings.psYourData": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your data"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deine Daten"
-          }
-        }
-      }
-    },
     "settings.reauthNote": {
       "extractionState": "manual",
       "localizations": {
@@ -102114,332 +98734,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bestätige, dass du es bist"
-          }
-        }
-      }
-    },
-    "settings.refinedAccount": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konto"
-          }
-        }
-      }
-    },
-    "settings.refinedApp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This app"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese App"
-          }
-        }
-      }
-    },
-    "settings.refinedCalls": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calls"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anrufe"
-          }
-        }
-      }
-    },
-    "settings.refinedCallsMet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "People I’ve met"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getroffene"
-          }
-        }
-      },
-      "comment": "Value of the Calls row: who can call you"
-    },
-    "settings.refinedCallsNote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One-to-one calls are only possible between people who’ve met in person."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anrufe zu zweit gehen nur zwischen Personen, die sich persönlich getroffen haben."
-          }
-        }
-      }
-    },
-    "settings.refinedCrossPosting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cross-posting"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crossposting"
-          }
-        }
-      }
-    },
-    "settings.refinedData": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export and import"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export und Import"
-          }
-        }
-      }
-    },
-    "settings.refinedHelp": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Help"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hilfe"
-          }
-        }
-      }
-    },
-    "settings.refinedMore": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehr"
-          }
-        }
-      }
-    },
-    "settings.refinedNotifications": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Notifications"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mitteilungen"
-          }
-        }
-      }
-    },
-    "settings.refinedOpenProfile": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open your profile"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Profil öffnen"
-          }
-        }
-      }
-    },
-    "settings.refinedPlan": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan and billing"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tarif und Abrechnung"
-          }
-        }
-      }
-    },
-    "settings.refinedPlanLine": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ plan"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tarif %1$@"
-          }
-        }
-      },
-      "comment": "plan is a plan name such as “Free” or “Plus”"
-    },
-    "settings.refinedPrivacy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privacy"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privatsphäre"
-          }
-        }
-      }
-    },
-    "settings.refinedRemoval": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Request removal"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entfernung beantragen"
-          }
-        }
-      }
-    },
-    "settings.refinedSafety": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your safety"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deine Sicherheit"
-          }
-        }
-      }
-    },
-    "settings.refinedShownIn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Where you are shown"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wo du gezeigt wirst"
-          }
-        }
-      },
-      "comment": "Row whose value is your own home city"
-    },
-    "settings.refinedStorage": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Storage and data"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Speicher und Daten"
-          }
-        }
-      }
-    },
-    "settings.refinedYou": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du"
           }
         }
       }
@@ -107480,23 +103774,6 @@
         }
       }
     },
-    "spaces.allDay": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "All day"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ganztägig"
-          }
-        }
-      }
-    },
     "spaces.allSpaces": {
       "extractionState": "manual",
       "localizations": {
@@ -107527,23 +103804,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trifft sich auch hier"
-          }
-        }
-      }
-    },
-    "spaces.closed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Closed"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geschlossen"
           }
         }
       }
@@ -107632,24 +103892,6 @@
           }
         }
       }
-    },
-    "spaces.distanceTo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ to %2$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ bis %2$@"
-          }
-        }
-      },
-      "comment": "Heading of the sheet that opens a maps app: \"2.1 km to xHain\""
     },
     "spaces.editSpace": {
       "extractionState": "manual",
@@ -107787,24 +104029,6 @@
         }
       }
     },
-    "spaces.filterFriendsBeen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Friends have been here"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Freunde waren hier"
-          }
-        }
-      },
-      "comment": "Filter switch: people you met have visited"
-    },
     "spaces.filterSaved": {
       "extractionState": "manual",
       "localizations": {
@@ -107908,24 +104132,6 @@
         }
       }
     },
-    "spaces.morePlaces": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More places"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weitere Orte"
-          }
-        }
-      },
-      "comment": "Heading: other addresses where this space meets"
-    },
     "spaces.navigate": {
       "extractionState": "manual",
       "localizations": {
@@ -107944,24 +104150,6 @@
       },
       "comment": "Round action button: scroll to the map/location (shown lowercase in English)"
     },
-    "spaces.navigateAway": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Navigate, %1$@ away"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Navigieren, %1$@ entfernt"
-          }
-        }
-      },
-      "comment": "Screen reader: button; {distance} is \"2.1 km\""
-    },
     "spaces.nearby": {
       "extractionState": "manual",
       "localizations": {
@@ -107978,24 +104166,6 @@
           }
         }
       }
-    },
-    "spaces.newSpace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New space"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neuer Space"
-          }
-        }
-      },
-      "comment": "Heading of the sheet that adds a space"
     },
     "spaces.nextPlace": {
       "extractionState": "manual",
@@ -108078,93 +104248,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Für diesen Beispiel-Space gibt es keine Website."
-          }
-        }
-      }
-    },
-    "spaces.openNow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open now"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jetzt geöffnet"
-          }
-        }
-      }
-    },
-    "spaces.openOn": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open on %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geöffnet: %1$@"
-          }
-        }
-      },
-      "comment": "Screen reader: the open days, a list of weekday names"
-    },
-    "spaces.openingHours": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opening hours"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnungszeiten"
-          }
-        }
-      }
-    },
-    "spaces.opensDay": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens %1$@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnet %1$@"
-          }
-        }
-      },
-      "comment": "{day} is a weekday name, \"Opens Monday\""
-    },
-    "spaces.opensToday": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens today"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Öffnet heute"
           }
         }
       }
@@ -108273,60 +104356,6 @@
         }
       }
     },
-    "spaces.showSpaces": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "No spaces"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld space"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %1$lld spaces"
-                }
-              }
-            }
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "zero": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Keine Spaces"
-                }
-              },
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Space anzeigen"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%1$lld Spaces anzeigen"
-                }
-              }
-            }
-          }
-        }
-      },
-      "comment": "Main button of the filter sheet; closes it"
-    },
     "spaces.signInToSave": {
       "extractionState": "manual",
       "localizations": {
@@ -108395,24 +104424,6 @@
         }
       }
     },
-    "spaces.streetAndCity": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Street, number and city"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Straße, Hausnummer und Stadt"
-          }
-        }
-      },
-      "comment": "Placeholder of the address search"
-    },
     "spaces.tabAbout": {
       "extractionState": "manual",
       "localizations": {
@@ -108446,168 +104457,6 @@
           }
         }
       }
-    },
-    "spaces.type": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Type"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Art"
-          }
-        }
-      },
-      "comment": "The kind of space (makerspace, library …)"
-    },
-    "spaces.typeArtStudio": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Art studio"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atelier"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeCommunityCafe": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Community café"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Community-Café"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeCommunityCentre": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Community centre"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nachbarschaftszentrum"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeCommunityGarden": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Community garden"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemeinschaftsgarten"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeLibrary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Library"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bibliothek"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeMakerspace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Makerspace"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Makerspace"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeRepairCafe": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repair café"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repair-Café"
-          }
-        }
-      },
-      "comment": "Type of space"
-    },
-    "spaces.typeYouthCulture": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Youth and culture"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jugend und Kultur"
-          }
-        }
-      },
-      "comment": "Type of space"
     },
     "spaces.unavailableBody": {
       "extractionState": "manual",
@@ -108739,42 +104588,6 @@
         }
       },
       "comment": "Round action button (shown lowercase in English)"
-    },
-    "spaces.whatIsASpace": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A real place run by a community, open to everyone, where you can drop in regularly."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein echter Ort, den eine Community betreibt, offen für alle, wo man regelmäßig vorbeikommen kann."
-          }
-        }
-      },
-      "comment": "Friendly line where a space is added: what counts as a space"
-    },
-    "spaces.whatLike": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What is it like there?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wie ist es dort?"
-          }
-        }
-      },
-      "comment": "Placeholder of the description of a new space"
     },
     "stickers.a11yBackToPacks": {
       "extractionState": "manual",
