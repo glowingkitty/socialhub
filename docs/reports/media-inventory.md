@@ -374,3 +374,9 @@ The PDF embeds the project's Lexend Deca fonts and uses its Terracotta tokens.
 Lucide ones (`frontend/src/lib/design/generated/lucide.ts`, made by `design-system/icons.mjs`); the
 others are read only by the drawing scripts: `lucide/` (130, Lucide 1.96.0, ISC), `simple/` (1,
 Simple Icons 16.36.0, CC0), `crosspost/` (5) and `figma/` (5), copies of the files described above.
+
+## Refined design pictures by type
+
+`frontend/src/lib/type-pictures.ts`: eight drawings for events, spaces and projects without a
+picture. Original vector drawings made for this project's boards (`docs/ui/refined/gen3.py`),
+drawn by code; no files.
