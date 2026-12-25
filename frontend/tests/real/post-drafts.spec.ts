@@ -69,19 +69,21 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     await page.goto('/#posts');
     const composer = composerOf(page);
     const createSheet = page.getByRole('dialog', { name: 'Create post', exact: true });
+    const refined = await isRefined(page);
+    if (!refined) {
+      // The floating + is hidden while the expanded composer is on screen, so the draft starts in the sheet.
+      await page.getByRole('button', { name: 'Create post', exact: true }).click();
+      await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
+    }
     await composer.getByRole('textbox', { name: 'Your post' }).fill('Picnic by the canal');
     const chooser = page.waitForEvent('filechooser');
     await openPostAttachmentChooser(composer);
     await (await chooser).setFiles({ name: 'canal.jpg', mimeType: 'image/jpeg', buffer: await drawn(page, '#2f8f5b') });
-    const refined = await isRefined(page);
     if (refined) {
       // Refined: the box is written in where it stands. While it is open there is no plus and no sheet.
       await expect(composer).toHaveAttribute('data-expanded', 'true');
       await expect(page.getByRole('button', { name: 'Create post', exact: true })).toHaveCount(0);
       await expect(createSheet).toHaveCount(0);
-    } else {
-      await page.getByRole('button', { name: 'Create post', exact: true }).click();
-      await expect(createSheet.getByRole('form', { name: 'Create a post' })).toBeVisible();
     }
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible({ timeout: 60_000 });

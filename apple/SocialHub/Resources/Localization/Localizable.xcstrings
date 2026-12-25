@@ -24180,6 +24180,23 @@
       },
       "comment": "Apple: notification after posting finished in the background"
     },
+    "composer.backgroundTaskScheduling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduling your post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag wird geplant"
+          }
+        }
+      }
+    },
     "composer.backgroundTaskTitle": {
       "extractionState": "manual",
       "localizations": {
@@ -24262,6 +24279,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird veröffentlicht…"
+          }
+        }
+      }
+    },
+    "composer.barScheduling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduling your post…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitrag wird geplant…"
           }
         }
       }
@@ -27974,6 +28008,74 @@
         }
       },
       "comment": "moderation/legal wording. {date} is a formatted date"
+    },
+    "composer.scheduledOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled for %1$@ at %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplant für %1$@ um %2$@"
+          }
+        }
+      }
+    },
+    "composer.scheduledToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled for today at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplant für heute um %1$@"
+          }
+        }
+      }
+    },
+    "composer.scheduledTomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled for tomorrow at %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplant für morgen um %1$@"
+          }
+        }
+      }
+    },
+    "composer.scheduling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduling…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird geplant…"
+          }
+        }
+      }
     },
     "composer.shared": {
       "extractionState": "manual",

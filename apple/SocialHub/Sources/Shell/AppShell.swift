@@ -107,6 +107,7 @@ struct AppShell: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var collapsedControls: AppSection?
+    @State private var postsComposerExpanded = false
     @State private var chromeHidden = false
     @State private var keyboardOpen = false
     @State private var dockedKeyboardTop: CGFloat?
@@ -149,6 +150,9 @@ struct AppShell: View {
             let shareFull = !wide && model.topRoute == .shareProfile
             let ownPane = model.topRoute?.isOwnProfile == true
             let hidden = chromeHidden && !paneOpen && !keepControlsVisible
+            // Phones: the menu, share and profile buttons sit over the page and covered the first line
+            // while writing (owner, 23 Dec 2026). They go with the other Posts buttons (`showFabs`).
+            let writingPost = !wide && model.section == .posts && model.topRoute == nil && postsComposerExpanded
             // Phones, a detail screen other than a chat or Share: only the back button top left.
             let backAtTop: Bool = {
                 guard !wide, let route = model.topRoute else { return false }
@@ -249,7 +253,8 @@ struct AppShell: View {
                     }
                 }
 
-                if !chatOwnsTop && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
+                // Removed while writing, not only transparent: the buttons stayed reachable for VoiceOver.
+                if !chatOwnsTop && !writingPost && (model.section != .profile || model.topRoute?.keepsTopBarFromOwnProfile == true) && !shareFull && (wide || !ownPane) {
                     VStack(spacing: 0) {
                         TopBar(openMenu: { toggle(.menu) },
                                // A guest first chooses a username and accepts the terms (web `openOwn`).
@@ -327,6 +332,7 @@ struct AppShell: View {
                 ShellProfileLayers()
                 ShellDialogLayers(keyboardTop: keyboardTop)
             })
+            .onPreferenceChange(PostsComposerExpanded.self) { postsComposerExpanded = $0 }
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)
             .environment(\.scrollChrome, chrome)
@@ -546,7 +552,7 @@ struct AppShell: View {
                               hidden: Bool) -> some View {
         let section = model.section == .addContact ? .people : model.section
         let phoneDetail = !wide && model.topRoute != nil
-        let showFabs = !phoneDetail && model.section != .profile
+        let showFabs = !phoneDetail && model.section != .profile && !(section == .posts && postsComposerExpanded)
         let peopleProfileOpen = switch model.topRoute {
         case .person, .contact: section == .people
         default: false
@@ -746,6 +752,8 @@ struct ContextPane: View {
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        // Its own element, so the open screen inside keeps its identifier (chat-screen).
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("context-pane")
     }
 }
