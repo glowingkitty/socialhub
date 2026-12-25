@@ -229,7 +229,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await action(row(page, 'Meet by the blue gate'), 'Copy');
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Meet by the blue gate');
     await action(original, 'Reply');
-    await expect(bobPage.getByRole('button', { name: new RegExp(`Reply to ${alice.username}`) })).toBeVisible();
+    await expect(bobPage.getByRole('button', { name: new RegExp(`Reply to ${alice.username} Meet by the blue gate`) })).toBeVisible();
     await text(bobPage, 'I will bring tools');
     await row(bobPage, 'I will bring tools').getByRole('button', { name: /Meet by the blue gate/ }).click();
     await expect(original).toBeInViewport();

@@ -85,6 +85,9 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     const wire = record([page, bobPage, carolPage]);
     captions.endStep('Three accounts; Alice has met Bob and Carol.');
 
+    // "Connection accepted" can lie over the chat's header: close it, as a person would.
+    await page.addLocatorHandler(page.locator('.notification-banner'), (banner) => banner.locator('.notification-close').click());
+
     // Create: the plus opens the chooser; "New group" is its first entry.
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();
