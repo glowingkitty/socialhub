@@ -16,21 +16,24 @@ interface Props {
   onEdit?: () => void;
   /** Refined design: opens all interests as a page of the sheet (`InterestOptions`). */
   onOpen?: () => void;
+  /** Refined design: events and spaces have tags, people have interests. */
+  tags?: boolean;
 }
 
 /**
  * The Interests group inside an existing filter menu (People, Events, Spaces). Matches any
  * selected interest; everything is compared on this device.
  */
-export default function InterestFilter({ options, selected, onChange, mine, onEdit, onOpen }: Props) {
+export default function InterestFilter({ options, selected, onChange, mine, onEdit, onOpen, tags = false }: Props) {
   useLanguage();
   if (!options.length) return null;
   const on = new Set(selected.map(matchKey));
   const choices = (keys: string[]) => keys.map((key) => ({ id: key, label: interestLabel(key), icon: interestIcon(key), hint: isShared(key, mine) ? t("interests.a11yAlsoYoursSuffix") : undefined }));
   if (REFINED) {
     const chosen = options.filter((key) => on.has(matchKey(key))).sort((a, b) => selected.findIndex((key) => matchKey(key) === matchKey(a)) - selected.findIndex((key) => matchKey(key) === matchKey(b)));
-    return <FilterRow icon="sparkles" title={t("interests.title")} value={chosen.length ? String(chosen.length) : t("people.filterAny")} onOpen={onOpen}>
-      <ChoicePills label={t("interests.title")} selected={chosen} onChange={onChange} choices={choices(fittingInterests(options, chosen))} />
+    const title = t(tags ? "interests.tags" : "interests.title");
+    return <FilterRow icon={tags ? "tag" : "sparkles"} title={title} value={chosen.length ? String(chosen.length) : t("people.filterAny")} onOpen={onOpen}>
+      <ChoicePills label={title} selected={chosen} onChange={onChange} choices={choices(fittingInterests(options, chosen))} />
     </FilterRow>;
   }
   return (

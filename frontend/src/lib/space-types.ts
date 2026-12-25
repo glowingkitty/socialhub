@@ -29,5 +29,11 @@ export function spaceTypeChoices(current = "") {
   const list = SPACE_TYPES.map(({ value, icon, label }) => ({ id: value, icon, label: t(label) }));
   return current.trim() && !typeOf(current) ? [{ id: current, icon: "door-open" as const, label: current }, ...list] : list;
 }
+/** Does a stored type belong to one of the chosen ones? Older spellings count where they mean the same ("Hackerspace" is a makerspace). */
+export function matchesSpaceTypes(category: string, types: string[]): boolean {
+  if (!types.length) return true;
+  const known = typeOf(category)?.value ?? (/hacker|hack\s*&|maker|fab\s*-?lab/i.test(category) ? SPACE_TYPES[0].value : category);
+  return types.includes(known);
+}
 /** The stored spelling of a known type ("library" → "Library"). */
 export const storedSpaceType = (category: string) => typeOf(category)?.value ?? category;

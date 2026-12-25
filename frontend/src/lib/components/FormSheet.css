@@ -30,13 +30,13 @@ dialog.form-sheet .bottom-sheet-picture > :is(img, svg, video) { height: 100%; }
 .sheet-audience label:has(:checked) { background: var(--accent); color: var(--inverse); }
 .sheet-audience label:has(:focus-visible) { outline: 3px solid var(--focus-ring); }
 .sheet-audience label:has(:disabled:not(:checked)) { opacity: .4; }
-.sheet-audience input, .sheet-audience input:disabled { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.sheet-audience input { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; background: none !important; opacity: 0 !important; }
 .sheet-search { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px; border-radius: 26px; background: var(--sheet-field); }
 .sheet-search > svg { flex: none; color: var(--accent); }
 .sheet-search input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 1rem; }
 .sheet-group { overflow: hidden; border-radius: 26px; background: var(--sheet-field); }
 .sheet-toggle { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 6px 14px 6px 16px; font-size: 1rem; }
-.sheet-toggle + .sheet-toggle { border-top: 1px solid var(--line); }
+.sheet-toggle + :is(.sheet-toggle, .filter-list-row) { border-top: 1px solid var(--line); }
 .sheet-toggle > svg { flex: none; color: var(--accent); }
 .sheet-toggle > span { flex: 1; min-width: 0; }
 .sheet-toggle small { display: block; color: color-mix(in srgb, var(--ink) 80%, transparent); font-size: .8125rem; line-height: 1.35; }

@@ -41,7 +41,8 @@
 .here-now-empty, .here-now-hidden { font-size: .85rem; color: var(--muted); }
 
 /* Refined (docs/ui/refined, `S4PhCheckin`). */
-.checkin-sheet.refined .bottom-sheet-picture > :is(img, svg) { height: 156px; }
+.checkin-sheet.refined .bottom-sheet-picture { height: 146px; }
+[data-design="refined"] .checkin-sheet.refined .bottom-sheet-picture > :is(img, svg) { height: 100%; }
 .checkin-sheet.refined .bottom-sheet-content { display: grid; gap: 16px; text-align: center; }
 .checkin-here { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: .9375rem; }
 .checkin-here > span { display: flex; }

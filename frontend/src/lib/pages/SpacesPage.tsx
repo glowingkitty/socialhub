@@ -25,6 +25,9 @@ import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
 import Lucide from "#lib/components/Lucide";
 import { REFINED } from "#lib/refined";
+import { SpaceFilterSheet } from "#lib/components/GatheringFilterSheet";
+import { isOpenNow, noSpaceNarrowing, spaceNarrowingCount, withinDistance } from "#lib/gathering-filters";
+import { matchesSpaceTypes } from "#lib/space-types";
 import SpaceOpen, { type SpaceSection } from "#lib/components/SpaceOpen";
 import { goto } from "#lib/router";
 import { SECTION_ICONS } from "#lib/refined-icons";
@@ -102,6 +105,7 @@ export default function SpacesPage({
     selectionOverride: null as string | null,
     filter: "all",
     interests: [] as string[],
+    narrowing: noSpaceNarrowing,
     editingSpace: null as SpaceItem | null,
     detailTab: (REFINED ? "events" : "about") as "about" | "events" | "communities" | "met" | "people" | "pictures",
     creatingEvent: false,
@@ -147,8 +151,13 @@ export default function SpacesPage({
     ? [...new Set([selected.host, selected.hostId ? personById(selected.hostId).name : undefined])]
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
+  const narrowed = spaceNarrowingCount(state.narrowing) > 0;
+  const cityHere = knownCity(circleContext(sample ? sampleMe : demo.me).city);
   let items = allItems.filter(
     (item) =>
+      (!narrowed || (matchesSpaceTypes(item.category, state.narrowing.types) && (!state.narrowing.open || isOpenNow(item.hours, new Date())) &&
+        (!state.narrowing.friends || item.visitors.length > 0) &&
+        withinDistance(state.narrowing.distance, cityHere, REAL_BACKEND && !item.dummy && item.latitude === undefined ? undefined : gatheringPoint(item), distanceKm))) &&
       (state.filter === "all" || !item.dummy && item.saved) &&
       matchesInterests(item.interests, state.interests) &&
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
@@ -165,7 +174,7 @@ export default function SpacesPage({
   const nearest = (list: SpaceItem[]) => sortOf("spaces") === "name" ? list
     : savedFirst(list, knownCity(here), gatheringPoint, distanceKm);
   // The refined list opens with the saved spaces, whatever city they are in.
-  const pinned = REFINED && sortOf("spaces") !== "name" && state.filter === "all" && !state.interests.length && !state.locationFilter && !query.trim()
+  const pinned = REFINED && sortOf("spaces") !== "name" && state.filter === "all" && !narrowed && !state.interests.length && !state.locationFilter && !query.trim()
     ? listItems.filter(item => item.saved && !item.dummy) : [];
   const savedGroup: ListGroup<SpaceItem>[] = pinned.length ? [{ key: "saved", heading: { title: t("spaces.saved") }, items: nearest(pinned) }] : [];
   const groups = [...savedGroup, ...group(nearest(listItems.filter(item => !item.dummy && !pinned.includes(item))), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
@@ -518,7 +527,9 @@ export default function SpacesPage({
               >
                 {t("common.spaces")}
               </h1>
-              <FilterPanel section="spaces" count={listItems.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
+              {REFINED ? <SpaceFilterSheet count={listItems.length} filter={state.filter} onFilter={(value) => { state.filter = value as typeof state.filter; }}
+                interests={state.interests} onInterests={(value) => { state.interests = value; }} options={interestOptions(allItems.map((item) => item.interests), mine)} mine={mine}
+                value={state.narrowing} onChange={(value) => { state.narrowing = value; }} /> : <FilterPanel section="spaces" count={listItems.length} active={state.filter !== "all" || state.interests.length > 0} activeCount={Number(state.filter !== "all") + state.interests.length} onReset={() => { state.filter = "all"; state.interests = []; }}>
                   <div
                     aria-label={t("spaces.filterSpaces")}
                     className={["sc-spacespage", "filters"]
@@ -552,13 +563,13 @@ export default function SpacesPage({
                   </div>
                   <InterestFilter options={interestOptions(allItems.map((item) => item.interests), mine)} selected={state.interests}
                     mine={mine} onChange={(selected) => (state.interests = selected)} />
-                </FilterPanel>
+                </FilterPanel>}
               <SectionList
                 section="spaces"
                 groups={groups}
                 empty={
                   <p className={["sc-spacespage", "empty"].filter(Boolean).join(" ")}>
-                    {gatheringEmptyText("space", { search: query, filter: state.filter, interests: state.interests })}
+                    {gatheringEmptyText("space", { search: query, filter: state.filter, interests: state.interests, narrowed })}
                   </p>
                 }
               >

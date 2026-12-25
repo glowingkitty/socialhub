@@ -90,13 +90,15 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "en-US" });
     page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
     for (const name of names) {
-      const [path, press] = name.split(":");
+      const [path, press] = name.replace("+filter", "").split(":");
       const [view, section] = path.split("@");
       await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));
       await page.waitForTimeout(name.startsWith("app-") ? 1500 : 250);
+      // "app-events+filter": the list with its filter sheet.
+      if (name.endsWith("+filter")) { await page.locator("button[popovertarget]:visible").first().click(); await page.waitForTimeout(600); }
       if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
       if (name.startsWith("app-settings")) { await page.getByRole("button", { name: "Open menu" }).click(); await page.locator(".settings-me").waitFor(); }
       if (name.startsWith("app-settings-")) await page.locator(`[data-settings-group="${name.slice(13)}"] button`).click();

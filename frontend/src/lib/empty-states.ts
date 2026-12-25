@@ -8,10 +8,12 @@ export type GatheringFilter = "all" | "going" | "interested" | "saved";
 
 export function gatheringEmptyText(kind: "event" | "space", options: {
   search: string; filter: GatheringFilter | string; interests: readonly string[]; nothingText?: string;
+  /** Another filter (when, distance, type …) is on. */
+  narrowed?: boolean;
 }): string {
   if (options.filter === "going") return t("events.emptyGoing");
   if (options.filter === "saved") return t("spaces.emptySaved");
-  const narrowed = !!options.search.trim() || options.interests.length > 0 || options.filter === "interested";
+  const narrowed = !!options.search.trim() || options.interests.length > 0 || options.narrowed || options.filter === "interested";
   if (narrowed) return kind === "event" ? t("events.emptyNoMatch") : t("spaces.emptyNoMatch");
   return options.nothingText ?? (kind === "event" ? t("events.emptyNone") : t("spaces.emptyNone"));
 }
