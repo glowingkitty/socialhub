@@ -317,7 +317,7 @@ export default function PrivateMessengers({ person, contact, shared = [], draftE
         })}
         {compact ? <li className="reach-toggle" key="toggle" data-component="PrivateMessengers">
           <button type="button" aria-expanded={allShown} aria-label={allShown ? t("people.reachLess") : entries.length > REACH_SHOWN ? t("people.reachMore", { count: entries.length - REACH_SHOWN }) : t("people.reachEditLabel")}
-            onClick={() => { setExpanded(!allShown); setEditing(false); setForm(null); }}>{allShown ? <Lucide name="chevron-up" size={26} /> : entries.length > REACH_SHOWN ? `+${entries.length - REACH_SHOWN}` : <Lucide name="plus" size={26} />}</button>
+            onClick={() => { setExpanded(!allShown); setEditing(false); setForm(null); }}>{allShown ? <Lucide name="chevron-up" size={26} /> : entries.length > REACH_SHOWN ? ["+", entries.length - REACH_SHOWN].join("") : <Lucide name="plus" size={26} />}</button>
         </li> : null}
         {(allShown ? missing : []).map((field) => (
           <li key={`add-${field}`} data-suggest={field} data-component="PrivateMessengers">
