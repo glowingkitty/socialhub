@@ -13,7 +13,7 @@ import { appleRelevant } from './apple-relevant.mjs';
  * may come along when they are exactly dev's version (`sameAsDev`): main still has outdated ones, and with the
  * repaired tests inside the release they have to pass on it instead of being excused (25 Dec 2026). */
 export const outside = (changed, sameAsDev = () => false) => changed.filter((file) => !/^crates\/socialhub-server\/(?:src|tests)\/.+\.rs$/.test(file)
-  && !(/^frontend\/tests\/real\/[\w-]+\.ts$/.test(file) && sameAsDev(file)));
+  && !(/^frontend\/tests\/real\/[\w-]+(?:\.spec)?\.ts$/.test(file) && sameAsDev(file)));
 
 async function run(revision) {
   if (!isSha(revision ?? '')) throw new Error('usage: hotfix-check.mjs FULL_SHA');
