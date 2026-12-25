@@ -92,6 +92,10 @@ test("edit event: delete asks first, who can see it stays", async ({ page }) => 
 });
 
 test("new space: what counts as one, a fixed list of types, the address from the map", async ({ page }) => {
+  await page.addInitScript(() => {
+    (globalThis as { saved?: number }).saved = 0;
+    document.addEventListener("submit", () => { (globalThis as { saved?: number }).saved!++; }, true);
+  });
   await openRefined(page, "SpaceComposer");
   const sheet = page.getByRole("dialog");
   await expect(sheet).toContainText("A real place run by a community");
@@ -104,7 +108,11 @@ test("new space: what counts as one, a fixed list of types, the address from the
   await sheet.getByRole("searchbox", { name: "Location" }).press("Enter");
   await sheet.getByRole("button", { name: "Community Workshop, 10 Canal Road, Berlin" }).click();
   await sheet.getByRole("button", { name: "Save", exact: true }).click();
+  // "Save" only goes back to the form: the space is not created before "Create" is pressed.
   await expect(sheet.getByRole("button", { name: "Create", exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => (globalThis as { saved?: number }).saved)).toBe(0);
+  await sheet.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (globalThis as { saved?: number }).saved)).toBe(1);
   await healthy(page);
 });
 

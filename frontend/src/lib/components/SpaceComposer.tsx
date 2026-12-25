@@ -98,8 +98,9 @@ export default function SpaceComposer({ space, onClose, onSave, requirePoint, lo
     const titles = { main: t(space ? "spaces.editSpace" : "spaces.newSpace"), address: t("shell.location"), tags: t("interests.tags"), places: t("spaces.morePlaces") };
     return <BottomSheet className="form-sheet" heading={titles[page]} note={main && !space ? t("spaces.whatIsASpace") : undefined} picture={<TypePicture type={type} />} tint={typePictureColour(type)} data-component="SpaceComposer" data-page={page}
       closeDisabled={saving} closeLabel={main ? undefined : t("common.back")} onClose={() => main ? onClose() : setPage("main")}
-      footer={main ? <MainButton type="submit" form={formId} icon="check" name={space && !saving ? t("events.saveChanges") : undefined} label={saving ? t("events.saving") : t(space ? "common.save" : "events.create")} disabled={saving || missing} />
-        : <MainButton icon="check" label={t("common.save")} onClick={() => setPage("main")} />}>
+      // Two buttons, never one that changes: a press on "Save" must not end as a press on "Create".
+      footer={main ? <MainButton key="create" type="submit" form={formId} icon="check" name={space && !saving ? t("events.saveChanges") : undefined} label={saving ? t("events.saving") : t(space ? "common.save" : "events.create")} disabled={saving || missing} />
+        : <MainButton key="page" icon="check" label={t("common.save")} onClick={() => setPage("main")} />}>
       <form id={formId} className="form-sheet-page" hidden={!main} aria-label={titles.main} onSubmit={(event) => { event.stopPropagation(); void save(event); }}>
         <input className="sheet-field title" required maxLength={120} aria-label={t("shell.spaceName")} placeholder={t("shell.spaceName")} value={title} onChange={(event) => setTitle(event.target.value)} />
         <textarea className="sheet-field" rows={2} maxLength={4000} aria-label={t("shell.description")} placeholder={t("spaces.whatLike")} value={description} onChange={(event) => setDescription(event.target.value)} />

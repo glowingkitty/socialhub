@@ -21,6 +21,7 @@ import NavigateAction from "./NavigateAction";
 import { MapCard, OpenedBlock, OpenedPage, PictureCredits, PictureMosaic } from "./OpenedItem";
 import PersonGrid from "./PersonGrid";
 import ProfileSections from "./ProfileSections";
+import RoundButton from "./RoundButton";
 import SpaceHours, { HoursList } from "./SpaceHours";
 import TypePicture from "./TypePicture";
 
@@ -73,7 +74,6 @@ export default function SpaceOpen({ space, section, onSection, events, communiti
         {places.slice(1).map((place) => <p key={place.id}><Highlight text={place.address} query={query} /></p>)}
       </OpenedBlock> : null}
       {space.website ? <a className="host-pill" href={space.website} target="_blank" rel="noopener noreferrer"><span className="host-pill-icon"><Lucide name="globe" size={22} /></span>{t("spaces.website")}</a> : null}
-      {space.own && !sample ? <button type="button" className="host-pill" onClick={onEdit}><span className="host-pill-icon"><Lucide name="pencil" size={22} /></span>{t("spaces.editSpace")}</button> : null}
       {space.listingSource ? <p className="gathering-source">
         <a href={space.listingSource.url} target="_blank" rel="noopener noreferrer nofollow">{space.listingSource.name}</a>
         {listingAttribution(space.listingSource) ? <> · {listingAttribution(space.listingSource)}</> : null}
@@ -106,7 +106,8 @@ export default function SpaceOpen({ space, section, onSection, events, communiti
       </div>
       <SpaceHours hours={space.hours} onOpen={() => onSection("about")} />
       <ActionRow
-        start={<NavigateAction round={60} distance={distance} place={{ name: space.title, address: space.address || space.title, latitude: space.latitude, longitude: space.longitude }} />}
+        // Your own space has its pencil where your own event has it; the map card in About still navigates.
+        start={space.own && !sample ? <RoundButton icon="pencil" label={t("spaces.editSpace")} tone="soft" size={60} iconSize={26} onClick={onEdit} /> : <NavigateAction round={60} distance={distance} place={{ name: space.title, address: space.address || space.title, latitude: space.latitude, longitude: space.longitude }} />}
         main={{ icon: "bookmark", filled: space.saved, label: t(space.saved ? "spaces.saved" : "spaces.save"), className: space.saved ? "chosen" : undefined, "aria-pressed": space.saved, disabled: sample || !!space.dummy, onClick: () => saveSpace(space) }}
         end={space.dummy ? null : <GatheringShare kind="space" id={space.id} round />} />
       {space.dummy ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}

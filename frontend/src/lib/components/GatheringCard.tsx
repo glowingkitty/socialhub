@@ -43,7 +43,7 @@ export default function GatheringCard(props: Props) {
   useStore();
   const { kind, item, onOpen, compact = false, query } = props;
   const isEvent = (record: EventItem | SpaceItem): record is EventItem =>
-    "attendees" in record;
+    kind === "event" && "attendees" in record;
   const familiar = (isEvent(item) ? goingPeople(item) : item.visitors).map(
     personById,
   );

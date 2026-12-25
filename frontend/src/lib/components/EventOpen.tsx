@@ -101,7 +101,7 @@ export default function EventOpen({ event, sessions, hasConference, interested, 
         : <div className="host-pill">{host ? <img src={avatarSrc(host)} alt="" /> : <span className="host-pill-icon"><Lucide name="users" size={22} /></span>}<span><small>{t("events.hostedBy")}</small>{hostName}</span></div> : null}
       {session && hasConference ? <button type="button" className="button outline conference-back" onClick={() => onEvent(event.parentEventId!)}>{t("events.viewConferenceSchedule")}</button> : null}
       <EventLinks event={event} />
-      {!event.listingSource && !own ? <EventRsvp event={event} disabled={sample || !!event.dummy} /> : null}
+      {!event.listingSource ? <EventRsvp event={event} disabled={sample || !!event.dummy} /> : null}
       {event.imported ? <ImportedFooter event={event} /> : null}
       {!event.dummy && (event.rsvp || event.body || !sample) ? <EventActions event={event} disabled={sample} onDeleted={onBack} editElsewhere /> : null}
       {!event.dummy ? <div className="catalog-removal-footer"><CatalogRemoval target={{ kind: "event", id: event.id }} /></div> : null}
