@@ -185,7 +185,9 @@ try {
   // Older workflow versions on dev run all three platforms and take no red-on-dev list.
   const selectiveWorkflow = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('known_red:');
   const testsWorkflow = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('tier1_tests:');
-  const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', 'apple/CoreHeaders',
+  // The core is built by crate name (build-core.sh) and nothing in it depends on the server crate; a changed
+  // dependency still counts through Cargo.toml and Cargo.lock. Same list as "Verify inputs" in apple.yml.
+  const nativePaths = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain*', '.cargo', 'crates', ':(exclude)crates/socialhub-server', 'apple/CoreHeaders',
     'apple/SignalImportHeaders', 'apple/scripts/build-core.sh', 'apple/scripts/prepare-summary-runtime.sh'];
   const xcodeOf = (commit) => (git('show', `${commit}:.github/workflows/apple.yml`).match(/DEVELOPER_DIR: (.+)/) ?? [])[1];
   const reusableNative = () => {

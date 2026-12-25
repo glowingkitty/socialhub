@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { appCrates, appleRelevant, pathDependencies } from './apple-relevant.mjs';
 
 const tomls = {
@@ -55,4 +56,21 @@ test('the nightly workflow is not used by Tier 1, so changing it needs no Tier 1
   assert.equal(needed('tests/release-exceptions.json'), false, 'server releases only');
   assert.equal(needed('tests/core-flows.json'), true);
   assert.equal(needed('.github/apple-daily.py'), true);
+});
+
+test('a finished core is reused over server changes only while no app crate uses the server', () => {
+  const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+  const toml = (name) => { try { return read(`crates/${name}/Cargo.toml`); } catch { return null; } };
+  const apps = appCrates(toml);
+  assert.ok(apps.has('socialhub-apple-core') && apps.has('socialhub-client-core'), [...apps].join(', '));
+  assert.ok(!apps.has('socialhub-server'), 'an app crate uses the server: remove the exclusion in submit.mjs and apple.yml');
+  // Built by name: a workspace build could pull features of the server's packages into the core.
+  const builds = read('apple/scripts/build-core.sh').split('\n').filter((line) => /\bcargo\b.*\bbuild\b/.test(line));
+  assert.ok(builds.length && builds.every((line) => / -p socialhub-/.test(line) && !/--workspace|--all\b/.test(line)), builds.join('\n'));
+  // The host picks the core and the runner verifies it: both compare the same paths.
+  const host = read('scripts/ci/submit.mjs').match(/const nativePaths = \[([^\]]+)\]/)[1].match(/'[^']+'/g).map((path) => path.slice(1, -1));
+  const runner = read('.github/workflows/apple.yml').match(/git diff --exit-code "\$NATIVE_COMMIT" "\$SOURCE_COMMIT" -- (.+)/)[1]
+    .match(/'[^']+'|\S+/g).map((path) => path.replace(/^'|'$/g, ''));
+  assert.deepEqual(host, runner);
+  assert.ok(host.includes(':(exclude)crates/socialhub-server'));
 });

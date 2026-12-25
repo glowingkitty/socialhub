@@ -209,7 +209,7 @@ jobs:
         run: |
           [[ "$NATIVE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags --depth=1 origin "$NATIVE_COMMIT"
-          git diff --exit-code "$NATIVE_COMMIT" "$SOURCE_COMMIT" -- Cargo.toml Cargo.lock 'rust-toolchain*' .cargo crates apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh
+          git diff --exit-code "$NATIVE_COMMIT" "$SOURCE_COMMIT" -- Cargo.toml Cargo.lock 'rust-toolchain*' .cargo crates ':(exclude)crates/socialhub-server' apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh apple/scripts/prepare-summary-runtime.sh
       - name: Download verified native dependencies
         if: inputs.native_run != '' && (matrix.platform != 'kit' || steps.core-smoke.outputs.run == 'true')
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
