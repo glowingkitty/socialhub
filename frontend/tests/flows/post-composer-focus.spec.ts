@@ -174,3 +174,30 @@ test('nothing floats over the text while writing, and the controls come back', a
   await text.blur();
   await expect(profile).toBeVisible();
 });
+
+test('focus moved to another control right after a picker closes stays there', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_success, failure) => failure?.({
+      code: 1, message: 'Permission denied', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3,
+    });
+  });
+  const { composer, field } = await openComposer(page);
+  await field.pressSequentially('Hello');
+  await composer.getByRole('button', { name: 'Add location' }).press('Enter');
+  const city = composer.getByRole('button', { name: /^Just the city/ });
+  await expect(city).toBeVisible();
+  // Close the picker and focus the new button before the next frame, as a fast keyboard user can.
+  await city.evaluate((button) => {
+    (button as HTMLElement).click();
+    return new Promise<void>((resolve) => queueMicrotask(() => {
+      document.querySelector<HTMLElement>('[data-post-composer] button[aria-label^="Remove location"]')?.focus();
+      resolve();
+    }));
+  });
+  const remove = composer.getByRole('button', { name: /^Remove location/ });
+  await expect(remove).toBeFocused();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(remove).toHaveCount(0);
+});

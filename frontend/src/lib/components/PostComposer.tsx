@@ -731,9 +731,13 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       refocusAfterPicker.current = false;
       // Closed by a press outside the composer: that leaves writing too, so no focus comes back.
       if (!state.textEngaged) return;
+      const focusAtClose = document.activeElement;
       requestAnimationFrame(() => {
         // Not when another picker opened meanwhile: the focus belongs to it (as on Apple).
         if (state.publishing || state.picker) return;
+        // Nor when the person already moved on to another control: its key press must reach it.
+        const now = document.activeElement;
+        if (now && now !== document.body && now !== focusAtClose) return;
         field.current?.focus({ preventScroll: true });
       });
     }
