@@ -135,19 +135,22 @@ test('any file: icon, name, size, PDF in the viewer, a warning before risky file
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
 
+  // Files that are on this device open from their row and have no Download button (15 Dec 2026).
+  await expect(log(page).getByRole('button', { name: /^Download / })).toHaveCount(0);
   // A script: a warning first; Cancel keeps it closed, Download anyway saves it.
-  await log(page).getByRole('button', { name: 'Download setup.sh', exact: true }).click();
+  const script = log(page).getByRole('button', { name: /^Open setup\.sh/ });
+  await script.click();
   const warning = page.getByRole('alertdialog', { name: 'Open this file?' });
   await expect(warning).toContainText('can run code on your device');
   await warning.getByRole('button', { name: 'Cancel' }).click();
   await expect(warning).toHaveCount(0);
-  await log(page).getByRole('button', { name: 'Download setup.sh', exact: true }).click();
+  await script.click();
   const saved = page.waitForEvent('download');
   await warning.getByRole('button', { name: 'Download anyway' }).click();
   expect((await saved).suggestedFilename()).toBe('setup.sh');
   // A harmless file downloads at once.
   const text = page.waitForEvent('download');
-  await log(page).getByRole('button', { name: 'Download notes.txt', exact: true }).click();
+  await log(page).getByRole('button', { name: /^Open notes\.txt/ }).click();
   expect((await text).suggestedFilename()).toBe('notes.txt');
 
   // Above 100 MB: refused before anything is prepared.

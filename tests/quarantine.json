@@ -2132,33 +2132,6 @@
   },
   {
    "suite": "web",
-   "id": "frontend/tests/flows/chat-files.spec.ts › any file: icon, name, size, PDF in the viewer, a warning before risky files, the size cap [laptop]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Test timeout of 30000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/flows/chat-files.spec.ts › any file: icon, name, size, PDF in the viewer, a warning before risky files, the size cap [phone]",
-   "area": "chats",
-   "class": "triage",
-   "deadline": "2026-12-27",
-   "since": "6947a0e58",
-   "note": "Test timeout of 30000ms exceeded."
-  },
-  {
-   "suite": "web",
-   "id": "frontend/tests/flows/chat-files.spec.ts › voice message: record, preview, send, and play with waveform, scrubbing and speed [phone]",
-   "area": "chats",
-   "class": "flaky",
-   "deadline": "2026-12-29",
-   "since": "6947a0e58",
-   "note": "Error: expect(received).toBeGreaterThanOrEqual(expected)"
-  },
-  {
-   "suite": "web",
    "id": "frontend/tests/flows/chat-info.spec.ts › profile Share: a link and QR code to the public profile, never a key; the link opens it [laptop]",
    "area": "chats",
    "class": "triage",
