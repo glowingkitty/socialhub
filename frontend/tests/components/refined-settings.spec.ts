@@ -15,7 +15,7 @@ test("the menu has the board's groups in the board's order", async ({ page }) =>
   const menu = await openSettings(page);
   await expect(menu.locator(".settings-menu-caption")).toHaveText(["You", "Your safety", "This app", "Help"]);
   const labels = await menu.locator("[data-settings-group] .settings-row-label").allTextContents();
-  const board = ["Account", "Plan and billing", "Cross-posting", "Privacy", "Security", "Notifications", "Appearance", "AI", "Storage and data", "Backups", "Report a problem", "Legal"];
+  const board = ["Account", "Plan and billing", "Cross-posting", "Privacy", "Security", "Notifications", "Appearance", "AI", "Storage and data", "Backups", "Learn more", "Report a problem", "Legal"];
   // The demo has no billing, so that row is missing there.
   expect(labels).toEqual(board.filter((label) => label !== "Plan and billing" || labels.includes(label)));
   await expect(menu.locator('[data-settings-group="appearance"] .settings-row-value')).not.toBeEmpty();

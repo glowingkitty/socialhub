@@ -97,6 +97,8 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
   return <RefinedSettingsMenu className="sc-appshell menu" initialOpen={moderation ? "account" : initialOpen} onClose={onClose}
     me={{ name: demo.me.name, handle: demo.me.handle ? atHandle(demo.me.handle) : "", avatar, onOpen: () => { onClose(); onProfile(); } }}
     groups={[
+    // The only way to the explainer from inside the app, guests included (docs/specs/learn-more.md).
+    { id: "learn-more", label: t("settings.moreAbout"), onSelect: () => { onClose(); openLearnMore(); } },
     { id: "report-problem", label: t("settings.reportProblem"), content: <ReportProblem send={sendDiagnosticReport} /> },
     {
       id: "account", label: t("settings.refinedAccount"),

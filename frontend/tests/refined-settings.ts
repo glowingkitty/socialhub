@@ -21,12 +21,16 @@ export async function openSettings(page: Page, group?: SettingsGroup) {
   if (!group) return menu;
   const opened = menu.getByRole('group', { name: group, exact: true });
   if (await opened.isVisible()) return menu;
-  const back = menu.getByRole('button', { name: /^Back to / });
-  while (await back.isVisible()) await back.click();
-  const parent = INSIDE[group as keyof typeof INSIDE];
-  if (parent) await menu.getByRole('button', { name: parent, exact: true }).click();
-  await menu.getByRole('button', { name: group, exact: true }).click();
-  await expect(opened).toBeVisible();
+  // Start-up navigation can close a menu that was just open: reopen it and try again.
+  await expect(async () => {
+    if (!(await menu.isVisible())) await opener.click({ timeout: 2_000 });
+    const back = menu.getByRole('button', { name: /^Back to / });
+    while (await back.isVisible()) await back.click({ timeout: 2_000 });
+    const parent = INSIDE[group as keyof typeof INSIDE];
+    if (parent) await menu.getByRole('button', { name: parent, exact: true }).click({ timeout: 2_000 });
+    await menu.getByRole('button', { name: group, exact: true }).click({ timeout: 2_000 });
+    await expect(opened).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   return menu;
 }
 

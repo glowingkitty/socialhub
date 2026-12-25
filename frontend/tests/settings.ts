@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { inNewLook } from './refined';
 import { openSettings as openRefinedSettings, type SettingsGroup as RefinedGroup } from './refined-settings';
 
@@ -61,4 +61,81 @@ export async function closeSettings(page: Page) {
     if (await menu.isVisible()) await page.keyboard.press('Escape');
     await expect(menu).toBeHidden({ timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
+}
+
+/** A setting with several choices: a dropdown today, a row that opens the choices in the refined design. */
+export interface Choice { label: string; row: string }
+export const THEME: Choice = { label: 'Appearance', row: 'appearance-theme' };
+export const PALETTE: Choice = { label: 'Color palette', row: 'appearance-palette' };
+export const CARDS: Choice = { label: 'People card style', row: 'appearance-cards' };
+export const POPULATION: Choice = { label: 'Sample population', row: 'sample-population' };
+
+/** The control itself: the dropdown or the row. */
+export const choiceControl = async (page: Page, choice: Choice): Promise<Locator> => await inNewLook(page)
+  ? page.getByTestId(choice.row) : page.getByRole('combobox', { name: choice.label, exact: true });
+
+/** Choose a value by mouse, keyboard or touch, whichever control the design has. */
+export async function choose(page: Page, choice: Choice, value: string, how: 'click' | 'keyboard' | 'tap' = 'click') {
+  const control = await choiceControl(page, choice);
+  if (!(await inNewLook(page))) {
+    if (how === 'click') return void await control.selectOption(value);
+    if (how === 'tap') {
+      await control.tap();
+      await page.keyboard.press('Escape');
+      return void await control.selectOption(value);
+    }
+    const steps = await control.locator('option').evaluateAll((all, wanted) => all.findIndex((option) => (option as HTMLOptionElement).value === wanted), value);
+    await control.focus();
+    await control.press('Home');
+    for (let i = 0; i < steps; i++) await control.press('ArrowDown');
+    return void await control.press('Enter');
+  }
+  const radio = page.locator(`dialog[open] input[type=radio][value="${value}"]`);
+  const option = page.locator('dialog[open] label').filter({ has: page.locator(`input[value="${value}"]`) });
+  if (how === 'keyboard') {
+    await control.focus();
+    await page.keyboard.press('Enter');
+    await radio.focus();
+    // Space picks another choice; Enter keeps the current one. Both close the sheet.
+    await page.keyboard.press(await radio.isChecked() ? 'Enter' : 'Space');
+  } else if (how === 'tap') {
+    await control.tap();
+    await option.tap();
+  } else {
+    await control.click();
+    await option.click();
+  }
+  await expect(radio).toHaveCount(0);
+}
+
+/** The setting shows this choice: the dropdown's value, or its name on the row. */
+export async function expectChoice(page: Page, choice: Choice, value: string, name: string) {
+  const control = await choiceControl(page, choice);
+  if (await inNewLook(page)) await expect(control).toContainText(name);
+  else await expect(control).toHaveValue(value);
+}
+
+/** The names of all choices. */
+export async function choiceNames(page: Page, choice: Choice): Promise<string[]> {
+  const control = await choiceControl(page, choice);
+  if (!(await inNewLook(page))) return control.locator('option').allTextContents();
+  await control.click();
+  const names = page.locator('dialog[open] .settings-row-label');
+  await expect(names.first()).toBeVisible();
+  const all = await names.allTextContents();
+  await page.keyboard.press('Escape');
+  await expect(names).toHaveCount(0);
+  return all;
+}
+
+/** Settings → Delete account: a row of the menu, or of Account in the refined design. */
+export async function openDeleteAccount(page: Page) {
+  const menu = await openSettings(page, await inNewLook(page) ? 'Account and profile' : undefined);
+  await menu.getByRole('button', { name: 'Delete account', exact: true }).click();
+}
+
+/** The explainer: the header's info button, or Settings → Help → Learn more in the refined design. */
+export async function openLearnMore(page: Page) {
+  if (await inNewLook(page)) await (await openSettings(page)).locator('[data-settings-group="learn-more"] button').click();
+  else await page.getByRole('button', { name: 'More information about SocialHub' }).click();
 }

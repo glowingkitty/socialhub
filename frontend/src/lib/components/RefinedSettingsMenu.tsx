@@ -19,7 +19,7 @@ export interface RefinedSettingsGroup {
   label: string;
   /** The group's page. */
   content?: ReactNode;
-  /** A row that acts at once instead of opening a page (Delete account). */
+  /** A row that acts at once instead of opening a page (Learn more, Delete account). */
   onSelect?: () => void;
   danger?: boolean;
   /** A short current value shown before the arrow ("Dark"). */
@@ -32,13 +32,13 @@ const SECTIONS: { id: Section; title: () => string; groups: string[] }[] = [
   { id: "you", title: () => t("settings.refinedYou"), groups: ["account", "plan", "connected"] },
   { id: "safety", title: () => t("settings.refinedSafety"), groups: ["privacy", "security", "notifications"] },
   { id: "app", title: () => t("settings.refinedApp"), groups: ["appearance", "ai", "storage", "backups"] },
-  { id: "help", title: () => t("settings.refinedHelp"), groups: ["report-problem", "legal"] },
+  { id: "help", title: () => t("settings.refinedHelp"), groups: ["learn-more", "report-problem", "legal"] },
 ];
 /** Not on the boards: a row at the end of this group's page. */
 export const INSIDE: Record<string, string> = { delete: "account", data: "storage", removal: "legal", about: "legal" };
 const ICONS: Record<string, LucideName> = {
   account: "user-round", plan: "credit-card", connected: "share-2", privacy: "lock", security: "shield-check", notifications: "bell",
-  appearance: "palette", ai: "sparkles", storage: "hard-drive", backups: "archive-restore", "report-problem": "life-buoy", legal: "scale",
+  appearance: "palette", ai: "sparkles", storage: "hard-drive", backups: "archive-restore", "report-problem": "life-buoy", legal: "scale", "learn-more": "circle-help",
   delete: "trash-2", data: "arrow-up-down", removal: "flag", about: "circle-help",
 };
 const parentOf = (id: string) => INSIDE[id];
@@ -69,7 +69,7 @@ export default function RefinedSettingsMenu({ groups, onClose, className = "", i
     {list.map((group) => <li key={group.id} data-settings-group={group.id} data-current={current && (parent ?? current).id === group.id ? "" : undefined}>
       <SettingsRow icon={<Lucide name={ICONS[group.id] ?? "circle-help"} size={21} />} label={group.label}
         value={values[group.id]?.value ?? (group.id === "account" ? undefined : group.value)} adornment={values[group.id]?.adornment}
-        tone={group.danger ? "danger" : undefined} trailing={group.onSelect ? "none" : "arrow"}
+        tone={group.danger ? "danger" : undefined} trailing={group.danger ? "none" : "arrow"}
         onClick={() => { if (group.onSelect) group.onSelect(); else setOpen(group.id); }} />
     </li>)}
   </ul>;
