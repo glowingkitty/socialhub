@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { embedded, generated, neverTested, problems, privacyStageA, requireServer, serverRevision, shownDesign } from './web-release.mjs';
+import { earlierLooks, embedded, generated, neverTested, problems, privacyStageA, requireServer, serverRevision, shownDesign } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -76,4 +76,9 @@ test('only a machine that never tested anything starts again', () => {
   assert.equal(neverTested({ code: 1, text: '=== web lint and type checks === (1m)\nerror' }), false);
   assert.equal(neverTested({ code: 1, text: '=== CI test selection and release gate === (0m)\n✖ x' }), false);
   assert.equal(neverTested({ code: 0, text: '' }), false);
+});
+
+test('every test that keeps the earlier look is listed with its reason', () => {
+  const read = (file) => ({ 'a.spec.ts': 'import { earlierLook } from "../refined";\nearlierLook(test, "tile sizes; refined: b.spec.ts");\n  earlierLook(\n    test,\n    "colours",\n  );', 'b.spec.ts': 'test("x")' })[file];
+  assert.deepEqual(earlierLooks(['a.spec.ts', 'b.spec.ts'], read), ['a.spec.ts: "tile sizes; refined: b.spec.ts"', 'a.spec.ts: "colours"']);
 });

@@ -108,6 +108,10 @@ export function requireServer(expected, records) {
 /** A machine that failed before its first check says nothing about the release. A run that got further is never repeated. */
 export const neverTested = ({ code, text }) => code !== 0 && !/=== (CI test selection|web lint|web unit)/.test(text);
 
+/** Every use of `earlierLook(test, reason)`: such a test passes in a look users no longer get. */
+export const earlierLooks = (files, read) => files.flatMap((file) => [...read(file).matchAll(/^\s*earlierLook\(\s*\w+,\s*([\s\S]*?)\);?$/gm)]
+  .map((match) => `${file}: ${match[1].replace(/\s+/g, ' ').trim().replace(/,$/, '')}`));
+
 /** The look a build of this web app shows by default (frontend/src/lib/refined.ts). */
 export function shownDesign(source) {
   const found = [...new Set([...source.matchAll(/\?\? "(current|refined)";$/gm)].map((match) => match[1]))];
@@ -192,6 +196,12 @@ async function check(revision, rehearsal) {
   // The specs set the earlier look by themselves; a release is tested in the one its build shows.
   const design = shownDesign(git('show', `${revision}:frontend/src/lib/refined.ts`));
   log(`Screen tests run in the look users get: ${design}`);
+  if (design === 'refined') {
+    const kept = earlierLooks(git('ls-tree', '-r', '--name-only', revision, '--', 'frontend/tests').split('\n').filter((file) => file.endsWith('.spec.ts')), (file) => git('show', `${revision}:${file}`));
+    log(`Tests that keep the earlier look, to be read before the release (${kept.length}):${kept.map((line) => `\n  ${line}`).join('') || ' none'}`);
+    const wrong = kept.filter((line) => line.startsWith('frontend/tests/real/'));
+    if (wrong.length) throw new Error(`Real-backend tests must run in the look users get: ${wrong.join('; ')}`);
+  }
   const run = async (commit, part) => {
     for (let n = 1; ; n++) {
       const result = await processOutput('scripts/e2b.sh', ['--revision', commit, '--timeout', '1200', '--design', design, 'tier1-web', ...part, '--skip-quarantined']);
