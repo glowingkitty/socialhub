@@ -342,9 +342,10 @@ def run_kit(out: Path, package: str) -> int:
     if package == "CoreSmoke" and sys.platform == "darwin":
         core = APPLE / "build" / "core"
         library = "libsocialhub_apple_core.a"
-        bundled = core / "SocialHubCore.xcframework" / "macos-arm64" / library
+        # The slice folder is named after its architectures (macos-arm64, macos-arm64_x86_64).
+        bundled = next(iter(sorted((core / "SocialHubCore.xcframework").glob(f"macos-*/{library}"))), None)
         link = core / "macos" / library
-        if bundled.is_file() and not link.exists():
+        if bundled and not link.exists():
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(bundled)
     out.mkdir(parents=True, exist_ok=True)
