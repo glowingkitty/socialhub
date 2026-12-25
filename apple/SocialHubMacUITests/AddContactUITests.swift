@@ -59,8 +59,10 @@ final class AddContactUITests: XCTestCase {
         detected.click()
         let linked = app.buttons.matching(NSPredicate(format: "label == %@", "Open \(name) \(label)")).firstMatch
         XCTAssertTrue(linked.waitForExistence(timeout: 10))
-        // A long press shows Remove (a click edits the account).
-        linked.click(forDuration: 1, thenDragTo: linked)
+        // A long press shows Remove (a click edits the account). In a small window the Save bar covers
+        // the lower half of the tile, so press its upper part.
+        let tile = linked.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        tile.click(forDuration: 1, thenDragTo: tile)
         let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
