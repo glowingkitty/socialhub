@@ -16,6 +16,12 @@ test("an opened project: people, one wide button, and only sections that work to
   expect((await share.boundingBox())!.width).toBeGreaterThan(150);
   await project.getByRole("tab", { name: "About" }).click();
   await expect(project.getByRole("heading", { name: "Description" })).toBeVisible();
+  // Photos from its posts stay together in one place and open the viewer.
+  const photo = project.getByRole("region", { name: "Project updates" }).getByRole("button").first();
+  await photo.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await project.getByRole("tab", { name: "Events" }).click();
   await listen(page);
   await project.getByRole("button", { name: "View Sunday Drawing Circle" }).click();

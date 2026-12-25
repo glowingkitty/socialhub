@@ -43,6 +43,8 @@
 .project-open-round { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
 .project-open-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .project-open-media img { width: 100%; aspect-ratio: 1; border-radius: var(--radius); object-fit: cover; }
+.project-open .project-updates-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.project-open .project-update-media { border-radius: var(--radius); box-shadow: none; }
 .project-open-report { justify-self: center; }
 
 /* The list of projects on a profile: one column on the phone, two from iPad on. */

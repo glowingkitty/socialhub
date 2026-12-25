@@ -84,6 +84,19 @@ export default function ProjectDetail({ projectId, backLabel, onBack, onOpen }: 
   });
   const space = demo.spaces.find(({ id }) => id === project?.spaceId);
 
+  const galleryGrid = gallery.length ? <ul className="project-updates-grid" aria-label={t("events.updatePhotosVideos")}>
+              {gallery.map(({ post, index, image, video }) => (
+                <li key={`${post.id}:${index}`}>
+                  <button type="button" className="project-update-media" aria-label={video ? t("events.openUpdateVideo") : t("events.openUpdatePhoto")}
+                    onClick={() => setViewing({ post, index })}>
+                    <img src={image} alt="" loading="lazy" decoding="async" />
+                    {video && <span aria-hidden="true">▶</span>}
+                  </button>
+                </li>
+              ))}
+            </ul> : null;
+  const viewer = viewing && <PostMediaViewer post={viewing.post} initialAttachment={viewing.index}
+            onAuthor={(id) => { setViewing(null); onOpen("profile", id); }} onClose={() => setViewing(null)} />;
   const older = backend().posts.hasOlder?.() && <button className="button outline" type="button" disabled={loadingUpdates}
             onClick={async () => {
               setLoadingUpdates(true);
@@ -116,8 +129,9 @@ export default function ProjectDetail({ projectId, backLabel, onBack, onOpen }: 
         <span>{REFINED && backLabel || t("events.projects")}</span>
       </button>
       {project && REFINED ? <>
-        <ProjectOpen project={project} media={media} posts={posts.map(({ post }) => post)} events={events} space={real ? undefined : space} older={older}
+        <ProjectOpen project={project} media={media} posts={posts.map(({ post }) => post)} events={events} space={real ? undefined : space} older={older} gallery={galleryGrid}
           onOpen={onOpen} onEdit={() => setEditing(true)} onReport={() => setReporting(true)} />
+        {viewer}
         {dialogs}
         {confirming ? <BottomSheet role="alertdialog" heading={t("events.deleteProjectTitle")} onClose={() => setConfirming(false)}
           footer={<MainButton icon="trash-2" label={t("common.delete")} onClick={() => { setConfirming(false); remove(); }} />}>
@@ -149,21 +163,10 @@ export default function ProjectDetail({ projectId, backLabel, onBack, onOpen }: 
           <InterestChips items={(project.interests ?? []).map((key) => ({ key, private: false }))} mine={ownMatchKeys(demo.me)} />
           {!!gallery.length && <section className="project-related" aria-label={t("events.projectUpdates")}>
             <h2>{t("events.projectUpdates")}</h2>
-            <ul className="project-updates-grid" aria-label={t("events.updatePhotosVideos")}>
-              {gallery.map(({ post, index, image, video }) => (
-                <li key={`${post.id}:${index}`}>
-                  <button type="button" className="project-update-media" aria-label={video ? t("events.openUpdateVideo") : t("events.openUpdatePhoto")}
-                    onClick={() => setViewing({ post, index })}>
-                    <img src={image} alt="" loading="lazy" decoding="async" />
-                    {video && <span aria-hidden="true">▶</span>}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {galleryGrid}
           </section>}
           {older}
-          {viewing && <PostMediaViewer post={viewing.post} initialAttachment={viewing.index}
-            onAuthor={(id) => { setViewing(null); onOpen("profile", id); }} onClose={() => setViewing(null)} />}
+          {viewer}
           {media.length > 1 ? (
             <ul className="project-media" aria-label={t("events.photosAndVideos")}>
               {media.slice(1).map((view, index) => <li key={index}><img src={view.thumbnail} alt={view.kind === "video" ? t("events.video") : t("events.photo")} /></li>)}

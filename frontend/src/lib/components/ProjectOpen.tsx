@@ -36,6 +36,8 @@ interface Props {
   space?: SpaceItem;
   /** The button for older posts, when there are more. */
   older: ReactNode;
+  /** Photos and videos from its posts, each opening the viewer; null without any. */
+  gallery: ReactNode;
   onOpen: (kind: "profile" | "post" | "event" | "space", id: string) => void;
   onEdit: () => void;
   onReport: () => void;
@@ -52,7 +54,7 @@ const TABS: Record<string, { title: () => string; icon: LucideName }> = {
  * `*ProjOwn` for your own). Like, Follow, Comments and Contributors are not here yet: nothing
  * stores them. Until comments exist, Share is the wide button.
  */
-export default function ProjectOpen({ project, media, posts, events, space, older, onOpen, onEdit, onReport }: Props) {
+export default function ProjectOpen({ project, media, posts, events, space, older, gallery, onOpen, onEdit, onReport }: Props) {
   const [tab, setTab] = useState("posts");
   const [sharing, setSharing] = useState(false);
   const [posting, setPosting] = useState(false);
@@ -109,6 +111,10 @@ export default function ProjectOpen({ project, media, posts, events, space, olde
         {media.length > 1 ? <section>
           <SectionHeader icon="image" level={2}>{t("events.photosAndVideos")}</SectionHeader>
           <ul className="project-open-media">{media.slice(1).map((view, index) => <li key={index}><img src={view.feed || view.thumbnail} alt={view.kind === "video" ? t("events.video") : t("events.photo")} loading="lazy" /></li>)}</ul>
+        </section> : null}
+        {gallery ? <section aria-label={t("events.projectUpdates")}>
+          <SectionHeader icon="image" level={2}>{t("events.projectUpdates")}</SectionHeader>
+          {gallery}
         </section> : null}
         {project.links?.length ? <section>
           <SectionHeader icon="link" level={2}>{t("events.links")}</SectionHeader>
