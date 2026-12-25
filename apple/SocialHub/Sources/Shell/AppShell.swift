@@ -1020,6 +1020,9 @@ private struct ShellDialogLayers: View {
             NotificationAskLayer()
                 .padding(.top, 8)
                 .zIndex(21)
+            // Someone connected with your QR code (PA-30): who, with "Remove and block".
+            ScanNoticeLayer()
+                .zIndex(22)
 
         }
     }
