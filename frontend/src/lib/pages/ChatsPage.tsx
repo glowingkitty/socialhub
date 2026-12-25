@@ -1,5 +1,11 @@
 import BottomSheet from "#lib/components/BottomSheet";
-import { messageTime } from "#lib/message-presentation";
+import { messageDay, messageTime } from "#lib/message-presentation";
+import { REFINED } from "#lib/refined";
+import Lucide from "#lib/components/Lucide";
+import PaneClose from "#lib/components/PaneClose";
+import RoundButton from "#lib/components/RoundButton";
+import SectionHeader from "#lib/components/SectionHeader";
+import "./ChatsRefined.css";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
@@ -36,6 +42,7 @@ import Icon from "#lib/components/Icon";
 import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
 import CallCard from "#lib/components/CallCard";
+import type { ChatEntry } from "#lib/calls/call-card";
 import { useChatPresentation } from "./chat-window-presentation";
 import { focusSummaries, messageSummaryPart, SharedSummaries, summaryKey } from "#lib/summaries";
 
@@ -166,6 +173,15 @@ type ReactionAction = Extract<MessageAction, { kind: "react" }>;
 
 const chatDrafts = new Map<string, MessageDraft>();
 const chatScrolls = new Map<string, { top: number; atBottom: boolean; anchor?: { id: string; offset: number } }>();
+
+/** The chat "Reply" was pressed for; its page puts the cursor in the message field once. */
+let replyFocus = "";
+/** When an entry of the open chat was sent (a call: when it started). */
+const entrySentAt = (entry: ChatEntry) => entry.kind === "message" ? entry.message.sentAt
+  : (entry.card.started ?? entry.card.ended ?? entry.card.transcript)?.sentAt;
+/** Its day; a demo message without a date has only words for it ("Yesterday"). */
+const entryDay = (entry: ChatEntry, now: number) => messageDay(entrySentAt(entry), now)
+  ?? (entry.kind === "message" && !/\d/.test(entry.message.time) ? entry.message.time : undefined);
 
 export default function ChatsPage({
   initialSelectedId,
@@ -315,7 +331,9 @@ export default function ChatsPage({
   const waitingCommunities = !state.showArchived && !filtering ? joinedCommunities.filter(community =>
     !demo.conversations.some(chat => chat.community?.id === community.id) && matchesSearch(ui.search, community.title)) : [];
   const now = new Date();
-  const recent = listEntries.filter((chat) => !isEarlierChat(chat, now));
+  // Refined: chats waiting for your reply stand first as cards (pinned ones too), then this week.
+  const yourTurn = REFINED && !state.showArchived ? listEntries.filter((chat) => !chat.community && !isGroup(chat) && !isEarlierChat(chat, now) && isUnanswered(chat)) : [];
+  const recent = listEntries.filter((chat) => !isEarlierChat(chat, now) && !yourTurn.includes(chat));
   const earlier = listEntries.filter((chat) => isEarlierChat(chat, now));
 
   /** Mute or unmute: here at once, and for an account on every device and for pushes. */
@@ -368,7 +386,14 @@ export default function ChatsPage({
     // Accounts: saved end-to-end encrypted for your other devices too.
     void setChatReminder(chat, at).catch((error: Error) => notify(friendlyError(error, t("chats.reminderSyncError"))));
   }
+  // "Your turn": the round button opens the chat with the message field ready.
+  function replyTo(conversation: Conversation) {
+    replyFocus = conversation.id;
+    select(conversation.id);
+  }
+
   function row(conversation: Conversation) {
+    const turn = REFINED && yourTurn.includes(conversation);
     return (
       <ChatSwipeRow
         key={conversation.id}
@@ -388,8 +413,11 @@ export default function ChatsPage({
           muted={isMuted(conversation, now)}
           unanswered={isUnanswered(conversation)}
           inCall={callRunningIn(conversation.id)}
+          turn={turn}
           onOpen={() => select(conversation.id)}
         ></ChatListItem>
+        {turn ? <RoundButton icon="reply" label={t("chats.a11yReplyTo", { name: conversation.title })} tone="primary" size={48} iconSize={22}
+          className="row-reply" onClick={() => replyTo(conversation)} /> : null}
         {conversation.reminder ? (
           <button
             type="button"
@@ -1060,6 +1088,11 @@ export default function ChatsPage({
     const timer = setTimeout(() => { void timeline.refresh().catch(() => {}); }, delay);
     return () => clearTimeout(timer);
   }, [timeline.rows]);
+  useEffect(() => {
+    if (!chatId || replyFocus !== chatId) return;
+    replyFocus = "";
+    document.querySelector<HTMLTextAreaElement>(".conversation textarea[data-composer-input]")?.focus();
+  }, [chatId, panel]);
   const targetMessage = page.url.searchParams.get("message");
   const openedTarget = useRef("");
   useEffect(() => {
@@ -1320,8 +1353,13 @@ export default function ChatsPage({
           ) : null}
           {state.historySetup && backend().history ? <HistorySetup history={backend().history!} onClose={() => { state.historySetup = false; }} /> : null}
           {!state.showArchived ? <PhotoQuestionCard /> : null}
-          {!state.showArchived ? <CatchUpCard onOpenChat={select} /> : null}
+          {!state.showArchived ? <CatchUpCard onOpenChat={select} skip={yourTurn} /> : null}
           {listLoading ? <ChatListSkeleton /> : null}
+          {yourTurn.length ? <section className="chat-section your-turn">
+            <SectionHeader icon="reply" level={2}>{t("chats.yourTurn")}</SectionHeader>
+            <div className="sc-chatspage chat-items">{yourTurn.map(listRow)}</div>
+          </section> : null}
+          {REFINED && recent.length && !state.showArchived ? <SectionHeader icon="message-circle" level={2}>{t("shell.thisWeek")}</SectionHeader> : null}
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}
           >
@@ -1329,13 +1367,13 @@ export default function ChatsPage({
           </div>
           {earlier.length ? (
             <>
-              <h2
+              {REFINED ? <SectionHeader icon="history" level={2}>{t("shell.earlier")}</SectionHeader> : <h2
                 className={["sc-chatspage", "older-heading"]
                   .filter(Boolean)
                   .join(" ")}
               >
                 {withBreaks(t("chats.olderHeading"))}
-              </h2>
+              </h2>}
               <div
                 className={["sc-chatspage", "chat-items"]
                   .filter(Boolean)
@@ -1542,7 +1580,8 @@ export default function ChatsPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  <Icon name={"back"}></Icon>
+                  <PaneClose />
+                  {REFINED ? <Lucide name="chevron-left" size={24} stroke={2.4} className="back-chevron" /> : <Icon name={"back"}></Icon>}
                   <span className={["sc-chatspage"].filter(Boolean).join(" ")}>
                     {chatBackLabel}
                   </span>
@@ -1588,7 +1627,7 @@ export default function ChatsPage({
                 </a>
                 {/* Top right (owner, 5 Dec 2026, like Telegram): "…" opens the chat info page,
                     then the one call button, rightmost (tap: voice, hold: video). */}
-                {isRequestChat(selected) ? null : (
+                {REFINED || isRequestChat(selected) ? null : (
                   <button type="button" className="sc-chatspage chat-call chat-more" aria-label={t("chats.a11yChatInfo")} title={t("chats.a11yChatInfo")}
                     data-testid="chat-info-open" onClick={() => (state.chatInfo = true)}>
                     <CallIcon name="more" size={22} />
@@ -1608,6 +1647,8 @@ export default function ChatsPage({
                       onCall={(media) => void startCall(selected!.id, media)} />
                   )
                 ) : null}
+                {REFINED && !isRequestChat(selected) ? <RoundButton icon="ellipsis" label={t("chats.a11yChatInfo")} iconSize={20} stroke={2.6}
+                  className="chat-more" data-testid="chat-info-open" onClick={() => (state.chatInfo = true)} /> : null}
               </header>
               {state.checked && <div className="chat-message-toolbar" aria-label={t("chats.a11yMessageSelection")}>
                 <button type="button" className="button outline" onClick={() => (state.checked = null)}>{t("common.cancel")}</button>
@@ -1655,6 +1696,7 @@ export default function ChatsPage({
                   profileHref={sectionHref("people", { query: { person: selected.personIds[0], panel: `profile:${selected.personIds[0]}` } })}
                   onProfile={panel ? event => { event.preventDefault(); openPanel({ kind: "profile", id: selected!.personIds[0] }); } : undefined}
                   meeting={meetingPlace}
+                  onMeeting={panel || inShell ? () => openPanel({ kind: "profile", id: selected!.personIds[0] }) : undefined}
                   encryption={remoteChats && selected.community?.moderation?.tier !== "cloud_review" ? { postQuantum: selected.postQuantum, hint: !selected.postQuantum && !selected.request ? UPGRADE_HINT : undefined } : null}
                   demoNote={remoteChats ? undefined : t("chats.demoNote")}
                   settings={selected.request ? undefined : { disappearing: selected.disappearing, muted: isMuted(selected, now), onOpen: () => (state.chatInfo = true) }} />
@@ -1719,7 +1761,10 @@ export default function ChatsPage({
                 </>}
                 <SharedSummaries.Provider value={presentation.summaries}>
                 {selected.messages.length ? (
-                  presentation.entries.map((entry) => {
+                  presentation.entries.map((entry, entryIndex) => {
+                    const day = REFINED ? entryDay(entry, now.getTime()) : undefined;
+                    const newDay = day && day !== (entryIndex ? entryDay(presentation.entries[entryIndex - 1], now.getTime()) : undefined)
+                      ? <p className="chat-day" key={`day-${day}`}>{day}</p> : null;
                     if (entry.kind === "call") {
                       const card = <CallCard card={entry.card} chatId={selected.id} otherName={groupChat ? undefined : selected.title} otherAvatar={groupChat ? undefined : chatAvatar(selected)} />;
                       const anchor = entry.card.transcript;
@@ -1727,22 +1772,23 @@ export default function ChatsPage({
                       return anchor ? (
                         <ChatMessageActions key={entry.card.id} message={anchor} summaryOnly summaryPart={summaryKey(selected.id, entry.card.id, "call")}
                           summaryShown={!!entry.card.summary} onSelect={() => {}} onSelectText={() => {}} onExitTextSelection={() => {}}
-                          onReply={() => {}} onCopy={() => {}} onPin={() => {}} onReact={() => {}} onDialog={() => {}}>{card}</ChatMessageActions>
-                      ) : <Fragment key={entry.card.id}>{card}</Fragment>;
+                          onReply={() => {}} onCopy={() => {}} onPin={() => {}} onReact={() => {}} onDialog={() => {}}>{newDay}{card}</ChatMessageActions>
+                      ) : <Fragment key={entry.card.id}>{newDay}{card}</Fragment>;
                     }
                     const message = withPendingReactions(selected.id, entry.message);
                     const hasAuthor = groupChat && message.authorId !== "me";
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
                     return message.call ? (
-                    <CallLine key={message.id} message={message} by={author?.name} />
+                    <Fragment key={message.id}>{newDay}<CallLine message={message} by={author?.name} /></Fragment>
                   ) : message.system ? (
-                    <p key={message.id} className="sc-chatspage system-line" data-message-id={message.id} data-system={message.system.type}>
+                    <Fragment key={message.id}>{newDay}<p className="sc-chatspage system-line" data-message-id={message.id} data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}
                       <time className="sc-chatspage" dateTime={message.sentAt}>{messageTime(message)}</time>
-                    </p>
+                    </p></Fragment>
                   ) : (
                     <Fragment key={message.id}>
+                    {newDay}
                     {firstUnread === message.id && unread && <>
                       <div className="chat-unread-divider">{unread.count > 0
                         ? t("chats.unreadMessages", { count: unread.count }) : t("chats.actionUnread")}</div>
@@ -1884,6 +1930,7 @@ export default function ChatsPage({
                     ? sendRemote(placeText(place), undefined, undefined, undefined, undefined, place)
                     : send(placeText(place), undefined, undefined, undefined, place)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
+                  recipient={isGroup(selected) ? selected.title : selected.title.trim().split(/\s+/)[0]}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
                   onLockedAttachment={signupForFiles}

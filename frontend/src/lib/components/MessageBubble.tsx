@@ -4,7 +4,7 @@ import { reducedMotion } from "#lib/motion";
 import { disappearsIn } from "#lib/disappearing";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
-import { messageTime, messageTextParts } from "#lib/message-presentation";
+import { messageClock, messageTime, messageTextParts } from "#lib/message-presentation";
 import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
@@ -16,7 +16,10 @@ import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
 import ChatPlaceCard from "./ChatPlaceCard";
 import { messagePlace } from "#lib/chat-place";
-import MentionCard from "./MentionCard";
+import MentionCard, { mentionCover, mentionPictureType } from "./MentionCard";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
+import TypePicture from "./TypePicture";
 import SharedItemCard from "./SharedItemCard";
 import { messageShared } from "#lib/shared-items";
 import { mentionParts, mentionsInText } from "#lib/chat-mentions";
@@ -60,7 +63,8 @@ export default function MessageBubble(props: Props) {
   const customHue = color >= 8 ? ((color - 8) * 137.508) % 360 : undefined;
   const avatar = author ? avatarSrc({ id: message.authorId, name: author, avatar: authorAvatar ?? "" }) : undefined;
   const edit = message.editedAt !== undefined ? new Date(message.editedAt) : undefined;
-  const time = messageTime(message, usePostClock());
+  const clock = usePostClock();
+  const time = REFINED ? messageClock(message) : messageTime(message, clock);
   // Only mentions still named in the (possibly edited) text count.
   const mentions = message.deleted || message.sticker ? [] : mentionsInText(message.text, message.mentions ?? []);
   // A shared post, event, space or project shows as its card instead of the link
@@ -73,8 +77,25 @@ export default function MessageBubble(props: Props) {
   const spokenText = !props.request && canSpeakMessage(message);
   const sharedText = useSharedSummary(message.id, "text");
 
+  // Refined: a mentioned project shows its picture and name on top of the bubble, so its name
+  // isn't repeated where the text starts or ends with it.
+  const projects = REFINED && !media ? mentions.filter(({ kind }) => kind === "project") : [];
+  const runs = mentionParts(message.text, mentions);
+  let skipped = 0;
+  if (projects.length && !props.selectingText) {
+    const named = (run?: (typeof runs)[number]) => run?.mention?.kind === "project" || (run && !run.mention && !run.text.trim());
+    while (named(runs[0])) skipped += runs.shift()!.text.length;
+    while (named(runs.at(-1))) runs.pop();
+    const first = runs[0];
+    if (first && !first.mention) {
+      const text = first.text.trimStart();
+      skipped += first.text.length - text.length;
+      runs[0] = { ...first, text };
+    }
+  }
+
   function messageBody() {
-    let offset = 0;
+    let offset = skipped;
     function speechText(text: string) {
       const start = offset;
       offset += text.length;
@@ -82,7 +103,7 @@ export default function MessageBubble(props: Props) {
     }
     if (props.selectingText) return <p data-component="MessageBubble" data-message-selectable>{message.text}</p>;
     return (
-      <p data-component="MessageBubble" data-message-selectable className={playback ? "speech-progress" : undefined}>{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
+      <p data-component="MessageBubble" data-message-selectable className={playback ? "speech-progress" : undefined}>{runs.map((run, runIndex) => run.mention ? (
         props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
           aria-label={t(run.mention.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: run.mention.name })}
           onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{spokenText ? speechText(run.text) : run.text}</button>
@@ -110,7 +131,7 @@ export default function MessageBubble(props: Props) {
         ) : avatar && <img className="message-author-avatar" src={avatar} alt="" draggable={false} />}
         <div
           ref={bubble}
-          className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : ""].filter(Boolean).join(" ")}
+          className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : "", projects.length ? "has-project" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >
           {author && props.onAuthor ? (
@@ -123,12 +144,20 @@ export default function MessageBubble(props: Props) {
             style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>}
           {message.forwarded && <small>{t("chats.forwarded")}</small>}
           {message.messageRequest && <small data-testid="message-request-label">{t("chats.messageRequest")}</small>}
+          {projects.map((project) => {
+            const inside = <>
+              <span className="bubble-project-picture">{mentionCover(project) ? <img src={mentionCover(project)} alt="" /> : <TypePicture type={mentionPictureType(project)} />}</span>
+              <span className="bubble-project-name"><Lucide name="folder-kanban" size={18} /><span dir="auto">{project.name}</span></span>
+            </>;
+            return props.onMention ? <button key={project.id} type="button" className="bubble-project" aria-label={t("chats.a11yOpenProject", { name: project.name })}
+              onClick={(event) => { event.stopPropagation(); props.onMention!(project); }}>{inside}</button> : <div key={project.id} className="bubble-project">{inside}</div>;
+          })}
           {!message.deleted && quote}
           {!message.deleted && media}
           {/* A call transcript's text is its title, which the transcript item already shows. */}
           {message.deleted ? (
             <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
-          ) : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
+          ) : projects.length && !runs.length ? null : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} coverImported={props.coverImportedSticker} />
           ) : props.selectingText ? messageBody() : place ? (
             <ChatPlaceCard place={place} />
@@ -144,9 +173,9 @@ export default function MessageBubble(props: Props) {
               </MessageSummary>
             ) : messageBody()
           )}
-          {mentions.length > 0 && (
+          {mentions.length > projects.length && (
             <div className="mention-cards" data-component="MessageBubble">
-              {mentions.map((mention) => <MentionCard key={`${mention.kind}:${mention.id}`} mention={mention} onOpen={props.onMention} />)}
+              {mentions.filter((mention) => !projects.includes(mention)).map((mention) => <MentionCard key={`${mention.kind}:${mention.id}`} mention={mention} onOpen={props.onMention} />)}
             </div>
           )}
           <div className="bubble-footer" data-component="MessageBubble">

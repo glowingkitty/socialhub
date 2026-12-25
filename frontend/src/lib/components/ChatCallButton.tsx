@@ -12,6 +12,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
+import Lucide from "./Lucide";
+import { REFINED } from "#lib/refined";
 import { t } from "#lib/i18n";
 // The button's look lives with the chat header (scoped `.sc-chatspage`); loaded here too so the
 // bare component preview matches the app.
@@ -64,7 +66,7 @@ export default function ChatCallButton({ name, disabled = false, lockedReason, o
           onContextMenu={(event) => event.preventDefault()}
           onClick={() => show(3)}
         >
-          <CallIcon name="phone" size={22} />
+          {REFINED ? <Lucide name="phone" size={20} /> : <CallIcon name="phone" size={22} />}
         </button>
         <span id="chat-call-hint" role="status" className={["sc-chatspage", "chat-call-hint", hint ? "shown" : "sr-only"].join(" ")} data-component="ChatCallButton">
           {lockedReason}
@@ -132,7 +134,7 @@ export default function ChatCallButton({ name, disabled = false, lockedReason, o
         onCall("audio");
       }}
     >
-      <CallIcon name={held ? "video" : "phone"} size={22} />
+      {REFINED ? <Lucide name={held ? "video" : "phone"} size={20} /> : <CallIcon name={held ? "video" : "phone"} size={22} />}
     </button>
   );
 }

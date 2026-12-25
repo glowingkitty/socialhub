@@ -3,6 +3,8 @@ import "./EmojiPanel.css";
 import { EMOJI_CATEGORIES, emojiCategoryLabel, recentEmoji, rememberEmoji, searchEmoji, type EmojiItem } from "#lib/emoji";
 import { STICKER_PACKS, stickerAltText, stickerPackTitle } from "#lib/stickers";
 import { t } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
+import Lucide, { type LucideName } from "./Lucide";
 import { reducedMotion } from "#lib/motion";
 import type { MessageSticker } from "#lib/types";
 import { stickerSrc } from "#lib/media";
@@ -36,6 +38,11 @@ interface Props {
 
 type Tab = "emoji" | "stickers";
 
+/** Refined: the categories' line icons, as on the board. */
+const CATEGORY_ICONS: Record<string, LucideName> = {
+  recent: "history", smileys: "smile", hearts: "heart", animals: "leaf", food: "pizza", activities: "bike", travel: "plane", objects: "lightbulb",
+};
+
 /**
  * Telegram-style emoji and sticker panel that takes the keyboard's place below the
  * message field: Emoji (search, recently used, categories) and Stickers (local demo packs).
@@ -44,6 +51,8 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
   const base = useId();
   const [tab, setTab] = useState<Tab>("emoji");
   const [query, setQuery] = useState("");
+  // Refined: search is the last button of the row and opens the field in its place.
+  const [searching, setSearching] = useState(!REFINED);
   const [recent, setRecent] = useState<EmojiItem[]>(() => recentEmoji());
   const [active, setActive] = useState(recent.length ? "recent" : EMOJI_CATEGORIES[0].id);
   const library = useStickerLibrary();
@@ -156,13 +165,37 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
     </button>
   );
 
+  const tabs = (
+      <div role="tablist" aria-label={t("emoji.a11yPanelTabs")} className="panel-tabs" data-component="EmojiPanel">
+        {(["emoji", "stickers"] as const).map((name) => (
+          <button
+            key={name}
+            id={`${base}-${name}-tab`}
+            type="button"
+            role="tab"
+            aria-selected={tab === name}
+            aria-controls={`${base}-${name}`}
+            className="panel-tab"
+            onMouseDown={holdFocus}
+            onClick={() => setTab(name)}
+            data-component="EmojiPanel"
+          >
+            {REFINED ? <Lucide name={name === "emoji" ? "smile" : "sticker"} size={19} /> : null}
+            {name === "emoji" ? t("emoji.tabEmoji") : t("emoji.tabStickers")}
+          </button>
+        ))}
+      </div>
+  );
+
   return (
     <div id={id} role="region" aria-label={t("emoji.a11yPanel")} className="emoji-panel" data-component="EmojiPanel">
+      {REFINED && stickers ? tabs : null}
       {tab === "emoji" ? (
         <div role="tabpanel" id={`${base}-emoji`} aria-labelledby={`${base}-emoji-tab`} className="panel-body" data-component="EmojiPanel">
           <div className="panel-top" data-component="EmojiPanel">
-            <input
+            {searching ? <div className="emoji-search-row"><input
               type="search"
+              autoFocus={REFINED}
               className="emoji-search"
               aria-label={t("emoji.search")}
               placeholder={t("emoji.search")}
@@ -170,7 +203,10 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
               onChange={(event) => setQuery(event.currentTarget.value)}
               data-component="EmojiPanel"
             />
-            {results ? null : (
+            {REFINED ? <button type="button" className="category" aria-label={t("common.close")} title={t("common.close")}
+              onClick={() => { setQuery(""); setSearching(false); }} data-component="EmojiPanel"><Lucide name="x" size={22} /></button> : null}
+            </div> : null}
+            {results || (REFINED && searching) ? null : (
               <div role="toolbar" aria-label={t("emoji.a11yCategories")} className="categories" data-component="EmojiPanel">
                 {sections.map((section) => (
                   <button
@@ -184,9 +220,11 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
                     onClick={() => jump(section.id)}
                     data-component="EmojiPanel"
                   >
-                    <span aria-hidden="true">{section.icon}</span>
+                    {REFINED ? <Lucide name={CATEGORY_ICONS[section.id] ?? "shapes"} size={22} /> : <span aria-hidden="true">{section.icon}</span>}
                   </button>
                 ))}
+                {REFINED ? <button type="button" className="category" aria-label={t("emoji.search")} title={t("emoji.search")}
+                  onClick={() => setSearching(true)} data-component="EmojiPanel"><Lucide name="search" size={22} /></button> : null}
               </div>
             )}
           </div>
@@ -231,7 +269,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
                 onClick={() => setPackId("recent")}
                 data-component="EmojiPanel"
               >
-                <span aria-hidden="true">🕘</span>
+                {REFINED ? <Lucide name="history" size={22} /> : <span aria-hidden="true">🕘</span>}
               </button>
             ) : null}
             {STICKER_PACKS.map((item) => (
@@ -272,7 +310,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
               onClick={() => setManaging(true)}
               data-component="EmojiPanel"
             >
-              <span aria-hidden="true">⚙︎</span>
+              {REFINED ? <Lucide name="plus" size={22} /> : <span aria-hidden="true">⚙︎</span>}
             </button>
           </div>
           <div className="panel-scroll" onKeyDown={gridKeys} data-component="EmojiPanel">
@@ -322,24 +360,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
           ) : null}
         </div>
       )}
-      {stickers && <div role="tablist" aria-label={t("emoji.a11yPanelTabs")} className="panel-tabs" data-component="EmojiPanel">
-        {(["emoji", "stickers"] as const).map((name) => (
-          <button
-            key={name}
-            id={`${base}-${name}-tab`}
-            type="button"
-            role="tab"
-            aria-selected={tab === name}
-            aria-controls={`${base}-${name}`}
-            className="panel-tab"
-            onMouseDown={holdFocus}
-            onClick={() => setTab(name)}
-            data-component="EmojiPanel"
-          >
-            {name === "emoji" ? t("emoji.tabEmoji") : t("emoji.tabStickers")}
-          </button>
-        ))}
-      </div>}
+      {REFINED || !stickers ? null : tabs}
     </div>
   );
 }

@@ -24,3 +24,24 @@
 .catch-up-card p { margin: 0; font-size: .85rem; line-height: 1.45; }
 .catch-up-card .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .catch-up-card .button { min-height: 36px; padding: 6px 14px; }
+
+/* The refined list's first section (docs/ui/refined, R2ChatsC): one person and "Say hi"; the other
+   choices stand behind "…" beside the heading. */
+.catch-up-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+[data-design="refined"] .conversation-list.sc-chatspage.sc-chatspage .chat-section .catch-up-heading .section-header[data-component="SectionHeader"] { margin: 0; }
+[data-design="refined"] .app-shell .conversation-list.sc-chatspage.sc-chatspage .catch-up-heading .section-header[data-component="SectionHeader"] { margin: 0; }
+.catch-up-more.round-button[data-component="RoundButton"] { background: none; color: var(--muted); }
+.catch-up-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border-radius: 24px; background: var(--surface); }
+.catch-up-row > img { flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+.catch-up-text { flex: 1; min-width: 0; }
+.catch-up-text strong { display: block; font-size: 1rem; font-weight: var(--weight-semibold); line-height: 1.35; overflow-wrap: anywhere; }
+.catch-up-text small { display: block; color: var(--muted); font-size: .8125rem; line-height: 1.4; }
+.say-hi { display: flex; flex: none; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 22px; background: var(--accent-soft); color: var(--ink); font-size: .9375rem; font-weight: var(--weight-semibold); }
+@media (min-width: 700px) {
+  .app-shell:not(.context-open) .catch-up-heading { margin-bottom: 14px; }
+  .app-shell:not(.context-open) .catch-up-row { gap: 14px; padding: 14px; border-radius: 22px; }
+  .app-shell:not(.context-open) .catch-up-row > img { width: 60px; height: 60px; }
+  .app-shell:not(.context-open) .catch-up-text strong { font-size: 1.0625rem; }
+  .app-shell:not(.context-open) .catch-up-text small { font-size: .875rem; }
+  .app-shell:not(.context-open) .say-hi { height: 48px; border-radius: 24px; }
+}

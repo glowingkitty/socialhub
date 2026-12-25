@@ -7,6 +7,8 @@ import { useRef, useState } from "react";
 import { MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, voicePulseMinute } from "#lib/chat-files";
 import { mediaClock } from "#lib/chat-media";
 import { pauseRecording, resumeRecording, useVoice, type VoiceLive, type VoicePreview } from "#lib/voice-session";
+import { REFINED } from "#lib/refined";
+import Lucide from "./Lucide";
 import { t } from "#lib/i18n";
 import "./MessageComposer.css";
 
@@ -51,7 +53,7 @@ export default function VoiceStrip({ chatId, busy, onDiscard }: { chatId: string
           <div className="voice-strip" data-phase={voice.phase} data-component="MessageComposer">
             <button type="button" className="voice-cancel" aria-label={voice.phase === "preview" ? t("chats.a11yDeleteRecording") : t("chats.a11yCancelRecording")}
               onClick={() => { previewAudio.current?.pause(); setPreviewPlaying(false); onDiscard(); }} data-component="MessageComposer">
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-6 0 1 12h6l1-12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              {REFINED ? <Lucide name="x" size={24} /> : <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2m-6 0 1 12h6l1-12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             </button>
             {busy ? (
               <span className="voice-recovered" role="status" data-component="MessageComposer">{busy}</span>

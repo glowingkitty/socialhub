@@ -1,0 +1,140 @@
+import { expect, test, type Page } from "@playwright/test";
+import { settled } from "../settle";
+
+// The refined Chats area (docs/ui/refined: R2ChatsC, PhChat, MacChats, R2Emoji, PhRec, PhProjChat).
+const phone = (page: Page) => page.viewportSize()!.width < 700;
+const chat = async (page: Page, id = "lena") => {
+  await page.goto(`/chats?panel=chat%3A${id}&design=refined&theme=dark`);
+  await expect(page.locator(".chat-start")).toBeVisible();
+  await settled(page);
+};
+const field = (page: Page) => page.locator(".conversation textarea[data-composer-input]");
+
+test("the list: your turn first, then this week, then earlier", async ({ page }) => {
+  await page.goto("/chats?design=refined&theme=dark");
+  await expect(page.locator(".conversation-list h2:visible")).toHaveText(["Your turn", "This week", "Earlier"]);
+  await expect(page.locator(".conversation-list h1")).toHaveCount(1);
+  const card = page.locator(".your-turn .chat-item");
+  await expect(card).toContainText("Christopher");
+  await expect(page.locator(".chat-items").nth(1)).not.toContainText("Christopher");
+  const reply = page.getByRole("button", { name: "Reply to Christopher" });
+  expect(await reply.boundingBox()).toMatchObject({ width: 48, height: 48 });
+  await reply.click();
+  await expect(page).toHaveURL(/panel=chat(:|%3A)christopher/);
+  await expect(field(page)).toBeFocused();
+});
+
+test("someone to catch up with: say hi opens the chat, the other choices stand behind the menu", async ({ page }) => {
+  await chat(page);
+  await field(page).fill("See you soon");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".own .bubble").last()).toContainText("See you soon");
+  await page.goto("/chats?design=refined&theme=dark");
+  await expect(page.locator(".your-turn")).toBeVisible();
+  // Three weeks of silence later.
+  await page.clock.setFixedTime(Date.now() + 21 * 86_400_000);
+  await page.reload();
+  const card = page.getByTestId("catch-up-card");
+  await expect(card.getByRole("heading")).toHaveText("Time to catch up?");
+  // Nobody who already waits under "Your turn".
+  await expect(card).not.toContainText("Christopher");
+  const name = await card.locator("strong").innerText();
+  await card.getByRole("button", { name: `More choices for ${name}` }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["We’re in touch", "Not now", `Stop catch-up reminders for ${name}`]);
+  await page.keyboard.press("Escape");
+  await card.getByRole("button", { name: "Say hi" }).click();
+  await expect(field(page)).toHaveAttribute("placeholder", `Message ${name}`);
+});
+
+test("an open chat: where you met, no second name, messages and field in one column", async ({ page }) => {
+  await chat(page);
+  const start = page.getByTestId("chat-start");
+  await expect(start).toContainText("You met here in June 2025");
+  await expect(start).toContainText("Neighbourhood Garden");
+  await expect(start).not.toContainText("Lena");
+  await expect(page.locator(".chat-day").first()).toHaveText("Yesterday");
+  await expect(field(page)).toHaveAttribute("placeholder", "Message Lena");
+  // Call, then the chat's details; both by name.
+  const call = (await page.getByTestId("chat-call").boundingBox())!;
+  const more = (await page.getByRole("button", { name: "Chat info" }).boundingBox())!;
+  expect(call).toMatchObject({ width: 44, height: 44 });
+  expect(more.x).toBeGreaterThan(call.x);
+  const list = (await page.locator(".messages").boundingBox())!;
+  const own = (await page.locator(".own .bubble").last().boundingBox())!;
+  const mic = (await page.getByRole("button", { name: "Record a voice message" }).boundingBox())!;
+  expect(mic).toMatchObject({ width: 48, height: 48 });
+  if (phone(page)) {
+    await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+    expect(list.x + list.width - own.x - own.width).toBe(16);
+  } else {
+    expect(own.x + own.width).toBe(mic.x + mic.width);
+    // The x closes the chat; the list stays.
+    const close = page.getByRole("button", { name: "Back to chats" });
+    await expect(close.locator("[data-lucide='x']")).toBeVisible();
+    await close.click();
+    await expect(page.locator(".context-pane")).toHaveCount(0);
+  }
+});
+
+test("emoji and stickers stand behind one button", async ({ page }) => {
+  await chat(page);
+  await page.getByRole("button", { name: "Show emoji and stickers" }).click();
+  const panel = page.getByRole("region", { name: "Emoji and stickers" });
+  await expect(panel).toBeVisible();
+  await settled(page);
+  const box = (await panel.boundingBox())!;
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  if (phone(page)) {
+    // In the keyboard's place: the whole width down to the edge, the tab bar steps aside.
+    expect(box).toMatchObject({ x: 0, width: 390, height: 380, y: 844 - 380 });
+    await expect(nav).toBeHidden();
+  } else {
+    const input = (await page.locator(".input-wrap").boundingBox())!;
+    expect(box.x + box.width).toBe(input.x + input.width);
+    expect(input.y - box.y - box.height).toBe(16);
+  }
+  await panel.getByRole("button", { name: "Search emoji" }).click();
+  await panel.getByRole("searchbox").fill("pizza");
+  await panel.locator(".emoji-cell").first().click();
+  await expect(field(page)).toHaveValue("🍕");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel.getByRole("toolbar")).toBeVisible();
+  await panel.getByRole("tab", { name: "Stickers" }).click();
+  await panel.locator(".sticker-cell").first().click();
+  await expect(page.locator(".own .bubble.sticker")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(nav).toBeVisible();
+});
+
+test("a mentioned project shows its picture and name once and opens", async ({ page }) => {
+  await chat(page);
+  await field(page).fill("@sketch");
+  await page.getByRole("option", { name: /An open sketchbook/ }).click();
+  await field(page).press("End");
+  await page.keyboard.type("I’ve seen your project");
+  await page.getByRole("button", { name: "Send" }).click();
+  const bubble = page.locator(".bubble.has-project");
+  await expect(bubble.locator("p")).toHaveText("I’ve seen your project");
+  await expect(bubble.getByText("An open sketchbook")).toHaveCount(1);
+  await expect(bubble.locator("img")).toHaveCount(1);
+  await bubble.getByRole("button", { name: "Open project An open sketchbook" }).click();
+  await expect(page).toHaveURL(/panel=project/);
+});
+
+test("the camera stands behind the plus", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.enumerateDevices = async () => [{ kind: "videoinput", deviceId: "c", groupId: "", label: "", toJSON: () => ({}) }] as MediaDeviceInfo[];
+  });
+  await chat(page);
+  await expect(page.locator(".composer .camera")).toHaveCount(0);
+  await page.locator(".composer-action-toggle").click();
+  await expect(page.locator(".composer-action-options").getByRole("button").first()).toHaveAttribute("aria-label", "Take a photo or video");
+});
+
+test("without the switch the chat keeps its look", async ({ page }) => {
+  await page.goto("/chats?panel=chat%3Alena&design=current");
+  await expect(page.locator(".chat-start-who")).toBeVisible();
+  await expect(page.locator(".chat-day, .met-card, .your-turn")).toHaveCount(0);
+  await expect(field(page)).toHaveAttribute("placeholder", "Write a message…");
+});

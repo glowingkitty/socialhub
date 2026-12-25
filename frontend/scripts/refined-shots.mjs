@@ -9,6 +9,7 @@ import { chromium } from "@playwright/test";
 
 const base = "http://127.0.0.1:5187";
 const preview = (component, variant) => `/dev/preview/${component}?chrome=0${variant ? `&variant=${variant}` : ""}`;
+const CHAT = "/chats?panel=chat%3Alena";
 const SHOTS = {
   heading: preview("SectionHeader"), "heading-title": preview("SectionHeader", "title"),
   round: preview("RoundButton", "soft"), "round-close": preview("RoundButton"), "round-add": preview("RoundButton", "primary"),
@@ -35,6 +36,7 @@ const SHOTS = {
   search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
   "app-where": "/people", "app-people-swipe": "/people", "app-people-pull": "/people", "app-people-down": "/people",
   "settings-networks": preview("RefinedSettingsMenu"), "app-settings": "/people", ...Object.fromEntries(["account", "plan", "connected", "privacy", "security", "notifications", "appearance", "ai", "storage", "backups", "report-problem", "legal"].map((id) => [`app-settings-${id}`, "/people"])),
+  "app-chat": CHAT, "app-chat-emoji": CHAT, "app-chat-stickers": CHAT, "app-chat-recording": CHAT, "app-chat-project": CHAT, "app-chats-catchup": "/chats", "app-events-chat": "/events?panel=chat%3Alena",
   "app-person": "/people", "app-scrolled": "/spaces",
   "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-post-tall": "/posts", "app-posts-grid": "/posts", "app-posts-filter": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };
@@ -47,10 +49,31 @@ const PRESS = {
   // An opened item's sections: "app-event@People" presses that section first.
 };
 const look = (path, theme) => { const url = new URL(path, base); url.searchParams.set("design", "refined"); url.searchParams.set("theme", theme); return url.pathname + url.search + url.hash; };
+/** What stands open in an open chat before the picture. */
+async function chatStep(page, name) {
+  const composer = page.locator(".composer");
+  if (name === "app-chat-recording") {
+    // Without a pointer press the microphone records hands-free.
+    await composer.locator(".mic").evaluate((button) => button.click());
+    await page.waitForTimeout(4000);
+  } else if (name === "app-chat-project") {
+    await composer.locator("textarea").fill("@sketch");
+    await page.locator(".mention-picker [role=option]").first().click();
+    await composer.locator("textarea").press("End");
+    await page.keyboard.type("I’ve seen your project, looks really cool!");
+    await composer.locator(".send").click();
+    await page.waitForTimeout(600);
+  } else {
+    await composer.locator(".emoji").click();
+    await page.waitForSelector(".emoji-panel");
+    if (name === "app-chat-stickers") await page.locator(".panel-tab").nth(1).click();
+    await page.waitForTimeout(600);
+  }
+}
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : Object.keys(SHOTS);
 const server = spawn("pnpm", ["dev"], { stdio: "ignore", detached: true, env: { ...process.env, VITE_SOCIALHUB_TEST: "1" } });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 let failed = 0;
 try {
   for (let tries = 0; ; tries++) {
@@ -116,7 +139,17 @@ try {
       }
       // A form's page: "event-new:Date" presses the button whose name starts with "Date".
       if (press) { await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${press}`) }).first().click(); await page.waitForTimeout(400); }
+      if (name === "app-chats-catchup") {
+        // Three weeks later the demo's chats have gone quiet.
+        await page.clock.setFixedTime(Date.now() + 21 * 86_400_000);
+        await page.reload();
+        await page.waitForSelector(".app-shell .bottom-nav");
+        await page.waitForTimeout(1500);
+      }
+      if (name.startsWith("app-chat-")) await chatStep(page, name);
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
+      // The app keeps an unsent recording as a draft; the next picture starts without it.
+      if (name === "app-chat-recording") { await page.locator(".voice-cancel").click(); await page.waitForTimeout(500); }
     }
     await page.close();
   }));

@@ -1,4 +1,5 @@
-import { messageTime } from "#lib/message-presentation";
+import { chatRowTime, messageTime } from "#lib/message-presentation";
+import { REFINED } from "#lib/refined";
 import { usePostClock } from "#lib/post-time";
 import {
   Fragment,
@@ -29,11 +30,13 @@ interface Props {
   unanswered?: boolean;
   /** A call is running in this chat (a pulsing phone; docs/specs/calls.md). */
   inCall?: boolean;
+  /** Refined list, "Your turn": a card with room for the round reply button beside it. */
+  turn?: boolean;
   onOpen: () => void;
 }
 export default function ChatListItem(props: Props) {
   useStore();
-  const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
+  const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, turn = false, onOpen } = props;
   const now = usePostClock();
   // A shared AI summary belongs to its message: the list shows the message itself.
   const latest = lastPreviewMessage(conversation.messages);
@@ -65,6 +68,8 @@ export default function ChatListItem(props: Props) {
           "chat-item",
           selected ? "selected" : "",
           compact ? "compact" : "",
+          turn ? "turn" : "",
+          conversation.unread ? "is-unread" : "",
           unanswered ? "unanswered" : "",
         ]
           .filter(Boolean)
@@ -109,7 +114,7 @@ export default function ChatListItem(props: Props) {
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" /></svg>
               </span>
             ) : null}
-            <time dateTime={latest?.sentAt} data-component="ChatListItem">{latest ? messageTime(latest, now) : conversation.previewPending ? "" : t("chats.newBadge")}</time>
+            <time dateTime={latest?.sentAt} data-component="ChatListItem">{latest ? (REFINED ? chatRowTime : messageTime)(latest, now) : conversation.previewPending ? "" : t("chats.newBadge")}</time>
           </span>
           <span
             id={`chat-excerpt-${conversation.id}`}

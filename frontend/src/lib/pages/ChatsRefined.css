@@ -1,0 +1,118 @@
+/*
+ * Chats in the refined design (docs/ui/refined: R2ChatsC, PhChat, PadChats, MacChats and their
+ * emoji, sticker, recording and project boards). Only with `data-design="refined"`; without the
+ * switch nothing here applies. Parts used outside this page carry their rules in their own file.
+ */
+
+/* ---- the list ---- */
+[data-design="refined"] .chats-layout.sc-chatspage { width: calc(100% - 2 * var(--gutter)); }
+[data-design="refined"] .chats-layout.sc-chatspage .list-heading.sc-chatspage {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-design="refined"] .conversation-list.sc-chatspage .section-header[data-component="SectionHeader"] { width: auto; max-width: none; margin: 24px 0 10px; }
+[data-design="refined"] .chat-section { margin-top: 24px; }
+[data-design="refined"] .conversation-list.sc-chatspage .chat-section .section-header[data-component="SectionHeader"] { margin: 0 0 10px; }
+[data-design="refined"] .chats-layout.sc-chatspage.sc-chatspage .chat-items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
+[data-design="refined"] .chats-layout.sc-chatspage.sc-chatspage .chat-section .chat-items { gap: 10px; }
+[data-design="refined"] .your-turn .chat-swipe-row[data-component="ChatSwipeRow"] { border-radius: 22px; }
+[data-design="refined"] .row-reply.round-button { position: absolute; inset-inline-end: 12px; inset-block: 0; margin-block: auto; z-index: 1; }
+[data-design="refined"] .archived-entry.sc-chatspage { margin-top: 16px; background: var(--surface); font-weight: var(--weight-semibold); }
+[data-design="refined"] .chats-layout.sc-chatspage .row-reminder.sc-chatspage { background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-semibold); }
+
+@media (min-width: 700px) {
+  [data-design="refined"] .app-shell:not(.context-open) .chats-layout.sc-chatspage { width: calc(100% - 48px); }
+  [data-design="refined"] .app-shell:not(.context-open) .conversation-list.sc-chatspage .section-header[data-component="SectionHeader"] { margin: 30px 0 14px; }
+  [data-design="refined"] .app-shell:not(.context-open) .conversation-list.sc-chatspage .chat-section { margin-top: 30px; }
+  [data-design="refined"] .app-shell:not(.context-open) .conversation-list.sc-chatspage .chat-section .section-header[data-component="SectionHeader"] { margin-top: 0; }
+  [data-design="refined"] .app-shell:not(.context-open) .row-reply.round-button { inset-inline-end: 14px; }
+  [data-design="refined"] .app-shell:not(.context-open) .chats-layout.sc-chatspage.sc-chatspage .chat-items { row-gap: 14px; }
+}
+@media (min-width: 900px) {
+  [data-design="refined"] .app-shell:not(.context-open) .chats-layout.sc-chatspage:not(.has-selection) { width: min(100% - 48px, 1120px); }
+  [data-design="refined"] .app-shell:not(.context-open) .chats-layout.sc-chatspage.sc-chatspage:not(.has-selection) .chat-items { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; row-gap: 14px; }
+  [data-design="refined"] .app-shell.context-open .shell-stage .chats-layout.sc-chatspage { width: calc(100% - 2 * var(--gutter)) !important; }
+}
+
+/* The first section starts right under the top bar, whichever it is. */
+[data-design="refined"] .app-shell .conversation-list.sc-chatspage.sc-chatspage > :nth-child(1 of :is(.section-header, .chat-section)) { margin-top: 8px; }
+@media (min-width: 700px) {
+  [data-design="refined"] .app-shell:not(.context-open) .conversation-list.sc-chatspage.sc-chatspage > :nth-child(1 of :is(.section-header, .chat-section)) { margin-top: 16px; }
+}
+
+/* ---- an open chat ---- */
+[data-design="refined"] .conversation.sc-chatspage.sc-chatspage.sc-chatspage { background: none; }
+[data-design="refined"] .conversation.sc-chatspage .chat-header.sc-chatspage.sc-chatspage {
+  gap: 8px;
+  min-height: 0;
+  padding: 16px 16px 8px 8px;
+  border: 0;
+  background: none;
+}
+[data-design="refined"] .chat-header.sc-chatspage .back-chat.sc-chatspage.sc-chatspage {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink);
+}
+[data-design="refined"] .back-chat.sc-chatspage > span { display: none; }
+[data-design="refined"] .chat-header.sc-chatspage .partner.sc-chatspage.sc-chatspage { flex: 1; gap: 10px; }
+[data-design="refined"] .chat-header.sc-chatspage .partner.sc-chatspage > img.sc-chatspage.sc-chatspage { width: 44px; height: 44px; }
+[data-design="refined"] .chat-header.sc-chatspage .partner.sc-chatspage strong.sc-chatspage.sc-chatspage { font-size: 1.0625rem; font-weight: var(--weight-semibold); line-height: 1.3; }
+[data-design="refined"] .chat-last-seen.sc-chatspage { font-size: .8125rem; line-height: 1.4; }
+[data-design="refined"] .chat-header.sc-chatspage .chat-call.sc-chatspage:not(.held) { width: 44px; height: 44px; border: 0; background: var(--surface-strong); box-shadow: none; color: var(--ink); }
+[data-design="refined"] .chat-header.sc-chatspage .chat-more.round-button { margin: 0; }
+[data-design="refined"] .chat-pinned-message { border: 0; border-radius: 18px; margin-inline: 16px; }
+
+[data-design="refined"] .conversation.sc-chatspage .messages.sc-chatspage.sc-chatspage.sc-chatspage {
+  display: flex;
+  flex-direction: column;
+  padding: 8px max(16px, (100% - 640px) / 2) 16px;
+}
+/* Few messages stand at the bottom, beside the message field. */
+[data-design="refined"] .messages.sc-chatspage > * { flex: none; }
+[data-design="refined"] .messages.sc-chatspage > :first-child { margin-top: auto; }
+[data-design="refined"] .chat-day { margin: 0; padding: 12px 0; color: var(--muted); font-size: .8125rem; font-weight: var(--weight-medium); line-height: 1.4; text-align: center; }
+[data-design="refined"] .chat-unread-divider { font-size: .8125rem; }
+[data-design="refined"] .chat-jump-latest { border: 0; background: var(--surface-strong); box-shadow: var(--float-shadow); }
+[data-design="refined"] .chat-reply-draft, [data-design="refined"] .chat-blocked.sc-chatspage { width: min(100% - 24px, 640px); margin-inline: auto; }
+
+@media (min-width: 261px) and (max-width: 899px) {
+  :root[data-design="refined"] .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell { padding-bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + var(--mini-player-space, 0px) + 12px); }
+  :root[data-design="refined"][data-keyboard-open] .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell { padding-bottom: 12px; }
+}
+/* Phone: the emoji and sticker panel takes the bottom, the tab bar included. */
+@media (min-width: 261px) and (max-width: 699px) {
+  :root[data-design="refined"][data-emoji-open] .chat-pane-open.sc-appshell ~ .context-pane.chat-pane.sc-appshell { padding-bottom: 0; }
+  :root[data-design="refined"][data-emoji-open] .chat-pane-open.sc-appshell > .nav-position { display: none; }
+}
+/* iPad upright: "‹ Chats" as a pill. */
+@media (min-width: 700px) and (max-width: 899px) {
+  [data-design="refined"] .conversation.sc-chatspage .chat-header.sc-chatspage.sc-chatspage { padding-inline: 16px; }
+  [data-design="refined"] .chat-header.sc-chatspage .back-chat.sc-chatspage.sc-chatspage {
+    display: flex;
+    gap: 4px;
+    width: auto;
+    padding-inline: 16px;
+    border-radius: 22px;
+    background: var(--surface);
+    font-size: .9375rem;
+    font-weight: var(--weight-semibold);
+  }
+  [data-design="refined"] .back-chat.sc-chatspage > span { display: block; }
+  [data-design="refined"] .back-chat .back-chevron { width: 22px; height: 22px; color: var(--accent); }
+}
+/* Laptop: beside the list, closed with the round x. */
+@media (min-width: 900px) {
+  :root[data-design="refined"] .context-pane.chat-pane.sc-appshell { border: 0; box-shadow: none; background: color-mix(in srgb, var(--surface) 40%, var(--page)); }
+  [data-design="refined"] .conversation.sc-chatspage .chat-header.sc-chatspage.sc-chatspage { padding: 16px 16px 8px; }
+  [data-design="refined"] .chat-header.sc-chatspage .back-chat.sc-chatspage.sc-chatspage { background: var(--surface); }
+  [data-design="refined"] .back-chat .back-chevron { display: none; }
+}

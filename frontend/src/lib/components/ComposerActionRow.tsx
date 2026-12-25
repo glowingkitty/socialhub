@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { t } from "#lib/i18n";
+import { REFINED } from "#lib/refined";
 import Icon from "./Icon";
+import Lucide, { type LucideName } from "./Lucide";
 import MentionIcon from "./MentionIcon";
 import { EditorIconSvg } from "./PhotoEditorIcons";
 import "./ComposerActionRow.css";
@@ -15,7 +17,10 @@ export interface ComposerAction {
   run: () => void;
 }
 
+const REFINED_ICONS: Partial<Record<ActionIcon, LucideName>> = { photos: "image", file: "file-text", location: "map-pin", poll: "chart-column", sketch: "pencil", project: "folder-kanban", schedule: "clock", camera: "camera", microphone: "mic" };
+
 export function ComposerActionIcon({ icon }: { icon: ActionIcon }) {
+  if (REFINED && REFINED_ICONS[icon]) return <Lucide name={REFINED_ICONS[icon]} size={22} />;
   if (icon === "sketch") return <EditorIconSvg name="draw" size={20} />;
   if (icon === "project") return <MentionIcon kind="project" />;
   if (icon === "location") return <Icon name="spaces" width={18} height={20} />;
