@@ -191,10 +191,10 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
-        let allow = app.buttons["allow-message-requests"]
+        let allow = any(app, "allow-message-requests")
         waitFor(allow)
         XCTAssertEqual(allow.value as? String, "On")
-        let hide = app.buttons["hide-from-people"]
+        let hide = any(app, "hide-from-people")
         XCTAssertEqual(hide.value as? String, "Off")
         hide.tap()
         waitFor(any(app, "message-request-settings-status"))
@@ -208,8 +208,8 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "notifications")
-        waitFor(app.buttons["email-connection-requests"])
-        XCTAssertFalse(app.buttons["email-message-requests"].exists)
+        waitFor(any(app, "email-connection-requests"))
+        XCTAssertFalse(any(app, "email-message-requests").exists)
         XCTAssertTrue(any(app, "email-settings-note").label.hasSuffix("Message requests arrive quietly, without email.")
                       || any(app, "email-settings-note").label.hasPrefix("The SocialHub app"))
     }

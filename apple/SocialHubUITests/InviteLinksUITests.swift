@@ -74,7 +74,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Profile link copied. Anyone you send it to can message you."])
 
         app.buttons["share-pending-requests"].tap()
-        waitFor(any(app, "request-stack"))
+        waitFor(any(app, "people-requests"))
         XCTAssertTrue(app.buttons["tab-people"].isSelected)
     }
 
@@ -85,7 +85,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
             let app = launch(appearance: appearance, section: "people")
             let card = reachMeetCards(app)
             waitFor(app.staticTexts["Says you’ve met"])
-            XCTAssertTrue(card.label.hasSuffix("says you’ve met. Through your invite link."))
+            XCTAssertTrue(card.label.hasSuffix("says you’ve met. Scanned your code."))
             let reject = app.buttons["request-reject"]
             let accept = app.buttons["request-accept"]
             XCTAssertTrue(reject.label.hasPrefix("Reject "))
@@ -169,8 +169,10 @@ final class InviteLinksUITests: SocialHubUITestCase {
         let app = launch()
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "notifications")
-        let toggle = app.buttons["email-connection-requests"]
+        let toggle = any(app, "email-connection-requests")  // a switch, not a button
         waitFor(toggle)
+        let menu = any(app, "demo-menu")
+        for _ in 0..<10 where !toggle.isHittable { menu.swipeUp(velocity: .slow) }
         XCTAssertEqual(toggle.value as? String, "On")
         XCTAssertEqual(any(app, "email-settings-note").label,
                        "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent.")

@@ -34,14 +34,16 @@ final class OwnAboutUITests: SocialHubUITestCase {
         let tab = app.buttons["profile-tab-About me"]
         waitFor(tab)
         tab.tap()
-        waitFor(any(app, "own-about"))
+        // The page's first control: its own container may merge with the tab content around it.
+        waitFor(any(app, "about-audience"))
     }
 
     private func openTab(_ app: XCUIApplication, _ name: String) {
         let tab = app.buttons["profile-tab-\(name)"]
         let tabs = any(app, "profile-tabs")
         waitFor(tabs)
-        for _ in 0..<3 where !tab.isHittable { tabs.swipeLeft() }
+        // One swipe moves one tab further. A sliver at the edge counts as hittable but takes no tap.
+        for _ in 0..<5 where !tab.isHittable || tab.frame.maxX > tabs.frame.maxX { tabs.swipeLeft() }
         tab.tap()
     }
 

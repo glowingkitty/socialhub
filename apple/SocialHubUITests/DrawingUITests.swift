@@ -150,8 +150,17 @@ final class DrawingUITests: SocialHubUITestCase {
         let app = launch(section: "events", extra: ["-SHTestPostPhoto"])
         waitFor(app.buttons["add-fab"])
         app.buttons["add-fab"].tap()
+        // The cover is on the second page of the new event.
+        let title = app.textFields["event-title"]
+        waitFor(title)
+        typeText(into: title, "Sketch evening")
+        title.typeText("\n")
+        let composer = app.scrollViews["item-composer-scroll"]
+        let next = app.buttons["event-save"]
+        for _ in 0..<8 where !next.isHittable { composer.swipeUp(velocity: .slow) }
+        next.tap()
         let addMedia = app.buttons["item-media-add"]
-        for _ in 0..<8 where !addMedia.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<8 where !(addMedia.exists && addMedia.isHittable) { composer.swipeDown(velocity: .slow) }
         waitFor(addMedia)
         addMedia.tap()
         waitFor(app.buttons["item-media-edit"])

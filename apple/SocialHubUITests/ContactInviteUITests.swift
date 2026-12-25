@@ -60,6 +60,12 @@ final class ContactInviteUITests: XCTestCase {
         press(app.buttons["Done"])
         press(app.buttons["task-back"])
         let cards = app.buttons.matching(NSPredicate(format: "label == %@", "View Juniper Vale's profile"))
+        // Below check-ins, requests and fresh faces; the list loads lazily.
+        #if !os(macOS)
+        let list = app.scrollViews["people-list"].firstMatch
+        waitFor(list)
+        for _ in 0..<24 where !(cards.firstMatch.exists && cards.firstMatch.isHittable) { list.swipeUp(velocity: .slow) }
+        #endif
         waitFor(cards.firstMatch)
         XCTAssertEqual(cards.count, 1)
         press(cards.firstMatch)

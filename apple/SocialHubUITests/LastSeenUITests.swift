@@ -51,7 +51,7 @@ final class LastSeenUITests: SocialHubUITestCase {
         waitFor(app.buttons["open-menu"])
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "privacy")
-        let toggle = app.buttons["last-seen-setting"]
+        let toggle = any(app, "last-seen-setting")  // a switch, not a button
         waitFor(toggle)
         let menu = any(app, "demo-menu")
         for _ in 0..<10 where !toggle.isHittable { menu.swipeUp(velocity: .slow) }
