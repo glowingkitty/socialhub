@@ -100,8 +100,16 @@ test("a setup window opened while the app is still starting never offers empty d
   })().then(() => true, () => false);
   console.log(`STARTING window opened: ${opened}`);
   if (opened) {
-    await expect(languages).toBeDisabled();
+    // Until it is known who is signed in, there is no field for public details at all, and nothing can
+    // be typed, copied or saved under Private.
+    await expect(setup.getByRole("status")).toHaveText("Loading…");
+    await expect(languages).toHaveCount(0);
     await expect(save).toBeDisabled();
+    await setup.getByRole("button", { name: "Private", exact: true }).click();
+    await expect(languages).toBeDisabled();
+    await expect(setup.getByRole("button", { name: "Copy from public" })).toBeDisabled();
+    await expect(save).toBeDisabled();
+    await setup.getByRole("button", { name: "Public", exact: true }).click();
   }
   release();
   // The page is rebuilt for the account, which closes the window, or the window fills itself.
