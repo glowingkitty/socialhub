@@ -563,6 +563,23 @@ struct AppShell: View {
         let slide = hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12
             + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0) : 0
         return ZStack(alignment: .bottom) {
+            // A view of its own behind the bar, with the bar's size and place. As the bar's background
+            // its height counted as part of the bar for accessibility, which then lay over a chat's
+            // message field (Tier 1 runs 51814747566 and 51846880013).
+            if !localizedChromeFade(wide: wide) {
+                Color.clear
+                    .frame(maxWidth: BottomNav.maxWidth)
+                    .frame(height: BottomNav.height)
+                    .padding(.horizontal, 8)
+                    .background(alignment: .bottom) {
+                        EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
+                            .offset(y: slide)
+                            .opacity(hidden ? 0 : 1)
+                    }
+                    .padding(.bottom, besideNav ? 4 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             VStack(spacing: VoiceMiniPlayer.gap) {
                 VoiceMiniPlayer(widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth)
                 BottomNav(active: section, widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth, select: go)
@@ -574,15 +591,6 @@ struct AppShell: View {
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
-                // Outside the bar's accessibility element: inside, the fade's height counts as part of
-                // the bar, which then lies over a chat's message field (Tier 1 run 51814747566).
-                .background(alignment: .bottom) {
-                    if !localizedChromeFade(wide: wide) {
-                        EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
-                            .offset(y: slide)
-                            .opacity(hidden ? 0 : 1)
-                    }
-                }
                 .padding(.bottom, besideNav ? 4 : 0)
             if showFabs {
                 FloatingButtons(section: section, visible: true, collapsed: collapsed,
