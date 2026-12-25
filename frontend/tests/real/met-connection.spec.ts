@@ -7,7 +7,6 @@
 import { chooseAudience } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { chooseAudience } from '../post-composer';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
 import { editAbout } from './own-about';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
