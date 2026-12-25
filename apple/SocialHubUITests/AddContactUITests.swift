@@ -145,7 +145,9 @@ final class AddContactUITests: SocialHubUITestCase {
         detected.tap()
         let linked = app.buttons.matching(NSPredicate(format: "label == %@", "\(name) linked: \(label)")).firstMatch
         waitFor(linked)
-        linked.tap()
+        // A long press shows Remove (a tap edits the account).
+        // Hold it until a busy app after a cold start has seen the press, or it counts as a tap.
+        linked.press(forDuration: 3)
         waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch)
         snapshot(app, "\(device)-light-\(screenshot)")
     }
