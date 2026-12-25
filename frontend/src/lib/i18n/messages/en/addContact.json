@@ -363,5 +363,9 @@
   "formBirthday": "Birthday",
   "formNotes": "Notes",
   "photoChange": "Change photo",
-  "photoAdd": "Add photo"
+  "photoAdd": "Add photo",
+  "addSomeone": "Add someone",
+  "addWithoutScanning": "Add someone without scanning",
+  "byHand": "By hand",
+  "noOneWithUsername": "No one found with this username."
 }

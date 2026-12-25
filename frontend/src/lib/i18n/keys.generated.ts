@@ -65,6 +65,8 @@ export interface MessageParams {
   "addContact.a11yWhichApp": undefined;
   "addContact.addAccount": { "platform": string | number; "account": string | number };
   "addContact.addAnother": undefined;
+  "addContact.addSomeone": undefined;
+  "addContact.addWithoutScanning": undefined;
   "addContact.addYourPeople": undefined;
   "addContact.addressBook": undefined;
   "addContact.addressBookChoose": undefined;
@@ -86,6 +88,7 @@ export interface MessageParams {
   "addContact.birthdayYear": undefined;
   "addContact.birthdayYearOption": undefined;
   "addContact.browserSaveFailed": undefined;
+  "addContact.byHand": undefined;
   "addContact.callingCodeHint": undefined;
   "addContact.callingCodeLabel": undefined;
   "addContact.cameraBusy": undefined;
@@ -255,6 +258,7 @@ export interface MessageParams {
   "addContact.nfcUnsupported": undefined;
   "addContact.noMatches": undefined;
   "addContact.noMessages": undefined;
+  "addContact.noOneWithUsername": undefined;
   "addContact.noResults": undefined;
   "addContact.noteAppOnly": undefined;
   "addContact.noteBusiness": undefined;
@@ -4941,6 +4945,7 @@ export interface MessageParams {
   "profile.a11yRequestSent": { "name": string | number };
   "profile.a11yShareProfile": undefined;
   "profile.a11ySharePublicProfile": { "name": string | number };
+  "profile.a11yShareSwitch": undefined;
   "profile.a11ySharedDisplayName": undefined;
   "profile.a11yShowExisting": { "field": string | number; "value": string | number };
   "profile.a11yShowMethod": { "name": string | number };
@@ -5106,6 +5111,7 @@ export interface MessageParams {
   "profile.mediaBackgrounds": undefined;
   "profile.mediaPictures": undefined;
   "profile.meetRequestSent": { "name": string | number };
+  "profile.meetingHere": undefined;
   "profile.message": undefined;
   "profile.messengerHidden": { "field": string | number };
   "profile.messengerRemoved": { "field": string | number };
@@ -5220,6 +5226,11 @@ export interface MessageParams {
   "profile.saved": undefined;
   "profile.savedNotice": undefined;
   "profile.saving": undefined;
+  "profile.scanCameraBusy": undefined;
+  "profile.scanCameraDenied": undefined;
+  "profile.scanFromPhoto": undefined;
+  "profile.scanPhotoNoCode": undefined;
+  "profile.scanTheirCode": undefined;
   "profile.scanToConnect": undefined;
   "profile.selectWhatToShare": undefined;
   "profile.sending": undefined;
@@ -5228,10 +5239,13 @@ export interface MessageParams {
   "profile.shapeHeader": undefined;
   "profile.shareDemoNote": undefined;
   "profile.shareFailed": undefined;
+  "profile.shareLink": undefined;
+  "profile.shareMyCode": undefined;
   "profile.shareNote": { "name": string | number };
   "profile.shareProfile": undefined;
   "profile.shareProfileLink": undefined;
   "profile.shareProfileOf": { "name": string | number };
+  "profile.shareScan": undefined;
   "profile.shareText": undefined;
   "profile.shareThisName": undefined;
   "profile.shareTitleOn": { "name": string | number };

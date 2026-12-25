@@ -136,6 +136,10 @@ extension L10n {
         public static func addAccount(platform: String, account: String) -> String { L10n.format("addContact.addAccount", "Add %1$@ %2$@", [L10n.Arg.string(platform), L10n.Arg.string(account)]) }
         /// Add another contact
         public static var addAnother: String { L10n.string("addContact.addAnother", "Add another contact") }
+        /// Add someone
+        public static var addSomeone: String { L10n.string("addContact.addSomeone", "Add someone") }
+        /// Add someone without scanning
+        public static var addWithoutScanning: String { L10n.string("addContact.addWithoutScanning", "Add someone without scanning") }
         /// Add your people
         public static var addYourPeople: String { L10n.string("addContact.addYourPeople", "Add your people") }
         /// Device contacts
@@ -178,6 +182,8 @@ extension L10n {
         public static var birthdayYearOption: String { L10n.string("addContact.birthdayYearOption", "Year") }
         /// This browser couldn't save the contact. Try again.
         public static var browserSaveFailed: String { L10n.string("addContact.browserSaveFailed", "This browser couldn't save the contact. Try again.") }
+        /// By hand
+        public static var byHand: String { L10n.string("addContact.byHand", "By hand") }
         /// With a calling code, numbers without + or 00 are treated as national.
         public static var callingCodeHint: String { L10n.string("addContact.callingCodeHint", "With a calling code, numbers without + or 00 are treated as national.") }
         /// Calling code for national numbers (optional)
@@ -516,6 +522,8 @@ extension L10n {
         public static var noMatches: String { L10n.string("addContact.noMatches", "No contacts match your search.") }
         /// No messages
         public static var noMessages: String { L10n.string("addContact.noMessages", "No messages") }
+        /// No one found with this username.
+        public static var noOneWithUsername: String { L10n.string("addContact.noOneWithUsername", "No one found with this username.") }
         /// No SocialHub people match. Enter a contact below.
         public static var noResults: String { L10n.string("addContact.noResults", "No SocialHub people match. Enter a contact below.") }
         /// This app-only link can't be opened from the browser.
@@ -9755,6 +9763,8 @@ extension L10n {
         public static var a11yShareProfile: String { L10n.string("profile.a11yShareProfile", "Share your profile") }
         /// Share {name}’s public profile
         public static func a11ySharePublicProfile(name: String) -> String { L10n.format("profile.a11ySharePublicProfile", "Share %1$@’s public profile", [L10n.Arg.string(name)]) }
+        /// Show my code or scan one
+        public static var a11yShareSwitch: String { L10n.string("profile.a11yShareSwitch", "Show my code or scan one") }
         /// Shared display name
         public static var a11ySharedDisplayName: String { L10n.string("profile.a11ySharedDisplayName", "Shared display name") }
         /// Show {field} {value} to everyone
@@ -10085,6 +10095,8 @@ extension L10n {
         public static var mediaPictures: String { L10n.string("profile.mediaPictures", "Profile pictures") }
         /// Request sent. {name} will be asked to confirm.
         public static func meetRequestSent(name: String) -> String { L10n.format("profile.meetRequestSent", "Request sent. %1$@ will be asked to confirm.", [L10n.Arg.string(name)]) }
+        /// You’re meeting here
+        public static var meetingHere: String { L10n.string("profile.meetingHere", "You’re meeting here") }
         /// Message
         public static var message: String { L10n.string("profile.message", "Message") }
         /// {field} hidden from everyone.
@@ -10313,6 +10325,16 @@ extension L10n {
         public static var savedNotice: String { L10n.string("profile.savedNotice", "Saved. Your connections see it end-to-end encrypted.") }
         /// Saving…
         public static var saving: String { L10n.string("profile.saving", "Saving…") }
+        /// The camera is in use by another app. Close it and try again.
+        public static var scanCameraBusy: String { L10n.string("profile.scanCameraBusy", "The camera is in use by another app. Close it and try again.") }
+        /// Camera access was denied. Allow it in your browser settings, or use a photo of the code.
+        public static var scanCameraDenied: String { L10n.string("profile.scanCameraDenied", "Camera access was denied. Allow it in your browser settings, or use a photo of the code.") }
+        /// From a photo
+        public static var scanFromPhoto: String { L10n.string("profile.scanFromPhoto", "From a photo") }
+        /// No code found that SocialHub can open. Try another photo.
+        public static var scanPhotoNoCode: String { L10n.string("profile.scanPhotoNoCode", "No code found that SocialHub can open. Try another photo.") }
+        /// Scan their code
+        public static var scanTheirCode: String { L10n.string("profile.scanTheirCode", "Scan their code") }
         /// Scan this code to connect
         public static var scanToConnect: String { L10n.string("profile.scanToConnect", "Scan this code to connect") }
         /// Select what to share
@@ -10329,6 +10351,10 @@ extension L10n {
         public static var shareDemoNote: String { L10n.string("profile.shareDemoNote", "Sharing preferences are a local demo. Scanning opens the profile; a connection still needs acceptance.") }
         /// Sharing didn’t work. Copy the link instead.
         public static var shareFailed: String { L10n.string("profile.shareFailed", "Sharing didn’t work. Copy the link instead.") }
+        /// Share link
+        public static var shareLink: String { L10n.string("profile.shareLink", "Share link") }
+        /// My code
+        public static var shareMyCode: String { L10n.string("profile.shareMyCode", "My code") }
         /// The link opens {name}’s public profile. Anyone can see it there and send a message request if {name} allows it.
         public static func shareNote(name: String) -> String { L10n.format("profile.shareNote", "The link opens %1$@’s public profile. Anyone can see it there and send a message request if %1$@ allows it.", [L10n.Arg.string(name)]) }
         /// Share profile
@@ -10337,6 +10363,8 @@ extension L10n {
         public static var shareProfileLink: String { L10n.string("profile.shareProfileLink", "Share profile link") }
         /// Share {name}’s profile
         public static func shareProfileOf(name: String) -> String { L10n.format("profile.shareProfileOf", "Share %1$@’s profile", [L10n.Arg.string(name)]) }
+        /// Scan
+        public static var shareScan: String { L10n.string("profile.shareScan", "Scan") }
         /// Message me on SocialHub:
         public static var shareText: String { L10n.string("profile.shareText", "Message me on SocialHub:") }
         /// Share this name

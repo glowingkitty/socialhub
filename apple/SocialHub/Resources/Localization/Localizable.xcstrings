@@ -1111,6 +1111,40 @@
         }
       }
     },
+    "addContact.addSomeone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add someone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jemanden hinzufügen"
+          }
+        }
+      }
+    },
+    "addContact.addWithoutScanning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add someone without scanning"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Scannen hinzufügen"
+          }
+        }
+      }
+    },
     "addContact.addYourPeople": {
       "extractionState": "manual",
       "localizations": {
@@ -1466,6 +1500,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Browser konnte den Kontakt nicht speichern. Versuch es noch mal."
+          }
+        }
+      }
+    },
+    "addContact.byHand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By hand"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von Hand"
           }
         }
       }
@@ -4565,6 +4616,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Nachrichten"
+          }
+        }
+      }
+    },
+    "addContact.noOneWithUsername": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one found with this username."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemanden mit diesem Benutzernamen gefunden."
           }
         }
       }
@@ -86274,6 +86342,23 @@
         }
       }
     },
+    "profile.a11yShareSwitch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show my code or scan one"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meinen Code zeigen oder einen scannen"
+          }
+        }
+      }
+    },
     "profile.a11ySharedDisplayName": {
       "extractionState": "manual",
       "localizations": {
@@ -89092,6 +89177,23 @@
         }
       }
     },
+    "profile.meetingHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re meeting here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr trefft euch hier"
+          }
+        }
+      }
+    },
     "profile.message": {
       "extractionState": "manual",
       "localizations": {
@@ -91086,6 +91188,91 @@
         }
       }
     },
+    "profile.scanCameraBusy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera is in use by another app. Close it and try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera wird von einer anderen App verwendet. Schließ sie und versuch es noch mal."
+          }
+        }
+      }
+    },
+    "profile.scanCameraDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera access was denied. Allow it in your browser settings, or use a photo of the code."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kamerazugriff wurde verweigert. Erlaube ihn in den Browsereinstellungen oder nimm ein Foto des Codes."
+          }
+        }
+      }
+    },
+    "profile.scanFromPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From a photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus einem Foto"
+          }
+        }
+      }
+    },
+    "profile.scanPhotoNoCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No code found that SocialHub can open. Try another photo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Code gefunden, den SocialHub öffnen kann. Versuch es mit einem anderen Foto."
+          }
+        }
+      }
+    },
+    "profile.scanTheirCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan their code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code scannen"
+          }
+        }
+      }
+    },
     "profile.scanToConnect": {
       "extractionState": "manual",
       "localizations": {
@@ -91225,6 +91412,40 @@
         }
       }
     },
+    "profile.shareLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share link"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link teilen"
+          }
+        }
+      }
+    },
+    "profile.shareMyCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mein Code"
+          }
+        }
+      }
+    },
     "profile.shareNote": {
       "extractionState": "manual",
       "localizations": {
@@ -91289,6 +91510,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profil von %1$@ teilen"
+          }
+        }
+      }
+    },
+    "profile.shareScan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scannen"
           }
         }
       }
