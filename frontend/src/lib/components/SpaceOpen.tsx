@@ -8,6 +8,7 @@ import { SECTION_ICONS } from "#lib/refined-icons";
 import { Highlight } from "#lib/search";
 import { saveSpace } from "#lib/space-save";
 import { distanceOf, starsOf } from "#lib/space-facts";
+import { spaceTypeLabel } from "#lib/space-types";
 import { t } from "#lib/i18n";
 import type { Person, SpaceItem } from "#lib/types";
 import ActionRow from "./ActionRow";
@@ -54,7 +55,7 @@ export default function SpaceOpen({ space, section, onSection, events, communiti
   const titles: Record<SpaceSection, string> = { events: t("common.events"), about: t("spaces.tabAbout"), people: t("common.people"), pictures: t("events.sectionPictures"), communities: t("groups.communityTab") };
   const places = communityPlaces(space);
   // What today's page says about it, without a star where nobody rated.
-  const facts = [stars ? "" : /^0\b/.test(space.rating) ? "" : space.rating, space.category, distance ? "" : space.city].filter(Boolean).join(" · ");
+  const facts = [stars ? "" : /^0\b/.test(space.rating) ? "" : space.rating, spaceTypeLabel(space.category), distance ? "" : space.city].filter(Boolean).join(" · ");
 
   const body: Record<SpaceSection, () => ReactNode> = {
     events: () => events,

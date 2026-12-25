@@ -30,6 +30,7 @@ import Lucide from "./Lucide";
 import TypePicture from "./TypePicture";
 import { useItemPicture } from "#lib/item-picture";
 import { distanceOf, starsOf } from "#lib/space-facts";
+import { spaceTypeLabel } from "#lib/space-types";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -97,7 +98,7 @@ export default function GatheringCard(props: Props) {
         meta={isEvent(item)
           ? item.cancelled ? <span className="event-cancelled">{t("events.cancelled")}</span>
             : [start && item.startsAt ? formatTime(start) : item.time.split("–")[0], item.parentEventId && item.conference ? item.conference.shortName : item.venue].filter(Boolean).join(" · ")
-          : [item.category, distanceOf(item) ?? item.distance].filter(Boolean).join(" · ")}
+          : [spaceTypeLabel(item.category), distanceOf(item) ?? item.distance].filter(Boolean).join(" · ")}
         faces={item.listingSource ? [] : familiar.map(avatarSrc)}
         people={item.listingSource ? kind === "space" ? t("places.spaceListing") : item.listingSource.name
           : name ? familiar.length > 1 ? `${name} +${familiar.length - 1}` : name

@@ -208,7 +208,7 @@ export function EventActions({ event, disabled, onDeleted, editElsewhere = false
             <button className="button outline" disabled={disabled} onClick={load}>
               {pending ? t("events.seeComingWaiting", { count: pending }) : t("events.seeComing")}
             </button>
-            <button className="button outline danger" disabled={disabled} onClick={() => setConfirming(true)}>{t("events.deleteEvent")}</button>
+            {editElsewhere ? null : <button className="button outline danger" disabled={disabled} onClick={() => setConfirming(true)}>{t("events.deleteEvent")}</button>}
           </>
         ) : event.body && !event.listingSource ? (
           <button className="button outline" disabled={disabled} onClick={() => setReporting(true)}>{t("events.reportEvent")}</button>

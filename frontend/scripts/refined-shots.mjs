@@ -27,6 +27,9 @@ const SHOTS = {
   "app-post-writing": "/posts", "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   met: preview("MetCard"), "met-long": preview("MetCard", "long"),
   person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"), "post-grid": preview("PostGrid"), "post-grid-badges": preview("PostGrid", "ai"),
+  "event-new": preview("EventComposer"), "event-edit": preview("EventComposer", "editing"), "event-similar": preview("EventComposer", "similar"),
+  "space-new": preview("SpaceComposer"), "space-edit": preview("SpaceComposer", "editing"), checkin: preview("CheckinSheet"), "checkin-space": preview("CheckinSheet", "spaceFirst"),
+  person: preview("ProfileCard", "note"), "person-grid": preview("PersonGrid"),
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   requests: preview("PeopleRequests"), filter: preview("PeopleFilterSheet"), "filter-interests": preview("PeopleFilterSheet"), "filter-two": preview("PeopleFilterSheet", "two"), "filter-needs": preview("PeopleFilterSheet", "needs"),
   search: preview("SearchBar"), "app-filter": "/people", "app-search": "/people",
@@ -61,7 +64,8 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "en-US" });
     page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
     for (const name of names) {
-      const [view, section] = name.split("@");
+      const [path, press] = name.split(":");
+      const [view, section] = path.split("@");
       await page.goto(`${base}${look(SHOTS[view], theme)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
@@ -110,6 +114,8 @@ try {
         await page.locator(".opened-section").first().evaluate((node) => node.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(700);
       }
+      // A form's page: "event-new:Date" presses the button whose name starts with "Date".
+      if (press) { await page.getByRole("dialog").getByRole("button", { name: new RegExp(`^${press}`) }).first().click(); await page.waitForTimeout(400); }
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
     }
     await page.close();

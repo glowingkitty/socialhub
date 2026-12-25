@@ -10,6 +10,8 @@ import { askAt } from "#lib/notification-ask-flow";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
 import { demo, notify } from "#lib/demo";
 import { placeAt } from "#lib/event-space";
+import { REFINED } from "#lib/refined";
+import EventSheet from "./EventSheet";
 import EventSpacePicker from "./EventSpacePicker";
 import { useStore } from "#lib/store";
 import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, SignupQuestion, SpaceItem } from "#lib/types";
@@ -100,10 +102,15 @@ export default function EventComposer(props: Props) {
   return <EventComposerForm {...props} />;
 }
 
-function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, prefill, spaceId }: Props) {
+/** The refined sheet's pages; today's form shows three steps instead. */
+export type EventFormPage = "main" | "when" | "where" | "signup" | "tags" | "ticket" | "invite";
+export type EventForm = ReturnType<typeof useEventForm>;
+
+/** The event form's fields, checks and saving, shared by today's form and the refined sheet. */
+function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefill, spaceId }: Props) {
+  const [page, setPage] = useState<EventFormPage>("main");
   useStore();
   useLanguage();
-  const id = useId();
   const guestAccount = useGuestAccount();
   const compact = !!prefill && !event;
   const [step, setStep] = useState(preview?.step ?? 0);
@@ -149,7 +156,6 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<PublishProgress | null>(null);
   const [error, setError] = useState(preview?.error ?? "");
-  const [guidelines, setGuidelines] = useState(false);
   // "Is it one of these?" (creating only): the date counts once the person changed it.
   const [dateSet, setDateSet] = useState(!!prefill?.startsAt);
   const [similar, setSimilar] = useState<EventItem[]>(preview?.similar ?? []);
@@ -187,23 +193,30 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     (onOpenExisting ?? onSaved)?.(item.id);
   }
 
+  /** Say what is missing, on the page where it is filled in. */
+  function fail(text: string, where: EventFormPage) {
+    setError(text);
+    setPage(where);
+  }
+  const stepped = !REFINED && !compact && !editing;
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim() || saving || busy) return;
     setError("");
     const starts_at = toRfc3339(startDate, startTime), ends_at = toRfc3339(endDate, endTime);
-    if (!starts_at || !ends_at || !(new Date(ends_at) > new Date(starts_at))) return setError(itemError("invalid_event_time"));
-    if (!compact && !editing && step === 0) { setStep(1); return; }
-    if (!online && !space) return setError(itemError("space_required"));
-    if (online && !validHttps(onlineUrl)) return setError(itemError("online_link_required"));
-    if (external && !validHttps(externalUrl)) return setError(itemError("invalid_external_link"));
-    if (!compact && !editing && step === 1) { setStep(2); return; }
+    if (!starts_at || !ends_at || !(new Date(ends_at) > new Date(starts_at))) return fail(itemError("invalid_event_time"), "when");
+    if (stepped && step === 0) { setStep(1); return; }
+    if (!online && !space) return fail(itemError("space_required"), "where");
+    if (online && !validHttps(onlineUrl)) return fail(itemError("online_link_required"), "where");
+    if (external && !validHttps(externalUrl)) return fail(itemError("invalid_external_link"), "ticket");
+    if (stepped && step === 1) { setStep(2); return; }
     if (preview) return;
     if (guestAccount) { guestAccount("signup"); return; }
     const events = backend().events;
     if (!events) { setError(itemError("account_required")); return; }
-    if (audience === "invited" && !invitees.length) return setError(itemError("invites_required"));
-    if (questions.some((q) => !q.text.trim())) return setError(itemError("question_required"));
+    if (audience === "invited" && !invitees.length) return fail(itemError("invites_required"), "invite");
+    if (questions.some((q) => !q.text.trim())) return fail(itemError("question_required"), "signup");
     const form = questions.map((q) => ({ id: q.id, text: q.text.trim(), required: q.required }));
     const draft: EventBody = {
       title: title.trim(), text: text.trim(), starts_at, ends_at, timezone: zone,
@@ -248,7 +261,27 @@ function EventComposerForm({ event, onClose, onSaved, onOpenExisting, preview, p
     }
   }
 
-  const status = progressText(progress);
+  return {
+    page, setPage, event, editing, compact, note: prefill?.note, step, setStep, title, setTitle, text, setText, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate, endTime, setEndTime,
+    setDateSet, zone, parent, setParent, parentEvents, ticket, setTicket, online, setOnline, onlineUrl, setOnlineUrl, space, setSpace, tags, external, setExternal, externalUrl, setExternalUrl,
+    audience, setAudience, invitees, setInvitees, connections, addressFor, setAddressFor, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving,
+    status: progressText(progress), error, setError, similar, dismissed, setDismissed, openExisting, submit,
+  };
+}
+
+function EventComposerForm(props: Props) {
+  const form = useEventForm(props);
+  return REFINED ? <EventSheet form={form} onClose={props.onClose} preview={!!props.preview} /> : <EventSteps {...props} form={form} />;
+}
+
+function EventSteps({ form, event, onClose, preview, prefill }: Props & { form: EventForm }) {
+  const id = useId();
+  const [guidelines, setGuidelines] = useState(false);
+  const {
+    editing, compact, step, setStep, title, setTitle, text, setText, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, setDateSet, zone, parent, setParent, parentEvents,
+    ticket, setTicket, online, setOnline, onlineUrl, setOnlineUrl, space, setSpace, tags, external, setExternal, externalUrl, setExternalUrl, audience, setAudience, invitees, setInvitees, connections,
+    addressFor, setAddressFor, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving, status, error, setError, similar, dismissed, setDismissed, openExisting, submit,
+  } = form;
   const Presentation = editing ? Modal : BottomSheet;
   return (
     <Presentation className={editing ? "item-composer" : "item-composer item-compose-sheet"} aria-label={editing ? t("events.editEvent") : t("events.createEvent")} onClose={onClose} data-component="EventComposer">

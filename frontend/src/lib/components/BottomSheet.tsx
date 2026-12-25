@@ -31,7 +31,7 @@ export default function BottomSheet({ className, heading, closeDisabled, footer,
   // sheet opens. Start on the sheet itself (named by its heading); Tab still reaches the handle.
   useLayoutEffect(() => {
     const dialog = handle.current?.closest("dialog");
-    if (dialog && document.activeElement === handle.current) dialog.focus({ preventScroll: true });
+    if (dialog && (document.activeElement === handle.current || document.activeElement?.closest(".bottom-sheet-picture"))) dialog.focus({ preventScroll: true });
   }, []);
   return <Modal {...props} style={tint ? { ...style, "--sheet-tint": tint } as CSSProperties : style} data-tinted={(REFINED && !!tint) || undefined} data-picture={(REFINED && !!picture) || undefined} className={["bottom-sheet", className].filter(Boolean).join(" ")}
     aria-labelledby={heading ? headingId : props["aria-labelledby"]}
