@@ -78,3 +78,5 @@
   .item-card { transition: transform .15s; }
   .item-card:hover { transform: translateY(-2px); }
 } }
+/* In the list column beside an open item (`MacEvA`): a lower picture. */
+@media (min-width: 900px) { .context-open .shell-stage .item-card-picture { height: 130px; } }

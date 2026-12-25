@@ -27,6 +27,8 @@ import { formatDate, formatTime } from "#lib/i18n/format";
 import { saveSpace } from "#lib/space-save";
 import ItemCard from "./ItemCard";
 import Lucide from "./Lucide";
+import TypePicture from "./TypePicture";
+import { pictureType } from "#lib/type-pictures";
 interface Props {
   kind: "event" | "space";
   item: EventItem | SpaceItem;
@@ -75,9 +77,9 @@ export default function GatheringCard(props: Props) {
     const name = familiar[0]?.name.split(" ")[0];
     const start = isEvent(item) ? item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time) : null;
     const rating = isEvent(item) ? undefined : /^\d+(?:[.,]\d+)?/.exec(item.rating)?.[0];
-    const image = <img key={source} src={source ?? picturePlaceholder(assetKey)} loading="lazy" decoding="async"
+    const image = !source ? <TypePicture type={pictureType(item)} /> : <img key={source} src={source} loading="lazy" decoding="async"
       alt={showSnapshot ? isEvent(item) && item.body?.place?.visibility === "attendees" ? t("places.mapOfArea") : t("places.mapOfLocation") : ""}
-      onError={() => { if (source) setFailedSources((failed) => [...failed, source]); }} />;
+      onError={() => setFailedSources((failed) => [...failed, source])} />;
     return <div className="gathering-slot" data-component="GatheringCard">
       <ItemCard title={<Highlight text={item.title} query={query} />} onOpen={onOpen}
         openLabel={props.dummy ? t("events.viewDummy", { title: item.title }) : t("events.viewTitle", { title: item.title })}

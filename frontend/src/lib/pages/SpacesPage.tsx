@@ -162,7 +162,11 @@ export default function SpacesPage({
   // By distance by default, with saved spaces pinned on top of their city.
   const nearest = (list: SpaceItem[]) => sortOf("spaces") === "name" ? list
     : savedFirst(list, knownCity(here), gatheringPoint, distanceKm);
-  const groups = [...group(nearest(listItems.filter(item => !item.dummy)), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
+  // The refined list opens with the saved spaces, whatever city they are in.
+  const pinned = REFINED && sortOf("spaces") !== "name" && state.filter === "all" && !state.interests.length && !state.locationFilter && !query.trim()
+    ? listItems.filter(item => item.saved && !item.dummy) : [];
+  const savedGroup: ListGroup<SpaceItem>[] = pinned.length ? [{ key: "saved", heading: { title: t("spaces.saved") }, items: nearest(pinned) }] : [];
+  const groups = [...savedGroup, ...group(nearest(listItems.filter(item => !item.dummy && !pinned.includes(item))), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];
   // The space open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "space" ? panels.selected.id : "";
 

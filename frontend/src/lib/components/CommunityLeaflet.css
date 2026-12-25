@@ -44,3 +44,11 @@
 .community-pin.saved .place-pin{transform:scale(1.15)}
 .community-pin.saved.selected .place-pin{transform:scale(1.3)}
 .community-pin.saved .community-pin-label{border:1.5px solid var(--accent)}
+
+/* Refined (docs/ui/refined, `MacEvents`): a pill with the pin and the place's name. */
+[data-design="refined"] .community-pin.pill{align-items:center;gap:6px;height:38px;padding:0 13px 0 9px;border-radius:19px;background:var(--accent);color:var(--inverse);box-shadow:var(--float-shadow)}
+[data-design="refined"] .community-pin > svg{display:block;flex:none}
+[data-design="refined"] .community-pin.pill .community-pin-label{margin:0;padding:0;border:0;max-width:8rem;border-radius:0;background:none;box-shadow:none;color:inherit;font-size:.8125rem;font-weight:var(--weight-semibold)}
+[data-design="refined"] .community-marker.selected .community-pin.pill{outline:3px solid var(--ink)}
+[data-design="refined"] .community-leaflet .leaflet-marker-icon:focus-visible .community-pin{outline:3px solid var(--focus-ring);outline-offset:2px}
+[data-design="refined"] .community-leaflet .leaflet-marker-icon:focus-visible .community-pin-label{outline:none}

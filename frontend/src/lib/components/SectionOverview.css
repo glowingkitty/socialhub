@@ -94,3 +94,37 @@
 .section-body:has(.map-location-filter) { padding-top: var(--app-header-offset, 0px); }
 .map-location-filter { padding-block: .75rem; }
 .map-location-filter button { display: inline-flex; align-items: center; gap: .55rem; max-width: 100%; white-space: normal; text-align: start; }
+
+/* Refined (docs/ui/refined, `R2EventsD`, `PadEvents`, `MacEvents`): the map fades into the page and
+   the first heading stands on the fade. */
+[data-design="refined"] .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .map { height: 250px; }
+[data-design="refined"] .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .map::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: 44px;
+  background: linear-gradient(to bottom, transparent, var(--page));
+  pointer-events: none;
+}
+/* The map's credit stays readable above the fade. */
+[data-design="refined"] .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .leaflet-bottom { bottom: 44px; }
+[data-design="refined"] .section-map-wrap:not(.no-mini, [data-location-filter]) + .section-body[data-component="SectionOverview"] { margin-top: -18px; padding-top: 0; }
+[data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body .group-heading { margin: 0 0 12px; }
+[data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body .group-heading.later { margin-top: 24px; }
+[data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body.section-card-width { --collection-gutter: 16px; }
+@media (min-width: 700px) {
+  [data-design="refined"] .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .map { height: 300px; }
+  [data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body.section-card-width { --collection-gutter: 24px; }
+  [data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body .group-heading { margin-bottom: 14px; }
+  [data-design="refined"] .section-map-wrap:not(.no-mini) + .section-body .group-heading.later { margin-top: 28px; }
+}
+@media (min-width: 1200px) {
+  [data-design="refined"] .app-shell:not(.context-open) .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .map { height: 330px; }
+  [data-design="refined"] .app-shell:not(.context-open) .section-map-wrap:not(.no-mini) + .section-body.section-card-width { --collection-gutter: 80px; }
+}
+/* Beside an open item the map is the column's head and the cards fill the column. */
+@media (min-width: 900px) {
+  [data-design="refined"] .context-open .section-map-wrap[data-component="SectionOverview"]:not(.no-mini, .expanded, .collapsing) .map { width: var(--list-column); height: 220px; border-radius: 0; }
+  [data-design="refined"] .app-shell.context-open .shell-stage .section-map-wrap:not(.no-mini) + .section-card-width { --collection-gutter: 16px; }
+}

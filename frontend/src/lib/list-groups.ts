@@ -55,6 +55,7 @@ export interface ListHeading {
 export function groupIcon(key: string): LucideName {
   if (key === "in-town") return "plane-landing";
   if (key === "mine") return "calendar-check";
+  if (key === "interested") return "star";
   if (key === "saved") return "bookmark";
   // No city ("Around the world").
   if (key.startsWith("other:") || key.endsWith(":unplaced")) return "globe";

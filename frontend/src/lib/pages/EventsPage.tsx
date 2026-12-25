@@ -55,6 +55,7 @@ import { DEMO_TODAY, eventDate, flatList, groupByPlace, groupByUpcoming, type Li
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem } from "#lib/types";
+import { REFINED } from "#lib/refined";
 import { avatarSrc, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
 import { OfflineBanner } from "../components/OfflineBanner";
@@ -205,7 +206,10 @@ export default function EventsPage({
   const upcoming = !profile && !state.locationFilter && !query.trim() && filters.filter === "all" && !state.interests.length
     ? upcomingJoined([...items, ...allItems.filter((item) => item.parentEventId && !items.some((other) => other.id === item.id))], now, startOf) : [];
   const shownMine = state.allUpcoming ? upcoming : upcoming.slice(0, UPCOMING_SHOWN);
-  const mineGroup: ListGroup<EventItem>[] = shownMine.length ? [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }] : [];
+  const mineGroup: ListGroup<EventItem>[] = (REFINED ? [
+    { key: "mine", heading: { title: t("events.youreGoing") }, items: shownMine.filter((item) => item.going) },
+    { key: "interested", heading: { title: t("events.rsvpInterested") }, items: shownMine.filter((item) => !item.going) },
+  ] : [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }]).filter((entry) => entry.items.length);
   const mineIds = new Set(shownMine.map((item) => item.id));
   const nearbyItems = items.filter((item) => !mineIds.has(item.id));
   const groups = state.locationFilter
@@ -670,7 +674,7 @@ export default function EventsPage({
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}
-                    {group.key === "mine" && upcoming.length > UPCOMING_SHOWN && (
+                    {group.key === mineGroup.at(-1)?.key && upcoming.length > UPCOMING_SHOWN && (
                       <button type="button" className="button outline show-all-upcoming" aria-expanded={state.allUpcoming}
                         onClick={() => (state.allUpcoming = !state.allUpcoming)}>
                         {state.allUpcoming ? t("events.showFewer") : t("events.showAll", { count: upcoming.length })}

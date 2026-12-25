@@ -13,6 +13,8 @@ import { watchMapTheme } from "#lib/map-theme";
 import { t } from "#lib/i18n";
 import { applyMapMode, attachMapMode, type MapGestures } from "#lib/map-mode";
 import type { EventItem, GeoPoint, SpaceItem } from "#lib/types";
+import { REFINED } from "#lib/refined";
+import { LUCIDE, type LucideName } from "#lib/design/generated/lucide";
 
 watchMapTheme();
 
@@ -42,6 +44,21 @@ const EMPTY_TILE = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAA
 type Item = EventItem | SpaceItem;
 const MAX_MAP_ZOOM = 19;
 type PinProps = { item: Item };
+
+/** Lucide's own shapes as markup, for Leaflet's icons. */
+const lucideSvg = (name: LucideName, size: number, fill = "none") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUCIDE[name].map(([tag, attributes]) => `<${tag} ${Object.entries(attributes).map(([key, value]) => `${key}="${value}"`).join(" ")}/>`).join("")}</svg>`;
+/** The refined design's pin: a pill with the place's name, or only the pin where the page already names it. */
+function refinedPin(item: Item, alone: boolean): L.DivIconOptions {
+  const saved = isSaved(item);
+  return {
+    className: "community-marker",
+    iconSize: null as unknown as L.PointExpression,
+    // The tip of the pin inside the pill marks the place.
+    iconAnchor: alone ? [17, 31] : [18, 27],
+    html: alone ? `<span class="community-pin alone">${lucideSvg("map-pin", 34, "var(--accent-soft)")}</span>`
+      : `<span class="community-pin pill${saved ? " saved" : ""}">${lucideSvg(saved ? "bookmark" : "map-pin", 17, saved ? "currentColor" : "none")}<span class="community-pin-label">${escape(item.title)}</span></span>`,
+  };
+}
 
 /**
  * OpenStreetMap (Leaflet) map of events or spaces with labelled markers; nearby places
@@ -142,7 +159,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       const selected = item.id === handlers.current.selectedId;
       const saved = isSaved(item);
       const pin = L.marker([latitude, longitude], {
-        icon: L.divIcon({
+        icon: L.divIcon(REFINED ? refinedPin(item, handlers.current.gestures === "none") : {
           className: "community-marker",
           iconSize: null as unknown as L.PointExpression,
           // The shared teardrop place pin, anchored at its tip; the name sits beside its head.
@@ -155,6 +172,7 @@ export default function CommunityLeaflet({ kind, items, selectedId = "", onSelec
       pin.on("click", () => handlers.current.onSelect(item.id));
       pin.on("add", () => {
         const element = pin.getElement();
+        if (REFINED && selected) element?.classList.add("selected");
         element?.setAttribute("aria-label", t(kind === "event" ? "places.viewOnEventsMap" : "places.viewOnSpacesMap", { title: item.title }));
         element?.setAttribute("aria-pressed", String(selected));
       });

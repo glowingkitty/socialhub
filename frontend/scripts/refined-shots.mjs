@@ -40,7 +40,9 @@ const PRESS = {
   "post-too-long": ["textarea"], "post-writing": ["textarea", "[data-channel=ch_mastodon]", "[data-channel=ch_mastodon]"], "post-later": ["textarea"],
   "post-add": ["button[aria-label='Add to your post']"], "post-place": [".post-box-place"],
   "post-poll": ["button[aria-label='Add to your post']", ".post-box-tiles button:nth-child(6)"], "app-post-writing": ["[data-post-composer] textarea"],
+  "app-event": "/?panel=event:crafting#events", "app-space": "/?panel=space:xhain#spaces",
 };
+const look = (path, theme) => { const url = new URL(path, base); url.searchParams.set("design", "refined"); url.searchParams.set("theme", theme); return url.pathname + url.search + url.hash; };
 const wanted = process.argv.slice(2);
 const names = wanted.length ? wanted : Object.keys(SHOTS);
 const server = spawn("pnpm", ["dev"], { stdio: "ignore", detached: true, env: { ...process.env, VITE_SOCIALHUB_TEST: "1" } });
@@ -58,7 +60,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce", locale: "en-US" });
     page.on("pageerror", (error) => { failed++; console.log(`${width} ${theme} ${page.url()}: ${error.message}`); });
     for (const name of names) {
-      await page.goto(`${base}${SHOTS[name]}${SHOTS[name].includes("?") ? "&" : "?"}design=refined&theme=${theme}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${base}${look(SHOTS[name], theme)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(name.startsWith("app-") ? ".app-shell .bottom-nav" : "[data-preview-ready]", { state: "attached", timeout: 90000 });
       await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.images].every((image) => image.complete || image.loading === "lazy"), null, { timeout: 8000 })
         .catch(() => console.log(`${name} ${width} ${theme}: a picture is still loading`));

@@ -118,7 +118,7 @@ test("iPad and split view: the buttons line up with the bar, or sit above it", a
 
 test("list headings carry their round icon", async ({ page }) => {
   await page.goto("/events?design=refined&theme=dark");
-  const mine = page.getByRole("heading", { name: "My upcoming events" });
+  const mine = page.getByRole("heading", { name: "You’re going" });
   await expect(mine.locator('[data-lucide="calendar-check"]')).toBeVisible();
   await expect(page.getByRole("heading", { name: "Events nearby Berlin" }).locator('[data-lucide="map-pin"]')).toBeVisible();
   expect(await mine.locator(".section-glyph").boundingBox()).toMatchObject({ width: 44, height: 44 });
