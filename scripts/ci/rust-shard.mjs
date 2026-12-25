@@ -6,7 +6,7 @@
 //
 // The list comes from Cargo, so a new test file is in a share by itself. Every target is in exactly one
 // share. Share 1 also takes what needs browsers, the crypto WASM or the voice clips: browser.rs, the
-// voice-pause tests and all unit and doc tests. tests/rust-weights.json holds measured seconds; it only
+// voice-pause tests and all unit and doc tests. scripts/ci/rust-weights.json holds measured seconds; it only
 // balances the shares, a missing entry counts as 15 s. "unit tests" also carries the longer set-up of share 1.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -40,7 +40,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!index || index > count) throw new Error('usage: rust-shard.mjs INDEX/COUNT < cargo metadata');
   const list = targets(JSON.parse(readFileSync(0, 'utf8')));
   if (!list.length) throw new Error('Cargo lists no test targets');
-  const share = shares(list, count, JSON.parse(readFileSync('tests/rust-weights.json', 'utf8')))[index - 1];
+  const share = shares(list, count, JSON.parse(readFileSync('scripts/ci/rust-weights.json', 'utf8')))[index - 1];
   if (index > 1 && !share.names.length) throw new Error(`Share ${index}/${count} is empty`);
   console.error(`share ${index}/${count}: ${share.names.length} of ${list.length} test files, about ${Math.round(share.seconds / 60)} min`);
   console.log(share.names.map((name) => `--test ${name}`).join(' '));
