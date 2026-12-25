@@ -958,6 +958,9 @@ pub(crate) const PRIVATE_RELATION: &str =
      OR EXISTS(SELECT 1 FROM connection_requests WHERE (state='pending'
                AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)))
                OR (state='rejected' AND sender_id=$1 AND recipient_id=$2)))";
+/// With `privacy_qr_strict` (PA-4) only an active connection reads the private profile.
+pub(crate) const ACTIVE_CONNECTION: &str =
+    "EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)";
 /// Who may send someone a peer card: [`PRIVATE_RELATION`], and the two sides of a profile link
 /// chat, so the person who wrote can tell the owner their name (a card for someone not met never
 /// carries the private profile).
@@ -1004,6 +1007,14 @@ async fn card_put(
     if !allowed {
         return Err(ApiError::new(403, "card_not_allowed"));
     }
+    // PA-4: the first card to someone (a new contact) carries the profile key; wake them.
+    let first: bool = !sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM peer_cards WHERE owner_id=$1 AND peer_id=$2)",
+    )
+    .bind(&a.id)
+    .bind(&peer)
+    .fetch_one(&mut *tx)
+    .await?;
     let changed = sqlx::query(
         "INSERT INTO peer_cards(owner_id,peer_id,version,packet) VALUES($1,$2,$3,$4)
          ON CONFLICT (owner_id,peer_id) DO UPDATE SET version=excluded.version,packet=excluded.packet,updated_at=now()
@@ -1027,6 +1038,9 @@ async fn card_put(
         }
     }
     tx.commit().await?;
+    if first && s.settings.privacy_qr_strict {
+        crate::connection_codes::connections_wake(&s, &peer);
+    }
     Ok(Json(json!({"peer_id":peer,"version":version})))
 }
 /// Cards addressed to the caller from people it may still exchange cards with.
@@ -1109,10 +1123,20 @@ async fn connections(
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
         result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision,"connected_at":p.connected_at.map(timestamp)}));
     }
+    // PA-2: a digest of the active peer ids lets a client notice a deleted row (an ended
+    // connection) even when another connection arrived meanwhile; nothing is stored for it.
+    let mut peers: Vec<String> =
+        sqlx::query_scalar("SELECT peer_id FROM connections WHERE owner_id=$1 AND active")
+            .bind(&a.id)
+            .fetch_all(&mut *c)
+            .await?;
+    peers.sort();
+    let active_digest = crate::security::hash(peers.join("\n").as_bytes());
     c.commit().await?;
+    // `qr_private` (PA-4): whether QR codes leave the profile key out; the app follows the switch.
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(
-        json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active}),
+        json!({"connections":result,"removed":removed,"revision":revision.unwrap_or(0),"active_count":active,"active_digest":active_digest,"qr_private":s.settings.privacy_qr_strict}),
     ))
 }
 async fn disconnect(
@@ -1125,6 +1149,9 @@ async fn disconnect(
     let mut tx = s.pool.begin().await?;
     if !end_connection(&mut tx, &a.id, &peer).await? {
         return Err(ApiError::unavailable());
+    }
+    if s.settings.privacy_delete_ended {
+        forget_connection(&mut tx, &a.id, &peer).await?;
     }
     tx.commit().await?;
     Ok(Json(
@@ -1168,6 +1195,67 @@ pub(crate) async fn end_connection(c: &mut PgConnection, a: &str, b: &str) -> Re
         .await?;
     }
     Ok(true)
+}
+/// PA-2: after [`end_connection`], delete what tied the two together: both connection rows,
+/// every connection request between them, their peer cards, the audience keys each granted the
+/// other (grants and link keys), profile-link chat permissions, invites to each other's private
+/// events and posts (with the RSVPs, likes and notices on them), key packages one claimed from
+/// the other and accepted message requests. Their devices notice the vanished row through `active_digest` in the connection list
+/// and rebuild it.
+///
+/// Kept on purpose (docs/specs/privacy-architecture.md PA-2 residuals): blocks
+/// (`account_blocks`, so a block keeps working), pending and declined message requests (an
+/// undelivered message; a declined one must still look pending to its sender), their 1:1 chat
+/// (today's apps list chats from the server and a new device restores the history from it, so
+/// deleting it would lose messages; it goes with stage c), every group (other members' data),
+/// comments (the commenter's own content) and photo-confirmation questions.
+/// Runs in the caller's transaction, with both account rows already locked by `end_connection`.
+pub(crate) async fn forget_connection(c: &mut PgConnection, a: &str, b: &str) -> Result<()> {
+    sqlx::query("DELETE FROM connections WHERE (owner_id=$1 AND peer_id=$2) OR (owner_id=$2 AND peer_id=$1)")
+        .bind(a)
+        .bind(b)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("DELETE FROM connection_requests WHERE (sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)")
+        .bind(a)
+        .bind(b)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query(
+        "DELETE FROM peer_cards WHERE (owner_id=$1 AND peer_id=$2) OR (owner_id=$2 AND peer_id=$1)",
+    )
+    .bind(a)
+    .bind(b)
+    .execute(&mut *c)
+    .await?;
+    for sql in [
+        // Audience keys: `end_connection` already raised both minimum versions, so these
+        // grants open nothing new; the old ones go with the connection.
+        "DELETE FROM audience_grants g USING audience_epochs e WHERE g.epoch_id=e.id
+           AND ((e.owner_id=$1 AND g.recipient_id=$2) OR (e.owner_id=$2 AND g.recipient_id=$1))",
+        "DELETE FROM audience_links WHERE (owner_id=$1 AND peer_id=$2) OR (owner_id=$2 AND peer_id=$1)",
+        "DELETE FROM link_chats WHERE (sender_id=$1 AND owner_id=$2) OR (sender_id=$2 AND owner_id=$1)",
+        // Invites to each other's non-public items, and the answers to them (public events
+        // keep their RSVPs: anyone may answer those).
+        "DELETE FROM event_rsvps r USING posts p WHERE r.post_id=p.id AND p.visibility<>'public'
+           AND ((p.author_id=$1 AND r.account_id=$2) OR (p.author_id=$2 AND r.account_id=$1))",
+        "DELETE FROM post_invites i USING posts p WHERE i.post_id=p.id
+           AND ((p.author_id=$1 AND i.recipient_id=$2) OR (p.author_id=$2 AND i.recipient_id=$1))",
+        "DELETE FROM item_notices n USING posts p WHERE n.post_id=p.id AND p.visibility<>'public'
+           AND ((p.author_id=$1 AND n.account_id=$2) OR (p.author_id=$2 AND n.account_id=$1))",
+        "DELETE FROM post_likes l USING posts p WHERE l.post_id=p.id AND p.visibility<>'public'
+           AND ((p.author_id=$1 AND l.account_id=$2) OR (p.author_id=$2 AND l.account_id=$1))",
+        // Key packages one claimed from the other (already used; only unclaimed ones are read).
+        "DELETE FROM device_packages WHERE claimed_by IS NOT NULL
+           AND ((account_id=$1 AND claimed_by=$2) OR (account_id=$2 AND claimed_by=$1))",
+        // An accepted request only records that a chat was allowed; pending and declined ones
+        // stay (an undelivered message; a declined one still looks pending to its sender).
+        "DELETE FROM message_requests WHERE state='accepted'
+           AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1))",
+    ] {
+        sqlx::query(sql).bind(a).bind(b).execute(&mut *c).await?;
+    }
+    Ok(())
 }
 /// The server no longer stores who is a close friend: clients keep that list end-to-end
 /// encrypted and rotate the close-friends key themselves (docs/specs/posting.md).

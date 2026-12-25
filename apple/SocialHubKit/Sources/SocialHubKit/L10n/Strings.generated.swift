@@ -10169,6 +10169,22 @@ extension L10n {
         public static var savedNotice: String { L10n.string("profile.savedNotice", "Saved. Your connections see it end-to-end encrypted.") }
         /// Saving…
         public static var saving: String { L10n.string("profile.saving", "Saving…") }
+        /// {name} connected with your QR code
+        public static func scanConnected(name: String) -> String { L10n.format("profile.scanConnected", "%1$@ connected with your QR code", [L10n.Arg.string(name)]) }
+        /// Someone connected with your QR code
+        public static var scanConnectedSomeone: String { L10n.string("profile.scanConnectedSomeone", "Someone connected with your QR code") }
+        /// Keep
+        public static var scanKeep: String { L10n.string("profile.scanKeep", "Keep") }
+        /// Remove and block
+        public static var scanRemoveBlock: String { L10n.string("profile.scanRemoveBlock", "Remove and block") }
+        /// Couldn't remove them. Try again.
+        public static var scanRemoveFailed: String { L10n.string("profile.scanRemoveFailed", "Couldn't remove them. Try again.") }
+        /// Removing stops future updates. What they already saw can't be taken back.
+        public static var scanRemoveNote: String { L10n.string("profile.scanRemoveNote", "Removing stops future updates. What they already saw can't be taken back.") }
+        /// {name} was removed and blocked.
+        public static func scanRemoved(name: String) -> String { L10n.format("profile.scanRemoved", "%1$@ was removed and blocked.", [L10n.Arg.string(name)]) }
+        /// Removing…
+        public static var scanRemoving: String { L10n.string("profile.scanRemoving", "Removing…") }
         /// Scan this code to connect
         public static var scanToConnect: String { L10n.string("profile.scanToConnect", "Scan this code to connect") }
         /// Select what to share

@@ -389,5 +389,13 @@
   "birthdayInvalid": "That date doesn’t exist.",
   "birthdaySaveFailed": "Couldn’t save.",
   "birthdayNeedsAccount": "Birthdays need an account.",
-  "noPhoneAdd": "No phone number – add one"
+  "noPhoneAdd": "No phone number – add one",
+  "scanConnected": "{name} connected with your QR code",
+  "scanConnectedSomeone": "Someone connected with your QR code",
+  "scanRemoveNote": "Removing stops future updates. What they already saw can't be taken back.",
+  "scanKeep": "Keep",
+  "scanRemoveBlock": "Remove and block",
+  "scanRemoving": "Removing…",
+  "scanRemoved": "{name} was removed and blocked.",
+  "scanRemoveFailed": "Couldn't remove them. Try again."
 }
