@@ -144,6 +144,13 @@ test('post location: only the city, an exact spot, or none', { tag: '@motion' },
   await expect(card('No place post').locator('.post-location, .post-place')).toHaveCount(0);
 });
 
+test('post location: only the country', { tag: '@motion' }, async ({ page, context }) => {
+  await atXHain(page, context);
+  await compose(page, 'Country post', /Germany/);
+  const post = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((item) => item.text === 'Country post');
+  expect(post?.location).toEqual({ precision: 'country', label: 'Germany', latitude: 51.1657, longitude: 10.4515 });
+});
+
 test('posts map: pins at the stored precision; tapping opens the post; same-spot posts open together', async ({ page }) => {
   await mockPlaces(page);
   const searchOnMap = async (text: string) => {
