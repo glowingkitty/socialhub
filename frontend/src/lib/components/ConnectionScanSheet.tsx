@@ -95,29 +95,38 @@ export default function ConnectionScanSheet() {
       resolveMetDefault(code.met).catch(() => null),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
     ]);
+    // A clear "connecting" state and a tap at once (Marco, 23 Dec: within 0.3 s of the scan).
+    navigator.vibrate?.(10);
+    // The scanned contact is always kept, also when connecting fails or the name sheet closes.
+    let kept: Promise<SavedContact | null> | null = null;
+    const keep = (scanned: Preview) => (kept ??= scan.saveScannedContact(scanned.draft, scanned.hasSharedProfile).then((saved) => {
+      if (active.current === operation) setContact(saved);
+      return saved;
+    }, () => null));
+    let scanned: Preview | null = null;
     void (async () => {
       try {
         await goto(sectionHref("people", { preservePanel: false }));
-        const scanned = await openScanned(scan, code, () => active.current === operation);
+        scanned = await openScanned(scan, code, () => active.current === operation);
         if (active.current !== operation) return;
         setPreview(scanned);
         const id = `acct:${scanned.peer.id}`;
-        // The contact is saved locally even if the scanner closes the consent sheet later.
-        // Registration and redemption run after consent.
-        const saved = await scan.saveScannedContact(scanned.draft, scanned.hasSharedProfile);
-        if (active.current !== operation) return;
-        setContact(saved);
-        await scan.redeem(scanned.ticket, code.token, scanned.peer);
+        // Speed (decision B): the redeem's answer opens About me with the code's one-time key;
+        // everything else runs after the profile shows.
+        await scan.redeem(scanned.ticket, code.token, scanned.peer, code.once);
         if (active.current !== operation) return;
         demo.profileTabs[id] = "About me"; // i18n-ignore: tab id
         saveDemo();
         await goto(sectionHref("people", { preservePanel: false, query: { panel: `profile:${id}` } }));
+        await keep(scanned);
+        await scan.afterRedeem?.(scanned.peer).catch(() => {});
         const found = await defaultPlace;
         if (active.current === operation) {
           if (found) setPlace((current) => current ?? found.place);
           setConnected(true);
         }
       } catch (failure) {
+        if (scanned) void keep(scanned);
         if (active.current !== operation) return;
         if ((failure as Error).message === "profile_required") {
           close();
@@ -188,7 +197,7 @@ export default function ConnectionScanSheet() {
               <p role="status" className="local-profile-note">{t("addContact.connecting")}</p>
             </div>
           </div>
-        ) : <p role="status" className="local-profile-note">{t("addContact.openingProfile")}</p>}
+        ) : <p role="status" className="local-profile-note">{t("addContact.connecting")}</p>}
       </div>
     </Modal>
   );

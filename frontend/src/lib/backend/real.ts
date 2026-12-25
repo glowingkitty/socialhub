@@ -20,6 +20,7 @@ import { avatarSrc } from "../media";
 import { LOADING_AVATAR, pendingRetryMs } from "../private-media-loading";
 import { changed, observable } from "../store";
 import type { GroupJoinRequest } from "../group-invite";
+import type { Person } from "../types";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
@@ -42,6 +43,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, HomeAddressView, CorePlace } from "./types";
+import type { QrUpcoming } from "./types";
 import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
@@ -67,7 +69,8 @@ import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
 import { profileLinkUrl } from "../profile-link";
 import { sharedAuthor } from "../shared-post";
-import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
+import { hasLocalProfile, localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
+import { repeat } from "./repeat";
 import { displayName, pollSocial, social, startSocial, stopSocial, type MessageRequest, type PendingRequest } from "../social";
 
 export const session = observable({
@@ -301,25 +304,30 @@ async function refreshPeerInterests() {
     peerInterestsAt.set(person.id, now);
     try {
       const { shared } = await core<{ shared: SharedProfile }>("private_profile_refresh", { peer_id: person.id.slice(AUTHOR_PREFIX.length) });
-      if (JSON.stringify(person.privateFilterProfile) !== JSON.stringify(shared.filter_profile ?? undefined))
-        person.privateFilterProfile = shared.filter_profile ?? undefined;
-      const keys = fromWire(shared.interests);
-      if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
-      // Their "about me" and home city for people they've met (About me).
-      const about = shared.note?.trim() || undefined;
-      if (person.privateAbout !== about) person.privateAbout = about;
-      const city = shared.home_city?.name?.trim() || undefined;
-      if (person.privateHomeCity !== city) person.privateHomeCity = city;
-      // Where they are now, if they share it with people they've met (people-location.md).
-      const now = shared.location?.city?.trim() || null;
-      if ((person.currentCity ?? null) !== now) person.currentCity = now;
-      // Their About me story's private items (lib/about-story.ts).
-      if (JSON.stringify(person.privateStory ?? []) !== JSON.stringify(shared.story ?? [])) person.privateStory = shared.story ?? [];
+      applyPrivateProfile(person, shared);
     } catch {
       // No key yet (no peer card) or nothing published: keep what is shown, retry soon.
       peerInterestsAt.set(person.id, now - PEER_INTERESTS_MS + PEER_INTERESTS_RETRY_MS);
     }
   }
+}
+
+/** A connection's opened private profile onto the person (About me, interests, home city). */
+function applyPrivateProfile(person: Person, shared: SharedProfile) {
+  if (JSON.stringify(person.privateFilterProfile) !== JSON.stringify(shared.filter_profile ?? undefined))
+    person.privateFilterProfile = shared.filter_profile ?? undefined;
+  const keys = fromWire(shared.interests);
+  if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
+  // Their "about me" and home city for people they've met (About me).
+  const about = shared.note?.trim() || undefined;
+  if (person.privateAbout !== about) person.privateAbout = about;
+  const city = shared.home_city?.name?.trim() || undefined;
+  if (person.privateHomeCity !== city) person.privateHomeCity = city;
+  // Where they are now, if they share it with people they've met (people-location.md).
+  const now = shared.location?.city?.trim() || null;
+  if ((person.currentCity ?? null) !== now) person.currentCity = now;
+  // Their About me story's private items (lib/about-story.ts).
+  if (JSON.stringify(person.privateStory ?? []) !== JSON.stringify(shared.story ?? [])) person.privateStory = shared.story ?? [];
 }
 
 /** Your own interests: public from the account, private from your encrypted private profile. */
@@ -1511,7 +1519,7 @@ const reads = new Map<number, (page: DevicePage) => void>();
 let qrWorker: Worker | undefined;
 let qrSeq = 0;
 const qrWaits = new Map<number, (codes: QrCodes | null) => void>();
-type QrCodes = { token: string; refresh_in_ms: number; profile_key?: string | null; upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[] };
+type QrCodes = { token: string; refresh_in_ms: number; profile_key?: string | null; upcoming: QrUpcoming[] };
 
 function openQrWorker(core: Worker) {
   qrWorker = new Worker(new URL("./qr.worker.ts", import.meta.url), { type: "module", name: "socialhub-qr" });
@@ -2296,6 +2304,8 @@ export async function syncNow() {
 let lastReminderPull = 0;
 const REMINDER_PULL_MS = Number(import.meta.env.VITE_SOCIALHUB_REMINDER_PULL_MS) || 20_000;
 const SYNC_MS = Number(import.meta.env.VITE_SOCIALHUB_SYNC_MS) || 4000;
+const SCAN_WATCH_MS = Number(import.meta.env.VITE_SOCIALHUB_SCAN_WATCH_MS) || 1000;
+const SCAN_FOLLOW_MS = 15_000;
 function startSyncLoop() {
   stopSyncLoop();
   timer = setInterval(() => {
@@ -3181,6 +3191,73 @@ const realBackend: Backend = {
     refreshMaterial() {
       if (worker) void core("qr_material_push").catch(() => {});
     },
+    publishCopies(codes) {
+      if (session.phase !== "signed_in" && !session.status?.guest_online) return;
+      const withKeys = codes.filter((code) => code.once).slice(0, 16);
+      if (withKeys.length) void core("qr_copies_publish", { codes: withKeys }).catch(() => {});
+    },
+    watchScans(onScan) {
+      // Speed after a scan (Marco, 23 Dec): a long-poll that answers the moment a code is used,
+      // fetched here on the page (it needs no session), so the core worker never waits on it.
+      let stopped = false;
+      let controller: AbortController | null = null;
+      const online = () => document.visibilityState === "visible" && (session.phase === "signed_in" || !!session.status?.guest_online);
+      const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      void (async () => {
+        let watch: { url: string; count: number } | null = null;
+        let failures = 0;
+        while (!stopped) {
+          if (!online()) {
+            await pause(1000);
+            continue;
+          }
+          try {
+            watch ??= await core<{ url: string; count: number }>("connection_code_watch");
+            controller = new AbortController();
+            const response = await fetch(`${watch.url}?after=${watch.count}`, { signal: controller.signal, credentials: "omit", cache: "no-store" });
+            if (response.status === 404) {
+              watch = null; // expired after ten minutes: start a new one
+              continue;
+            }
+            if (!response.ok) throw new Error(`wait ${response.status}`);
+            const { count } = await response.json() as { count: number };
+            failures = 0;
+            if (count > watch.count) {
+              watch.count = count;
+              if (!stopped) onScan();
+              // Without a one-time copy (lockdown, offline) the scanner opens About me with
+              // this device's card (privacy PA-4, PA-32).
+              void core("peer_cards_publish_new").catch(() => {});
+            }
+          } catch {
+            if (stopped) break;
+            failures += 1;
+            await pause(Math.min(10_000, 1000 * failures));
+          }
+        }
+      })();
+      return () => {
+        stopped = true;
+        controller?.abort();
+      };
+    },
+    async scanned() {
+      const rows = await core<CoreRequest[]>("connection_requests", { scanned: true, newest: true });
+      const newest = rows.at(-1);
+      return newest ? requestView(newest) : null;
+    },
+    async removeAndBlock(id) {
+      await core("connection_remove_block", { id: id.slice(AUTHOR_PREFIX.length) });
+      await refreshConnections();
+      void pollSocial();
+    },
+    async prepare() {
+      // A guest's device setup needs no code: done while the camera opens. Without a name yet
+      // the name sheet comes first; the setup then runs from `redeem` right after it.
+      await claimDevice();
+      if (session.phase === "signed_in" || !hasLocalProfile()) return;
+      await connectDevice("connect");
+    },
     async local() {
       await startRealBackend();
       try {
@@ -3216,10 +3293,28 @@ const realBackend: Backend = {
       await refreshContacts();
       return demo.contacts.find(({ id }) => id === saved.id) ?? toSavedContact(saved);
     },
-    async redeem(ticket, token, peer) {
+    async redeem(ticket, token, peer, once) {
       await connectDevice("connect");
-      await core("connection_redeem", { ticket, token, peer });
-      rememberPerson(peer);
+      // `card: false`: this device's card goes out in `afterRedeem`, after the profile opened.
+      const result = await core<{ private_profile?: { shared?: SharedProfile } | null }>("connection_redeem", { ticket, token, peer, once, card: false });
+      const id = rememberPerson(peer);
+      const person = demo.people.find((entry) => entry.id === id);
+      if (person) person.connected = true;
+      const profile = result.private_profile?.shared ?? null;
+      if (person && profile) {
+        // About me at once, from the code's one-time copy (decision B).
+        applyPrivateProfile(person, profile);
+        peerInterestsAt.set(id, Date.now());
+      } else {
+        // Privacy PA-4 strict path: the profile opens with the key in the owner's first card,
+        // which their device publishes right away: look for it every second for a short while.
+        repeat(() => void core("peer_cards_receive").catch(() => {}), SCAN_WATCH_MS, { times: Math.ceil(SCAN_FOLLOW_MS / SCAN_WATCH_MS) });
+      }
+      changed();
+      return { profile };
+    },
+    async afterRedeem(peer) {
+      await core("connection_card_publish", { peer_id: peer.id });
       await refreshConnections();
       void pollSocial();
     },
