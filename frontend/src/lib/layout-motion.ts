@@ -7,7 +7,7 @@ import { easeInOut, panelDuration, reducedMotion } from "./motion";
  */
 const active = new WeakMap<HTMLElement, Animation>();
 const CONTROLS = ".header-right,.nav-position,.add-fab,.filter-fab,.view-fab";
-const ITEMS = ".people-heading,.posts-heading,.people-grid > [data-person-id],.gathering,.chat-item,.post-entry";
+const ITEMS = ".people-heading,.posts-heading,.people-grid > [data-person-id],.gathering,.item-card,.chat-item,.post-entry";
 /** Cards that keep their identity across two different lists (People ↔ add contact). */
 export const PERSON_CARD = "[data-person-id]";
 
