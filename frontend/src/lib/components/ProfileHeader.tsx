@@ -6,6 +6,7 @@ import { REFINED } from "#lib/refined";
 import MetCard from "./MetCard";
 import MetPicture from "./MetPicture";
 import Lucide from "./Lucide";
+import ReachIcon from "./ReachIcon";
 import RoundButton from "./RoundButton";
 import ActionRow from "./ActionRow";
 import RelationSheet, { type RelationAction } from "./RelationSheet";
@@ -89,6 +90,8 @@ interface Props {
   onMetAt?: () => void;
   /** Refined design: your own note of where you met, when it differs from the person's data. */
   metPlace?: MeetingPlace;
+  /** Refined design, your own profile: opens "Share my profile" with your code. */
+  onShareOwn?: () => void;
   /** Refined design: report someone you met, from "How do you know…". */
   onReport?: () => void;
   /** Own profile (accounts): tapping the picture or the background opens its edit sheet. */
@@ -441,7 +444,7 @@ export default function ProfileHeader(props: Props) {
     const know = met || (contact && !importedWithoutMeeting(contact));
     const start = contact || call ? { icon: "phone", filled: true, label: t("profile.callPerson"), onClick: props.onCall, disabled: !props.onCall } as const
       : !met && onFollow && person ? { icon: person.following ? "user-check" : "user-plus", label: person.following ? t("profile.following") : t("profile.follow"), "aria-pressed": !!person.following, onClick: onFollow } as const : undefined;
-    const end = know ? <RoundButton tone="soft" size={60} iconSize={28} icon={relation === "close-friend" ? "heart" : "users"} filled className="relation-button" data-relation={relation}
+    const end = know ? <RoundButton tone="soft" size={60} iconSize={28} icon={relation === "close-friend" ? "heart" : "users"} art={<ReachIcon value={relation === "close-friend" ? "close" : "met"} size={28} />} className="relation-button" data-relation={relation}
         label={t("people.knowButton", { status: t(RELATION_NAME[relation]) })} aria-haspopup="dialog" onClick={() => setSheet("relation")} />
       : contact ? <RelationMenu relation={relation} extra={catchUpItem} onlyExtra />
       : pending || props.onConfirmMet || hideMeet ? undefined
@@ -534,13 +537,16 @@ export default function ProfileHeader(props: Props) {
           </button>
         </p>
       ) : null}
-      {bio && (!REFINED || own) ? (
+      {bio && !REFINED ? (
         <p className="description" data-component="ProfileHeader">
           {bio}
         </p>
       ) : null}
       {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
-      {!readOnly && REFINED && !own ? refinedActions() : !readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      {!readOnly && REFINED && own ? props.onEditName ? <div className="refined-actions" data-component="ProfileHeader">
+        <ActionRow start={props.onShareOwn ? { icon: "qr-code", label: t("profile.shareMyCode"), onClick: props.onShareOwn } : undefined} main={{ icon: "pencil", label: t("common.edit"), onClick: props.onEditName }}
+          end={props.onShareOwn ? { icon: "share-2", filled: true, label: t("common.share"), onClick: props.onShareOwn } : undefined} />
+      </div> : null : !readOnly && REFINED ? refinedActions() : !readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", share && !met ? "with-share" : "", centered ? "with-call" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
             <SideAction label={t("profile.callPerson")} onClick={props.onCall} disabled={!props.onCall}>

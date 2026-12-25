@@ -79,7 +79,7 @@ test("where you met: the search opens the place picker", async ({ page }) => {
 test("a changed place shows on the person and stays after a reload", async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ status: 204 }));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/people/lena?design=refined");
+  await page.goto("/people?panel=profile:lena&design=refined");
   await page.locator(".met-card button, button.met-card").first().click();
   const tile = page.locator(".met-sheet-tiles button").nth(1);
   const name = (await tile.innerText()).trim();
@@ -105,4 +105,16 @@ test("invite people: choose, invite, or open the link", async ({ page }) => {
   await expect.poll(() => said(page)).toEqual(["add:2", "done"]);
   await page.getByRole("button", { name: "Invite via link" }).click();
   await expect.poll(() => said(page)).toContain("link");
+});
+
+test("your own profile: my code, Edit and Share under the name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRefined(page, "pages/ProfilePage", "own");
+  const row = page.locator(".refined-actions");
+  await expect(row.getByRole("button")).toHaveCount(3);
+  await expect(row.getByRole("button", { name: "My code" })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Share" })).toBeVisible();
+  await row.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("tab", { name: "About me" })).toHaveAttribute("aria-selected", "true");
+  await healthy(page);
 });

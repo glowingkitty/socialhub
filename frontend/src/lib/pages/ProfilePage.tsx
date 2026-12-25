@@ -850,6 +850,7 @@ export default function ProfilePage({
             if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
             requestAnimationFrame(() => requestAnimationFrame(() => nameEditor.current?.()));
           } : undefined}
+          onShareOwn={ownEditable && !guestAccount ? () => openPanel({ kind: "share" }, { preserveParent: true }) : undefined}
           metPlace={REFINED && !contact ? metPlaceOf(person) : undefined}
           onReport={otherPerson ? () => (state.reporting = true) : undefined}
           onMetAt={REFINED ? () => (state.metSheet = true) : showMetHere}

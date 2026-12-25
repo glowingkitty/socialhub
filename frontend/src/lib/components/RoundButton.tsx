@@ -1,9 +1,11 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Lucide, { type LucideName } from "./Lucide";
 import "./RoundButton.css";
 
 type Props = Omit<ComponentProps<"button">, "aria-label" | "children"> & {
   icon: LucideName;
+  /** An icon Lucide doesn't have, shown instead of `icon` (the filled people of "Met"). */
+  art?: ReactNode;
   /** What it does; the icon alone says nothing to a screen reader. */
   label: string;
   /** `raised` on the page, `surface` over pictures, `soft` beside a main button, `primary` for the one main action. */
@@ -18,9 +20,9 @@ type Props = Omit<ComponentProps<"button">, "aria-label" | "children"> & {
 };
 
 /** The refined design's round icon button (docs/ui/refined, `rnd`). */
-export default function RoundButton({ icon, label, tone = "raised", size = 44, iconSize = Math.round(size * .46), stroke, filled, floating, className, style, ...props }: Props) {
+export default function RoundButton({ icon, art, label, tone = "raised", size = 44, iconSize = Math.round(size * .46), stroke, filled, floating, className, style, ...props }: Props) {
   return <button type="button" title={label} {...props} aria-label={label} className={["round-button", tone, floating ? "floating" : "", className].filter(Boolean).join(" ")}
     style={{ ...style, width: size, height: size }} data-component="RoundButton">
-    <Lucide name={icon} size={iconSize} stroke={stroke} filled={filled} />
+    {art ?? <Lucide name={icon} size={iconSize} stroke={stroke} filled={filled} />}
   </button>;
 }
