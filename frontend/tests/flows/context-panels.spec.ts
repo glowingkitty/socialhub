@@ -12,7 +12,7 @@ test('entity details replace the persistent pane and return to their underlying 
  await page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Events',exact:true}).click();
  if(desktop)await expect(pane.getByRole('textbox',{name:'Message',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true}).first().click();await expect(pane.getByRole('heading',{name:'Neurodivergent Crafting Night',exact:true})).toBeVisible();
- const refined=await inNewLook(page),going=pane.getByRole('button',{name:refined?'Going':'Going · Leave event',exact:true});
+ const refined=await inNewLook(page),going=pane.getByRole('button',{name:'Going · Leave event',exact:true});
  await pane.getByRole('button',{name:'Join event',exact:true}).click();await expect(going).toHaveAttribute('aria-pressed','true');
  await closeEventRsvp(page);
  await (refined?pane.getByTestId('event-space-card').first().getByRole('button',{name:'View xHain Hack & Makespace',exact:true}):pane.locator('.venue').getByRole('button')).click();await expect(pane.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await expect(page).toHaveURL(/#events$/);

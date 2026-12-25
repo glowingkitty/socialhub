@@ -179,7 +179,7 @@ test("an event page link opens the event composer with the link and title", asyn
   await expect(composer).toBeVisible();
   await expect(composer.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
   const refined = await inNewLook(page);
-  const create = composer.getByRole("button", { name: refined ? "Create" : "Create event", exact: true });
+  const create = composer.getByRole("button", { name: "Create event", exact: true });
   await expect(create).toBeVisible();
   // The refined sheet has its place and its link on pages of their own.
   const place = composer.getByRole("searchbox", { name: refined ? "Search spaces by name or address" : "Space", exact: true });
