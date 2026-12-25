@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { showAllWays } from '../person';
 import { account, openContact, opened, signUp } from './backend';
 
 const contact = 'Robin Imported';
@@ -7,13 +8,14 @@ async function shareLink(page: Page) {
   // A phone-only import: Invite (after Message) goes to the first way to reach them. WhatsApp is
   // offered filled in with the number; once saved, Invite opens it with the invite text filled in.
   const whatsapp = profile.locator('[data-field="whatsapp"] a');
+  await showAllWays(page, profile.getByRole('region', { name: /^Ways to reach/ }));
   if (!(await whatsapp.count())) {
     await profile.getByRole('button', { name: 'Add WhatsApp', exact: true }).click();
     await profile.getByRole('button', { name: 'Save', exact: true }).click();
   }
   await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/12025550129');
   const before = await openedLinks(page);
-  await profile.locator('.profile-header').getByRole('button', { name: 'Invite', exact: true }).click();
+  await profile.locator('.profile-header').getByRole('button', { name: /^Invite( Robin to SocialHub)?$/ }).click();
   await expect.poll(async () => (await openedLinks(page)).length).toBe(before.length + 1);
   const href = (await openedLinks(page)).at(-1)!;
   expect(href).toMatch(/^https:\/\/wa\.me\/12025550129\?text=/);

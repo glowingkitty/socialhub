@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
+import { showAllWays } from '../person';
 import { account, opened, showToCamera, signUp, type Account } from './backend';
 
 // Three accounts in three browser contexts, connected by QR: "You've both met" shows only real
@@ -81,7 +82,7 @@ test('mutual connections and private messengers between real accounts', async ({
     // Nobody in common yet: no "We both have met" tab, and Follow is gone for a met person.
     let pane = await openProfile(page, b);
     await expect(pane.getByRole('tab', { name: 'About me', exact: true })).toBeVisible();
-    await expect(pane.getByRole('tab', { name: 'We both have met', exact: true })).toHaveCount(0);
+    await expect(pane.getByRole('tab', { name: /^(We both have met|Both met)$/ })).toHaveCount(0);
     await expect(pane.locator('.profile-header').getByRole('button', { name: /^Follow(ing)?$/ })).toHaveCount(0);
 
     // Both A and B meet C: B's card now carries salted hints, matched on A's device.
@@ -89,15 +90,16 @@ test('mutual connections and private messengers between real accounts', async ({
     await connect(pageB, pageC, b, c);
     await connect(pageC, page, c, a);
     pane = await openProfile(page, b);
-    await expect(pane.getByRole('tab', { name: 'We both have met', exact: true })).toBeVisible({ timeout: 60_000 });
-    await pane.getByRole('tab', { name: 'We both have met', exact: true }).click();
-    const mutual = pane.locator('.mutual-grid button');
+    await expect(pane.getByRole('tab', { name: /^(We both have met|Both met)$/ })).toBeVisible({ timeout: 60_000 });
+    await pane.getByRole('tab', { name: /^(We both have met|Both met)$/ }).click();
+    const mutual = pane.locator('.mutual-grid button, .person-grid button');
     await expect(mutual).toHaveCount(1);
     await expect(mutual.first()).toHaveAccessibleName(new RegExp(c));
 
     // Private messenger for B, saved by A: only in A's encrypted contact data.
     await pane.getByRole('tab', { name: 'About me', exact: true }).click();
     const card = pane.getByRole('region', { name: /^Ways to reach/ });
+    await showAllWays(page, card);
     // What B shared (from the scan) has no lock.
     await expect(card.locator('[data-field="signal"]:not([data-private])')).toHaveCount(1);
     // Ways not added yet are greyed tiles in the same row; one opens its field below the row.
@@ -119,7 +121,11 @@ test('mutual connections and private messengers between real accounts', async ({
     // B never sees it.
     const paneB = await openProfile(pageB, a);
     await paneB.getByRole('tab', { name: 'About me', exact: true }).click();
+    // Everything that is there is shown first, and the number may not stand in a link or label either.
+    await showAllWays(pageB, paneB.getByRole('region', { name: /^Ways to reach/ }));
     await expect(pageB.getByText(/5550101/)).toHaveCount(0);
+    await expect(pageB.locator('[href*="5550101"], [title*="5550101"], [aria-label*="5550101"]')).toHaveCount(0);
+    await expect(paneB.locator('[data-private]')).toHaveCount(0);
     // Not in public profiles.
     const preview = await (await page.request.get(`${API_URL}/public/preview`)).text();
     expect(preview).not.toContain('5550101');
