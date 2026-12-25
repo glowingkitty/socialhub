@@ -156,8 +156,9 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
     );
     set.unwrap_or_else(|e| panic!("private_profile_image_set_checked: {e:#}"));
     let own_small = ari.profile_image("me", "private", "small").unwrap();
-    let phone_key = ok(&mut ari, "connection_code", json!({}))["profile_key"].clone();
-    assert!(phone_key.is_string(), "{phone_key}");
+    // PA-4: codes carry no profile key; the watch proves it holds the key by opening the
+    // private profile below (name and picture come from the key-sealed record).
+    assert!(ok(&mut ari, "connection_code", json!({}))["profile_key"].is_null());
 
     // Real-account-like: several direct chats and two group chats, each with history.
     let mut peers: Vec<AppleCore> = (0..5)
@@ -212,7 +213,7 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
         own_small
     );
     let code = ok(&mut watch, "connection_code", json!({}));
-    assert_eq!(code["profile_key"], phone_key, "{code}");
+    assert!(code["profile_key"].is_null(), "{code}");
 
     // The watch reads every chat but can't send yet; the app keeps the text and waits.
     let listed = ids(&ok(&mut watch, "chats", json!({})));

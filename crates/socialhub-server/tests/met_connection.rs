@@ -270,7 +270,9 @@ fn qr_connect_guest_scans_account_both_sides_get_the_private_profile_and_met_pos
         json!({"shared":about("Sam Scanner")}),
     );
     let preview = qr_connect(&mut scanner, &mut marco);
-    assert_eq!(preview["shared"]["name"], "Marco Example");
+    // PA-4 (docs/specs/privacy-architecture.md): the QR no longer carries the profile key, so the
+    // scan shows nothing private; the profile opens after both confirmed (checked below).
+    assert!(preview["shared"]["name"].is_null(), "{preview}");
 
     // Only the owner's ordinary poll runs (no post, no settings screen): the guest scanner gets
     // a grant for every met version and reads the earlier met post as a guest.
