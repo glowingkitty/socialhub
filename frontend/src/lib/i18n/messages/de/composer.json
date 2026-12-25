@@ -277,5 +277,11 @@
   "quotaLimitPublicReplies": "Du hast {period} schon {limit, number} öffentliche Antworten geschrieben. Du kannst {reset} wieder öffentlich antworten.",
   "quotaLimitPublicUnits": "Dieser Beitrag hat mehr öffentliche Fotos und Videos, als du {period} noch teilen kannst: {left, number} von {limit, number} Foto-Einheiten{video}. Entferne einige, teile den Beitrag mit Leuten, die du getroffen hast, oder mit engen Freunden, oder poste ihn {reset} öffentlich. Dein Entwurf bleibt gespeichert.",
   "quotaVideoUnitsNote": " (1 Video zählt wie {units, number} Fotos)",
-  "quotaLimitPrivateReplies": "Du hast {period} schon {limit, number} Antworten an Leute geschrieben, die du getroffen hast, und an enge Freunde. Du kannst {reset} wieder antworten."
+  "quotaLimitPrivateReplies": "Du hast {period} schon {limit, number} Antworten an Leute geschrieben, die du getroffen hast, und an enge Freunde. Du kannst {reset} wieder antworten.",
+  "barScheduling": "Beitrag wird geplant…",
+  "scheduling": "Wird geplant…",
+  "backgroundTaskScheduling": "Beitrag wird geplant",
+  "scheduledToday": "Geplant für heute um {time}",
+  "scheduledTomorrow": "Geplant für morgen um {time}",
+  "scheduledOn": "Geplant für {date} um {time}"
 }

@@ -59,6 +59,7 @@ import CrosspostPicker, { attachmentNotes } from "./CrosspostPicker";
 import { bufferState, sendCrossposts, isDirect, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
 import { useStore } from "#lib/store";
 import { t } from "#lib/i18n";
+import { scheduledFor } from "#lib/post-schedule-copy";
 import { formatNumber } from "#lib/i18n/format";
 import { categoryLabel, longDate, type PlainKey } from "#lib/moderation-copy";
 import "./PostComposer.css";
@@ -303,7 +304,7 @@ function CameraPreview({ onPhoto, onClose }: { onPhoto: (photo: File) => void; o
 }
 
 /** The single bar shown while posting: processing → upload → check → done. */
-function postingBar(posting: PostingStage, preparing: PreparingTile[], media: PreparedPostMedia[]) {
+function postingBar(posting: PostingStage, preparing: PreparingTile[], media: PreparedPostMedia[], scheduling = false) {
   const noun = media.some(({ kind }) => kind === "video") ? "video" : media.length > 1 ? "photos" : "photo";
   switch (posting.stage) {
     case "preparing": {
@@ -319,8 +320,9 @@ function postingBar(posting: PostingStage, preparing: PreparingTile[], media: Pr
         : t(noun === "video" ? "composer.barUploadingVideo" : noun === "photos" ? "composer.barUploadingPhotos" : "composer.barUploadingPhoto", { percent });
       return { value: 10 + Math.round(share * 75), label };
     }
-    case "checking": return { value: 90, label: t("composer.barPublishing") };
-    case "sending": return { value: 90, label: t("composer.barSharing") };
+    // A scheduled post says so instead of publishing or sharing (owner, build 14).
+    case "checking": return { value: 90, label: t(scheduling ? "composer.barScheduling" : "composer.barPublishing") };
+    case "sending": return { value: 90, label: t(scheduling ? "composer.barScheduling" : "composer.barSharing") };
     case "done": return { value: 100, label: t("composer.barPosted") };
   }
 }
@@ -339,6 +341,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const files = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // A picker opened while writing (its button took the focus) gives it back when it closes (owner, build 14).
+  const typingEndedAt = useRef(0);
+  const refocusAfterPicker = useRef(false);
   const mounted = useRef(false);
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
@@ -384,6 +389,15 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", up, true);
     };
+  }, []);
+  // Whether any part of the composer is on screen: the Posts floating buttons hide only while an
+  // expanded composer is visible, so the + can still move a scrolled-away draft into the sheet.
+  useEffect(() => {
+    const root = form.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => root.toggleAttribute("data-on-screen", entry.isIntersecting));
+    observer.observe(root);
+    return () => observer.disconnect();
   }, []);
   // The text field can scroll away while the composer toolbar or attachments are still visible.
   useEffect(() => {
@@ -448,6 +462,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     defaultAudience: localAudience(audienceStorageKey),
     usesDefaultAudience: !preview,
     publishing: !!preview?.posting,
+    scheduling: false,
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
     audio: preview?.audio,
@@ -723,21 +738,43 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       window.removeEventListener(POST_DRAFT_DISCARDED, discarded);
     };
   }, []);
-  // Autosize: the field is as tall as its text (at least one line, or the open height), and
-  // scrolls only past its maximum, so an empty or fitting field never scrolls.
+  // Autosize: the field is as tall as its text (at least one line, or the open height). A field
+  // with text shows all of it, focused or not, and never scrolls (owner, build 14); only an empty,
+  // unfocused field stays one line.
+  const showPostText = state.textEngaged || !!state.audio || !!state.text;
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;
-    const max = parseFloat(getComputedStyle(element).maxHeight) || 168;
     element.style.height = "";
     const base = element.clientHeight;
     const needed = element.scrollHeight + (element.offsetHeight - element.clientHeight);
     // Collapsed (not being written): one line, never scrolling; open: grows with the text.
-    if (state.textEngaged && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
-    element.toggleAttribute("data-overflow", state.textEngaged && needed > max);
+    if (showPostText && state.text && needed > base) element.style.height = `${needed}px`;
     // Collapsed with a draft: show its beginning, not wherever the caret was.
     if (!state.textEngaged) element.scrollTop = 0;
-  }, [state.text, state.textEngaged]);
+  }, [state.text, state.textEngaged, showPostText]);
+  const openPicker = state.picker;
+  const lastPicker = useRef(openPicker);
+  useEffect(() => {
+    const previous = lastPicker.current;
+    lastPicker.current = openPicker;
+    if (!previous && openPicker) {
+      refocusAfterPicker.current = document.activeElement === field.current || Date.now() - typingEndedAt.current < 1000;
+    } else if (previous && !openPicker && refocusAfterPicker.current) {
+      refocusAfterPicker.current = false;
+      // Closed by a press outside the composer: that leaves writing too, so no focus comes back.
+      if (!state.textEngaged) return;
+      const focusAtClose = document.activeElement;
+      requestAnimationFrame(() => {
+        // Not when another picker opened meanwhile: the focus belongs to it (as on Apple).
+        if (state.publishing || state.picker) return;
+        // Nor when the person already moved on to another control: its key press must reach it.
+        const now = document.activeElement;
+        if (now && now !== document.body && now !== focusAtClose) return;
+        field.current?.focus({ preventScroll: true });
+      });
+    }
+  }, [openPicker]);
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length,
     state.audio?.id, state.poll]);
   useEffect(() => {
@@ -763,7 +800,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   }
   /** Show a stored draft (from this browser's copy or from the list). */
   function applyDraft(draft: DraftContent, draftId?: string, revision?: number) {
-    state.text = appendTranscript(draft.text, draft.audio?.transcript.text);
+    state.text = appendTranscript(draft.text, draft.audio?.transcript?.text);
     state.audience = draft.audience;
     state.usesDefaultAudience = false;
     if (draft.location !== undefined) {
@@ -779,6 +816,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     }
     state.media = draft.media;
     // Older drafts kept their transcript inside the attachment and could exclude the clip.
+    state.audioTranscriptionFailed = false;
     state.audio = draft.audio && draft.includeAudio !== false
       ? { ...draft.audio, transcript: { text: "" } }
       : undefined;
@@ -894,12 +932,15 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const pollBlocked = !!poll && (state.audience !== "public" || poll.questions.some(({ prompt, options }) =>
     !prompt || options.some((option) => !option) || new Set(options.map((option) => option.toLowerCase())).size !== options.length));
   const hasDraft = !!(state.text.trim() || audio || state.media.length || state.preparing.length || project || poll);
-  const postMediaCost = audio ? [...state.media, audio] : state.media;
+  const postMediaCost = audio && !(publicAudio && state.audioChoice === "transcript") ? [...state.media, audio] : state.media;
   const uploadState = (mediaId: string) => preview?.uploads?.[mediaId] ?? uploads?.state(mediaId);
   // AI check only while the draft is public: the server sees public media anyway. Met and
   // close-friends media never go to the check; switching to them drops the label.
-  const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId] ?? uploads?.ai?.(mediaId);
-  const bar = state.posting ? postingBar(state.posting, state.preparing, state.media) : null;
+  // A public draft: the check's result, or at once the item's own AI declaration (C2PA/IPTC), which
+  // needs no check (docs/specs/posting.md "At Post, never while drafting").
+  const aiState = (mediaId: string) => state.audience !== "public" ? undefined : preview?.ai?.[mediaId]
+    ?? (state.media.some(({ id, aiProvenance }) => id === mediaId && aiProvenance) ? { phase: "done" as const, ai: true } : uploads?.ai?.(mediaId));
+  const bar = state.posting ? postingBar(state.posting, state.preparing, state.media, state.scheduling) : null;
   // What this draft would use, and the first quota it would go over (checked before sending).
   const cost = state.quota ? draftCost(state.audience, postMediaCost, state.quota) : {};
   const overQuota = exceeded(state.quota, cost);
@@ -1049,7 +1090,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
               !await postBackend.scheduleBuffer?.(question.id, buffer).catch(() => false)))) {
             notify(t("schedule.bufferFailed"));
           }
-          finished(t("schedule.postScheduled"), hadMedia, true);
+          finished(question.scheduleAt ? scheduledFor(question.scheduleAt) : t("schedule.postScheduled"), hadMedia, true);
           return;
         }
         if (result.status && result.status !== "published") state.held = true;
@@ -1364,6 +1405,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       return;
     }
     state.publishing = true;
+    state.scheduling = !!scheduleAt;
     state.error = "";
     state.blocked = null;
     state.held = false;
@@ -1435,7 +1477,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
             notify(t("schedule.bufferFailed"));
           }
           await loadSchedules();
-          shared = t("schedule.postScheduled");
+          shared = scheduledFor(scheduleAt);
         } else {
         if (outcome.status && outcome.status !== "published") {
           state.held = true;
@@ -1446,7 +1488,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
         }
       } else if (scheduleAt) {
         if (!await addDemoPost(text, media, undefined, scheduleAt)) return;
-        shared = t("schedule.postScheduled");
+        shared = scheduledFor(scheduleAt);
       } else {
         // The demo's stand-in for the check's paid-promotion hint (public drafts only).
         if (state.audience === "public" && looksLikePaidPromotion(text)) {
@@ -1473,6 +1515,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     } finally {
       if (mounted.current) {
         state.publishing = false;
+        state.scheduling = false;
         state.posting = null;
       }
     }
@@ -1492,7 +1535,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const engaged = state.textEngaged || hasDraft;
   // Open while being written, or while it shows attachments, a posting bar or a question. A
   // text-only draft collapses to the one-line field when the composer is left (the text stays).
-  const expanded = !!(state.textEngaged || state.audio || state.poll || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
+  const expanded = !!(state.textEngaged || state.picker === "audio" || state.audio || state.poll || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
   // Only near the limit (2 or fewer left); the server enforces it in the background.
   const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
     ? quotaNote(state.quota, state.audience) : "";
@@ -1694,7 +1737,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
           if (live && !state.standing) void loadStanding();
         }}
         aria-controls={mention ? id + "-mentions" : undefined}
-        onBlur={() => setCaret(null)}
+        onBlur={() => { setCaret(null); typingEndedAt.current = Date.now(); }}
         onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={(event) => {
           if (!mention) return;
@@ -1878,8 +1921,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       {!REFINED && state.picker === "scheduled" && <MessageSchedule kind="post" compose={scheduleNew} canCompose={canSchedule}
         schedules={displayedSchedules} onCompose={async (at) => {
           if (!await publish(at)) throw new Error("scheduled_post_not_approved");
+          // Owner, build 14: scheduled, the sheets close and Posts shows (Apple the same).
           setScheduleNew(false);
-          state.picker = "scheduled";
+          state.picker = "";
         }} onClose={() => { setScheduleNew(false); state.picker = ""; }} />}
       {!REFINED && location && <span className="composer-location-chip">
         <button type="button" className="composer-location" aria-label={t("composer.a11yChangeLocation", { place: location.label })} disabled={locked}

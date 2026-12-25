@@ -111,6 +111,14 @@ struct PostComposerTap: Equatable {
     private let id = UUID()
 }
 
+struct PostsComposerExpanded: PreferenceKey {
+    static let defaultValue = false
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
 struct PostComposer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -119,6 +127,7 @@ struct PostComposer: View {
     var pageTap: PostComposerTap?
     var shareReference: String?
     var sharedComposer: PostComposerModel?
+    var inlineOnPosts = false
     var onSent: () -> Void = {}
     var onPublished: (Bool) -> Void = { _ in }
 
@@ -131,11 +140,23 @@ struct PostComposer: View {
     @State private var schedule: SchedulePresentation?
     /// iPhone and iPad: the system camera for a photo or a video (web `capture` input).
     @State private var systemCamera = false
-    /// The text is taller than the field's maximum: only then does the field scroll.
-    @State private var textOverflows = false
+    /// When the text field last lost focus: a picker opened right after it (its button took the
+    /// focus) gives the focus back when it closes (owner, build 14).
+    @State private var typingEndedAt: Date?
+    @State private var refocusAfterPicker = false
+    /// Mac: when this composer appeared. AppKit gives a new window's first text field the focus by
+    /// itself, which opened the composer and hid the Posts buttons before anyone wrote (web: no
+    /// focus on load).
+    @State private var appearedAt: Date?
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
+    /// Any part of the composer is on screen: the Posts floating buttons hide only while an expanded
+    /// composer is visible, so the + can still move a scrolled-away draft into the sheet (web `data-on-screen`).
+    @State private var composerVisible = true
+    @State private var scrollVisible = true
     @FocusState private var textFocused: Bool
+    @Environment(\.scrollChrome) private var chrome
+    @State private var followWriting = 0
 
     private typealias Picker = PostComposerModel.Picker
     private var picker: Picker? { composer.picker }
@@ -152,7 +173,7 @@ struct PostComposer: View {
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
     private var expanded: Bool {
-        textFocused || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
+        textFocused || picker == .audio || composer.audio != nil || composer.poll != nil || !composer.media.isEmpty || !composer.preparing.isEmpty
             || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
     }
     private var audienceLabel: String {
@@ -168,7 +189,10 @@ struct PostComposer: View {
     private var secondaryPresented: Binding<Bool> {
         Binding(get: {
             switch picker {
-            case .location, .audience, .project, .poll, .scheduled, .publicAudio: true
+            case .location, .audience, .project, .poll, .publicAudio: true
+            // Only the composer view that opened the schedule presents it: Posts holds two views
+            // on one shared composer (inline and the Create post sheet).
+            case .scheduled: schedule != nil
             default: false
             }
         }, set: { if !$0 { closeSecondarySheet() } })
@@ -194,11 +218,24 @@ struct PostComposer: View {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
             if let clip = composer.audio {
-                PostAudioPlayer(clip: PostAudioClip(transcript: clip.audioTranscript ?? .init(text: ""),
-                                                    duration: clip.duration ?? 0),
-                                postID: clip.id, autoplay: false,
-                                draftURL: model.postDraft.files.url(clip, .full))
-                    .id(clip.id)
+                HStack(alignment: .top, spacing: 8) {
+                    PostAudioPlayer(clip: PostAudioClip(transcript: .init(text: ""), duration: clip.duration ?? 0),
+                                    postID: clip.id, autoplay: false,
+                                    draftURL: model.postDraft.files.url(clip, .full))
+                        .id(clip.id)
+                    Button {
+                        Haptics.tap()
+                        composer.removeAudio()
+                    } label: {
+                        UtilityCircle(size: 44) { Text(verbatim: "×").font(.lexend(20.8)) }
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(L10n.Composer.removeAudio)
+                    .accessibilityIdentifier("post-remove-audio")
+                    .disabled(composer.locked)
+                }
+                .transition(.identity)
+                if composer.audioTranscriptionFailed { ItemHint(text: L10n.Composer.audioTranscriptError) }
             }
             textArea
             postMentions
@@ -214,7 +251,6 @@ struct PostComposer: View {
             if composer.textFlagged, let flag = composer.flaggedText {
                 flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
             }
-            if let clip = composer.audio { audioDraft(clip) }
             if composer.poll != nil, picker != .poll {
                 ItemButton(title: L10n.Posts.pollPoll, identifier: "post-poll-edit") { toggle(.poll) }
                     .disabled(composer.locked)
@@ -225,12 +261,12 @@ struct PostComposer: View {
                          identifier: "post-media-flag")
             }
             toolRow
+                #if os(iOS)
+                .background(KeepAboveKeyboard(request: followWriting, keyboardTop: chrome.keyboardTop))
+                #endif
             if picker == .audio {
                 PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
-                    composer.audio = clip
-                    composer.includeAudio = true
-                    composer.audioTranscriptionFailed = failed
-                    composer.picker = nil
+                    composer.finishRecording(clip, transcriptionFailed: failed)
                 }
             }
             if let bar = composer.bar { postingBar(bar) }
@@ -254,7 +290,7 @@ struct PostComposer: View {
             // No general "public posts are checked" note while posting (owner decision, 29 Nov
             // 2026): the legal pages say it; the blocked-post warning and AI labels stay.
             if let blocked = composer.blocked { blockedNotice(blocked) }
-            if let counter = PostTextLimit.counter(composer.limitedText) { textCounter(counter) }
+            if let counter = PostTextLimit.counter(composer.text) { textCounter(counter) }
             if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
             if let over = composer.overQuota, textFocused || composer.hasDraft, !composer.publishing {
                 notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
@@ -277,6 +313,7 @@ struct PostComposer: View {
         .background(RoundedRectangle(cornerRadius: 23).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 23).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
+        .preference(key: PostsComposerExpanded.self, value: inlineOnPosts && expanded && composerVisible)
         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
         .animation(reduced ? nil : Motion.resize, value: expanded)
         .animation(reduced ? nil : Motion.resize, value: composer.media.count)
@@ -362,7 +399,13 @@ struct PostComposer: View {
         .onChange(of: focusRequest, initial: true) { _, request in
             if request > 0 { textFocused = true }
         }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { new in
+            frame = new
+            // The visibility report below can come before the last position: then it still looked on
+            // screen, and the + stayed hidden after scrolling away.
+            let shown = scrollVisible || Self.onScreen(new)
+            if composerVisible != shown { composerVisible = shown }
+        }
         .onChange(of: pageTap) { _, tap in
             if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") } // i18n-ignore: debug trace
         }
@@ -370,6 +413,8 @@ struct PostComposer: View {
         // tall picker opening on a phone briefly reports the composer as scrolled away while it is
         // still on screen; that report is ignored.
         .onScrollVisibilityChange(threshold: 0.01) { visible in
+            scrollVisible = visible
+            composerVisible = visible || Self.onScreen(frame)
             if !visible, !Self.onScreen(frame) { leaveInput("scrolled away") } // i18n-ignore: debug trace
         }
         .onChange(of: textFocused) { _, focused in
@@ -402,7 +447,10 @@ struct PostComposer: View {
             composer.picker = nil
             return .handled
         }
-        .onAppear { composer.connect(model, shareReference: shareReference) }
+        .onAppear {
+            appearedAt = Date()
+            composer.connect(model, shareReference: shareReference)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Composer.a11yCreatePost)
         .accessibilityValue(pickerTrace)
@@ -659,21 +707,23 @@ struct PostComposer: View {
             }
     }
 
-    /// Web `.post-composer textarea` with its autosize: one line (50pt) collapsed, never
-    /// scrolling; open (88pt) when focused or holding a draft and growing with the text; scrolls
-    /// only past its maximum of 168pt (six 24pt lines + padding). No length cap while typing: the
-    /// counter and Post enforce the 2,200 characters (web removed `maxLength`).
+    /// Web `.post-composer textarea` with its autosize: one line (50pt) while empty and unfocused, open
+    /// (88pt) when focused, then as tall as its text; it never scrolls inside. No length cap while
+    /// typing: the counter and Post enforce the 2,200 characters (web removed `maxLength`).
     private var textArea: some View {
         @Bindable var bindable = composer
-        let open = textFocused
+        // Owner, build 14: a field with text shows all of it, focused or not, and grows with it;
+        // post text never scrolls inside the field and is never cut. Only an empty, unfocused
+        // field stays one line.
         let flagged = composer.textFlagged
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .lineSpacing(4)
             .foregroundStyle(theme.ink)
-            .lineLimit(open ? 1...6 : 1...1)
-            // An empty or fitting field never scrolls or bounces; only text past six lines does.
-            .scrollDisabled(!(open && textOverflows))
+            // The same limit in every state: switching from 1 to none as the field got the focus kept its
+            // one-line height on iPhone, and the text scrolled inside (Tier 1 51605629115).
+            .lineLimit(1...)
+            .scrollDisabled(true)
             .focused($textFocused)
             // On the text field itself, before the padding, the hidden measuring text and the
             // surface: applied outside them, SwiftUI also gave the label and identifier to a second,
@@ -689,27 +739,45 @@ struct PostComposer: View {
             .disabled(composer.suspended || composer.publishing)
             .opacity(composer.suspended ? 0.6 : 1)
             .padding(12)
-            .frame(minHeight: expanded ? 88 : 50, maxHeight: 168, alignment: .topLeading)
-            .background(alignment: .topLeading) { textMeasure }
+            .frame(minHeight: expanded ? 88 : 50, alignment: .topLeading)
             .modifier(ComposerFieldSurface(radius: 12, focused: textFocused, flagged: flagged, invalid: composer.overText))
-            // The drawn field (50pt collapsed, 88pt open, at most 168pt) around the text field.
+            // The drawn field (50pt collapsed, 88pt open, then as tall as its text) around the text field.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-text-field")
-            .onChange(of: composer.text) { _, _ in composer.held = false }
+            .onChange(of: composer.text) { old, new in
+                composer.held = false
+                // Writing on at the end: once the field has grown, the page follows, so the last line and
+                // the buttons below it stay above the keyboard. Editing further up doesn't move the page.
+                if textFocused, new.count > old.count, new.hasPrefix(old) { followWriting += 1 }
+            }
+            .onChange(of: textFocused) { _, focused in
+                #if os(macOS)
+                if focused, focusCameFromTheWindow { textFocused = false; return }
+                #endif
+                typingEndedAt = focused ? nil : Date()
+            }
+            .onChange(of: picker) { old, new in
+                if old == nil, new != nil {
+                    refocusAfterPicker = typingEndedAt.map { Date().timeIntervalSince($0) < 1 } ?? false
+                } else if new == nil, refocusAfterPicker {
+                    refocusAfterPicker = false
+                    // After the sheet's dismissal, so the keyboard returns to the field.
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        if picker == nil, !composer.suspended, !composer.publishing { textFocused = true }
+                    }
+                }
+            }
     }
 
-    /// The text laid out at the field's width (hidden): tells whether it is taller than six lines.
-    private var textMeasure: some View {
-        Text(composer.text.isEmpty ? " " : composer.text)
-            .font(.lexend(16))
-            .lineSpacing(4)
-            .padding(12)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .hidden()
-            .accessibilityHidden(true)
-            .onGeometryChange(for: Bool.self) { $0.size.height > 168.5 } action: { textOverflows = $0 }
+    #if os(macOS)
+    /// The inline composer on Posts got the focus as it appeared, without a click or a request to write.
+    private var focusCameFromTheWindow: Bool {
+        guard inlineOnPosts, focusRequest == 0, composer.text.isEmpty, let appearedAt, Date().timeIntervalSince(appearedAt) < 1.5 else { return false }
+        let event = NSApp.currentEvent?.type
+        return event != .leftMouseDown && event != .leftMouseUp
     }
+    #endif
 
     private var toolRow: some View {
         ComposerActionRow(open: $showingMore, identifier: "post-more", actions: moreItems,
@@ -787,47 +855,9 @@ struct PostComposer: View {
                 if canPost { openSchedule(picker: true) }
             }
             .onChange(of: picker) { _, value in if value != .scheduled { holdScheduled = false } }
-            .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
+            .accessibilityLabel(composer.publishing ? (composer.scheduling ? ComposerCopy.scheduling : ComposerCopy.posting) : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
         )
-    }
-
-    private func audioDraft(_ clip: PreparedPostMedia) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { audioDraftControls(clip) }
-                VStack(alignment: .leading, spacing: 8) { audioDraftControls(clip) }
-            }
-            if composer.audioTranscriptionFailed { ItemHint(text: L10n.Composer.audioTranscriptError) }
-            Text(L10n.Composer.audioTranscript).font(.lexend(14))
-            TextField(L10n.Composer.audioTranscript,
-                      text: Binding(get: { composer.audio?.audioTranscript?.text ?? "" }, set: composer.setAudioTranscript),
-                      axis: .vertical)
-                .font(.lexend(16))
-                .lineLimit(2...5)
-                .padding(10)
-                .background(theme.page, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
-                .accessibilityIdentifier("post-audio-transcript")
-            if composer.publicAudio && composer.audioChoice == .transcript { ItemHint(text: L10n.Composer.publicAudioTranscriptOnly) }
-        }
-        .padding(12)
-        .disabled(composer.locked)
-    }
-
-    @ViewBuilder private func audioDraftControls(_ clip: PreparedPostMedia) -> some View {
-        Button {
-            composer.includeAudio.toggle()
-        } label: {
-            Label(L10n.Composer.includeAudio, systemImage: composer.includeAudio ? "checkmark.square.fill" : "square")
-                .font(.lexend(14))
-                .foregroundStyle(theme.ink)
-        }
-        .buttonStyle(.pressableFlat)
-        .accessibilityAddTraits(composer.includeAudio ? .isSelected : [])
-        .accessibilityIdentifier("post-include-audio")
-        Text(PostMediaPreparation.durationLabel(clip.duration ?? 0)).font(.lexend(14)).monospacedDigit()
-        ItemButton(title: L10n.Composer.removeAudio, identifier: "post-remove-audio", action: composer.removeAudio)
     }
 
     private var moreItems: [ComposerAction] {
@@ -1355,7 +1385,11 @@ struct PostComposer: View {
                 guard await composer.publish(scheduleAt: date, onPublished: didPublish) else {
                     throw CoreError("scheduled_post_not_approved")
                 }
-                composer.picker = .scheduled
+                // Owner, build 14: scheduled, the sheets close and Posts shows (the list isn't
+                // reopened; reopening it on the shared composer left an empty cover).
+                schedule = nil
+                composer.picker = nil
+                onSent()
             }
         } else {
             create = nil
