@@ -13,6 +13,8 @@ fn system(early: bool) -> System {
     System::configured(|s| {
         s.anonymous_pow_bits = 0;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        // The test writes faster than any person: the per-minute limit is not its subject.
+        s.limits.account.messages = socialhub_server::limits::Window::new(None, None, None);
         s.chat_relay_early_delete = early;
     })
 }
