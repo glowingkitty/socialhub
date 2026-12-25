@@ -102,6 +102,14 @@ test('connection QR links keep the token, profile key and optional username in t
     expect(parseConnectionQr(TOKEN)).toEqual({ token: TOKEN, username: '' });
     expect(parseConnectionQr(`${TOKEN}#u=<script>`)).toEqual({ token: TOKEN, username: '' });
     expect(parseConnectionQr(`https://example.org/connect#c=${TOKEN}`)).toBeNull();
+    // Decision B: a code's one-time key travels in the fragment only.
+    const once = 'O_-9'.repeat(10) + 'abc';
+    const onceLink = connectionQrText(TOKEN, '', null, origin, null, once);
+    expect(onceLink).toBe(`${origin}/connect#c=${TOKEN}&o=${once}`);
+    expect(parseConnectionQr(onceLink)).toEqual({ token: TOKEN, username: '', once });
+    // Anything else is no one-time key.
+    expect(parseConnectionQr(`${origin}/connect#c=${TOKEN}&o=short`)).toEqual({ token: TOKEN, username: '' });
+    expect(parseConnectionQr(`${origin}/connect#c=${TOKEN}&o=${'a'.repeat(42)}%2B`)).toEqual({ token: TOKEN, username: '' });
   } finally {
     if (originalLocation) Object.defineProperty(globalThis, 'location', originalLocation);
     else Reflect.deleteProperty(globalThis, 'location');
