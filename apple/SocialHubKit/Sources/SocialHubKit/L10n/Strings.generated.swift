@@ -4961,12 +4961,16 @@ extension L10n {
         public static func headerMembers(count: Int) -> String { L10n.plural("groups.headerMembers", count: count, english: L10n.Forms(one: "%1$lld member · Group info", other: "%1$lld members · Group info"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Group info
         public static var info: String { L10n.string("groups.info", "Group info") }
+        /// Invite {count, number}
+        public static func inviteCount(count: Int) -> String { L10n.format("groups.inviteCount", "Invite %1$lld", [L10n.Arg.int(count)]) }
         /// Invite link
         public static var inviteLink: String { L10n.string("groups.inviteLink", "Invite link") }
         /// Up to {max, number} people, you included. You can skip this and share the group’s invite link later.
         public static func inviteNote(max: Int) -> String { L10n.format("groups.inviteNote", "Up to %1$lld people, you included. You can skip this and share the group’s invite link later.", [L10n.Arg.int(max)]) }
         /// Invite people
         public static var invitePeople: String { L10n.string("groups.invitePeople", "Invite people") }
+        /// Search a name
+        public static var inviteSearchName: String { L10n.string("groups.inviteSearchName", "Search a name") }
         /// Invite via link
         public static var inviteViaLink: String { L10n.string("groups.inviteViaLink", "Invite via link") }
         /// Added to the group
@@ -7824,6 +7828,8 @@ extension L10n {
         public static var addressSuggestions: String { L10n.string("people.addressSuggestions", "Address suggestions") }
         /// Around the world
         public static var aroundTheWorld: String { L10n.string("people.aroundTheWorld", "Around the world") }
+        /// Both met
+        public static var bothMet: String { L10n.string("people.bothMet", "Both met") }
         /// Change address
         public static var changeAddress: String { L10n.string("people.changeAddress", "Change address") }
         /// Close friends
@@ -7928,12 +7934,20 @@ extension L10n {
         public static var filterNearby: String { L10n.string("people.filterNearby", "Nearby") }
         /// Met online
         public static var filterOnline: String { L10n.string("people.filterOnline", "Met online") }
+        /// Reset
+        public static var filterReset: String { L10n.string("people.filterReset", "Reset") }
         /// Shared spaces or events
         public static var filterShared: String { L10n.string("people.filterShared", "Shared spaces or events") }
+        /// Show
+        public static var filterShow: String { L10n.string("people.filterShow", "Show") }
+        /// {count, plural, one {Show # person} other {Show # people}}
+        public static func filterShowPeople(count: Int) -> String { L10n.plural("people.filterShowPeople", count: count, english: L10n.Forms(one: "Show %1$lld person", other: "Show %1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Tap here to find people who share your interests
         public static var filterTip: String { L10n.string("people.filterTip", "Tap here to find people who share your interests") }
         /// Got it
         public static var filterTipDismiss: String { L10n.string("people.filterTipDismiss", "Got it") }
+        /// Filter
+        public static var filterTitle: String { L10n.string("people.filterTitle", "Filter") }
         /// Close friends & people you met
         public static var groupConnections: String { L10n.string("people.groupConnections", "Close friends & people you met") }
         /// SocialHub account
@@ -7982,6 +7996,8 @@ extension L10n {
         public static var keepAddress: String { L10n.string("people.keepAddress", "Keep current address") }
         /// Keep contact
         public static var keepContact: String { L10n.string("people.keepContact", "Keep contact") }
+        /// How do you know {name}?
+        public static func knowTitle(name: String) -> String { L10n.format("people.knowTitle", "How do you know %1$@?", [L10n.Arg.string(name)]) }
         /// Active over a week ago
         public static var lastSeenOlder: String { L10n.string("people.lastSeenOlder", "Active over a week ago") }
         /// Active today
@@ -8016,14 +8032,20 @@ extension L10n {
         public static var locationFailed: String { L10n.string("people.locationFailed", "Couldn't find your city. Choose it below.") }
         /// Home city: {city}
         public static func locationHome(city: String) -> String { L10n.format("people.locationHome", "Home city: %1$@", [L10n.Arg.string(city)]) }
+        /// Home
+        public static var locationHomeShort: String { L10n.string("people.locationHomeShort", "Home") }
         /// Set your home city once. Then the app notices when you're somewhere else.
         public static var locationNoHome: String { L10n.string("people.locationNoHome", "Set your home city once. Then the app notices when you're somewhere else.") }
         /// Only people you've met see this, end-to-end encrypted: just the city or area, never your exact location.
         public static var locationPrivacy: String { L10n.string("people.locationPrivacy", "Only people you've met see this, end-to-end encrypted: just the city or area, never your exact location.") }
         /// Pull down to change where you're shown
         public static var locationPullHint: String { L10n.string("people.locationPullHint", "Pull down to change where you're shown") }
+        /// People you’ve met see you in
+        public static var locationSeenIn: String { L10n.string("people.locationSeenIn", "People you’ve met see you in") }
         /// Set your home city
         public static var locationSetHome: String { L10n.string("people.locationSetHome", "Set your home city") }
+        /// Show me here
+        public static var locationShowHere: String { L10n.string("people.locationShowHere", "Show me here") }
         /// Where people you've met see you
         public static var locationTitle: String { L10n.string("people.locationTitle", "Where people you've met see you") }
         /// Use my location
@@ -8034,8 +8056,26 @@ extension L10n {
         public static func messageOn(name: String, platform: String) -> String { L10n.format("people.messageOn", "Message %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(platform)]) }
         /// Met at {place}
         public static func metAt(place: String) -> String { L10n.format("people.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
+        /// You met here
+        public static var metHere: String { L10n.string("people.metHere", "You met here") }
+        /// Change where you met
+        public static var metHereChange: String { L10n.string("people.metHereChange", "Change where you met") }
+        /// You met here in {when}
+        public static func metHereIn(when: String) -> String { L10n.format("people.metHereIn", "You met here in %1$@", [L10n.Arg.string(when)]) }
+        /// You met here {when}
+        public static func metHereWhen(when: String) -> String { L10n.format("people.metHereWhen", "You met here %1$@", [L10n.Arg.string(when)]) }
         /// People you've met who live here
         public static var metLocal: String { L10n.string("people.metLocal", "People you've met who live here") }
+        /// Where did you meet?
+        public static var metPlaceNone: String { L10n.string("people.metPlaceNone", "Where did you meet?") }
+        /// Search a place or event
+        public static var metSearchPlace: String { L10n.string("people.metSearchPlace", "Search a place or event") }
+        /// Add when
+        public static var metWhenAdd: String { L10n.string("people.metWhenAdd", "Add when") }
+        /// Where you met {name}
+        public static func metWhere(name: String) -> String { L10n.format("people.metWhere", "Where you met %1$@", [L10n.Arg.string(name)]) }
+        /// Where you met {name} · {address}
+        public static func metWhereAddress(name: String, address: String) -> String { L10n.format("people.metWhereAddress", "Where you met %1$@ · %2$@", [L10n.Arg.string(name), L10n.Arg.string(address)]) }
         /// No people match. Try another name or explore Discover.
         public static var noMatch: String { L10n.string("people.noMatch", "No people match. Try another name or explore Discover.") }
         /// No people match this view.
@@ -8076,6 +8116,10 @@ extension L10n {
         public static var reachEdit: String { L10n.string("people.reachEdit", "Edit") }
         /// Edit ways to reach
         public static var reachEditLabel: String { L10n.string("people.reachEditLabel", "Edit ways to reach") }
+        /// Show fewer ways to reach them
+        public static var reachLess: String { L10n.string("people.reachLess", "Show fewer ways to reach them") }
+        /// {count, plural, one {Show # more way to reach them} other {Show # more ways to reach them}}
+        public static func reachMore(count: Int) -> String { L10n.plural("people.reachMore", count: count, english: L10n.Forms(one: "Show %1$lld more way to reach them", other: "Show %1$lld more ways to reach them"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Move left
         public static var reachMoveLeft: String { L10n.string("people.reachMoveLeft", "Move left") }
         /// Move right
@@ -8086,6 +8130,10 @@ extension L10n {
         public static var removeAddress: String { L10n.string("people.removeAddress", "Remove address") }
         /// Remove {city}
         public static func removeCity(city: String) -> String { L10n.format("people.removeCity", "Remove %1$@", [L10n.Arg.string(city)]) }
+        /// Results for
+        public static var resultsFor: String { L10n.string("people.resultsFor", "Results for") }
+        /// “{query}”
+        public static func resultsQuery(query: String) -> String { L10n.format("people.resultsQuery", "“%1$@”", [L10n.Arg.string(query)]) }
         /// Save public profile
         public static var savePublicProfile: String { L10n.string("people.savePublicProfile", "Save public profile") }
         /// Saved only on this device.

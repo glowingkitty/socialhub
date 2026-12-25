@@ -43621,6 +43621,24 @@
         }
       }
     },
+    "groups.inviteCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite %1$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld einladen"
+          }
+        }
+      },
+      "comment": "main button: how many people are chosen"
+    },
     "groups.inviteLink": {
       "extractionState": "manual",
       "localizations": {
@@ -43671,6 +43689,24 @@
           }
         }
       }
+    },
+    "groups.inviteSearchName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search a name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name suchen"
+          }
+        }
+      },
+      "comment": "search field in Invite people"
     },
     "groups.inviteViaLink": {
       "extractionState": "manual",
@@ -69110,6 +69146,24 @@
       },
       "comment": "Section title for people without a known city"
     },
+    "people.bothMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Both met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beide getroffen"
+          }
+        }
+      },
+      "comment": "short tab title: people you both have met"
+    },
     "people.changeAddress": {
       "extractionState": "manual",
       "localizations": {
@@ -69998,6 +70052,24 @@
         }
       }
     },
+    "people.filterReset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurücksetzen"
+          }
+        }
+      },
+      "comment": "clears all filters; short, beside the sheet's title"
+    },
     "people.filterShared": {
       "extractionState": "manual",
       "localizations": {
@@ -70014,6 +70086,66 @@
           }
         }
       }
+    },
+    "people.filterShow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigen"
+          }
+        }
+      },
+      "comment": "heading above the choices Nearby, Close friends, Met…"
+    },
+    "people.filterShowPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld people"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Person zeigen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Leute zeigen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "main button of the filter sheet"
     },
     "people.filterTip": {
       "extractionState": "manual",
@@ -70048,6 +70180,24 @@
           }
         }
       }
+    },
+    "people.filterTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        }
+      },
+      "comment": "title of the filter sheet"
     },
     "people.groupConnections": {
       "extractionState": "manual",
@@ -70460,6 +70610,24 @@
         }
       }
     },
+    "people.knowTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do you know %1$@?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woher kennst du %1$@?"
+          }
+        }
+      },
+      "comment": "title of the sheet with Close friend and Met"
+    },
     "people.lastSeenOlder": {
       "extractionState": "manual",
       "localizations": {
@@ -70752,6 +70920,24 @@
         }
       }
     },
+    "people.locationHomeShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuhause"
+          }
+        }
+      },
+      "comment": "pill that sets the shown city back to the home city"
+    },
     "people.locationNoHome": {
       "extractionState": "manual",
       "localizations": {
@@ -70803,6 +70989,24 @@
         }
       }
     },
+    "people.locationSeenIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you’ve met see you in"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute, die du getroffen hast, sehen dich in"
+          }
+        }
+      },
+      "comment": "above the city name on the map; the city follows on its own line"
+    },
     "people.locationSetHome": {
       "extractionState": "manual",
       "localizations": {
@@ -70819,6 +71023,24 @@
           }
         }
       }
+    },
+    "people.locationShowHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show me here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier anzeigen"
+          }
+        }
+      },
+      "comment": "main button: show me in the chosen city to people I've met"
     },
     "people.locationTitle": {
       "extractionState": "manual",
@@ -70907,6 +71129,76 @@
       },
       "comment": "Card tagline: the place where you met this contact in person"
     },
+    "people.metHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You met here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier habt ihr euch getroffen"
+          }
+        }
+      }
+    },
+    "people.metHereChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort des Treffens ändern"
+          }
+        }
+      }
+    },
+    "people.metHereIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You met here in %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier getroffen: %1$@"
+          }
+        }
+      },
+      "comment": "small line above the place's name; {when} is a month and year or a year (June 2025)"
+    },
+    "people.metHereWhen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You met here %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier getroffen: %1$@"
+          }
+        }
+      },
+      "comment": "small line above the place's name; {when} is relative (yesterday, last week)"
+    },
     "people.metLocal": {
       "extractionState": "manual",
       "localizations": {
@@ -70923,6 +71215,96 @@
           }
         }
       }
+    },
+    "people.metPlaceNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where did you meet?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo habt ihr euch getroffen?"
+          }
+        }
+      },
+      "comment": "title of the sheet before a place is chosen"
+    },
+    "people.metSearchPlace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search a place or event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort oder Event suchen"
+          }
+        }
+      },
+      "comment": "button that opens the place search"
+    },
+    "people.metWhenAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add when"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wann?"
+          }
+        }
+      },
+      "comment": "button to add the month you met"
+    },
+    "people.metWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where you met %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo du %1$@ getroffen hast"
+          }
+        }
+      },
+      "comment": "small line under the place's name"
+    },
+    "people.metWhereAddress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where you met %1$@ · %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo du %1$@ getroffen hast · %2$@"
+          }
+        }
+      },
+      "comment": "small line under the place's name, with its address"
     },
     "people.noMatch": {
       "extractionState": "manual",
@@ -71266,6 +71648,66 @@
         }
       }
     },
+    "people.reachLess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer ways to reach them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger Kontaktwege zeigen"
+          }
+        }
+      },
+      "comment": "screen-reader text of the button that folds the second row"
+    },
+    "people.reachMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld more way to reach them"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld more ways to reach them"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld weiteren Kontaktweg zeigen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld weitere Kontaktwege zeigen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "screen-reader text of the +4 button"
+    },
     "people.reachMoveLeft": {
       "extractionState": "manual",
       "localizations": {
@@ -71350,6 +71792,42 @@
           }
         }
       }
+    },
+    "people.resultsFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Results for"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ergebnisse für"
+          }
+        }
+      },
+      "comment": "small line above the search text"
+    },
+    "people.resultsQuery": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%1$@”"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“"
+          }
+        }
+      },
+      "comment": "the search text as a heading, in quotes"
     },
     "people.savePublicProfile": {
       "extractionState": "manual",
