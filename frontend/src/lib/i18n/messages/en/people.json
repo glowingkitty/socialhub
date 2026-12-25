@@ -191,9 +191,5 @@
   "reachEditLabel": "Edit ways to reach",
   "reachAddLabel": "Add {platform}",
   "inviteName": "Invite {name}",
-  "notes": "Notes",
-  "metHere": "You met here",
-  "metHereIn": "You met here in {when}",
-  "metHereWhen": "You met here {when}",
-  "metHereChange": "Change where you met"
+  "notes": "Notes"
 }

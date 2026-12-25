@@ -8024,14 +8024,6 @@ extension L10n {
         public static func messageOn(name: String, platform: String) -> String { L10n.format("people.messageOn", "Message %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(platform)]) }
         /// Met at {place}
         public static func metAt(place: String) -> String { L10n.format("people.metAt", "Met at %1$@", [L10n.Arg.string(place)]) }
-        /// You met here
-        public static var metHere: String { L10n.string("people.metHere", "You met here") }
-        /// Change where you met
-        public static var metHereChange: String { L10n.string("people.metHereChange", "Change where you met") }
-        /// You met here in {when}
-        public static func metHereIn(when: String) -> String { L10n.format("people.metHereIn", "You met here in %1$@", [L10n.Arg.string(when)]) }
-        /// You met here {when}
-        public static func metHereWhen(when: String) -> String { L10n.format("people.metHereWhen", "You met here %1$@", [L10n.Arg.string(when)]) }
         /// People you've met who live here
         public static var metLocal: String { L10n.string("people.metLocal", "People you've met who live here") }
         /// No people match. Try another name or explore Discover.

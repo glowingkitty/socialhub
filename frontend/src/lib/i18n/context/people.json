@@ -18,7 +18,5 @@
   "guestTagline": "Three short lines on the welcome screen (keep the line breaks)",
   "lastSeenToday": "Small line under a person's name (chat header, profile): rough last activity, never a time.",
   "lastSeenWeek": "Within the last 7 days.",
-  "lastSeenOlder": "More than 7 days ago.",
-  "metHereIn": "small line above the place's name; {when} is a month and year or a year (June 2025)",
-  "metHereWhen": "small line above the place's name; {when} is relative (yesterday, last week)"
+  "lastSeenOlder": "More than 7 days ago."
 }

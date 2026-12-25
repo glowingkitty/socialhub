@@ -30,7 +30,7 @@ node frontend/src/design-system/icons.mjs docs/ui/refined/icons/lucide frontend/
 
 Shared parts: `SectionHeader` (`kicker`), `RoundButton`, `ActionRow`, `ProfileSections` (`icon`),
 `ChoicePills`, `InterestChips`, `BottomSheet` (`picture`, `tint`, `note`), `BottomNav`, `TopBar`,
-`ViewControls`, `ItemCard` (through `GatheringCard`) and `MetCard`. Open a preview with
+`ViewControls` and `ItemCard` (through `GatheringCard`). Open a preview with
 `/dev/preview/<Component>?chrome=0&design=refined`; `frontend/scripts/refined-shots.mjs` photographs
 all of them at three widths, dark and light.
 

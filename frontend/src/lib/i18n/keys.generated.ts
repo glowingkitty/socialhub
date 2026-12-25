@@ -4083,10 +4083,6 @@ export interface MessageParams {
   "people.matching": { "query": string | number };
   "people.messageOn": { "name": string | number; "platform": string | number };
   "people.metAt": { "place": string | number };
-  "people.metHere": undefined;
-  "people.metHereChange": undefined;
-  "people.metHereIn": { "when": string | number };
-  "people.metHereWhen": { "when": string | number };
   "people.metLocal": undefined;
   "people.noMatch": undefined;
   "people.noMatchView": undefined;

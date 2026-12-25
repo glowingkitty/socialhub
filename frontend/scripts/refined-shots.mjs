@@ -20,7 +20,6 @@ const SHOTS = {
   view: preview("ViewControls"), "view-people": preview("ViewControls", "people"), "view-small": preview("ViewControls", "collapsed"),
   card: preview("ItemCard"), "card-going": preview("ItemCard", "going"), "card-space": preview("ItemCard", "space"), "card-long": preview("ItemCard", "long"),
   "card-event": preview("GatheringCard"), "card-saved": preview("GatheringCard", "space"),
-  met: preview("MetCard"), "met-long": preview("MetCard", "long"),
   "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   "app-person": "/people", "app-scrolled": "/spaces",
 };
