@@ -131,7 +131,11 @@ test("an open item: back on phone and upright tablet, a round close button besid
   await expect(back).toBeVisible();
   const beside = page.viewportSize()!.width >= 900;
   await expect(back.locator('[data-lucide="x"]')).toBeVisible({ visible: beside });
-  if (!beside) return expect(back).toContainText("People");
+  if (!beside) {
+    await expect(back).toContainText("People");
+    await expect(back).toHaveCSS("background-color", "rgb(36, 27, 23)");
+    return expect((await back.boundingBox())!.height).toBe(44);
+  }
   expect(await back.boundingBox()).toMatchObject({ width: 44, height: 44 });
   // The boards' split: a 400px list, then the item 16px from the window's edges.
   const { width, height } = page.viewportSize()!;
