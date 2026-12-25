@@ -178,3 +178,6 @@
     height: max(24rem, calc(100dvh - 20rem));
   }
 }
+
+/* Refined design (docs/ui/refined, board "Posts"): one column, the same gaps everywhere. */
+[data-design="refined"] .post-feed.sc-postspage { gap: 14px; }

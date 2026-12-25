@@ -30,6 +30,8 @@ interface Props {
   onOwnSticker?: (picked: Extract<PickedSticker, { kind: "own" }>) => void;
   /** Keep the message field focused when picking with a mouse (desktop typing continues). */
   keepFocus?: boolean;
+  /** Off where only text can be sent (comments): emoji alone, without the tabs. */
+  stickers?: boolean;
 }
 
 type Tab = "emoji" | "stickers";
@@ -38,7 +40,7 @@ type Tab = "emoji" | "stickers";
  * Telegram-style emoji and sticker panel that takes the keyboard's place below the
  * message field: Emoji (search, recently used, categories) and Stickers (local demo packs).
  */
-export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker, keepFocus = false }: Props) {
+export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker, keepFocus = false, stickers = true }: Props) {
   const base = useId();
   const [tab, setTab] = useState<Tab>("emoji");
   const [query, setQuery] = useState("");
@@ -320,7 +322,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
           ) : null}
         </div>
       )}
-      <div role="tablist" aria-label={t("emoji.a11yPanelTabs")} className="panel-tabs" data-component="EmojiPanel">
+      {stickers && <div role="tablist" aria-label={t("emoji.a11yPanelTabs")} className="panel-tabs" data-component="EmojiPanel">
         {(["emoji", "stickers"] as const).map((name) => (
           <button
             key={name}
@@ -337,7 +339,7 @@ export default function EmojiPanel({ id, open, onEmoji, onSticker, onOwnSticker,
             {name === "emoji" ? t("emoji.tabEmoji") : t("emoji.tabStickers")}
           </button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

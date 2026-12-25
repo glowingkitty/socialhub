@@ -659,3 +659,147 @@ footer[data-component="PostMediaViewer"] > .post-audio {
   padding-inline: 0;
   color: inherit;
 }
+
+/* Refined design (docs/ui/refined, boards "Post" and "Comments"): the picture's own colour, darkened,
+   flows into the background; round buttons on the picture; the text always in full. */
+[data-design="refined"] .media-viewer[data-component="PostMediaViewer"] {
+  --viewer-round: rgb(28 20 16 / .82);
+  --viewer-side: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --viewer-bottom: max(28px, env(safe-area-inset-bottom));
+  background: transparent;
+}
+[data-design="refined"] .viewer-item::before {
+  --viewer-shade: color-mix(in srgb, var(--viewer-tint, #3a3a3a) 32%, #081012);
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0a1214, var(--viewer-shade) 35%, var(--viewer-shade) 60%, #0a1213);
+  opacity: var(--viewer-backdrop, 1);
+  transition: opacity 220ms cubic-bezier(.65, 0, .35, 1);
+}
+[data-design="refined"] .media-viewer[data-pull="drag"] .viewer-item::before { transition: none; }
+[data-design="refined"] .media-viewer[data-component="PostMediaViewer"]::backdrop { background: rgb(10 18 20 / var(--viewer-backdrop, 1)); }
+[data-design="refined"] .viewer-media :is(img, video) { object-position: 50% 45%; }
+[data-design="refined"] .media-viewer :is(.viewer-close, .viewer-options) {
+  top: max(16px, env(safe-area-inset-top));
+  width: 52px;
+  height: 52px;
+  background: var(--viewer-round);
+  color: #fff;
+}
+[data-design="refined"] .media-viewer:has(.viewer-options) .viewer-ai { inset-inline-end: calc(var(--viewer-side) + 62px); }
+[data-design="refined"] .media-viewer .viewer-ai { top: calc(max(16px, env(safe-area-inset-top)) + 13px); }
+[data-design="refined"] .media-actions[data-component="PostMediaViewer"] { z-index: 1; top: auto; bottom: var(--viewer-bottom); translate: none; gap: 12px; }
+[data-design="refined"] .media-actions button {
+  flex-direction: column;
+  gap: 1px;
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--viewer-round);
+  color: #fff;
+}
+[data-design="refined"] .media-actions button[aria-pressed="true"] { background: var(--viewer-round); }
+[data-design="refined"] .media-actions small { color: inherit; font-size: .75rem; font-weight: var(--weight-semibold); line-height: 14px; }
+[data-design="refined"] .viewer-heart-wrap { width: 23px; height: 23px; }
+[data-design="refined"] .viewer-heart-wrap > .viewer-heart-icon { grid-area: 1 / 1; }
+[data-design="refined"] .viewer-like[aria-pressed="true"] .viewer-heart-icon { color: var(--accent); }
+[data-design="refined"] :is(.viewer-like-wave) { stroke: var(--accent); }
+[data-design="refined"] :is(.viewer-like-burst) { border-color: var(--accent); }
+[data-design="refined"] .viewer-bottom {
+  padding-top: 90px;
+  gap: 14px;
+  background: linear-gradient(rgb(6 10 10 / 0), rgb(6 10 10 / .92));
+}
+[data-design="refined"] .viewer-bottom:not(:has(.viewer-draft)) { padding-inline-end: 84px; }
+[data-design="refined"] .viewer-bottom :is(footer, .viewer-playback, .viewer-audio-captions) { margin-inline: 0; }
+[data-design="refined"] .media-viewer footer { gap: 14px; }
+.viewer-text {
+  max-height: 38dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.viewer-chrome:not([data-hidden]) .viewer-text { pointer-events: auto; }
+[data-design="refined"] .viewer-author-row { display: grid; grid-template: 1fr 1fr / 60px minmax(0, 1fr) auto; height: 48px; gap: 0; }
+[data-design="refined"] .viewer-author-row > .author { grid-area: 1 / 1 / 3 / 3; align-items: flex-start; gap: 12px; }
+[data-design="refined"] .viewer-author-row .avatar { flex: none; width: 48px; height: 48px; }
+[data-design="refined"] .viewer-author-row strong { min-width: 0; padding-top: 3px; font-size: 1rem; font-weight: var(--weight-semibold); line-height: 21px; }
+[data-design="refined"] .viewer-post-link { grid-area: 1 / 3 / 3 / 4; align-self: center; margin-inline-start: 12px; }
+.viewer-meta { grid-area: 2 / 2; display: flex; align-items: center; gap: 6px; min-width: 0; color: #d9d3cd; font-size: .8125rem; line-height: 18px; pointer-events: none; }
+.viewer-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-meta button { position: relative; flex: none; display: grid; place-items: center; width: 14px; height: 18px; padding: 0; background: transparent; color: inherit; }
+.viewer-meta button::after { content: ""; position: absolute; inset: -4px -5px -12px; }
+.viewer-meta .audience-icon { margin: 0; }
+
+/* The same dark buttons on the picture in both themes (themes.css and compact.css tint them otherwise). */
+:root[data-design="refined"][data-palette] .media-viewer :is(.media-actions button, .viewer-close, .viewer-options, .sound) { background: var(--viewer-round); color: #fff; }
+:root[data-design="refined"][data-palette] .media-viewer .viewer-like[aria-pressed="true"] :is(.viewer-heart-icon, small) { color: var(--accent); }
+
+/* Phone and iPad: posts change with a swipe, so the arrows show only for the keyboard. */
+@media (max-width: 899px) {
+  [data-design="refined"] .media-viewer :is(.viewer-previous, .viewer-next):not(:focus-visible) { opacity: 0; pointer-events: none; }
+}
+@media (min-width: 700px) {
+  .viewer-text { font-size: 1.125rem; }
+  [data-design="refined"] .viewer-bottom { padding-inline-start: 32px; }
+  [data-design="refined"] .viewer-bottom:not(:has(.viewer-draft)) { padding-inline-end: 148px; }
+}
+@media (min-width: 900px) {
+  [data-design="refined"] .viewer-bottom:not(:has(.viewer-draft)) { padding-inline: 90px; }
+  [data-design="refined"] .viewer-bottom :is(footer, .viewer-playback, .viewer-audio-captions) { margin-inline: auto; }
+  [data-design="refined"] .media-actions[data-component="PostMediaViewer"] { top: calc(50% - 20px); bottom: auto; translate: 0 -50%; }
+  [data-design="refined"] .media-viewer { --viewer-actions-half: 62px; }
+  [data-design="refined"] .media-viewer:has(.media-actions button:nth-child(3)) { --viewer-actions-half: 96px; }
+  [data-design="refined"] .media-viewer:has(.viewer-draft) { --viewer-actions-half: 0px; }
+  [data-design="refined"] .media-viewer :is(.viewer-previous, .viewer-next) { inset-inline-end: calc(var(--viewer-side) + 4px); top: calc(50% - 20px); width: 48px; height: 48px; color: #fff; }
+  [data-design="refined"] .media-viewer :is(.viewer-previous, .viewer-next)::before { inset: 0; background: var(--viewer-round); backdrop-filter: none; }
+  .viewer-previous:where([data-design="refined"] *) { translate: 0 calc(-100% - var(--viewer-actions-half) - 12px); }
+  .viewer-next:where([data-design="refined"] *) { translate: 0 calc(var(--viewer-actions-half) + 12px); }
+}
+
+/* Comments: a sheet below the picture on phone and iPad, a panel beside it on a laptop. */
+[data-design="refined"] .comment-drawer[data-component="PostMediaViewer"] {
+  width: 100%;
+  max-height: 70dvh;
+  padding: 0;
+  border-radius: 32px 32px 0 0;
+}
+[data-design="refined"] .comment-drawer[data-panel="share"] { padding: 47px 0 var(--viewer-bottom); }
+[data-design="refined"] .comment-drawer:not([data-panel="share"]) { display: grid; height: min(430px, 70dvh); overflow: hidden; }
+[data-design="refined"] .comment-drawer .comments { grid-template-rows: auto minmax(0, 1fr); grid-auto-rows: auto; min-height: 0; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+[data-design="refined"] .comment-drawer .comment-list { overflow-y: auto; overscroll-behavior: contain; }
+[data-design="refined"] .viewer-media { inset-block-end: var(--viewer-panel-block, 0px); inset-inline-end: var(--viewer-panel-inline, 0px); top: var(--viewer-panel-top, 0px); }
+@media (max-width: 899px) {
+  [data-design="refined"] .viewer-item[data-comments] :is(.viewer-bottom, .media-actions, .viewer-previous, .viewer-next, .viewer-ai) { visibility: hidden; }
+  [data-design="refined"] .viewer-item[data-comments]:not(:has([data-panel="share"])) { --viewer-panel-top: 84px; --viewer-panel-block: min(446px, 72dvh); }
+}
+@media (min-width: 700px) and (max-width: 899px) {
+  [data-design="refined"] .comment-drawer:not([data-panel="share"]) { height: min(460px, 70dvh); }
+}
+@media (min-width: 900px) {
+  [data-design="refined"] .comment-drawer[data-component="PostMediaViewer"],
+  [data-design="refined"] .comment-drawer:not([data-panel="share"]) {
+    inset-block: 16px;
+    inset-inline: auto 16px;
+    width: 404px;
+    height: auto;
+    max-height: none;
+    border-radius: 32px;
+  }
+  /* The post stays whole beside the panel: its picture fills the room, text and buttons move over. */
+  [data-design="refined"] .viewer-item[data-comments] { --viewer-panel-inline: 436px; }
+  [data-design="refined"] .viewer-item[data-comments] .viewer-media img { object-fit: cover; }
+  [data-design="refined"] .viewer-item[data-comments] .viewer-bottom { inset-inline-end: 436px; }
+  [data-design="refined"] .viewer-item[data-comments] :is(.viewer-options, .media-actions) { inset-inline-end: calc(436px + var(--viewer-side)); }
+  [data-design="refined"] .viewer-item[data-comments] :is(.viewer-previous, .viewer-next) { inset-inline-end: calc(440px + var(--viewer-side)); }
+  [data-design="refined"] .viewer-item[data-comments] .viewer-ai { inset-inline-end: calc(498px + var(--viewer-side)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-design="refined"] .viewer-item::before { transition: none; }
+}

@@ -48,6 +48,8 @@ import { connectCard, dismissConnectCard, loadConnectCard, showConnectCard } fro
 import { bufferState, crosspostApi } from "#lib/crosspost";
 import { useGuestAccount } from "#lib/backend/guest";
 import type { PlainKey } from "../moderation-copy";
+import { REFINED } from "#lib/refined";
+import ComposerOverlay from "#lib/components/ComposerOverlay";
 
 export default function PostsPage({ guestPreview, connectCardPreview }: {
   guestPreview?: { posts: PublicPost[]; unavailable: boolean };
@@ -74,8 +76,28 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
     // Keep the portal destination stable so moving the form preserves local state and uploads.
     const slot = composerInSheet ? sheetComposer.current : composer.current;
     slot?.append(composerHost);
+    // Refined: the plus further down brings the box in ready to write.
+    if (REFINED && composerInSheet) focusField();
     return () => composerHost.remove();
   }, [composerHost, composerInSheet, signedOut]);
+  /** Focus without moving the page: it stays exactly where the reader was. */
+  function focusField() {
+    composerHost.querySelector<HTMLTextAreaElement>("[data-post-composer] textarea")?.focus({ preventScroll: true });
+  }
+  /**
+   * Refined (boards "Plus button motion"): at the top of the page the box opens in place; further
+   * down it comes in from the top over the page, and closing it leaves the reader where they were.
+   */
+  function openComposer() {
+    if (window.scrollY < 90) { focusField(); return; }
+    // The empty slot keeps its height, so nothing below moves.
+    if (composer.current) composer.current.style.minHeight = `${composer.current.offsetHeight}px`;
+    setComposerInSheet(true);
+  }
+  function closeComposer() {
+    setComposerInSheet(false);
+    if (composer.current) composer.current.style.minHeight = "";
+  }
   const guestPosts = guestPreview?.posts;
   useEffect(() => { guestPosts?.forEach(registerPublicPostMedia); }, [guestPosts]);
   useEffect(() => {
@@ -85,7 +107,8 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
   }, [signedOut]);
   const focusComposer = () => {
     if (floating.maps.posts) setMapView("posts", false);
-    focusPostComposer(composer.current);
+    if (REFINED) openComposer();
+    else focusPostComposer(composer.current);
   };
   const state = useMutableState(() => ({
     filter: "all" as CircleFilter,
@@ -167,7 +190,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
 
   useEffect(() => {
     if (page.url.searchParams.get("compose")) {
-      if (!signedOut) setComposerInSheet(true);
+      if (!signedOut) { if (REFINED) openComposer(); else setComposerInSheet(true); }
       const url = new URL(page.url.href);
       url.searchParams.delete("compose");
       void goto(url.pathname + url.search + url.hash, {
@@ -278,8 +301,9 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
         onConnect={() => { connectCard.settingsRequest += 1; }}
         onDismiss={() => { if (connectCardPreview) setPreviewClosed(true); else void dismissConnectCard(); }} />}
       {!signedOut && <>
-        <div ref={composer} className="posts-composer-slot" hidden={composerInSheet} />
-        {composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
+        <div ref={composer} className="posts-composer-slot" hidden={composerInSheet && !REFINED} />
+        {REFINED && composerInSheet && <ComposerOverlay ref={sheetComposer} onClose={closeComposer} />}
+        {!REFINED && composerInSheet && <BottomSheet aria-label={t("a11y.createPost")} className="post-create-sheet"
           onClose={() => setComposerInSheet(false)}>
           <div className="post-create-heading">
             <h2>{t("a11y.createPost")}</h2>
@@ -289,7 +313,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
           <div ref={sheetComposer} />
         </BottomSheet>}
         {createPortal(<PostComposer onPublished={(_, scheduled) => {
-          if (!scheduled) setComposerInSheet(false);
+          if (!scheduled) closeComposer();
         }} />, composerHost)}
       </>}
       <PostsOverview query={ui.search} publicAuthors={publicAuthors}

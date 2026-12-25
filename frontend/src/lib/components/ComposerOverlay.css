@@ -1,0 +1,34 @@
+.composer-overlay[data-component="ComposerOverlay"] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(16px, env(safe-area-inset-top)) 16px 16px;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(8 5 3 / .6);
+  color: var(--ink);
+}
+.composer-overlay[data-component="ComposerOverlay"]::backdrop { background: transparent; }
+.composer-overlay-panel {
+  position: relative;
+  width: min(100%, var(--posts-list-max-width, 720px));
+  margin-inline: auto;
+  border-radius: 28px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / .6);
+}
+.composer-overlay-panel .post-composer { border: 0; border-radius: 28px; box-shadow: none; }
+.composer-overlay-panel > .round-button { position: absolute; top: 14px; inset-inline-end: 14px; }
+.composer-overlay-panel .post-composer > textarea { padding-inline-end: 56px; }
+.composer-overlay[data-closing] { background: transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  .composer-overlay[data-component="ComposerOverlay"] { transition: background-color .3s; animation: composer-overlay-dim .3s; }
+  .composer-overlay-panel { transition: transform .42s cubic-bezier(.22, 1, .36, 1); animation: composer-overlay-in .42s cubic-bezier(.22, 1, .36, 1); }
+  .composer-overlay[data-closing] .composer-overlay-panel { transform: translateY(calc(-100% - 40px)); }
+}
+@keyframes composer-overlay-dim { from { background-color: transparent; } }
+@keyframes composer-overlay-in { from { transform: translateY(-620px); } }

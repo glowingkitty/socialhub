@@ -2578,10 +2578,12 @@ const realBackend: Backend = {
     },
     async replies(post) {
       const page = await core<FeedPage>("post_replies", { id: post.id });
+      // The picture beside a comment is the author's own, also for people you haven't met.
+      for (const { author_id, author_key } of page.posts) if (personId(author_id) !== "me") rememberIdentityKey(personId(author_id), author_key);
       return page.posts.filter((entry) => entry.body_access === "available" && typeof entry.text === "string")
         .filter((entry) => !isBlocked(personId(entry.author_id)))
-        .reverse().map(({ id, author, author_id, text, met_author, edited_at }) => ({
-          id, author, authorId: personId(author_id), text: text!,
+        .reverse().map(({ id, author, author_id, text, met_author, edited_at, created_at }) => ({
+          id, author, authorId: personId(author_id), text: text!, createdAt: created_at,
           // The core says whether the commenter has met the post's author; links from others stay plain text.
           metAuthor: met_author === true,
           ...(edited_at ? { editedAt: edited_at } : {}),

@@ -124,3 +124,18 @@
   font-size: 0.875rem;
   color: var(--muted);
 }
+
+[data-design="refined"] .post-entry[data-post-highlight],
+[data-design="refined"] .post-estimate[data-component="PostsOverview"] { border-radius: var(--radius); }
+[data-design="refined"] .section-body[data-section="posts"] .group-heading[data-component="SectionList"],
+[data-design="refined"] .section-body[data-section="posts"] .group-heading.later[data-component="SectionList"] { margin: 24px 0 14px; }
+[data-design="refined"] .section-body[data-section="posts"] .latest-own-heading[data-component="SectionList"] { margin: 0 0 12px; }
+@media (min-width: 700px) {
+  [data-design="refined"] .section-body[data-section="posts"] .group-heading[data-component="SectionList"],
+  [data-design="refined"] .section-body[data-section="posts"] .group-heading.later[data-component="SectionList"] { margin-top: 28px; }
+}
+[data-design="refined"] .section-body[data-section="posts"] { --collection-gutter: 16px; }
+[data-design="refined"] .app-shell[data-section="posts"] .posts-composer-slot { width: min(calc(100% - 32px), var(--posts-list-max-width)); margin: 8px auto 24px; }
+@media (min-width: 700px) {
+  [data-design="refined"] .app-shell[data-section="posts"] .posts-composer-slot { margin: 12px auto 28px; }
+}

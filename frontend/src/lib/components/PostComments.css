@@ -95,3 +95,29 @@ h3[data-component="PostComments"] {
 @media (prefers-reduced-motion: reduce) {
   .comments .comment-options[data-component="PostComments"] { transition: none; }
 }
+
+/* Refined design (docs/ui/refined, boards "Comments"). */
+[data-design="refined"] .comments[data-component="PostComments"] { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px 16px 24px; }
+.comments-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.comment-list { display: grid; align-content: start; gap: 18px; min-height: 0; }
+[data-design="refined"] .comments .comment[data-component="PostComments"] { gap: 12px; }
+.comment-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+[data-design="refined"] .comments p[data-component="PostComments"] { gap: 1px; font-size: .9375rem; line-height: 1.45; }
+[data-design="refined"] .comments p[data-component="PostComments"] > strong { font-weight: var(--weight-semibold); }
+.comment-time { margin-inline-start: 8px; color: var(--muted); font-size: .8125rem; font-weight: 400; }
+[data-design="refined"] .comments .comment-options[data-component="PostComments"] { margin-block: -2px; margin-inline: 0 -8px; box-shadow: none; }
+.comment-form { display: flex; align-items: center; gap: 8px; }
+.comment-field { position: relative; flex: 1; min-width: 0; }
+.comments .comment-field > input {
+  width: 100%;
+  height: 48px;
+  padding-block: 0;
+  padding-inline: 18px 50px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.comments .comment-field > input::placeholder { color: var(--muted); opacity: 1; }
+.comment-emoji { position: absolute; top: 2px; inset-inline-end: 2px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: transparent; color: var(--muted); }

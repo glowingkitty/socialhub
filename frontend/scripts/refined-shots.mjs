@@ -26,6 +26,7 @@ const SHOTS = {
   "post-audience": preview("PostBoxAudienceSheet"), "post-time": preview("PostScheduleSheet"), "post-time-near": preview("PostScheduleSheet", "collision"),
   "app-post-writing": "/posts", "app-people": "/people", "app-posts": "/posts", "app-events": "/events", "app-spaces": "/spaces", "app-chats": "/chats",
   "app-person": "/people", "app-scrolled": "/spaces",
+  "app-post": "/posts", "app-comments": "/posts", "app-card-comments": "/posts", "app-plus-top": "/posts", "app-plus-over": "/posts",
 };
 /** Pressed one after another before the picture is taken. */
 const PRESS = {
@@ -58,6 +59,17 @@ try {
       if (name === "app-person") { await page.locator(".profile-card").first().click(); await page.waitForTimeout(1500); }
       if (name === "app-scrolled") { await page.mouse.move(195, 500); await page.mouse.wheel(0, 260); await page.waitForTimeout(800); }
       for (const target of PRESS[name] ?? []) { await page.locator(target).first().click(); await page.waitForTimeout(400); }
+      if (name === "app-post" || name === "app-comments") {
+        await page.locator(".post-card .media-button").first().click();
+        if (name === "app-comments") await page.locator(".media-actions button").nth(1).click();
+        await page.waitForTimeout(800);
+      }
+      if (name.startsWith("app-plus")) {
+        if (name === "app-plus-over") { await page.evaluate(() => window.scrollTo(0, 560)); await page.waitForTimeout(300); }
+        await page.locator(".add-fab").evaluate((button) => button.click());
+        await page.waitForTimeout(800);
+      }
+      if (name === "app-card-comments") { await page.locator(".post-card footer .counts").first().click(); await page.waitForTimeout(800); }
       await page.screenshot({ path: `test-results/refined/app/${name}-${width}-${theme}.png` });
     }
     await page.close();
