@@ -34,16 +34,26 @@ final class LearnMoreUITests: SocialHubUITestCase {
         open(app)
         XCTAssertEqual(app.buttons["learn-more-primary"].label, "Open the app")
         snapshot(app, "\(device)-light-learn-more")
+        // Every section is in the page at once (no lazy stack), so its elements exist without
+        // scrolling to each one: that took over three minutes on a hosted Mac.
         for id in sections {
-            let screen = element(app, "learn-more-screen-\(id)")
-            reveal(app, screen)
+            let screen = app.otherElements["learn-more-screen-\(id)"]
             XCTAssertTrue(screen.exists, "no picture for \(id)")
             XCTAssertEqual(screen.label, "Invented example", id)
             XCTAssertTrue(app.buttons["learn-more-privacy-\(id)"].exists, id)
         }
-        let final = element(app, "learn-more-final")
-        reveal(app, final)
-        XCTAssertTrue(final.exists)
+        // The page scrolls to its end.
+        let last = app.buttons["learn-more-final-primary"]
+        let scroll = element(app, "learn-more-scroll")
+        for page in 1...10 where !last.isHittable {
+            scroll.swipeUp()
+            // The lower sections, for comparing with the web page by eye.
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = "learn-more-page-\(page)"
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
+        XCTAssertTrue(last.isHittable, "the page scrolls to its end")
 
         app.buttons["learn-more-close"].tap()
         XCTAssertTrue(element(app, "learn-more").waitForNonExistence(timeout: 5))
