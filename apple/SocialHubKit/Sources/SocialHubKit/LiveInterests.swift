@@ -107,40 +107,50 @@ extension LiveSession {
                 peerInterestsAt[person.coreId] = now.addingTimeInterval(Self.peerInterestsRetry - Self.peerInterestsRefetch)
                 continue
             }
-            let fields = PeopleFilterProfile(wire: result["shared"]["filter_profile"])
-            if let index = people.firstIndex(where: { $0.coreId == person.coreId }),
-               people[index].privateFilterProfile != fields {
-                people[index].privateFilterProfile = fields
-                changed = true
-            }
-            let keys = Interests.fromWire(result["shared"]["interests"])
-            if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].privateInterests != keys {
-                people[index].privateInterests = keys
-                changed = true
-            }
-            // Their "about me" and home city for people they've met (About me).
-            let about = OwnAbout.note(result["shared"]).nilIfEmpty
-            let city = OwnAbout.homeCity(result["shared"]).nilIfEmpty
-            if let index = people.firstIndex(where: { $0.coreId == person.coreId }),
-               people[index].privateAbout != about || people[index].privateHomeCity != city {
-                people[index].privateAbout = about
-                people[index].privateHomeCity = city
-                changed = true
-            }
-            // Where they are now, if they share it with people they've met (people-location.md).
-            let now = OwnLocation.Shown.from(wire: result["shared"]["location"])?.city
-            if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].sharedCity != now {
-                people[index].sharedCity = now
-                changed = true
-            }
-            // Their About me story's private items (AboutStory.swift).
-            let story = StoryItem.list(result["shared"]["story"], visibility: .met)
-            if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].privateStory != story {
-                people[index].privateStory = story
-                changed = true
-            }
+            if applyPeerPrivateProfile(person.coreId, shared: result["shared"]) { changed = true }
         }
         if changed { onChange?() }
+    }
+
+    /// A connection's opened private profile onto their person (interests, About me, home city,
+    /// where they are, story). Also used right after a scan, with the profile the redemption
+    /// returned, so About me shows at once (Marco, 23 Dec: speed after a scan). True if changed.
+    @discardableResult
+    func applyPeerPrivateProfile(_ coreId: String, shared: JSONValue) -> Bool {
+        guard let index = people.firstIndex(where: { $0.coreId == coreId }) else { return false }
+        var changed = false
+        let fields = PeopleFilterProfile(wire: shared["filter_profile"])
+        if people[index].privateFilterProfile != fields {
+            people[index].privateFilterProfile = fields
+            changed = true
+        }
+        let keys = Interests.fromWire(shared["interests"])
+        if people[index].privateInterests != keys {
+            people[index].privateInterests = keys
+            changed = true
+        }
+        // Their "about me" and home city for people they've met (About me).
+        let about = OwnAbout.note(shared).nilIfEmpty
+        let city = OwnAbout.homeCity(shared).nilIfEmpty
+        if people[index].privateAbout != about || people[index].privateHomeCity != city {
+            people[index].privateAbout = about
+            people[index].privateHomeCity = city
+            changed = true
+        }
+        // Where they are now, if they share it with people they've met (people-location.md).
+        let now = OwnLocation.Shown.from(wire: shared["location"])?.city
+        if people[index].sharedCity != now {
+            people[index].sharedCity = now
+            changed = true
+        }
+        // Their About me story's private items (AboutStory.swift).
+        let story = StoryItem.list(shared["story"], visibility: .met)
+        if people[index].privateStory != story {
+            people[index].privateStory = story
+            changed = true
+        }
+        peerInterestsAt[coreId] = clock()
+        return changed
     }
 
     /// Your own about-me text and home city from your private profile.
