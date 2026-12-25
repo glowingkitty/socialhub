@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '../motion';
 import { expectIconToggle, healthy } from '../helpers';
 import { mockPlaces, stored } from '../contact-helpers';
+import { openFilter, searchFor, showButton } from '../filters';
+import { inNewLook } from '../refined';
 
 // Home address (Photon street search, mocked) and the People map (OSM tiles, mocked).
 // Addresses and coordinates must stay in browser storage: never in the page URL or console.
@@ -32,9 +34,7 @@ async function addContactWithAddress(page: Page, name = 'Robin Lee') {
 }
 
 async function search(page: Page, text: string) {
-  await page.getByRole('button', { name: 'Search and filter' }).click();
-  await page.getByRole('textbox', { name: 'Search people' }).fill(text);
-  await page.getByRole('button', { name: 'Show results' }).click();
+  await searchFor(page, 'people', text);
 }
 
 test('home address: chosen from street search, stored with coordinates, shown and editable', async ({ page }) => {
@@ -118,7 +118,7 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   await expect(map.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
   await expect.poll(() => calls.tiles).toBeGreaterThan(0);
   // The map button is now the way back: the list icon, still icon-only.
-  await expectIconToggle(page.locator('.view-fab'), true);
+  await expectIconToggle(page.locator('.app-shell .map-fab'), true);
   await healthy(page);
 
   // Remembered across reloads (a view preference only; no map position is stored).
@@ -126,13 +126,13 @@ test('People map toggle: grid ↔ full map, OSM tiles with attribution, choice r
   await expect(page.getByRole('region', { name: 'Map of people' })).toBeVisible();
 
   // The toolbar keeps the view switch while the filter panel only filters and sorts.
-  await page.getByRole('button', { name: 'Search and filter' }).click();
+  const panel = await openFilter(page, 'people');
   await expect(page.getByRole('tablist', { name: 'People view' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show results' }).click();
-  await page.locator('.view-fab').click();
+  await showButton(panel).click();
+  await page.locator('.app-shell .map-fab').click();
   await expect(page.locator('.people-grid').first()).toBeVisible();
   await expect(page.getByRole('region', { name: 'Map of people' })).toBeHidden();
-  await expectIconToggle(page.locator('.view-fab'), false);
+  await expectIconToggle(page.locator('.app-shell .map-fab'), false);
   expect(await page.evaluate(() => localStorage.getItem('socialhub-people-view'))).toBeNull();
 });
 
@@ -197,10 +197,13 @@ test('close friends: toggling the marker on a profile shows or hides their share
   await page.goto('/?panel=profile:christopher&person=christopher#people');
   const pane = page.locator('.context-pane');
   // Close friend lives in the connection menu ("Met ▾" → "Close friend").
-  const connection = pane.getByRole('button', { name: 'Connection: Met' });
+  const connection = await inNewLook(page) ? pane.locator('.relation-button') : pane.getByRole('button', { name: 'Connection: Met' });
   await connection.click();
-  await page.getByRole('menuitemradio', { name: 'Close friend' }).click();
-  await expect(pane.getByRole('button', { name: 'Connection: Close friend' })).toBeVisible();
+  // The refined design asks "How do you know Christopher?" in a sheet.
+  if (await inNewLook(page)) await page.getByRole('dialog', { name: 'How do you know Christopher?' }).getByRole('radio', { name: 'Close friend' }).click();
+  else await page.getByRole('menuitemradio', { name: 'Close friend' }).click();
+  if (await inNewLook(page)) await expect(connection).toHaveAttribute('data-relation', 'close-friend');
+  else await expect(pane.getByRole('button', { name: 'Connection: Close friend' })).toBeVisible();
   await expect(pane.getByText('Shares their home address with you')).toBeVisible();
   await pane.getByRole('button', { name: /^Back to|People/ }).first().click();
   await page.getByRole('button', { name: 'Show map' }).click();

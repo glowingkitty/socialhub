@@ -3,6 +3,7 @@ import * as fixtures from '../../src/lib/fixtures';
 import { revealPost } from '../helpers';
 import { openSettings } from '../settings';
 import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
+import { inNewLook } from '../refined';
 
 // Reports with an immediate answer, editing, comments, statements of reasons and paid
 // partnership in the fixture demo (lib/demo-moderation.ts stands in for the server's check; the
@@ -193,16 +194,18 @@ test('comments: the post author deletes any comment, links from people who have 
   await page.getByRole('menuitem', { name: 'Delete comment' }).click();
   await page.getByRole('dialog', { name: 'Delete comment' }).getByRole('button', { name: 'Delete comment' }).click();
   await expect(comments.getByText('example.org/toast')).toHaveCount(0);
-  await expect(comments.getByRole('heading', { name: 'Comments · 1' })).toBeVisible();
+  await expect(comments.locator('[data-comment-id]')).toHaveCount(1);
+  // The refined design has the number on the post's comment button only.
+  await expect(comments.getByRole('heading', { name: await inNewLook(page) ? 'Comments' : 'Comments · 1', exact: true })).toBeVisible();
 
   await comments.getByRole('textbox', { name: 'Add a comment' }).fill('Thanks, trying it tonight.');
-  await comments.getByRole('button', { name: 'Post', exact: true }).click();
+  await comments.getByRole('button', { name: /^Post( comment)?$/ }).click();
   await expect(comments.locator('[data-comment-status="pending"]')).toContainText('Checking…');
   await expect(comments.locator('[data-comment-id]').filter({ hasText: 'Thanks, trying it tonight.' })).toBeVisible();
   await expect(comments.locator('[data-comment-status="pending"]')).toHaveCount(0);
 
   await comments.getByRole('textbox', { name: 'Add a comment' }).fill('Check out my shop for more sardines');
-  await comments.getByRole('button', { name: 'Post', exact: true }).click();
+  await comments.getByRole('button', { name: /^Post( comment)?$/ }).click();
   const blocked = comments.locator('[data-comment-status="blocked"]');
   await expect(blocked).toContainText('Your comment wasn’t published. Only you can see it.');
   await expect(blocked).toContainText('Spam or ads.');

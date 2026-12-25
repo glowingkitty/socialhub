@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { GATHERING } from "../filters";
 
 test("a shared event location returns to regular event cards and clear restores the list", async ({ page }) => {
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
@@ -20,9 +21,9 @@ test("a shared event location returns to regular event cards and clear restores 
   await expect(clear).toBeVisible();
   await expect(page.locator(".section-map-wrap[data-section=events]")).not.toHaveClass(/\bexpanded\b/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(list.locator(".gathering")).toHaveCount(2);
-  await expect(list.locator(".gathering").first()).toContainText("Morning repair");
-  await expect(list.locator(".gathering").last()).toContainText("Evening repair");
+  await expect(list.locator(GATHERING)).toHaveCount(2);
+  await expect(list.locator(GATHERING).first()).toContainText("Morning repair");
+  await expect(list.locator(GATHERING).last()).toContainText("Evening repair");
   await list.getByRole("button", { name: "View Morning repair", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Morning repair", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Back to Events", exact: true }).click();
@@ -52,11 +53,11 @@ test("shared Space pins filter the regular Spaces list", async ({ page }) => {
   const clear = list.getByRole("button", { name: /^Remove location filter:/ });
   await expect(clear).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(list.locator(".gathering")).toHaveCount(2);
+  await expect(list.locator(GATHERING)).toHaveCount(2);
   await expect(list).toContainText("Makers studio");
   await expect(list).toContainText("Repair studio");
   await clear.click();
-  await expect(list.locator(".gathering").nth(2)).toBeVisible();
+  await expect(list.locator(GATHERING).nth(2)).toBeVisible();
 });
 
 test("shared People pins filter the regular People cards", async ({ page }) => {
