@@ -200,3 +200,12 @@ test("the room kept for a post that is not drawn yet is the room it takes", asyn
     await expect.poll(async () => Math.abs((await card.boundingBox())!.height - height), { message: id }).toBeLessThanOrEqual(26);
   }
 });
+
+test("post card: a tall photo stays whole where the card has to fit the window", async ({ page }) => {
+  await openRefined(page, "PostCard", "portrait");
+  const photo = page.locator(".post-card img.post-media");
+  await expect(photo).toBeVisible();
+  const wide = width(page) >= 900;
+  await expect(photo).toHaveCSS("object-fit", wide ? "contain" : "cover");
+  if (wide) expect((await page.locator(".post-card").boundingBox())!.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+});

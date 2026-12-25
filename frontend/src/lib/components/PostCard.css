@@ -611,6 +611,10 @@ header[data-component="PostCard"]:has(.post-options) {
 [data-design="refined"] .post-card.text-only .post-text[data-component="PostCard"] { padding-bottom: 6px; }
 [data-design="refined"] .post-card img.post-media[data-component="PostCard"],
 [data-design="refined"] .post-card .feed-video video { object-fit: cover; }
+@media (min-width: 900px) {
+  /* A tall picture whose frame gives up height to fit the window stays whole. */
+  [data-design="refined"] .post-card.portrait :is(img.post-media[data-component="PostCard"], .feed-video video) { object-fit: contain; }
+}
 [data-design="refined"] .post-card footer[data-component="PostCard"] {
   grid-template-columns: 1fr auto 1fr;
   gap: 0;
