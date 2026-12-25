@@ -5,6 +5,7 @@ import { reducedMotion } from "#lib/motion";
 import { GATHERING_FIXTURES } from "#lib/backend/mode";
 import SpaceComposer from "./SpaceComposer";
 import AddGlyph from "./AddGlyph";
+import SearchBar from "./SearchBar";
 
 import { watchScrollActivity } from "#lib/scroll-activity";
 import { congressEvents } from "#lib/conference-schedule";
@@ -1188,7 +1189,12 @@ export default function AppShell({
             />
           </>
         ) : null}
-        {state.searchOpen ? (
+        {/* A search kept from before (reload, another section) shows its bar, so it can be changed or closed. */}
+        {REFINED && (state.searchOpen || (listOpen && !!ui.search)) ? (
+          <SearchBar inputRef={searchField} label={t(SECTION_SEARCH_KEYS[section])} value={ui.search} results={floating.resultCounts[section]}
+            filterId={filterVisible ? filterPanelId(section) : undefined} onClose={closeSearch}
+            onChange={(value) => { ui.search = value; demo.sectionQueries[section] = value; saveDemo(); }} />
+        ) : state.searchOpen ? (
           <>
             <div
               className={["sc-appshell", "global-search"]

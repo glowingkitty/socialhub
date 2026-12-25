@@ -58,6 +58,8 @@ export function groupIcon(key: string): LucideName {
   if (key === "saved") return "bookmark";
   // No city ("Around the world").
   if (key.startsWith("other:") || key.endsWith(":unplaced")) return "globe";
+  if (key === "results") return "search";
+  if (key === "discover") return "compass";
   return key.startsWith("time:") ? "calendar" : "map-pin";
 }
 export interface ListGroup<T> {

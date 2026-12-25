@@ -46,9 +46,9 @@ export default function PeopleFilterFields({ filters, profile, languages, onChan
             <option key={gender} value={gender}>{genderLabel(gender)}</option>)}
         </select>)}
       {ready("languages", t("people.filterLanguages"), t("people.setupLanguages"),
-        <select aria-label={t("people.filterLanguages")} value={filters.language} onChange={(event) => change("language", event.currentTarget.value)}>
+        <select aria-label={t("people.filterLanguages")} value={filters.languages[0] ?? ""} onChange={(event) => change("languages", event.currentTarget.value ? [event.currentTarget.value] : [])}>
           <option value="">{t("people.filterAny")}</option>
-          {[...new Set([...languages, filters.language].filter(Boolean))].map((language) => <option key={language}>{language}</option>)}
+          {[...new Set([...languages, ...filters.languages])].map((language) => <option key={language}>{language}</option>)}
         </select>)}
       <label className="people-filter-field">{t("people.filterShared")}
         <select value={filters.shared} onChange={(event) => change("shared", event.currentTarget.value as PeopleFilters["shared"])}>
