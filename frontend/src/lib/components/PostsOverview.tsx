@@ -16,6 +16,7 @@ import type { ListGroup } from "#lib/list-groups";
 import { uniqueFeedGroups } from "#lib/feed-groups";
 import type { Person, Post } from "#lib/types";
 import type { MapPin } from "#lib/people-map";
+import { REFINED } from "#lib/refined";
 import PostCard, { feedImageSrc } from "./PostCard";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostMediaViewer from "./PostMediaViewer";
@@ -437,16 +438,19 @@ function PostEstimate({ post, width = 362 }: { post: Post; width?: number }) {
   const attachments = postMedia(post);
   const first = attachments[0];
   // About 9px per character at the card text size, 38px of text padding.
-  const perLine = Math.max(16, Math.floor((width - 38) / 9));
+  const perLine = Math.max(16, Math.floor(REFINED ? (width - 32) / 8.5 : (width - 38) / 9));
   const lines = postGatherings(post.text).text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / perLine)), 0);
   // Wide cards (desktop) have a taller header, more text padding and a taller footer (measured).
   const wide = width > 600;
   const lineHeight = wide ? 22.4 : 20;
   const media = !!(first || post.image || post.video);
   const portrait = first ? first.height > first.width : post.mediaLayout === "portrait";
+  // Refined: the 60px header, 24px lines between 12px paddings and the 60px footer, on every width.
+  const above = REFINED ? 72 + (lines ? 12 : 0) + lines * 24 : (wide ? 91 : 78) + lines * lineHeight;
+  const below = REFINED ? (media ? 60 : 54) : wide ? 56 : 50;
   return (
     <div className="post-estimate" aria-hidden="true" data-component="PostsOverview"
-      style={{ paddingTop: (wide ? 91 : 78) + lines * lineHeight, paddingBottom: (postHasAi(post) ? 30 : 0) + (wide ? 56 : 50) }}>
+      style={{ paddingTop: above, paddingBottom: (postHasAi(post) ? 30 : 0) + below }}>
       {media ? <div className={`post-estimate-media${portrait ? " portrait" : ""}`}
         style={attachments.length > 1 ? { aspectRatio: `2 / ${Math.ceil(attachments.length / 2)}` } : first ? { aspectRatio: `${first.width} / ${first.height}` } : undefined} /> : null}
     </div>

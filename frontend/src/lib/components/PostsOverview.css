@@ -127,6 +127,8 @@
 
 [data-design="refined"] .post-entry[data-post-highlight],
 [data-design="refined"] .post-estimate[data-component="PostsOverview"] { border-radius: var(--radius); }
+/* Like the card itself, a tall picture never makes it higher than the window. */
+@media (min-width: 900px) { [data-design="refined"] .post-estimate:has(> .portrait) { max-block-size: 100dvh; overflow: hidden; } }
 [data-design="refined"] .section-body[data-section="posts"] .group-heading[data-component="SectionList"],
 [data-design="refined"] .section-body[data-section="posts"] .group-heading.later[data-component="SectionList"] { margin: 24px 0 14px; }
 [data-design="refined"] .section-body[data-section="posts"] .latest-own-heading[data-component="SectionList"] { margin: 0 0 12px; }

@@ -183,3 +183,20 @@ test("filter: whose posts, who can see them, the order, and media, all in the sh
   await expect(sheet.getByRole("radio", { name: "Nearby" })).toBeChecked();
   await expect(sheet.getByRole("button", { name: /^Post visibility/ })).toContainText("All visible posts");
 });
+
+test("the room kept for a post that is not drawn yet is the room it takes", async ({ page }) => {
+  await page.goto("/posts?design=refined&theme=dark");
+  await expect(page.locator(".post-card").first()).toBeVisible();
+  await settled(page);
+  const kept = await page.locator("#main-content .post-entry:has(> .post-estimate)").evaluateAll((entries) =>
+    entries.map((entry) => [(entry as HTMLElement).dataset.postId!, entry.querySelector(".post-estimate")!.getBoundingClientRect().height] as const));
+  expect(kept.length).toBeGreaterThan(2);
+  for (const [id, height] of kept) {
+    const entry = page.locator(`#main-content .post-entry[data-post-id="${id}"]`);
+    await entry.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    const card = entry.locator(".post-card");
+    await expect(card).toBeVisible();
+    // A line of text more or less is fine; the feed jumped by a whole header or photo before.
+    await expect.poll(async () => Math.abs((await card.boundingBox())!.height - height), { message: id }).toBeLessThanOrEqual(26);
+  }
+});
