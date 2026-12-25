@@ -5,6 +5,7 @@
  * to the other person.
  */
 import { backend } from "./backend";
+import { REAL_BACKEND } from "./backend/mode";
 import { demo, draftFromContact, emptyDraft } from "./demo";
 import { eventPlace, spacePlace } from "./met-default";
 import type { PlaceChoice } from "./place-choices";
@@ -37,9 +38,10 @@ export function placeFromChoice(choice: PlaceChoice): MeetingPlace {
 
 const same = (a: MeetingPlace, b: MeetingPlace) => a.eventId || b.eventId ? a.eventId === b.eventId : a.spaceId || b.spaceId ? a.spaceId === b.spaceId : a.name.trim() === b.name.trim();
 
-/** Up to `limit` places offered as tiles: the chosen one, then where you met others most recently. */
-export function metSuggestions(current: MeetingPlace | null | undefined, limit = 3): MeetingPlace[] {
-  const others = [...demo.contacts.map(({ meetingPlace }) => meetingPlace), ...demo.people.filter(({ connected }) => connected).map(({ meetingPlace }) => meetingPlace)]
+/** Up to `limit` places offered as tiles: the chosen one, then where you met others most recently.
+ * The live build keeps the sample people in the store (`real`): nobody met them anywhere. */
+export function metSuggestions(current: MeetingPlace | null | undefined, limit = 3, real = REAL_BACKEND): MeetingPlace[] {
+  const others = [...demo.contacts.map(({ meetingPlace }) => meetingPlace), ...demo.people.filter(({ id, connected }) => connected && (!real || id.startsWith("acct:"))).map(({ meetingPlace }) => meetingPlace)]
     .filter((place): place is MeetingPlace => !!place?.name.trim() && place.name.trim().toLowerCase() !== "online")
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   const out: MeetingPlace[] = current ? [current] : [];
