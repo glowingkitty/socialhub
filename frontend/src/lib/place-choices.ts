@@ -10,7 +10,7 @@
 import { t } from "./i18n";
 import { foldSearch } from "./search-text";
 import { eventMention, mentionDate, spaceMention } from "./chat-mentions";
-import { metres, ASSUMED_EVENT_DURATION_MS, GATHERING_RADIUS_M } from "./gathering-geo";
+import { mergeGatheringVenue, metres, ASSUMED_EVENT_DURATION_MS, GATHERING_RADIUS_M } from "./gathering-geo";
 import type { EventItem, GeoPoint, MeetingPlace, MessageMention, SpaceItem } from "./types";
 
 /** What the picker hands back. Events and spaces also carry their place when it is known. */
@@ -215,7 +215,16 @@ export function placeSections(query: string, data: PlaceData & { meId?: string; 
       detail: t("places.pickerOnlyCityDetail"), icon: "city" as const }
     : undefined;
 
-  const places = allow.has("place") ? (data.places ?? [])
+  // A space is often on the map under its own name too: it is listed once, as the space, with the
+  // map's address and city where the space has none.
+  let others = data.places ?? [];
+  for (const { choice } of [...here, ...spaceRows]) {
+    if (choice.kind !== "space" || !choice.place) continue;
+    const merged = mergeGatheringVenue<MeetingPlace>(choice.place, others);
+    choice.place = merged.gathering;
+    others = merged.found as OtherPlace[];
+  }
+  const places = allow.has("place") ? others
     .filter((place) => nameMatch(query, place.name, [place.kind, place.address, place.city]) !== null)
     .slice(0, limit)
     .map((place): PlaceRow => ({

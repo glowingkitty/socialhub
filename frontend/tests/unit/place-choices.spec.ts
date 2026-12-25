@@ -98,3 +98,12 @@ test("the typed words are offered only when asked for, always last, as a place w
   expect(rows.map((row) => row.key)).toEqual(["s:lab", "text"]);
   expect(rows[1].choice).toEqual({ kind: "place", place: { name: "my kitchen", source: "typed" } });
 });
+
+test("a space that is also on the map is listed once, as the space with the map's city", () => {
+  const venue = { id: "p1", name: "xHain", kind: "hackerspace", city: "Berlin", country: "Germany", latitude: 52.51325, longitude: 13.45375, source: "nearby" as const };
+  const elsewhere = { ...venue, id: "p2", ...far };
+  const sections = placeSections("", { now, here: xhain, events: [], spaces: [space("xhain", "xHain", xhain)], places: [venue, elsewhere] });
+  // The same name far away is another place and stays.
+  expect(placeRows(sections).map((row) => row.key)).toEqual(["s:xhain", "p:p2"]);
+  expect(sections.here[0].choice.place).toMatchObject({ name: "xHain", city: "Berlin", ...xhain });
+});
