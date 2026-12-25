@@ -17,6 +17,9 @@
 /* Sheets and dialogs dim the app behind them; nothing is blurred. */
 [data-design="refined"] :is(dialog:modal, [popover]:popover-open)::backdrop { background: var(--scrim, rgb(8 5 3 / .5)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-design="refined"] :is(.modal-backdrop, .settings-backdrop, .ag-dialog) { background: var(--scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* A menu's layer covers the page itself, so it carries the one scrim. */
+:root[data-design="refined"] dialog.focus-menu[data-component="FocusMenu"] { background: var(--scrim, rgb(8 5 3 / .5)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-design="refined"] dialog.focus-menu[data-component="FocusMenu"]::backdrop { background: transparent; }
 
 /* The list fades into the page behind the bar. */
 [data-design="refined"] .app-shell::after {
