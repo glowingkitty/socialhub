@@ -1,0 +1,105 @@
+{
+  "$comment": "Privacy stage c (sealed sender) additions for Marco's approval, collected by the integrator. Format mirrors privacy/allowlist.json. Stage c takes over stage b's mailbox (v2_mailboxes, v2_delivery_tokens, v2_mailbox_items from 0141, proposed in b.json) and replaces v2_mailbox_min.rs: one mailbox, no copy, no drop. Nothing here names a sender, a chat, a group, a call or a pair of accounts.",
+  "stage": "c",
+  "lands_after": "stage b (tree 8b1f121d01e8e63f0b0c41b22ff432c8c0c11d23)",
+  "requirements": ["PA-5", "PA-6", "PA-7", "PA-8", "PA-9", "PA-17"],
+  "migration": "crates/socialhub-server/migrations/0150_mailboxes.sql",
+  "table_changes": {
+    "v2_mailboxes": {
+      "layer": "private",
+      "add_columns": ["device_id", "public_key"],
+      "reason": "device_id: the device that owns the mailbox, so a call ring reaches that device only (no other account is named); public_key: the mailbox's X-Wing key, shown in the directory only for accounts with a public profile that take message requests"
+    },
+    "v2_mailbox_items": {
+      "layer": "private",
+      "add_index": "v2_mailbox_items_day (received_day)",
+      "reason": "the 30-day expiry sweep (PA-6); no new column"
+    }
+  },
+  "tables": {
+    "message_backups": {
+      "layer": "private",
+      "reason": "the account's own message backup for 30-day recovery after delete-on-ack: one padded blob sealed to the account master key, no message metadata in clear (PA-6)",
+      "columns": ["account_id", "revision", "size", "blob", "updated_at"]
+    }
+  },
+  "routes": {
+    "kept_from_b": [
+      "PUT /v2/mailbox/{id} (register token hashes)",
+      "POST /v2/mailbox/{id} (deliver, no session)",
+      "GET /v2/mailbox/{id} (fetch)",
+      "POST /v2/mailbox/{id}/one-time",
+      "DELETE /v2/mailbox/{id}/{item_id} (ack one)"
+    ],
+    "added": [
+      {"route": "POST /v2/mailbox", "session": false, "reason": "batch fan-out: one envelope per member device of a group in one request (PA-8)"},
+      {"route": "POST /v2/mailbox/{id}/ack", "session": true, "reason": "ack many items at once; each is deleted (PA-6)"},
+      {"route": "PUT /v2/mailbox/{id}/key", "session": true, "reason": "publish the mailbox's X-Wing key for message requests from strangers"},
+      {"route": "GET /v2/mailbox/directory/{account_id}", "session": false, "reason": "mailboxes and identity key of an account with a public profile that takes requests (403 otherwise)"},
+      {"route": "GET/PUT /v2/mailbox/backup", "session": true, "reason": "the own sealed message backup (PA-6)"},
+      {"route": "GET /v2/tokens/{request|relay}/key", "session": false, "reason": "VOPRF public keys for today and tomorrow"},
+      {"route": "POST /v2/tokens/{request|relay}", "session": true, "reason": "blinded issuance, capped per account per day (request 20, relay 60), refused while suspended (PA-17)"},
+      {"route": "POST /v2/calls/relay", "session": false, "reason": "TURN credentials for an anonymous relay token, no call id (PA-9)"}
+    ],
+    "switch": "everything answers 404 unless privacy_b_on or privacy_c_on; the added routes only with privacy_c_on"
+  },
+  "headers": [
+    {"name": "SocialHub-Delivery", "reason": "delivery or one-time token on a sealed send (stage b's header)"},
+    {"name": "SocialHub-Request", "reason": "anonymous request or relay token on a sealed send or relay request"},
+    {"name": "SocialHub-Push", "reason": "the wake-up the sender asks for: none (default), alert, sync or call"}
+  ],
+  "logs": [
+    {"file": "crates/socialhub-server/src/mailbox.rs", "text": "mailbox wake failed: {e:#}", "reason": "push transport error, no person identifier"},
+    {"file": "crates/socialhub-server/src/mailbox.rs", "text": "mailbox web wake failed: {e:#}", "reason": "web push transport error, no person identifier"},
+    {"file": "crates/socialhub-server/src/worker.rs", "text": "mailbox sweep: {e:#}", "reason": "database error of the expiry sweep, no person identifier"}
+  ],
+  "push": {
+    "files_add": ["crates/socialhub-server/src/mailbox.rs"],
+    "kinds": [
+      {"kind": "mailbox", "type": "alert", "via": "apns::alert_pushes", "reason": "generic 'New message' text, no ids"},
+      {"kind": "mailbox", "type": "background", "via": "apns::push_all", "reason": "id-less sync wake, like connections_sync; the guard does not scan push_all yet"},
+      {"kind": "mailbox", "type": "voip", "via": "apns::push_each", "reason": "call ring: only r, a fixed-size blob {kind:mailbox} sealed to the device's notification key"},
+      {"kind": "mailbox", "type": "web push", "via": "reminders::send_with", "reason": "{v:1, mailbox:1}, encrypted to the browser"}
+    ],
+    "fields": {
+      "r": {"identifier": false, "note": "VoIP wake: {\"kind\":\"mailbox\"} sealed to the device's notification key (fixed size, no ids)"},
+      "kind": {"identifier": false, "note": "\"mailbox\" (no ids)"},
+      "mailbox": {"identifier": false, "note": "web push flag 1, no ids"}
+    }
+  },
+  "dragonfly_keys": [
+    {"key": "socialhub:anon:<ns>:<purpose>:<day>:<nonce hex>", "reason": "spent anonymous tokens (double-spend check), expire after 3 days; the nonce is unlinkable to issuance (VOPRF)"},
+    {"key": "socialhub:limit:<ns>:anonymous-tokens:<keyed(purpose:account)>:...", "reason": "tokens issued per account and day (count only)"},
+    {"key": "socialhub:limit:<ns>:mailbox-token:<keyed(token hash)>:...", "reason": "deliveries per delivery token"},
+    {"key": "socialhub:limit:<ns>:mailbox-requests:<keyed(mailbox id)>:...", "reason": "first-contact deliveries per mailbox"},
+    {"key": "socialhub:limit:<ns>:mailbox-ip:<ip key>:...", "reason": "unauthenticated deliveries per client address (keyed, at most 1 day)"}
+  ],
+  "hosts": [],
+  "secrets": [
+    {"name": "anonymous token issuer", "reason": "per-purpose, per-day VOPRF keys derived from the existing identifier key (HMAC label anonymous-token-issuer/v1); no new setting"}
+  ],
+  "shared_file_edits": [
+    "state.rs: privacy_c_on (SOCIALHUB_PRIVACY_C_ON, default false), merged next to b's privacy_b_on",
+    "lib.rs (server): pub mod mailbox and .merge(mailbox::router()); pub mod v2_mailbox_min and its router line removed, file deleted",
+    "lib.rs (client-core): pub mod mailbox and pub mod sealed_sender",
+    "client-core contact_list.rs (stage b): visibility only, pub(crate) on identity_key, anonymous, mailbox_id, seal_envelope, open_envelope, handle",
+    "worker.rs: one mailbox::sweep call when privacy_b_on or privacy_c_on (b's items get the same 30-day end)"
+  ],
+  "legacy_guards_with_privacy_c_on": {
+    "answer": "410 sealed_sender_required",
+    "calls.rs": ["start", "join", "leave", "signal", "turn", "state"],
+    "message_requests.rs": ["send", "transition (accept, decline, restore)", "chat", "block"],
+    "chat.rs": ["package_claim", "chat_create", "community_policy_write", "chat_adapter_upgrade", "group_info_write", "group_role", "chat_send", "receipt_write"],
+    "relay.rs": "none: it holds only own-account data (delivery acks, backups, device transfers), no row with two accounts"
+  },
+  "exceptions_removed_when_switch_on": [
+    "message_requests and account_blocks (legacy writes refused)",
+    "calls (legacy writes refused)",
+    "conversation_members, chat_messages, chat_epochs, archive_grants (legacy chat writes refused)"
+  ],
+  "still_open": [
+    "Stage b's contact_list.rs pads with a 4-byte length prefix; the frozen rule is ISO 7816-4 (socialhub_crypto::pad). The server accepts both (it checks only the bucket size). Switch b's pad/unpad to socialhub_crypto::pad at landing.",
+    "contact_list::derive is the frozen HKDF; move it to stage d's socialhub_crypto::derive::derive when d lands.",
+    "Old rows in the legacy tables stay until Marco's yes for deletion (nothing is deleted here)."
+  ]
+}

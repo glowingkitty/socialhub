@@ -23,3 +23,7 @@ Never print tokens or commit private design exports. On `403`, check integration
 access without exposing credentials. On `429`, respect `Retry-After` and use a
 known cached export with its timestamp. Report unavailable evidence and do not
 invent unseen layout details.
+
+## Layout is structural (moved from AGENTS.md)
+
+Figma layout is structural: preserve oversized shapes beyond frame edges, overlaps, framing, content order and relative screen positions. Color/style exploration must not add hero copy, marketing sections, default toolbars, or new card content. Verify reference and rendered images together plus key geometry before claiming alignment.

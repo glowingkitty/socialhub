@@ -1,0 +1,79 @@
+{
+  "$comment": "Privacy stage d (PA-11, PA-12, PA-13, PA-25, PA-27): allowlist growth for the integrator's combined approval. Migrations crates/socialhub-server/migrations/0160_privacy_events_posts.sql and 0161_public_rsvp_nullifiers.sql. No new log lines, push fields or third-party hosts.",
+  "tables": {
+    "v2_boxes": {
+      "layer": "private",
+      "reason": "Event and community boxes (PA-11, PA-25, PA-27): address derived from a key the server never sees, SHA-256 of the write token, creation and expiry day. No account, no event.",
+      "columns": [
+        "box_id",
+        "write_hash",
+        "created_on",
+        "expires_on"
+      ]
+    },
+    "v2_box_records": {
+      "layer": "private",
+      "reason": "Sealed, padded RSVPs, check-ins, hidden-attendance and hidden-member records (PA-11, PA-25, PA-27). Written and read without a session; the slot is random per account and box, or a contact tag; the SHA-256 of the slot token guards replacement. Day received, no account.",
+      "columns": [
+        "box_id",
+        "slot",
+        "slot_hash",
+        "seq",
+        "received_on",
+        "record"
+      ]
+    },
+    "v2_public_event_boxes": {
+      "layer": "public",
+      "reason": "Public events only (PA-25): the event's public box key and the host's HPKE public key, so hidden attendees can seal their answer to the host; the host's private half sealed to the host's master key. Tied to the public event post, which is public by choice.",
+      "columns": [
+        "post_id",
+        "event_key",
+        "box_public",
+        "host_sealed"
+      ]
+    },
+    "v2_posts": {
+      "layer": "private",
+      "reason": "Private posts and their media sealed once (PA-13) under random ids; written, read and deleted without a session; SHA-256 of the delete token, kind, day created, expiry day, padded size, sealed body (media ciphertext in object storage under v2-<id>). No author, audience or reader.",
+      "columns": [
+        "post_id",
+        "kind",
+        "delete_hash",
+        "created_on",
+        "expires_on",
+        "size",
+        "body"
+      ]
+    },
+    "v2_public_rsvps": {
+      "layer": "public",
+      "reason": "Open public events (PA-11): \"going\" counted by the SHA-256 of a device-derived nullifier, written without a session; no account id. Day of the last change. Duplicate-proof across accounts only with PA-17 tokens (per-address limits until then).",
+      "columns": [
+        "post_id",
+        "nullifier_hash",
+        "updated_on"
+      ]
+    }
+  },
+  "sequences": [
+    "v2_box_seq"
+  ],
+  "object_storage": [
+    "v2-<random id>: sealed private post media (PA-13)"
+  ],
+  "rate_limit_keys": [
+    "v2-box, v2-post and v2-rsvp write counters per keyed client-IP hash in Dragonfly (expire with the window, like existing limits)"
+  ],
+  "logs": [],
+  "push": [],
+  "hosts": [],
+  "data_inventory_rows_needed": [
+    "v2_boxes",
+    "v2_box_records",
+    "v2_public_event_boxes",
+    "v2_posts",
+    "v2_public_rsvps",
+    "object storage v2-<id>"
+  ]
+}
