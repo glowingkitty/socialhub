@@ -5,7 +5,7 @@ final class CollectionsUITests: XCTestCase {
     func testCommunityEventSourceHasNoHostControls() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSection", "events", "-SHAppearance", "light", "-SHCommunityListings"]
-        app.launch()
+        app.launchWithWindow()
         let event = app.buttons["event-preview-community-event"]
         XCTAssertTrue(event.waitForExistence(timeout: 10))
         event.click()
@@ -22,7 +22,7 @@ final class CollectionsUITests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSeed", "apple-reference", "-SHAppearance", appearance,
                                    "-SHSection", "people", "-ApplePersistenceIgnoreState", "YES"]
-            app.launch()
+            app.launchWithWindow()
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
             let person = app.buttons["person-lena"]
@@ -99,7 +99,7 @@ final class CollectionsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "people"]
-        app.launch()
+        app.launchWithWindow()
         let heading = app.staticTexts["Close friends & people you met"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Close friends nearby"].exists)

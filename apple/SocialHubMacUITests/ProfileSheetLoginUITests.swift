@@ -6,7 +6,7 @@ final class ProfileSheetLoginUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHAppearance", "light", "-SHSection", "people"]
-        app.launch()
+        app.launchWithWindow()
 
         let profile = app.buttons["my-profile"].firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))

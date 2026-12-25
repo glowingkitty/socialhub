@@ -22,7 +22,7 @@ final class ContactInviteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
                                "-SHSection", "people", "-SHSeed", "apple-reference", "-SHNoLocation"] + extra
-        app.launch()
+        app.launchWithWindow()
         return app
     }
 

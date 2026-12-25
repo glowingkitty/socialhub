@@ -10,7 +10,7 @@ final class PeopleCardHoverUITests: XCTestCase {
         // Motion on, so the hover animates like the web; the end states are what is compared.
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHAppearance", "light",
                                "-SHSection", "people", "-SHNoLocation"]
-        app.launch()
+        app.launchWithWindow()
         let window = app.windows.firstMatch
         let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'person-'")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10))

@@ -15,7 +15,7 @@ final class SpotlightSettingsUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHAppearance", "light"]
-        app.launch()
+        app.launchWithWindow()
         return app
     }
 

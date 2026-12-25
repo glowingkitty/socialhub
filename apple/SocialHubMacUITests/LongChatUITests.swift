@@ -4,7 +4,7 @@ final class LongChatUITests: XCTestCase {
     func testOpeningAtAnOlderUnreadMessageShowsTheDivider() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSection", "chats", "-SHLongChatBenchmark", "-SHLongChatUnread"]
-        app.launch()
+        app.launchWithWindow()
         let row = app.buttons["chat-benchmark-10k"]
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.click()
@@ -26,7 +26,7 @@ final class LongChatUITests: XCTestCase {
     func testOpeningTenThousandMixedMessages() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSection", "chats", "-SHLongChatBenchmark"]
-        app.launch()
+        app.launchWithWindow()
         let row = app.buttons["chat-benchmark-10k"]
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.click()
