@@ -94,9 +94,10 @@ const tests = releaseTests({
 const list = JSON.parse(git('show', `origin/dev:${excusedPath}`));
 const wrong = validate(list);
 if (wrong.length) throw new Error(`${excusedPath}: ${wrong.join('; ')}`);
-// Test tooling always comes from dev, so an older release gets the fast set-up too; an exception adds
-// the repaired tests. Nothing else of `commit` changes.
-const tooling = ['scripts/e2b/suite.sh'];
+// Test tooling always comes from dev, so an older release gets the fast set-up and the test server's
+// settings too (all tests share one address, so its per-address limits are lifted there); an exception
+// adds the repaired tests. Nothing else of `commit` changes.
+const tooling = ['scripts/e2b/suite.sh', 'scripts/e2b/web-stack.sh'];
 const overlay = [...tooling.map((file) => [sha('origin/dev'), file]), ...(exception?.files ?? []).map((file) => [exception.tests_from, file]),
   ...(exception?.more_tests ?? []).map(({ from, file }) => [from, file])];
 // Both versions get the face and voice pause modules built from their own sources, only sooner.
