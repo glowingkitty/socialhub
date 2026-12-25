@@ -590,7 +590,8 @@ export default function AppShell({
   const depthRef = useRef(0);
   const panelKey = panel ? (panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`) : "";
   // The refined bars stay away until the list moves back, so another section or panel brings them back itself.
-  useEffect(() => { if (REFINED) restoreChrome(); }, [panelKey, restoreChrome, section]);
+  // The map too: opened from a post further down, its close button would stay hidden with the bars.
+  useEffect(() => { if (REFINED) restoreChrome(); }, [mapOn, panelKey, restoreChrome, section]);
   useLayoutEffect(() => {
     const pane = document.getElementById("context-pane");
     const depth = (history.state as { appDepth?: number } | null)?.appDepth ?? 0;
