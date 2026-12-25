@@ -369,7 +369,7 @@ The PDF embeds the project's Lexend Deca fonts and uses its Terracotta tokens.
 
 ## Refined design icons (`docs/ui/refined/icons`)
 
-142 SVG files frozen on 25 Dec 2026 so the design boards build unchanged. The web app ships the
+143 SVG files frozen on 25 Dec 2026 so the design boards build unchanged. The web app ships the
 Lucide ones (`frontend/src/lib/design/generated/lucide.ts`, made by `design-system/icons.mjs`); the
 others are read only by the drawing scripts: `lucide/` (130, Lucide 1.96.0, ISC), `simple/` (1,
 Simple Icons 16.36.0, CC0), `crosspost/` (5) and `figma/` (5), copies of the files described above.

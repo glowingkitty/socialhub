@@ -20,7 +20,7 @@ By hand (Python 3.12 or newer, node):
 ```sh
 pip install segno==1.6.6
 python3 docs/ui/refined/build.py REPO WORK
-# must print: 281 boards 0ef0703113e2a51eeaa003ec11c2be62e4c150f0a92be643b07e5d68f4d48040
+# must print: 281 boards 4f224c2a1ce201e770231e568a0c20de3a781ebbf900753acbaff07b47e93c6d
 cp docs/ui/refined/preview.py WORK/refined/
 python3 WORK/refined/preview.py WORK/pages frontend/node_modules/@fontsource/lexend-deca/files [board …]
 ```
@@ -29,7 +29,7 @@ The pages in `WORK/pages` open in Chrome. Tap, swipe and scroll work there. If t
 differs, stop: the design was changed by accident. Read a board's exact sizes, distances and
 colours from its HTML in `WORK/refined/`. Never commit drawn boards or pictures of them.
 
-`icons/` holds the 142 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
+`icons/` holds the 143 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
 Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 
 ## Checked means
@@ -85,7 +85,7 @@ Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 - A project mentioned in a chat shows its picture and name; tapping opens the project.
 
 **Share my profile**
-- The same page in the same order on every device: switch My code / Scan, the code, the name, the card "You're meeting here", three buttons (add someone without scanning, Share link, choose what to share). On the Watch the code fills the first screen, the rest is below when scrolling.
+- The same page in the same order on every device: switch My code / Scan, the code, the name, the card "You're meeting here", three buttons (add someone without scanning, Share link, the eye: what the other person sees). The eye stands in the same place on My code and Scan. It has no working function yet: leave it out, with the other two in place, until Marco has decided what it does. No light button on Scan. On the Watch the code fills the first screen, the rest is below when scrolling.
 
 ## Reading the boards (notes of the lead chat)
 
