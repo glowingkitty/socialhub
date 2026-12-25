@@ -68,6 +68,8 @@ export interface Choice { label: string; row: string }
 export const THEME: Choice = { label: 'Appearance', row: 'appearance-theme' };
 export const PALETTE: Choice = { label: 'Color palette', row: 'appearance-palette' };
 export const CARDS: Choice = { label: 'People card style', row: 'appearance-cards' };
+export const REPLY_REMINDERS: Choice = { label: 'Reply reminders', row: 'reply-reminders' };
+export const LOG_RETENTION: Choice = { label: 'Keep logs on this device', row: 'diagnostics-retention' };
 export const POPULATION: Choice = { label: 'Sample population', row: 'sample-population' };
 
 /** The control itself: the dropdown or the row. */
@@ -109,10 +111,10 @@ export async function choose(page: Page, choice: Choice, value: string, how: 'cl
 }
 
 /** The setting shows this choice: the dropdown's value, or its name on the row. */
-export async function expectChoice(page: Page, choice: Choice, value: string, name: string) {
+export async function expectChoice(page: Page, choice: Choice, value: string, name: string, options?: { timeout: number }) {
   const control = await choiceControl(page, choice);
-  if (await inNewLook(page)) await expect(control).toContainText(name);
-  else await expect(control).toHaveValue(value);
+  if (await inNewLook(page)) await expect(control).toContainText(name, options);
+  else await expect(control).toHaveValue(value, options);
 }
 
 /** The names of all choices. */

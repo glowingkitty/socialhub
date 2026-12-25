@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { openSettings } from "../settings";
+import { inNewLook } from "../refined";
+import { LOG_RETENTION, choose, openSettings } from "../settings";
 import { opened } from "./backend";
 import { proofCaptions } from "./proof";
 
@@ -10,7 +11,8 @@ test("review, receive and delete a real problem report", { tag: "@phone" }, asyn
   const proofs = proofCaptions(info);
   proofs.begin();
   const menu = await openSettings(page);
-  await expect(menu.locator("[data-settings-group]").first()).toHaveAttribute("data-settings-group", "report-problem");
+  // First in today's menu; in Help on the refined boards.
+  if (!(await inNewLook(page))) await expect(menu.locator("[data-settings-group]").first()).toHaveAttribute("data-settings-group", "report-problem");
   await menu.getByRole("button", { name: "Report a problem" }).click();
   await menu.getByRole("textbox", { name: "Describe the problem" }).fill("Synthetic call connected without audio.");
   await page.evaluate(() => {
@@ -45,7 +47,7 @@ test("review, receive and delete a real problem report", { tag: "@phone" }, asyn
   proofs.endStep("The server confirms receipt and returns a reference.");
   await openSettings(page, "Privacy and security");
   await menu.getByRole("button", { name: "Diagnostics" }).click();
-  await menu.getByLabel("Keep logs on this device").selectOption("0");
+  await choose(page, LOG_RETENTION, "0");
   await menu.getByRole("button", { name: "Delete logs" }).click();
   await expect(menu.getByText("Logs deleted.")).toBeVisible();
   await expect(menu.getByText("No recent logs.")).toBeVisible();

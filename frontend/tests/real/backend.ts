@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { API_URL, FAKE_CAMERA } from '../../playwright.real.config';
-import { openSettings } from '../settings';
+import { closeSettings, openSettings } from '../settings';
 import { chooseSecondStep, expectSecondStep } from '../security';
 
 /** Signed in (no name on screen since 28 Nov 2026: AccountGate marks <html data-signed-in>). */
@@ -183,7 +183,7 @@ export async function enrollAuthenticator(page: Page) {
   await dialog.getByRole('button', { name: 'Turn on' }).click();
   await expect(dialog).toHaveCount(0);
   await expectSecondStep(page, 'Authenticator app');
-  await page.keyboard.press('Escape');
+  await closeSettings(page);
   return secret;
 }
 

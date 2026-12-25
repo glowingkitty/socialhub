@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { openSettings } from '../settings';
+import { REPLY_REMINDERS, choose, expectChoice, openSettings } from '../settings';
 import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account } from './backend';
 
 // Marco, 28 Nov: chat reminders on every device of an account. Manual reminders sync end-to-end
@@ -136,16 +136,20 @@ test('reply reminder delay is an account setting: changed on one device, shown o
       // A fresh load reads the account's setting from the server.
       await fresh(page, a);
       await openSettings(page, 'Notifications and reminders');
-      return page.getByRole('group', { name: 'Reply reminders' });
     };
-    await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('2880');
+    await settings(laptop);
+    await expectChoice(laptop, REPLY_REMINDERS, '2880', '2 days');
     const write = laptop.waitForRequest((req) => req.url() === `${API_URL}/reply-reminders` && req.method() === 'PUT');
-    await (await settings(laptop)).getByLabel('Reply reminders').selectOption({ label: 'After 3 days' });
+    await settings(laptop);
+    await choose(laptop, REPLY_REMINDERS, '4320');
     expect((await write).postDataJSON()).toEqual({ delay_minutes: 4320 });
-    await expect((await settings(phone)).getByLabel('Reply reminders')).toHaveValue('4320', SYNC);
-    await (await settings(phone)).getByLabel('Reply reminders').selectOption({ label: 'Off' });
+    await settings(phone);
+    await expectChoice(phone, REPLY_REMINDERS, '4320', '3 days', SYNC);
+    await settings(phone);
+    await choose(phone, REPLY_REMINDERS, 'off');
     await fresh(laptop, a);
-    await expect((await settings(laptop)).getByLabel('Reply reminders')).toHaveValue('off', SYNC);
+    await settings(laptop);
+    await expectChoice(laptop, REPLY_REMINDERS, 'off', 'Off', SYNC);
   } finally {
     await phoneContext.close();
   }
