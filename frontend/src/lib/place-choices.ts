@@ -219,7 +219,7 @@ export function placeSections(query: string, data: PlaceData & { meId?: string; 
     : undefined;
 
   const country = data.country && nameMatch(query, data.country) !== null
-    ? { key: "country", choice: { kind: "country" as const, place: { name: data.country, country: data.country, source: "typed" } }, name: t("composer.countryNamed", { country: data.country }),
+    ? { key: "country", choice: { kind: "country" as const, place: { name: data.country, country: data.country, source: "typed" as const } }, name: t("composer.countryNamed", { country: data.country }),
       detail: "", icon: "country" as const }
     : undefined;
 
