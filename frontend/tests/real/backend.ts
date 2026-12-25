@@ -379,8 +379,9 @@ export async function showToCamera(page: Page, png: Buffer | null) {
   const frame = await scratch.newPage();
   try {
     await frame.setViewportSize({ width: 640, height: 480 });
-    // null: an empty white frame (nothing to scan).
-    await frame.setContent(png ? `<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:300px;height:300px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>` : '<body style="margin:0;background:#fff;height:480px"></body>');
+    // null: an empty white frame (nothing to scan). 460 px is twice the QR's own 230: every module
+    // keeps its shape (at 300 px some were stretched and a few codes couldn't be read at all).
+    await frame.setContent(png ? `<body style="margin:0;background:#fff;display:grid;place-items:center;height:480px"><img alt="" style="width:460px;height:460px;image-rendering:pixelated" src="data:image/png;base64,${png.toString('base64')}"></body>` : '<body style="margin:0;background:#fff;height:480px"></body>');
     writeFileSync(FAKE_CAMERA, await frame.screenshot({ type: 'jpeg', quality: 95 }));
   } finally {
     await scratch.close();

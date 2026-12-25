@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, guestName, opened, signUp, signedIn } from './backend';
+import { acceptProfileSheet, account, guestName, opened, showToCamera, signUp, signedIn } from './backend';
 
 // "Share my profile" in the refined design with real accounts: the code, its rotation and the
 // connection are the ones of today's page (offline-qr.spec.ts); a guest scans it from a photo.
@@ -35,6 +35,8 @@ test('refined: an account shows its code, a guest scans a photo of it and is con
     await expect(code(friend)).toBeVisible({ timeout: 30_000 });
     // A guest has no profile link.
     await expect(friend.getByRole('button', { name: 'Share link' })).toBeHidden();
+    // Scan opens the camera too: nothing in front of it, or it reads the code an earlier test left there.
+    await showToCamera(friend, null);
     await friend.getByRole('button', { name: 'Scan', exact: true }).click();
     await friend.getByTestId('scan-photo').setInputFiles({ name: 'code.png', mimeType: 'image/png', buffer: await page.locator('.share-code').screenshot() });
     await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 60_000 });

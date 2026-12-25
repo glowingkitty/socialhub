@@ -31,6 +31,7 @@ test('a scan without an account: name and consent, then connected and asked wher
     expect(seconds).toBeLessThan(60);
     await sheet.getByRole('button', { name: 'Skip', exact: true }).click();
   } finally {
+    await showToCamera(other, null);
     await other.close();
   }
 });
@@ -66,6 +67,7 @@ test('a code scanned before the other new device is registered still connects @p
     expect(answers[0]).toBe(404);
     expect(answers.at(-1)).toBe(200);
   } finally {
+    await showToCamera(other, null);
     await other.close();
   }
 });
