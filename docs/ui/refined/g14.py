@@ -29,7 +29,7 @@ def hweek(big=False): return f'<span style="display: flex; align-items: flex-end
 def newsp(w,edit=False):
     pic=f'<div style="position: relative">{fb("place",140)}{cam("4")}</div>'
     hrs=f'<button aria-label="Opening hours" style="width: 100%; min-height: 60px; border: 0; padding: 8px 16px; border-radius: 28px; background: {gl()}; color: {t["ink"]}; font-family: inherit; display: flex; align-items: center; gap: 11px">{ic("clock",20,t["ac"])}<span style="flex: 1; text-align: left; font-size: 16px; font-weight: 600">Opening hours</span>{hweek()}</button>'
-    ty=fl_chips(('hammer','Makerspace',1),('coffee','Café',0),('trees','Park',0),('book-open','Library',0),('palette','Studio',0),('store','Shop',0)).replace(f'background: {t["st"]}',f'background: {gl()}')
+    ty=fl_chips(('hammer','Makerspace',1),('heart-handshake','Community centre',0),('book-open','Library',0),('coffee','Community café',0),('wrench','Repair café',0),('sprout','Community garden',0),('drama','Youth and culture',0),('palette','Art studio',0)).replace(f'background: {t["st"]}',f'background: {gl()}')
     mp=f'<span style="display: block; width: 56px; height: 56px; overflow: hidden">{mmap(t,56)}</span>'
     return S4(w,pic,*SC_,'Edit space' if edit else 'New space','',ffld('xHain Hack &amp; Makespace',52,18,True)+ffld('A space for curious people to build, repair and learn.' if edit else 'What is it like there?',76,16,edit)+ty+col_(fcard(mp,'Grünberger Straße 16','Berlin')+hrs,10)+frow(icb(t,'tag','Tags',44)+icb(t,'link','Add a link',44)+icb(t,'map-pin','More places where you meet',44),'')+fend(edit,'Create','space'))
 def sphours(w):

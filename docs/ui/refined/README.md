@@ -5,8 +5,7 @@ Where another document says something else, this one wins. The boards are drawn 
 this folder: 281 boards, every screen for Apple Watch, iPhone, iPad upright and laptop. Names and
 texts in them are invented examples. Real pictures and real maps take the place of the drawn ones.
 
-**Share my profile** (boards `Watch8`, `R2Connect`, `PadConnect`, `MacConnect`, `*Scan`, `*AddNo`) still
-needs Marco's look. Don't build it before he has said yes.
+Marco has approved all of it, **Share my profile** included (25 Dec 2026).
 
 ## See the boards
 
@@ -21,7 +20,7 @@ By hand (Python 3.12 or newer, node):
 ```sh
 pip install segno==1.6.6
 python3 docs/ui/refined/build.py REPO WORK
-# must print: 281 boards 1a7f79b5bf42a7f661f1ed331d94febf7097f5a81b9562920380a4363a9265e3
+# must print: 281 boards 214250ebe82977196573968180c9af3a6ce09be619d03046705ab9afcef964c2
 cp docs/ui/refined/preview.py WORK/refined/
 python3 WORK/refined/preview.py WORK/pages frontend/node_modules/@fontsource/lexend-deca/files [board …]
 ```
@@ -30,7 +29,7 @@ The pages in `WORK/pages` open in Chrome. Tap, swipe and scroll work there. If t
 differs, stop: the design was changed by accident. Read a board's exact sizes, distances and
 colours from its HTML in `WORK/refined/`. Never commit drawn boards or pictures of them.
 
-`icons/` holds the 141 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
+`icons/` holds the 142 icon files the scripts read, frozen on 25 Dec 2026: Lucide 1.96.0 (ISC),
 Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 
 ## Checked means
@@ -68,6 +67,11 @@ Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 **Events, spaces, projects**
 - Tags on events, spaces and projects are called "Tags". "Interests" is only for people.
 - Event: friends who are going right under the title; the linked space as a card with picture, distance and a small map; without a space a plain map card.
+- A space is a physical place run by a community, open to people, where one can drop in regularly. One
+  short friendly line says so where a space is created. Types are a fixed list for creating, editing and
+  filtering: Makerspace, Community centre, Library, Community café, Repair café, Community garden, Youth
+  and culture, Art studio. A stored type outside the list stays and is shown as it is. Places from
+  OpenStreetMap keep their own kinds.
 - Space: several pictures, opening hours as a small week, a Projects section with everything made there.
 - Projects are shown, not joined. Sections: Posts (all posts of the project), About, Comments, Contributors, Events. Follow is a small button beside the names. "Made here" is optional and links an existing space only, never any place from the map.
 - Contributors: only people you've met can be picked. They are asked first and appear only after saying yes.
@@ -80,7 +84,7 @@ Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 - Emoji and stickers behind one button. While recording, the words appear live. Voice in posts, chats and comments: the text is there automatically, the audio is optional and one tap on x removes it, the text stays.
 - A project mentioned in a chat shows its picture and name; tapping opens the project.
 
-**Share my profile** (waiting for Marco's look)
+**Share my profile**
 - The same page in the same order on every device: switch My code / Scan, the code, the name, the card "You're meeting here", three buttons (add someone without scanning, Share link, choose what to share). On the Watch the code fills the first screen, the rest is below when scrolling.
 
 ## Reading the boards (notes of the lead chat)
@@ -90,8 +94,12 @@ Simple Icons 16.36.0 (CC0), and this app's own navigation and network icons.
 - Marco ordered these just before the design (25 Dec 2026), and they stay in the new look: the text of
   a post is shown in full, Post details is a small sheet, and on the iPad the floating buttons sit
   beside the tab bar.
-- Production and public TestFlight groups keep the old look until Marco says yes. `dev` moves on to
-  `main` and production by itself, so everything visible sits behind the switch of the shared base.
+- The new look goes online as soon as it is finished and proven (Marco, 25 Dec 2026). `dev` moves on to
+  `main` and production by itself, so everything visible sits behind the switch of the shared base. The
+  web switch goes on for everyone once the whole web app is consistent, never half old and half new;
+  Apple follows on its own.
+- His post box orders of 23 and 24 Dec stay (marking text that is too long, the list of upcoming posts
+  and the others), without adding clutter. No board shows them.
 
 ## Not in the app yet, needs more than looks
 
