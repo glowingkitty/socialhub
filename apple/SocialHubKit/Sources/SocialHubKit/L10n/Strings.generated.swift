@@ -4133,8 +4133,14 @@ extension L10n {
         public static var fieldTime: String { L10n.string("events.fieldTime", "Time") }
         /// Filter events
         public static var filterEvents: String { L10n.string("events.filterEvents", "Filter events") }
+        /// Friends are going
+        public static var filterFriendsGoing: String { L10n.string("events.filterFriendsGoing", "Friends are going") }
         /// Going
         public static var filterGoing: String { L10n.string("events.filterGoing", "Going") }
+        /// I’m going
+        public static var filterImGoing: String { L10n.string("events.filterImGoing", "I’m going") }
+        /// I’m interested
+        public static var filterImInterested: String { L10n.string("events.filterImInterested", "I’m interested") }
         /// Find on the map
         public static var findOnMap: String { L10n.string("events.findOnMap", "Find on the map") }
         /// Find a session
@@ -4455,6 +4461,8 @@ extension L10n {
         public static var shareSpace: String { L10n.string("events.shareSpace", "Share space") }
         /// Show all ({count, number})
         public static func showAll(count: Int) -> String { L10n.format("events.showAll", "Show all (%1$lld)", [L10n.Arg.int(count)]) }
+        /// {count, plural, =0 {No events} one {Show # event} other {Show # events}}
+        public static func showEvents(count: Int) -> String { L10n.plural("events.showEvents", count: count, english: L10n.Forms(zero: "No events", one: "Show %1$lld event", other: "Show %1$lld events"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Show fewer
         public static var showFewer: String { L10n.string("events.showFewer", "Show fewer") }
         /// Sign up
@@ -4561,6 +4569,14 @@ extension L10n {
         public static func whenDate(date: String) -> String { L10n.format("events.whenDate", "Date: %1$@", [L10n.Arg.string(date)]) }
         /// Time: {start} to {end}
         public static func whenTime(start: String, end: String) -> String { L10n.format("events.whenTime", "Time: %1$@ to %2$@", [L10n.Arg.string(start), L10n.Arg.string(end)]) }
+        /// Today
+        public static var whenToday: String { L10n.string("events.whenToday", "Today") }
+        /// Tomorrow
+        public static var whenTomorrow: String { L10n.string("events.whenTomorrow", "Tomorrow") }
+        /// This week
+        public static var whenWeek: String { L10n.string("events.whenWeek", "This week") }
+        /// Weekend
+        public static var whenWeekend: String { L10n.string("events.whenWeekend", "Weekend") }
         /// Where
         public static var `where`: String { L10n.string("events.where", "Where") }
         /// Where we’re meeting
@@ -12198,6 +12214,8 @@ extension L10n {
         public static var familiarFaces: String { L10n.string("spaces.familiarFaces", "Familiar faces") }
         /// Space name
         public static var fieldName: String { L10n.string("spaces.fieldName", "Space name") }
+        /// Friends have been here
+        public static var filterFriendsBeen: String { L10n.string("spaces.filterFriendsBeen", "Friends have been here") }
         /// Saved
         public static var filterSaved: String { L10n.string("spaces.filterSaved", "Saved") }
         /// Filter spaces
@@ -12252,6 +12270,8 @@ extension L10n {
         public static var searchSpaces: String { L10n.string("spaces.searchSpaces", "Search spaces") }
         /// Search spaces…
         public static var searchSpacesPrompt: String { L10n.string("spaces.searchSpacesPrompt", "Search spaces…") }
+        /// {count, plural, =0 {No spaces} one {Show # space} other {Show # spaces}}
+        public static func showSpaces(count: Int) -> String { L10n.plural("spaces.showSpaces", count: count, english: L10n.Forms(zero: "No spaces", one: "Show %1$lld space", other: "Show %1$lld spaces"), [L10n.Arg.int(count)], countIndex: 0) }
         /// Sign in to save a space.
         public static var signInToSave: String { L10n.string("spaces.signInToSave", "Sign in to save a space.") }
         /// Space saved.

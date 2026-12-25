@@ -2160,7 +2160,10 @@ export interface MessageParams {
   "events.fieldName": undefined;
   "events.fieldTime": undefined;
   "events.filterEvents": undefined;
+  "events.filterFriendsGoing": undefined;
   "events.filterGoing": undefined;
+  "events.filterImGoing": undefined;
+  "events.filterImInterested": undefined;
   "events.findOnMap": undefined;
   "events.findSession": undefined;
   "events.followProject": undefined;
@@ -2321,6 +2324,7 @@ export interface MessageParams {
   "events.shareProject": undefined;
   "events.shareSpace": undefined;
   "events.showAll": { "count": number };
+  "events.showEvents": { "count": number };
   "events.showFewer": undefined;
   "events.signUp": undefined;
   "events.signupFor": { "title": string | number };
@@ -2374,6 +2378,10 @@ export interface MessageParams {
   "events.when": undefined;
   "events.whenDate": { "date": string | number };
   "events.whenTime": { "start": string | number; "end": string | number };
+  "events.whenToday": undefined;
+  "events.whenTomorrow": undefined;
+  "events.whenWeek": undefined;
+  "events.whenWeekend": undefined;
   "events.where": undefined;
   "events.whereMeeting": undefined;
   "events.whoCanSee": undefined;
@@ -6246,6 +6254,7 @@ export interface MessageParams {
   "spaces.eventsTitle": undefined;
   "spaces.familiarFaces": undefined;
   "spaces.fieldName": undefined;
+  "spaces.filterFriendsBeen": undefined;
   "spaces.filterSaved": undefined;
   "spaces.filterSpaces": undefined;
   "spaces.loadingSpace": undefined;
@@ -6273,6 +6282,7 @@ export interface MessageParams {
   "spaces.saved": undefined;
   "spaces.searchSpaces": undefined;
   "spaces.searchSpacesPrompt": undefined;
+  "spaces.showSpaces": { "count": number };
   "spaces.signInToSave": undefined;
   "spaces.spaceSaved": undefined;
   "spaces.spaceUnsaved": undefined;

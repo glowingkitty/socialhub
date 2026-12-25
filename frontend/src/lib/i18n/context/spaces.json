@@ -22,5 +22,7 @@
   "typeRepairCafe": "Type of space",
   "typeCommunityGarden": "Type of space",
   "typeYouthCulture": "Type of space",
-  "typeArtStudio": "Type of space"
+  "typeArtStudio": "Type of space",
+  "filterFriendsBeen": "Filter switch: people you met have visited",
+  "showSpaces": "Main button of the filter sheet; closes it"
 }

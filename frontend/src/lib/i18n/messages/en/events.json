@@ -386,5 +386,13 @@
   "confirmEveryone": "I confirm everyone",
   "addressAfterSignup": "Address after sign-up",
   "askQuestion": "Ask a question",
-  "ticketAndLink": "Ticket and link"
+  "ticketAndLink": "Ticket and link",
+  "whenWeek": "This week",
+  "whenToday": "Today",
+  "whenTomorrow": "Tomorrow",
+  "whenWeekend": "Weekend",
+  "filterFriendsGoing": "Friends are going",
+  "filterImGoing": "I’m going",
+  "filterImInterested": "I’m interested",
+  "showEvents": "{count, plural, =0 {No events} one {Show # event} other {Show # events}}"
 }

@@ -36523,6 +36523,24 @@
         }
       }
     },
+    "events.filterFriendsGoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends are going"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freunde gehen hin"
+          }
+        }
+      },
+      "comment": "Filter switch: people you met are going"
+    },
     "events.filterGoing": {
       "extractionState": "manual",
       "localizations": {
@@ -36540,6 +36558,42 @@
         }
       },
       "comment": "Filter: events I'm going to"
+    },
+    "events.filterImGoing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I’m going"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich gehe hin"
+          }
+        }
+      },
+      "comment": "Filter switch"
+    },
+    "events.filterImInterested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I’m interested"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ich bin interessiert"
+          }
+        }
+      },
+      "comment": "Filter switch: events marked with the star"
     },
     "events.findOnMap": {
       "extractionState": "manual",
@@ -39426,6 +39480,60 @@
         }
       }
     },
+    "events.showEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "No events"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld event"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld events"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Keine Events"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Event anzeigen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Events anzeigen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Main button of the filter sheet; closes it"
+    },
     "events.showFewer": {
       "extractionState": "manual",
       "localizations": {
@@ -40336,6 +40444,78 @@
         }
       },
       "comment": "Screen reader: button that opens date and time"
+    },
+    "events.whenToday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute"
+          }
+        }
+      },
+      "comment": "Filter"
+    },
+    "events.whenTomorrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen"
+          }
+        }
+      },
+      "comment": "Filter: the next day"
+    },
+    "events.whenWeek": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This week"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Woche"
+          }
+        }
+      },
+      "comment": "Filter: events until Sunday"
+    },
+    "events.whenWeekend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wochenende"
+          }
+        }
+      },
+      "comment": "Filter: this Saturday and Sunday"
     },
     "events.where": {
       "extractionState": "manual",
@@ -107315,6 +107495,24 @@
         }
       }
     },
+    "spaces.filterFriendsBeen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends have been here"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freunde waren hier"
+          }
+        }
+      },
+      "comment": "Filter switch: people you met have visited"
+    },
     "spaces.filterSaved": {
       "extractionState": "manual",
       "localizations": {
@@ -107782,6 +107980,60 @@
           }
         }
       }
+    },
+    "spaces.showSpaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "No spaces"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld space"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %1$lld spaces"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Keine Spaces"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Space anzeigen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Spaces anzeigen"
+                }
+              }
+            }
+          }
+        }
+      },
+      "comment": "Main button of the filter sheet; closes it"
     },
     "spaces.signInToSave": {
       "extractionState": "manual",

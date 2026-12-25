@@ -50,5 +50,13 @@
   "confirmEveryone": "Switch: the host accepts each sign-up",
   "addressAfterSignup": "Switch: only people who signed up see the address",
   "askQuestion": "Button: add a question to the sign-up",
-  "ticketAndLink": "Heading: ticket needed, event page on another platform"
+  "ticketAndLink": "Heading: ticket needed, event page on another platform",
+  "whenWeek": "Filter: events until Sunday",
+  "whenToday": "Filter",
+  "whenTomorrow": "Filter: the next day",
+  "whenWeekend": "Filter: this Saturday and Sunday",
+  "filterFriendsGoing": "Filter switch: people you met are going",
+  "filterImGoing": "Filter switch",
+  "filterImInterested": "Filter switch: events marked with the star",
+  "showEvents": "Main button of the filter sheet; closes it"
 }
