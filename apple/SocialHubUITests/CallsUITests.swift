@@ -44,7 +44,12 @@ final class CallsUITests: SocialHubUITestCase {
             snapshot(app, "call-verify-\(appearance)")
             app.buttons["call-verify-done"].tap()
             XCTAssertFalse(code.exists)
-            XCTAssertTrue(status.label.hasPrefix("0:0"))
+            // The call's running time. A slow runner needs more than ten seconds to get here (0:16 in run
+            // 51799818530), so any time counts, but the clock has to keep moving.
+            let shown = status.label
+            XCTAssertNotNil(shown.range(of: #"^\d+:[0-5]\d$"#, options: .regularExpression), shown)
+            let moves = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", shown), object: status)
+            XCTAssertEqual(XCTWaiter.wait(for: [moves], timeout: 5), .completed, "the time stands still at \(shown)")
             snapshot(app, "call-active-\(appearance)")
 
             // Mute is a toggle (`.isToggle`), which XCUITest no longer lists among buttons.
