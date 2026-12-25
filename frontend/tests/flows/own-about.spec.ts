@@ -115,3 +115,32 @@ test('profile Events and Projects: own and other empty texts, the shared floatin
   await expect(page.getByRole('button', { name: 'Create event' })).toHaveClass(/add-fab/);
   await expect(page.getByText(/match your search/)).toHaveCount(0);
 });
+
+test('a name that arrives after the field was opened is shown, and leaving the field keeps it', async ({ page }) => {
+  await page.goto('/profile');
+  await page.getByRole('tab', { name: 'About me', exact: true }).click();
+  const setName = (name: string) => page.evaluate(async (value) => {
+    const { demo } = await import('/src/lib/demo.ts' as string) as typeof import('../../src/lib/demo');
+    demo.me.privateName = value;
+  }, name);
+  const field = page.getByTestId('name-private');
+  const leave = () => page.getByRole('heading', { name: 'Home city' }).click();
+
+  // The private profile still loads: the field opens empty, then the name comes in.
+  await setName('');
+  await field.getByRole('button').click();
+  await expect(field.getByRole('textbox')).toHaveValue('');
+  await setName('Robin Example');
+  await expect(field.getByRole('textbox')).toHaveValue('Robin Example');
+  await leave();
+  await expect(field.getByRole('button')).toHaveText('Robin Example');
+
+  // What the person has typed meanwhile is never replaced, and is saved.
+  await setName('');
+  await field.getByRole('button').click();
+  await field.getByRole('textbox').fill('Robin Typed');
+  await setName('Robin Example');
+  await expect(field.getByRole('textbox')).toHaveValue('Robin Typed');
+  await leave();
+  await expect(field.getByRole('button')).toHaveText('Robin Typed');
+});
