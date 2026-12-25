@@ -82,6 +82,8 @@ test("two accounts comment on a public post: right names and times, after a relo
       expect(Math.abs(Date.parse((await time.getAttribute("datetime"))!) - started)).toBeLessThan(60_000);
     };
     const openComments = async (on: Page) => {
+      // Right after loading, the app shows the signed-out view until the account is open.
+      await expect(on.locator(".app-shell:not(.guest-shell)")).toHaveCount(1, { timeout: 30_000 });
       if (!(await on.getByRole("textbox", { name: "Add a comment" }).isVisible())) await on.locator('[data-post-action="comments"]').last().click();
       await expect(on.getByRole("textbox", { name: "Add a comment" })).toBeVisible();
     };
