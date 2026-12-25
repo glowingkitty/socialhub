@@ -268,7 +268,10 @@ impl<T: Transport> Client<T> {
     /// This device's introduction (private name and photo) sealed to `peer` for one request.
     pub fn seal_intro(&self, peer: &Value, request_id: &str) -> Result<Value> {
         let shared = &self.private_profile_view()["shared"];
-        let plain = intro_plaintext(shared["name"].as_str(), Some(&shared["photo"]))?;
+        // A guest has no private profile: its private name, so the owner sees who connected.
+        let fallback = self.own_private_name();
+        let name = shared["name"].as_str().or(fallback.as_deref());
+        let plain = intro_plaintext(name, Some(&shared["photo"]))?;
         self.wrap_for(
             peer,
             &json!(encoded(plain)),
