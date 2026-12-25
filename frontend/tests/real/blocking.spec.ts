@@ -70,6 +70,7 @@ test('block from a chat: messages stop without a word, Settings unblocks, later 
     expect((await blocking).ok()).toBe(true);
     await expect(page.getByRole('button', { name: /^Unblock / })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: /^Back to the chat/ }).click();
+    await expect(page.getByTestId('chat-blocked')).toHaveCount(1);
     await expect(page.getByTestId('chat-blocked')).toBeVisible();
     await expect(field(page)).toHaveCount(0);
     captions.endStep('Alice blocks Bob in the chat’s info page; she can’t write to him any more.');
@@ -85,6 +86,8 @@ test('block from a chat: messages stop without a word, Settings unblocks, later 
     await page.reload();
     await openChat(page, bob.username);
     await expect(log(page).getByText('Before the block')).toBeVisible({ timeout: 30_000 });
+    // While the chat slides in, its previous pane can still be there for a moment.
+    await expect(page.getByTestId('chat-blocked')).toHaveCount(1);
     await expect(page.getByTestId('chat-blocked')).toBeVisible();
     await expect(page.getByText('During the block')).toHaveCount(0);
     captions.endStep('Bob’s message looks sent to him and never reaches Alice.');

@@ -86,7 +86,7 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     captions.endStep('Three accounts; Alice has met Bob and Carol.');
 
     // "Connection accepted" can lie over the chat's header: close it, as a person would.
-    await page.addLocatorHandler(page.locator('.notification-banner'), (banner) => banner.locator('.notification-close').click());
+    await page.addLocatorHandler(page.locator('html:not(:has(dialog[open])) .notification-banner'), () => page.locator('.notification-close').first().click());
 
     // Create: the plus opens the chooser; "New group" is its first entry.
     await page.goto('/#chats');
