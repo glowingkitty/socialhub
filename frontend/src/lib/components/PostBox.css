@@ -138,3 +138,9 @@
 [data-design="refined"] .post-poll-editor .poll-editor-row .button { min-width: 40px; min-height: 40px; padding: 0; border: 0; background: none; }
 [data-design="refined"] .post-poll-editor .poll-editor-actions .button { min-height: 44px; border: 0; background: var(--sheet-field); }
 @media (prefers-reduced-motion: reduce) { .post-box-network { transition: none; } }
+
+/* Closed with ×: one line of the text and small signs for the rest; the draft stays (owner, 25 Dec 2026). */
+[data-design="refined"] .post-composer[data-closed] > :not(.post-box-text, .post-box-kept, .post-box-tools, .composer-restriction, dialog) { display: none; }
+[data-design="refined"] .post-composer[data-closed]:not([data-expanded]) .post-box-text textarea.composer-field-surface:not(:placeholder-shown) { height: 50px; min-height: 50px; padding-block: 11px; font-size: 18px; line-height: 28px; }
+.post-box-kept { justify-self: start; display: flex; gap: 14px; margin: 0 8px; padding: 8px 14px; border-radius: 18px; background: var(--surface-strong); color: var(--accent); font-size: .875rem; font-weight: var(--weight-semibold); }
+.post-box-kept > span { display: flex; align-items: center; gap: 5px; }

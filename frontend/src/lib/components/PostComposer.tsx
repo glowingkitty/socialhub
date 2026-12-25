@@ -70,7 +70,7 @@ import type { PlaceChoice } from "#lib/place-choices";
 import type { NearbyPost } from "#lib/post-schedule";
 import { MainButton } from "./ActionRow";
 import PlaceChooser from "./PlaceChooser";
-import { PostBoxAddSheet, PostBoxField, PostBoxLine, PostBoxNetworks, PostBoxTools, timeLine } from "./PostBox";
+import { PostBoxAddSheet, PostBoxField, PostBoxKept, PostBoxLine, PostBoxNetworks, PostBoxTools, timeLine } from "./PostBox";
 import PostBoxAudienceSheet from "./PostBoxAudienceSheet";
 import PostScheduleSheet from "./PostScheduleSheet";
 import { BarsArt } from "./SheetArt";
@@ -441,6 +441,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const state = useMutableState(() => ({
     text: preview?.text ?? shareReference ?? "",
     textEngaged: false,
+    /** Refined: closed with ×. The draft shows on one line until the box is used again. */
+    closed: false,
     draftLoaded: false,
     audience: preview ? (preview.audience ?? "met") : localAudience(audienceStorageKey),
     defaultAudience: localAudience(audienceStorageKey),
@@ -835,6 +837,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     await leaveDraft();
     await openStored(id);
     state.restored = false;
+    state.closed = false;
     state.textEngaged = true;
   }
   async function deleteDraft(id: string) {
@@ -902,6 +905,13 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const overQuota = exceeded(state.quota, cost);
   // What the check flagged: attached items (by content hash) and the unchanged text. Post waits.
   const flaggedItems = state.media.map(({ id: mediaId }) => flagOf(mediaId)).filter((entry): entry is FlaggedMedia => !!entry);
+  // What arrives after × (a picture, a recording, an answer about the post) shows the box again.
+  const arrived = [state.media.length, state.preparing.length, audio ? 1 : 0, state.poll ? 1 : 0, project ? 1 : 0, state.blocked ? 1 : 0, state.paidQuestion ? 1 : 0, state.publishing ? 1 : 0, flaggedItems.length];
+  const seen = useRef(arrived);
+  useLayoutEffect(() => {
+    if (state.closed && arrived.some((value, index) => value > seen.current[index])) state.closed = false;
+    seen.current = arrived;
+  });
   const flaggedMedia = flaggedItems[0];
   const flaggedCount = flaggedItems.length;
   const textFlagged = !!state.flaggedText && state.text.trim() === state.flaggedText.text;
@@ -937,6 +947,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     controllers.current.clear();
     state.text = "";
     state.textEngaged = false;
+    state.closed = false;
     state.media = [];
     state.audio = undefined;
     state.poll = undefined;
@@ -1492,12 +1503,15 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
   /** The Posts overlay keeps the box open even while nothing is written. */
-  const boxOpen = keepOpen || expanded;
+  const closed = REFINED && !keepOpen && state.closed && !state.textEngaged && hasDraft;
+  const boxOpen = keepOpen || (expanded && !closed);
   /** Refined design (PostBox.tsx): × closes the box and leaves the draft as it is. */
   function closeBox() {
     if (document.activeElement instanceof HTMLElement && form.current?.contains(document.activeElement)) document.activeElement.blur();
     state.picker = "";
     state.textEngaged = false;
+    // Without the cursor a written text stays whole; × is asked to make the box small.
+    state.closed = true;
     onClose?.();
   }
   /** One tap in the place picker. An event or space without a public spot is linked instead. */
@@ -1604,7 +1618,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   return (<>
     <form ref={form} aria-label={t("composer.a11yCreatePost")} data-post-composer className="post-composer" onSubmit={(event) => { event.preventDefault(); void publish((REFINED && state.scheduleAt) || undefined); }}
       aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
-      data-dragging={state.dragging || undefined} data-expanded={boxOpen || undefined}
+      data-dragging={state.dragging || undefined} data-expanded={boxOpen || undefined} data-closed={closed || undefined}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         // The pointer listeners collapse after an outside click and keep the composer open
@@ -1668,7 +1682,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       </div>}
       {audio && state.audioTranscriptionFailed && <p role="status">{t("composer.audioTranscriptError")}</p>}
       <PostBoxField text={state.text} networkText={crossPublic} channels={crossChannels} selected={crossSelected} problems={state.crossProblems}
-        noteId={id + "-over"} onClose={REFINED && (state.textEngaged || keepOpen) ? closeBox : undefined}>
+        noteId={id + "-over"} closed={closed} onClose={REFINED && !closed && (keepOpen || ((expanded || hasDraft) && !state.publishing)) ? closeBox : undefined}>
       <textarea ref={field} id={id} className={REFINED ? "composer-field-surface over-limit-field" : "composer-field-surface"} placeholder={t("composer.placeholder")} rows={1} disabled={suspended}
         aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
         aria-describedby={textFlagged ? id + "-text-flag" : undefined}
@@ -1676,6 +1690,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
           // Starting a post: fresh quota numbers (another device may have posted meanwhile).
           if (!state.textEngaged) void loadQuota();
           state.textEngaged = true;
+          state.closed = false;
           if (live && !state.standing) void loadStanding();
         }}
         aria-controls={mention ? id + "-mentions" : undefined}
@@ -1701,6 +1716,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
           setActiveMention(0);
         }} />
       </PostBoxField>
+      {closed && <PostBoxKept media={state.media.length} audio={!!audio} poll={!!poll} linked={!!project} onOpen={() => field.current?.focus()} />}
       {mention && results && <MentionPicker id={id + "-mentions"} query={mention.query}
         spaces={results.spaces} events={results.events} projects={results.projects}
         active={activeMention} onHover={setActiveMention} onPick={pickMention} />}

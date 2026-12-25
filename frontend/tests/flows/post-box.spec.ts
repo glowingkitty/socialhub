@@ -58,13 +58,13 @@ test("press and hold on Post opens Post later; the scheduled post then waits und
   const sheet = page.getByRole("dialog", { name: "Post later" });
   await expect(sheet).toBeVisible();
   await page.mouse.up();
-  await sheet.getByRole("button", { name: "Tomorrow" }).click();
+  await sheet.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await sheet.getByRole("button", { name: "Set time" }).click();
   await box.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(field).toHaveValue("");
   await box.getByRole("button", { name: "Add to your post" }).click();
   await page.getByRole("button", { name: "Later" }).click();
-  await sheet.getByRole("button", { name: "Tomorrow" }).click();
+  await sheet.getByRole("button", { name: "Tomorrow", exact: true }).click();
   // The waiting post is listed, and the same minute is pointed out without blocking anything.
   await expect(sheet.locator("[data-schedule]")).toContainText("Goes out tomorrow");
   await expect(sheet.locator("[data-collision=same]")).toContainText("Goes out tomorrow");
@@ -149,4 +149,65 @@ test("a post can show only its country: the profile's, a searched place's or a p
   const post = ((await stored(page)).posts as { text: string }[]).find((entry) => entry.text === text)!;
   expect(post).toMatchObject({ location: { precision: "country", label: "France", latitude: 46.2276, longitude: 2.2137 } });
   expect(JSON.stringify(post)).not.toMatch(/Atelier|Paris|48\.8|2\.35/);
+});
+
+/** The × was pressed: a small box, the draft in it, and nothing opens it again by itself. */
+async function closed(page: Page, box: ReturnType<Page["getByRole"]>, before: number) {
+  await expect(box).toHaveAttribute("data-closed", "true");
+  await expect(box.getByRole("textbox", { name: "Your post" })).not.toBeFocused();
+  await expect(box.getByRole("button", { name: "Close, keep as draft" })).toHaveCount(0);
+  await expect.poll(async () => (await box.boundingBox())!.height).toBeLessThan(before);
+  await page.waitForTimeout(400);
+  await expect(box).toHaveAttribute("data-closed", "true");
+}
+const press = async (page: Page, button: ReturnType<Page["getByRole"]>) => { if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await button.tap(); else await button.click(); };
+
+test("× closes the box with text in it, with and without the cursor, and a tap on the text opens it", async ({ page }) => {
+  const { box, field } = await open(page);
+  const text = Array.from({ length: 8 }, (_, i) => `A long draft, line ${i + 1}`).join("\n");
+  await field.fill(text);
+  await expect(field).toBeFocused();
+  const height = (await box.boundingBox())!.height;
+  const x = box.getByRole("button", { name: "Close, keep as draft" });
+  await press(page, x);
+  await closed(page, box, height - 100);
+  await expect(field).toHaveValue(text);
+  await field.click();
+  await expect(box).not.toHaveAttribute("data-closed", "true");
+  expect((await field.boundingBox())!.height).toBeGreaterThan(8 * 20);
+  // A press outside keeps the text whole; the × is still there and closes it.
+  await page.locator("#main-content article").first().locator("p").first().click();
+  await expect(field).not.toBeFocused();
+  expect((await field.boundingBox())!.height).toBeGreaterThan(8 * 20);
+  await press(page, x);
+  await closed(page, box, height - 100);
+});
+
+test("× closes the box with a picture and a poll; both stay", async ({ page }) => {
+  const { box, field } = await open(page);
+  await field.fill("With a picture");
+  await box.locator("input[data-post-attachment]").setInputFiles("static/pwa/icon-192.png");
+  await expect(box.getByRole("list", { name: "Attachments" }).getByRole("listitem")).toHaveCount(1);
+  await box.getByRole("button", { name: "Add to your post" }).click();
+  await page.getByRole("button", { name: "Poll", exact: true }).click();
+  const poll = page.getByRole("dialog", { name: "Ask something" });
+  await poll.getByLabel("Question 1").fill("Tea or coffee?");
+  await poll.getByLabel("Option 1").fill("Tea");
+  await poll.getByLabel("Option 2").fill("Coffee");
+  await poll.getByRole("button", { name: "Add poll" }).click();
+  await expect(poll).toHaveCount(0);
+  const height = (await box.boundingBox())!.height;
+  await press(page, box.getByRole("button", { name: "Close, keep as draft" }));
+  await closed(page, box, height - 60);
+  await expect(box.getByRole("list", { name: "Attachments" })).not.toBeVisible();
+  await box.getByRole("button", { name: "Attachments, Poll" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("With a picture");
+  await expect(box.getByRole("list", { name: "Attachments" }).getByRole("listitem")).toHaveCount(1);
+  await expect(box.getByRole("button", { name: "Poll", exact: true })).toBeVisible();
+  if (process.env.SHOT) {
+    await press(page, box.getByRole("button", { name: "Close, keep as draft" }));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `test-results/x/${test.info().project.name}.png`, scale: "css" });
+  }
 });

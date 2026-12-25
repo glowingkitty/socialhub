@@ -32,8 +32,10 @@ function ownOverflow(text: string): number | null {
 }
 
 /** The text, always as tall as what it says; the part that is too long is marked inside it. */
-export function PostBoxField({ text, networkText, channels, selected, problems, noteId, onClose, children }: {
+export function PostBoxField({ text, networkText, channels, selected, problems, noteId, closed, onClose, children }: {
   text: string;
+  /** Closed with ×: one line of the text. */
+  closed?: boolean;
   /** Whether the chosen networks' limits count (a post for everyone). */
   networkText: boolean;
   channels: BufferChannel[]; selected: string[]; problems: Record<string, CrosspostProblem[]>;
@@ -49,7 +51,7 @@ export function PostBoxField({ text, networkText, channels, selected, problems, 
     const fit = () => {
       field.style.minHeight = "0";
       field.style.height = "0";
-      const needed = field.value ? field.scrollHeight : 0;
+      const needed = field.value && !closed ? field.scrollHeight : 0;
       field.style.height = "";
       field.style.minHeight = needed ? `${needed}px` : "";
     };
@@ -62,7 +64,7 @@ export function PostBoxField({ text, networkText, channels, selected, problems, 
     });
     resize.observe(field);
     return () => resize.disconnect();
-  }, [text, !!onClose]);
+  }, [text, !!onClose, closed]);
   if (!REFINED) return <>{children}</>;
   const network = networkText ? textOverflow(channels, selected, problems) : null;
   const own = ownOverflow(text);
@@ -71,6 +73,19 @@ export function PostBoxField({ text, networkText, channels, selected, problems, 
     <OverLimitField text={text} from={from} noteId={noteId}>{children}</OverLimitField>
     {onClose && <RoundButton icon="x" label={t("composer.closeKeepsDraft")} size={36} iconSize={17} className="post-box-close" onClick={onClose} />}
   </div>;
+}
+
+/** What a closed box still holds besides its text; a tap opens it again. */
+export function PostBoxKept({ media, audio, poll, linked, onOpen }: { media: number; audio: boolean; poll: boolean; linked: boolean; onOpen: () => void }) {
+  const items: [LucideName, string][] = [];
+  if (media) items.push(["image", t("composer.a11yAttachments")]);
+  if (audio) items.push(["mic", t("composer.a11yAttachments")]);
+  if (poll) items.push(["chart-column", t("posts.pollPoll")]);
+  if (linked) items.push(["link", t("composer.a11yAttachments")]);
+  if (!items.length) return null;
+  return <button type="button" className="post-box-kept" aria-label={[...new Set(items.map(([, label]) => label))].join(", ")} onClick={onOpen}>
+    {items.map(([icon]) => <span key={icon}><Lucide name={icon} size={18} />{icon === "image" && media > 1 ? media : null}</span>)}
+  </button>;
 }
 
 /** One quiet line about the post (place, time, linked event) with its own ×. */
