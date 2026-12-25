@@ -560,6 +560,8 @@ struct AppShell: View {
         let collapsed = hidden || collapsedControls == model.section
         // Voice messages and read-aloud playing outside their chat (Marco, 15 Dec 2026).
         let mini = VoiceMiniPlayer.visible()
+        let slide = hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12
+            + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0) : 0
         return ZStack(alignment: .bottom) {
             VStack(spacing: VoiceMiniPlayer.gap) {
                 VoiceMiniPlayer(widthLimit: paneOpen ? BottomNav.splitWidth : BottomNav.maxWidth)
@@ -568,16 +570,19 @@ struct AppShell: View {
                 .offset(x: paneOpen ? -7 : 0)
                 .disabled(hidden)
                 .padding(.horizontal, 8)
-                .background(alignment: .bottom) {
-                    if !localizedChromeFade(wide: wide) {
-                        EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
-                    }
-                }
-                .offset(y: hidden && !reduced ? BottomNav.height + navBottom + safeBottom + 12
-                        + (mini ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0) : 0)
+                .offset(y: slide)
                 .opacity(hidden ? 0 : 1)
                 .allowsHitTesting(!hidden)
                 .accessibilityHidden(hidden)
+                // Outside the bar's accessibility element: inside, the fade's height counts as part of
+                // the bar, which then lies over a chat's message field (Tier 1 run 51814747566).
+                .background(alignment: .bottom) {
+                    if !localizedChromeFade(wide: wide) {
+                        EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
+                            .offset(y: slide)
+                            .opacity(hidden ? 0 : 1)
+                    }
+                }
                 .padding(.bottom, besideNav ? 4 : 0)
             if showFabs {
                 FloatingButtons(section: section, visible: true, collapsed: collapsed,
