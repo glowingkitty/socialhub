@@ -134,6 +134,14 @@ final class AddContactUITests: SocialHubUITestCase {
                          label: "@robin@social.example.org", screenshot: "contact-form-mastodon")
     }
 
+    /// The device's screen, taken without asking the app, so it also shows an app that hangs.
+    private func keepScreen(_ name: String) {
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = name
+        screen.lifetime = .keepAlways
+        add(screen)
+    }
+
     private func checkProfileLink(_ url: String, name: String, label: String, screenshot: String) {
         let app = launch(section: "add_contact", extra: ["-SHNoLocation"])
         let search = app.textFields["contact-search"]
@@ -147,7 +155,10 @@ final class AddContactUITests: SocialHubUITestCase {
         waitFor(linked)
         // A long press shows Remove (a tap edits the account).
         // Hold it until a busy app after a cold start has seen the press, or it counts as a tap.
+        // Screens around the press: a test that hits its time limit loses its recording (25 Dec).
+        keepScreen("before the long press")
         linked.press(forDuration: 3)
+        keepScreen("after the long press")
         waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch)
         snapshot(app, "\(device)-light-\(screenshot)")
     }
