@@ -88,6 +88,8 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
   const tags = useTags(body?.interests ?? project?.interests ?? [], title, text);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Set at once, before the button is drawn as disabled: a second tap never sends a second project. */
+  const sending = useRef(false);
   const [progress, setProgress] = useState<PublishProgress | null>(null);
   const [error, setError] = useState(preview?.error ?? "");
   const editing = !!project;
@@ -98,7 +100,7 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!title.trim() || saving || busy) return;
+    if (!title.trim() || saving || sending.current || busy) return;
     setError("");
     const [day, time] = start.split("T");
     const startsAt = start ? toRfc3339(day, time) : "";
@@ -115,6 +117,7 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
       ...(kept.length ? { links: kept.map((l) => ({ url: l.url.trim(), ...(l.label.trim() ? { label: l.label.trim() } : {}) })) } : {}),
       ...(tags.tags.length ? { interests: tags.tags } : {}),
     };
+    sending.current = true;
     setSaving(true);
     try {
       const result = await backend().projects!.save({ body: draft, audience, media, id: project?.id }, setProgress);
@@ -130,6 +133,7 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
       if (upgradeFromError(failure, "project")) return;
       setError(itemError(failure));
     } finally {
+      sending.current = false;
       setSaving(false);
       setProgress(null);
     }
@@ -145,6 +149,8 @@ function ProjectComposerForm({ project, onClose, onSaved, onDelete, preview }: P
         if (panel !== id) requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[data-panel="${id}"] input`)?.focus());
       }} />;
     return <BottomSheet heading={heading} tint={tint} onClose={onClose} closeDisabled={saving} data-component="ProjectComposer"
+      // A tap beside the form must not throw away changes to a project; Escape and × close it.
+      onClick={editing ? (event) => { if (event.target === event.currentTarget) event.preventDefault(); } : undefined}
       picture={<div className="project-form-picture">
         {cover ? <img src={cover} alt="" /> : <TypePicture type={pictureType({ interests: tags.tags })} />}
       </div>}

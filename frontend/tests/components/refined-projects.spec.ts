@@ -110,8 +110,20 @@ test("only the button sends the form: not Enter in a field, not opening and clos
   await expect(form).toBeVisible();
   await expect(page.getByText("Project created.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^View project Repair café/ })).toHaveCount(0);
-  await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.getByRole("button", { name: "View project Repair café", exact: true })).toHaveCount(1);
+  // Twice at once, faster than the button can be drawn as disabled: still one project.
+  await form.evaluate((node: HTMLFormElement) => { node.requestSubmit(); node.requestSubmit(); });
+  const card = page.getByRole("button", { name: "View project Repair café", exact: true });
+  await expect(form).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+  await page.getByRole("button", { name: "Create project", exact: true }).click();
+  await form.getByLabel("Project name").fill("Tool library");
+  await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).dblclick();
+  await expect(form).toHaveCount(0);
+  // The second tap may land on what was below the closed sheet: count on a fresh page.
+  await page.goto("/profile?design=refined");
+  await page.getByRole("tab", { name: "Projects", exact: true }).click();
+  await expect(card).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "View project Tool library", exact: true })).toHaveCount(1);
 });
 
 test("creating, opening, editing and deleting a project in the app", async ({ page }) => {
@@ -123,6 +135,9 @@ test("creating, opening, editing and deleting a project in the app", async ({ pa
   await page.getByRole("button", { name: "View project Repair café", exact: true }).click();
   await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await page.getByRole("form", { name: "Edit project" }).getByLabel("Project name").fill("Repair café Kreuzberg");
+  // A tap beside the form keeps the changes.
+  await page.mouse.click(page.viewportSize()!.width / 2, 4);
+  await expect(page.getByRole("form", { name: "Edit project" }).getByLabel("Project name")).toHaveValue("Repair café Kreuzberg");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Repair café Kreuzberg" })).toBeVisible();
   await page.getByRole("button", { name: "Edit project", exact: true }).click();
