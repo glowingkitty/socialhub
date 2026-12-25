@@ -95,6 +95,11 @@ export async function schedulePost(composer: Locator) {
   await page.mouse.up();
   if (!refined) {
     await sheet.getByRole("button", { name: "Schedule", exact: true }).click();
+    // The sheets close with a notice of when it goes out; the list is under + (owner, build 14).
+    await expect(page.getByText(/^Scheduled for /)).toBeVisible();
+    const tools = page.getByRole("form", { name: "Create a post" }).getByRole("group", { name: "Post attachments and audience" });
+    await tools.locator(".composer-action-toggle").click();
+    await tools.getByRole("button", { name: "Scheduled posts" }).click();
     return page.getByRole("dialog", { name: "Scheduled posts" });
   }
   // The time is set first; Post then reads "Schedule" and sends it.
