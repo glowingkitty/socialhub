@@ -41,7 +41,7 @@ final class PostTextUITests: SocialHubUITestCase {
 
     func testLongTextIsWholeOnTheProfile() {
         let app = launch(section: "people", extra: ["-SHLongPostText", "-SHOpenPerson", "christopher"])
-        let tab = app.buttons["profile-tab-posts"]
+        let tab = app.buttons["profile-tab-Posts"]
         waitFor(tab)
         tab.tap()
         let views = app.buttons["toggle-grid"]
