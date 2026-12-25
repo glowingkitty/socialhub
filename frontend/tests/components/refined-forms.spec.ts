@@ -116,6 +116,32 @@ test("new space: what counts as one, a fixed list of types, the address from the
   await healthy(page);
 });
 
+for (const [form, main, pages] of [
+  ["SpaceComposer", "Edit space", [/^Tags/]],
+  ["EventComposer", "Edit event", [/^Date:/, /^Tags/, "Sign-up"]],
+] as const) {
+  test(`${main}: "Save" on a page goes back, only "Save changes" sends the form`, async ({ page }) => {
+    await page.addInitScript(() => {
+      (globalThis as { sent?: number }).sent = 0;
+      document.addEventListener("submit", () => { (globalThis as { sent?: number }).sent!++; }, true);
+    });
+    const sent = () => page.evaluate(() => (globalThis as { sent?: number }).sent);
+    await openRefined(page, form, "editing");
+    const sheet = page.getByRole("dialog");
+    const fields = sheet.getByRole("form", { name: main });
+    // The place is the row of the form, the other pages are its buttons.
+    for (const open of [fields.locator(":scope > .sheet-row"), ...pages.map((name) => fields.getByRole("button", { name }))]) {
+      await open.click();
+      await expect(fields).toBeHidden();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(fields).toBeVisible();
+      expect(await sent()).toBe(0);
+    }
+    await sheet.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect.poll(sent).toBe(1);
+  });
+}
+
 test("edit space: an older type stays as it is and the week shows", async ({ page }) => {
   await openRefined(page, "SpaceComposer", "editing");
   const sheet = page.getByRole("dialog");
