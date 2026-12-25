@@ -26,6 +26,7 @@ import { appleRelevant } from './apple-relevant.mjs';
 import { releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
 import { archivePath, prebuiltWasm } from './prebuilt-wasm.mjs';
+import { generated, serverIsMain, webRelease } from './web-release.mjs';
 import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, validate } from './release-red.mjs';
 
 const [revision, mode = '', ...extra] = process.argv.slice(2);
@@ -45,10 +46,14 @@ for (const file of texts) {
   if (!onlyAddsTexts(file, git('show', `${main}:${file}`), git('show', `${revision}:${file}`))) throw new Error(`${file} changes existing texts`);
   log(`${file}: only new texts, allowed for this release (receipt ${exception.receipt})`);
 }
-const relevance = appleRelevant({ changed: changed.filter((file) => !texts.includes(file)), crateToml, lock: { before: lockAt(main), after: lockAt(revision) } });
+// dev's web app on main, server and database unchanged (web-release.mjs): no Rust test and no server deploy.
+const web = webRelease(revision, main);
+if (web) serverIsMain(main);
+const kind = web ? 'web-only' : 'server-only';
+const relevance = appleRelevant({ changed: changed.filter((file) => !texts.includes(file) && !(web && generated.includes(file))), crateToml, lock: { before: lockAt(main), after: lockAt(revision) } });
 if (relevance.needed) throw new Error(`Not server-only (${relevance.reason}); the full run promotes this revision`);
 const commits = git('log', '--format=%h %s', `${main}..${revision}`).trim();
-log(`Server-only promotion of ${revision.slice(0, 12)} over main ${main.slice(0, 12)}:\n${commits}`);
+log(`${web ? 'Web' : 'Server'}-only promotion of ${revision.slice(0, 12)} over main ${main.slice(0, 12)}:\n${commits}`);
 
 const recordFile = join(state, 'promotions', `${revision}.json`);
 const release = (record) => {
@@ -61,8 +66,9 @@ const release = (record) => {
   fetchBranches();
   if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');
   writeFileSync(recordFile, JSON.stringify({ ...record, status: 'promoted', promoted: new Date().toISOString() }, null, 2), { mode: 0o600 });
-  log(`Promoted ${revision} to main (server-only, ${record.seconds}s)`);
-  execFileSync('scripts/production-deploy.sh', ['request', revision], { stdio: 'inherit' });
+  log(`Promoted ${revision} to main (${kind}, ${record.seconds}s)`);
+  if (web) log('The server stays as it is. The web app is live only after its own deploy.');
+  else execFileSync('scripts/production-deploy.sh', ['request', revision], { stdio: 'inherit' });
 };
 if (mode === '--release') {
   const record = JSON.parse(readFileSync(recordFile, 'utf8'));
@@ -138,8 +144,8 @@ for (const file of oldLogs) {
   if (green.length) { passedBefore[suite === 'rust-test' ? 'rust' : 'web'].push(...green); passedBefore.from.push(`${file}: ${green.join(', ')}`); }
 }
 for (const line of passedBefore.from) log(`Already passed on this release, not repeated: ${line}`);
-const toRun = { rust: tests.rust.filter((name) => !passedBefore.rust.includes(name)), web: tests.web.filter((name) => !passedBefore.web.includes(name)) };
-log(`Server tests: ${toRun.rust.join(', ') || 'none left'}`);
+const toRun = { rust: web ? [] : tests.rust.filter((name) => !passedBefore.rust.includes(name)), web: tests.web.filter((name) => !passedBefore.web.includes(name)) };
+log(`Server tests: ${toRun.rust.join(', ') || (web ? 'none, the server is main\'s' : 'none left')}`);
 log(`Real-backend tests: ${toRun.web.join(', ') || 'none left'}${tests.reused.length ? `; already green on this revision: ${tests.reused.join(', ')}` : ''}`);
 if (tests.uncovered.length) log(`No direct test, core flows only: ${tests.uncovered.join(', ')}`);
 const rustParts = split(toRun.rust, config.seconds.rust, config.sandboxes.rust);
@@ -177,7 +183,7 @@ const [runs, mainRuns] = await Promise.all([
   Promise.all(webParts.map((part, n) => run(`main web-core ${n + 1}/${webParts.length}`, testMain, webArgs(part)))),
 ]);
 const codes = runs.map(({ code }) => code);
-const facts = { release: runs.slice(rustParts.length).map(readRun), main: mainRuns.map(readRun), list, core: loadCore(), contains: (commit) => ancestor(commit, revision), exception };
+const facts = { release: runs.slice(rustParts.length).map(readRun), main: mainRuns.map(readRun), list, core: loadCore(), contains: (commit) => ancestor(commit, revision) || Boolean(web && ancestor(commit, web)), exception };
 let verdict = judge(facts);
 const fresh = verdict.blocked.filter((entry) => entry.new);
 const files = [...new Set(fresh.map(({ id }) => `tests/real/${id.split(' › ')[0]}`))];
@@ -198,7 +204,7 @@ if (again) {
   for (const entry of verdict.blocked.filter((one) => one.new)) entry.why += again.code === 0 || (again.code === 1 && failedAgain.size) ? (failedAgain.has(entry.id) ? '; failed again: real' : '; passed twice when repeated: flaky') : '; the repeat gave no result';
 }
 const record = {
-  sha: revision, previous_sha: main, kind: 'server-only', started: new Date(started).toISOString(),
+  sha: revision, previous_sha: main, kind, web_from: web, started: new Date(started).toISOString(),
   suites: Object.fromEntries(suites.map((suite, index) => [suite, codes[index]])),
   exception, test_commits: { release: testRelease, main: testMain }, tests: toRun, passed_before: passedBefore, minutes: Object.fromEntries(suites.map((suite, n) => [suite, runs[n].minutes])), main_also_failed: [...mainAlso],
   main_suites: mainRuns.map(({ code }) => code), problems: verdict.problems, blocked: verdict.blocked, excused: verdict.excused, logs,

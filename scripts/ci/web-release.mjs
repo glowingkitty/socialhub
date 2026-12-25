@@ -1,0 +1,194 @@
+// A web-only release (25 Dec 2026): dev's web app on main, while dev holds server and app changes that are
+// not released yet. The release is one commit on origin/main. Its server and database are main's.
+//
+//   node scripts/ci/web-release.mjs prepare [DEV_SHA]   makes that commit and prints it
+//   Merge it into dev with `git merge -s ours` (dev already has these files) and land that merge. Then:
+//   node scripts/ci/web-release.mjs check RELEASE_SHA   types, unit tests, build and the affected specs; Tier 1 status
+//   (--rehearsal: the same tests before landing, without a status, so it cannot be released)
+//   promote-server.mjs RELEASE_SHA --check / --release: dev's web app against main's server.
+//
+// The server embeds some files of frontend/ (its texts and emails, the story prompts, the interests). Those stay
+// main's, or the next server build from main would send dev's emails with main's code.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, posix, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ancestor, checkStatus, fetchBranches, git, isSha, log, mainCheckout, processOutput, sha, status, tier1 } from './github.mjs';
+import { verdict } from './web-red.mjs';
+
+/** Written by `frontend/scripts/i18n.mjs build` from the message files, so they fit neither main nor dev. */
+export const generated = [
+  'frontend/src/lib/i18n/keys.generated.ts',
+  'frontend/src/lib/i18n/manifest.generated.ts',
+  'apple/SocialHub/Resources/Localization/Localizable.xcstrings',
+  'apple/SocialHubKit/Sources/SocialHubKit/L10n/Strings.generated.swift',
+];
+const messages = 'frontend/src/lib/i18n';
+
+/** The files of frontend/ the crates embed. `sources`: path -> text of every Rust file; `files`: every path of the
+ * same commit. A way of embedding it does not know stops it. */
+export function embedded(sources, files) {
+  const found = new Set();
+  for (const [file, text] of Object.entries(sources)) {
+    if (/(^|\/)tests(\/|\.rs$)/.test(file)) continue;
+    if (/(^|\/)build\.rs$/.test(file)) {
+      if (!text.includes('frontend')) continue;
+      const names = text.match(/const NAMESPACES: \[&str; \d+\] = \[([^\]]+)\]/)?.[1].match(/\w+/g);
+      const folders = [...text.matchAll(/\.join\("([^"]*frontend[^"]*)"\)/g)].map((match) => match[1]);
+      if (!names || folders.length !== 1 || !folders[0].endsWith(`${messages}/messages`)) throw new Error(`${file} embeds web files in a way this check does not know`);
+      const wanted = new RegExp(`^${messages}/(?:messages/[\\w-]+|context)/(?:${names.join('|')})\\.json$`);
+      files.filter((path) => wanted.test(path)).forEach((path) => found.add(path));
+      continue;
+    }
+    for (const { index } of text.matchAll(/include(?:_str|_bytes|_dir)?!\s*\(/g)) {
+      const inside = text.slice(index).split(';', 1)[0];
+      const literal = inside.match(/^\w+!\s*\(\s*"([^"]+)"\s*,?\s*\)/)?.[1];
+      if (!literal) { if (/frontend/.test(inside)) throw new Error(`${file} embeds a web file in a way this check does not know`); continue; }
+      const path = posix.normalize(posix.join(posix.dirname(file), literal));
+      if (path.startsWith('frontend/')) found.add(path);
+    }
+  }
+  return [...found].sort();
+}
+
+/** What is wrong with a release. Each tree: path -> blob id, for frontend/ and the generated files; `changed`: every
+ * path that differs between main and the release; `kept`: the embedded files. */
+export function problems({ changed, main, dev, release, kept }) {
+  const wrong = [];
+  for (const file of changed) if (!file.startsWith('frontend/') && !generated.includes(file)) wrong.push(`${file} is not part of the web app`);
+  for (const file of new Set([...Object.keys(main), ...Object.keys(dev), ...Object.keys(release)])) {
+    if (generated.includes(file)) continue;
+    if (kept.includes(file)) { if (release[file] !== main[file]) wrong.push(`${file} is built into the server and must stay main's`); }
+    else if (release[file] !== dev[file]) wrong.push(`${file} is not dev's version`);
+  }
+  return wrong;
+}
+
+const trailer = /^Web-From: ([0-9a-f]{40})$/m;
+const treeOf = (commit) => Object.fromEntries(git('ls-tree', '-r', '-z', commit, '--', 'frontend', ...generated).split('\0').filter(Boolean)
+  .map((line) => line.match(/^\d+ \w+ ([0-9a-f]+)\t(.+)$/s)).map(([, blob, path]) => [path, blob]));
+const languages = (tree) => [...new Set(Object.keys(tree).map((path) => path.match(/\/i18n\/messages\/([\w-]+)\//)?.[1]).filter(Boolean))].sort().join(' ');
+function embeddedAt(commit) {
+  const rust = git('ls-tree', '-r', '-z', '--name-only', commit, '--', 'crates').split('\0').filter((path) => path.endsWith('.rs'));
+  const sources = Object.fromEntries(rust.map((path) => [path, git('show', `${commit}:${path}`)]));
+  return embedded(sources, Object.keys(treeOf(commit)));
+}
+
+/** The dev revision a web-only release was made from, or null for any other release. Throws when it is not exactly that. */
+export function webRelease(revision, main) {
+  const from = git('log', '-1', '--format=%B', revision).match(trailer)?.[1];
+  if (!from) return null;
+  if (git('rev-parse', `${revision}^@`).trim() !== main) throw new Error('A web-only release is one commit directly on origin/main');
+  if (!ancestor(from, sha('origin/dev')) || checkStatus(from, tier1) !== 'success') throw new Error(`${from} is not a dev revision with a green Tier 1`);
+  const [before, dev, release] = [main, from, revision].map(treeOf);
+  const wrong = problems({ changed: git('diff', '--name-only', '--no-renames', main, revision).split('\n').filter(Boolean), main: before, dev, release, kept: embeddedAt(main) });
+  if (languages(before) !== languages(release)) wrong.push('the languages differ, and the server embeds the list of languages');
+  if (wrong.length) throw new Error(`Not a web-only release: ${wrong.slice(0, 12).join('; ')}${wrong.length > 12 ? `; ${wrong.length - 12} more` : ''}`);
+  return from;
+}
+
+/** The revision production's server must run: main's newest that is not itself a web-only release. */
+export function serverRevision(main, messageOf = (commit) => git('log', '-1', '--format=%B', commit), parentOf = (commit) => sha(`${commit}^`)) {
+  let commit = main;
+  while (trailer.test(messageOf(commit))) commit = parentOf(commit);
+  return commit;
+}
+
+/** Stops unless the newest finished production deploy is main's server. The deploy writes `<revision>.verified` with
+ * its time only after that server runs and passed its checks; the server itself does not say which revision it is. */
+export function requireServer(expected, records) {
+  const newest = Object.entries(records).sort(([, a], [, b]) => a.localeCompare(b)).at(-1);
+  if (newest?.[0] !== expected) throw new Error(`Production's server is ${newest?.[0] ?? 'unknown'} by its last deploy record, not main's ${expected}`);
+  return `Production's server runs main's code ${expected.slice(0, 12)} (deployed and checked ${newest[1]})`;
+}
+/** Commits of the privacy redesign: the web app would describe rules main's server does not have. */
+export const privacyStageA = (commits) => commits.filter((line) => /^\w+ privacy stage a\b/i.test(line));
+
+export function serverIsMain(main) {
+  const folder = join(mainCheckout, '.local/production-deploy');
+  const records = Object.fromEntries(readdirSync(folder).filter((name) => name.endsWith('.verified'))
+    .map((name) => [name.slice(0, -'.verified'.length), readFileSync(join(folder, name), 'utf8').trim()]));
+  log(requireServer(serverRevision(main), records));
+  log('This rests on the deploy records: a return to an older server made by hand, without a record, is not noticed.');
+}
+
+const GENERATE = `set -euo pipefail
+(cd frontend && corepack pnpm install --frozen-lockfile >/dev/null && node scripts/i18n.mjs build)
+n=0; for file in ${generated.join(' ')}; do cp "$file" "$SOCIALHUB_OUT/$n"; n=$((n + 1)); done`;
+
+function prepare(from) {
+  const main = sha('origin/main');
+  if (!isSha(from) || !ancestor(from, sha('origin/dev')) || !ancestor(main, from)) throw new Error('Give a revision of dev that contains main');
+  if (checkStatus(from, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${from}`);
+  const kept = embeddedAt(main);
+  const old = treeOf(main);
+  const folder = mkdtempSync(join(tmpdir(), 'web-release-'));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(folder, 'index') };
+    const plumb = (...args) => execFileSync('git', args, { encoding: 'utf8', env, maxBuffer: 1 << 28 }).trim();
+    plumb('read-tree', main);
+    plumb('rm', '-r', '-q', '-f', '--cached', '--', 'frontend'); // only in this temporary index
+    plumb('read-tree', '--prefix=frontend/', `${from}:frontend`);
+    for (const file of kept) {
+      if (old[file]) plumb('update-index', '--add', '--cacheinfo', `100644,${old[file]},${file}`);
+      else plumb('update-index', '--force-remove', '--', file);
+    }
+    const draft = plumb('commit-tree', plumb('write-tree'), '-p', main, '-m', 'Web release before its generated files');
+    execFileSync('scripts/e2b.sh', ['--revision', draft, '--timeout', '900', '--proof-dir', folder, 'shell', '--', 'bash', '-c', GENERATE], { stdio: ['ignore', 2, 2] });
+    generated.forEach((file, n) => plumb('update-index', '--add', '--cacheinfo', `100644,${plumb('hash-object', '-w', '--no-filters', '--', join(folder, String(n)))},${file}`));
+    const commits = git('rev-list', '--count', `${main}..${from}`, '--', 'frontend/src').trim();
+    const revision = plumb('commit-tree', plumb('write-tree'), '-p', main, '-m',
+      `Web release: dev's web app (${commits} commits since main), server unchanged\n\nThe files the server embeds stay main's: ${kept.length} files.\n\nWeb-From: ${from}`);
+    webRelease(revision, main);
+    git('tag', '-f', `web-release-${revision.slice(0, 12)}`, revision); // keeps the commit until it is merged
+    log(`Web app of dev ${from}, over main ${main}. It brings these commits:\n${git('log', '--no-merges', '--format=  %h %s', `${main}..${from}`, '--', 'frontend/src')}`);
+    const stageA = privacyStageA(git('log', '--no-merges', '--format=%h %s', `${main}..${from}`).split('\n'));
+    log(stageA.length ? `ATTENTION: contains the privacy redesign (stage a); compare the Learn more page with main's server again: ${stageA.join('; ')}` : 'Privacy redesign (stage a): not in this dev revision');
+    const legal = git('diff', '--name-only', main, revision, '--', 'frontend').split('\n').filter((file) => /legal|privacy|terms|imprint/i.test(file));
+    log(`Changed files about privacy or legal texts, to be read before the release: ${legal.join(', ') || 'none'}`);
+    log(`Kept from main, because the server embeds them: ${kept.filter((file) => old[file] !== treeOf(from)[file]).join(', ') || 'nothing differs'}`);
+    return revision;
+  } finally { rmSync(folder, { recursive: true, force: true }); }
+}
+
+async function check(revision, rehearsal) {
+  const main = sha('origin/main');
+  const from = webRelease(revision, main);
+  if (!from) throw new Error('Make the release with: web-release.mjs prepare');
+  serverIsMain(main);
+  if (!ancestor(sha('origin/dev'), 'HEAD') || git('status', '--porcelain', '--untracked-files=no')) throw new Error('Run this from a clean checkout of origin/dev');
+  if (!rehearsal && !ancestor(revision, sha('origin/dev'))) throw new Error('Land its merge on dev first (git merge -s ours, scripts/ci-submit.sh), or add --rehearsal');
+  const report = (...args) => { if (!rehearsal) status(revision, tier1, ...args); };
+  const folder = mkdtempSync(join(tmpdir(), 'web-release-'));
+  let specs;
+  try {
+    git('worktree', 'add', '--quiet', '--detach', join(folder, 'release'), revision);
+    specs = execFileSync('node', [resolve('scripts/ci/affected.mjs'), main, revision, 'web'], { cwd: join(folder, 'release'), encoding: 'utf8' }).split('\n').filter(Boolean);
+  } finally {
+    try { git('worktree', 'remove', '--force', join(folder, 'release')); } catch { /* never added */ }
+    rmSync(folder, { recursive: true, force: true });
+  }
+  if (!specs.length) throw new Error('No spec was selected for a web release');
+  const count = Math.min(12, Math.ceil(specs.length / 30));
+  const shards = Array.from({ length: count }, (_, n) => specs.filter((_, i) => i % count === n));
+  log(`Web release ${revision.slice(0, 12)} (dev's web app ${from.slice(0, 12)}) over main ${main.slice(0, 12)}: ${specs.length} specs in ${count} sandboxes`);
+  report('pending', 'Web release: checks in progress');
+  const run = (commit, part) => processOutput('scripts/e2b.sh', ['--revision', commit, '--timeout', '1200', 'tier1-web', ...part, '--skip-quarantined']);
+  const [build, ...runs] = await Promise.all([processOutput('scripts/e2b.sh', ['--revision', revision, '--timeout', '1200', 'frontend']), ...shards.map((part) => run(revision, part))]);
+  const { code, red } = await verdict(runs, specs, (failed) => run(main, failed), (tests) => log(`${tests.length} failing tests; checking them on main`));
+  if (red.length) log(`Already red on main, not blocking: ${red.join(', ')}`);
+  const green = build.code === 0 && code === 0;
+  report(green ? 'success' : 'failure', `Web release: build ${build.code}, specs ${code}${red.length ? `, ${red.length} red on main too` : ''}`);
+  log(`Web release ${rehearsal ? 'rehearsal' : 'check'} ${green ? 'success' : 'failure'} ${revision} (build ${build.code}, specs ${code})`);
+  process.exitCode = green ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const rehearsal = process.argv.includes('--rehearsal');
+  const [command, revision, ...extra] = process.argv.slice(2).filter((arg) => arg !== '--rehearsal');
+  if (!['prepare', 'check'].includes(command) || extra.length || (command === 'check' && !isSha(revision ?? ''))) throw new Error('usage: web-release.mjs prepare [DEV_SHA] | check RELEASE_SHA [--rehearsal]');
+  fetchBranches();
+  if (command === 'prepare') console.log(prepare(revision ?? sha('origin/dev')));
+  else await check(revision, rehearsal);
+}

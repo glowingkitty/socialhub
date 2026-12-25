@@ -119,5 +119,14 @@ that fix, and `promote-server.mjs FULL_SHA --check` / `--release` go on as for e
 When main's real-backend web tests are outdated, commit dev's versions of those files (`frontend/tests/real/*.ts`,
 byte for byte) on top of the fix. They then have to pass on the release; no exception is needed.
 
+## The web app alone, while dev holds server or app changes
+
+From a clean checkout of `origin/dev`: `node scripts/ci/web-release.mjs prepare [DEV_SHA]` puts dev's web app on
+main as one commit and prints it. Files the server embeds (its texts and emails, story prompts, interests) stay
+main's, because dev's emails belong to dev's server. Merge it into dev with `git merge -s ours RELEASE_SHA` and land
+that with `scripts/ci-submit.sh`. `web-release.mjs check RELEASE_SHA` runs types, unit tests, the build and the
+affected specs (`--rehearsal`: before landing, releases nothing). Then `promote-server.mjs RELEASE_SHA --check` tests dev's web app against main's server.
+`--release` moves main only: no server deploy starts, and the web app goes live with its own deploy.
+
 Release checks reuse the face and voice pause WASM (`scripts/ci/prebuilt-wasm.mjs`, archives in
 `.local/ci/prebuilt-wasm/`), keyed by everything that goes into them. New sources are built once first.
