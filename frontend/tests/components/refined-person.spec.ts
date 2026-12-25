@@ -118,3 +118,11 @@ test("your own profile: my code, Edit and Share under the name", async ({ page }
   await expect(page.getByRole("tab", { name: "About me" })).toHaveAttribute("aria-selected", "true");
   await healthy(page);
 });
+
+test("About me keeps the short line about someone beside their longer text", async ({ page }) => {
+  await page.goto("/people?person=christopher&design=refined&theme=dark");
+  const pane = page.locator(".context-pane");
+  await pane.getByRole("tab", { name: "About me" }).click();
+  await expect(pane.getByText("Code, crafts & good company.")).toBeVisible();
+  await expect(pane.locator(".refined-about .about-text")).toHaveCount(2);
+});

@@ -555,6 +555,8 @@ export default function ProfilePage({
   function refinedAbout() {
     const interests = visibleInterests(person, { own, publicView: publicProfile || guestSample, met: !guestSample && relationOf(person) !== "other" });
     const text = aboutText || person.tagline;
+    // The line under the name in the earlier design: the boards' header has none, so it stands here.
+    const line = aboutText && person.tagline !== aboutText ? person.tagline : "";
     const city = !aboutCity ? filterProfile.city && t("story.fromCity", { city: filterProfile.city })
       : person.country && !aboutCity.includes(",") ? t("story.fromCityCountry", { city: aboutCity, country: person.country }) : t("story.fromCity", { city: aboutCity });
     const gender = filterProfile.gender && filterProfile.gender.kind !== "preferNotToSay" ? filterProfile.gender.description || genderLabel(filterProfile.gender.kind) : "";
@@ -562,6 +564,7 @@ export default function ProfilePage({
       {interests.length ? <section><SectionHeader icon="sparkles">{t("interests.title")}</SectionHeader>
         <InterestChips items={interests} mine={ownMatchKeys(demo.me)} own={own} /></section> : null}
       <section><SectionHeader icon="text">{t("shell.description")}</SectionHeader>
+        {line ? <p className="sc-profilepage about-text">{line}</p> : null}
         <p className={`sc-profilepage about-text${text ? "" : " muted"}`}>{text || (own ? t("story.emptyOwn") : t("story.emptyOther", { name: person.name.split(" ")[0] }))}</p>
         {[city, gender, filterProfile.languages?.join(", ")].filter(Boolean).map((line) => <p key={line} className="sc-profilepage muted">{line}</p>)}
         {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? <p className="sc-profilepage muted">{t("profile.contactDetailsAfterAccept")}</p> : null}
