@@ -103,3 +103,101 @@ test('scrolling just the text field above the viewport releases focus before the
   await expect(composer).toBeInViewport();
   await expect(field).toHaveValue('Keep this draft');
 });
+
+// Owner bug, build 14: after choosing in a picker the field showed only its first line until it
+// was tapped again. With text it shows all of it, focused or not, never scrolls inside, and a
+// picker opened while writing gives the focus back when it closes.
+test('a long draft stays whole through the pickers and the focus returns to it', async ({ page }) => {
+  const { composer, field } = await openComposer(page);
+  const lines = Array.from({ length: 8 }, (_, i) => `The motorized ballpit, line ${i + 1}`).join('\n');
+  await field.fill(lines);
+  const whole = async () => field.evaluate((element) => element.scrollHeight <= element.clientHeight + 1);
+  await expect.poll(whole).toBe(true);
+  const height = (await field.boundingBox())!.height;
+  expect(height).toBeGreaterThan(8 * 20);
+  const kept = async () => {
+    await expect.poll(async () => (await field.boundingBox())!.height).toBeGreaterThanOrEqual(height - 1);
+    expect(await whole()).toBe(true);
+    await expect(field).toHaveValue(lines);
+  };
+  // Audience: choose, the picker closes, the focus is back.
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await kept();
+  await composer.getByRole('button', { name: 'Close friends', exact: true }).click();
+  await kept();
+  await expect(field).toBeFocused();
+  // Place: open and close.
+  await composer.getByRole('button', { name: 'Add location' }).click();
+  await kept();
+  await composer.getByRole('button', { name: 'Done' }).click();
+  await kept();
+  await expect(field).toBeFocused();
+  // Focus elsewhere entirely: still whole.
+  await page.locator('#main-content article.post-card').first().locator('p').first().click();
+  await expect(field).not.toBeFocused();
+  await kept();
+});
+
+// Owner, 23 Dec 2026: on a phone the menu, share and profile buttons covered the first line while writing.
+test('nothing floats over the text while writing, and the controls come back', async ({ page }) => {
+  await page.goto('/#posts');
+  const form = page.getByRole('form', { name: 'Create a post' });
+  const text = form.getByRole('textbox', { name: 'Your post' });
+  // On both sizes; the menu button itself exists only on phones.
+  const profile = page.locator('.app-header .my-profile');
+  await expect(profile).toBeVisible();
+  await text.click();
+  await text.pressSequentially('A first line that has to stay readable.');
+  await text.press('End');
+  await text.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'));
+  // Any button floating over the page must not sit on the field, wherever the page is scrolled.
+  const covering = () => text.evaluate((field) => {
+    const a = field.getBoundingClientRect();
+    return Array.from(document.querySelectorAll<HTMLElement>('.app-header button, .app-header a, .app-shell > button'))
+      .filter((element) => {
+        const b = element.getBoundingClientRect();
+        return getComputedStyle(element).visibility !== 'hidden' && b.width > 0 && b.height > 0
+          && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+      }).map((element) => element.getAttribute('aria-label') ?? element.className);
+  });
+  const scrollTo = (top: number) => form.evaluate((element, y) => {
+    let scroller = element.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    (scroller ?? document.scrollingElement)!.scrollTop = y;
+  }, top);
+  for (const top of [0, 60, 160]) {
+    await scrollTo(top);
+    await expect.poll(covering).toEqual([]);
+  }
+  await scrollTo(0);
+  await text.fill('');
+  await text.blur();
+  await expect(profile).toBeVisible();
+});
+
+test('focus moved to another control right after a picker closes stays there', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_success, failure) => failure?.({
+      code: 1, message: 'Permission denied', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3,
+    });
+  });
+  const { composer, field } = await openComposer(page);
+  await field.pressSequentially('Hello');
+  await composer.getByRole('button', { name: 'Add location' }).press('Enter');
+  const city = composer.getByRole('button', { name: /^Just the city/ });
+  await expect(city).toBeVisible();
+  // Close the picker and focus the new button before the next frame, as a fast keyboard user can.
+  await city.evaluate((button) => {
+    (button as HTMLElement).click();
+    return new Promise<void>((resolve) => queueMicrotask(() => {
+      document.querySelector<HTMLElement>('[data-post-composer] button[aria-label^="Remove location"]')?.focus();
+      resolve();
+    }));
+  });
+  const remove = composer.getByRole('button', { name: /^Remove location/ });
+  await expect(remove).toBeFocused();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(remove).toHaveCount(0);
+});
