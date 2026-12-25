@@ -24,6 +24,9 @@ let package = Package(
             linkerSettings: [
                 .unsafeFlags(["-L", Context.packageDirectory + "/../../target/debug"]),
                 .unsafeFlags(["-L", Context.packageDirectory + "/../build/core/macos"], .when(platforms: [.macOS])),
+                // CI jobs unpack only the prepared xcframework; its Mac slice is the same library.
+                .unsafeFlags(["-L", Context.packageDirectory + "/../build/core/SocialHubCore.xcframework/macos-arm64_x86_64"],
+                             .when(platforms: [.macOS])),
                 .linkedFramework("Security", .when(platforms: [.macOS])),
                 .linkedFramework("SystemConfiguration", .when(platforms: [.macOS])),
                 .linkedLibrary("m"), .linkedLibrary("dl"), .linkedLibrary("pthread"),
