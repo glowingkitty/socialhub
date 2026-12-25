@@ -58,7 +58,9 @@ export default function ViewControls({
       if (collapseSection) collapseSection();
       else {
         setCollapsedFor(filterId);
-        hideChrome?.();
+        // On an opened page the shell itself hides the bars, and only while the page moves (AppShell):
+        // hidden from here, the back button would stay away until the page is scrolled back.
+        if (!REFINED || !pane) hideChrome?.();
       }
     }, restoreSection ?? (() => setCollapsedFor("")));
   }, [collapseSection, restoreSection, filterId, hideChrome, tracking]);
