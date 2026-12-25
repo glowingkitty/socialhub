@@ -195,7 +195,9 @@ final class ComposerSurfaceUITests: XCTestCase {
 
     private func checkSurface(section: String, fieldID: String, appearance: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        // "YES": macOS reads "-name value" pairs. After three bare switches a value is left over, counts
+        // as a file to open, and the Mac app starts without its window.
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHSection", section, "-SHAppearance", appearance, "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         defer { app.terminate() }
