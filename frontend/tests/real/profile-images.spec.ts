@@ -374,7 +374,8 @@ test('crop before upload: only the square crop is checked and stored, without EX
     if (round === 'opened') await page.goto('/profile?view=public');
     else await page.reload();
     await opened(page);
-    const portrait = details.locator('img.portrait');
+    // The public view is a page of its own, not the profile panel.
+    const portrait = page.locator('img.portrait');
     await expect.poll(() => naturalWidth(portrait), { timeout: 30_000 }).toBe(800);
     const circle = await centre(portrait);
     expect(circle.size).toEqual([800, 800]);
