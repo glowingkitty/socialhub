@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ancestor, dispatch, fetchBranches, gh, git, home, lockedGit, log, processOutput, processResult, repo, sha,
-  state, status, tier1, waiter, watch,
+  state, status, tier1, waiter,
 } from './github.mjs';
 import { admit, labels as runnerLabels, neverRan, watchCapacity } from './apple-capacity.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
-import { verdict } from './web-red.mjs';
+import { runPart } from './flaky.mjs';
+import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
 import { realShards } from './release-tests.mjs';
 import { baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
@@ -221,6 +222,8 @@ try {
   };
   // Same rule as for web below: only the failing tests run on the base, and only tests that fail
   // there too are left to their owner. A test this change says it fixes is never excused.
+  // The comparison an earlier version of this candidate already asked for, on the same base (see adoptResults).
+  let joined = null;
   const redOnBase = async (failed) => {
     const failures = failed.flatMap(([platform, { job }]) => {
       const names = onlyTestsFailed(platform, job)
@@ -240,14 +243,24 @@ try {
     for (let n = 0; n < 3 && !summary; n++) {
       const date = `base-${randomUUID().slice(0, 8)}`;
       const inputs = { source_commit: base, date, only };
-      const baseTitle = `Apple daily ${date} ${base}`;
+      let baseTitle = `Apple daily ${date} ${base}`;
       const dir = mkdtempSync(join(tmpdir(), 'tier1-apple-base-'));
       try {
-        const id = await admit({ ref: 'dev', inputs }, { action: 'dispatch-nightly', maxMinutes: 90 })
-          ?? await dispatch('apple-daily.yml', 'dev', inputs, baseTitle);
+        let id = joined;
+        joined = null;
+        if (id) {
+          baseTitle = gh(`actions/runs/${id}`).display_title;
+          if (!/^Apple daily base-[0-9a-f]{8} /.test(baseTitle) || !baseTitle.endsWith(` ${base}`)) throw new Error(`run ${id} is no check of this base`);
+          log(`Tier 1 Apple: using the check of the base that is already there (run ${id})`);
+        } else {
+          id = await admit({ ref: 'dev', inputs }, { action: 'dispatch-nightly', maxMinutes: 90 })
+            ?? await dispatch('apple-daily.yml', 'dev', inputs, baseTitle);
+        }
         record.apple_base_check = id;
         save();
-        await watch(id, baseTitle, 90);
+        // Like every other Mac job: asked for again at once when GitHub had no Mac, and never cut off while it works.
+        const { retry } = await watchCapacity(id, baseTitle, 90);
+        if (retry) throw new Error(retry);
         execFileSync('gh', ['run', 'download', String(id), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
         const report = JSON.parse(readFileSync(join(dir, 'apple-daily-summary.json'), 'utf8'));
         if (report.source_sha !== base) throw new Error('the report covers another revision');
@@ -297,7 +310,11 @@ try {
           && gh(`actions/runs/${item.apple_base_check}/jobs?per_page=100`).jobs.some(neverRan));
         for (const { id } of item.apple_attempts) {
           for (const [platform, result] of Object.entries(outcomes(gh(`actions/runs/${id}/jobs?per_page=100`).jobs, required()))) {
-            if (proven[platform] || !(result.state === 'passed' || (result.state === 'failed' && unproven))) continue;
+            // A failure whose comparison with this very base was asked for: that comparison decides, here as there.
+            const compared = result.state === 'failed' && !unproven && item.base === base && item.apple_base_check
+              && item.apple_failures?.length && item.apple_failures.every((failure) => failure.id && failure.platform === platform);
+            if (proven[platform] || !(result.state === 'passed' || (result.state === 'failed' && (unproven || compared)))) continue;
+            if (compared) joined = item.apple_base_check;
             proven[platform] = { ...result, run: id };
             record.apple_reused = { ...record.apple_reused, [platform]: { run: id, revision: item.revision } };
             log(`Tier 1 Apple: ${platform} already ${result.state} in run ${id} on ${item.revision.slice(0, 12)} with the same app inputs and tests`);
@@ -314,10 +331,20 @@ try {
     adoptResults();
     const carried = Object.entries(proven).filter(([, result]) => result.state === 'failed');
     if (Object.keys(proven).length) record.apple = `https://github.com/${repo}/actions/runs/${(carried[0]?.[1] ?? Object.values(proven).at(-1)).run}`;
-    if (carried.length && !await redOnBase(carried)) return { conclusion: 'failure', html_url: record.apple };
-    if (!missing().length) {
-      return { conclusion: 'success', html_url: record.apple };
-    }
+    // The comparison of red tests and the platforms GitHub still owes run side by side (Marco, 26 Dec 2026: no waiting
+    // for one Mac before the next is asked for). A comparison that ends badly ends the check at once.
+    const judging = new Set();
+    let judged = Promise.resolve(true);
+    let lose;
+    const lost = new Promise((resolve) => { lose = resolve; });
+    const compare = (failed) => {
+      for (const [platform] of failed) judging.add(platform);
+      const one = redOnBase(failed).then((ok) => { if (!ok) lose('lost'); return ok; });
+      judged = Promise.all([judged, one]).then((all) => all.every(Boolean));
+    };
+    const finish = async () => ({ conclusion: await judged ? 'success' : 'failure', html_url: record.apple });
+    if (carried.length) compare(carried);
+    if (!missing().length) return finish();
     for (let n = 0; n < 6; n++) {
       const label = pools[n % pools.length];
       const attemptToken = n ? `${token}-r${n}` : token;
@@ -335,15 +362,17 @@ try {
         ...(!selectiveWorkflow && partial && missing().length < platforms.length ? { tier1_platforms: JSON.stringify(missing()) } : {}),
       };
       const queued = Date.now();
-      const id = await admit({ ref, inputs, priority: urgent ? 'urgent' : 'normal' }, {
+      const id = await Promise.race([lost, admit({ ref, inputs, priority: urgent ? 'urgent' : 'normal' }, {
         onWait: (n) => log(`Tier 1 waits for a shared macOS slot (${n} min${urgent ? ', urgent' : ''})`),
-      }) ?? await dispatch('apple.yml', ref, inputs, attemptTitle);
+      })]) ?? await dispatch('apple.yml', ref, inputs, attemptTitle);
+      if (id === 'lost') return finish();
       record.queue_seconds = (record.queue_seconds ?? 0) + Math.round((Date.now() - queued) / 1000);
       log(`Tier 1 Apple run ${id} for ${revision} on ${label}`);
       record.apple = `https://github.com/${process.env.SOCIALHUB_GITHUB_REPO ?? 'glowingkitty/socialhub'}/actions/runs/${id}`;
       record.apple_attempts = [...(record.apple_attempts ?? []), { id, label, at: Date.now() }];
       save();
-      const outcome = await watchCapacity(id, attemptTitle, 90);
+      const outcome = await Promise.race([lost, watchCapacity(id, attemptTitle, 90)]);
+      if (outcome === 'lost') return finish();
       if (outcome.run && workflowRevision && outcome.run.head_sha !== workflowRevision) throw new Error('The Apple workflow tag moved');
       const jobs = gh(`actions/runs/${id}/jobs?per_page=100`).jobs;
       const results = outcomes(jobs, required());
@@ -356,10 +385,9 @@ try {
       for (const [platform, result] of Object.entries(results)) {
         if (result.state !== 'missing') proven[platform] ??= { ...result, run: id };
       }
-      // A real failure decides now: repeating the dropped platforms first could not make it green.
-      const failed = Object.entries(proven).filter(([, result]) => result.state === 'failed' && !result.red_on_dev);
-      if (failed.length && !await redOnBase(failed)) return { conclusion: 'failure', html_url: record.apple };
-      if (!missing().length) return { conclusion: 'success', html_url: record.apple };
+      const failed = Object.entries(proven).filter(([platform, result]) => result.state === 'failed' && !judging.has(platform));
+      if (failed.length) compare(failed);
+      if (!missing().length) return finish();
       // Finished without GitHub dropping a platform: the shared build failed or the run was cancelled.
       if (outcome.run && !missing().some((platform) => results[platform].job && neverRan(results[platform].job))) {
         if (outcome.run.conclusion !== 'success') return outcome.run;
@@ -402,7 +430,8 @@ try {
   // file (app shell, fixtures, i18n) still fits the 30 min limit (23 Dec: 4 commits selected all 290
   // specs and timed out). A batch of many commits is refused: each fix goes through on its own.
   const webSpecs = selected('web');
-  const commits = Number(git('rev-list', '--count', `${base}..${revision}`).trim());
+  // What is live already was checked one by one and only comes back with the merge of main.
+  const commits = Number(git('rev-list', '--count', '--no-merges', `${base}..${revision}`, '--not', 'origin/main').trim());
   const batchLimit = Number(process.env.SOCIALHUB_TIER1_MAX_COMMITS ?? 25);
   if (commits > batchLimit && webSpecs.length > 120) {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
@@ -417,6 +446,9 @@ try {
   const chunks = shardsOf(webSpecs);
   const shards = chunks.length;
   if (shards > 1) log(`Tier 1 web runs ${webSpecs.length} specs in ${shards} parallel sandboxes`);
+  // A machine that is lost, or stops before any test has a result, is replaced for its own part (Marco, 26 Dec 2026: a broken
+  // connection made a whole TestFlight round red). A part with a red test is never run again.
+  const part = (name, run) => runPart(run, { name, done: ({ code, text }) => code === 0 || (code === 1 && failingTests(text).length > 0) });
   const webRun = (commit, specs) => processOutput('scripts/e2b.sh',
     ['--revision', commit, '--timeout', '1800', 'tier1-web', ...specs, '--skip-quarantined']);
   const realRun = (commit, specs) => processOutput('scripts/e2b.sh',
@@ -433,7 +465,7 @@ try {
     }
     return code;
   };
-  const web = Promise.all(chunks.map((chunk) => webRun(revision, chunk)))
+  const web = Promise.all(chunks.map((chunk, n) => part(`Tier 1 web ${n + 1}/${shards}`, () => webRun(revision, chunk))))
     .then((runs) => judge('web', 'web_red_on_dev', runs, webSpecs, (specs) => webRun(base, specs)));
   const real = selected('real');
   record.real_specs = real; // a release of this exact revision does not repeat what is green here
@@ -442,7 +474,7 @@ try {
   // database (25 Dec: 63 files one after another took 40 minutes). A lost machine still blocks.
   const realParts = realShards(real, JSON.parse(readFileSync('tests/release-selection.json', 'utf8')));
   if (realParts.length > 1) log(`Tier 1 real backend runs ${real.length} specs in ${realParts.length} parallel sandboxes`);
-  const backend = !real.length ? Promise.resolve(0) : Promise.all(realParts.map((part) => realRun(revision, part)))
+  const backend = !real.length ? Promise.resolve(0) : Promise.all(realParts.map((group, n) => part(`Tier 1 real backend ${n + 1}/${realParts.length}`, () => realRun(revision, group))))
     .then((runs) => judge('real backend', 'real_red_on_dev', runs, real, (specs) => realRun(base, specs)));
   const existsAt = (commit, spec) => {
     try { git('cat-file', '-e', `${commit}:frontend/${spec.replace(/^frontend\//, '')}`); return true; } catch { return false; }
