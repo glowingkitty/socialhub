@@ -176,7 +176,8 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
 });
 
 test('a guest has no profile photo controls', async ({ page }) => {
-  await page.goto('/#people');
+  // The start page shows someone new "Log in" there.
+  await page.goto('/#posts');
   await opened(page);
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await acceptProfileSheet(page, guestName('nophoto'));

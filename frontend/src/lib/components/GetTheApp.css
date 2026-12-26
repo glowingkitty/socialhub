@@ -1,0 +1,6 @@
+.get-the-app { display: flex; align-items: center; gap: 13px; padding: 12px; border-radius: 26px; background: var(--surface); color: var(--ink); }
+.get-the-app > img { flex: none; border-radius: 12px; }
+.get-the-app > div { flex: 1; min-width: 0; display: grid; }
+.get-the-app strong { font-size: 1.0625rem; line-height: 1.3; font-weight: 600; }
+.get-the-app span { font-size: .875rem; line-height: 1.35; color: var(--muted); }
+.get-the-app > a { flex: none; display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--accent-soft); color: var(--ink); font-size: .9375rem; font-weight: 600; text-decoration: none; }
