@@ -15,11 +15,23 @@ extension AppModel {
     }
 
     func profileSetRelation(_ id: String, _ relation: ProfileRelation) {
+        if let live = guest.live, live.isSignedIn, id.hasPrefix(LiveMirror.personPrefix) {
+            Task {
+                do { try await live.setCloseFriend(id, relation == .closeFriend) } catch { notify(CoreErrors.message(error)) }
+            }
+            return
+        }
         updatePerson(id) { $0.closeFriend = relation == .closeFriend }
     }
 
     /// No longer met, no longer a close friend (after the confirmation sheet).
     func profileRemoveConnection(_ id: String) {
+        if let live = guest.live, live.isSignedIn, id.hasPrefix(LiveMirror.personPrefix) {
+            Task {
+                do { try await live.removeConnection(id) } catch { notify(CoreErrors.message(error)) }
+            }
+            return
+        }
         updatePerson(id) { person in
             person.connected = false
             person.closeFriend = false
