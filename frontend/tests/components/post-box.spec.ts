@@ -52,7 +52,9 @@ test("the text shows all of itself, and what is over 2,200 characters is marked"
   await field(page).fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n"));
   await expect.poll(async () => (await field(page).boundingBox())!.height).toBeGreaterThan(30 * 20);
   expect(await whole()).toBe(true);
+  // Without the cursor the frame gets smaller, the text doesn't: checked once the box has changed.
   await field(page).blur();
+  await expect(box(page)).not.toHaveAttribute("data-expanded", /.*/);
   expect(await whole()).toBe(true);
   await field(page).fill("a".repeat(2200) + "bcd");
   await expect(box(page).locator(".over-limit-backdrop mark")).toHaveText("bcd");
