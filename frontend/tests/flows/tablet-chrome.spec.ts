@@ -68,7 +68,9 @@ test('Post details is a small bottom sheet over a page that steps back', async (
   await pin.locator('[data-post-action="audience"]').click();
   const sheet = page.getByRole('dialog', { name: 'Post details' });
   await expect(sheet.getByRole('button', { name: 'Change who can see this' })).toBeInViewport();
-  await expect.poll(async () => { const box = (await sheet.boundingBox())!; return Math.round(box.y + box.height); }).toBe(1194);
+  // In the new look sheets float as a card on tablets, 24 px above the edge (docs/ui/refined/README.md).
+  const bottom = await inNewLook(page) ? 1194 - 24 : 1194;
+  await expect.poll(async () => { const box = (await sheet.boundingBox())!; return Math.round(box.y + box.height); }).toBe(bottom);
   const box = (await sheet.boundingBox())!;
   expect(box.height, 'only as tall as its content').toBeLessThan(400);
   await expectBackdrop(sheet);

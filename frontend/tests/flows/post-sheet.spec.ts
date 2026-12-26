@@ -16,6 +16,7 @@ async function openPostsMapPin(page: Page) {
     // Search has its own row; it steps aside for the view buttons once closed, the words stay.
     await page.getByRole('button', { name: 'Search this section' }).click();
     await searchField(page, 'Search posts').fill('A table full of half-finished ideas');
+    await page.keyboard.press('Enter');
   } else {
     await page.getByRole('button', { name: 'Search and filter' }).click();
     await page.getByRole('textbox', { name: 'Search posts' }).fill('A table full of half-finished ideas');
