@@ -18,10 +18,11 @@ import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
 import { LOADING_AVATAR, pendingRetryMs } from "../private-media-loading";
+import { banners } from "../notifications";
 import { changed, observable } from "../store";
 import type { GroupJoinRequest } from "../group-invite";
 import { ownPictureSizes } from "../profile-picture-sizes";
-import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
+import { dropFormerBackgrounds, forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { GROUP_MEMBER_MAX, groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
@@ -160,6 +161,21 @@ const publicName = (id: string) => {
 const peerName = (person: CorePerson) =>
   person.private_name || displayName(person.id, person.card_name || social.names[person.id] || publicName(person.id) || person.username || person.group_name);
 
+/**
+ * The accounts this one is connected with, as the server last answered in this session. Undefined
+ * until it has: a question on its way or one that failed says nothing about anybody.
+ */
+let connectedIds: ReadonlySet<string> | undefined;
+/**
+ * Known not to be a connection (any more), or blocked: what they show to people they've met isn't for
+ * this account. The core keeps the last card of a former connection and still offers its photo and name.
+ */
+const notConnected = (id: string) => (!!connectedIds && !connectedIds.has(id)) || isBlocked(personId(id));
+export const notConnectedPerson = (person: string) => notConnected(person.slice(AUTHOR_PREFIX.length));
+/** Names from the cards; the private ones only of connections. */
+let cardNames: { names: Record<string, string>; private_names?: Record<string, string> } = { names: {} };
+const shownNames = () => ({ ...cardNames.names, ...Object.fromEntries(Object.entries(cardNames.private_names ?? {}).filter(([id]) => !notConnected(id))) });
+
 function displayPerson(person: CorePerson) {
   rememberIdentityKey(personId(person.id), person.signing_public_key);
   // No photo: avatar "" shows the generated avatar of their public key (lib/generated-avatar.ts).
@@ -176,7 +192,8 @@ function applyMutuals(mutuals: Record<string, string[]> | undefined) {
   if (!mutuals) return;
   for (const person of demo.people) {
     if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
-    const ids = (mutuals[person.id.slice(AUTHOR_PREFIX.length)] ?? []).map(personId);
+    const peer = person.id.slice(AUTHOR_PREFIX.length);
+    const ids = (notConnected(peer) ? [] : mutuals[peer] ?? []).map(personId);
     if (JSON.stringify(ids) !== JSON.stringify(person.mutualIds ?? [])) person.mutualIds = ids;
   }
 }
@@ -233,9 +250,17 @@ function applyOwnHome(view: HomeAddressView) {
 export async function refreshConnections() {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return;
   const [rows, { people }] = await Promise.all([
-    core<CoreConnection[]>("connections"),
+    core<CoreConnection[]>("connections").then((rows) => {
+      connectedIds = new Set(rows.map(({ peer }) => peer.id));
+      return rows;
+    }),
     session.phase === "guest" ? { people: [] } : core<{ people: CorePerson[] }>("following"),
-  ]);
+  ]).catch((error) => {
+    // Nobody counts as removed without an answer. Without a network the pictures of the last visit show.
+    dropFormerConnections();
+    if (connectedIds || !navigator.onLine || /transport_failed/.test(String(error))) showHeldAvatars();
+    throw error;
+  });
   const following = new Set(people.map(rememberPerson));
   const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
   const connectedAt = new Map(rows.map(({ peer, connected_at }) => [personId(peer.id), connected_at ?? undefined]));
@@ -259,9 +284,65 @@ export async function refreshConnections() {
       chat.met = connections.has(chat.personIds[0]);
     }
   }
+  dropFormerConnections();
+  showHeldAvatars();
   void refreshPeerImages();
   void refreshPeerBackgrounds();
   schedulePeerInterests();
+}
+/**
+ * Whoever is no longer connected: their private photo, background, name and About me leave this device's
+ * memory and the saved posts now, not with the next answers. The public ones follow. What you wrote about
+ * them yourself (your contact entry, where you met) stays.
+ */
+function dropFormerConnections() {
+  let dropped = false;
+  for (const [id, { kind, url }] of peerImages) {
+    if (kind !== "private" || !notConnected(id)) continue;
+    dropped = true;
+    // Asked for again until an answer comes.
+    peerImages.set(id, { key: "", url: null, ai: false, at: 0, kind: null, loading: true });
+    const person = demo.people.find((entry) => entry.id === personId(id));
+    if (person) person.avatar = LOADING_AVATAR;
+    if (!url) continue;
+    if (banners.list.some(({ avatar }) => avatar === url))
+      banners.list = banners.list.map((banner) => banner.avatar === url ? { ...banner, avatar: "" } : banner);
+    URL.revokeObjectURL(url);
+    dropSized(url);
+    thumbs.delete(url);
+  }
+  for (const id of heldAvatars.keys()) if (notConnected(id)) dropped = heldAvatars.delete(id);
+  // A saved photo without its kind may be the private one.
+  for (const [id, url] of cachedFeedAvatars) {
+    if (!notConnected(id)) continue;
+    dropped = cachedFeedAvatars.delete(id);
+    const person = demo.people.find((entry) => entry.id === personId(id));
+    if (person?.avatar === url) person.avatar = LOADING_AVATAR;
+    URL.revokeObjectURL(url);
+    thumbs.delete(url);
+  }
+  for (const [id, { owner, url }] of pastPictureUrls) {
+    if (!owner || !notConnected(owner)) continue;
+    pastPictureUrls.delete(id);
+    void url.then((shown) => shown && URL.revokeObjectURL(shown));
+  }
+  const names = shownNames();
+  if (JSON.stringify(names) !== JSON.stringify(social.names)) social.names = names;
+  for (const person of demo.people) {
+    if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
+    const id = person.id.slice(AUTHOR_PREFIX.length);
+    if (!notConnected(id)) continue;
+    const name = cardNames.private_names?.[id] ?? savedChatNames.get(id);
+    if (name && person.name === name && social.names[id] !== name) {
+      person.name = displayName(id, requestNames.get(person.id) || person.handle?.replace(/^@/, ""));
+      for (const chat of demo.conversations) if (!chat.group && chat.personIds.length === 1 && chat.personIds[0] === person.id) chat.title = person.name;
+    }
+    peerInterestsAt.delete(person.id);
+    for (const key of ["verified", "privateFilterProfile", "privateInterests", "privateAbout", "privateHomeCity", "currentCity", "privateStory",
+      "homeAddress", "homeAddressVisibility", "mutualIds"] as const) if (person[key] != null) delete person[key];
+  }
+  dropFormerBackgrounds();
+  if (dropped) saveFeedSoon();
 }
 
 /**
@@ -301,6 +382,7 @@ async function refreshPeerInterests() {
     peerInterestsAt.set(person.id, now);
     try {
       const { shared } = await core<{ shared: SharedProfile }>("private_profile_refresh", { peer_id: person.id.slice(AUTHOR_PREFIX.length) });
+      if (notConnectedPerson(person.id)) continue;
       if (JSON.stringify(person.privateFilterProfile) !== JSON.stringify(shared.filter_profile ?? undefined))
         person.privateFilterProfile = shared.filter_profile ?? undefined;
       const keys = fromWire(shared.interests);
@@ -600,6 +682,7 @@ function refreshPeerImages(): Promise<void> {
       try {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
         if (generation !== peerImageGeneration) return;
+        if (notConnected(id)) status.private = status.pending = false;
         // Their newer private picture is on its way: loading, never their public one.
         const pending = !status.private && !!status.pending;
         const kind: ProfileImageKind | null = status.private ? "private" : pending ? null : status.public ? "public" : null;
@@ -617,6 +700,12 @@ function refreshPeerImages(): Promise<void> {
           if (generation !== peerImageGeneration) {
             if (url) URL.revokeObjectURL(url);
             return;
+          }
+          if (kind === "private" && notConnected(id)) {
+            // Removed while it loaded: the round this starts brings the public one.
+            if (url) URL.revokeObjectURL(url);
+            peerImageAgain = true;
+            continue;
           }
           if (known?.url) {
             URL.revokeObjectURL(known.url);
@@ -647,6 +736,7 @@ function refreshPeerImages(): Promise<void> {
         else if (!v && current.verified) delete current.verified;
       } catch {
         // Not reachable now: keep what is shown and try again on a later refresh.
+        if (peerImages.get(id)?.loading) anyPending = true;
       }
     }
     schedulePeerRetry(anyPending);
@@ -668,6 +758,10 @@ function forgetProfileImages() {
   peerImageGeneration += 1;
   peerImageRefresh = undefined;
   peerImageAgain = false;
+  connectedIds = undefined;
+  cardNames = { names: {} };
+  heldAvatars.clear();
+  savedChatNames.clear();
   forgetBackgrounds();
   for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
   for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
@@ -770,7 +864,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     } else if (person.startsWith(AUTHOR_PREFIX)) {
       const id = person.slice(AUTHOR_PREFIX.length);
       const entry = peerImages.get(id);
-      if (entry?.url === shown && entry.kind) target = { person: id, kind: entry.kind };
+      if (entry?.url === shown && entry.kind && !(entry.kind === "private" && notConnected(id))) target = { person: id, kind: entry.kind };
     }
     // Not the picture shown now (replaced meanwhile) or not a real account's picture.
     if (!target) return Promise.resolve(null);
@@ -803,7 +897,7 @@ const fromCorePicture = (p: CorePicture): ProfilePicture => ({
   likes: p.likes, liked: p.liked, ...(p.visibility ? { visibility: p.visibility } : {}), ai: p.ai, sizes: p.sizes,
 });
 /** Past pictures don't change: their large image is loaded once (by id). */
-const pastPictureUrls = new Map<string, Promise<string | null>>();
+const pastPictureUrls = new Map<string, { owner?: string; url: Promise<string | null> }>();
 const withCore = () => session.phase === "signed_in" || !!session.status?.guest_online;
 const profilePictures: NonNullable<Backend["profilePictures"]> = {
   async list(id) {
@@ -811,7 +905,7 @@ const profilePictures: NonNullable<Backend["profilePictures"]> = {
     if (!person) return [];
     if (withCore()) {
       const r = await core<{ pictures: CorePicture[] }>("profile_pictures", { person });
-      return r.pictures.map(fromCorePicture);
+      return r.pictures.filter((p) => p.kind !== "private" || person === "me" || !notConnected(person)).map(fromCorePicture);
     }
     // Signed out (public profile, share link): only what everyone may see, straight from the server.
     if (person === "me") return [];
@@ -822,7 +916,7 @@ const profilePictures: NonNullable<Backend["profilePictures"]> = {
   },
   image(id, picture, size) {
     const person = corePersonOf(id);
-    if (!person) return Promise.resolve(null);
+    if (!person || (picture.kind === "private" && person !== "me" && notConnected(person))) return Promise.resolve(null);
     const load = async () => {
       const bytes = withCore()
         ? await core<ArrayBuffer>("profile_image", { person, kind: `picture:${picture.id}`, size })
@@ -834,12 +928,12 @@ const profilePictures: NonNullable<Backend["profilePictures"]> = {
     };
     if (picture.current) return load().catch(() => null);
     const cached = pastPictureUrls.get(picture.id);
-    if (cached) return cached;
+    if (cached) return cached.url;
     const loading = load().catch(() => {
       pastPictureUrls.delete(picture.id);
       return null;
     });
-    pastPictureUrls.set(picture.id, loading);
+    pastPictureUrls.set(picture.id, { url: loading, ...(picture.kind === "private" && person !== "me" ? { owner: person } : {}) });
     return loading;
   },
   async like(id, liked) {
@@ -858,7 +952,7 @@ const profilePictures: NonNullable<Backend["profilePictures"]> = {
   },
   async remove(id) {
     await core("profile_picture_delete", { id });
-    const url = pastPictureUrls.get(id);
+    const url = pastPictureUrls.get(id)?.url;
     pastPictureUrls.delete(id);
     void url?.then((u) => u && URL.revokeObjectURL(u));
   },
@@ -907,10 +1001,38 @@ function saveFeedSoon() {
       const peer = peerImages.get(id);
       if (person?.avatar !== avatar) continue;
       const key = peer?.url === avatar ? peer?.key : undefined;
+      // One that may be a private photo is saved for connections only.
+      if (!key?.startsWith("public:") && avatar?.startsWith("blob:") && notConnected(id)) continue;
       avatars[id] = { bytes, ai: !!person?.avatarAi, key };
     }
     return session.phase === "signed_in" && session.status?.account?.id === account ? { ...snapshot, avatars } : null;
   });
+}
+/**
+ * Saved photos (post authors, the chat list) that are, or may be, private: shown once the connections
+ * answered or without a network, because someone may have been removed while the app was closed.
+ */
+const heldAvatars = new Map<string, NonNullable<FeedSnapshot["avatars"]>[string]>();
+/** Names from the saved chat list; one of a former connection may be their private one. */
+const savedChatNames = new Map<string, string>();
+function showHeldAvatars() {
+  for (const [id, picture] of heldAvatars) {
+    heldAvatars.delete(id);
+    if (!isBlocked(personId(id))) showSavedAvatar(id, picture);
+  }
+}
+function showSavedAvatar(id: string, picture: NonNullable<FeedSnapshot["avatars"]>[string]) {
+  const person = demo.people.find((person) => person.id === personId(id));
+  if (!person || (person.avatar && person.avatar !== LOADING_AVATAR) || peerImages.get(id)?.url) return;
+  const url = blobUrl(picture.bytes);
+  const [kind, version] = picture.key?.split(":") ?? [];
+  if (version && (kind === "public" || kind === "private")) {
+    peerImages.set(id, { key: picture.key!, url, ai: picture.ai, at: 0, kind });
+  } else {
+    cachedFeedAvatars.set(id, url);
+  }
+  person.avatar = url;
+  person.avatarAi = picture.ai;
 }
 /** The core opened this account: the feed of the last visit, while the network answers (or offline). */
 async function restoreFeedCache(account: string) {
@@ -925,16 +1047,16 @@ async function restoreFeedCache(account: string) {
     for (const id of new Set(snapshot.posts.map((post) => post.author_id))) {
       const picture = snapshot.avatars?.[id];
       const person = demo.people.find((person) => person.id === personId(id));
-      if (!person || person.avatar || !picture || picture.bytes.byteLength > FEED_AVATAR_LIMIT) continue;
-      const url = blobUrl(picture.bytes);
-      const [kind, version] = picture.key?.split(":") ?? [];
-      if (version && (kind === "public" || kind === "private")) {
-        peerImages.set(id, { key: picture.key!, url, ai: picture.ai, at: 0, kind });
-      } else {
-        cachedFeedAvatars.set(id, url);
+      if (!person || (person.avatar && person.avatar !== LOADING_AVATAR) || !picture || picture.bytes.byteLength > FEED_AVATAR_LIMIT) continue;
+      if (picture.key?.startsWith("public:") || person.id === "me") showSavedAvatar(id, picture);
+      else {
+        heldAvatars.set(id, picture);
+        person.avatar = LOADING_AVATAR;
       }
-      person.avatar = url;
-      person.avatarAi = picture.ai;
+    }
+    if (connectedIds) {
+      dropFormerConnections();
+      showHeldAvatars();
     }
   }
   if (!eventRows.length) {
@@ -2195,7 +2317,8 @@ const socialSource = {
     applyPeerEventMarks((synced as { event_marks?: Record<string, { i: string; s: "g" | "i" }[]> }).event_marks ?? {});
     applyPeerSpaceCheckins((synced as { space_checkins?: Record<string, PeerSpaceCheckin> }).space_checkins ?? {});
     // Connections are shown by their private name; everyone else by their username.
-    const names = { ...synced.names, ...synced.private_names };
+    cardNames = { names: synced.names, private_names: synced.private_names };
+    const names = shownNames();
     const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
     if (namesChanged || synced.connection_revision !== displayedConnectionRevision) {
       if (namesChanged) social.names = names;
@@ -2203,8 +2326,8 @@ const socialSource = {
       displayedConnectionRevision = synced.connection_revision;
       // Chat titles use the card names too (profile link chats).
       if (namesChanged) void refreshChats().catch(() => {});
-    }
-    return names;
+    } else if (connectedIds) dropFormerConnections();
+    return shownNames();
   },
   async chats() {
     // The list and every chat's details in one request (also what the Chats tab shows).
@@ -3902,9 +4025,13 @@ async function restoreChatList() {
   prepareReaderDirectory();
   for (const person of snapshot.people) {
     if (demo.people.some(({ id }) => id === person.id)) continue;
+    const id = person.id.startsWith(AUTHOR_PREFIX) ? person.id.slice(AUTHOR_PREFIX.length) : "";
+    const held = !!id && !!person.picture && !person.picturePublic;
+    if (held) heldAvatars.set(id, { bytes: person.picture!, ai: !!person.pictureAi });
+    if (id) savedChatNames.set(id, person.name);
     demo.people.push({
       id: person.id, name: person.name, handle: person.handle, location: "", tagline: "", about: "",
-      avatar: person.picture ? blobUrl(person.picture) : "", ...(person.pictureAi ? { avatarAi: true } : {}),
+      avatar: held ? LOADING_AVATAR : person.picture ? blobUrl(person.picture) : "", ...(person.pictureAi ? { avatarAi: true } : {}),
       cover: "", connected: false, following: false, mutual: 0, interests: [],
     });
   }
@@ -4021,7 +4148,7 @@ async function snapshotChatList(account: string) {
     if (!partners.has(person.id)) continue;
     const direct = demo.conversations.some((chat) => !chat.group && chat.personIds[0] === person.id);
     const picture = direct ? await thumbnail(person.avatar) : undefined;
-    people.push({ id: person.id, name: person.name, handle: person.handle, ...(picture ? { picture, pictureAi: !!person.avatarAi } : {}) });
+    people.push({ id: person.id, name: person.name, handle: person.handle, ...(picture ? { picture, pictureAi: !!person.avatarAi, picturePublic: peerImages.get(person.id.slice(AUTHOR_PREFIX.length))?.kind === "public" } : {}) });
   }
   return { account, chats, people };
 }
