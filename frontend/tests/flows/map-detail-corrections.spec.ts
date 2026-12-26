@@ -226,13 +226,16 @@ test('profile: "You met at" scrolls to the We met here row; the place is a row w
   const met = page.getByRole('button', { name: /^You met (at|here).*xHain Hack & Makespace/ }).first();
   await expect(met).toBeVisible();
   const card = page.locator('.met-here').first();
-  await met.click();
   if (await inNewLook(page)) {
-    // The refined card changes where you met; the row with the place stays in its section.
+    // The refined card opens the place and its pencil changes where you met (iphone-met-card.spec.ts);
+    // the row with the place stays in its section.
+    await expect(met).toHaveAccessibleName(/Open space page$/);
+    await page.getByRole('button', { name: 'Change where you met' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   } else {
+    await met.click();
     await expect(card).toBeInViewport();
     await expect(card).toBeFocused();
   }

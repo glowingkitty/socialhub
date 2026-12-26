@@ -5,7 +5,7 @@
  * device's (coarse) location, or go back to your home city. A small hint teaches the pull the
  * first couple of times. Apple: PeopleLocationView.swift.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t } from "#lib/i18n";
 import { useStore } from "#lib/store";
 import { sectionHref } from "#lib/navigation";
@@ -57,7 +57,8 @@ export default function PeopleLocation() {
   }
 
   // Pull down past the top of the list (touch), or keep scrolling up at the top (wheel).
-  useEffect(() => {
+  // Before the first paint, so a pull right after opening isn't lost.
+  useLayoutEffect(() => {
     const node = line.current;
     if (!node) return;
     // Events bubble to the window; the scrolling list is found when one arrives (it may only
@@ -65,22 +66,61 @@ export default function PeopleLocation() {
     const target = window;
     let start: number | null = null;
     let distance = 0;
+    // Refined: the list's own touch, watched from its start: a pull may begin further down and
+    // reach the top on the way. `claimed`: the page keeps the touch, the browser doesn't scroll.
+    let watched: { x: number; y: number } | null = null;
+    let claimed = false;
     let wheel = 0;
     let wheelAt = 0;
     const atTop = () => scrollParent(node).scrollTop <= 0 && (document.scrollingElement?.scrollTop ?? 0) <= 0;
+    const inList = (event: Event) => {
+      const list = node.closest(".shell-stage");
+      return !list || !(event.target instanceof Element) || list.contains(event.target) && !event.target.closest("#context-pane");
+    };
     const touchStart = (event: Event) => {
       const touch = (event as TouchEvent).touches[0];
+      if (REFINED) {
+        const one = (event as TouchEvent).touches.length === 1 && touch && inList(event) && !document.querySelector("dialog[open]");
+        watched = one ? { x: touch.clientX, y: touch.clientY } : null;
+        start = null;
+        distance = 0;
+        claimed = false;
+        setPull(0);
+        return;
+      }
       start = atTop() && touch && !document.querySelector("dialog[open]") ? touch.clientY : null;
       distance = 0;
     };
     const touchMove = (event: Event) => {
       const touch = (event as TouchEvent).touches[0];
+      if (REFINED) {
+        if (!watched || !touch) return;
+        if (start === null) {
+          const down = touch.clientY - watched.y;
+          const across = Math.abs(touch.clientX - watched.x);
+          const top = atTop();
+          // At the top from the start: only a downward move is a pull. Otherwise it begins where the list arrives at its top.
+          if (!top || down <= 0) { watched = { x: touch.clientX, y: touch.clientY }; return; }
+          if (across > down) { watched = null; return; }
+          start = watched.y;
+        }
+        // Safari decides at the first move whether it scrolls: left to it, it stretches the page
+        // and reloads it (pull to refresh) instead of opening the map.
+        if (event.cancelable) { event.preventDefault(); claimed = true; }
+        distance = Math.max(0, touch.clientY - start);
+        setPull(distance);
+        return;
+      }
       if (start === null || !touch) return;
       distance = Math.max(0, touch.clientY - start);
-      setPull(REFINED ? distance : Math.min(distance, PULL_OPEN_PX * 1.5));
+      setPull(Math.min(distance, PULL_OPEN_PX * 1.5));
     };
-    const touchEnd = () => {
-      if (start !== null && distance >= (REFINED ? WHERE_OPEN_PX : PULL_OPEN_PX)) reveal(true);
+    const touchEnd = (event: Event) => {
+      // Cancelled because the browser scrolls after all: the pull still counts. A pull the page had
+      // to itself and that something else cut off (a call, an alert) doesn't.
+      const cancelled = event.type === "touchcancel" && claimed;
+      if (!cancelled && start !== null && distance >= (REFINED ? WHERE_OPEN_PX : PULL_OPEN_PX)) reveal(true);
+      watched = null;
       start = null;
       distance = 0;
       setPull(0);
@@ -100,16 +140,18 @@ export default function PeopleLocation() {
       }
     };
     target.addEventListener("touchstart", touchStart, { passive: true });
-    target.addEventListener("touchmove", touchMove, { passive: true });
+    target.addEventListener("touchmove", touchMove, { passive: !REFINED });
     target.addEventListener("touchend", touchEnd);
+    if (REFINED) target.addEventListener("touchcancel", touchEnd);
     target.addEventListener("wheel", onWheel, { passive: true });
     return () => {
       target.removeEventListener("touchstart", touchStart);
       target.removeEventListener("touchmove", touchMove);
       target.removeEventListener("touchend", touchEnd);
+      target.removeEventListener("touchcancel", touchEnd);
       target.removeEventListener("wheel", onWheel);
     };
-  }, [!!place]);
+  }, [REFINED || !!place]);
 
   useEffect(() => {
     const text = query.trim();
@@ -144,17 +186,18 @@ export default function PeopleLocation() {
     setOptions([]);
   }
 
-  if (!place) return null;
   if (REFINED) return (
     <div ref={line} className="people-location" data-component="PeopleLocation">
       <button type="button" className="people-location-pill" data-testid="people-location-line" aria-haspopup="dialog" aria-expanded={open} onClick={() => reveal(true)}>
         <Lucide name="map-pin" size={18} />
-        <span>{t("people.shownAround", { place })}</span>
+        {/* Without a home city there is nowhere to be shown yet; the map is where it is chosen. */}
+        <span>{place ? t("people.shownAround", { place }) : t("people.locationCityPlaceholder")}</span>
         <Lucide name="chevron-down" size={18} />
       </button>
       {open || pull ? <PeopleWhere pull={open ? null : pull} onClose={() => setOpen(false)} /> : null}
     </div>
   );
+  if (!place) return null;
   return (
     <div className="people-location" data-component="PeopleLocation" data-open={open || undefined}>
       <div ref={line} className="people-location-pull" style={{ height: pull ? `${pull}px` : undefined }} aria-hidden="true">

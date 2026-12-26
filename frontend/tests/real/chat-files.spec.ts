@@ -11,6 +11,7 @@ import { open as openFile, readFile, stat } from 'node:fs/promises';
 import { mockPlaces } from '../contact-helpers';
 import { documentFiles, svgFile } from '../fixtures/document-attachments.mjs';
 import { proofCaptions } from './proof';
+import { placeSheet, typePlace } from '../met-place';
 import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signedIn, signUp, type Account } from './backend';
 
 import { samplePdf } from '../../src/lib/components/ChatPdfViewer.preview';
@@ -450,13 +451,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
       throw new Error(`${error.message}\nQR requests: ${qrAnswers.join(' | ') || 'none'}`);
     });
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
-    // After a scan the picker may already be open (it tries the location by itself).
-    const addPlace = b.getByRole('button', { name: /Add where you met/ });
-    const place = b.getByRole('textbox', { name: 'Where did you meet?' });
-    await expect(addPlace.or(place).first()).toBeVisible({ timeout: 15_000 });
-    if (await addPlace.isVisible()) await addPlace.click();
-    await place.fill('Zebra Loft Testplace');
-    await place.press('Enter');
+    await typePlace(b, placeSheet(b), 'Zebra Loft Testplace');
     await b.getByRole('button', { name: 'Save and share' }).click();
     await showToCamera(b, null);
     await a.goto('/#people');

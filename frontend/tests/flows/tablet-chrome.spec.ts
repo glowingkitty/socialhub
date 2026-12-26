@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectBackdrop } from '../refined';
+import { expectBackdrop, inNewLook } from '../refined';
 import { openLatestOwnPost } from '../latest-own-post';
 
 /**
@@ -38,13 +38,22 @@ test('another profile: its view buttons share the row too', async ({ page }) => 
   const profile = page.locator('.profile-page');
   await profile.getByRole('tab', { name: 'Posts' }).click();
   const bar = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
-  const filter = (await profile.locator('button.filter-fab').boundingBox())!;
-  const map = (await profile.locator('button.map-fab').boundingBox())!;
-  for (const button of [filter, map]) {
-    expect(Math.abs(button.y + button.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(2);
-    expect(button.x + button.width).toBeLessThanOrEqual(bar.x);
+  if (await inNewLook(page)) {
+    // One filter button above the posts, clear of the tab bar; nothing beside the bar.
+    const views = profile.getByRole('group', { name: 'Profile post views' });
+    await expect(views.getByRole('button')).toHaveCount(1);
+    const filter = (await views.getByRole('button', { name: 'Search and filter' }).boundingBox())!;
+    expect(filter.y + filter.height).toBeLessThanOrEqual(bar.y);
+    expect((await shown(page)).filter((button) => button.left < bar.x)).toEqual([]);
+  } else {
+    const filter = (await profile.locator('button.filter-fab').boundingBox())!;
+    const map = (await profile.locator('button.map-fab').boundingBox())!;
+    for (const button of [filter, map]) {
+      expect(Math.abs(button.y + button.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(2);
+      expect(button.x + button.width).toBeLessThanOrEqual(bar.x);
+    }
+    expect(map.x + map.width).toBeLessThanOrEqual(filter.x);
   }
-  expect(map.x + map.width).toBeLessThanOrEqual(filter.x);
   await page.screenshot({ path: 'test-results/tablet/profile.png' });
   await page.goto('/?panel=profile:me#posts');
   const add = page.locator('.profile-post-compose-fab');
@@ -59,7 +68,9 @@ test('Post details is a small bottom sheet over a page that steps back', async (
   await pin.locator('[data-post-action="audience"]').click();
   const sheet = page.getByRole('dialog', { name: 'Post details' });
   await expect(sheet.getByRole('button', { name: 'Change who can see this' })).toBeInViewport();
-  await expect.poll(async () => { const box = (await sheet.boundingBox())!; return Math.round(box.y + box.height); }).toBe(1194);
+  // In the new look sheets float as a card on tablets, 24 px above the edge (docs/ui/refined/README.md).
+  const bottom = await inNewLook(page) ? 1194 - 24 : 1194;
+  await expect.poll(async () => { const box = (await sheet.boundingBox())!; return Math.round(box.y + box.height); }).toBe(bottom);
   const box = (await sheet.boundingBox())!;
   expect(box.height, 'only as tall as its content').toBeLessThan(400);
   await expectBackdrop(sheet);

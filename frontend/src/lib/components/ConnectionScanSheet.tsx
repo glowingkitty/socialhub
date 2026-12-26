@@ -12,6 +12,8 @@ import { useStore } from "#lib/store";
 import type { MeetingPlace, SavedContact } from "#lib/types";
 import Modal from "#lib/Modal";
 import PlacePicker from "./PlacePicker";
+import PlaceSheet from "./PlaceSheet";
+import { REFINED } from "#lib/refined";
 import { linkMeetingPlace } from "#lib/met-default";
 import { resolveMetDefault } from "#lib/met-context";
 import "./ConnectionScanSheet.css";
@@ -132,16 +134,22 @@ export default function ConnectionScanSheet() {
     };
   }, [code]);
 
+  /** Where you met, privately in your record and to the person you just met; nothing without the tap. */
+  async function savePlace(place: MeetingPlace) {
+    if (!preview || !contact) return;
+    const draft = { ...draftFromContact(contact), meetingPlace: { ...linkMeetingPlace(place, demo.spaces), date: contact.meetingPlace?.date ?? new Date().toISOString() } };
+    await backend().contacts.save(draft, contact.id);
+    const wire = toCoreForm(draft, contact).met;
+    if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);
+  }
+
   async function finish(share: boolean) {
     if (saving || closing) return;
     if (share && place && preview && contact) {
       setSaving(true);
       setError("");
       try {
-        const draft = { ...draftFromContact(contact), meetingPlace: { ...linkMeetingPlace(place, demo.spaces), date: contact.meetingPlace?.date ?? new Date().toISOString() } };
-        await backend().contacts.save(draft, contact.id);
-        const wire = toCoreForm(draft, contact).met;
-        if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);
+        await savePlace(place);
       } catch (failure) {
         setError(friendlyError(failure, t("addContact.sharePlaceFailed")));
         return;
@@ -160,6 +168,9 @@ export default function ConnectionScanSheet() {
       <strong>{preview.draft.name}</strong>
     </div>
   ) : null;
+  if (REFINED && connected) return <PlaceSheet heading={t("addContact.whereDidYouMeet")} ask value={place} purpose="met" locate="granted"
+    action={{ icon: "check", label: t("addContact.saveAndShare") }} skip={t("addContact.skip")} failed={t("addContact.sharePlaceFailed")}
+    onDone={async (chosen) => { await savePlace(chosen); close(); }} onClose={close} />;
   return (
     <Modal className="local-profile-sheet connection-scan-sheet" aria-labelledby="connection-scan-title"
       animateOpening={false} onClose={connected ? () => void finish(false) : close}

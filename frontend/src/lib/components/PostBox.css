@@ -14,6 +14,8 @@
   background: transparent; box-shadow: none; resize: none; overflow: hidden; font-size: 17px; line-height: 24px; color: var(--ink); transition: none;
 }
 [data-design="refined"] .post-composer[data-expanded] .post-box-text textarea.composer-field-surface { height: 27px; min-height: 27px; padding: 0 6px; font-size: 18px; line-height: 1.45; }
+/* Without the cursor only the frame closes: a written text keeps its size and stays whole (owner, build 14). */
+[data-design="refined"] .post-composer:not([data-expanded]) .post-box-text textarea.composer-field-surface:not(:placeholder-shown) { padding-block: 11px; font-size: 18px; line-height: 1.45; }
 [data-design="refined"] .post-composer .post-box-text textarea.composer-field-surface:focus-visible { outline: none; }
 [data-design="refined"] .post-composer .post-box-text[data-closable] textarea.composer-field-surface { padding-inline-end: 46px; }
 [data-design="refined"] .post-composer[data-expanded] .post-box-text textarea.composer-field-surface:placeholder-shown { height: 78px; }
@@ -138,3 +140,9 @@
 [data-design="refined"] .post-poll-editor .poll-editor-row .button { min-width: 40px; min-height: 40px; padding: 0; border: 0; background: none; }
 [data-design="refined"] .post-poll-editor .poll-editor-actions .button { min-height: 44px; border: 0; background: var(--sheet-field); }
 @media (prefers-reduced-motion: reduce) { .post-box-network { transition: none; } }
+
+/* Closed with ×: one line of the text and small signs for the rest; the draft stays (owner, 25 Dec 2026). */
+[data-design="refined"] .post-composer[data-closed] > :not(.post-box-text, .post-box-kept, .post-box-tools, .composer-restriction, dialog) { display: none; }
+[data-design="refined"] .post-composer[data-closed]:not([data-expanded]) .post-box-text textarea.composer-field-surface:not(:placeholder-shown) { height: 50px; min-height: 50px; padding-block: 11px; font-size: 18px; line-height: 28px; }
+.post-box-kept { justify-self: start; display: flex; gap: 14px; margin: 0 8px; padding: 8px 14px; border-radius: 18px; background: var(--surface-strong); color: var(--accent); font-size: .875rem; font-weight: var(--weight-semibold); }
+.post-box-kept > span { display: flex; align-items: center; gap: 5px; }

@@ -115,8 +115,11 @@ test('SocialHub person you have met: wide Message and the connection menu, no Fo
   // "You met at" opens About me and scrolls to the We met here card.
   await expect(pane.getByRole('tab', { name: 'Posts' })).toHaveAttribute('aria-selected', 'true');
   if (refined) {
-    // The card changes the place; About me still has it with its map.
+    // The card opens the space page; its pencil changes the place. About me still has it with its map.
     await header.getByRole('button', { name: /^You met here.*xHain Hack & Makespace/ }).click();
+    await expect(page).toHaveURL(/panel=space(:|%3A)xhain/);
+    await page.goBack();
+    await header.getByRole('button', { name: 'Change where you met' }).click();
     await expect(page.getByRole('dialog', { name: 'xHain Hack & Makespace' })).toBeVisible();
     await page.keyboard.press('Escape');
     await pane.getByRole('tab', { name: 'About me' }).click();

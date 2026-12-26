@@ -14,11 +14,18 @@ import "./ContactForm.css";
 import PlatformIcon, { linkText, platformName } from "./PlatformIcon";
 import { t } from "#lib/i18n";
 import PlacePicker from "./PlacePicker";
+import MetCard from "./MetCard";
+import MetPicture from "./MetPicture";
+import MetSheet from "./MetSheet";
+import PlaceSheet from "./PlaceSheet";
+import Lucide from "./Lucide";
+import { nearestOf, nearPlaces } from "#lib/near-places";
+import { REFINED } from "#lib/refined";
 import { linkMeetingPlace } from "#lib/met-default";
 import { resolveMetDefault } from "#lib/met-context";
 import HomeAddressInput from "./HomeAddressInput";
 import { platformInfo, type TypedPlatform } from "#lib/contact-links";
-import { addressCity, cityAt, cityPoint, knownCity } from "#lib/places";
+import { addressCity, cityAt, cityPoint, currentPosition, knownCity, locationGranted } from "#lib/places";
 import { photoUrl } from "#lib/photo-store";
 import { demo, type ContactDraft } from "#lib/demo";
 import type { HomeAddress, MeetingPlace, SavedContact } from "#lib/types";
@@ -70,6 +77,8 @@ export default function ContactForm(props: Props) {
   const draft = props.draft ?? ownDraft!;
   const onChange: DraftUpdate = props.onChange ?? ((update) => setOwnDraft((current) => update(current!)));
   const [error, setError] = useState("");
+  /** Refined: the sheet about where you met is open: the places around you, or the chosen one with its date. */
+  const [placing, setPlacing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [photoFile, setPhotoFile] = useState<File>();
   const [openPlatform, setOpenPlatform] = useState<string | null>(null);
@@ -144,10 +153,23 @@ export default function ContactForm(props: Props) {
     return () => { live = false; };
   }, []);
 
+  // After a scan (refined): the nearest place, when the position is already allowed. The old picker does this itself.
+  useEffect(() => {
+    if (!REFINED || !props.autoLocate || draft.meetingPlace) return;
+    let live = true;
+    void (async () => {
+      if (!await locationGranted()) return;
+      const { coords } = await currentPosition();
+      const near = nearestOf(await nearPlaces({ latitude: coords.latitude, longitude: coords.longitude }));
+      if (live && near) onChange((current) => current.meetingPlace ? current : { ...current, meetingPlace: linkMeetingPlace(near.place, demo.spaces) });
+    })().catch(() => undefined);
+    return () => { live = false; };
+  }, [props.autoLocate]);
+
   function changePlace(place: MeetingPlace | null) {
     // A map place that is clearly one of SocialHub's spaces is stored linked to it.
     const linked = place ? linkMeetingPlace(place, demo.spaces) : null;
-    onChange((current) => ({ ...current, meetingPlace: linked ? { ...linked, date: current.meetingPlace?.date } : null }));
+    onChange((current) => ({ ...current, meetingPlace: linked ? { ...linked, date: linked.date ?? current.meetingPlace?.date } : null }));
     if (!place || (place.city && place.country) || place.latitude === undefined || place.longitude === undefined) return;
     const { latitude, longitude } = place;
     void cityAt(latitude, longitude).then((label) => {
@@ -211,9 +233,16 @@ export default function ContactForm(props: Props) {
       />
     </label>
   );
-  const placeFields = (
+  const met = draft.meetingPlace;
+  const placeFields = REFINED ? (
+    <div className="contact-met">
+      {met ? <MetCard place={met} picture={<MetPicture place={met} />} onEdit={() => setPlacing(true)} />
+        : <button type="button" className="contact-met-add" onClick={() => setPlacing(true)}><Lucide name="map-pin" size={20} />{t("places.metAdd")}</button>}
+      {met ? <button type="button" className="contact-met-remove" aria-label={t("places.remove")} title={t("places.remove")} onClick={() => changePlace(null)}><Lucide name="x" size={18} /></button> : null}
+    </div>
+  ) : (
     <>
-            <PlacePicker
+      <PlacePicker
         previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])}
         value={draft.meetingPlace}
         onChange={changePlace}
@@ -402,17 +431,7 @@ export default function ContactForm(props: Props) {
                 data-component="ContactForm"
               />
             </label>
-            <PlacePicker
-              previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])}
-              value={draft.meetingPlace}
-              onChange={changePlace}
-              autoLocate={props.autoLocate}
-              socialhub={socialhub}
-              fallback={placeFallback}
-            />
-            {draft.meetingPlace ? <MeetingDateInput key={draft.meetingPlace.name} value={draft.meetingPlace.date}
-              onChange={(date) => onChange((current) => current.meetingPlace
-                ? { ...current, meetingPlace: { ...current.meetingPlace, date } } : current)} /> : null}
+            {placeFields}
             <HomeAddressInput
               allowCity
               value={draft.homeAddress ?? null}
@@ -475,6 +494,9 @@ export default function ContactForm(props: Props) {
       </form>
       {photoFile ? <ContactImageCrop file={photoFile} shape="picture" onCancel={() => setPhotoFile(undefined)}
         onSave={(photo) => { onChange((current) => ({ ...current, photo })); setPhotoFile(undefined); }} /> : null}
+      {placing && !met ? <PlaceSheet heading={t("addContact.whereDidYouMeet")} ask purpose="met" locate="ask" around={placeFallback}
+        action={{ icon: "check", label: t("common.save") }} onDone={(place) => { changePlace(place); setPlacing(false); }} onClose={() => setPlacing(false)} /> : null}
+      {placing && met ? <MetSheet name={draft.name.trim().split(/\s+/)[0]} value={draft.meetingPlace} onSave={changePlace} onClose={() => setPlacing(false)} /> : null}
     </section>
   );
 }

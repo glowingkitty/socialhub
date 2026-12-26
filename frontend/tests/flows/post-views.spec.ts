@@ -1,7 +1,7 @@
 import { expect, test } from '../motion';
 import { mockPlaces } from '../contact-helpers';
 import * as fixtures from '../../src/lib/fixtures';
-import { postSearch, viewControl } from '../post-views';
+import { postSearch, profileView, viewControl } from '../post-views';
 import { inNewLook } from '../refined';
 
 test('Posts switches between grouped list, grid and map and opens the selected post', async ({ page }) => {
@@ -74,7 +74,7 @@ test('profiles have independent posts and events views, maps and filters', async
   const tiles = profile.locator('.post-grid-tile');
   await expect(tiles.first()).toBeVisible();
   expect(await tiles.evaluateAll((elements) => [...new Set(elements.map((element) => element.getAttribute('data-author-id')))])).toEqual(['lena']);
-  for (const name of ['Search and filter', 'Show map', 'Show list']) {
+  for (const name of await inNewLook(page) ? ['Search and filter'] : ['Search and filter', 'Show map', 'Show list']) {
     await expect(postControls.getByRole('button', { name, exact: true })).toBeVisible();
   }
   await tiles.first().click();
@@ -99,7 +99,7 @@ test('profiles have independent posts and events views, maps and filters', async
   await detail.getByRole('button', { name: 'Back to Lena' }).click();
   await expect(tiles.first()).toBeVisible();
 
-  await postControls.getByRole('button', { name: 'Show list' }).click();
+  await profileView(postControls, 'Show list');
   await expect(profile.locator('.post-entry').first()).toBeVisible();
   await postControls.getByRole('button', { name: 'Search and filter' }).click();
   const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
@@ -109,7 +109,7 @@ test('profiles have independent posts and events views, maps and filters', async
   // counts to 0, which contradicts the toBeVisible below and the fixture).
   await expect(profile.locator('.post-entry')).toHaveCount(1);
   await expect(profile.locator('.post-entry')).toContainText('printing table');
-  await postControls.getByRole('button', { name: 'Show map' }).click();
+  await profileView(postControls, 'Show map');
   const postsMap = profile.getByRole('region', { name: 'Map of posts' });
   // A pin's name may start with the post time when zoomed in (83e36419); it names the match.
   await expect(postsMap.getByRole('button', { name: /Lena: I filmed a few seconds at the printing table/ })).toBeVisible();
@@ -124,11 +124,17 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(miniMap).toBeVisible();
   const scoped = fixtures.events.filter((event) => event.attendees.includes('lena'));
   await expect(events.locator('.gathering, .item-card')).toHaveCount(scoped.length);
-  await eventControls.getByRole('button', { name: 'Show map' }).click();
+  // Refined, the small map opens with a tap and only the filters have a button.
+  if (await inNewLook(page)) {
+    await expect(miniMap.locator('.leaflet-marker-icon').first()).toBeVisible();
+    await miniMap.click({ position: { x: 12, y: 12 } });
+  }
+  else await eventControls.getByRole('button', { name: 'Show map' }).click();
   await expect(profile.locator('.section-map-wrap.expanded')).toBeVisible();
   await expect(eventControls.locator('.grid-fab')).toHaveCount(0);
   await eventControls.getByRole('button', { name: 'Hide map' }).click();
   await expect(profile.locator('.section-map-wrap.expanded')).toHaveCount(0);
+  if (await inNewLook(page) && scoped.length < 5) { await expect(eventControls.getByRole('button', { name: 'Search and filter' })).toHaveCount(0); return; }
   await eventControls.getByRole('button', { name: 'Search and filter' }).click();
   const eventFilter = page.getByRole('dialog', { name: 'Filter events' });
   await eventFilter.getByLabel('Search events', { exact: true }).fill(scoped[0].title);

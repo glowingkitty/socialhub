@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { spacePhotoUrl } from "./SpacePhotos";
 import CatalogRemoval from "./CatalogRemoval";
 import CommunityMap from "./CommunityMap";
@@ -10,6 +11,7 @@ import TypePicture from "./TypePicture";
 import { useItemPicture } from "#lib/item-picture";
 import { distanceOf } from "#lib/space-facts";
 import { t } from "#lib/i18n";
+import { reducedMotion } from "#lib/motion";
 import type { EventItem, SpaceItem, SpacePhoto } from "#lib/types";
 import "./OpenedItem.css";
 
@@ -59,14 +61,22 @@ export function MapCard({ item, kind, name, address, distance, canNavigate = tru
   </div>;
 }
 
+/** From the head to one of the sections below: chosen, moved into view and focused. The app moves the page, so the bars stay. */
+export function goToSection(from: HTMLElement, choose: () => void) {
+  const page = from.closest(".opened-item");
+  flushSync(choose);
+  page?.querySelector<HTMLElement>('.profile-sections-bar [role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+  page?.querySelector(".profile-sections-bar")?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+}
+
 /** Several pictures beside each other; every one keeps its credit and its removal request. */
-export function PictureMosaic({ photos, title, onOpen, limit }: { photos: SpacePhoto[]; title: string; onOpen?: () => void; limit?: number }) {
+export function PictureMosaic({ photos, title, onOpen, limit }: { photos: SpacePhoto[]; title: string; onOpen?: (from: HTMLElement) => void; limit?: number }) {
   const [failed, setFailed] = useState<string[]>([]);
   const shown = photos.filter(({ id }) => !failed.includes(id)).slice(0, limit);
   return <div className="picture-mosaic" data-count={Math.min(shown.length, 4)}>
     {shown.map((photo, index) => {
       const image = <img src={spacePhotoUrl(photo)} alt={t("requests.catalogPhoto", { title })} loading={index > 2 ? "lazy" : undefined} decoding="async" onError={() => setFailed((ids) => [...ids, photo.id])} />;
-      return onOpen ? <button type="button" key={photo.id} onClick={onOpen}>{image}</button> : <figure key={photo.id}>{image}</figure>;
+      return onOpen ? <button type="button" key={photo.id} onClick={(event) => onOpen(event.currentTarget)}>{image}</button> : <figure key={photo.id}>{image}</figure>;
     })}
   </div>;
 }

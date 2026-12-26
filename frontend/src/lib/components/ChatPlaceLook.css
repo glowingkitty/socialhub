@@ -1,0 +1,11 @@
+.chat-place-look { position: relative; width: min(17.5rem, calc(100% + 28px)); margin: -10px -14px 6px; }
+.chat-place-look-open { display: block; width: 100%; padding: 0; background: none; color: var(--ink); text-align: start; }
+.chat-place-look-picture { display: block; height: 124px; overflow: hidden; border-radius: 20px 20px 0 0; }
+.chat-place-look-picture > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.chat-place-look-text { display: grid; align-content: center; min-height: 58px; padding: 10px 14px 2px; font-size: .9375rem; line-height: 1.35; overflow-wrap: anywhere; }
+.chat-place-look[data-navigate] .chat-place-look-text { padding-inline-end: 66px; }
+.bubble[data-component="MessageBubble"] .chat-place-look-text strong { font-size: inherit; font-weight: var(--weight-semibold); }
+.chat-place-look-text > span { color: var(--muted); font-size: .8125rem; }
+.chat-place-look-navigate { position: absolute; inset-inline-end: 12px; top: 134px; }
+button.chat-place-look-open:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; border-radius: 20px; }
+.chat-place-look-navigate .navigate-round.round-button[data-component] { background: var(--surface); }

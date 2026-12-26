@@ -5,6 +5,7 @@
 // contrasting colour in every palette and in light and dark mode. Native: PostSheetUITests.
 import { searchField, viewButton } from '../helpers';
 import { isRefined } from '../post-composer';
+import { profileView } from '../post-views';
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 
@@ -15,6 +16,7 @@ async function openPostsMapPin(page: Page) {
     // Search has its own row; it steps aside for the view buttons once closed, the words stay.
     await page.getByRole('button', { name: 'Search this section' }).click();
     await searchField(page, 'Search posts').fill('A table full of half-finished ideas');
+    await page.keyboard.press('Enter');
   } else {
     await page.getByRole('button', { name: 'Search and filter' }).click();
     await page.getByRole('textbox', { name: 'Search posts' }).fill('A table full of half-finished ideas');
@@ -96,7 +98,7 @@ test('profile maps open the same sheet for a post pin', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/?panel=profile:me#posts');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('button', { name: 'Show map', exact: true }).click();
+  await profileView(profile.getByRole('group', { name: 'Profile post views' }), 'Show map');
   const map = profile.getByRole('region', { name: 'Map of posts' });
   await expect(map).toBeVisible();
   const pin = map.getByRole('button', { name: /: / }).first();

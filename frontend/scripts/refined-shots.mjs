@@ -120,7 +120,7 @@ try {
       if (name === "person-reach") { await page.locator(".reach-toggle button").click(); await page.waitForTimeout(300); }
       if (["app-relation", "app-met", "app-place"].includes(name)) {
         await page.locator('[data-person-id="lena"] .profile-card, [data-person-id="lena"]').first().click();
-        await page.locator(name === "app-relation" ? ".relation-button" : ".met-card").click();
+        await page.locator(name === "app-relation" ? ".relation-button" : ".met-card-edit").click();
         if (name === "app-place") await page.locator(".met-sheet-field").click();
         await page.waitForTimeout(900);
       }

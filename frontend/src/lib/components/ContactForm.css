@@ -450,3 +450,8 @@
   align-items: center;
   pointer-events: auto;
 }
+
+.contact-met { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.contact-met-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 18px; border-radius: 26px; background: var(--surface); color: var(--ink); font-size: 1rem; font-weight: var(--weight-semibold); }
+.contact-met-add > svg { color: var(--accent); }
+.contact-met-remove { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--surface-strong); color: var(--ink); }
