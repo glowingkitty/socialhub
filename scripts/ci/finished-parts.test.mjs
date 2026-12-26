@@ -24,7 +24,7 @@ test('only a finished run of the right commit with all its results counts', () =
 });
 
 test('a red test with a written cause does not block only while live is red with the same error at least as often', () => {
-  const entry = { error: ['chat not found'], cause: 'c', fix: 'f', owner: 'o', due: '2026-12-29' };
+  const entry = { error: ['chat not found'], cause: 'c', proof: 'p', fix: 'f', owner: 'o', due: '2026-12-29' };
   const now = new Date('2026-12-26T18:00:00Z');
   const go = (here, live, more = {}) => verdict({ title: 'tests/real/x.spec.ts › photo', entry, now, here: here.map((one) => realRun(log(mine, one), mine)), live: live.map((one) => realRun(log(theirs, one), theirs)), ...more });
   const [one, none] = [{ red: 1, green: 23 }, { green: 24 }];
@@ -37,5 +37,6 @@ test('a red test with a written cause does not block only while live is red with
   assert.match(go([{ red: 1, green: 3 }], [one]).why, /too few/);
   assert.match(go([one], [one], { entry: undefined }).why, /not written down/);
   assert.match(go([one], [one], { entry: { ...entry, owner: '' } }).why, /not complete/);
+  assert.match(go([one], [one], { entry: { ...entry, proof: '' } }).why, /not proven/);
   assert.match(go([one], [one], { now: new Date('2026-12-30T00:00:00Z') }).why, /overdue/);
 });

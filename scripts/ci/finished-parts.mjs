@@ -36,7 +36,7 @@ export function realRun(log, revision, name = 'the log') {
 /**
  * The verdict on a red test: `here` and `live` are finished runs of the candidate and of the live version, the first runs of both
  * included. Counted per test in all window sizes, alike on both sides. It does not block only if its cause is written down
- * (entry: error, cause, fix, owner, due), every red run has that error, and live is red at least as often.
+ * (entry: error, cause, proof, fix, owner, due), every red run has that error, and live is red at least as often.
  */
 export function verdict({ title, here, live, entry, now = new Date(), least = 20 }) {
   const count = (runs) => {
@@ -49,6 +49,7 @@ export function verdict({ title, here, live, entry, now = new Date(), least = 20
   const says = `candidate ${a.red} of ${a.total} red, live ${b.red} of ${b.total} red`;
   const no = !entry ? 'its cause is not written down'
     : ['cause', 'fix', 'owner', 'due'].some((field) => !entry[field]) || !entry.error?.length ? 'its written cause is not complete'
+      : !entry.proof ? 'its written cause is not proven yet'
       : entry.due < now.toISOString().slice(0, 10) ? 'its repair is overdue'
         : Math.min(a.total, b.total) < least ? `too few repeats, at least ${least} on both sides`
           : a.same !== a.red ? 'the candidate is also red with another error'

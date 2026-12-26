@@ -22,10 +22,11 @@
     "element(s) not found",
     "names.source}), Chat$`) })).toBeVisible({ timeout: 60_000 });"
    ],
-   "cause": "the test ends the connection before anyone has added this browser to the chat; nobody can add it afterwards, and the share window rightly leaves the chat out",
+   "cause": "read from the code: the test ends the connection before anyone has added this browser to the chat; nobody can add it afterwards, and the share window rightly leaves the chat out",
    "fix": "fcb20710f",
    "owner": "5d11144d",
-   "due": "2026-12-29"
+   "due": "2026-12-29",
+   "proof": ""
   }
  ]
 }
