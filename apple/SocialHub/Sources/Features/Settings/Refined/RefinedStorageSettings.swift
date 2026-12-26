@@ -136,12 +136,17 @@ struct RefinedStorageSettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .confirmationDialog(MediaSyncLogic.Copy.deleteChatTitle, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                            titleVisibility: .visible, presenting: confirming) { item in
-            Button(MediaSyncLogic.Copy.deleteFile, role: .destructive) { model.deleteStoredChatMedia(item.chat.chat) }
-            Button(MediaSyncLogic.Copy.cancel, role: .cancel) {}
-        } message: { item in
-            Text(MediaSyncLogic.Copy.deleteChatBody(files: item.chat.files, bytes: item.chat.size, title: item.title))
+        .refinedSheet(item: $confirming) { item in
+            RefinedSheet(title: MediaSyncLogic.Copy.deleteChatTitle, identifier: "storage-confirm", close: { confirming = nil }) {
+                VStack(alignment: .leading, spacing: 12) {
+                    RefinedSettingsNote(MediaSyncLogic.Copy.deleteChatBody(files: item.chat.files, bytes: item.chat.size, title: item.title),
+                                        identifier: "storage-confirm-body")
+                    RefinedSmallButton(title: MediaSyncLogic.Copy.deleteFile, kind: .danger, identifier: "storage-confirm-delete") {
+                        confirming = nil
+                        model.deleteStoredChatMedia(item.chat.chat)
+                    }
+                }
+            }
         }
     }
 

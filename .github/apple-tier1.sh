@@ -34,7 +34,9 @@ common=(-project apple/SocialHub.xcodeproj -scheme "$scheme" -derivedDataPath "a
 if [[ "$phase" == build ]]; then
   action=build
   if [[ -n "$selected" ]]; then action=build-for-testing; fi
-  exec xcodebuild "${common[@]}" -destination "generic/platform=$generic" "$action" -quiet
+  # Lists every compile error in one run instead of stopping at the first file.
+  exec xcodebuild "${common[@]}" 'OTHER_SWIFT_FLAGS=$(inherited) -continue-building-after-errors' \
+    -destination "generic/platform=$generic" "$action" -quiet -IDEBuildingContinueBuildingAfterErrors=YES
 fi
 [[ "$phase" == test ]] || exit 2
 destination="$(python3 -I .github/apple-daily.py destination "$device")"
