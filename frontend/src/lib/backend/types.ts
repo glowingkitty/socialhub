@@ -291,6 +291,8 @@ export interface ChatBackend {
    * this chat's scope (progress per chunk), then send one message with them. Accounts only.
    */
   cancelSend?(chatId: string, messageId: string, items: import("../chat-media").ChatItem[], submitted: boolean): Promise<boolean>;
+  /** Whether this device is in the chat and can send; joins if it was added meanwhile. No request when it is. */
+  ready?(chatId: string): Promise<boolean>;
   sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string; messageId?: string; signal?: AbortSignal; onSubmit?: () => void }): Promise<string>;
   /** A sticker from the app's packs (its id travels encrypted; each side draws its own artwork). */
   sendSticker?(chatId: string, sticker: import("../types").MessageSticker, messageId?: string, signal?: AbortSignal): Promise<void>;

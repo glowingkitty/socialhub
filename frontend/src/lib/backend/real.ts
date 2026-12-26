@@ -1,3 +1,4 @@
+import { lookDue } from "../chat-enrolment";
 import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined, interestedIds } from "../join-state";
@@ -1318,6 +1319,8 @@ type ChatRow = { id: string; sequence?: number; last_activity_at?: string | null
 let chatRefresh: Promise<ChatRow[]> | undefined;
 const loadedChats = new Set<string>();
 const lastChatMaintenance = new Map<string, number>();
+/** Early looks for missing devices per chat (lib/chat-enrolment.ts). */
+const earlyLooks = new Map<string, number>();
 /** When this device last looked at a group's invite-link join requests. */
 const lastJoinPass = new Map<string, number>();
 /** Group photos (object URLs) by chat, with the record version they belong to. */
@@ -1463,7 +1466,7 @@ function refreshChats(): Promise<ChatRow[]> {
     void loadGroupPhotos(photos);
     void refreshPreviews(stale);
     const ids = chats.map(({ id }) => id);
-    void enrolPending(ids).then(() => maintainAll(ids));
+    void enrolPending(ids).then(() => maintainAll(chats));
     return chats;
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;
@@ -1509,20 +1512,25 @@ function chatOrder() {
 
 /**
  * Adds this account's and the other person's newly signed-in devices to every chat, not only the
- * open one, at most every 10 minutes per chat. A new device can't add itself: until a device
+ * open one, every 10 minutes per chat and sooner in a chat with new activity
+ * (lib/chat-enrolment.ts). A new device can't add itself: until a device
  * already in the chat does this, it can read but not send (Marco's "Not sent · Retry", 5 Dec
  * 2026; crates/socialhub-server/tests/apple_core.rs `a_newly_signed_in_device_…`).
  */
 let maintaining = false;
-async function maintainAll(ids: string[]) {
+async function maintainAll(rows: ChatRow[]) {
+  const ids = rows.map(({ id }) => id);
   if (maintaining) return;
   maintaining = true;
   try {
     await core("community_history_sync").catch(() => {});
     let added = false;
-    for (const id of ids) {
+    for (const { id, last_activity_at } of rows) {
       const now = Date.now();
-      if (now - (lastChatMaintenance.get(id) ?? 0) < 600_000) continue;
+      const at = lastChatMaintenance.get(id);
+      const due = lookDue(now, at === undefined ? undefined : { at, early: earlyLooks.get(id) ?? 0 }, last_activity_at);
+      if (!due) continue;
+      if (due === "early") earlyLooks.set(id, (earlyLooks.get(id) ?? 0) + 1);
       lastChatMaintenance.set(id, now);
       const result = await core<{ changed?: boolean }>("group_maintain", { id, limit: 40 }).catch(() => null);
       if (result?.changed) added = true;
@@ -1550,10 +1558,12 @@ async function enrolPending(ids: string[]) {
   lastEnrolPass = Date.now();
   const result = await core<{ pending?: string[] }>("chats_enrol", { ids }).catch(() => null);
   if (!result) return;
-  const pending = new Set(result.pending ?? []);
+  markEnrolling(ids, result.pending);
+}
+function markEnrolling(ids: string[], pending: string[] = []) {
   for (const chat of demo.conversations) {
     if (!ids.includes(chat.id)) continue;
-    const waiting = pending.has(chat.id) || undefined;
+    const waiting = pending.includes(chat.id) || undefined;
     if (chat.enrolling !== waiting) chat.enrolling = waiting;
   }
 }
@@ -3550,6 +3560,11 @@ const realBackend: Backend = {
   },
   chats: {
     refresh: () => refreshChats().then(() => {}),
+    async ready(id) {
+      const result = await core<{ pending?: string[] }>("chats_enrol", { ids: [id] });
+      markEnrolling([id], result.pending);
+      return !result.pending?.includes(id);
+    },
     async create(id) {
       // One-to-one only: a group with just this person in it is not their chat.
       const existing = demo.conversations.find((chat) => !chat.group && chat.personIds.length === 1 && chat.personIds[0] === id);
