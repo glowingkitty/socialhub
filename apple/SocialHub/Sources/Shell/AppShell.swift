@@ -145,9 +145,9 @@ struct AppShell: View {
             let screen = ScreenLayout(proxy)
             let wide = screen.wide
             let addContactOpen = model.section == .addContact
-            let paneOpen = wide && model.topRoute != nil && !addContactOpen
-            // The share page is full-screen on phones (no top bar or bottom bar), like the web.
-            let shareFull = !wide && model.topRoute == .shareProfile
+            // The refined share page covers the whole window on a Mac and iPad too.
+            let shareFull = (!wide || RefinedDesign.isOn) && model.topRoute == .shareProfile
+            let paneOpen = wide && model.topRoute != nil && !addContactOpen && !shareFull
             let ownPane = model.topRoute?.isOwnProfile == true
             let hidden = chromeHidden && !paneOpen && !keepControlsVisible
             // Phones: the menu, share and profile buttons sit over the page and covered the first line
@@ -184,7 +184,7 @@ struct AppShell: View {
                                       restore: revealControls, backAtTop: backAtTop, chatOwnsTop: chatOwnsTop,
                                       navShown: navShown, keyboardOpen: keyboardOccupiesBottom, keyboardTop: keyboardTop)
             // Web: bottom = max(10px, safe-area inset); this view already sits inside the safe area.
-            let navBottom = max(0, (wide ? 14 : 10) - proxy.safeAreaInsets.bottom)
+            let navBottom = max(0, (RefinedDesign.isOn ? (wide ? 20 : 16) : (wide ? 14 : 10)) - proxy.safeAreaInsets.bottom)
             // Bound the concrete layout value carried through the long chain of shell modifiers.
             AnyView(ZStack(alignment: .topLeading) {
                 theme.page.ignoresSafeArea()
@@ -220,9 +220,9 @@ struct AppShell: View {
                     sectionHost(width: width, wide: wide, paneOpen: false)
                         .offset(x: !wide && popDrag > 0 && routes.count == 1 ? behind : 0)
                         .overlay { if !wide && popDrag > 0 && routes.count == 1 { Color.black.opacity(shade).ignoresSafeArea().allowsHitTesting(false) } }
-                        .accessibilityHidden(!wide && model.topRoute != nil)
+                        .accessibilityHidden((!wide || shareFull) && model.topRoute != nil)
                         .zIndex(model.sectionModalOpen && (wide || model.topRoute == nil) ? 4 : 0)
-                    if let route = model.topRoute, !wide {
+                    if let route = model.topRoute, !wide || shareFull {
                         // The last page, and while swiping back the one behind it too (keyed by its
                         // place in the history, so it stays the same view once the top one goes).
                         let shown = routes.indices.suffix(popDrag > 0 && routes.count > 1 ? 2 : 1)
@@ -310,9 +310,9 @@ struct AppShell: View {
                     FloatingAddButton(label: L10n.Shell.writePost, identifier: "profile-post-add") {
                         model.requestAdd(in: .profile)
                     }
-                    .padding(.trailing, wide ? 24 : 12)
+                    .padding(.trailing, wide ? 24 : RefinedDesign.isOn ? RefinedTokens.gutter : 12)
                     // Above the tab bar while it shows, at the edge while the bars are hidden.
-                    .padding(.bottom, wide || BottomNav.fitsButtonsBeside(proxy.size) ? navBottom - 4 : max(0, chrome.floatingBottom - proxy.safeAreaInsets.bottom))
+                    .padding(.bottom, wide || BottomNav.fitsButtonsBeside(proxy.size) ? navBottom + (RefinedDesign.isOn ? 4 : -4) : max(0, chrome.floatingBottom - proxy.safeAreaInsets.bottom))
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -341,7 +341,7 @@ struct AppShell: View {
             .blur(radius: model.postMenu != nil || model.commentMenu != nil || model.peopleSetupField != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
             .allowsHitTesting(!addContactOpen && model.communitySheet == nil)
-            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.communitySheet != nil)
+            .accessibilityHidden(addContactOpen || model.peopleSetupField != nil || model.peopleWhereOpen || model.communitySheet != nil)
             .overlay {
                 if addContactOpen {
                     AddContactScreen(inSheet: true)
@@ -355,6 +355,9 @@ struct AppShell: View {
                         .id(field)
                         .transition(.opacity)
                 }
+            }
+            .overlay {
+                if model.peopleWhereOpen { PeopleWhereView() }
             }
             .overlay {
                 switch model.communitySheet {
@@ -524,7 +527,8 @@ struct AppShell: View {
 
     private func sectionHost(width: CGFloat, wide: Bool, paneOpen: Bool, showing: AppSection? = nil) -> some View {
         let section = showing ?? model.section
-        let controls = [.posts, .people].contains(section) ? SectionViewButtons.threeButtons
+        let controls: CGFloat = RefinedDesign.isOn && !paneOpen ? RefinedTokens.addButton
+            : [.posts, .people].contains(section) ? SectionViewButtons.threeButtons
             : [.events, .spaces].contains(section) ? SectionViewButtons.twoButtons : 67
         let bottomInset = wide && !paneOpen ? BottomNav.height + 30
             : BottomNav.height + 10 + 12 + controls + 12
@@ -572,7 +576,7 @@ struct AppShell: View {
                     .frame(height: BottomNav.height)
                     .padding(.horizontal, 8)
                     .background(alignment: .bottom) {
-                        EdgeFade(edge: .bottom, height: 136).ignoresSafeArea(edges: .bottom)
+                        EdgeFade(edge: .bottom, height: RefinedDesign.isOn ? 176 : 136).ignoresSafeArea(edges: .bottom)
                             .offset(y: slide)
                             .opacity(hidden ? 0 : 1)
                     }
@@ -749,6 +753,16 @@ struct ContextPane: View {
     @Environment(\.reducedMotion) private var reduced
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+
+    /// Refined design: a person's page stands out by its own colour.
+    private var borderless: Bool {
+        guard RefinedDesign.isOn else { return false }
+        switch model.topRoute {
+        case .person, .contact: return true
+        default: return false
+        }
+    }
+
     var body: some View {
         ZStack {
             if let route = model.topRoute {
@@ -763,7 +777,7 @@ struct ContextPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.page)
         .clipShape(RoundedRectangle(cornerRadius: 35, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 35, style: .continuous).strokeBorder(theme.line, lineWidth: borderless ? 0 : 1))
         .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         // Its own element, so the open screen inside keeps its identifier (chat-screen).
         .accessibilityElement(children: .contain)
@@ -837,13 +851,24 @@ private struct ShellLinkLayers: View {
             }
 
             if model.overlay == .menu {
-                DemoMenu(close: closeMenu)
-                    .zIndex(10)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+                if RefinedDesign.isOn {
+                    RefinedSettingsScreen(close: closeMenu)
+                        .zIndex(10)
+                        .transition(.opacity)
+                } else {
+                    DemoMenu(close: closeMenu)
+                        .zIndex(10)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
+                }
             }
             if model.section == .people && model.overlay == .filter {
-                PeopleFilterPanel()
-                    .zIndex(11)
+                if RefinedDesign.isOn {
+                    RefinedPeopleFilterSheet()
+                        .zIndex(11)
+                } else {
+                    PeopleFilterPanel()
+                        .zIndex(11)
+                }
             }
             InAppBannerStack()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

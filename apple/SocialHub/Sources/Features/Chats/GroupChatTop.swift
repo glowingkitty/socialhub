@@ -128,8 +128,18 @@ struct GroupInviteSheet: View {
     let groupName: String
     let members: Int
     let close: () -> Void
+    /// Refined: people first, the link behind the QR button.
+    @State private var link = !RefinedDesign.isOn
 
     var body: some View {
+        if link {
+            linkSheet
+        } else {
+            RefinedGroupInviteSheet(conversationId: conversationId, groupName: groupName, members: members, openLink: { link = true }, close: close)
+        }
+    }
+
+    private var linkSheet: some View {
         BottomSheet(maxWidth: 520, title: L10n.Groups.invitePeople, closeIdentifier: "group-invite-close",
                     closeLabel: L10n.Groups.a11yCloseInvite, identifier: "group-invite", scrolls: false, close: close) {
             GroupInviteLinkView(conversationId: conversationId, groupName: groupName, members: members)

@@ -24,6 +24,11 @@ struct EmojiPanel: View {
     /// it, own stickers show but can't be picked (web `onOwnSticker`).
     var onOwnSticker: ((OwnSticker, OwnPack) -> Void)? = nil
 
+    /// A comment takes emoji only (web `stickers`).
+    var stickers = true
+    /// A fixed height where space is short; nil takes the look's own.
+    var panelHeight: CGFloat? = nil
+
     enum Tab: String { case emoji, stickers }
 
     struct EmojiSection: Identifiable {
@@ -34,6 +39,17 @@ struct EmojiPanel: View {
     }
 
     static let height: CGFloat = 280
+
+    private static let categoryIcons: [String: LucideIcon] = [
+        "recent": .history, "smileys": .smile, "hearts": .heart, "animals": .leaf, "food": .pizza,
+        "activities": .bike, "travel": .plane, "objects": .lightbulb
+    ]
+
+    /// Refined: search is the last button of the row and opens the field in its place.
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
+    @Environment(\.screenLayout) private var screen
+    private var refined: Bool { RefinedDesign.isOn }
 
     /// A category's name in the UI language (web `emoji.ts` labelKey); emoji names and search
     /// words stay English for now.
@@ -72,18 +88,7 @@ struct EmojiPanel: View {
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if tab == .emoji {
-                emojiBody
-            } else {
-                stickerBody
-            }
-            tabs
-        }
-        .frame(height: Self.height)
-        .frame(maxWidth: .infinity)
-        .background(theme.surfaceSoft)
-        .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+        look
         .onAppear {
             recent = RecentEmoji.load()
             if active == nil { active = sections.first?.id }
@@ -93,10 +98,92 @@ struct EmojiPanel: View {
         .accessibilityIdentifier("emoji-panel")
     }
 
+    @ViewBuilder private var look: some View {
+        if refined {
+            VStack(spacing: 10) {
+                if stickers { refinedTabs }
+                if tab == .emoji { emojiBody } else { stickerBody }
+            }
+            .padding(.top, 14)
+            .padding(.horizontal, 16)
+            .frame(height: panelHeight ?? (screen.shortLandscape ? Self.height : 380))
+            .frame(maxWidth: .infinity)
+            .background(theme.surface)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+        } else {
+            VStack(spacing: 0) {
+                if tab == .emoji {
+                    emojiBody
+                } else {
+                    stickerBody
+                }
+                if stickers { tabs }
+            }
+            .frame(height: panelHeight ?? Self.height)
+            .frame(maxWidth: .infinity)
+            .background(theme.surfaceSoft)
+            .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+        }
+    }
+
     // MARK: Emoji
 
+    @ViewBuilder private var refinedTop: some View {
+        if searching {
+            HStack(spacing: 8) {
+                TextField("", text: $query, prompt: Text(L10n.Emoji.search).foregroundStyle(theme.muted))
+                    .font(RefinedText.body)
+                    .foregroundStyle(theme.ink)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                    .focused($searchFocused)
+                    .focusEffectDisabled()
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(theme.page, in: Capsule())
+                    .accessibilityLabel(L10n.Emoji.search)
+                    .accessibilityIdentifier("emoji-search")
+                barButton(.x, label: L10n.Common.close, identifier: "emoji-search-close") {
+                    query = ""
+                    searching = false
+                }
+            }
+            .onAppear { searchFocused = true }
+        } else {
+            HStack(spacing: 2) {
+                ForEach(sections) { section in
+                    let on = active == section.id
+                    barButton(Self.categoryIcons[section.id] ?? .shapes, label: section.label, on: on,
+                              identifier: "emoji-category-\(section.id)") {
+                        withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { active = section.id }
+                    }
+                    .accessibilityAddTraits(on ? [.isSelected] : [])
+                }
+                barButton(.search, label: L10n.Emoji.search, identifier: "emoji-search-open") { searching = true }
+            }
+        }
+    }
+
+    private func barButton(_ icon: LucideIcon, label: String, on: Bool = false, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            RefinedIcon(icon, size: 22)
+                .foregroundStyle(on ? theme.accent : theme.muted)
+                .frame(minWidth: 28, maxWidth: 44, minHeight: 44)
+                .background(on ? theme.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(maxWidth: searching ? 44 : .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .refinedTooltip(label)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
     private var emojiBody: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: refined ? 10 : 0) {
+            if refined { refinedTop } else {
             VStack(spacing: 6.4) {
                 TextField("", text: $query, prompt: Text(L10n.Emoji.search).foregroundStyle(theme.muted))
                     .font(.lexend(16))
@@ -116,6 +203,7 @@ struct EmojiPanel: View {
             .padding(.top, 8.8)
             .padding(.horizontal, 9.6)
             .padding(.bottom, 3.2)
+            }
 
             if trimmedQuery.isEmpty {
                 sectionScroll
@@ -161,8 +249,8 @@ struct EmojiPanel: View {
                 }
             }
             .scrollTargetLayout()
-            .padding(.horizontal, 7.2)
-            .padding(.bottom, 8)
+            .padding(.horizontal, refined ? 0 : 7.2)
+            .padding(.bottom, refined ? 20 : 8)
         }
         .scrollPosition(id: $active, anchor: .top)
         .scrollIndicators(.hidden)
@@ -182,8 +270,8 @@ struct EmojiPanel: View {
                     .padding(.vertical, 24).padding(.horizontal, 8)
             } else {
                 emojiGrid(results)
-                    .padding(.horizontal, 7.2)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, refined ? 0 : 7.2)
+                    .padding(.bottom, refined ? 20 : 8)
             }
         }
         .scrollIndicators(.hidden)
@@ -192,24 +280,24 @@ struct EmojiPanel: View {
 
     private func heading(_ text: String) -> some View {
         Text(text)
-            .font(.lexend(12, .semibold))
+            .font(refined ? RefinedText.kicker : .lexend(12, .semibold))
             .foregroundStyle(theme.muted)
-            .padding(.top, 8.8)
-            .padding(.horizontal, 3.2)
-            .padding(.bottom, 4)
+            .padding(.top, refined ? 4 : 8.8)
+            .padding(.horizontal, refined ? 0 : 3.2)
+            .padding(.bottom, refined ? 6 : 4)
             .accessibilityAddTraits(.isHeader)
     }
 
     private func emojiGrid(_ items: [EmojiItem]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 41.6), spacing: 0)], spacing: 0) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: refined ? 50 : 41.6), spacing: 0)], spacing: 0) {
             ForEach(items, id: \.char) { item in
                 Button {
                     pick(item)
                 } label: {
                     Text(item.char)
-                        .font(.system(size: 25.6))
+                        .font(.system(size: refined ? 32 : 25.6))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 44)
+                        .frame(height: refined ? 46 : 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressableFlat)
@@ -255,37 +343,42 @@ struct EmojiPanel: View {
     private var stickerBody: some View {
         VStack(spacing: 0) {
             ScrollView(.horizontal) {
-                HStack(spacing: 3.2) {
+                HStack(spacing: refined ? 8 : 3.2) {
                     if !recentPicks.isEmpty {
                         packButton(id: Self.recentTab, label: L10n.Emoji.a11yRecentStickers, on: showRecent) {
-                            Text("🕘").font(.system(size: 20))
+                            if refined { RefinedIcon(.history, size: 22) } else { Text("🕘").font(.system(size: 20)) }
                         }
                     }
                     ForEach(builtinPacks) { item in
                         packButton(id: item.id, label: StickerCatalog.title(item), on: item.id == builtinPack?.id) {
-                            WebPhoto(path: item.stickers.first?.src, contentMode: .fit).frame(width: 28, height: 28)
+                            WebPhoto(path: item.stickers.first?.src, contentMode: .fit).frame(width: packPicture, height: packPicture)
                         }
                     }
                     ForEach(library.packs) { item in
                         packButton(id: item.id, label: item.title, on: item.id == ownPack?.id) {
                             if let first = item.stickers.first {
-                                StickerView(source: library.source(first), alt: "", size: 28, animate: false)
+                                StickerView(source: library.source(first), alt: "", size: packPicture, animate: false)
                             } else {
                                 Text("🗂️").font(.system(size: 20))
                             }
                         }
                     }
                     Button { managing = true } label: {
-                        Text("⚙︎").font(.system(size: 20)).foregroundStyle(theme.ink)
-                            .frame(width: 40, height: 40)
+                        if refined {
+                            RefinedIcon(.plus, size: 22).foregroundStyle(theme.muted).frame(width: 52, height: 48)
+                                .contentShape(Rectangle())
+                        } else {
+                            Text("⚙︎").font(.system(size: 20)).foregroundStyle(theme.ink)
+                                .frame(width: 40, height: 40)
+                        }
                     }
                     .buttonStyle(.pressableFlat)
                     .accessibilityLabel(L10n.Emoji.a11yManagePacks)
                     .accessibilityIdentifier("sticker-packs-manage")
                 }
-                .padding(.top, 8.8)
-                .padding(.horizontal, 9.6)
-                .padding(.bottom, 3.2)
+                .padding(.top, refined ? 0 : 8.8)
+                .padding(.horizontal, refined ? 0 : 9.6)
+                .padding(.bottom, refined ? 6 : 3.2)
             }
             .scrollIndicators(.hidden)
             .accessibilityElement(children: .contain)
@@ -303,13 +396,13 @@ struct EmojiPanel: View {
                             .padding(.vertical, 24).padding(.horizontal, 8)
                             .accessibilityIdentifier("sticker-pack-empty")
                     } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 4)], spacing: 4) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: refined ? 76 : 84), spacing: packGap)], spacing: packGap) {
                             ForEach(Array(picks.enumerated()), id: \.element.id) { index, picked in stickerCell(picked, index: index) }
                         }
                     }
                 }
-                .padding(.horizontal, 7.2)
-                .padding(.bottom, 8)
+                .padding(.horizontal, refined ? 0 : 7.2)
+                .padding(.bottom, refined ? 20 : 8)
             }
             .scrollIndicators(.hidden)
         }
@@ -328,14 +421,18 @@ struct EmojiPanel: View {
         }
     }
 
+    private var packPicture: CGFloat { refined ? 34 : 28 }
+    private var packGap: CGFloat { refined ? 8 : 4 }
+
     private func packButton<Icon: View>(id: String, label: String, on: Bool, @ViewBuilder icon: () -> Icon) -> some View {
         Button {
             packId = id
         } label: {
             icon()
-                .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous)
-                    .fill(on ? theme.surfaceStrong : Color.clear))
+                .foregroundStyle(on && refined ? theme.accent : theme.muted)
+                .frame(width: refined ? 52 : 40, height: refined ? 48 : 40)
+                .background(RoundedRectangle(cornerRadius: refined ? 16 : 12.8, style: .continuous)
+                    .fill(on ? (refined ? theme.accentSoft : theme.surfaceStrong) : Color.clear))
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(label)
@@ -383,6 +480,33 @@ struct EmojiPanel: View {
             library.remember(picked)
             onOwnSticker(sticker, pack)
         }
+    }
+
+    /// Refined: the two tabs stand on top.
+    private var refinedTabs: some View {
+        HStack(spacing: 0) {
+            refinedTab(.emoji, title: L10n.Emoji.tabEmoji, icon: .smile)
+            refinedTab(.stickers, title: L10n.Emoji.tabStickers, icon: .sticker)
+        }
+        .padding(4)
+        .background(theme.page, in: Capsule())
+    }
+
+    private func refinedTab(_ value: Tab, title: String, icon: LucideIcon) -> some View {
+        let on = tab == value
+        return Button { tab = value } label: {
+            HStack(spacing: 8) {
+                RefinedIcon(icon, size: 19)
+                Text(title).font(on ? RefinedText.choiceOn : RefinedText.choice).lineLimit(1)
+            }
+            .foregroundStyle(on ? theme.accent : theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(on ? theme.accentSoft : .clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityAddTraits(on ? [.isSelected] : [])
+        .accessibilityIdentifier("panel-tab-\(value.rawValue)")
     }
 
     private var tabs: some View {

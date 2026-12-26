@@ -46,6 +46,8 @@ struct CommunityMap: View {
     var center: GeoPoint?
     /// Extra height above the map's own area (the mini map runs up behind the status bar).
     var topInset: CGFloat = 0
+    /// The lower part that fades into the page: the map's own credit stays above it.
+    var bottomFade: CGFloat = 0
     var onSelect: (String) -> Void = { _ in }
     var onExpand: (() -> Void)?
     var onOpenCluster: ((MapLocationFilter) -> Void)?
@@ -117,7 +119,7 @@ struct CommunityMap: View {
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
-        .safeAreaPadding(.bottom, mode == .full ? metrics.bottomInset : 0)
+        .safeAreaPadding(.bottom, mode == .full ? metrics.bottomInset : bottomFade)
         .onMapCameraChange(frequency: .onEnd) { context in
             viewport = ClusterViewport(region: context.region, size: size)
         }

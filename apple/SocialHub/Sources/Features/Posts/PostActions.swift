@@ -466,7 +466,9 @@ struct PostOptionsButton: View {
                 model.postMenu = open ? nil : post.id
             }
         } label: {
-            if viewer {
+            if RefinedDesign.isOn {
+                refinedLook(open: open)
+            } else if viewer {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(theme.accent)
@@ -490,6 +492,15 @@ struct PostOptionsButton: View {
         .accessibilityLabel(L10n.Posts.a11yPostOptions)
         .accessibilityValue(open ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)
         .accessibilityIdentifier("post-options-\(post.id)")
+    }
+
+    /// Three dots without a plate on the card, on a dark round button over a picture.
+    private func refinedLook(open: Bool) -> some View {
+        RefinedIcon(.ellipsis, size: viewer ? 24 : 20)
+            .foregroundStyle(viewer ? Color.white : open ? theme.ink : theme.muted)
+            .frame(width: viewer ? 52 : 44, height: viewer ? 52 : 44)
+            .background(viewer ? RefinedViewerColors.round : Color.clear, in: Circle())
+            .contentShape(Circle())
     }
 }
 
@@ -580,10 +591,19 @@ struct PostMenuLayer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     let anchor: Anchor<CGRect>?
+    /// The refined viewer has no details button of its own: "Details" comes first in its menu.
+    var details = false
 
     /// The open menu's rows: a post's, or a comment's (web ActionsMenu "Comment options").
     private var items: [PostMenuItem]? {
-        if let id = model.postMenu, let post = model.postForAction(id) { return PostMenuItem.items(for: post, model: model) }
+        if let id = model.postMenu, let post = model.postForAction(id) {
+            let items = PostMenuItem.items(for: post, model: model)
+            guard details else { return items }
+            // Like the web viewer: details for everyone, and a report where today's viewer offers one.
+            let report = !model.guest.active && !model.isOwnPost(post) && model.canManagePost(post)
+            return [PostMenuItem(id: "details", title: L10n.Posts.details, icon: .audience, dialog: .details(post.id))]
+                + (report ? items.filter { $0.id == "report" } : [])
+        }
         if let target = model.commentMenu { return PostMenuItem.items(for: target.comment, postId: target.postId, model: model) }
         return nil
     }
@@ -625,6 +645,8 @@ struct PostMenuLayer: View {
 /// the shell's layers sit under the cover, so the cover shows its own while it is open.
 struct PostActionsHost: ViewModifier {
     var onPostHidden: (String) -> Void = { _ in }
+    /// Puts "Details" first in a post's menu (the refined viewer).
+    var details = false
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
 
@@ -632,7 +654,7 @@ struct PostActionsHost: ViewModifier {
         content
             .blur(radius: model.postMenu != nil || model.commentMenu != nil ? 7 : 0)
             .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
-            .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
+            .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor, details: details) }
             .overlay {
                 ZStack {
                     if let dialog = model.postDialog {

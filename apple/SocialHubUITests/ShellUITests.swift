@@ -74,6 +74,20 @@ class SocialHubUITestCase: XCTestCase {
         }
     }
 
+    /// Where today's event form asks for the place: an event happens at a space, found by its name.
+    func chooseEventSpace(_ app: XCUIApplication, search: String = "xHain", id: String = "xhain", file: StaticString = #filePath, line: UInt = #line) {
+        let composer = app.scrollViews["item-composer-scroll"]
+        let field = app.textFields["event-space-search"]
+        for _ in 0..<8 where !(field.exists && field.isHittable) { composer.swipeUp(velocity: .slow) }
+        waitFor(field, file: file, line: line)
+        typeText(into: field, search + "\n")
+        let space = app.buttons["event-space-\(id)"]
+        for _ in 0..<8 where !(space.exists && space.isHittable) { composer.swipeUp(velocity: .slow) }
+        waitFor(space, file: file, line: line)
+        space.tap()
+        waitFor(app.descendants(matching: .any).matching(identifier: "event-space-chosen").firstMatch, file: file, line: line)
+    }
+
     func revealControlsIfNeeded(_ app: XCUIApplication) {
         let options = app.buttons["show-controls"].firstMatch
         if options.exists && options.isHittable { options.tap() }

@@ -119,7 +119,8 @@ struct PrivateMessengersView: View {
 
     /// Saves the draft; an emptied private record (not a saved contact) is removed instead.
     private func store(_ draft: ContactDraft) {
-        if contact == nil, let record, PrivateMessengers.entries(draft).isEmpty {
+        // The place where you met lives in the same record.
+        if contact == nil, let record, PrivateMessengers.entries(draft).isEmpty, draft.meetingPlace == nil {
             model.deleteContact(record.id)
         } else {
             model.saveContact(draft, id: record?.id)
@@ -377,6 +378,8 @@ struct MessengerCirclesView: View {
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var editing: MessengerEditing?
     @State private var editMode = false
+    /// Refined design: every way is in sight, not only the first four.
+    @State private var expanded = false
     @State private var error = ""
     @State private var busy = false
     @FocusState private var focused: Bool
@@ -385,7 +388,9 @@ struct MessengerCirclesView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if tiles {
+            if compact {
+                circles
+            } else if tiles {
                 tileRow
             } else {
                 ChipFlow(spacing: 16, lineSpacing: 14, centered: true) {
@@ -444,6 +449,57 @@ struct MessengerCirclesView: View {
             .filter { field in !entries.contains { $0.field == field } }
     }
 
+    // MARK: Refined design: round buttons, the others and the ones to add behind "+4"
+
+    private static let shownFirst = 4
+    private var compact: Bool { tiles && !editOnTap && RefinedDesign.isOn }
+    private var allShown: Bool { expanded || editMode || editing != nil }
+
+    private var circles: some View {
+        ChipFlow(spacing: 14, lineSpacing: 14, centered: true) {
+            ForEach(entries.prefix(Self.shownFirst)) { tileCell($0) }
+            toggle
+            if allShown {
+                ForEach(entries.dropFirst(Self.shownFirst)) { tileCell($0) }
+                ForEach(suggestions) { suggestedTile($0) }
+            }
+        }
+        .coordinateSpace(name: "reach-tiles")
+        .onPreferenceChange(TileFramesKey.self) { tileFrames = $0 }
+        .frame(maxWidth: 356)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reach-row")
+    }
+
+    private var toggle: some View {
+        let more = entries.count - Self.shownFirst
+        return Button {
+            withAnimation(Motion.small) {
+                expanded = !allShown
+                editMode = false
+                editing = nil
+            }
+        } label: {
+            Group {
+                if allShown {
+                    RefinedIcon(.chevronUp, size: 26)
+                } else if more > 0 {
+                    Text(verbatim: "+\(more)").font(.lexend(18, .semibold))
+                } else {
+                    RefinedIcon(.plus, size: 26)
+                }
+            }
+            .foregroundStyle(theme.accent)
+            .frame(width: 60, height: 60)
+            .background(Circle().fill(theme.accentSoft))
+            .contentShape(Circle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(allShown ? L10n.People.reachLess : more > 0 ? L10n.People.reachMore(count: more) : L10n.People.reachEditLabel)
+        .accessibilityIdentifier("reach-toggle")
+    }
+
     private var tileRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
@@ -467,7 +523,7 @@ struct MessengerCirclesView: View {
     private func suggestedTile(_ field: PrivateMessengers.Field) -> some View {
         var icon = glyph(field)
         icon.size = 24
-        icon.tint = theme.muted
+        icon.tint = compact ? theme.accent : theme.muted
         return Button {
             error = ""
             let phone = phoneHint.trimmingCharacters(in: .whitespaces)
@@ -476,11 +532,12 @@ struct MessengerCirclesView: View {
         } label: {
             VStack(spacing: 3) {
                 icon.frame(width: 24, height: 24)
-                Text(field.label).font(.lexend(12, .bold)).foregroundStyle(theme.muted).lineLimit(1)
+                if !compact { Text(field.label).font(.lexend(12, .bold)).foregroundStyle(theme.muted).lineLimit(1) }
             }
-            .frame(width: 76, height: 60)
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(theme.muted.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+            .frame(width: compact ? 60 : 76, height: 60)
+            .contentShape(Rectangle())
+            .overlay(RoundedRectangle(cornerRadius: compact ? 30 : 18, style: compact ? .circular : .continuous)
+                .strokeBorder(compact ? theme.line : theme.muted.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
             .overlay(alignment: .topTrailing) {
                 Text("+").font(.lexend(13, .bold)).foregroundStyle(theme.muted)
                     .frame(width: 18, height: 18)
@@ -633,10 +690,10 @@ struct MessengerCirclesView: View {
     private func tileFace(_ entry: PrivateMessengers.Entry) -> some View {
         VStack(spacing: 3) {
             tileIcon(entry).frame(width: 24, height: 24)
-            Text(tileCaption(entry)).font(.lexend(12, .bold)).foregroundStyle(theme.ink).lineLimit(1)
+            if !compact { Text(tileCaption(entry)).font(.lexend(12, .bold)).foregroundStyle(theme.ink).lineLimit(1) }
         }
-        .frame(width: 76, height: 60)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.accentSoft))
+        .frame(width: compact ? 60 : 76, height: 60)
+        .background(RoundedRectangle(cornerRadius: compact ? 30 : 18, style: compact ? .circular : .continuous).fill(theme.accentSoft))
     }
 
     private func tileCell(_ entry: PrivateMessengers.Entry) -> some View {
@@ -699,7 +756,7 @@ struct MessengerCirclesView: View {
                 .accessibilityIdentifier("private-remove-\(entry.field.rawValue)")
             }
         }
-        .frame(width: 76, height: 60)
+        .frame(width: compact ? 60 : 76, height: 60)
     }
 
     private func move(_ entry: PrivateMessengers.Entry, to point: CGPoint) {
