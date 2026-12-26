@@ -18,6 +18,7 @@ struct DesignCatalogView: View {
     private enum Section: String, CaseIterable {
         case foundations = "Foundations", atoms = "Atoms", molecules = "Molecules"
         case organisms = "Organisms", layout = "Layout & behaviour"
+        case refined = "Refined design"
     }
 
     init(dark: Bool, close: @escaping () -> Void) {
@@ -65,6 +66,7 @@ struct DesignCatalogView: View {
                                 }
                             }
                         }
+                        section(.refined) { RefinedCatalogPreview(palette: palette, dark: dark, paired: paired) }
                     }
                     .padding(.horizontal, DesignTokens.space16)
                     .padding(.vertical, geometry.size.width >= 900 ? 64 : DesignTokens.space24)

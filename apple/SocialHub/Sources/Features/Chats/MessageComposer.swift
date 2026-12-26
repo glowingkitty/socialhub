@@ -44,6 +44,8 @@ struct MessageComposer: View {
     var voiceChat: (id: String, title: String)? = nil
     var voiceSession: VoiceSession? = nil
     var draftChatID: String? = nil
+    /// Refined: who the hint in the field names where there is no recording chat (a request).
+    var recipient: String? = nil
     var onSchedule: (@MainActor (String, Date, ChatLinkPreview?, [ChatMention]) async throws -> Void)? = nil
 
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
@@ -230,21 +232,25 @@ struct MessageComposer: View {
                 scheduleTip
             }
             ComposerActionRow(open: toolsBinding, identifier: "chat-add", actions: chatActions,
-                              disabled: live != nil || voice != nil, normal: normalTools)
+                              disabled: live != nil || voice != nil, hidesToggle: recordingBox, normal: normalTools)
+                .padding(recordingBox ? 12 : 0)
+                .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(recordingBox ? theme.surface : .clear))
 
             if panelOpen {
                 EmojiPanel(onEmoji: insert, onSticker: onSticker,
                            onOwnSticker: { sticker, pack in onSticker(Stickers.messageSticker(sticker, pack)) })
+                    .padding(.top, refined ? 12 : 0)
+                    .padding(.horizontal, refined ? -12 : 0)
                     .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .padding(.top, 11.2)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, refined ? 12 : 4)
         .padding(.bottom, panelOpen ? 0 : 4.8)
         // Clipped like before, except above and to the left while held, where the lock and the
         // enlarged microphone float (the shape stays, so the gesture survives).
         .mask(Rectangle().padding(.top, holding ? -200 : 0).padding(.leading, holding ? -300 : 0))
-        .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+        .frame(maxWidth: refined ? 664 : CollectionLayout.postsListMaxWidth)
         .frame(maxWidth: .infinity)
         .onChange(of: pressing) { _, now in
             // The system took the touch (an alert, a call): never lose the recording.
@@ -415,10 +421,10 @@ struct MessageComposer: View {
     }
 
     private var normalTools: AnyView {
-        AnyView(HStack(alignment: .bottom, spacing: 6) {
+        AnyView(HStack(alignment: recordingBox ? .center : .bottom, spacing: recordingBox ? 12 : ComposerActionRow.gap) {
             // Keep the gesture's button mounted while the microphone is held.
             if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
-            if showsCamera { cameraButton }
+            if showsCamera && !refined { cameraButton }
             if onSendVoice != nil && (holding || (!hasContent && live == nil && voice == nil)) { micButton }
             sendSlot
         })
@@ -428,6 +434,11 @@ struct MessageComposer: View {
         // Native: Photo and File act directly, no intermediate chooser (owner, 22 Dec 2026).
         let locked = attachLockedReason != nil && onLockedAttachment == nil
         var items = [ComposerAction]()
+        // Refined: the camera stands behind "+", so the field keeps one button and the microphone.
+        if refined && cameraPossible {
+            items.append(ComposerAction(id: "chat-camera-button", icon: "camera.fill", label: L10n.Chats.a11yTakePhotoVideo,
+                                        unavailable: locked, perform: openCamera))
+        }
         if onSendMedia != nil {
             items.append(ComposerAction(id: "chat-add-photo", icon: "photo.on.rectangle", label: L10n.Composer.photo,
                                         unavailable: locked, perform: pickPhotos))
@@ -462,6 +473,24 @@ struct MessageComposer: View {
             })
         }
         return items
+    }
+
+    private var refined: Bool { RefinedDesign.isOn }
+    /// Refined: a running or finished recording fills one box in the field's place. While the finger
+    /// still holds the microphone the row stays as it is, so the gesture survives.
+    private var recordingBox: Bool { refined && ((live != nil && !holding) || voice != nil) }
+
+    private var fieldHeight: CGFloat { refined ? 48 : 37.6 }
+    private var fieldInsets: EdgeInsets {
+        refined ? EdgeInsets(top: 13, leading: 16, bottom: 13, trailing: 4) : EdgeInsets(top: 8.8, leading: 9.6, bottom: 8.8, trailing: 9.6)
+    }
+    private var fieldSurround: EdgeInsets {
+        refined ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 4) : EdgeInsets(top: 3.2, leading: 3.2, bottom: 3.2, trailing: 3.2)
+    }
+
+    private var hint: String {
+        guard refined, let name = recipient ?? voiceChat?.title, !name.isEmpty else { return L10n.Chats.composerPlaceholder }
+        return L10n.Chats.composerTo(name: name)
     }
 
     private func allowAttachment() -> Bool {
@@ -564,15 +593,14 @@ struct MessageComposer: View {
     private var inputWrap: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if holding, let live, let hold { holdStrip(live, hold) } else {
-            TextField("", text: Binding(get: { draft }, set: { draft = $0 }), prompt: Text(L10n.Chats.composerPlaceholder).foregroundStyle(theme.muted), axis: .vertical)
+            TextField("", text: Binding(get: { draft }, set: { draft = $0 }), prompt: Text(hint).foregroundStyle(theme.muted), axis: .vertical)
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .lineLimit(1...5)
                 .focused($focused)
                 .focusEffectDisabled()
-                .padding(.vertical, 8.8)
-                .padding(.horizontal, 9.6)
-                .frame(minHeight: 37.6)
+                .padding(fieldInsets)
+                .frame(minHeight: fieldHeight)
                 .onKeyPress(keys: [.return, .tab], phases: .down) { press in
                     // The "@" picker: Enter or Tab picks the highlighted row.
                     if mentionQuery != nil, !mentionRows.isEmpty, !press.modifiers.contains(.shift) {
@@ -598,17 +626,18 @@ struct MessageComposer: View {
             emojiToggle
             }
         }
-        .padding(3.2)
-        .modifier(ComposerFieldSurface(radius: 20.8, focused: focused && !holding))
+        .padding(fieldSurround)
+        .modifier(ComposerFieldSurface(radius: refined ? 24 : 20.8, focused: focused && !holding))
     }
 
     // MARK: Camera
 
     /// Photos and videos can be sent, a camera exists, and nothing is being typed or recorded
     /// (Signal: the camera steps aside for text; web `cameraKind`).
-    private var showsCamera: Bool {
+    private var showsCamera: Bool { cameraPossible && live == nil && voice == nil && !hasContent }
+
+    private var cameraPossible: Bool {
         (onSendMedia != nil || onSendEditedMedia != nil) && (ChatCameraAccess.available || onLockedAttachment != nil)
-            && live == nil && voice == nil && !hasContent
     }
 
     private var cameraButton: some View {
@@ -670,15 +699,15 @@ struct MessageComposer: View {
     @ViewBuilder private var micButton: some View {
         if let onLockedAttachment {
             Button(action: onLockedAttachment) {
-                    ComposerCircle { Image(systemName: "mic.fill").opacity(0.45) }
+                    ComposerCircle(primary: true) { ComposerGlyph(name: "mic.fill").opacity(0.45) }
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(L10n.Chats.a11yRecordVoice)
                 .accessibilityHint(attachLockedReason ?? "")
                 .accessibilityIdentifier("voice-record")
             } else {
-            ComposerCircle {
-                Image(systemName: "mic.fill").opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
+            ComposerCircle(primary: true) {
+                ComposerGlyph(name: "mic.fill").opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
             }
                 .overlay { if holding, let hold { holdFloat(hold).allowsHitTesting(false) } }
                 .gesture(
@@ -714,8 +743,8 @@ struct MessageComposer: View {
                 .opacity(1 - min(1, -dx / VoiceHold.cancelDistance) * 0.8)
                 .accessibilityIdentifier("voice-slide-cancel")
         }
-        .padding(.horizontal, 9.6)
-        .frame(minHeight: 37.6)
+        .padding(.horizontal, refined ? 16 : 9.6)
+        .frame(minHeight: fieldHeight)
         .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voice-hold-strip")
@@ -819,7 +848,7 @@ struct MessageComposer: View {
     }
 
     private var voiceStrip: some View {
-        VoiceStrip(session: voiceSession, chatId: voiceChat?.id ?? "", discard: discardVoice)
+        VoiceStrip(session: voiceSession, chatId: voiceChat?.id ?? "", large: refined, discard: discardVoice)
     }
 
     private func record() {
@@ -836,7 +865,10 @@ struct MessageComposer: View {
     private var emojiToggle: some View {
         Button(action: togglePanel) {
             Group {
-                if panelOpen {
+                if refined {
+                    RefinedIcon(panelOpen ? .keyboard : .sticker, size: panelOpen ? 21 : 20)
+                        .foregroundStyle(panelOpen ? theme.accent : theme.muted)
+                } else if panelOpen {
                     Image(systemName: "keyboard")
                         .font(.system(size: 19, weight: .regular))
                         .foregroundStyle(theme.accent)
@@ -845,7 +877,7 @@ struct MessageComposer: View {
                         .foregroundStyle(theme.accent)
                 }
             }
-            .frame(width: 36.8, height: 37.6)
+            .frame(width: refined ? 44 : 36.8, height: refined ? 48 : 37.6)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
@@ -882,18 +914,27 @@ struct MessageComposer: View {
         secondaryPanel = .schedule
     }
 
+    private var sendWidth: CGFloat { refined ? (recordingBox ? 56 : 48) : 64 }
+
     private var sendSlot: some View {
         ZStack(alignment: .trailing) {
             if hasContent {
                 Button(action: {
                     if holdScheduled { holdScheduled = false } else { submit() }
                 }) {
-                    Text(L10n.Common.send)
-                        .font(.lexend(12.8, .bold))
-                        .foregroundStyle(theme.inverse)
-                        .frame(width: 64)
-                        .frame(minHeight: 44)
-                        .background(Capsule().fill(theme.accent))
+                    if refined {
+                        RefinedIcon(.send, size: 22)
+                            .foregroundStyle(theme.inverse)
+                            .frame(width: sendWidth, height: sendWidth)
+                            .background(Circle().fill(theme.accent))
+                    } else {
+                        Text(L10n.Common.send)
+                            .font(.lexend(12.8, .bold))
+                            .foregroundStyle(theme.inverse)
+                            .frame(width: 64)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(theme.accent))
+                    }
                 }
                 .buttonStyle(.pressable)
                 .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
@@ -910,8 +951,8 @@ struct MessageComposer: View {
                 .transition(sendTransition)
             }
         }
-        .frame(width: hasContent ? 64 : 0, alignment: .trailing)
-        .padding(.leading, hasContent ? 0 : -7.2)
+        .frame(width: hasContent ? sendWidth : 0, alignment: .trailing)
+        .padding(.leading, hasContent ? 0 : refined ? -8 : -7.2)
         .animation(reduced ? nil : Self.slot, value: hasContent)
     }
 

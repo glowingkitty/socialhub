@@ -45,7 +45,7 @@ struct FloatingButtons: View {
     var body: some View {
         HStack(alignment: .bottom) {
             SectionViewButtons(
-                visible: visible && sectionControlsVisible && model.hasSectionItems(section), collapsed: collapsed, horizontal: besideNav && !split, tipAbove: besideNav && !wide, expand: expand,
+                visible: visible && sectionControlsVisible && model.hasSectionItems(section), collapsed: collapsed, horizontal: besideNav && !split, column: split, tipAbove: besideNav && !wide, expand: expand,
                 filterOpen: model.overlay == .filter, filterActive: filterActive, filterCount: filterCount,
                 mapOn: mapOn, gridOn: model.postsGrid,
                 toggleMap: showsMapToggle ? toggleMap : nil, toggleGrid: section == .posts ? toggleGrid : nil,
@@ -59,11 +59,12 @@ struct FloatingButtons: View {
                 }
             )
             .viewControlsDock(wide: wide)
-            .padding(.bottom, besideNav ? 9.5 : 0)
+            .padding(.bottom, besideNav ? (BottomNav.height - SectionViewButtons.buttonSize) / 2 + 4 : 0)
             Spacer(minLength: 0)
             FloatingAddButton(label: addLabel, action: onAdd)
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { onAddFrame?($0) }
-                .padding(.trailing, wide ? 24 : 12)
+                .padding(.trailing, wide ? 24 : RefinedDesign.isOn ? RefinedTokens.gutter : 12)
+                .padding(.bottom, RefinedDesign.isOn && besideNav ? (BottomNav.height - RefinedTokens.addButton) / 2 + 4 : 0)
                 .fabVisibility(visible && addVisible)
         }
         .animation(Motion.small(reduced: reduced), value: visible)
@@ -97,13 +98,26 @@ struct FloatingButtons: View {
 /// bottom-leading overlay and apply this, so the controls cannot drift to the top of a page.
 /// Web counterpart: `ViewControls` (frontend/src/lib/components/ViewControls.tsx).
 enum ViewControlsDock {
-    static let leading: CGFloat = 10
+    static let leading: CGFloat = RefinedDesign.isOn ? RefinedTokens.gutter : 10
     static let wideLeading: CGFloat = 24
+}
+
+private struct ViewControlsLeadingKey: EnvironmentKey {
+    static let defaultValue = ViewControlsDock.leading
+}
+
+extension EnvironmentValues {
+    /// How far the docked controls sit from the edge; the refined pill folds away to it.
+    var viewControlsLeading: CGFloat {
+        get { self[ViewControlsLeadingKey.self] }
+        set { self[ViewControlsLeadingKey.self] = newValue }
+    }
 }
 
 extension View {
     func viewControlsDock(wide: Bool = false) -> some View {
-        padding(.leading, wide ? ViewControlsDock.wideLeading : ViewControlsDock.leading)
+        let leading = wide ? ViewControlsDock.wideLeading : ViewControlsDock.leading
+        return environment(\.viewControlsLeading, leading).padding(.leading, leading)
     }
 }
 
@@ -115,6 +129,16 @@ struct FloatingAddButton: View {
     let action: () -> Void
 
     var body: some View {
+        if RefinedDesign.isOn { refined } else { current }
+    }
+
+    private var refined: some View {
+        RefinedAddButton(label: label, identifier: identifier, action: action)
+            .shellControlFocus(identifier)
+            .shellControlHover(identifier)
+    }
+
+    private var current: some View {
         Button(action: action) {
             Path { path in
                 path.move(to: CGPoint(x: 15, y: 5))
@@ -138,10 +162,13 @@ struct FloatingAddButton: View {
 
 struct SectionViewButtons: View {
     @Environment(\.theme) private var theme
+    @Environment(\.viewControlsLeading) private var leading
     @Environment(\.reducedMotion) private var reduced
     var visible = true
     var collapsed = false
     var horizontal = false
+    /// Refined design: one upright pill, where the list column has no room for a row.
+    var column = false
     /// The People tip sits above the row, not over the tab bar beside it.
     var tipAbove = false
     var expand: (() -> Void)?
@@ -167,6 +194,36 @@ struct SectionViewButtons: View {
     private var folded: Bool { collapsed && !filterOpen }
 
     var body: some View {
+        if RefinedDesign.isOn { refined } else { current }
+    }
+
+    /// One pill in the web's order. Search stays in the filter panel until the search page is built.
+    private var refined: some View {
+        var buttons: [RefinedViewButton] = []
+        if let toggleGrid {
+            buttons.append(.init(id: "grid", icon: gridOn ? .text : .layoutGrid, label: gridOn ? L10n.A11y.showList : L10n.A11y.showGrid,
+                                 identifier: "toggle-grid") { animate(reduced, Motion.page(reduced:), toggleGrid) })
+        }
+        if let toggleMap {
+            buttons.append(.init(id: "map", icon: .map, label: mapOn ? L10n.A11y.hideMap : L10n.A11y.showMap, active: mapOn,
+                                 identifier: "toggle-map") { animate(reduced, Motion.page(reduced:), toggleMap) })
+        }
+        buttons.append(.init(id: "filter", icon: .funnel, label: L10n.A11y.searchAndFilter,
+                             value: filterCount > 0 ? L10n.A11y.activeFilters(count: filterCount) : "",
+                             count: filterActive ? filterCount : 0, marked: filterActive,
+                             identifier: "open-filter") { animate(reduced, Motion.small(reduced:), toggleFilter) })
+        return RefinedViewButtons(buttons: buttons, collapsed: folded, column: column, edge: leading, expand: expand)
+            .fabVisibility(visible, scales: !reduced)
+            .overlay(alignment: .bottomLeading) {
+                if tipVisible, visible, !folded, let dismissTip {
+                    PeopleFilterTipView(dismiss: dismissTip, width: tipWidth)
+                        .fixedSize()
+                        .offset(x: column ? Self.buttonSize + 6 : 0, y: column ? 0 : -(Self.buttonSize + Self.spacing))
+                }
+            }
+    }
+
+    private var current: some View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: Self.spacing))
             : AnyLayout(VStackLayout(spacing: Self.spacing))
         ZStack(alignment: horizontal ? .leading : .bottom) {
@@ -284,6 +341,15 @@ struct ShowControlsButton: View {
     let action: () -> Void
 
     var body: some View {
+        if RefinedDesign.isOn {
+            // The folded pill alone; it moves itself to the edge from the usual inset.
+            RefinedViewButtons(buttons: [], collapsed: true, edge: ViewControlsDock.leading, expand: action)
+        } else {
+            current
+        }
+    }
+
+    private var current: some View {
         Button(action: action) {
             UtilityCircle {
                 Image(systemName: "chevron.up")

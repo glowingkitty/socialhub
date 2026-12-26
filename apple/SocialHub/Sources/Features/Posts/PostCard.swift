@@ -31,7 +31,7 @@ struct PostFeed: View {
 
     var body: some View {
         let media = gallery ?? posts.filter(PostsMediaGrid.hasMedia)
-        let spacing: CGFloat = metrics.wide ? 26 : 21
+        let spacing: CGFloat = PostFeedGap.value(wide: metrics.wide)
         if destination == nil {
             LazyVStack(spacing: spacing) { cards(media) }
         } else {
@@ -44,6 +44,11 @@ struct PostFeed: View {
             PostFeedCard(post: post, gallery: media, destination: destination, revealFocus: revealFocus)
         }
     }
+}
+
+/// The space between two cards of a list (web `.post-feed` gap; refined the same everywhere).
+enum PostFeedGap {
+    static func value(wide: Bool) -> CGFloat { RefinedDesign.isOn ? 14 : wide ? 26 : 21 }
 }
 
 /// One card of a post list with its highlight, VoiceOver landing, image prefetch and scroll id:
@@ -70,7 +75,7 @@ struct OwnPostHighlight: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let active: Bool
-    var radius: CGFloat = 23
+    var radius: CGFloat = RefinedDesign.isOn ? CGFloat(RefinedTokens.radius) : 23
     /// How long the ring stays (2.4 s; a post opened by share link 2.6 s, web `HIGHLIGHT_MS`).
     var seconds: Double = 2.4
     @State private var highlighted = false
@@ -228,14 +233,18 @@ struct PostCard: View {
         let item = current
         VStack(alignment: .leading, spacing: 0) {
             TimelineView(.periodic(from: .now, by: 60)) { _ in
-                header(item, time: PostTime.label(item, now: Date()))
+                if RefinedDesign.isOn {
+                    refinedHeader(item, time: PostTime.label(item, now: Date()))
+                } else {
+                    header(item, time: PostTime.label(item, now: Date()))
+                }
             }
             if item.paidPartnership == true {
                 // Under the name, past the avatar (web `.post-paid-label`).
                 Text(PaidPartnershipCopy.label)
                     .font(.lexend(13, .semibold))
                     .foregroundStyle(theme.muted)
-                    .padding(.leading, (metrics.wide ? 15 : 9) + 57)
+                    .padding(.leading, RefinedDesign.isOn ? 74 : (metrics.wide ? 15 : 9) + 57)
                     .padding(.top, 2)
                     .accessibilityIdentifier("post-paid-\(item.id)")
             }
@@ -261,11 +270,9 @@ struct PostCard: View {
                         .foregroundStyle(theme.accent)
                 }
             }
-            .font(.lexend(DesignTokens.fontBody, .medium))
+            .font(RefinedDesign.isOn ? RefinedText.body : .lexend(DesignTokens.fontBody, .medium))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 19)
-            .padding(.top, listScope.profileID != nil && model.isOwnPost(item) ? 3 : (hasMedia ? (metrics.wide ? 16 : 7) : 17))
-            .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
+            .padding(textInsets(item))
             Group {
                 if item.pendingMediaCount > 0, model.liveMediaUnavailable.contains(item.id) { unavailableMedia(item.id) }
                 else if item.pendingMediaCount > 0 { pendingMedia }
@@ -304,12 +311,12 @@ struct PostCard: View {
             if shared {
                 Color.clear.frame(height: 6)
             } else {
-                footer(item)
+                if RefinedDesign.isOn { refinedFooter(item) } else { footer(item) }
             }
             if let visiblePanel {
                 Group {
                     switch visiblePanel {
-                    case .comments: PostComments(post: item)
+                    case .comments: PostComments(post: item, close: { if panel == .comments { toggle(.comments) } })
                     case .share: PostShare(post: item, close: { if panel == .share { toggle(.share) } })
                     }
                 }
@@ -319,14 +326,11 @@ struct PostCard: View {
                 .id(panelID)
             }
         }
-        .padding(1) // inside the 1pt border, like the web's border box
+        .padding(RefinedDesign.isOn ? 0 : 1) // inside the 1pt border, like the web's border box
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             if visiblePanel == nil { cardHeight = height }
         }
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: DesignTokens.radius, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-        .shadow(color: theme.shadow, radius: DesignTokens.shadow.blur / 2, x: DesignTokens.shadow.x, y: DesignTokens.shadow.y)
+        .modifier(PostCardSurface())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("post-\(item.id)")
         .onAppear {
@@ -353,6 +357,59 @@ struct PostCard: View {
                 .environment(\.reducedMotion, reduced)
                 .environment(\.closePostContainer, closeContainer)
         }
+    }
+
+    // MARK: Refined design
+
+    /// Room around the text. Refined: the same everywhere, less below a text without media.
+    private func textInsets(_ item: Post) -> EdgeInsets {
+        if RefinedDesign.isOn {
+            return EdgeInsets(top: 12, leading: 16, bottom: hasMedia ? 12 : 6, trailing: 16)
+        }
+        let onOwnProfile = listScope.profileID != nil && model.isOwnPost(item)
+        let top: CGFloat = onOwnProfile ? 3 : (hasMedia ? (metrics.wide ? 16 : 7) : 17)
+        let bottom: CGFloat = hasMedia ? (metrics.wide ? 18 : 14) : 13
+        return EdgeInsets(top: top, leading: 19, bottom: bottom, trailing: 19)
+    }
+
+    /// Pictures fill their frame; on wide windows a tall one, whose frame gives up height, stays whole.
+    private func mediaMode(portrait: Bool) -> ContentMode {
+        RefinedDesign.isOn && !(portrait && metrics.wide) ? .fill : .fit
+    }
+
+    private func refinedHeader(_ item: Post, time: String) -> some View {
+        let link = ownIcons && PostOwnIcons.showsLink(audience: item.audience, sharedByLink: item.sharedByLink)
+        return RefinedPostHead(
+            post: item, name: authorName, time: time, label: headerLabel(item, time: time), shared: shared, showsLink: link,
+            openAuthor: authorTarget(item).isEmpty ? nil : { openAuthor(item) },
+            openShare: { if panel != .share { toggle(.share) } },
+            openPlace: { openLocation($0, of: item) }
+        ) { authorPicture }
+        .padding(EdgeInsets(top: 12, leading: 14, bottom: 0, trailing: showsOptions(item) ? 56 : 14))
+        .overlay(alignment: .topTrailing) {
+            if showsOptions(item) {
+                PostOptionsButton(post: item).padding(.top, 14).padding(.trailing, 8)
+            }
+        }
+    }
+
+    @ViewBuilder private var authorPicture: some View {
+        if let sharedAuthor {
+            Avatar(path: sharedAuthor.avatar, size: 48, id: sharedAuthor.avatarId, name: sharedAuthor.name)
+        } else {
+            Avatar(path: author?.avatar, size: 48, id: author?.id, name: author?.name)
+        }
+    }
+
+    private func refinedFooter(_ item: Post) -> some View {
+        RefinedPostFooter(
+            post: item, commentLabel: commentLabel(item), commentsOpen: panel == .comments, shareOpen: panel == .share,
+            showsShare: model.showsShareAction(item) && !model.isFiller(post: item),
+            like: {
+                if !item.liked { Haptics.like() }
+                model.togglePostLike(item.id)
+            },
+            comments: { toggle(.comments) }, share: { toggle(.share) })
     }
 
     // MARK: Header
@@ -567,10 +624,10 @@ struct PostCard: View {
                 .overlay {
                     if let local {
                         // Cards show the feed size over the thumb (web PostCard).
-                        LocalPostImage(attachment: local, part: .feed, contentMode: .fit)
+                        LocalPostImage(attachment: local, part: .feed, contentMode: mediaMode(portrait: portrait || ratio < 1))
                             .checkingSensitive(from: item.authorId)
                     } else {
-                        WebPhoto(path: item.image ?? item.video, contentMode: .fit,
+                        WebPhoto(path: item.image ?? item.video, contentMode: mediaMode(portrait: portrait),
                                  placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape) // i18n-ignore: id
                     }
                 }
@@ -829,17 +886,7 @@ struct PostLikeButton: View {
             if liking { pops += 1 }
             else { unlikes += 1 }
         } label: {
-            HStack(spacing: 4) {
-                heart
-                count
-            }
-            .padding(.leading, fullscreen ? 0 : 8)
-            .padding(.trailing, fullscreen ? 0 : 10)
-            .frame(width: fullscreen ? CGFloat(PostViewerLayout.actionWidth) : nil)
-            .frame(minHeight: fullscreen ? CGFloat(PostViewerLayout.actionHeight) : 36)
-            .background(RoundedRectangle(cornerRadius: fullscreen ? 14 : 18)
-                .fill(liked ? theme.accentSoft : fullscreen ? theme.surface : .clear))
-            .contentShape(Rectangle())
+            if refined && fullscreen { roundLook } else { flatLook }
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(liked ? L10n.Posts.a11yUnlike : L10n.Posts.a11yLike)
@@ -847,11 +894,47 @@ struct PostLikeButton: View {
         .accessibilityAddTraits(liked ? .isSelected : [])
     }
 
+    /// Refined, on a picture: the number under the heart.
+    private var roundLook: some View {
+        VStack(spacing: 1) {
+            heart
+            count
+        }
+        .frame(width: 56, height: 56)
+        .background(RefinedViewerColors.round, in: Circle())
+        .contentShape(Circle())
+    }
+
+    private var flatLook: some View {
+        HStack(spacing: refined ? 7 : 4) {
+            heart
+            if !refined || likes > 0 { count }
+        }
+        .padding(.leading, fullscreen ? 0 : refined ? 12 : 8)
+        .padding(.trailing, fullscreen ? 0 : refined ? 12 : 10)
+        .frame(width: fullscreen ? CGFloat(PostViewerLayout.actionWidth) : nil)
+        .frame(minWidth: refined ? 48 : nil, minHeight: fullscreen ? CGFloat(PostViewerLayout.actionHeight) : refined ? 48 : 36)
+        .background(RoundedRectangle(cornerRadius: fullscreen ? 14 : 18).fill(plate))
+        .contentShape(Rectangle())
+    }
+
+    private var refined: Bool { RefinedDesign.isOn }
+    private var ink: Color { fullscreen ? .white : theme.ink }
+    private var plate: Color {
+        if refined { return .clear }
+        return liked ? theme.accentSoft : fullscreen ? theme.surface : .clear
+    }
+    private var countFont: Font {
+        if refined { return fullscreen ? .lexendFixed(12, .semibold) : RefinedText.choiceOn }
+        return .lexend(fullscreen ? 11.2 : 12.8, .semibold)
+    }
+    private var burst: Color { refined ? theme.accent : Self.red }
+
     private var heart: some View {
         ZStack {
             if fullscreen {
                 ForEach(0..<2, id: \.self) { wave in
-                    PostHeartShape().stroke(Self.red, lineWidth: 1.4)
+                    PostHeartShape().stroke(burst, lineWidth: 1.4)
                         .frame(width: 24, height: 22)
                         .keyframeAnimator(initialValue: 1.0, trigger: pops) { content, progress in
                             content.scaleEffect(CGFloat(0.8 + progress * 1.8))
@@ -868,7 +951,7 @@ struct PostLikeButton: View {
                 }
             }
             Circle()
-                .strokeBorder(Self.red, lineWidth: 2)
+                .strokeBorder(burst, lineWidth: 2)
                 .frame(width: 36, height: 34)
                 .keyframeAnimator(initialValue: 1.0, trigger: pops) { content, progress in
                     content
@@ -881,9 +964,15 @@ struct PostLikeButton: View {
                     }
                 }
                 .allowsHitTesting(false)
-            ZStack {
-                PostHeartShape().fill(liked ? Self.red : Color.clear)
-                PostHeartShape().stroke(liked ? Self.red : theme.accent, lineWidth: 2)
+            Group {
+                if refined {
+                    RefinedIcon(.heart, size: 23, filled: liked).foregroundStyle(liked ? theme.accent : ink)
+                } else {
+                    ZStack {
+                        PostHeartShape().fill(liked ? Self.red : Color.clear)
+                        PostHeartShape().stroke(liked ? Self.red : theme.accent, lineWidth: 2)
+                    }
+                }
             }
             .frame(width: 24, height: 22)
             .animation(reduced ? nil : .easeInOut(duration: 0.16), value: liked)
@@ -911,8 +1000,8 @@ struct PostLikeButton: View {
     private var count: some View {
         let direction: CGFloat = liked ? 7 : -7
         return Text("\(likes)")
-            .font(.lexend(fullscreen ? 11.2 : 12.8, .semibold))
-            .foregroundStyle(liked ? Self.redInk : fullscreen ? theme.accent : theme.muted)
+            .font(countFont)
+            .foregroundStyle(refined ? (fullscreen && liked ? theme.accent : ink) : liked ? Self.redInk : fullscreen ? theme.accent : theme.muted)
             .monospacedDigit()
             .keyframeAnimator(initialValue: 1.0, trigger: rolls) { content, progress in
                 content
@@ -989,6 +1078,12 @@ struct PostComments: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let post: Post
+    /// Refined design: the round close button beside the heading.
+    var close: (() -> Void)? = nil
+    /// Refined design, in the full-screen viewer: the list scrolls between heading and field.
+    var scrolls = false
+    /// The viewer's sheet has little room: a lower emoji panel.
+    var lowEmoji = false
     @State private var reply = ""
     @State private var sending = false
     /// Replies read from the server (live or public posts); nil while loading.
@@ -1015,8 +1110,75 @@ struct PostComments: View {
     }
 
     var body: some View {
+        Group {
+            if RefinedDesign.isOn { refinedLook } else { currentLook }
+        }
+        .task(id: post.id) { await load() }
+    }
+
+    // MARK: Refined design
+
+    private var refinedLook: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            RefinedCommentsHead(postID: post.id, close: close)
+            if scrolls {
+                ScrollView { refinedList }.scrollBounceBehavior(.basedOnSize)
+            } else {
+                refinedList
+            }
+            refinedEnd
+        }
+        .padding(EdgeInsets(top: 16, leading: 16, bottom: 24, trailing: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Posts.a11yComments)
+    }
+
+    private var refinedList: some View {
         let comments = self.comments
-        VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 18) {
+            ForEach(comments ?? []) { comment in refinedRow(comment) }
+            ForEach(local) { entry in localRow(entry) }
+            if let closed {
+                Text(closed).accessibilityIdentifier("comments-closed-\(post.id)")
+            } else if comments == nil {
+                Text(loadFailed ? L10n.Posts.commentsLoadError : L10n.Posts.commentsLoading)
+                    .accessibilityIdentifier("comments-status-\(post.id)")
+            } else if comments?.isEmpty == true && local.isEmpty {
+                Text(isGuest ? L10n.Posts.commentsEmptyGuest : L10n.Posts.commentsEmpty)
+            }
+        }
+        .font(RefinedCommentText.body)
+        .foregroundStyle(theme.muted)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func refinedRow(_ comment: Comment) -> some View {
+        let actions = canMenu ? PostMenuItem.items(for: comment, postId: post.id, model: model) : []
+        return RefinedCommentRow(comment: comment, text: commentText(comment)) {
+            if !actions.isEmpty { CommentOptionsButton(postId: post.id, comment: comment) }
+        }
+        .tint(theme.accent)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("comment-\(comment.id)")
+    }
+
+    @ViewBuilder private var refinedEnd: some View {
+        if isGuest {
+            RefinedSmallButton(title: L10n.Posts.commentSignup) { model.guest.signupOpen = true }
+        } else if model.isFiller(post: post) {
+            DummyHint(DemoFiller.Hint.post, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if closed == nil {
+            RefinedCommentField(postID: post.id, text: $reply, sending: sending, low: lowEmoji, send: send)
+        }
+    }
+
+    // MARK: Today's look
+
+    private var currentLook: some View {
+        let comments = self.comments
+        return VStack(alignment: .leading, spacing: 16) {
             Text(comments.map { L10n.Posts.commentsHeadingCount(count: String($0.count)) } ?? L10n.Posts.commentsHeading)
                 .font(.lexend(14.4, .bold))
                 .foregroundStyle(theme.ink)
@@ -1091,8 +1253,6 @@ struct PostComments: View {
         .background(theme.surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L10n.Posts.a11yComments)
-
-        .task(id: post.id) { await load() }
     }
 
     // MARK: Rows
@@ -1133,7 +1293,7 @@ struct PostComments: View {
         if comment.editedAt != nil {
             var mark = AttributedString(" \(EditedMark.text)")
             mark.foregroundColor = theme.muted
-            mark.font = Font.lexend(12.8)
+            mark.font = RefinedDesign.isOn ? RefinedText.small : Font.lexend(12.8)
             out.append(mark)
         }
         return out
@@ -1142,8 +1302,8 @@ struct PostComments: View {
     private func localRow(_ entry: LocalComment) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.comment.author).font(.lexend(13.6, .bold))
-                Text(entry.comment.text).font(.lexend(13.6)).fixedSize(horizontal: false, vertical: true)
+                Text(entry.comment.author).font(RefinedDesign.isOn ? RefinedText.choiceOn : .lexend(13.6, .bold))
+                Text(entry.comment.text).font(RefinedDesign.isOn ? RefinedCommentText.body : .lexend(13.6)).fixedSize(horizontal: false, vertical: true)
                 if entry.state != .blocked {
                     Text(entry.state == .pending ? CommentCopy.checking : CommentCopy.held)
                         .font(.lexend(12.8)).foregroundStyle(theme.muted)
@@ -1239,19 +1399,25 @@ struct CommentOptionsButton: View {
                 model.commentMenu = open ? nil : CommentMenuTarget(postId: postId, comment: comment)
             }
         } label: {
-            HStack(spacing: 2.3) {
-                ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
+            Group {
+                if RefinedDesign.isOn {
+                    RefinedIcon(.ellipsis, size: 18)
+                } else {
+                    HStack(spacing: 2.3) {
+                        ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
+                    }
+                    .frame(width: 16, height: 16)
+                }
             }
-            .frame(width: 16, height: 16)
             .foregroundStyle(open ? theme.ink : theme.muted)
             .frame(width: 44, height: 44)
             .background(Circle().fill(open ? theme.surfaceSoft : Color.clear))
-            .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+            .shadow(color: RefinedDesign.isOn ? .clear : theme.shadow, radius: 4, x: 0, y: 3)
             .contentShape(Circle())
         }
         .buttonStyle(.pressable)
-        .padding(.vertical, -10)
-        .padding(.trailing, -10)
+        .padding(.vertical, RefinedDesign.isOn ? -2 : -10)
+        .padding(.trailing, RefinedDesign.isOn ? -8 : -10)
         .anchorPreference(key: PostMenuAnchorKey.self, value: .bounds) { open ? $0 : nil }
         .accessibilityLabel(CommentCopy.options(comment.author))
         .accessibilityValue(open ? L10n.Posts.a11yExpanded : L10n.Posts.a11yCollapsed)

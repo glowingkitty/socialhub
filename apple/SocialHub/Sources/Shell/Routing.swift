@@ -83,13 +83,15 @@ struct SectionScroll<Content: View>: View {
     var pullChanged: ((CGFloat) -> Void)? = nil
     var onPull: (() -> Void)? = nil
     var pullThreshold: CGFloat = 72
+    /// Side space of a collection, where it isn't today's.
+    var gutter: CGFloat? = nil
     @State private var pullDistance: CGFloat = 0
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         let normalInset: CGFloat = metrics.contentWidth <= AppShell.listColumn && metrics.contentWidth > 402 ? 24 : 15
         let sharedCollection = collectionMaxWidth != nil
-        let inset = sharedCollection ? (metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter) : normalInset
+        let inset = gutter ?? (sharedCollection ? (metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter) : normalInset)
         ScrollView {
             VStack(spacing: 0) {
                 fullWidthHeader

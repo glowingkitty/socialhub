@@ -90,7 +90,11 @@ struct ShareProfileScreen: View {
     var body: some View {
         GeometryReader { proxy in
             let wide = proxy.frame(in: .global).minX > 200 || proxy.size.width >= 900
-            canvas(width: proxy.size.width, height: proxy.size.height, wide: wide)
+            if RefinedDesign.isOn {
+                refined
+            } else {
+                canvas(width: proxy.size.width, height: proxy.size.height, wide: wide)
+            }
         }
         .background(theme.page)
         .task(id: shareURL) {
@@ -124,6 +128,18 @@ struct ShareProfileScreen: View {
         .animation(Motion.fade, value: settingsOpen)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("share-profile-page")
+    }
+
+    // MARK: Refined design
+
+    private var refined: some View {
+        ShareLook(name: displayName, status: status, link: canInvite ? invite.flatMap { URL(string: $0) } : live ? nil : URL(string: shareURL),
+                  sharesLink: canInvite || !live, busy: inviteBusy, pending: pending,
+                  makeLink: { Task { await loadInvite() } },
+                  openPending: { animate(reduced, Motion.section(reduced:)) { model.openRequests(reduced: reduced) } },
+                  close: { animate(reduced, Motion.page(reduced:)) { model.pop() } }) { side in
+            qrCode(side: side, inset: 8, radius: 30)
+        }
     }
 
     // MARK: Canvas
@@ -271,30 +287,34 @@ struct ShareProfileScreen: View {
                 .fixedSize()
                 .frame(height: 18)
                 .padding(.bottom, 10)
-            ZStack {
-                RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.white)
-                if let qr {
-                    Image(decorative: qr, scale: 1)
-                        .resizable()
-                        .interpolation(.none)
-                        .frame(width: max(0, side - 6), height: max(0, side - 6))
-                } else {
-                    Text(model.guest.live?.connectionCodeError ?? L10n.Profile.preparingQr)
-                        .font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
-                        .multilineTextAlignment(.center)
-                        .padding(12)
-                }
-            }
-            .frame(width: side, height: side)
-            .onTapGesture { if live, qr != nil { copy() } }
-            .accessibilityAction(named: Text(L10n.Profile.a11yCopyConnectionLink)) { if live, qr != nil { copy() } }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(qr == nil ? L10n.Profile.preparingQr
-                                : live ? L10n.Profile.qrAltLive : L10n.Profile.qrAltDemo)
-            .accessibilityValue(live && model.guest.isLive && qr != nil ? L10n.Profile.a11yCodeValue(count: codeCount) : "")
-            .accessibilityAddTraits(.isImage)
-            .accessibilityIdentifier(qr == nil ? "share-qr-loading" : "share-qr")
+            qrCode(side: side, inset: 3, radius: 15)
         }
+    }
+
+    private func qrCode(side: CGFloat, inset: CGFloat, radius: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.white)
+            if let qr {
+                Image(decorative: qr, scale: 1)
+                    .resizable()
+                    .interpolation(.none)
+                    .frame(width: max(0, side - 2 * inset), height: max(0, side - 2 * inset))
+            } else {
+                Text(model.guest.live?.connectionCodeError ?? L10n.Profile.preparingQr)
+                    .font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
+                    .multilineTextAlignment(.center)
+                    .padding(12)
+            }
+        }
+        .frame(width: side, height: side)
+        .onTapGesture { if live, qr != nil { copy() } }
+        .accessibilityAction(named: Text(L10n.Profile.a11yCopyConnectionLink)) { if live, qr != nil { copy() } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(qr == nil ? L10n.Profile.preparingQr
+                            : live ? L10n.Profile.qrAltLive : L10n.Profile.qrAltDemo)
+        .accessibilityValue(live && model.guest.isLive && qr != nil ? L10n.Profile.a11yCodeValue(count: codeCount) : "")
+        .accessibilityAddTraits(.isImage)
+        .accessibilityIdentifier(qr == nil ? "share-qr-loading" : "share-qr")
     }
 
     // MARK: Profile link
@@ -495,7 +515,7 @@ struct ShareProfileScreen: View {
             Haptics.success()
             status = live ? L10n.Profile.connectionLinkCopied : L10n.Profile.linkCopied
         } else {
-            settingsOpen = true
+            settingsOpen = !RefinedDesign.isOn
             status = L10n.Profile.copyManually
         }
     }

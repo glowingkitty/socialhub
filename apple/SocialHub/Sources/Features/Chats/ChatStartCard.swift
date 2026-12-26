@@ -18,6 +18,40 @@ struct ChatStartCard: View {
     }
 
     var body: some View {
+        if RefinedDesign.isOn { refined } else { current }
+    }
+
+    /// Where you met and how the chat is encrypted. The name stands in the header and the settings
+    /// behind "…"; a disappearing chat still says so here.
+    private var refined: some View {
+        VStack(spacing: 12) {
+            if let meeting { RefinedChatMet(meeting: meeting, openProfile: openProfile) }
+            encryption
+            if (conversation.disappearing ?? 0) != 0, conversation.request == nil {
+                Button(action: openSettings) {
+                    HStack(spacing: 6) {
+                        RefinedIcon(.clock, size: 14)
+                        Text(L10n.Chats.disappearingTitle + ": " + DisappearingTimer.label(conversation.disappearing))
+                    }
+                    .font(RefinedText.kicker)
+                    .foregroundStyle(theme.accent)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .padding(.vertical, -10)
+                .accessibilityValue("on") // i18n-ignore: read by UI tests, as in the group line
+                .accessibilityIdentifier("disappearing-top")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8).padding(.bottom, 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chat-start")
+    }
+
+    private var current: some View {
         VStack(spacing: 12) {
             Button(action: openProfile) {
                 VStack(spacing: 8) {
@@ -85,15 +119,15 @@ struct ChatStartCard: View {
         if conversation.community?.moderation?.tier != .cloudReview {
             let pq = conversation.postQuantum == true
             VStack(spacing: 3) {
-                HStack(spacing: 5) {
-                    Image(systemName: "lock").accessibilityHidden(true)
+                HStack(spacing: RefinedDesign.isOn ? 6 : 5) {
+                    if RefinedDesign.isOn { RefinedIcon(.lock, size: 14) } else { Image(systemName: "lock").accessibilityHidden(true) }
                     Text(!model.guest.isLive ? L10n.Chats.demoNote : pq ? L10n.Privacy.chatStartPq : L10n.Privacy.chatStartClassic)
                 }
                 if model.guest.isLive, !pq, conversation.request == nil {
                     Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352)
                 }
             }
-            .font(.lexend(10.9))
+            .font(RefinedDesign.isOn ? RefinedText.small : .lexend(10.9))
             .foregroundStyle(theme.muted)
             .multilineTextAlignment(.center)
             .accessibilityElement(children: .combine)
