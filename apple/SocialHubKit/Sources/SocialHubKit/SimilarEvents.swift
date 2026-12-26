@@ -1,6 +1,6 @@
-// "Is it one of these?" while creating an event (docs/specs/events-projects.md "Duplicate
-// check"): upcoming public events of other people whose title shares a word with the typed
-// title, around the chosen start and near the chosen map point once those are set. Accounts ask
+// "Is it one of these?" when publishing an event for everyone (docs/specs/events-projects.md
+// "Duplicate check"): upcoming public events of other people whose title shares a word with the
+// new one's, around its start and near its place. Nothing is searched while typing. Accounts ask
 // the server through the core (`events_similar`); signed out the app reads
 // `/public/events/similar`; the demo applies the same rules to its own events here.
 //
@@ -9,10 +9,10 @@
 import Foundation
 
 public enum SimilarEvents {
-    /// Suggestions start at this many typed characters.
+    /// Shorter titles are not compared.
     public static let minChars = 3
-    /// Wait this long after the last keystroke before searching.
-    public static let debounceMs = 300
+    /// Publishing waits at most this long (seconds) for the answer.
+    public static let wait = 2.0
     /// At most this many suggestions.
     public static let max = 5
     /// A suggestion overlaps this window around the chosen start.
@@ -24,7 +24,7 @@ public enum SimilarEvents {
     public static var hint: String { L10n.Events.similarHint }
     public static var dismiss: String { L10n.Events.similarDismiss }
 
-    /// What the composer knows so far: `startsAt` and the point only once the person set them.
+    /// The event about to be published. The point is its place, unless it is online.
     public struct Query: Equatable, Sendable {
         public var title: String
         public var startsAt: String?
@@ -75,6 +75,33 @@ public enum SimilarEvents {
             if out.count == 6 { break }
         }
         return out
+    }
+
+    /// What to look for, or nil: only an event for everyone is compared. Any other audience is
+    /// end-to-end encrypted, so its title never leaves the device readable.
+    public static func query(title: String, audience: ItemAudience, startsAt: String? = nil, latE6: Int? = nil, lonE6: Int? = nil) -> Query? {
+        guard audience == .everyone, shouldSearch(title) else { return nil }
+        return Query(title: title.trimmingCharacters(in: .whitespacesAndNewlines), startsAt: startsAt, latE6: latE6, lonE6: lonE6)
+    }
+
+    /// The answer in time, or nothing: a slow search never holds up publishing. Cancelling the
+    /// caller stops the search as well.
+    public static func inTime(_ wait: TimeInterval = SimilarEvents.wait, _ search: @escaping @MainActor @Sendable () async -> [EventItem]) async -> [EventItem] {
+        let (answers, answer) = AsyncStream<[EventItem]>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        let asking = Task { @MainActor in
+            answer.yield(await search())
+        }
+        let clock = Task {
+            try? await Task.sleep(for: .seconds(wait))
+            if !Task.isCancelled { answer.yield([]) }
+        }
+        defer {
+            asking.cancel()
+            clock.cancel()
+            answer.finish()
+        }
+        for await found in answers { return found }
+        return []
     }
 
     /// Whether the composer should search: 3+ characters and at least one meaningful word.

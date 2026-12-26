@@ -31,8 +31,11 @@ final class EventForm {
     var stage: PostingStage?
     var error = ""
     var tagDraft = TagDraft()
-    var similar: [EventItem] = []
-    var dismissed = false
+    /// "Is it one of these?": existing events like the one being published.
+    private(set) var similar: [EventItem] = []
+    /// What was last compared: publishing the same again goes ahead.
+    @ObservationIgnored private var compared: SimilarEvents.Query?
+    @ObservationIgnored private var comparing: Task<[EventItem], Never>?
     var addressFor: AddressVisibility = .attendees
     var parentEventId = ""
     var approval = false
@@ -48,7 +51,7 @@ final class EventForm {
     /// Chosen with "Several days"; until then it follows from start and end.
     private var several: Bool?
     private var loaded = false
-    /// The start as the composer opened: the date counts for suggestions once it changed.
+    /// The start as the composer opened: a shared page's date only replaces an unchanged one.
     private var initialStart: Date?
 
     init(event: EventItem?) {
@@ -111,15 +114,30 @@ final class EventForm {
         }
     }
 
-    /// What the suggestions search for (nil: no search). Web `EventComposer` similar effect.
-    var similarQuery: SimilarEvents.Query? {
-        guard loaded, !editing, !dismissed, SimilarEvents.shouldSearch(title) else { return nil }
-        let tz = TimeZone(identifier: zone) ?? .current
-        let dated = initialStart.map { $0 != start } ?? false
-        let place = online ? nil : point
-        return SimilarEvents.Query(title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-                                   startsAt: dated ? ItemDates.rfc3339(start, timeZone: tz) : nil,
-                                   latE6: place?.latE6, lonE6: place?.lonE6)
+    /// Whether to publish now. An event for everyone is compared with existing ones once, when it
+    /// is published and never while typing; what turns up is shown first. False as well when who can
+    /// see it changed meanwhile or the form was closed. Web `EventComposer` `compare`.
+    private func mayPublish(_ model: AppModel, _ body: EventBody) async -> Bool {
+        guard !editing, !compact,
+              let query = SimilarEvents.query(title: body.title, audience: audience, startsAt: body.startsAt,
+                                              latE6: body.place?.latE6, lonE6: body.place?.lonE6),
+              query != compared else { return true }
+        let search = Task { await SimilarEvents.inTime { await model.similarEvents(query) } }
+        comparing = search
+        let found = await search.value
+        guard !search.isCancelled, audience == .everyone else { return false }
+        comparing = nil
+        compared = query
+        similar = found
+        return found.isEmpty
+    }
+
+    /// Another audience, or closing the form, stops a publish that still waits for the comparison,
+    /// and what it found is gone.
+    func stopComparing() {
+        comparing?.cancel()
+        comparing = nil
+        similar = []
     }
 
     /// Your own events this one can belong to.
@@ -185,6 +203,10 @@ final class EventForm {
             // The refined sheet starts a shared event with close friends, as on the web.
             if RefinedDesign.isOn { audience = .close }
         }
+        if PreviewFlag.similar {
+            step = 2
+            similar = SimilarEvents.matches(model.catalogEvents, .init(title: title), meId: model.state.me.id)
+        }
     }
 
     /// Fills what the page provides into fields the person hasn't changed yet.
@@ -248,6 +270,7 @@ final class EventForm {
         saving = true
         Task {
             defer { saving = false; stage = nil }
+            guard await mayPublish(model, body) else { return }
             do {
                 let outcome = try await model.saveEvent(body, audience: audience, invitees: audience == .invited ? invitees : [],
                                                         media: media.map(\.ref), id: event?.id) { self.stage = $0 }
