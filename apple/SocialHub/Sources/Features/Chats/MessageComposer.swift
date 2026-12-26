@@ -249,7 +249,10 @@ struct MessageComposer: View {
         .padding(.bottom, panelOpen ? 0 : 4.8)
         // Clipped like before, except above and to the left while held, where the lock and the
         // enlarged microphone float (the shape stays, so the gesture survives).
+        // Not on the Mac: under a mask the message field, an AppKit view, may get no clicks.
+        #if !os(macOS)
         .mask(Rectangle().padding(.top, holding ? -200 : 0).padding(.leading, holding ? -300 : 0))
+        #endif
         .frame(maxWidth: refined ? 664 : CollectionLayout.postsListMaxWidth)
         .frame(maxWidth: .infinity)
         .onChange(of: pressing) { _, now in
@@ -601,6 +604,11 @@ struct MessageComposer: View {
                 .focusEffectDisabled()
                 .padding(fieldInsets)
                 .frame(minHeight: fieldHeight)
+                #if os(macOS)
+                // A click anywhere in the field puts the cursor there, also beside its one line of text.
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded { focused = true })
+                #endif
                 .onKeyPress(keys: [.return, .tab], phases: .down) { press in
                     // The "@" picker: Enter or Tab picks the highlighted row.
                     if mentionQuery != nil, !mentionRows.isEmpty, !press.modifiers.contains(.shift) {
