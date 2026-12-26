@@ -27,9 +27,9 @@ import { releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
 import { archivePath, prebuiltWasm } from './prebuilt-wasm.mjs';
 import { fixesIn, generated, guardedBy, serverIsMain, webRelease } from './web-release.mjs';
-import { changeList, isOverdue, judge as judgeRed, noted, readList, runPart, selection } from './flaky.mjs';
+import { changeList, noted, readList, runPart, selection } from './flaky.mjs';
 import { ownerOfTest } from './revert.mjs';
-import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, repeatWebReds, validate } from './release-red.mjs';
 
 const [revision, mode = '', ...extra] = process.argv.slice(2);
 if (!isSha(revision ?? '') || !['', '--check', '--release'].includes(mode) || extra.length) throw new Error('usage: promote-server.mjs FULL_SHA [--check | --release]');
@@ -200,24 +200,12 @@ let verdict = judge(facts);
 // A web release (Marco, 26 Dec 2026, receipt 343c2c2cb5b42e99): only the red tests are repeated, on three machines of
 // each version, and flaky.mjs decides. What always blocks (sign-in, privacy, payments, core flows) stays as it is.
 if (web && !verdict.problems.length) {
-  const open = verdict.blocked.filter((entry) => entry.new || entry.why.startsWith('not on '));
-  const id = (entry) => `tests/real/${entry.id}`;
-  const sensitive = guardedBy(config.web_fix.guarded);
-  const unstable = readList();
-  const cause = (test) => { const entry = list.tests.find((one) => `tests/real/${one.id}` === test); return entry && entry.cause !== 'unknown' ? `${entry.cause}, owner ${entry.owner}` : undefined; };
-  const decided = open.length ? await judgeRed({
-    red: open.map(id), repeats: 6, first: 6, guarded: sensitive, known: cause, overdue: (test) => isOverdue(unstable, test),
-    repeat: (side, ids) => Promise.all([1, 2, 3].map((n) => run(`${side === 'release' ? 'release' : 'main'} repeat ${n}`, side === 'release' ? testRelease : testMain, ['web-core', ...selection(ids, 2), '--retries=0']))),
-  }) : [];
-  for (const [n, entry] of open.entries()) {
-    entry.why = decided[n].why;
-    entry.new = false;
-    if (decided[n].blocks) continue;
-    verdict.blocked.splice(verdict.blocked.indexOf(entry), 1);
-    verdict.excused.push({ id: entry.id, area: 'web release', cause: decided[n].why, status: 'open', owner: ownerOfTest({ id: entry.id }) });
-    if (decided[n].kind === 'unstable') await changeList((all) => noted(all, { id: id(entry), why: decided[n].why, release: revision, owner: ownerOfTest({ id: entry.id }) }));
-  }
-  verdict.ok = !verdict.blocked.length;
+  // The words of sensitive tests: the same ones the screen check uses. Everything else in `config` is dev's.
+  const sensitive = guardedBy(JSON.parse(readFileSync('tests/release-selection.json', 'utf8')).web_fix.guarded);
+  const unstable = await repeatWebReds({ verdict, list, sensitive, unstable: readList(), ownerOf: (id) => ownerOfTest({ id }),
+    repeat: (side, ids) => Promise.all([1, 2, 3].map((n) => (side === 'release' ? run(`release repeat ${n}`, testRelease, ['web-core', ...selection(ids, 2), '--retries=0'])
+      : run(`main repeat ${n}`, testMain, ['web-core', ...selection(ids, 2), '--retries=0'])))) });
+  for (const { id, why } of unstable) await changeList((all) => noted(all, { id, why, release: revision, owner: ownerOfTest({ id }) }));
 }
 const fresh = verdict.blocked.filter((entry) => entry.new);
 const files = [...new Set(fresh.map(({ id }) => `tests/real/${id.split(' › ')[0]}`))];
