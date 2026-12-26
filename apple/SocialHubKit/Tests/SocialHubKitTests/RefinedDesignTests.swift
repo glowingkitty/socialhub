@@ -2,18 +2,18 @@ import XCTest
 @testable import SocialHubKit
 
 final class RefinedDesignTests: XCTestCase {
-    func testOffUnlessAskedFor() {
-        XCTAssertEqual(RefinedDesign.choose(arguments: [], stored: nil), .current)
-        XCTAssertEqual(RefinedDesign.choose(arguments: [], stored: "nonsense"), .current)
+    func testOnUnlessTheEarlierDesignIsAskedFor() {
+        XCTAssertEqual(RefinedDesign.choose(arguments: [], stored: nil), .refined)
+        XCTAssertEqual(RefinedDesign.choose(arguments: [], stored: "nonsense"), .refined)
         XCTAssertEqual(RefinedDesign.choose(arguments: [], stored: "refined"), .refined)
-        XCTAssertFalse(RefinedDesign.isOn)
+        XCTAssertTrue(RefinedDesign.isOn)
     }
 
     func testTheLaunchArgumentWins() {
         XCTAssertEqual(RefinedDesign.choose(arguments: ["app", "-SHLook", "refined"], stored: "current"), .refined)
         XCTAssertEqual(RefinedDesign.choose(arguments: ["app", "-SHLook", "current"], stored: "refined"), .current)
         XCTAssertEqual(RefinedDesign.choose(arguments: ["app", "-SHLook"], stored: "refined"), .refined)
-        XCTAssertEqual(RefinedDesign.choose(arguments: ["app", "-SHLook", "other"], stored: nil), .current)
+        XCTAssertEqual(RefinedDesign.choose(arguments: ["app", "-SHLook", "other"], stored: nil), .refined)
     }
 
     func testUITestsIgnoreTheStoredChoice() {
