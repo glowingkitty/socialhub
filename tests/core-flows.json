@@ -18,6 +18,12 @@
     { "flow": "photo post", "id": "PostComposerUITests/testCreatePostSheetSharesTheInlineDraftAndAttachment" },
     { "flow": "calls", "id": "CallsUITests/testCallFromTheHeaderMuteMinimiseHangUpAndHistoryLine" },
     { "flow": "calls", "id": "CallsUITests/testIncomingSheetDeclineAndAccept" },
-    { "flow": "adding a contact", "id": "AddContactUITests/testInstagramLinkIsRecognisedAndTheContactIsSaved" }
+    { "flow": "adding a contact", "id": "AddContactUITests/testInstagramLinkIsRecognisedAndTheContactIsSaved" },
+    { "flow": "app launch", "id": "RefinedCoreUITests/testEverySectionOpens" },
+    { "flow": "login", "id": "RefinedCoreUITests/testLogInCanBeReached" },
+    { "flow": "chat message", "id": "RefinedCoreUITests/testAMessageIsSentAndStaysInTheChat" },
+    { "flow": "photo post", "id": "RefinedCoreUITests/testAPhotoWithTextIsPosted" },
+    { "flow": "calls", "id": "RefinedCoreUITests/testACallStartsAndEnds" },
+    { "flow": "adding a contact", "id": "RefinedCoreUITests/testAContactAddedByHandIsSaved" }
   ]
 }
