@@ -31,7 +31,7 @@
       "crates/socialhub-crypto/src/calls.rs": "0f48039322b205b0891413aa11ba80a64c023862f06afa9e639b094194e3fa43",
       "crates/socialhub-server/src/chat.rs": "dd9aed083f190f1cbed76826bd9fc0064536aaa69a09592c53e1e7c83380de6f",
       "crates/socialhub-server/src/calls.rs": "8e8a27f5c0046aca921bb4840b2140b4d2bc6e3388796ff4e360984448427f1a",
-      "crates/socialhub-client-core/src/last_seen.rs": "829e79c3a6411d4ef310885bf4fabd884bfc850c278c0e3c45ee5c21b50421ff"
+      "crates/socialhub-client-core/src/last_seen.rs": "fdcc155f4e8cae98ce5a3be0462fce4c4096875db6eebd72a106d08c01eb27db"
     }
   },
   "posts": {
