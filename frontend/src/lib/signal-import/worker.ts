@@ -7,9 +7,16 @@ export function createImportWorker() {
     `const binary = ${JSON.stringify(binary)};\n`,
     workerSource,
   ], { type: "text/javascript" }));
+  let worker: Worker;
   try {
-    return new Worker(url, { name: "offline contact import" });
-  } finally {
+    worker = new Worker(url, { name: "offline contact import" });
+  } catch (error) {
     URL.revokeObjectURL(url);
+    throw error;
   }
+  // Safari loads the script only after this returns: revoking the address right away stops it.
+  const release = () => URL.revokeObjectURL(url);
+  worker.addEventListener("message", release, { once: true });
+  worker.addEventListener("error", release, { once: true });
+  return worker;
 }
