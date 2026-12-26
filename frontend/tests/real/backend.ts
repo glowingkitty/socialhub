@@ -244,7 +244,7 @@ export async function openGuestLogin(page: Page) {
 }
 export async function signedIn(page: Page, a: Account) {
   await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30000 });
-  await expect(page.locator('.guest-intro')).toHaveCount(0);
+  await expect(page.locator('.guest-intro, .landing')).toHaveCount(0);
 }
 
 const contactsGrid = (page: Page) => page.getByRole('main');

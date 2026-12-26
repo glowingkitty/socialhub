@@ -1,4 +1,4 @@
-.shell-stage .guest-intro { margin-top: var(--app-header-offset, 0px); }
+.shell-stage :is(.guest-intro, .landing) { margin-top: var(--app-header-offset, 0px); }
 .guest-data-label {
   margin: 1rem auto .5rem;
   width: fit-content;

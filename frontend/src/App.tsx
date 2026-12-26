@@ -37,6 +37,7 @@ import { AccountGate as RealAccountGate } from "socialhub-real-entry";
 import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocument";
 import { RemovalRequestPage } from "#lib/components/RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
+import { closeHowItWorks, howItWorksOpen } from "#lib/how-it-works";
 import { closeLearnMore, isLearnMorePath, learnMoreOpen } from "#lib/learn-more";
 import { backend } from "#lib/backend";
 import { t, useLanguage } from "#lib/i18n";
@@ -46,6 +47,7 @@ const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
 const Artboards = lazy(() => import("./Artboards"));
 const LearnMorePage = lazy(() => import("#lib/components/LearnMorePage"));
+const HowItWorks = lazy(() => import("#lib/components/HowItWorks"));
 // Real-backend test build only; `null` (and tree-shaken) in the public fixture demo.
 const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 
@@ -284,6 +286,8 @@ export default function App() {
   // same spot. It never opens by itself.
   if (learnMoreOpen(page.url) && !page.url.pathname.startsWith("/dev/"))
     content = <>{content}<Suspense fallback={null}><LearnMorePage onClose={closeLearnMore} /></Suspense></>;
+  if (howItWorksOpen(page.url) && !page.url.pathname.startsWith("/dev/"))
+    content = <>{content}<Suspense fallback={null}><HowItWorks onClose={closeHowItWorks} /></Suspense></>;
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (

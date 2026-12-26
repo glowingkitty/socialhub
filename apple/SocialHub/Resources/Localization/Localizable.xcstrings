@@ -48690,6 +48690,635 @@
         }
       }
     },
+    "howItWorks.chatBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With the people you’ve met. Post-quantum end-to-end encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Menschen, die du getroffen hast. Post-Quanten-Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
+    "howItWorks.chatOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the people in a chat can read, see or hear it. Calls too."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Menschen in einem Chat können ihn lesen, sehen oder hören. Das gilt auch für Anrufe."
+          }
+        }
+      }
+    },
+    "howItWorks.chatPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats and calls stay between you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats und Anrufe bleiben unter euch"
+          }
+        }
+      }
+    },
+    "howItWorks.chatServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who writes to or calls whom and when, not what you say."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer wem schreibt oder wen anruft und wann, aber nicht, was ihr sagt."
+          }
+        }
+      }
+    },
+    "howItWorks.chatTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat and call"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chatten und anrufen"
+          }
+        }
+      }
+    },
+    "howItWorks.connectBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show your code, they scan it. That’s it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du zeigst deinen Code, die andere Person scannt ihn. Das war’s."
+          }
+        }
+      }
+    },
+    "howItWorks.connectOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your contacts and notes are encrypted. We can’t read them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Kontakte und Notizen sind verschlüsselt. Wir können sie nicht lesen."
+          }
+        }
+      }
+    },
+    "howItWorks.connectPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting stays private"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinden bleibt privat"
+          }
+        }
+      }
+    },
+    "howItWorks.connectServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who is connected with whom, so messages arrive and private posts reach the right people."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer mit wem verbunden ist, damit Nachrichten ankommen und private Beiträge die richtigen Menschen erreichen."
+          }
+        }
+      }
+    },
+    "howItWorks.connectTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet and connect"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Treffen und verbinden"
+          }
+        }
+      }
+    },
+    "howItWorks.eventsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See what’s on nearby and who’s going."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieh, was in der Nähe los ist und wer hingeht."
+          }
+        }
+      }
+    },
+    "howItWorks.eventsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events finden"
+          }
+        }
+      }
+    },
+    "howItWorks.metBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional: add the place, or skip it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freiwillig: Füge den Ort hinzu oder lass ihn weg."
+          }
+        }
+      }
+    },
+    "howItWorks.metOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can skip the place, and you can still connect."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst den Ort weglassen und dich trotzdem verbinden."
+          }
+        }
+      }
+    },
+    "howItWorks.metPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where you met is up to you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo ihr euch getroffen habt, bleibt deine Sache"
+          }
+        }
+      }
+    },
+    "howItWorks.metServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing about the place."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts über den Ort."
+          }
+        }
+      }
+    },
+    "howItWorks.metTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember where you met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merk dir, wo ihr euch getroffen habt"
+          }
+        }
+      }
+    },
+    "howItWorks.metTwo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you add it, it’s encrypted. Only you and that person can see it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du ihn hinzufügst, ist er verschlüsselt. Nur du und diese Person können ihn sehen."
+          }
+        }
+      }
+    },
+    "howItWorks.policy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy policy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzerklärung"
+          }
+        }
+      }
+    },
+    "howItWorks.postsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With people you’ve met, or with everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Menschen, die du getroffen hast, oder mit allen."
+          }
+        }
+      }
+    },
+    "howItWorks.postsOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts for people you’ve met are encrypted. We can’t read them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge für Menschen, die du getroffen hast, sind verschlüsselt. Wir können sie nicht lesen."
+          }
+        }
+      }
+    },
+    "howItWorks.postsPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You decide who sees each post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du entscheidest, wer jeden Beitrag sieht"
+          }
+        }
+      }
+    },
+    "howItWorks.postsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts, like everyone. For private ones: who posted and when."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge, wie alle anderen auch. Bei privaten: wer sie wann veröffentlicht hat."
+          }
+        }
+      }
+    },
+    "howItWorks.postsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share posts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beiträge teilen"
+          }
+        }
+      }
+    },
+    "howItWorks.postsTwo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden details, like where a photo was taken, are removed first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versteckte Angaben, etwa wo ein Foto aufgenommen wurde, werden vorher entfernt."
+          }
+        }
+      }
+    },
+    "howItWorks.private": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What stays private"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was privat bleibt"
+          }
+        }
+      }
+    },
+    "howItWorks.projectsBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show what you make and find people to join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeig, was du machst, und finde Leute zum Mitmachen."
+          }
+        }
+      }
+    },
+    "howItWorks.projectsOne": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects for people you’ve met are encrypted. We can’t read them."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte für Menschen, die du getroffen hast, sind verschlüsselt. Wir können sie nicht lesen."
+          }
+        }
+      }
+    },
+    "howItWorks.projectsPrivacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You decide who sees your project"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du entscheidest, wer dein Projekt sieht"
+          }
+        }
+      }
+    },
+    "howItWorks.projectsServer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public projects, like everyone. For private ones: who made them and when."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Projekte, wie alle anderen auch. Bei privaten: wer sie wann erstellt hat."
+          }
+        }
+      }
+    },
+    "howItWorks.projectsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte starten"
+          }
+        }
+      }
+    },
+    "howItWorks.projectsTwo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public projects can be read by everyone."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Projekte können alle lesen."
+          }
+        }
+      }
+    },
+    "howItWorks.serverSees": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What our server can see"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was unser Server sehen kann"
+          }
+        }
+      }
+    },
+    "howItWorks.spacesBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makerspaces and more near you, to see friends and meet new people."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makerspaces und mehr in deiner Nähe, um Freunde zu sehen und neue Leute kennenzulernen."
+          }
+        }
+      }
+    },
+    "howItWorks.spacesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discover community spaces"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orte der Community entdecken"
+          }
+        }
+      }
+    },
+    "howItWorks.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it works"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So funktioniert’s"
+          }
+        }
+      }
+    },
+    "howItWorks.tryTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Want to try it?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Willst du es ausprobieren?"
+          }
+        }
+      }
+    },
     "interests.a11yAlsoYours": {
       "extractionState": "manual",
       "localizations": {
@@ -68423,6 +69052,125 @@
         }
       },
       "comment": "Guest start screen tagline; each line break is shown as a new line (web and Apple People/GuestIntro)."
+    },
+    "onboarding.landingApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the app"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hol dir die App"
+          }
+        }
+      }
+    },
+    "onboarding.landingAppDevices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone, iPad, Mac"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone, iPad, Mac"
+          }
+        }
+      }
+    },
+    "onboarding.landingBeta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try beta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beta testen"
+          }
+        }
+      }
+    },
+    "onboarding.landingHow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it works"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So funktioniert’s"
+          }
+        }
+      }
+    },
+    "onboarding.landingNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private. No ads, no bots."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privat. Keine Werbung, keine Bots."
+          }
+        }
+      }
+    },
+    "onboarding.landingScreens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three screens of the app: an event, a person and a chat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drei Ansichten der App: ein Event, eine Person und ein Chat"
+          }
+        }
+      }
+    },
+    "onboarding.landingTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay in touch with the people you meet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bleib in Kontakt mit den Menschen, die du triffst"
+          }
+        }
+      }
     },
     "onboarding.learnMore": {
       "extractionState": "manual",

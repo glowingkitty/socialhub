@@ -1,0 +1,42 @@
+/* Boards PhHow, PadHow and MacHow; the windows are PhPriv*, PadPrivChat and MacPrivChat. */
+.how-layer { position: fixed; inset: 0; z-index: 900; overflow: hidden auto; overscroll-behavior: contain; container-type: inline-size; background: var(--page); color: var(--ink); outline: none; }
+.how-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: calc(16px + env(safe-area-inset-top)) 16px 18px; background: linear-gradient(to bottom, var(--page) 70%, transparent); }
+.how-top h1 { margin: 0; font-size: 1.625rem; line-height: 1.23; font-weight: 700; }
+.how-topics { display: grid; gap: 16px; padding: 0 16px calc(32px + env(safe-area-inset-bottom)); }
+.how-topics > article { display: flex; flex-direction: column; min-width: 0; border-radius: 32px; overflow: hidden; color: #fff1e7; }
+.how-words { flex: 1; padding: 24px 22px 20px; }
+.how-words h2 { margin: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 600; }
+.how-words p { margin: 6px 0 0; font-size: 1.0625rem; line-height: 1.41; color: #f0e4da; }
+.how-words button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 14px; padding: 0 17px 0 14px; border-radius: 22px; background: rgb(21 16 13 / .4); color: #fff1e7; font-size: .9375rem; font-weight: 600; }
+.how-words button > svg { color: #f6b18e; }
+.how-screen { display: flex; justify-content: center; height: 350px; overflow: hidden; }
+.how-screen > img { box-sizing: border-box; width: 250px; height: 541px; border: 7px solid #0a0706; border-radius: 38px; background: #0a0706; box-shadow: 0 0 0 1px rgb(255 241 231 / .22), 0 16px 38px rgb(0 0 0 / .45); }
+.how-topics > .get-the-app { margin-top: 6px; }
+.how-try { padding: 30px 20px 20px; border-radius: 32px; background: linear-gradient(to bottom, #8a4a32, #4d2d1c); color: #fff1e7; text-align: center; }
+.how-try h2 { margin: 0 0 20px; font-size: 1.625rem; line-height: 1.23; font-weight: 700; }
+.how-try button { width: min(100%, 420px); min-height: 56px; border-radius: 28px; background: #f6b18e; color: #2a1710; font-size: 1.0625rem; font-weight: 600; }
+.how-layer :is(.how-words, .how-try) button:focus-visible { outline: 3px solid #f6b18e; outline-offset: 2px; }
+.how-lines { display: grid; gap: 20px; }
+.how-lines p { margin: 0; font-size: 1.0625rem; line-height: 1.41; }
+.how-lines > p { display: flex; align-items: center; gap: 14px; }
+.how-lines > p > span { flex: none; display: grid; place-items: center; align-self: start; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.how-server { padding: 16px 18px; border-radius: 24px; background: color-mix(in srgb, var(--page) 60%, transparent); }
+.how-server small { display: block; margin-bottom: 4px; font-size: .875rem; color: var(--muted); }
+.how-lines > a { justify-self: center; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; color: var(--accent); font-weight: 600; text-decoration: none; }
+@container (min-width: 700px) {
+  .how-top { padding-inline: 48px; }
+  .how-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 48px; }
+  .how-topics > :is(article:first-child, .how-try, .get-the-app) { grid-column: 1 / -1; }
+  .how-topics > .get-the-app { width: 100%; max-width: 560px; }
+}
+@container (min-width: 1100px) {
+  .how-top { padding-inline: 80px; }
+  /* Rows of 3, 2 and 2. */
+  .how-topics { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-inline: 80px; }
+  .how-topics > article { grid-column: span 3; }
+  .how-topics > article:nth-child(-n + 3) { grid-column: span 2; }
+}
+/* From iPad width the window stands in the middle (boards PadPrivChat, MacPrivChat). */
+@media (min-width: 700px) {
+  html[data-design] dialog.how-private.how-private.bottom-sheet:modal { inset: 0; margin: auto; }
+}
