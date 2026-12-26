@@ -66,6 +66,9 @@ enum LiveCore {
     static func makeSession(profileStore: LocalProfileStore, postFiles: PostDraftFiles,
                             arguments: [String] = ProcessInfo.processInfo.arguments) -> LiveSession? {
         guard DataMode.live else { return nil }
+        #if DEBUG
+        if SignupTestCore.active { return SignupTestCore.session(profileStore: profileStore, postFiles: postFiles) }
+        #endif
         #if canImport(SocialHubCore)
         let url = DataMode.apiURL
         guard let bridge = try? FFICore(apiURL: url) else { return nil }
