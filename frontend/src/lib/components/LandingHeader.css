@@ -1,0 +1,75 @@
+/* Boards PhVisit, PadVisit and MacVisit. The brown stays brown in both themes, so the words on it are
+   always light; only its lower edge fades into the page. */
+.landing { container-type: inline-size; padding-bottom: 12px; }
+.landing-top {
+  --fade: 64px;
+  padding-bottom: var(--fade);
+  background: linear-gradient(to bottom, #8a4a32, #5a3023 calc(100% - var(--fade)), var(--page));
+  color: #fff1e7;
+}
+[data-theme="dark"] .landing-top { --fade: 22px; background: linear-gradient(to bottom, #8a4a32, #5a3023 46%, var(--page)); }
+.landing-brand { display: grid; place-items: center; height: 80px; margin: 0; font-size: 1.25rem; font-weight: 700; }
+.landing-screens {
+  --unit: 1px;
+  position: relative;
+  width: calc(358 * var(--unit));
+  height: calc(256 * var(--unit));
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+.landing-phone {
+  position: absolute;
+  top: calc(44 * var(--unit));
+  left: 50%;
+  width: calc(128 * var(--unit));
+  border: calc(4 * var(--unit)) solid #0a0706;
+  border-radius: calc(20 * var(--unit));
+  overflow: hidden;
+  background: #0a0706;
+  box-shadow: 0 0 0 1px rgb(255 241 231 / .22), 0 16px 38px rgb(0 0 0 / .45);
+}
+.landing-phone > img { display: block; width: 100%; height: auto; aspect-ratio: 450 / 974; border-radius: calc(15 * var(--unit)); }
+.landing-phone.left { transform: translateX(calc(-165 * var(--unit))) rotate(-7deg); }
+.landing-phone.right { transform: translateX(calc(37 * var(--unit))) rotate(7deg); }
+.landing-phone.middle { top: calc(8 * var(--unit)); width: calc(150 * var(--unit)); transform: translateX(-50%); }
+.landing-words { padding: 12px 20px 0; text-align: center; }
+.landing-words h2 { margin: 0; font-size: 2rem; line-height: 1.19; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.landing-words p { margin: 12px 0 0; font-size: 1.0625rem; line-height: 1.45; color: #f3ddcf; }
+.landing-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 20px; }
+.landing-actions > * {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 28px;
+  background: #4d2d22;
+  color: #fff1e7;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.landing-actions > button { background: #f6b18e; color: #2a1710; }
+.landing-top :is(button, a):focus-visible { outline: 3px solid #f6b18e; outline-offset: 2px; }
+.landing > :is(.get-the-app, .landing-note) { margin: 6px 16px 0; }
+.landing > .landing-note { margin-bottom: 12px; padding: 12px 18px; border-radius: 26px; background: var(--surface); color: var(--ink); font-size: .875rem; line-height: 1.4; }
+@container (min-width: 700px) {
+  .landing-main { display: flex; flex-direction: row-reverse; align-items: center; gap: 20px; padding: 10px 24px 0; }
+  .landing-screens { --unit: 1.02px; flex: none; margin: 0; }
+  .landing-words { flex: 1; min-width: 0; padding: 0; text-align: start; }
+  .landing-words h2 { font-size: 2.375rem; }
+  .landing-actions { max-width: 400px; gap: 12px; padding-top: 26px; }
+  .landing > :is(.get-the-app, .landing-note) { max-width: 560px; margin-inline: 24px; }
+}
+@container (min-width: 1100px) {
+  .landing-main { gap: 60px; padding-inline: 80px; }
+  .landing-screens { --unit: 1.5px; }
+  .landing-words h2 { font-size: 3.375rem; }
+  .landing-words p { font-size: 1.25rem; }
+  .landing > :is(.get-the-app, .landing-note) { margin-inline: 80px; }
+}

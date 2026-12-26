@@ -135,6 +135,7 @@ import { ownPostTarget } from "#lib/own-post-route";
 import SocialContactDetail from "./SocialContactDetail";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
+import { isVisitor } from "#lib/visitor";
 import { isPopulationPersonId } from "#lib/population";
 import { people as samplePeople, posts as samplePosts, events as sampleEvents, spaces as sampleSpaces } from "#lib/fixtures";
 import { FILLER_MIXED, fillerPostById } from "#lib/demo-filler";
@@ -730,6 +731,8 @@ export default function AppShell({
           ></CompactNav>
         </div>
         {REFINED ? <TopBar
+          landing={!!guestAccount && section === "people"}
+          onLogIn={guestAccount && section === "people" && isVisitor() ? () => guestAccount("login") : undefined}
           hidden={chromeHidden}
           inert={chromeHidden || (covered && panel?.kind === "share")}
           menuOpen={state.menuOpen}
@@ -740,7 +743,7 @@ export default function AppShell({
           onProfile={() => void openOwn({ kind: "profile", id: "me" }, "profile")}
           avatar={ownAvatar}
         >
-          {!panel && section === "people" ? (
+          {!panel && section === "people" && !guestAccount ? (
             <a className="sc-appshell beta-link" href={testFlightInvite}>
               <strong>{t("shell.betaBrand")}</strong><span>{t("shell.tryIphoneBeta")}</span>
             </a>

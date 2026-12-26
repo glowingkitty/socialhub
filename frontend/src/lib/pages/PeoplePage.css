@@ -164,3 +164,6 @@
 @media (min-width: 1200px) {
   [data-design="refined"] .app-shell:not(.context-open) .people-grid { --collection-gap: 14px; }
 }
+/* People who aren't signed in never see more than three pictures in a row. */
+[data-design="refined"] .guest-shell .people-grid[data-compact] { --collection-columns: 2; }
+@container (min-width: 48rem) { [data-design="refined"] .guest-shell .people-grid[data-compact] { --collection-columns: 3; } }

@@ -31,6 +31,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   // username and consent first; "Not now" leaves without creating any device identity.
   const deviceRequests: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/auth/device/")) deviceRequests.push(request.url()); });
+  // Someone new sees "Log in" on the start page; the other sections have the profile button.
+  await expect(page.locator(".app-header").getByRole("button", { name: "Log in", exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Posts" }).click();
   const profileButton = page.getByRole("button", { name: "Your profile", exact: true });
   await expect(profileButton.getByTestId("profile-person-icon")).toBeVisible();
   await expect(profileButton.locator("img")).toHaveCount(0);
@@ -43,6 +46,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(page.getByRole("region", { name: "Profile details" })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("socialhub-consent"))).toBeNull();
   expect(deviceRequests).toEqual([]);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "People" }).click();
   await expect(page.getByRole("button", { name: "View Ana's profile" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // No dummy profiles any more: only real public profiles.
@@ -52,10 +56,10 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(page.getByRole("heading", { name: "Berlin" }).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("guest-people.png") });
   captions.endStep("Open People as a guest and browse public profile cards.");
-  expect(await page.locator(".guest-intro").evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
+  expect(await page.locator(".landing").evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
   const controls = page.locator(".app-header button:visible").first();
   const controlBox = await controls.boundingBox();
-  const bannerBox = await page.locator(".guest-intro").boundingBox();
+  const bannerBox = await page.locator(".landing").boundingBox();
   expect(controlBox!.y).toBeGreaterThanOrEqual(bannerBox!.y);
   expect(controlBox!.y + controlBox!.height).toBeLessThan(bannerBox!.y + bannerBox!.height);
   await expect(sampleCard).toBeVisible();
