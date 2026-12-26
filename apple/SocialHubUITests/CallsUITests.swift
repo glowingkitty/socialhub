@@ -17,101 +17,103 @@ final class CallsUITests: SocialHubUITestCase {
         continueAfterFailure = false
     }
 
-    func testCallFromTheHeaderMuteMinimiseHangUpAndHistoryLine() {
-        for appearance in ["light", "dark"] {
-            let app = launch(appearance: appearance, section: "chats")
-            let row = app.buttons["chat-christopher"]
-            waitFor(row)
-            row.tap()
-            waitFor(app.buttons["chat-call"])
-            app.buttons["chat-call"].tap()
-            waitFor(app.descendants(matching: .any)["call-screen"])
-            let status = app.staticTexts["call-status"]
-            waitFor(status)
-            // The demo answers after 2.4 s and is active 0.6 s later; a slow runner reads the label in
-            // that window (Tier 1 51290066050 saw "Connecting…"). Web shows the same three texts.
-            XCTAssertTrue(["Calling…", "Ringing…", "Connecting…"].contains(status.label), status.label)
-            // The security code is hidden until ••• → Verify encryption (owner, 30 Nov 2026).
-            let code = app.descendants(matching: .any)["call-code"]
-            let options = app.buttons["call-options"]
-            waitFor(options, timeout: 10)
-            XCTAssertFalse(code.exists)
-            options.tap()
-            // The screen redraws every second for the running time. A finger that rests on the entry
-            // longer than that always meets a redraw; the entry has to work all the same.
-            let verify = app.buttons["call-verify"]
-            waitFor(verify)
-            if appearance == "light" { verify.tap() } else { verify.press(forDuration: 1.5) }
-            waitFor(code)
-            XCTAssertTrue(code.label.hasPrefix("Security code:"))
-            XCTAssertTrue(app.staticTexts["Compare these with Christopher: if you both see the same four, nobody else can listen in."].exists)
-            snapshot(app, "call-verify-\(appearance)")
-            app.buttons["call-verify-done"].tap()
-            XCTAssertFalse(code.exists)
-            // The call's running time. A slow runner needs more than ten seconds to get here (0:16 in run
-            // 51799818530), so any time counts, but the clock has to keep moving.
-            let shown = status.label
-            XCTAssertNotNil(shown.range(of: #"^\d+:[0-5]\d$"#, options: .regularExpression), shown)
-            let moves = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", shown), object: status)
-            XCTAssertEqual(XCTWaiter.wait(for: [moves], timeout: 5), .completed, "the time stands still at \(shown)")
-            snapshot(app, "call-active-\(appearance)")
+    // One test per appearance: both in one needed more than the two minutes a test may take on a slow
+    // Mac (26 Dec 2026, run 52007492987: every check passed until the time ran out at the last one).
+    func testCallFromTheHeaderMuteMinimiseHangUpAndHistoryLine() { callFromTheHeader("light") }
+    func testCallFromTheHeaderMuteMinimiseHangUpAndHistoryLineInDark() { callFromTheHeader("dark") }
 
-            // Mute is a toggle (`.isToggle`), which XCUITest no longer lists among buttons.
-            let mute = app.descendants(matching: .any).matching(identifier: "call-mute").firstMatch
-            mute.tap()
-            XCTAssertEqual(mute.label, "Unmute")
-            app.buttons["call-minimize"].tap()
-            // In the call's chat: the header's compact control (no floating window).
-            let control = app.descendants(matching: .any)["call-header-control"]
-            waitFor(control)
-            XCTAssertFalse(app.descendants(matching: .any)["call-pill"].exists, "no pill while the chat is open")
-            // Owner, 13 Dec 2026: one round green button in the call button's place and size (44 pt),
-            // the running time below it, no end button in the header; "…" keeps its place.
-            let back = app.buttons["call-header-time"]
-            XCTAssertEqual(back.frame.width, 44, accuracy: 1)
-            XCTAssertEqual(back.frame.height, 44, accuracy: 1)
-            XCTAssertFalse(app.buttons["call-header-end"].exists, "no end button in the header")
-            let timer = app.staticTexts["call-header-timer"]
-            if timer.exists { XCTAssertGreaterThanOrEqual(timer.frame.minY, back.frame.maxY - 1, "the time is below the button") }
-            let more = app.buttons["chat-info-open"]
-            if more.exists {
-                XCTAssertLessThanOrEqual(more.frame.maxX, back.frame.minX + 0.5, "… and the button don't overlap")
-            }
-            snapshot(app, "call-header-control-\(appearance)")
-            // Elsewhere: the pill at the top and the chat list's indicator.
-            app.buttons["breadcrumb"].firstMatch.tap()
-            let pill = app.buttons["call-pill"]
-            waitFor(pill)
-            XCTAssertTrue(app.buttons["chat-christopher"].label.hasSuffix(", call in progress"))
-            snapshot(app, "call-pill-\(appearance)")
-            pill.tap()
-            waitFor(app.buttons["call-header-time"])
-            // Typing in the chat, then back to the call: the keyboard goes away (owner, 13 Dec 2026).
-            let field = app.textFields["message-field"].exists ? app.textFields["message-field"] : app.textViews["message-field"]
-            if field.exists {
-                field.tap()
-                #if os(iOS)
-                XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-                #endif
-            }
-            app.buttons["call-header-time"].tap()
-            waitFor(app.buttons["call-end"])
-            #if os(iOS)
-            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "no keyboard over the call")
-            #endif
-            app.buttons["call-end"].tap()
-            // The call screen closes at once (owner, 16 Dec 2026).
-            XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 1.5))
-            // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
-            let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
-            waitFor(header, timeout: 6)
-            // The card keeps each part on one line with no-break spaces ("29\u{00A0}s").
-            let line = header.label.replacingOccurrences(of: "\u{00A0}", with: " ")
-            XCTAssertNotNil(line.range(of: #"^Voice call · \d{1,2}:\d{2}.* · (\d+ s|\d+ min( \d+ s)?)$"#, options: .regularExpression), line)
-            XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists)
-            XCTAssertFalse(app.staticTexts["Voice call started"].exists)
-            app.terminate()
+    private func callFromTheHeader(_ appearance: String) {
+        let app = launch(appearance: appearance, section: "chats")
+        let row = app.buttons["chat-christopher"]
+        waitFor(row)
+        row.tap()
+        waitFor(app.buttons["chat-call"])
+        app.buttons["chat-call"].tap()
+        waitFor(app.descendants(matching: .any)["call-screen"])
+        let status = app.staticTexts["call-status"]
+        waitFor(status)
+        // The demo answers after 2.4 s and is active 0.6 s later; a slow runner reads the label in
+        // that window (Tier 1 51290066050 saw "Connecting…"). Web shows the same three texts.
+        XCTAssertTrue(["Calling…", "Ringing…", "Connecting…"].contains(status.label), status.label)
+        // The security code is hidden until ••• → Verify encryption (owner, 30 Nov 2026).
+        let code = app.descendants(matching: .any)["call-code"]
+        let options = app.buttons["call-options"]
+        waitFor(options, timeout: 10)
+        XCTAssertFalse(code.exists)
+        options.tap()
+        // The screen redraws every second for the running time. A finger that rests on the entry
+        // longer than that always meets a redraw; the entry has to work all the same.
+        let verify = app.buttons["call-verify"]
+        waitFor(verify)
+        if appearance == "light" { verify.tap() } else { verify.press(forDuration: 1.5) }
+        waitFor(code)
+        XCTAssertTrue(code.label.hasPrefix("Security code:"))
+        XCTAssertTrue(app.staticTexts["Compare these with Christopher: if you both see the same four, nobody else can listen in."].exists)
+        snapshot(app, "call-verify-\(appearance)")
+        app.buttons["call-verify-done"].tap()
+        XCTAssertFalse(code.exists)
+        // The call's running time. A slow runner needs more than ten seconds to get here (0:16 in run
+        // 51799818530), so any time counts, but the clock has to keep moving.
+        let shown = status.label
+        XCTAssertNotNil(shown.range(of: #"^\d+:[0-5]\d$"#, options: .regularExpression), shown)
+        let moves = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", shown), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [moves], timeout: 5), .completed, "the time stands still at \(shown)")
+        snapshot(app, "call-active-\(appearance)")
+
+        // Mute is a toggle (`.isToggle`), which XCUITest no longer lists among buttons.
+        let mute = app.descendants(matching: .any).matching(identifier: "call-mute").firstMatch
+        mute.tap()
+        XCTAssertEqual(mute.label, "Unmute")
+        app.buttons["call-minimize"].tap()
+        // In the call's chat: the header's compact control (no floating window).
+        let control = app.descendants(matching: .any)["call-header-control"]
+        waitFor(control)
+        XCTAssertFalse(app.descendants(matching: .any)["call-pill"].exists, "no pill while the chat is open")
+        // Owner, 13 Dec 2026: one round green button in the call button's place and size (44 pt),
+        // the running time below it, no end button in the header; "…" keeps its place.
+        let back = app.buttons["call-header-time"]
+        XCTAssertEqual(back.frame.width, 44, accuracy: 1)
+        XCTAssertEqual(back.frame.height, 44, accuracy: 1)
+        XCTAssertFalse(app.buttons["call-header-end"].exists, "no end button in the header")
+        let timer = app.staticTexts["call-header-timer"]
+        if timer.exists { XCTAssertGreaterThanOrEqual(timer.frame.minY, back.frame.maxY - 1, "the time is below the button") }
+        let more = app.buttons["chat-info-open"]
+        if more.exists {
+            XCTAssertLessThanOrEqual(more.frame.maxX, back.frame.minX + 0.5, "… and the button don't overlap")
         }
+        snapshot(app, "call-header-control-\(appearance)")
+        // Elsewhere: the pill at the top and the chat list's indicator.
+        app.buttons["breadcrumb"].firstMatch.tap()
+        let pill = app.buttons["call-pill"]
+        waitFor(pill)
+        XCTAssertTrue(app.buttons["chat-christopher"].label.hasSuffix(", call in progress"))
+        snapshot(app, "call-pill-\(appearance)")
+        pill.tap()
+        waitFor(app.buttons["call-header-time"])
+        // Typing in the chat, then back to the call: the keyboard goes away (owner, 13 Dec 2026).
+        let field = app.textFields["message-field"].exists ? app.textFields["message-field"] : app.textViews["message-field"]
+        if field.exists {
+            field.tap()
+            #if os(iOS)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+            #endif
+        }
+        app.buttons["call-header-time"].tap()
+        waitFor(app.buttons["call-end"])
+        #if os(iOS)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "no keyboard over the call")
+        #endif
+        app.buttons["call-end"].tap()
+        // The call screen closes at once (owner, 16 Dec 2026).
+        XCTAssertTrue(app.descendants(matching: .any)["call-screen"].waitForNonExistence(timeout: 1.5))
+        // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
+        let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
+        waitFor(header, timeout: 6)
+        // The card keeps each part on one line with no-break spaces ("29\u{00A0}s").
+        let line = header.label.replacingOccurrences(of: "\u{00A0}", with: " ")
+        XCTAssertNotNil(line.range(of: #"^Voice call · \d{1,2}:\d{2}.* · (\d+ s|\d+ min( \d+ s)?)$"#, options: .regularExpression), line)
+        XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists)
+        XCTAssertFalse(app.staticTexts["Voice call started"].exists)
     }
 
     func testIncomingSheetDeclineAndAccept() {
