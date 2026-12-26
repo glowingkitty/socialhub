@@ -1,3 +1,4 @@
+import { lockdownState, refusedInLockdown } from "#lib/lockdown";
 import { backend } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { API_URL } from "#lib/backend/mode";
@@ -154,6 +155,8 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
     event.preventDefault();
     const text = replyRef.current.trim();
     if (guestAccount || dummy || !text || sending) return;
+    const form = event.currentTarget;
+    if (post.audience === "public" && refusedInLockdown("comment", () => form.requestSubmit())) return;
     const { reply, replies } = backend().posts;
     if (!reply) {
       post.comments.push({ id: crypto.randomUUID(), author: demo.me.name, authorId: demo.me.id, text });
@@ -267,7 +270,10 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
         </button>
       ) : dummy ? (
         <DummyHint>{FILLER_HINT.post}</DummyHint>
-      ) : closed ? null : REFINED ? <>
+      ) : closed ? null : lockdownState.on && post.audience === "public" ? (
+        /* No public comments in lockdown (docs/specs/lockdown.md LD-18): the field says why. */
+        <button type="button" className="comment-field comment-field-off" onClick={() => refusedInLockdown("comment")}>{t("posts.addComment")}</button>
+      ) : REFINED ? <>
         {recording ? /* A comment is text: the words go into the field, the recording itself isn't sent. */
           <PostAudioRecorder onClose={() => setRecording(false)} onRecorded={(clip, failed) => {
             setRecording(false);

@@ -34,5 +34,7 @@
   "repliedTo": "Antwort auf das Profilbild von {name}",
   "replying": "Antwort auf das Profilbild von {name}",
   "removeQuote": "Bildzitat entfernen",
-  "someone": "Jemand"
+  "someone": "Jemand",
+  "onlyYouSeeWho": "Nur du siehst, von wem",
+  "otherLikers": "Andere"
 }

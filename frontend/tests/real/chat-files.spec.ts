@@ -428,7 +428,8 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
       });
     }
     for (const [page, name] of [[a, ana], [b, ben]] as const) {
-      await page.goto('/#people');
+      // On the start page someone new sees "Log in" there; the other sections have the profile button.
+      await page.goto('/#posts');
       await opened(page);
       await page.getByRole('button', { name: 'Your profile', exact: true }).click();
       await acceptProfileSheet(page, name);

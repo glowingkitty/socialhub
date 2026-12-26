@@ -18,7 +18,7 @@ import { observable } from "./store";
  * (€2 a month) slots in here, e.g. right after `account`. Add it to `SIGNUP_STEPS` and render it
  * in the signup dialog; the numbering ("Step 1 of 3") follows from this list.
  */
-export const SIGNUP_STEPS = ["account", "private", "public", "background", "interests", "people"] as const;
+export const SIGNUP_STEPS = ["account", "public", "private", "background", "interests", "people"] as const;
 export type SignupStepId = (typeof SIGNUP_STEPS)[number];
 /** The steps shown after "Create account", in the dialog that follows it. */
 export type ProfileStepId = Exclude<SignupStepId, "account">;
