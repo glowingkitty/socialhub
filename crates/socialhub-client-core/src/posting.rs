@@ -483,6 +483,10 @@ impl<T: Transport> Client<T> {
             matches!(audience, "public" | "met" | "close"),
             "invalid_audience"
         );
+        ensure!(
+            audience != "public" || !self.lockdown_now(),
+            "lockdown_public_post"
+        );
         let record = self.own_root_post(post_id)?;
         ensure!(
             record["header"]["visibility"] != "public" || record["payload"]["poll"].is_null(),
