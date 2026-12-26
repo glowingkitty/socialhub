@@ -14,6 +14,17 @@ test("a visitor sees the start page, How it works, one privacy window and Sign u
   expect((await page.locator(".app-header").getByRole("button", { name: "Share your profile" }).boundingBox())!.x).toBeGreaterThan(name + 8);
   await page.screenshot({ path: info.outputPath("landing.png") });
   const size = page.viewportSize()!;
+  if (size.width < 700) {
+    // In a phone browser with its bars open, nothing floats over the two buttons.
+    await page.setViewportSize({ width: 390, height: 664 });
+    for (const button of [landing.getByRole("button", { name: "Sign up", exact: true }), landing.getByRole("link", { name: "How it works" })])
+      await expect.poll(() => button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return [.15, .5, .85].every((part) => element.contains(document.elementFromPoint(box.left + box.width * part, box.bottom - 3)));
+      })).toBe(true);
+    await page.screenshot({ path: info.outputPath("landing-browser.png") });
+    await page.setViewportSize(size);
+  }
   if (size.width > 900) {
     await page.setViewportSize({ width: 820, height: 1180 });
     await page.screenshot({ path: info.outputPath("landing-ipad.png") });
