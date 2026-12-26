@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { chance, counts, finished, isOverdue, noted, repaired, report, selection } from './flaky.mjs';
+import { chance, changeList, counts, finished, isOverdue, noted, readList, repaired, report, selection } from './flaky.mjs';
 
 test('repeats are counted per test and project', () => {
   const text = ['  ✓  1 [phone] › tests/flows/a.spec.ts:3:1 › group › opens (1.0s)', '\x1b[31m  ✘  2 [phone] › tests/flows/a.spec.ts:3:1 › group › opens (30.1s)\x1b[39m', '  ✘  3 [laptop] › tests/flows/a.spec.ts:3:1 › group › opens (1.2m)', '  -  4 [phone] › tests/flows/a.spec.ts:9:1 › skipped'].join('\n');
@@ -36,4 +39,9 @@ test('the repair list never empties itself, and being red again buys no time', (
   assert.throws(() => repaired(list, 'x', 'c', { landed: true, files: ['docs/a.md'] }), /changed nothing/);
   repaired(list, 'x', 'c', { landed: true, files: ['frontend/a.ts'], now });
   assert.deepEqual([list.tests.length, list.tests[0].status, isOverdue(list, 'x', new Date('2027-01-30T12:00:00Z'))], [1, 'repaired', false]);
+});
+test('releases checked at the same time do not lose each other’s entries', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'list-')), 'list.json');
+  await Promise.all(['a', 'b', 'c'].map((id) => changeList((list) => noted(list, { id, why: 'w', release: 'r', owner: 'chat' }), file)));
+  assert.deepEqual(readList(file).tests.map(({ id }) => id).sort(), ['a', 'b', 'c']);
 });

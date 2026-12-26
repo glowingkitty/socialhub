@@ -400,7 +400,7 @@ async function check(revision, rehearsal, receipt) {
   }), real]);
   for (const problem of screens.problems) log(`  BLOCKS: ${problem}`);
   for (const { id, blocks, why } of screens.tests) log(`  ${blocks ? receipt ? 'RED, reported only' : 'BLOCKS' : 'does not block'}: ${id} (${why})`);
-  for (const test of screens.tests.filter(({ kind }) => kind === 'unstable')) {
+  for (const test of rehearsal ? [] : screens.tests.filter(({ kind }) => kind === 'unstable')) {
     const entry = await changeList((list) => noted(list, { id: test.id, why: test.why, release: revision, owner: ownerOfTest({ id: test.id }) }));
     log(`  on the repair list: ${test.id}, owner ${entry.owner}, repair by ${entry.due}`);
   }
