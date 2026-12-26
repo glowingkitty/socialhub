@@ -37,7 +37,7 @@ export async function changeMetDate(page: Page, change: () => Promise<void>) {
   const refined = await inNewLook(page);
   const sheet = page.locator("dialog.met-sheet");
   if (refined) {
-    await page.locator("button.met-card").click();
+    await page.getByRole("button", { name: "Change where you met" }).click();
     await sheet.locator(".met-sheet-when").click();
   }
   await change();

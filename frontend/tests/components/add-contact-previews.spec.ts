@@ -139,7 +139,7 @@ test('scanner screen variants in light and dark', async ({ page }, info) => {
 test('meeting date precision preserves the year without inventing a month', async ({ page }) => {
   await preview(page, 'ContactForm', 'monthAndYear');
   if (await inNewLook(page)) {
-    await page.locator('button.met-card').click();
+    await page.getByRole('button', { name: 'Change where you met' }).click();
     await page.locator('.met-sheet-when').click();
   }
   const precision = page.getByRole('combobox', { name: 'When you met', exact: true });

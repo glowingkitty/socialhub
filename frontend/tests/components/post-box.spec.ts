@@ -127,6 +127,14 @@ test("Post never leaves the row on small phones; the audience becomes one button
 
 test("Met is the bottom bar's filled people icon, and the place button has its filled pin", async ({ page }) => {
   await openRefined(page, "PostComposer", "refinedEmpty");
-  await expect(tools(page).getByRole("button", { name: "Met", exact: true }).locator("[data-component=Icon].artwork")).toBeVisible();
+  // Drawn in the page itself, like the bar (section-glyphs.ts).
+  const people = tools(page).getByRole("button", { name: "Met", exact: true }).locator(".icon > svg");
+  await expect(people).toBeVisible();
+  const drawn = await people.evaluate((svg) => {
+    const box = svg.getBoundingClientRect(), shape = (svg as SVGSVGElement).getBBox(), style = getComputedStyle(svg);
+    return { width: box.width, height: box.height, shape: Math.min(shape.width, shape.height), fill: style.fill, colour: style.color, opacity: style.opacity };
+  });
+  expect(drawn).toMatchObject({ width: 20, height: 20, fill: drawn.colour, opacity: "1" });
+  expect(drawn.shape).toBeGreaterThan(8);
   await expect(tools(page).getByRole("button", { name: "Add location" }).locator("[data-art=place]")).toBeVisible();
 });

@@ -91,8 +91,8 @@ test("the contact form asks where you met with the same sheet, and the place can
   await expect(page.locator("dialog.met-sheet")).toHaveCount(0);
   await expect(page.locator(".met-card")).toContainText("Drawing Room Café");
   if (process.env.SHOT) await page.screenshot({ path: `test-results/x/${test.info().project.name}-form.png`, scale: "css", fullPage: true });
-  // The card opens the place with its date.
-  await page.locator("button.met-card").click();
+  // The pencil opens the place with its date.
+  await page.getByRole("button", { name: "Change where you met" }).click();
   await expect(page.locator("dialog.met-sheet .met-sheet-when")).toBeVisible();
   await page.locator("dialog.met-sheet").getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Remove place" }).click();
