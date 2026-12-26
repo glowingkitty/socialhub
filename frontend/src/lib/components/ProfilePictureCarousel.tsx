@@ -7,6 +7,7 @@
  * Everyone) and Delete. Lives inside AvatarViewer (the shared-element open/close).
  * Apple: ProfilePictureCarouselView in ProfilePictureCarouselViews.swift (logic: SocialHubKit ProfilePictures.swift).
  */
+import { refusedInLockdown } from "#lib/lockdown";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref, type TouchEvent } from "react";
 import { backend } from "#lib/backend";
 import type { PictureVisibility, ProfilePicture } from "#lib/backend/types";
@@ -78,6 +79,8 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
   async function like() {
     const api = backend().profilePictures;
     if (!api || !picture || busy) return;
+    // The owner sees who liked a picture.
+    if (!picture.liked && refusedInLockdown("picture", () => void like())) return;
     const liked = !picture.liked;
     const before = picture;
     replace({ ...picture, liked, likes: Math.max(0, picture.likes + (liked ? 1 : -1)) }, picture.id);

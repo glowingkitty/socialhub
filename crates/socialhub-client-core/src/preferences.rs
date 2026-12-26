@@ -9,7 +9,7 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 15] = [
+const KEYS: [&str; 16] = [
     // Catch-up nudge choices (docs/specs/catch-up-nudges.md).
     CATCH_UP,
     // The Posts connect card was closed, or Buffer got connected (docs/specs/crossposting.md).
@@ -30,6 +30,7 @@ const KEYS: [&str; 15] = [
     // Check-ins (docs/specs/check-ins.md): the running space check-in and the settings.
     crate::checkins::SPACE_CHECKIN,
     crate::checkins::SETTINGS,
+    crate::lockdown::SETTING,
 ];
 /// At most this many blocked people, each an app person id of bounded length.
 const MAX_BLOCKED: usize = 500;
@@ -107,8 +108,25 @@ fn valid(key: &str, value: &Value) -> bool {
         crate::event_marks::AUDIENCE => crate::event_marks::valid_audience(value),
         crate::checkins::SPACE_CHECKIN => crate::checkins::valid_space_checkin(value),
         crate::checkins::SETTINGS => crate::checkins::valid_settings(value),
+        // Always present (true or false), never removed: see `padded`.
+        crate::lockdown::SETTING => value.is_boolean(),
         _ => value.is_boolean() || value.is_null(),
     }
+}
+
+/// Padding block of the preferences record.
+const PAD_BLOCK: usize = 256;
+
+/// The record payload, padded with spaces to whole [`PAD_BLOCK`]s. `true` counts as long as
+/// `false`, so the ciphertext size never shows the lockdown flag.
+pub(crate) fn padded(settings: &Map<String, Value>) -> Result<Value> {
+    let mut payload = json!({"v": 1, "settings": settings, "pad": ""});
+    let size = crate::canonical(&payload)?.len();
+    let longest =
+        size + usize::from(settings.get(crate::lockdown::SETTING) == Some(&Value::Bool(true)));
+    let target = longest.div_ceil(PAD_BLOCK) * PAD_BLOCK;
+    payload["pad"] = json!(" ".repeat(target - size));
+    Ok(payload)
 }
 
 impl<T: Transport> Client<T> {
@@ -126,6 +144,11 @@ impl<T: Transport> Client<T> {
             .as_ref()
             .and_then(|r| r["revision"].as_u64())
             .unwrap_or(0);
+        // A cached copy for code paths that must not ask the server (contact sync).
+        let on = data.get(crate::lockdown::SETTING) == Some(&Value::Bool(true));
+        if self.state["lockdown_on"].as_bool() != Some(on) {
+            self.state["lockdown_on"] = Value::Bool(on);
+        }
         Ok((id, revision, data))
     }
 
@@ -134,7 +157,12 @@ impl<T: Transport> Client<T> {
         if self.is_anonymous() {
             bail!("403: account_required");
         }
-        Ok(Value::Object(self.preference_record()?.2))
+        let mut settings = self.preference_record()?.2;
+        // The record always holds the lockdown flag; off reads as unset (`lockdown` answers it).
+        if settings.get(crate::lockdown::SETTING) == Some(&Value::Bool(false)) {
+            settings.remove(crate::lockdown::SETTING);
+        }
+        Ok(Value::Object(settings))
     }
 
     /// Set one private setting on every device (merged with other devices' changes).
@@ -172,12 +200,12 @@ impl<T: Transport> Client<T> {
             } else {
                 settings.insert(key.into(), value.clone());
             }
-            match self.save_record(
-                &json!({"v": 1, "settings": settings}),
-                PREFERENCES,
-                id.as_deref(),
-                revision,
-            ) {
+            // The lockdown flag is in every write (false when unset), so the record has the
+            // same keys whether or not someone uses lockdown.
+            settings
+                .entry(crate::lockdown::SETTING)
+                .or_insert(Value::Bool(false));
+            match self.save_record(&padded(&settings)?, PREFERENCES, id.as_deref(), revision) {
                 Ok(_) => return Ok(Value::Object(settings)),
                 // Another device wrote first: read its version and apply this change again.
                 Err(e) if e.to_string().starts_with("409") => last = Some(e),

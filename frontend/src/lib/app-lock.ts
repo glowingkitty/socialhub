@@ -11,7 +11,7 @@ import { backend } from "./backend";
 
 /** Same key as the Apple app's setting. */
 export const APP_LOCK_KEY = "socialhub-app-lock";
-/** The "Lock after" choices; labels come from SecuritySettings `lockAfterLabel`. */
+/** The "Lock after" choices; labels come from AppLockPinSheet `lockAfterLabel`. */
 export const LOCK_AFTER = [
   { seconds: 0 },
   { seconds: 60 },
@@ -54,6 +54,9 @@ export const appLock = observable({
 export function lockDue(lastActive: number, now: number, afterSeconds: number) {
   return now - lastActive >= afterSeconds * 1000;
 }
+
+/** Lockdown asks for a code (LD-12): this browser can keep one and has none yet. */
+export const needsAppCode = () => !!backend().appLockPin && !appLock.settings.enabled;
 
 export async function enableAppLock(pin: string, afterSeconds: number) {
   const store = backend().appLockPin;

@@ -1,15 +1,21 @@
 import type { InkStroke } from "#lib/drawing";
-import type { FormEvent } from "react";
+import { useRef, type FormEvent } from "react";
 import type { ProfileImagePickerState } from "#lib/profile-images";
 import type { CropPoint } from "#lib/profile-crop";
+import type { Person } from "#lib/types";
+import ProfileHeader from "./ProfileHeader";
 import ProfileImagePicker from "./ProfileImagePicker";
 import PrivateNameField from "./PrivateNameField";
+import { ImageFileInput } from "./ImageUpload";
 import { signupProgress } from "#lib/signup-steps";
 import { t, useLanguage } from "#lib/i18n";
+import { deviceWord } from "#lib/lockdown";
 import "./ProfilePhotosStep.css";
 
 interface Common {
   state: ProfileImagePickerState;
+  /** Your own profile as it stands (personById("me")): the header shows it taking shape. */
+  person: Person;
   onChoose: (file: File) => void;
   onSave: (point?: CropPoint, strokes?: InkStroke[]) => void;
   onRemove: () => void;
@@ -20,52 +26,92 @@ interface Common {
   /** Position in the signup steps (lib/signup-steps.ts); defaults to this kind's place there. */
   step?: { index: number; total: number };
 }
-/**
- * Step 1, the private profile: the private name (required) together with the private photo
- * (required). Step 2, the public photo (optional). Step 3, interests (ProfileInterestsStep).
- */
 type Props = Common & (
-  | { kind: "private"; name: string; onNameChange: (name: string) => void; nameError: string; saving: boolean }
+  | {
+    kind: "private"; name: string; onNameChange: (name: string) => void; nameError: string; saving: boolean;
+    /** Lockdown is on (docs/specs/lockdown.md): name and face photo become optional. */
+    lockdown: boolean;
+    /** The quiet "rather not" button: opens the lockdown sheet. */
+    onRatherNot: () => void;
+  }
   | { kind: "public"; /** Go on without a public photo. */ onSkip: () => void }
 );
 
 /**
- * The steps right after signup: first how you introduce yourself (private name and photo, for
- * people you meet), then the optional public photo. Both private fields are required.
+ * The profile steps of signup (owner design, 23 Dec 2026): built from the real profile header,
+ * so you watch your own profile take shape. First the public version (username and public
+ * picture, what everyone sees), then the private one (the name you introduce yourself with and
+ * a photo of your face, for people you've met). Tapping the picture adds or changes it.
+ * Native: SignupProfileStepView.swift.
  */
 export default function ProfilePhotosStep(props: Props) {
   useLanguage();
-  const { state, onChoose, onSave, onRemove, onCancel, onContinue } = props;
+  const { state, onChoose, onSave, onRemove, onCancel, onContinue, person } = props;
+  const input = useRef<HTMLInputElement>(null);
   const step = props.step ?? signupProgress(props.kind);
   const busy = state.step === "preparing" || state.step === "checking";
+  const preview = state.step === "empty" || state.step === "preparing" ? "" : state.preview ?? "";
+  // The crop editor and check results need the full picker; otherwise the header is the picker.
+  const pickerOpen = state.step === "cropping" || state.step === "rejected";
+  const choose = () => { if (!busy) input.current?.click(); };
+  const isPrivate = props.kind === "private";
+  const shown: Person = isPrivate
+    ? { ...person, privateName: props.name.trim() || undefined, name: props.name.trim() || person.name, avatar: preview }
+    : { ...person, name: person.handle ? person.handle.replace(/^@/, "") : person.name, avatar: preview, privateName: undefined };
+  const label = isPrivate ? t("profile.choosePrivatePhotoShort") : t("profile.choosePublicPhotoShort");
+  const buttonLabel = t("profile.choosePhoto");
+
+  const header = (
+    <div className="pps-header" data-checking={state.step === "checking" || undefined}>
+      <ProfileHeader person={shown} own={isPrivate} readOnly mediaEditable onEditPicture={choose} />
+      <ImageFileInput ref={input} label={label} disabled={busy} onChoose={onChoose} />
+    </div>
+  );
+  const pickerState = pickerOpen ? <ProfileImagePicker kind={props.kind} state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} onCancel={onCancel} /> : null;
+  const photoButton = !pickerOpen ? (
+    <button type="button" className={state.step === "done" ? "pps-photo-link" : "button primary pps-photo-button"} disabled={busy} onClick={choose} data-testid="pps-choose">
+      {state.step === "checking" ? t("profile.checkingPhoto") : state.step === "done" ? t("profile.changePhoto") : buttonLabel}
+    </button>
+  ) : null;
+
   if (props.kind === "private") {
+    const ready = (state.step === "done" || props.lockdown) && !busy && !props.saving;
     function submit(event: FormEvent) {
       event.preventDefault();
-      if (state.step === "done" && props.kind === "private" && !props.saving) onContinue();
+      if (ready) onContinue();
     }
     return (
-      <form className="profile-photos-step" onSubmit={submit} noValidate data-component="ProfilePhotosStep">
+      <form className="profile-photos-step" onSubmit={submit} noValidate data-step="private" data-component="ProfilePhotosStep">
+        {header}
         <p className="pps-progress" data-component="ProfilePhotosStep">{t("profile.stepProgressPrivate", { index: step.index, total: step.total })}</p>
-        <h2 id="profile-photos-title" data-component="ProfilePhotosStep">{t("profile.stepTitlePrivate")}</h2>
-        <p className="pps-lead" data-component="ProfilePhotosStep">{t("profile.stepLeadPrivate")}</p>
-        <PrivateNameField value={props.name} onChange={props.onNameChange} error={props.nameError} disabled={props.saving} autoFocus />
-        <ProfileImagePicker kind="private" state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} onCancel={onCancel} />
-        <p className="pps-later" data-component="ProfilePhotosStep">{t("profile.stepLaterPrivate")}</p>
+        <h2 id="profile-photos-title" className="pps-title" data-component="ProfilePhotosStep">{t("profile.stepTitleFace")}</h2>
+        {pickerState}
+        {photoButton}
+        <PrivateNameField value={props.name} onChange={props.onNameChange} error={props.nameError} disabled={props.saving} />
+        <details className="pps-protect" data-component="ProfilePhotosStep">
+          <summary><span>{t("profile.faceShortLine")}</span> <span className="pps-protect-link" data-testid="face-protect-link">{t("profile.faceProtectLink")}</span></summary>
+          <p>{deviceWord() === "phone" ? t("profile.faceProtectBodyPhone") : t("profile.faceProtectBodyDevice")}</p>
+        </details>
+        {props.lockdown ? <p className="pps-later" data-component="ProfilePhotosStep">{t("profile.faceLockdownNote")}</p> : null}
         <div className="pps-actions" data-component="ProfilePhotosStep">
-          <button type="submit" className="button primary" disabled={state.step !== "done" || props.saving} data-component="ProfilePhotosStep">
+          <button type="submit" className="button primary" disabled={!ready} data-component="ProfilePhotosStep">
             {props.saving ? t("profile.saving") : t("common.continue")}
           </button>
+          {props.lockdown ? null : <button type="button" className="pps-rather-not" onClick={props.onRatherNot} disabled={props.saving} data-testid="face-rather-not" data-component="ProfilePhotosStep">
+            {t("profile.faceRatherNot")}
+          </button>}
         </div>
       </form>
     );
   }
   return (
-    <div className="profile-photos-step" data-component="ProfilePhotosStep">
+    <div className="profile-photos-step" data-step="public" data-component="ProfilePhotosStep">
+      {header}
       <p className="pps-progress" data-component="ProfilePhotosStep">{t("profile.stepProgressOptional", { index: step.index, total: step.total })}</p>
-      <h2 id="profile-photos-title" data-component="ProfilePhotosStep">{t("profile.stepTitlePublic")}</h2>
-      <p className="pps-lead" data-component="ProfilePhotosStep">{t("profile.stepLeadPublic")}</p>
-      <ProfileImagePicker kind="public" state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} onCancel={onCancel} />
-      <p className="pps-later" data-component="ProfilePhotosStep">{t("profile.stepLaterPublic")}</p>
+      <h2 id="profile-photos-title" className="pps-title" data-component="ProfilePhotosStep">{t("profile.stepTitlePublic")}</h2>
+      {pickerState}
+      {photoButton}
+      <p className="pps-line" data-component="ProfilePhotosStep">{t("profile.publicShortLine")}</p>
       <div className="pps-actions" data-component="ProfilePhotosStep">
         {state.step === "done" ? (
           <button type="button" className="button primary" onClick={onContinue} data-component="ProfilePhotosStep">{t("common.continue")}</button>

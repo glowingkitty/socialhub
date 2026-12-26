@@ -285,6 +285,8 @@ impl<T: Transport> Client<T> {
     /// Like or unlike a picture you can see (accounts; not your own).
     pub fn like_profile_picture(&mut self, picture: &str, liked: bool) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
+        // The owner sees who liked a picture, so not in lockdown (docs/specs/lockdown.md LD-19).
+        ensure!(!liked || !self.lockdown_cached(), "lockdown_picture_like");
         let path = format!("/profile-pictures/{picture}/like");
         if liked {
             self.post_json(&path, json!({}))
