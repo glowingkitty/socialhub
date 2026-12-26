@@ -1945,7 +1945,11 @@ export default function ChatsPage({
                         (error) => notify(friendlyError(error, t("chats.unblockError"))));
                     }}>{t("chats.unblock")}</button>
                   </div>
-                ) : <MessageComposer key={selected.id} draft={draft} mentions
+                ) : <>
+                  {/* Community chats: before your first message, say who sees what (docs/specs/lockdown.md LD-10). */}
+                  {selected.community && !selected.messages.some((message) => message.authorId === "me" && !message.system) ?
+                    <p className="community-public-notice" role="note" data-testid="community-public-notice">{t("privacy.communityPublicNotice")}</p> : null}
+                  <MessageComposer key={selected.id} draft={draft} mentions
                   schedules={remoteChats ? backend().messageSchedules?.(selected.id) : demoSchedules(selected.id)}
                   scheduleReplyTo={state.reply?.id} onScheduled={() => { state.reply = null; }}
                   onSend={(text, preview, mentions) =>
@@ -1960,7 +1964,7 @@ export default function ChatsPage({
                   onLockedAttachment={signupForFiles}
                   attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? t("chats.attachLockedGuest") : undefined}
                   // i18n-ignore: the message text of a demo sticker is content (what previews show), like a sent message
-                  onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>}
+                  onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer></>}
               </Fragment>
             </>
           ) : (

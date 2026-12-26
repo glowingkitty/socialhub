@@ -32,6 +32,7 @@ import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
 import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
+import { loadLockdown, registerLockdownCore } from "../lockdown";
 import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
@@ -130,6 +131,9 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
     worker!.postMessage({ id, op, args, bytes, cancellable: !!(dispatch?.signal || dispatch?.onStart), apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
+
+// Lockdown mode lives in the encrypted preferences record (docs/specs/lockdown.md).
+registerLockdownCore((command, args) => core(command, args));
 
 // ---- hydration: core results → the UI store -------------------------------------------------
 
@@ -407,6 +411,8 @@ async function refreshPeerInterests() {
 /** Your own interests: public from the account, private from your encrypted private profile. */
 async function refreshOwnInterests(account?: { interests?: CorePerson["interests"] }) {
   if (account) demo.me.interests = fromWire(account.interests);
+  // Lockdown turned on on another device also counts here, before Settings was ever opened.
+  void loadLockdown().catch(() => {});
   try {
     const { shared } = await core<{ shared?: SharedProfile }>("profile");
     demo.me.privateInterests = fromWire(shared?.interests);

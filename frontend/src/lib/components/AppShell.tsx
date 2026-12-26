@@ -100,6 +100,8 @@ import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./Co
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
 import LastSeenSettings from "./LastSeenSettings";
+import LockdownSetting from "./LockdownSetting";
+import { LockdownNoticeHost } from "./LockdownNotice";
 import CheckinSettings from "./CheckinSettings";
 import PublicAudioSetting from "./PublicAudioSetting";
 import ContactDiscoverySettings from "./ContactDiscoverySettings";
@@ -915,6 +917,7 @@ export default function AppShell({
                     <h3>{t("settings.diagnostics")}</h3>
                     <DiagnosticSettings />
                   </> : <>
+                    <LockdownSetting />
                     <button type="button" className="sc-appshell menu-item" onClick={() => setDiagnostics(true)}>{t("settings.diagnostics")}</button>
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       {t("settings.passkeysDevices")}</button> : null}
@@ -1349,6 +1352,7 @@ export default function AppShell({
           <DeleteAccountDialog backend={backend().privacy} onClose={() => setPrivacyDialog(null)} onExport={() => setPrivacyDialog("export-now")} />
         ) : null}
         <CalendarPrompt />
+        <LockdownNoticeHost />
         {ui.toast ? (
           <>
             <div

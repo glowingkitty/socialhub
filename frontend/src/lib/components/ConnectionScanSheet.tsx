@@ -16,6 +16,7 @@ import PlaceSheet from "./PlaceSheet";
 import { REFINED } from "#lib/refined";
 import { linkMeetingPlace } from "#lib/met-default";
 import { resolveMetDefault } from "#lib/met-context";
+import { lockdownState } from "#lib/lockdown";
 import "./ConnectionScanSheet.css";
 import { t } from "#lib/i18n";
 
@@ -93,7 +94,9 @@ export default function ConnectionScanSheet() {
     if (!scan) return;
     // Where you most likely met (docs/specs/met-default.md), worked out on this device while the
     // connection is made; never holds the sheet up for more than a moment.
-    const defaultPlace = Promise.race([
+    // Lockdown (docs/specs/lockdown.md LD-5): no automatic place or time and no question.
+    const noMetPrompt = lockdownState.on;
+    const defaultPlace = noMetPrompt ? Promise.resolve(null) : Promise.race([
       resolveMetDefault(code.met).catch(() => null),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
     ]);
@@ -116,6 +119,7 @@ export default function ConnectionScanSheet() {
         await goto(sectionHref("people", { preservePanel: false, query: { panel: `profile:${id}` } }));
         const found = await defaultPlace;
         if (active.current === operation) {
+          if (noMetPrompt) return close();
           if (found) setPlace((current) => current ?? found.place);
           setConnected(true);
         }
