@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { baseRan, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, sameAppleInputs } from './apple-red.mjs';
+import { baseAnswers, baseRan, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, sameAppleInputs } from './apple-red.mjs';
 
 const job = (platform, conclusion, extra = {}) => ({
   name: `tier1 (${platform})`, status: 'completed', conclusion, runner_name: 'GitHub Actions 1', labels: ['macos-26'],
@@ -55,4 +55,27 @@ test('a base run whose Mac job was dropped proves nothing about dev', () => {
   assert.equal(baseRan(failures, ran), true);
   assert.equal(baseRan([...failures, { platform: 'mac', id: 'C/testD' }], ran), false, 'every failing platform must have run');
   assert.equal(baseRan(failures, { areas: { 'apple-iphone': { ...ran.areas['apple-iphone'], passed: 0, skipped: 1 } } }), false);
+});
+
+test('finished comparison jobs of the same dev version answer per platform and test; anything unclear stays open or blocks', () => {
+  const base = 'a'.repeat(40);
+  const run = (tests, more = {}) => ({ id: 1, title: `Apple daily base-0123abcd ${base}`, jobs: [{ name: 'macos-rerun', status: 'completed', conclusion: 'failure' }, { name: 'iphone-rerun', status: 'completed', conclusion: 'cancelled' }],
+    summary: { source_sha: base, failed_tests: Object.entries(tests).filter(([, status]) => status === 'failed').map(([id]) => ({ area: 'apple-macos', id })) },
+    results: { mac: { device: 'macos', build: 'ok', tests: Object.entries(tests).map(([id, status]) => ({ id, status })) } }, ...more });
+  const ask = (runs, platform = 'mac', id = 'C/testA') => baseAnswers([{ platform, id }], runs, base)[0].answer;
+  assert.equal(ask([run({ 'C/testA': 'failed' })]), 'red', 'the cancelled iPhone job does not take the Mac answer away');
+  assert.equal(ask([run({ 'C/testA': 'passed' })]), 'green');
+  assert.equal(ask([run({ 'C/testA': 'flaky' })]), 'green', 'unsteady on dev is no excuse');
+  assert.equal(ask([run({ 'C/testA': 'failed' }), run({ 'C/testA': 'passed' }, { id: 2 })]), 'green', 'one pass is enough to block');
+  assert.equal(ask([run({ 'C/testB': 'failed' })]), null, 'never ran there');
+  assert.equal(ask([run({ 'C/testA': 'skipped' })]), null);
+  assert.equal(ask([run({ 'C/testA': 'failed' })], 'ios'), null, 'platforms never mix');
+  const red = run({ 'C/testA': 'failed' });
+  assert.equal(ask([{ ...red, results: { ios: { ...red.results.mac, device: 'iphone' } } }], 'ios'), null, 'a cancelled job answers nothing');
+  assert.equal(ask([{ ...red, title: `Apple daily base-0123abcd ${'b'.repeat(40)}` }]), null, 'another dev version');
+  assert.equal(ask([{ ...red, summary: { ...red.summary, source_sha: 'b'.repeat(40) } }]), null);
+  assert.equal(ask([{ ...red, summary: null }]), null);
+  assert.equal(ask([{ ...red, results: { mac: { ...red.results.mac, build: 'failed' } } }]), null);
+  assert.equal(ask([{ ...red, jobs: [{ name: 'macos-rerun', status: 'in_progress', conclusion: null }] }]), null);
+  assert.equal(ask([red], 'mac', null), null, 'a failure without a test name');
 });

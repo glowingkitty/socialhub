@@ -14,7 +14,7 @@ import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
 import { realShards } from './release-tests.mjs';
 import { rerun } from './ui-rerun.mjs';
-import { baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
+import { baseAnswers, baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
 
 const args = process.argv.slice(2);
@@ -227,6 +227,28 @@ try {
   let joined = null;
   // The same for tests that run again: a finished comparison of this base that already covers them decides.
   let covering = null;
+  // Every finished comparison of this base, read once: it does not change any more.
+  const finishedRuns = new Map();
+  const finishedComparisons = () => {
+    const listed = gh('actions/workflows/apple-daily.yml/runs?branch=dev&event=workflow_dispatch&per_page=100').workflow_runs
+      .filter((run) => run.status === 'completed' && /^Apple daily base-[0-9a-f]{8} /.test(run.display_title) && run.display_title.endsWith(` ${base}`));
+    for (const run of listed) {
+      if (finishedRuns.has(run.id)) continue;
+      const read = (artifact, file) => {
+        const dir = mkdtempSync(join(tmpdir(), 'tier1-apple-base-'));
+        try {
+          execFileSync('gh', ['run', 'download', String(run.id), '-R', repo, '-n', artifact, '-D', dir], { timeout: 60_000, stdio: 'pipe' });
+          return JSON.parse(readFileSync(join(dir, file), 'utf8'));
+        } catch { return null; /* no such result: no answer */ } finally { rmSync(dir, { recursive: true, force: true }); }
+      };
+      const jobs = gh(`actions/runs/${run.id}/jobs?per_page=100`).jobs;
+      const results = Object.fromEntries(Object.entries(device).map(([platform, name]) =>
+        [platform, jobs.some((job) => job.name === `${name}-rerun` && !neverRan(job)) ? read(`result-${name}-rerun`, 'result.json') : null]));
+      finishedRuns.set(run.id, { id: run.id, title: run.display_title, jobs, results,
+        summary: Object.values(results).some(Boolean) ? read('apple-daily-summary', 'apple-daily-summary.json') : null });
+    }
+    return [...finishedRuns.values()];
+  };
   const redOnBase = async (failed) => {
     const failures = failed.flatMap(([platform, { job }]) => {
       const names = onlyTestsFailed(platform, job)
@@ -240,11 +262,34 @@ try {
     const claimed = git('log', '--format=%B', `${base}..${revision}`).split('\n').filter((line) => line.startsWith('Fixes-Red:')).join('\n');
     if (failures.some(({ id }) => !id || claimed.includes(id.split('/')[1]))) return false;
     if (!joined && covering && failures.every((failure) => covering.failures.some((known) => known.id === failure.id && known.platform === failure.platform))) joined = covering.id;
-    const only = failures.map(({ platform, id }) => `${device[platform]}:${id}`).join(',');
+    const named = (list) => list.map(({ platform, id }) => `${device[platform]}:${id}`).join(',');
     log(`Tier 1 Apple: checking ${failures.length} failing test(s) on the base ${base.slice(0, 12)}`);
+    let open = failures;
     // Only a base run without a result is repeated; a finished one decides.
     let summary = null;
-    for (let n = 0; n < 3 && !summary; n++) {
+    // A job GitHub drops says nothing, so it is asked for up to six times, like the platforms themselves; anything else three times.
+    let empty = 0;
+    for (let n = 0; n < 6 && empty < 3 && !summary; n++) {
+      let dropped = false;
+      let answers = [];
+      try { answers = baseAnswers(failures, finishedComparisons(), base); } catch (error) { log(`Tier 1 Apple: finished comparisons could not be read (${error.message})`); }
+      if (answers.length) {
+        record.apple_base_answers = answers;
+        const green = answers.filter(({ answer }) => answer === 'green');
+        const red = answers.filter(({ answer }) => answer === 'red');
+        if (green.length || red.length === answers.length) record.apple_base_check = (green[0] ?? red[0]).run;
+        if (green.length) {
+          record.apple_base_unproven = false;
+          save();
+          log(`Tier 1 Apple: not red on dev in a finished comparison, so this change must fix them: ${green.map((item) => `${named([item])} (run ${item.run})`).join(', ')}`);
+          return false;
+        }
+        if (red.length) log(`Tier 1 Apple: ${red.length} already red on this very dev version in finished comparisons (${[...new Set(red.map(({ run }) => run))].join(', ')})`);
+        open = failures.filter((_, i) => !answers[i].answer);
+        save();
+        if (!open.length) { summary = { failed_tests: [] }; break; }
+      }
+      const only = named(open);
       const date = `base-${randomUUID().slice(0, 8)}`;
       const inputs = { source_commit: base, date, only };
       let baseTitle = `Apple daily ${date} ${base}`;
@@ -252,6 +297,7 @@ try {
       try {
         let id = joined;
         joined = null;
+        if (id && gh(`actions/runs/${id}`).status === 'completed') id = null; // finished: what it says is in the answers above
         if (id) {
           baseTitle = gh(`actions/runs/${id}`).display_title;
           if (!/^Apple daily base-[0-9a-f]{8} /.test(baseTitle) || !baseTitle.endsWith(` ${base}`)) throw new Error(`run ${id} is no check of this base`);
@@ -264,14 +310,15 @@ try {
         save();
         // Like every other Mac job: asked for again at once when GitHub had no Mac, and never cut off while it works.
         const { retry } = await watchCapacity(id, baseTitle, 90);
-        if (retry) throw new Error(retry);
+        if (retry) { dropped = true; throw new Error(retry); }
         execFileSync('gh', ['run', 'download', String(id), '-R', repo, '-n', 'apple-daily-summary', '-D', dir], { timeout: 60_000 });
         const report = JSON.parse(readFileSync(join(dir, 'apple-daily-summary.json'), 'utf8'));
         if (report.source_sha !== base) throw new Error('the report covers another revision');
-        if (!baseRan(failures, report)) throw new Error(`run ${id} never ran the tests`);
+        if (!baseRan(open, report)) throw new Error(`run ${id} never ran the tests`);
         summary = report;
       } catch (error) {
-        log(`Tier 1 Apple: the base check gave no evidence (${error.message})${n < 2 ? '; checking again' : '; the failures block'}`);
+        if (!dropped) empty++;
+        log(`Tier 1 Apple: the base check gave no evidence (${error.message})${n < 5 && empty < 3 ? '; checking again' : '; the failures block'}`);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -279,7 +326,7 @@ try {
     record.apple_base_unproven = !summary;
     save();
     if (!summary) return false;
-    const own = notRedOnBase(failures, summary);
+    const own = open.length ? notRedOnBase(open, summary) : [];
     if (own.length) {
       log(`Tier 1 Apple: not red on dev, so this change must fix them: ${own.map(({ platform, id }) => `${platform} ${id}`).join(', ')}`);
       return false;
@@ -287,7 +334,7 @@ try {
     for (const [platform] of failed) proven[platform].red_on_dev = true;
     record.apple_red_on_dev = failures;
     save();
-    log(`Tier 1 Apple: already red on dev, left to its owner, not blocking: ${only}`);
+    log(`Tier 1 Apple: already red on dev, left to its owner, not blocking: ${named(failures)}`);
     return true;
   };
   // Runs the platforms, repeating only those GitHub never ran, until each has a real result.
