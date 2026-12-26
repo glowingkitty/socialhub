@@ -133,7 +133,7 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
 }
 
 // Lockdown mode lives in the encrypted preferences record (docs/specs/lockdown.md).
-registerLockdownCore((command, args) => core(command, args));
+registerLockdownCore((command, args) => core(command, args), () => session.status?.account?.id);
 
 // ---- hydration: core results → the UI store -------------------------------------------------
 

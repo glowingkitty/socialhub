@@ -165,7 +165,7 @@ struct ProfilePictureCarouselView: View {
 
     private func toggleLike(_ picture: ProfilePicture) {
         let liked = !picture.liked
-        if liked, model.refusedInLockdown(.picture) { return }
+        if liked, model.refusedInLockdown(.picture, again: { toggleLike(picture) }) { return }
         if liked { Haptics.like() } else { Haptics.tap() }
         carousel.setLiked(picture.id, liked)
         guard let live = model.guest.live else {

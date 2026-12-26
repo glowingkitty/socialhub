@@ -31,7 +31,7 @@ extension AppModel {
     func togglePostLike(_ id: String) {
         guard let index = state.posts.firstIndex(where: { $0.id == id }) else { return }
         // No likes on public posts in lockdown (docs/specs/lockdown.md LD-19); taking one back works.
-        if !state.posts[index].liked, state.posts[index].audience == "public", refusedInLockdown(.like) { return }
+        if !state.posts[index].liked, state.posts[index].audience == "public", refusedInLockdown(.like, again: { [weak self] in self?.togglePostLike(id) }) { return }
         state.posts[index].toggleLike()
         // Live posts: the core keeps the like (the next mirror shows its count).
         if state.posts[index].live == true, let live = guest.live {

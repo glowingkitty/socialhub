@@ -169,7 +169,7 @@ export default function PostCard(props: Props) {
   }
   function like() {
     // Taking a like back always works.
-    if (!post.liked && post.audience === "public" && refusedInLockdown("like")) return;
+    if (!post.liked && post.audience === "public" && refusedInLockdown("like", like)) return;
     const remote = dummy ? undefined : backend().posts.like;
     if (remote) {
       if (liking) return;

@@ -155,6 +155,8 @@ export default function PostComments({ post, guestPublic, dummy = false, onClose
     event.preventDefault();
     const text = replyRef.current.trim();
     if (guestAccount || dummy || !text || sending) return;
+    const form = event.currentTarget;
+    if (post.audience === "public" && refusedInLockdown("comment", () => form.requestSubmit())) return;
     const { reply, replies } = backend().posts;
     if (!reply) {
       post.comments.push({ id: crypto.randomUUID(), author: demo.me.name, authorId: demo.me.id, text });

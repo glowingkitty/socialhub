@@ -1,4 +1,4 @@
-import { lockdownState, refusedInLockdown } from "#lib/lockdown";
+import { learnLockdown, lockdownKnown, lockdownState, refusedInLockdown } from "#lib/lockdown";
 import { PUBLIC_AUDIO_CHANGED, loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
 import { needsUpgrade, upgradeFromError } from "#lib/upgrade";
 import BottomSheet from "./BottomSheet";
@@ -553,7 +553,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   }, [account, preview]);
 
   function chooseAudience(value: PublishAudience) {
-    if (value === "public" && refusedInLockdown("post")) return;
+    if (value === "public" && refusedInLockdown("post", () => chooseAudience(value))) return;
     state.audience = value;
     if (preview) return;
     audienceChange.current += 1;
@@ -1391,6 +1391,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     const sendAudio = decision === "transcript" ? undefined : audio;
     if (!hasDraft || pollBlocked || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
     if (overQuota || flaggedMedia || textFlagged) return;
+    if (state.audience === "public" && !lockdownKnown() && !(await learnLockdown())) return;
     if (state.audience === "public" && refusedInLockdown("post")) return;
     if (state.audience === "public" && paused) {
       state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
