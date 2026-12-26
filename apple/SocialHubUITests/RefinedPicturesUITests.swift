@@ -64,9 +64,17 @@ final class RefinedPicturesUITests: XCTestCase {
 
     func testPosts() { keep(start("posts"), "post-composer", "posts") }
 
-    func testEvents() { keep(start("events"), "event-crafting", "events") }
+    func testEvents() { keepList("events", card: "event-crafting") }
 
-    func testSpaces() { keep(start("spaces"), "space-xhain", "spaces") }
+    func testSpaces() { keepList("spaces", card: "space-xhain") }
+
+    /// The top of the list, then the known card further down.
+    private func keepList(_ section: String, card: String) {
+        let app = start(section)
+        XCTAssertTrue(app.firstCard(of: section).waitForExistence(timeout: 30), "\(section): no card")
+        keep(app, "\(section)-list", section)
+        XCTAssertTrue(app.reveal(app.buttons[card]), "\(section): missing \(card)")
+    }
 
     func testChats() {
         let app = start("chats")
