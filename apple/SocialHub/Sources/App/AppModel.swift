@@ -588,9 +588,6 @@ final class AppModel: DemoStateHolder {
                 // Signing out clears this device completely (owner decision 28 Nov 2026, web
                 // real.ts signOut): keys, journal, contacts, local profile, files and settings.
                 await wipeDevice()
-                // The People directory and its cache belong to the account (AppModel+Directory.swift).
-                resetDirectory()
-                AppModel.clearDirectoryCache()
                 mirrorLive()
                 notify(L10n.Settings.loggedOutCleared)
             } catch {
