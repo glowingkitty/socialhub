@@ -801,6 +801,7 @@ public final class LiveSession {
     public func syncProfileName() async throws {
         guard phase == .guest else { return }
         let current = try await call("profile")
+        guard current["shared_loaded"].bool != false else { return }
         let saved = (current["shared"]["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !saved.isEmpty {
             setLocalName(saved)
@@ -1350,8 +1351,11 @@ public final class LiveSession {
 
     /// What you share with people who scan your QR (`profile` → `shared`; no network).
     public func sharedProfile() async throws -> JSONValue {
-        let shared = try await call("profile")["shared"]
-        return shared.object == nil ? [:] : shared
+        let profile = try await call("profile")
+        // Never read on this device (the core hides why): unknown, not empty. Editing it would
+        // write back less than what is stored.
+        if profile["shared_loaded"].bool == false { throw CoreError("private_profile_not_loaded") }
+        return profile["shared"].object == nil ? [:] : profile["shared"]
     }
 
     /// Stores what you share (end-to-end encrypted; the key is in your QR) and returns it.
