@@ -637,6 +637,7 @@ struct ProfileImagePreviewLayer: View {
                 .accessibilityIdentifier("preview-action")
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
+        .accessibilityElement(children: .contain) // else this name hides the one of `preview-action`
         .accessibilityIdentifier("profile-image-preview")
     }
 
