@@ -6,6 +6,12 @@ final class RefinedPersonPageUITests: SocialHubUITestCase {
     private func open(_ id: String) -> XCUIApplication {
         let app = launch(section: "people", extra: ["-SHLook", "refined"])
         let person = app.buttons["person-\(id)"]
+        let list = app.scrollViews["people-list"]
+        waitFor(list)
+        // Cards further down exist only once the list comes near them.
+        if !person.waitForExistence(timeout: 2) || !person.isHittable {
+            for _ in 0..<12 where !(person.exists && person.isHittable) { list.swipeUp(velocity: .slow) }
+        }
         waitFor(person)
         person.tap()
         waitFor(app.buttons["profile-message"])

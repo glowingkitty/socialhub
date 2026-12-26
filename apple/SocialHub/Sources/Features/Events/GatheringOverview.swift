@@ -122,7 +122,10 @@ struct GatheringOverview: View {
                         .transition(revealTransition(slot: mapHeight + safeTop, total: proxy.size.height + safeTop + proxy.safeAreaInsets.bottom))
                         .zIndex(1)
                 }
-                if model.overlay == .filter, let filters {
+                if RefinedMapPage.presentsSheets, let filters {
+                    Color.clear.frame(width: 0, height: 0)
+                        .refinedSheet(isPresented: filterOpen) { filters() }
+                } else if model.overlay == .filter, let filters {
                     filters()
                         .holdsSectionModal()
                         .zIndex(2)
@@ -136,6 +139,10 @@ struct GatheringOverview: View {
             }
             .animation(Motion.page(reduced: reduced), value: expanded)
         }
+    }
+
+    private var filterOpen: Binding<Bool> {
+        Binding(get: { model.overlay == .filter }, set: { if !$0, model.overlay == .filter { model.overlay = .none } })
     }
 
     private func openDetail(_ id: String) {
@@ -186,7 +193,7 @@ struct GatheringResults {
 
     private func listTop(fades: Bool) -> CGFloat {
         if layout == nil { return large ? 39 : 16 }
-        return fades && banner == nil ? -RefinedListLayout.overlap : 16
+        return fades && banner == nil ? 0 : 16
     }
 
     func list(topInset: CGFloat = 0, expanded: Bool = false, embedded: Bool = false, showMap: Bool = true) -> some View {
@@ -203,6 +210,9 @@ struct GatheringResults {
                     .frame(height: mapHeight + topInset)
                     .overlay(alignment: .bottom) { if fades { MapPageFade() } }
                     .clipShape(RoundedRectangle(cornerRadius: embedded ? 16 : 0))
+                    // The first heading stands on the map's fade. The map gives way, not the list: a lazy
+                    // stack moved up with negative padding laid itself out forever while scrolling (iOS 26).
+                    .padding(.bottom, fades && banner == nil ? -RefinedListLayout.overlap : 0)
                     .transition(.identity)
             } else {
                 Color.clear.frame(height: (showMap ? mapHeight : 0) + topInset)
@@ -250,9 +260,10 @@ private struct GatheringGroupList: View {
     let columns: Int
     var layout: RefinedListLayout? = nil
     let onSelect: (String) -> Void
+    @State private var shown = GatheringGroupList.step
 
-    /// Headings and rows of cards are direct children of one lazy stack, so only what is on
-    /// screen is built (a grid per group built whole cities at once).
+    /// Headings and rows of cards are direct children of one stack, so only what is near is built
+    /// (a grid per group built whole cities at once).
     private enum Row: Identifiable {
         case heading(String, ListHeading, index: Int, key: String)
         case cards(String, [GatheringEntry], last: Bool)
@@ -280,35 +291,66 @@ private struct GatheringGroupList: View {
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 0) {
-            if groups.isEmpty {
-                Text(emptyText)
-                    .font(.lexend(16))
-                    .foregroundStyle(theme.muted)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 20).padding(.vertical, 44)
-            }
-            ForEach(rows) { row in
-                switch row {
-                case .heading(_, let heading, let index, let key):
-                    if RefinedDesign.isOn {
-                        RefinedSectionHeader(icon: RefinedIcons.groupIcon(key: key), title: heading.title, kicker: heading.kicker)
-                            .padding(.top, index > 0 ? 24 : 0)
-                            .padding(.bottom, 12)
-                    } else {
-                        GroupHeadingView(heading: heading)
-                            .padding(.top, headingTop(index))
-                            .padding(.bottom, large ? 24 : 18)
+        if RefinedDesign.isOn { growing } else { lazy }
+    }
+
+    /// The refined list adds cards as they come near. A lazy stack recalculated its own position forever, and
+    /// the app froze, when a joined or saved card moved up and the list was scrolled back (iOS 26).
+    private var growing: some View {
+        let all = rows
+        return VStack(alignment: .leading, spacing: 0) {
+            empty
+            ForEach(all.prefix(shown)) { row($0) }
+            if all.count > shown {
+                Color.clear.frame(height: 1)
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView(axis: .vertical)).minY < Self.ahead } action: { near in
+                        if near { shown += Self.step }
                     }
-                case .cards(_, let entries, let last):
-                    cardRow(entries).padding(.bottom, last ? 0 : gap)
-                case .more(_, let title, let action):
-                    ItemButton(title: title, identifier: "events-show-all", action: action)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, CollectionLayout.gap)
-                }
+                    .id(shown)
             }
+        }
+    }
+
+    private static let step = 16
+    /// Two to three screens.
+    private static let ahead: CGFloat = 2400
+
+    private var lazy: some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            empty
+            ForEach(rows) { row($0) }
+        }
+    }
+
+    @ViewBuilder private var empty: some View {
+        if groups.isEmpty {
+            Text(emptyText)
+                .font(.lexend(16))
+                .foregroundStyle(theme.muted)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20).padding(.vertical, 44)
+        }
+    }
+
+    @ViewBuilder private func row(_ row: Row) -> some View {
+        switch row {
+        case .heading(_, let heading, let index, let key):
+            if RefinedDesign.isOn {
+                RefinedSectionHeader(icon: RefinedIcons.groupIcon(key: key), title: heading.title, kicker: heading.kicker)
+                    .padding(.top, index > 0 ? 24 : 0)
+                    .padding(.bottom, 12)
+            } else {
+                GroupHeadingView(heading: heading)
+                    .padding(.top, headingTop(index))
+                    .padding(.bottom, large ? 24 : 18)
+            }
+        case .cards(_, let entries, let last):
+            cardRow(entries).padding(.bottom, last ? 0 : gap)
+        case .more(_, let title, let action):
+            ItemButton(title: title, identifier: "events-show-all", action: action)
+                .frame(maxWidth: .infinity)
+                .padding(.top, CollectionLayout.gap)
         }
     }
 
@@ -318,23 +360,27 @@ private struct GatheringGroupList: View {
     }
 
     private func cardRow(_ entries: [GatheringEntry]) -> some View {
-        LazyVGrid(columns: tracks, alignment: .leading, spacing: gap) {
+        // A row holds at most three cards, so it needs no lazy grid of its own.
+        HStack(alignment: .top, spacing: gap) {
             ForEach(entries) { entry in
                 let card = entry.card()
-                if RefinedDesign.isOn, let source = card.source {
-                    RefinedGatheringCard(source: source, pictureHeight: layout?.pictureHeight ?? 168) { onSelect(card.id) }
-                        .onPinchOpen { onSelect(card.id) }
-                } else {
-                    cardButton(card)
+                Group {
+                    if RefinedDesign.isOn, let source = card.source {
+                        RefinedGatheringCard(source: source, pictureHeight: layout?.pictureHeight ?? 168) { onSelect(card.id) }
+                            .onPinchOpen { onSelect(card.id) }
+                    } else {
+                        cardButton(card)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            ForEach(0..<max(0, columns - entries.count), id: \.self) { _ in
+                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
             }
         }
     }
 
     private var gap: CGFloat { layout?.gap ?? CollectionLayout.gap }
-    private var tracks: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: max(columns, 1))
-    }
 
     private func cardButton(_ card: GatheringCardModel) -> some View {
         Button { onSelect(card.id) } label: {
