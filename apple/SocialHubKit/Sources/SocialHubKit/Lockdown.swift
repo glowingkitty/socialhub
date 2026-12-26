@@ -47,6 +47,17 @@ public struct LockdownStep: Equatable, Sendable {
     }
 }
 
+/// A switch that isn't through yet: its direction, and the places choice until that is done.
+public struct LockdownOpen: Equatable, Sendable {
+    public var on: Bool
+    public var places: LockdownPlaces?
+
+    public init(on: Bool, places: LockdownPlaces?) {
+        self.on = on
+        self.places = places
+    }
+}
+
 public enum LockdownLogic {
     /// The demo's switch, sealed under the web's key ("on" while on; unset: off).
     public static let demoKey = "socialhub-lockdown-v1" // i18n-ignore: storage key
@@ -61,15 +72,35 @@ public enum LockdownLogic {
         if on { prefs.set("on", forKey: demoKey) } else { prefs.removeObject(forKey: demoKey) } // i18n-ignore: stored value
     }
 
-    /// The account whose switch this device has read; `socialhub-…` so a sign-out wipe forgets it.
+    /// What this device knows of an account's switch: that it was read once, and a switch that isn't
+    /// through yet. Every value is equally long; `socialhub-…` so a sign-out wipe forgets it.
     public static let knownKey = "socialhub-device-quiet-read" // i18n-ignore: storage key
 
     public static func knows(_ account: String, _ prefs: PrivatePrefs = .shared) -> Bool {
-        prefs.string(forKey: knownKey) == account
+        prefs.string(forKey: knownKey)?.hasSuffix(" " + account) == true
     }
 
+    /// Read; an open switch stays open.
     public static func setKnown(_ account: String, _ prefs: PrivatePrefs = .shared) {
-        prefs.set(account, forKey: knownKey)
+        setOpen(open(account, prefs), account, prefs)
+    }
+
+    /// A switch whose settings haven't all been changed yet.
+    public static func open(_ account: String, _ prefs: PrivatePrefs = .shared) -> LockdownOpen? {
+        guard knows(account, prefs), let words = prefs.string(forKey: knownKey)?.split(separator: " "), words.count == 3,
+              words[0] != "-" else { return nil }
+        return LockdownOpen(on: words[0] == "on", places: LockdownPlaces(rawValue: String(words[1])))
+    }
+
+    public static func setOpen(_ open: LockdownOpen?, _ account: String, _ prefs: PrivatePrefs = .shared) {
+        func pad(_ text: String, _ width: Int) -> String { text + String(repeating: " ", count: max(0, width - text.count)) }
+        let direction = open.map { $0.on ? "on" : "off" } ?? "-" // i18n-ignore: stored values
+        prefs.set([pad(direction, 3), pad(open?.places?.rawValue ?? "-", 6), account].joined(separator: " "), forKey: knownKey)
+    }
+
+    /// The pause after a round that left something open: 10 s, doubling up to 5 minutes.
+    public static func retryDelay(round: Int, random: Double) -> TimeInterval {
+        min(10 * pow(2, Double(min(round, 10))), 300) * (1 + min(max(random, 0), 1) / 2)
     }
 
     /// The pause before a step for a random number in 0..<1 (1.5 + r × 6 s).
@@ -117,10 +148,48 @@ public struct LockdownCore {
         try await call("lockdown", [:])["on"].bool ?? false
     }
 
-    /// Saves the switch (and the places choice), then returns the ordinary settings to change.
-    public func set(_ on: Bool, places: LockdownPlaces) async throws -> [LockdownStep] {
+    /// Saves the switch and applies the places choice.
+    public func set(_ on: Bool, places: LockdownPlaces) async throws {
         _ = try await call("lockdown_set", ["on": .bool(on), "places": .string(places.rawValue)])
-        return LockdownLogic.decodePlan(try await call("lockdown_plan", ["on": .bool(on)]))
+    }
+
+    /// The ordinary settings that still have to change.
+    public func plan(_ on: Bool) async throws -> [LockdownStep] {
+        LockdownLogic.decodePlan(try await call("lockdown_plan", ["on": .bool(on)]))
+    }
+
+    /// One round of finishing an open switch: everything still missing, one by one. True when nothing
+    /// is open any more. `current` turns false when another switch or account took over.
+    public func finish(_ account: String, prefs: PrivatePrefs = .shared,
+                       random: @MainActor () -> Double = { Double.random(in: 0..<1) },
+                       sleep: @MainActor (TimeInterval) async -> Void,
+                       current: @MainActor () -> Bool) async throws -> Bool {
+        guard let open = LockdownLogic.open(account, prefs) else { return true }
+        let on = try await load()
+        guard current() else { return true }
+        // Switched the other way since, here or on another device, or never saved.
+        guard on == open.on else {
+            LockdownLogic.setOpen(nil, account, prefs)
+            return true
+        }
+        if let places = open.places {
+            try await set(on, places: places)
+            guard current() else { return true }
+            LockdownLogic.setOpen(LockdownOpen(on: on, places: nil), account, prefs)
+        }
+        let steps = try await plan(on)
+        let applied = await LockdownLogic.run(steps, random: random, sleep: sleep, apply: { step in
+            guard current() else { throw CancellationError() }
+            try await self.apply(step)
+        })
+        guard current() else { return true }
+        guard applied == steps.count else { return false }
+        // Done only when the settings themselves say so: the plan leaves out what it couldn't read.
+        let seen = try await call("discovery_settings", [:])
+        if on, seen["listed"].bool == true || seen["message_requests"].bool == true { return false }
+        guard try await plan(on).isEmpty else { return false }
+        if current() { LockdownLogic.setOpen(nil, account, prefs) }
+        return true
     }
 
     /// One ordinary setting through its usual command.

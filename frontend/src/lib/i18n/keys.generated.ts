@@ -4843,6 +4843,7 @@ export interface MessageParams {
   "privacy.lockdownOffPhoto": undefined;
   "privacy.lockdownOffTitle": undefined;
   "privacy.lockdownOnTitle": undefined;
+  "privacy.lockdownOpen": undefined;
   "privacy.lockdownPlacesBlur": undefined;
   "privacy.lockdownPlacesDelete": undefined;
   "privacy.lockdownPlacesKeep": undefined;

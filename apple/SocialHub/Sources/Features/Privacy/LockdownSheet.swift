@@ -274,6 +274,7 @@ struct LockdownSettingView: View {
     var body: some View {
         RefinedSettingsBlock(title: L10n.Privacy.lockdownSection, identifier: "privacy-lockdown") {
             RefinedLinkRow(tile: .icon(.shield), title: L10n.Privacy.lockdownSetting,
+                           detail: model.lockdownOpen ? L10n.Privacy.lockdownOpen : nil,
                            value: model.lockdownOn ? L10n.Common.on : L10n.Common.off, identifier: "lockdown-setting") {
                 sheet = model.lockdownOn ? .off : .on
             }

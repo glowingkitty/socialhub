@@ -287,6 +287,8 @@ final class AppModel: DemoStateHolder {
     /// Why something isn't possible in lockdown, shown by the topmost of the hosts (`showsLockdownNotice`).
     var lockdownNotice: LockdownRefusal?
     var lockdownNoticeHosts: [UUID] = []
+    /// Some settings of a lockdown switch haven't been changed yet (Settings > Privacy says so).
+    var lockdownOpen = false
     /// The ordinary settings still being sent one by one after a lockdown switch.
     @ObservationIgnored var lockdownPlanTask: Task<Void, Never>?
     /// Hidden-post notices announced this launch (each once; AppModel+Moderation.swift).

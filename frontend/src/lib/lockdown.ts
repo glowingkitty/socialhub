@@ -6,6 +6,7 @@
  * Native: Lockdown.swift (kit) and LockdownSettingsView.swift.
  */
 import { notify } from "./demo";
+import { onReconnect } from "./offline";
 import { t } from "#lib/i18n";
 import { observable } from "./store";
 import { REAL_BACKEND } from "./backend/mode";
@@ -17,19 +18,33 @@ export interface PlanStep { setting: string; value: unknown; command: string; ar
 
 const KEY = "socialhub-lockdown-v1";
 
-export const lockdownState = observable<{ on: boolean; loaded: boolean }>({ on: readSaved(), loaded: !REAL_BACKEND });
+export const lockdownState = observable<{ on: boolean; loaded: boolean; /** Some of its settings are still being changed. */ open: boolean }>({ on: readSaved(), loaded: !REAL_BACKEND, open: false });
 
 /** Sealed with the other private values (lib/secure-store.ts): "lockdown on" never sits in the clear. */
 function readSaved(): boolean {
   return privatePrefs.get(KEY)?.startsWith("on") ?? false;
 }
 
-function saveLocal(on: boolean) {
+/** A switch that isn't through yet: its direction, and the places choice until that is done. */
+interface Open { on: boolean; places: PlaceChoice | "" }
+/**
+ * An account's value: "on"/"off", the open switch, the account. Every value is equally long, so the
+ * sealed copy never shows which one it is.
+ */
+function saveLocal(on: boolean, open: Open | null = readOpen()) {
   lockdownState.on = on;
-  // An account's value names the account and is as long for "off" as for "on".
-  if (core) privatePrefs.set(KEY, `${on ? "on " : "off"} ${account()}`);
+  lockdownState.open = !!open;
+  const word = (value: boolean) => value ? "on " : "off";
+  if (core) privatePrefs.set(KEY, `${word(on)} ${open ? word(open.on) : "-  "} ${(open?.places || "-").padEnd(6)} ${account()}`);
   else if (on) privatePrefs.set(KEY, "on");
   else privatePrefs.remove(KEY);
+}
+
+function readOpen(): Open | null {
+  const saved = core ? privatePrefs.get(KEY) : null;
+  if (!saved?.endsWith(` ${account()}`)) return null;
+  const on = saved.slice(4, 7).trim();
+  return on === "-" ? null : { on: on === "on", places: saved.slice(8, 14).trim().replace("-", "") as Open["places"] };
 }
 
 /** What someone in lockdown can't do (LD-18 to LD-20). */
@@ -79,38 +94,92 @@ export function registerLockdownCore(call: Core, signedIn: () => string | undefi
   if (!REAL_BACKEND) return;
   core = call;
   account = () => signedIn() ?? "guest";
+  onReconnect(() => { if (readOpen()) void finishLockdown(); });
 }
 
 export async function loadLockdown(): Promise<boolean> {
   if (core) {
-    const view = await core<{ on: boolean }>("lockdown", {});
-    saveLocal(view.on);
+    try {
+      saveLocal((await core<{ on: boolean }>("lockdown", {})).on);
+    } finally {
+      // Left over from before the page was closed.
+      lockdownState.open = !!readOpen();
+      if (lockdownState.open && !finishing) void finishLockdown();
+    }
   }
   lockdownState.loaded = true;
   return lockdownState.on;
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Random spacing between ordinary setting changes, so they don't arrive as one batch. */
-const pause = () => new Promise((resolve) => setTimeout(resolve, 1500 + Math.random() * 6000));
+const pause = () => wait(1500 + Math.random() * 6000);
 
 /**
- * Turn lockdown on or off. `places` says what happens to existing meeting places and dates.
- * `apply` sends one ordinary setting through its normal call; the plan's steps go one by one.
+ * Turn lockdown on or off. `places` says what happens to existing meeting places and dates. The
+ * ordinary settings follow one by one (`finishLockdown`), also after the page was closed.
  */
-export async function setLockdown(on: boolean, places: PlaceChoice, apply?: (step: PlanStep) => Promise<void>) {
-  if (core) {
-    const call = core;
-    apply ??= async (step) => { await call(step.command, step.args); };
+export async function setLockdown(on: boolean, places: PlaceChoice) {
+  if (!core) return saveLocal(on);
+  finishing = 0;
+  // Kept before anything is sent: from here on the switch is either undone or finished.
+  saveLocal(lockdownState.on, { on, places });
+  try {
     await core("lockdown_set", { on, places });
-    const plan = await core<PlanStep[]>("lockdown_plan", { on });
+    saveLocal(on, { on, places: "" });
+  } catch (error) {
+    // The switch itself may be saved although the answer got lost.
+    const now = await core<{ on: boolean }>("lockdown", {}).then((view) => view.on, () => null);
+    if (now !== on) {
+      if (now !== null) saveLocal(now, null);
+      throw error;
+    }
     saveLocal(on);
-    if (apply) void (async () => {
-      for (const step of plan) {
-        await pause();
-        await apply(step).catch(() => undefined);
-      }
-    })();
-    return;
   }
-  saveLocal(on);
+  void finishLockdown();
+}
+
+let runs = 0;
+/** The run that is finishing a switch, 0 without one. */
+let finishing = 0;
+/** Sends what an open switch still needs, again and again with growing pauses until all of it is confirmed. */
+async function finishLockdown() {
+  const run = finishing = ++runs;
+  const who = account();
+  const current = () => finishing === run && account() === who;
+  for (let round = 0; current(); round += 1) {
+    if (await finishOnce(current).catch(() => false)) break;
+    if (current()) await wait(Math.min(10_000 * 2 ** round, 300_000) * (1 + Math.random() / 2));
+  }
+  if (finishing === run) finishing = 0;
+}
+
+/** True when nothing is open any more. */
+async function finishOnce(current: () => boolean): Promise<boolean> {
+  const call = core!;
+  const open = readOpen();
+  // A guest has no settings on the server.
+  if (!open || account() === "guest") return saveLocal(lockdownState.on, null), true;
+  const { on } = await call<{ on: boolean }>("lockdown", {});
+  if (!current()) return true;
+  // Switched the other way since, here or on another device, or never saved.
+  if (on !== open.on) return saveLocal(on, null), true;
+  if (open.places) {
+    await call("lockdown_set", { on, places: open.places });
+    if (!current()) return true;
+    saveLocal(on, { on, places: "" });
+  }
+  let failed = false;
+  for (const step of await call<PlanStep[]>("lockdown_plan", { on })) {
+    await pause();
+    if (!current()) return true;
+    await call(step.command, step.args).catch(() => { failed = true; });
+  }
+  if (failed) return false;
+  // Done only when the settings themselves say so: the plan leaves out what it couldn't read.
+  const seen = await call<{ listed?: boolean; message_requests?: boolean }>("discovery_settings", {});
+  if (on && (seen.listed || seen.message_requests)) return false;
+  if ((await call<PlanStep[]>("lockdown_plan", { on })).length) return false;
+  if (current()) saveLocal(on, null);
+  return true;
 }

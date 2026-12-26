@@ -56,6 +56,7 @@ extension AppModel {
     func refreshAfterReconnect() {
         guard DataMode.live, let live = guest.live else { return }
         NotificationActionDelivery.shared.retry()
+        finishLockdown()
         liveMediaFailed.removeAll()
         Task {
             if case let .chat(id)? = topRoute { try? await live.readChat(id) }

@@ -68,6 +68,8 @@ extension AppModel {
         let on: Bool
         if let core = lockdownCore {
             let account = guest.live?.status?.accountId
+            // Left over from before the app was closed.
+            defer { if lockdownPlanTask == nil { finishLockdown() } }
             guard let loaded = try? await core.load(), guest.live?.status?.accountId == account else { return }
             if let account { LockdownLogic.setKnown(account) }
             on = loaded
@@ -81,13 +83,24 @@ extension AppModel {
 
     func setLockdown(_ on: Bool, places: LockdownPlaces) async -> Bool {
         if let core = lockdownCore {
+            let account = guest.live?.isSignedIn == true ? guest.live?.status?.accountId : nil
+            lockdownPlanTask?.cancel()
+            lockdownPlanTask = nil
+            // Kept before anything is sent: from here on the switch is either undone or finished.
+            if let account { LockdownLogic.setOpen(LockdownOpen(on: on, places: places), account) }
             do {
-                let plan = try await core.set(on, places: places)
-                applyLockdownDevice(on)
-                runLockdownPlan(plan, core: core)
+                try await core.set(on, places: places)
+                if let account { LockdownLogic.setOpen(LockdownOpen(on: on, places: nil), account) }
             } catch {
-                return false
+                // The switch itself may be saved although the answer got lost.
+                let now = try? await core.load()
+                guard now == on else {
+                    if now != nil, let account { LockdownLogic.setOpen(nil, account) }
+                    return false
+                }
             }
+            applyLockdownDevice(on)
+            finishLockdown()
             if on, appLock.codeState == nil, !AppLockController.testing { codeSetupOpen = true }
         } else {
             LockdownLogic.setDemoOn(on)
@@ -96,14 +109,31 @@ extension AppModel {
         return true
     }
 
-    /// Each ordinary setting through its usual command, spaced randomly, never as one batch.
-    private func runLockdownPlan(_ steps: [LockdownStep], core: LockdownCore) {
+    /// Sends what an open switch still needs, each ordinary setting through its usual command, spaced
+    /// randomly and never as one batch; again with growing pauses until all of it is confirmed. Also
+    /// at start and when the network returns, since iOS can end the app at any moment.
+    func finishLockdown() {
         lockdownPlanTask?.cancel()
-        guard !steps.isEmpty else { return }
-        lockdownPlanTask = Task { [weak self] in
-            await LockdownLogic.run(steps, sleep: { try? await Task.sleep(for: .seconds($0)) },
-                                    apply: { try await core.apply($0) })
-            guard let self, !Task.isCancelled else { return }
+        lockdownPlanTask = nil
+        guard let core = lockdownCore, let live = guest.live, live.isSignedIn, let account = live.status?.accountId,
+              LockdownLogic.open(account) != nil else {
+            lockdownOpen = false
+            return
+        }
+        lockdownOpen = true
+        lockdownPlanTask = Task { @MainActor [weak self] in
+            let current: @MainActor () -> Bool = { [weak self] in !Task.isCancelled && self?.guest.live?.status?.accountId == account }
+            let sleep: @MainActor (TimeInterval) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
+            var round = 0
+            while current() {
+                if (try? await core.finish(account, sleep: sleep, current: current)) == true { break }
+                guard current() else { return }
+                await sleep(LockdownLogic.retryDelay(round: round, random: Double.random(in: 0..<1)))
+                round += 1
+            }
+            guard let self, current() else { return }
+            self.lockdownOpen = false
+            self.lockdownPlanTask = nil
             // Show the settings as they are now.
             await self.loadCheckins()
             try? await self.guest.live?.refreshLastSeen()
