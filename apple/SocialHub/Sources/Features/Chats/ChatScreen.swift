@@ -2172,7 +2172,9 @@ struct MessageBubble: View {
 
     private var textRuns: (runs: [(text: String, mention: ChatMention?)], skipped: Int) {
         let runs = ChatMentions.parts(message.text, mentions)
-        return projectsOnTop.isEmpty ? (runs, 0) : ChatMentions.withoutProjectsAtEnds(runs)
+        // Two statements: Xcode 27.3 (the TestFlight Mac) cannot compile the ?: form of these tuples.
+        guard !projectsOnTop.isEmpty else { return (runs, 0) }
+        return ChatMentions.withoutProjectsAtEnds(runs)
     }
 
     static let mentionScheme = "socialhub-mention"
