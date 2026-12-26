@@ -833,10 +833,13 @@ extension XCUIElement {
     func waitUntilStill(timeout: TimeInterval = 5) {
         let end = Date().addingTimeInterval(timeout)
         var last = frame
+        var same = 0
         repeat {
             Thread.sleep(forTimeInterval: 0.25)
             let now = frame
-            if now == last, now.minX.isFinite, now.minY.isFinite, !now.isEmpty { return }
+            // A sheet that is still being put up has a place, loses it and gets it again: one equal reading isn't enough.
+            same = now == last && now.minX.isFinite && now.minY.isFinite && !now.isEmpty ? same + 1 : 0
+            if same == 3 { return }
             last = now
         } while Date() < end
     }

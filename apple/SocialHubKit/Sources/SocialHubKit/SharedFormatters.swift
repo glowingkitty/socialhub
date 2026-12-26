@@ -13,6 +13,8 @@ public enum SharedFormatters {
         /// `timeStyle = .short`.
         case shortTime
         case mediumDateShortTime
+        /// "Today", "Yesterday" in the system's own words, other days as a medium date.
+        case relativeDate
     }
 
     private struct Key: Hashable {
@@ -110,6 +112,10 @@ public enum SharedFormatters {
         case .mediumDateShortTime:
             formatter.dateStyle = .medium
             formatter.timeStyle = .short
+        case .relativeDate:
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .none
+            formatter.doesRelativeDateFormatting = true
         }
         cache.dates[key] = formatter
         cache.created += 1

@@ -301,6 +301,18 @@ extension View {
     }
 }
 
+/// Sheets over a page with a live map in its list. Drawn in the page they lost taps to the cards behind
+/// on iOS 26 (Features/Common/MapStepsAside.swift), so there they are presented over the window instead.
+enum RefinedMapPage {
+    static var presentsSheets: Bool {
+        #if os(iOS)
+        RefinedDesign.isOn
+        #else
+        false
+        #endif
+    }
+}
+
 private struct RefinedSheetOpen: Identifiable {
     let id = 0
 }
