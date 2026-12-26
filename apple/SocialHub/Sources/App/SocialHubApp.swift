@@ -7,7 +7,7 @@
 //   -SHSeed <seed>       fixed people order (the web reference uses the same seed)
 //   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
 //   -SHReduceMotion      finish motion at once
-//   -SHLook refined|current   the refined design (Design/Refined/README.md); off without it
+//   -SHLook refined|current   the refined design (Design/Refined/README.md) is the default; tests ask for it
 //   -SHKeepMapLayers     keep the People map legend's saved switches (else reset per UI-test launch)
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenEvent <id> / -SHOpenSpace <id>   open an event or space page by id (chat mentions)
