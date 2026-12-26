@@ -166,7 +166,9 @@ final class PostComposerModel {
         let key = audienceKey
         guard !key.isEmpty else { return }
         let change = audienceChange
-        func apply(_ value: String) {
+        func apply(_ remembered: String) {
+            // Never public in lockdown (docs/specs/lockdown.md LD-21); the remembered choice stays.
+            let value = remembered == "public" && app?.lockdownOn == true ? "met" : remembered
             defaultAudience = value
             guard usesDefaultAudience else { return }
             audience = PostAudienceDefault.arriving(value, shown: audience, writing: hasDraft || audio != nil)
@@ -184,6 +186,8 @@ final class PostComposerModel {
     }
 
     func chooseAudience(_ value: String) {
+        // The audience sheet closes first (RefinedSheetPhase.duration).
+        if value == "public", app?.refusedInLockdown(.post, after: picker == .audience ? .milliseconds(450) : .zero) == true { return }
         audience = value
         guard !isPreview else { return }
         audienceChange += 1
@@ -1203,6 +1207,7 @@ final class PostComposerModel {
         }
         guard hasDraft, !overText, !pollBlocked, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
               let app else { return false }
+        if audience == "public", app.refusedInLockdown(.post) { return false }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return false

@@ -9528,8 +9528,8 @@ extension L10n {
         public static var lockdownDeleteTitle: String { L10n.string("privacy.lockdownDeleteTitle", "Delete all places?") }
         /// For anyone whose safety depends on it
         public static var lockdownLead: String { L10n.string("privacy.lockdownLead", "For anyone whose safety depends on it") }
-        /// Hide your IP address from our server
-        public static var lockdownLimitIp: String { L10n.string("privacy.lockdownLimitIp", "Hide your IP address from our server") }
+        /// Hide your IP address and settings from our server
+        public static var lockdownLimitIp: String { L10n.string("privacy.lockdownLimitIp", "Hide your IP address and settings from our server") }
         /// Protect your phone while it’s unlocked
         public static var lockdownLimitPhone: String { L10n.string("privacy.lockdownLimitPhone", "Protect your phone while it’s unlocked") }
         /// Remove what others already saved
@@ -9542,6 +9542,8 @@ extension L10n {
         public static var lockdownNoLike: String { L10n.string("privacy.lockdownNoLike", "Likes on public posts aren’t anonymous") }
         /// The person would see who liked it
         public static var lockdownNoPictureLike: String { L10n.string("privacy.lockdownNoPictureLike", "The person would see who liked it") }
+        /// Public posts show your username
+        public static var lockdownNoPost: String { L10n.string("privacy.lockdownNoPost", "Public posts show your username") }
         /// Joining a project shows it on your profile
         public static var lockdownNoProject: String { L10n.string("privacy.lockdownNoProject", "Joining a project shows it on your profile") }
         /// Not in lockdown mode
@@ -9572,8 +9574,8 @@ extension L10n {
         public static var lockdownSetting: String { L10n.string("privacy.lockdownSetting", "Lockdown mode") }
         /// Own code
         public static var lockdownTileCode: String { L10n.string("privacy.lockdownTileCode", "Own code") }
-        /// Hidden at events
-        public static var lockdownTileEvents: String { L10n.string("privacy.lockdownTileEvents", "Hidden at events") }
+        /// Hidden from other guests
+        public static var lockdownTileEvents: String { L10n.string("privacy.lockdownTileEvents", "Hidden from other guests") }
         /// Likes without your name
         public static var lockdownTileLikes: String { L10n.string("privacy.lockdownTileLikes", "Likes without your name") }
         /// No places saved
@@ -9588,6 +9590,8 @@ extension L10n {
         public static var lockdownTurnOff: String { L10n.string("privacy.lockdownTurnOff", "Turn off") }
         /// Turn on
         public static var lockdownTurnOn: String { L10n.string("privacy.lockdownTurnOn", "Turn on") }
+        /// Update the app on all your devices
+        public static var lockdownUpdateApps: String { L10n.string("privacy.lockdownUpdateApps", "Update the app on all your devices") }
         /// Authenticator app
         public static var methodAuthenticator: String { L10n.string("privacy.methodAuthenticator", "Authenticator app") }
         /// Code by email

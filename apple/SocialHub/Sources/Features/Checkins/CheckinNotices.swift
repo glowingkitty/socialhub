@@ -39,6 +39,7 @@ enum CheckinNotices {
         let content = UNMutableNotificationContent()
         content.title = L10n.Checkins.notifyTitle(name: notice.from, space: notice.spaceTitle)
         content.body = L10n.Checkins.notifyBody
+        QuietNotifications.apply(content) // lockdown: "New message" only
         content.threadIdentifier = "checkin:\(notice.spaceId)"
         content.userInfo = [spaceKey: notice.spaceId]
         let request = UNNotificationRequest(identifier: "checkin:\(notice.spaceId):\(notice.from.hashValue)", content: content, trigger: nil)
@@ -51,6 +52,7 @@ enum CheckinNotices {
         let content = UNMutableNotificationContent()
         content.title = L10n.Checkins.liveNear(space: space.title)
         content.body = L10n.Checkins.spaceExplain
+        QuietNotifications.apply(content) // lockdown: "New message" only
         content.categoryIdentifier = category
         content.userInfo = [spaceKey: space.id]
         let request = UNNotificationRequest(identifier: "checkin-near:\(space.id)", content: content, trigger: nil)

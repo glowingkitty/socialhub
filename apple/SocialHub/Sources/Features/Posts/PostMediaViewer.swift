@@ -156,6 +156,7 @@ struct PostMediaViewer: View {
         // The comments drawer's options menu, report sheet and delete dialog show over the viewer
         // (the shell's layers sit under the cover; web ActionsMenu/ReportSheet inside the viewer).
         .modifier(PostActionsHost(onPostHidden: { if $0 == post.id { leave() } }, details: RefinedDesign.isOn))
+        .showsLockdownNotice()
         .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
         .interactiveDismissDisabled()

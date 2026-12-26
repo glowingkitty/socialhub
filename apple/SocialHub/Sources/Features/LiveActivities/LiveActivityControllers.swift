@@ -73,8 +73,9 @@ final class VoiceRecordingActivity {
         let content = ActivityContent(state: next, staleDate: nil)
         if let activity {
             Task { await activity.update(content) }
-        } else if ActivityAuthorizationInfo().areActivitiesEnabled {
-            let title = model?.appLock.settings.enabled == false ? live.title : nil
+        } else if ActivityAuthorizationInfo().areActivitiesEnabled, model?.appLock.quiet != true {
+            // Lockdown (LD-11): no Live Activity for a recording.
+            let title = model?.appLock.hidesContent == false ? live.title : nil
             activity = try? Activity.request(attributes: VoiceRecordingAttributes(chatId: live.chatId, title: title),
                                              content: content)
         }

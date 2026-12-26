@@ -4,7 +4,15 @@
 // background longer than the chosen time. The web uses a PIN instead (an allowed difference:
 // the browser has no device-owner check); the lock screen and its copy are the same.
 //
-// Web counterparts: frontend/src/lib/components/AppLock.tsx, frontend/src/lib/app-lock.ts
+// Lockdown (docs/specs/lockdown.md LD-11, LD-12): while it is on, `quiet` hides SocialHub from
+// the system (widgets, search, suggestions, Live Activities, notification text) and a SocialHub
+// code is asked at every open. The code is checked by the core (`app_lock_verify`, which also
+// sets the waits after wrong codes); its state stays in this device's Keychain, never synced.
+// Face ID / Touch ID is off by default and optional. "Log out" on the code screen signs out
+// to the normal account recovery without clearing this device.
+//
+// Web counterparts: frontend/src/lib/components/AppLock.tsx, frontend/src/lib/app-lock.ts,
+// frontend/src/lib/lockdown.ts
 import SwiftUI
 import SocialHubKit
 import LocalAuthentication
@@ -20,6 +28,29 @@ final class AppLockController {
     @ObservationIgnored private var launched = false
     @ObservationIgnored private var unlocking = false
 
+    /// Lockdown is on on this device: no traces in the system, and the code lock.
+    private(set) var quiet = PrivatePrefs.shared.bool(forKey: AppLockController.quietKey)
+    /// In the sealed private settings, never UserDefaults: those are in iCloud and computer backups,
+    /// where the flag alone would show who uses lockdown.
+    /// `socialhub-…` so a sign-out or deletion wipe (DeviceWipe) forgets it with everything else.
+    nonisolated static let quietKey = "socialhub-device-quiet" // i18n-ignore: defaults key
+    static let biometricsKey = "socialhub-app-code-biometrics" // i18n-ignore: defaults key
+    /// The code's state from the core (`app_lock_set`), nil without a code.
+    private(set) var codeState: JSONValue? = AppCodeKeychain.load()
+    /// Face ID / Touch ID for the code lock: off by default.
+    private(set) var codeBiometrics = PrivatePrefs.shared.bool(forKey: AppLockController.biometricsKey)
+    /// After wrong codes: no new try before this (the core's `wait_ms`).
+    var codeUntil: Date?
+    @ObservationIgnored var lastAnswer: AppCodeAnswer?
+
+    /// Read without the controller (CalendarSync, CallKit).
+    nonisolated static var quietStored: Bool { PrivatePrefs.shared.bool(forKey: quietKey) }
+
+    /// Nothing personal in widgets, search, suggestions, Live Activities and reminders.
+    var hidesContent: Bool { settings.enabled || quiet }
+    /// The lockdown code lock: on while lockdown is on and a code is set.
+    var codeLock: Bool { quiet && codeState != nil }
+
     /// UI tests can't answer Face ID: the check passes there.
     static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-SHUITest") }
 
@@ -27,7 +58,8 @@ final class AppLockController {
     func launch() {
         guard !launched else { return }
         launched = true
-        locked = settings.enabled
+        locked = settings.enabled || codeLock
+        if codeLock, let state = codeState { codeUntil = AppCodeWait.until(state: state, now: Date()) }
     }
 
     func scenePhase(_ phase: ScenePhase) {
@@ -37,7 +69,8 @@ final class AppLockController {
         case .active:
             guard let at = backgroundedAt else { return }
             backgroundedAt = nil
-            if AppLockPolicy.locksOnReturn(settings, backgroundedAt: at, now: Date()) { locked = true }
+            // Lockdown: the code at every open.
+            if codeLock || AppLockPolicy.locksOnReturn(settings, backgroundedAt: at, now: Date()) { locked = true }
         default:
             break
         }
@@ -47,6 +80,15 @@ final class AppLockController {
         guard !unlocking else { return }
         unlocking = true
         defer { unlocking = false }
+        if codeLock {
+            // Face ID / Touch ID only when chosen; the code always works.
+            guard codeBiometrics else { return }
+            if case .success = await Self.authenticate(reason: L10n.Settings.unlockReason, biometricsOnly: true) {
+                locked = false
+                error = ""
+            }
+            return
+        }
         switch await Self.authenticate(reason: L10n.Settings.unlockReason) {
         case .success:
             locked = false
@@ -78,23 +120,85 @@ final class AppLockController {
     func reset() {
         settings = AppLockSettings()
         UserDefaults.standard.removeObject(forKey: AppLockSettings.storageKey)
+        setQuiet(false)
         locked = false
         error = ""
+    }
+
+    // MARK: Lockdown (docs/specs/lockdown.md)
+
+    /// Lockdown on or off on this device (the account's switch is the core's). Off removes the code.
+    func setQuiet(_ on: Bool) {
+        quiet = on
+        if on { PrivatePrefs.shared.set(true, forKey: Self.quietKey) } else { PrivatePrefs.shared.removeObject(forKey: Self.quietKey) }
+        if !Self.testing { NotificationKeychain.setQuiet(on) }
+        if !on { forgetCode() }
+    }
+
+    /// The new code's state from the core; replaces any earlier one.
+    func saveCode(_ state: JSONValue, biometrics: Bool) {
+        codeState = state
+        if !Self.testing { AppCodeKeychain.save(state) }
+        setCodeBiometrics(biometrics)
+        codeUntil = nil
+        error = ""
+    }
+
+    func setCodeBiometrics(_ on: Bool) {
+        codeBiometrics = on
+        PrivatePrefs.shared.set(on, forKey: Self.biometricsKey)
+    }
+
+    /// Checks a code with the core; wrong codes wait as long as the core says.
+    func unlock(code: String, core: LockdownCore) async {
+        guard let state = codeState, !unlocking else { return }
+        let now = Date()
+        if AppCodeWait.seconds(until: codeUntil, now: now) > 0 { return }
+        unlocking = true
+        defer { unlocking = false }
+        do {
+            let answer = try await core.verify(state: state, code: code, now: now)
+            codeState = answer.state
+            if !Self.testing { AppCodeKeychain.save(answer.state) }
+            lastAnswer = answer
+            codeUntil = AppCodeWait.until(answer, now: now)
+            if answer.ok {
+                locked = false
+                error = ""
+            } else {
+                error = AppCodeWait.message(answer, until: codeUntil, now: Date())
+            }
+        } catch {
+            self.error = L10n.Settings.unlockFailed
+        }
+    }
+
+    /// Forgot the code: the code goes, lockdown stays on; signing in again asks for a new one.
+    func forgetCode() {
+        codeState = nil
+        codeUntil = nil
+        lastAnswer = nil
+        AppCodeKeychain.delete()
+        PrivatePrefs.shared.removeObject(forKey: Self.biometricsKey)
+        codeBiometrics = false
+        if !settings.enabled { locked = false }
     }
 
     struct Failure: Error {
         let message: String
     }
 
-    static func authenticate(reason: String) async -> Result<Void, Failure> {
+    /// `biometricsOnly`: Face ID / Touch ID without the device passcode (the lockdown code is the fallback).
+    static func authenticate(reason: String, biometricsOnly: Bool = false) async -> Result<Void, Failure> {
         if testing { return .success(()) }
         let context = LAContext()
+        let policy: LAPolicy = biometricsOnly ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
         var problem: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
+        guard context.canEvaluatePolicy(policy, error: &problem) else {
             return .failure(Failure(message: L10n.Settings.setPasscodeFirst))
         }
         do {
-            let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            let ok = try await context.evaluatePolicy(policy, localizedReason: reason)
             return ok ? .success(()) : .failure(Failure(message: L10n.Settings.unlockFailed))
         } catch let error as LAError where error.code == .userCancel || error.code == .appCancel || error.code == .systemCancel {
             return .failure(Failure(message: ""))
@@ -110,8 +214,16 @@ struct AppLockOverlay: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
+        if model.appLock.codeLock {
+            AppCodeLockScreen()
+        } else {
+            deviceLock
+        }
+    }
+
+    private var deviceLock: some View {
         let lock = model.appLock
-        ZStack {
+        return ZStack {
             theme.page.ignoresSafeArea()
             VStack(spacing: 16) {
                 StrokeGlyph(path: SettingsGroup.security.iconPath, size: 44, lineWidth: 1.7)

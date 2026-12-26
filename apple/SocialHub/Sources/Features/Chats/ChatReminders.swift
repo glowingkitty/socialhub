@@ -142,6 +142,7 @@ final class ChatReminders {
             let content = UNMutableNotificationContent()
             content.title = planned.title
             content.body = planned.body
+            QuietNotifications.apply(content) // lockdown: "New message" only
             content.sound = .default
             content.threadIdentifier = planned.id
             content.userInfo = ["chat": planned.chatId]

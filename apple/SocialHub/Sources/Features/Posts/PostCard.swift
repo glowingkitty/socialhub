@@ -1169,6 +1169,8 @@ struct PostComments: View {
         } else if model.isFiller(post: post) {
             DummyHint(DemoFiller.Hint.post, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        } else if closed == nil, model.lockdownOn, post.audience == "public" {
+            LockdownCommentField(postID: post.id)
         } else if closed == nil {
             RefinedCommentField(postID: post.id, text: $reply, sending: sending, low: lowEmoji, send: send)
         }
@@ -1361,6 +1363,7 @@ struct PostComments: View {
 
     private func send() {
         guard canPost, !isGuest, !model.isFiller(post: post) else { return }
+        if post.audience == "public", model.refusedInLockdown(.comment) { return }
         let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         sending = true
         // Public posts: the comment appears only after its check; until then it shows "Checking…".
