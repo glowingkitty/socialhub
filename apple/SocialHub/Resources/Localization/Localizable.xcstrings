@@ -73916,6 +73916,42 @@
         }
       }
     },
+    "pictures.onlyYouSeeWho": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only you see who"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur du siehst, von wem"
+          }
+        }
+      },
+      "comment": "Under the title \"4 likes\": only the owner sees who liked it"
+    },
+    "pictures.otherLikers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Others"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere"
+          }
+        }
+      },
+      "comment": "Under \"+1\": likes without a name"
+    },
     "pictures.pastA11y": {
       "extractionState": "manual",
       "localizations": {
@@ -83219,6 +83255,24 @@
       },
       "comment": "Small line with a lock at the start of a chat"
     },
+    "privacy.communityPublicNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Others here will see your public username."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere hier sehen deinen öffentlichen Benutzernamen."
+          }
+        }
+      },
+      "comment": "Lockdown mode (docs/specs/lockdown.md): communityPublicNotice. Never say \"in lockdown\" about other people."
+    },
     "privacy.confirmItsYou": {
       "extractionState": "manual",
       "localizations": {
@@ -84093,6 +84147,690 @@
           }
         }
       }
+    },
+    "privacy.lockdownCodeLead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub asks for its own code each time it opens."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SocialHub fragt bei jedem Öffnen nach einem eigenen Code."
+          }
+        }
+      },
+      "comment": "Above the PIN fields right after lockdown mode was turned on"
+    },
+    "privacy.lockdownDeleteBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t get them back"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst sie nicht zurückholen"
+          }
+        }
+      },
+      "comment": "One line under \"Delete all places?\""
+    },
+    "privacy.lockdownDeleteConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschen"
+          }
+        }
+      },
+      "comment": "Main button: delete the places and turn lockdown mode on"
+    },
+    "privacy.lockdownDeleteTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all places?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Orte löschen?"
+          }
+        }
+      },
+      "comment": "Title of the confirmation"
+    },
+    "privacy.lockdownLead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For anyone whose safety depends on it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für alle, deren Sicherheit davon abhängt"
+          }
+        }
+      },
+      "comment": "One line under the title \"Lockdown mode\""
+    },
+    "privacy.lockdownLimitIp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide your IP address and settings from our server"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine IP-Adresse und Einstellungen vor unserem Server verbergen"
+          }
+        }
+      },
+      "comment": "A limit of lockdown mode"
+    },
+    "privacy.lockdownLimitPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect your phone while it’s unlocked"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Handy schützen, solange es entsperrt ist"
+          }
+        }
+      },
+      "comment": "A limit of lockdown mode"
+    },
+    "privacy.lockdownLimitSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove what others already saved"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen, was andere schon gespeichert haben"
+          }
+        }
+      },
+      "comment": "A limit of lockdown mode"
+    },
+    "privacy.lockdownLimitsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What it can’t do"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was er nicht kann"
+          }
+        }
+      },
+      "comment": "Title and button name; \"it\" is lockdown mode (German: der Lockdown-Modus)"
+    },
+    "privacy.lockdownNoComment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public comments show your username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Kommentare zeigen deinen Benutzernamen"
+          }
+        }
+      },
+      "comment": "Why commenting on a public post isn't possible in lockdown mode"
+    },
+    "privacy.lockdownNoLike": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes on public posts aren’t anonymous"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes auf öffentliche Beiträge sind nicht anonym"
+          }
+        }
+      },
+      "comment": "Why liking a public post isn't possible in lockdown mode"
+    },
+    "privacy.lockdownNoPictureLike": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The person would see who liked it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Person würde sehen, von wem das Like ist"
+          }
+        }
+      },
+      "comment": "Why liking a profile picture isn't possible in lockdown mode"
+    },
+    "privacy.lockdownNoPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts show your username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge zeigen deinen Benutzernamen"
+          }
+        }
+      },
+      "comment": "Why posting publicly isn't possible in lockdown mode"
+    },
+    "privacy.lockdownNoProject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Joining a project shows it on your profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte, bei denen du mitmachst, stehen in deinem Profil"
+          }
+        }
+      },
+      "comment": "Why contributing to a project isn't possible in lockdown mode"
+    },
+    "privacy.lockdownNoTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in lockdown mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht im Lockdown-Modus"
+          }
+        }
+      },
+      "comment": "Title when someone in lockdown mode tries what it rules out"
+    },
+    "privacy.lockdownOffBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People can find you again"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere können dich wieder finden"
+          }
+        }
+      },
+      "comment": "One line under \"Turn off lockdown?\": what changes"
+    },
+    "privacy.lockdownOffPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown is off. Add a photo of your face so people you meet can remember you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown ist aus. Füge ein Foto deines Gesichts hinzu, damit sich Leute, die du triffst, an dich erinnern."
+          }
+        }
+      },
+      "comment": "Notice after lockdown mode was turned off"
+    },
+    "privacy.lockdownOffTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off lockdown?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown ausschalten?"
+          }
+        }
+      },
+      "comment": "Title of the confirmation"
+    },
+    "privacy.lockdownOnTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown is on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown ist an"
+          }
+        }
+      },
+      "comment": "Title of the sheet while lockdown mode is on"
+    },
+    "privacy.lockdownOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still changing your settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Einstellungen werden noch geändert"
+          }
+        }
+      },
+      "comment": "Line under Lockdown mode in Settings while some of its settings haven't been changed yet"
+    },
+    "privacy.lockdownPlacesBlur": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City only"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Stadt"
+          }
+        }
+      },
+      "comment": "Choice: keep only the city and the month"
+    },
+    "privacy.lockdownPlacesDelete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschen"
+          }
+        }
+      },
+      "comment": "Choice: delete the saved places and dates"
+    },
+    "privacy.lockdownPlacesKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalten"
+          }
+        }
+      },
+      "comment": "Choice: keep the saved places and dates"
+    },
+    "privacy.lockdownPlacesNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where and when you met people"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo und wann du Leute getroffen hast"
+          }
+        }
+      },
+      "comment": "One line under \"Places you saved\""
+    },
+    "privacy.lockdownPlacesTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Places you saved"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine gespeicherten Orte"
+          }
+        }
+      },
+      "comment": "Title: what should happen to the saved places"
+    },
+    "privacy.lockdownSaveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change lockdown. Try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hat nicht geklappt. Versuch es noch einmal."
+          }
+        }
+      },
+      "comment": "Error notice"
+    },
+    "privacy.lockdownSection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stay as private as possible"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So privat wie möglich"
+          }
+        }
+      },
+      "comment": "Heading above the row \"Lockdown mode\" in Settings > Privacy"
+    },
+    "privacy.lockdownSetting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown-Modus"
+          }
+        }
+      },
+      "comment": "Row in Settings > Privacy; its value is On or Off"
+    },
+    "privacy.lockdownTileCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own code"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigener Code"
+          }
+        }
+      },
+      "comment": "Tile: SocialHub asks for its own code when it opens"
+    },
+    "privacy.lockdownTileEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden from other guests"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für andere Gäste unsichtbar"
+          }
+        }
+      },
+      "comment": "Tile: other guests don't see that you're going; the host still sees a sign-up"
+    },
+    "privacy.lockdownTileLikes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes without your name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes ohne deinen Namen"
+          }
+        }
+      },
+      "comment": "Tile: your likes count, but nobody sees they are yours"
+    },
+    "privacy.lockdownTilePlaces": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No places saved"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Orte gespeichert"
+          }
+        }
+      },
+      "comment": "Tile: where you met people is not saved"
+    },
+    "privacy.lockdownTileProjects": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in projects"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht in Projekten"
+          }
+        }
+      },
+      "comment": "Tile: you can't be listed as a contributor of a project"
+    },
+    "privacy.lockdownTileSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in search"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht in der Suche"
+          }
+        }
+      },
+      "comment": "Tile under an icon, at most three short lines: others can't find you by searching"
+    },
+    "privacy.lockdownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown-Modus"
+          }
+        }
+      },
+      "comment": "Title of the sheet that offers lockdown mode"
+    },
+    "privacy.lockdownTurnOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausschalten"
+          }
+        }
+      },
+      "comment": "Main button: turn lockdown mode off"
+    },
+    "privacy.lockdownTurnOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einschalten"
+          }
+        }
+      },
+      "comment": "Main button: turn lockdown mode on"
+    },
+    "privacy.lockdownUpdateApps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the app on all your devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiere die App auf all deinen Geräten"
+          }
+        }
+      },
+      "comment": "Line above the button that turns lockdown mode on: older app versions don't know it"
     },
     "privacy.methodAuthenticator": {
       "extractionState": "manual",
@@ -87458,6 +88196,42 @@
         }
       }
     },
+    "profile.choosePrivatePhotoShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a photo of your face"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto deines Gesichts hinzufügen"
+          }
+        }
+      },
+      "comment": "Signup profile step on the profile header (docs/specs/lockdown.md): choosePrivatePhotoShort. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
+    },
+    "profile.choosePublicPhotoShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a public picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliches Bild hinzufügen"
+          }
+        }
+      },
+      "comment": "Signup profile step on the profile header (docs/specs/lockdown.md): choosePublicPhotoShort. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
+    },
     "profile.closeFriendNow": {
       "extractionState": "manual",
       "localizations": {
@@ -88122,6 +88896,114 @@
           }
         }
       }
+    },
+    "profile.faceLockdownNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown is on, so a name and photo are optional. You can add them anytime in Edit profile."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lockdown ist an, daher sind Name und Foto freiwillig. Du kannst sie jederzeit unter „Profil bearbeiten“ hinzufügen."
+          }
+        }
+      },
+      "comment": "Face photo signup step (docs/specs/lockdown.md): faceLockdownNote. Say the photo is uploaded encrypted; never \"never goes to the cloud\"."
+    },
+    "profile.faceProtectBodyDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your device checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Gerät prüft, ob es ein Gesicht und keine Nacktheit zeigt. Danach wird es Ende-zu-Ende-verschlüsselt hochgeladen, sodass unser Server es nicht sehen kann. Nur Leute, die du getroffen hast, bekommen den Schlüssel."
+          }
+        }
+      },
+      "comment": "Signup profile step on the profile header (docs/specs/lockdown.md): faceProtectBodyDevice. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
+    },
+    "profile.faceProtectBodyPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your phone checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Handy prüft, ob es ein Gesicht und keine Nacktheit zeigt. Danach wird es Ende-zu-Ende-verschlüsselt hochgeladen, sodass unser Server es nicht sehen kann. Nur Leute, die du getroffen hast, bekommen den Schlüssel."
+          }
+        }
+      },
+      "comment": "Signup profile step on the profile header (docs/specs/lockdown.md): faceProtectBodyPhone. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
+    },
+    "profile.faceProtectLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How we protect it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So schützen wir es"
+          }
+        }
+      },
+      "comment": "Face photo signup step (docs/specs/lockdown.md): faceProtectLink. Say the photo is uploaded encrypted; never \"never goes to the cloud\"."
+    },
+    "profile.faceRatherNot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'd rather not"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lieber nicht"
+          }
+        }
+      },
+      "comment": "Face photo signup step (docs/specs/lockdown.md): faceRatherNot. Say the photo is uploaded encrypted; never \"never goes to the cloud\"."
+    },
+    "profile.faceShortLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only people you've met see it, encrypted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Leute, die du getroffen hast, sehen es – verschlüsselt."
+          }
+        }
+      },
+      "comment": "Signup profile step on the profile header (docs/specs/lockdown.md): faceShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
     },
     "profile.familiarFaces": {
       "extractionState": "manual",
@@ -90614,6 +91496,24 @@
         }
       }
     },
+    "profile.publicShortLine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone sees this. Any picture that feels like you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle sehen das. Jedes Bild, das zu dir passt."
+          }
+        }
+      },
+      "comment": "Signup profile step on the profile header (docs/specs/lockdown.md): publicShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
+    },
     "profile.qrAltDemo": {
       "extractionState": "manual",
       "localizations": {
@@ -91944,6 +92844,24 @@
           }
         }
       }
+    },
+    "profile.stepTitleFace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a photo of your face"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge ein Foto deines Gesichts hinzu"
+          }
+        }
+      },
+      "comment": "Face photo signup step (docs/specs/lockdown.md): stepTitleFace. Say the photo is uploaded encrypted; never \"never goes to the cloud\"."
     },
     "profile.stepTitlePrivate": {
       "extractionState": "manual",

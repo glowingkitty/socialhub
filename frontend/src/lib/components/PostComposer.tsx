@@ -1,3 +1,4 @@
+import { learnLockdown, lockdownKnown, lockdownState, refusedInLockdown } from "#lib/lockdown";
 import { PUBLIC_AUDIO_CHANGED, loadPublicAudioChoice, localPublicAudioChoice, savePublicAudioChoice, type PublicAudioChoice } from "#lib/public-audio-choice";
 import { needsUpgrade, upgradeFromError } from "#lib/upgrade";
 import BottomSheet from "./BottomSheet";
@@ -499,6 +500,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     let active = true;
     const change = audienceChange.current;
     const apply = (value: PublishAudience) => {
+      // Never public in lockdown (docs/specs/lockdown.md LD-21); the remembered choice stays.
+      if (value === "public" && lockdownState.on) value = "met";
       state.defaultAudience = value;
       if (!state.usesDefaultAudience) return;
       // The choice of another device can arrive while a post is being written here for the people
@@ -517,7 +520,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       }).catch(() => {});
     }
     return () => { active = false; };
-  }, [account, audienceStorageKey, preview]);
+  }, [account, audienceStorageKey, preview, lockdownState.on]);
 
   useEffect(() => {
     if (preview) return;
@@ -533,6 +536,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   }, [account, preview]);
 
   function chooseAudience(value: PublishAudience) {
+    if (value === "public" && refusedInLockdown("post", () => chooseAudience(value))) return;
     state.audience = value;
     if (preview) return;
     audienceChange.current += 1;
@@ -1335,6 +1339,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     const sendAudio = decision === "transcript" ? undefined : audio;
     if (!hasDraft || pollBlocked || state.picker === "audio" || state.publishing || state.locating || suspended || state.paidQuestion || overText) return;
     if (overQuota || flaggedMedia || textFlagged) return;
+    if (state.audience === "public" && !lockdownKnown() && !(await learnLockdown())) return;
+    if (state.audience === "public" && refusedInLockdown("post")) return;
     if (state.audience === "public" && paused) {
       state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
       return;

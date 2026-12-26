@@ -8359,6 +8359,10 @@ extension L10n {
         public static var noLikes: String { L10n.string("pictures.noLikes", "No likes yet.") }
         /// No past pictures.
         public static var noPast: String { L10n.string("pictures.noPast", "No past pictures.") }
+        /// Only you see who
+        public static var onlyYouSeeWho: String { L10n.string("pictures.onlyYouSeeWho", "Only you see who") }
+        /// Others
+        public static var otherLikers: String { L10n.string("pictures.otherLikers", "Others") }
         /// Past profile picture
         public static var pastA11y: String { L10n.string("pictures.pastA11y", "Past profile picture") }
         /// Your past profile picture
@@ -9398,6 +9402,8 @@ extension L10n {
         public static var chatStartClassic: String { L10n.string("privacy.chatStartClassic", "End-to-end encrypted") }
         /// Post-quantum end-to-end encrypted
         public static var chatStartPq: String { L10n.string("privacy.chatStartPq", "Post-quantum end-to-end encrypted") }
+        /// Others here will see your public username.
+        public static var communityPublicNotice: String { L10n.string("privacy.communityPublicNotice", "Others here will see your public username.") }
         /// Confirm it’s you.
         public static var confirmItsYou: String { L10n.string("privacy.confirmItsYou", "Confirm it’s you.") }
         /// Your account, email address, username, passkeys and sign-ins are deleted from our server.
@@ -9500,6 +9506,82 @@ extension L10n {
         public static var lastSeenToggle: String { L10n.string("privacy.lastSeenToggle", "Show when I was last active") }
         /// Couldn’t load this setting.
         public static var loadSettingFailed: String { L10n.string("privacy.loadSettingFailed", "Couldn’t load this setting.") }
+        /// SocialHub asks for its own code each time it opens.
+        public static var lockdownCodeLead: String { L10n.string("privacy.lockdownCodeLead", "SocialHub asks for its own code each time it opens.") }
+        /// You can’t get them back
+        public static var lockdownDeleteBody: String { L10n.string("privacy.lockdownDeleteBody", "You can’t get them back") }
+        /// Delete
+        public static var lockdownDeleteConfirm: String { L10n.string("privacy.lockdownDeleteConfirm", "Delete") }
+        /// Delete all places?
+        public static var lockdownDeleteTitle: String { L10n.string("privacy.lockdownDeleteTitle", "Delete all places?") }
+        /// For anyone whose safety depends on it
+        public static var lockdownLead: String { L10n.string("privacy.lockdownLead", "For anyone whose safety depends on it") }
+        /// Hide your IP address and settings from our server
+        public static var lockdownLimitIp: String { L10n.string("privacy.lockdownLimitIp", "Hide your IP address and settings from our server") }
+        /// Protect your phone while it’s unlocked
+        public static var lockdownLimitPhone: String { L10n.string("privacy.lockdownLimitPhone", "Protect your phone while it’s unlocked") }
+        /// Remove what others already saved
+        public static var lockdownLimitSaved: String { L10n.string("privacy.lockdownLimitSaved", "Remove what others already saved") }
+        /// What it can’t do
+        public static var lockdownLimitsTitle: String { L10n.string("privacy.lockdownLimitsTitle", "What it can’t do") }
+        /// Public comments show your username
+        public static var lockdownNoComment: String { L10n.string("privacy.lockdownNoComment", "Public comments show your username") }
+        /// Likes on public posts aren’t anonymous
+        public static var lockdownNoLike: String { L10n.string("privacy.lockdownNoLike", "Likes on public posts aren’t anonymous") }
+        /// The person would see who liked it
+        public static var lockdownNoPictureLike: String { L10n.string("privacy.lockdownNoPictureLike", "The person would see who liked it") }
+        /// Public posts show your username
+        public static var lockdownNoPost: String { L10n.string("privacy.lockdownNoPost", "Public posts show your username") }
+        /// Joining a project shows it on your profile
+        public static var lockdownNoProject: String { L10n.string("privacy.lockdownNoProject", "Joining a project shows it on your profile") }
+        /// Not in lockdown mode
+        public static var lockdownNoTitle: String { L10n.string("privacy.lockdownNoTitle", "Not in lockdown mode") }
+        /// People can find you again
+        public static var lockdownOffBody: String { L10n.string("privacy.lockdownOffBody", "People can find you again") }
+        /// Lockdown is off. Add a photo of your face so people you meet can remember you.
+        public static var lockdownOffPhoto: String { L10n.string("privacy.lockdownOffPhoto", "Lockdown is off. Add a photo of your face so people you meet can remember you.") }
+        /// Turn off lockdown?
+        public static var lockdownOffTitle: String { L10n.string("privacy.lockdownOffTitle", "Turn off lockdown?") }
+        /// Lockdown is on
+        public static var lockdownOnTitle: String { L10n.string("privacy.lockdownOnTitle", "Lockdown is on") }
+        /// Still changing your settings
+        public static var lockdownOpen: String { L10n.string("privacy.lockdownOpen", "Still changing your settings") }
+        /// City only
+        public static var lockdownPlacesBlur: String { L10n.string("privacy.lockdownPlacesBlur", "City only") }
+        /// Delete
+        public static var lockdownPlacesDelete: String { L10n.string("privacy.lockdownPlacesDelete", "Delete") }
+        /// Keep
+        public static var lockdownPlacesKeep: String { L10n.string("privacy.lockdownPlacesKeep", "Keep") }
+        /// Where and when you met people
+        public static var lockdownPlacesNote: String { L10n.string("privacy.lockdownPlacesNote", "Where and when you met people") }
+        /// Places you saved
+        public static var lockdownPlacesTitle: String { L10n.string("privacy.lockdownPlacesTitle", "Places you saved") }
+        /// Couldn’t change lockdown. Try again.
+        public static var lockdownSaveFailed: String { L10n.string("privacy.lockdownSaveFailed", "Couldn’t change lockdown. Try again.") }
+        /// Stay as private as possible
+        public static var lockdownSection: String { L10n.string("privacy.lockdownSection", "Stay as private as possible") }
+        /// Lockdown mode
+        public static var lockdownSetting: String { L10n.string("privacy.lockdownSetting", "Lockdown mode") }
+        /// Own code
+        public static var lockdownTileCode: String { L10n.string("privacy.lockdownTileCode", "Own code") }
+        /// Hidden from other guests
+        public static var lockdownTileEvents: String { L10n.string("privacy.lockdownTileEvents", "Hidden from other guests") }
+        /// Likes without your name
+        public static var lockdownTileLikes: String { L10n.string("privacy.lockdownTileLikes", "Likes without your name") }
+        /// No places saved
+        public static var lockdownTilePlaces: String { L10n.string("privacy.lockdownTilePlaces", "No places saved") }
+        /// Not in projects
+        public static var lockdownTileProjects: String { L10n.string("privacy.lockdownTileProjects", "Not in projects") }
+        /// Not in search
+        public static var lockdownTileSearch: String { L10n.string("privacy.lockdownTileSearch", "Not in search") }
+        /// Lockdown mode
+        public static var lockdownTitle: String { L10n.string("privacy.lockdownTitle", "Lockdown mode") }
+        /// Turn off
+        public static var lockdownTurnOff: String { L10n.string("privacy.lockdownTurnOff", "Turn off") }
+        /// Turn on
+        public static var lockdownTurnOn: String { L10n.string("privacy.lockdownTurnOn", "Turn on") }
+        /// Update the app on all your devices
+        public static var lockdownUpdateApps: String { L10n.string("privacy.lockdownUpdateApps", "Update the app on all your devices") }
         /// Authenticator app
         public static var methodAuthenticator: String { L10n.string("privacy.methodAuthenticator", "Authenticator app") }
         /// Code by email
@@ -9893,6 +9975,10 @@ extension L10n {
         public static var choosePhoto: String { L10n.string("profile.choosePhoto", "Choose a photo") }
         /// Choose a picture
         public static var choosePicture: String { L10n.string("profile.choosePicture", "Choose a picture") }
+        /// Add a photo of your face
+        public static var choosePrivatePhotoShort: String { L10n.string("profile.choosePrivatePhotoShort", "Add a photo of your face") }
+        /// Add a public picture
+        public static var choosePublicPhotoShort: String { L10n.string("profile.choosePublicPhotoShort", "Add a public picture") }
         /// {name} is now a close friend.
         public static func closeFriendNow(name: String) -> String { L10n.format("profile.closeFriendNow", "%1$@ is now a close friend.", [L10n.Arg.string(name)]) }
         /// {name} is now a close friend. Shares their home address with you.
@@ -9971,6 +10057,18 @@ extension L10n {
         public static var eventsEmptyOwn: String { L10n.string("profile.eventsEmptyOwn", "You haven’t added any events yet. Tap + to create one.") }
         /// Everyone can see this
         public static var everyoneCanSee: String { L10n.string("profile.everyoneCanSee", "Everyone can see this") }
+        /// Lockdown is on, so a name and photo are optional. You can add them anytime in Edit profile.
+        public static var faceLockdownNote: String { L10n.string("profile.faceLockdownNote", "Lockdown is on, so a name and photo are optional. You can add them anytime in Edit profile.") }
+        /// Your device checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key.
+        public static var faceProtectBodyDevice: String { L10n.string("profile.faceProtectBodyDevice", "Your device checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key.") }
+        /// Your phone checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key.
+        public static var faceProtectBodyPhone: String { L10n.string("profile.faceProtectBodyPhone", "Your phone checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key.") }
+        /// How we protect it
+        public static var faceProtectLink: String { L10n.string("profile.faceProtectLink", "How we protect it") }
+        /// I'd rather not
+        public static var faceRatherNot: String { L10n.string("profile.faceRatherNot", "I'd rather not") }
+        /// Only people you've met see it, encrypted.
+        public static var faceShortLine: String { L10n.string("profile.faceShortLine", "Only people you've met see it, encrypted.") }
         /// Familiar faces
         public static var familiarFaces: String { L10n.string("profile.familiarFaces", "Familiar faces") }
         /// All events
@@ -10257,6 +10355,8 @@ extension L10n {
         public static var publicBannerMoreTitle: String { L10n.string("profile.publicBannerMoreTitle", "Meet, connect and stay in touch.") }
         /// With privacy, encryption & no ads.
         public static var publicBannerPrivacy: String { L10n.string("profile.publicBannerPrivacy", "With privacy, encryption & no ads.") }
+        /// Everyone sees this. Any picture that feels like you.
+        public static var publicShortLine: String { L10n.string("profile.publicShortLine", "Everyone sees this. Any picture that feels like you.") }
         /// QR code opening the displayed sample SocialHub profile
         public static var qrAltDemo: String { L10n.string("profile.qrAltDemo", "QR code opening the displayed sample SocialHub profile") }
         /// Your SocialHub connection QR code
@@ -10413,6 +10513,8 @@ extension L10n {
         public static func stepProgressOptional(index: Int, total: Int) -> String { L10n.format("profile.stepProgressOptional", "Step %1$lld of %2$lld · optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
         /// Step {index, number} of {total, number} · photo required
         public static func stepProgressPrivate(index: Int, total: Int) -> String { L10n.format("profile.stepProgressPrivate", "Step %1$lld of %2$lld · photo required", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
+        /// Add a photo of your face
+        public static var stepTitleFace: String { L10n.string("profile.stepTitleFace", "Add a photo of your face") }
         /// Introduce yourself
         public static var stepTitlePrivate: String { L10n.string("profile.stepTitlePrivate", "Introduce yourself") }
         /// Add a public photo

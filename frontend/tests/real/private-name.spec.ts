@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
+import { acceptProfileSheet, account, addPrivatePhoto, fillPrivateName, guestName, opened, showToCamera, skipPublicPhoto, skipRemainingSignupSteps, startSignUp } from './backend';
 
 /** A People card: it shows the first name, its label the full one (0abee53e). */
 const card = (page: Page, name: string) => page.locator('.people-grid').getByRole('button', { name: `View ${name}'s profile` });
@@ -31,18 +31,20 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   const wire: string[] = [];
   wiretap(page, wire);
 
-  // A signs up; step 1 asks for the private name together with the private photo.
+  // A signs up; after the optional public photo, step 2 asks for the private name together with
+  // the face photo. Continue stays off until the photo is saved; then an empty name is refused.
   await startSignUp(page, a);
-  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
-  await expect(first.getByRole('region', { name: 'Private photo' })).toBeVisible();
-  // Continue waits for the private name (and the private photo) instead of answering with an error.
+  await skipPublicPhoto(page);
+  const first = page.getByRole('dialog', { name: 'Add a photo of your face' });
+  await expect(first.getByText('Step 2 of 5 · photo required')).toBeVisible();
   await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await addPrivatePhoto(page);
+  await first.getByRole('textbox', { name: 'Private name' }).fill('');
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await expect(first.getByRole('alert')).toHaveText('Add the name you introduce yourself with.');
   await page.screenshot({ path: info.outputPath('signup-private-name-missing.png') });
   await fillPrivateName(page, privateName);
-  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
-  await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
+  await skipRemainingSignupSteps(page);
   await page.addInitScript(() => {
     Object.defineProperty(navigator.clipboard, 'writeText', {
       value: async (value: string) => { document.documentElement.dataset.lastCopied = value; },

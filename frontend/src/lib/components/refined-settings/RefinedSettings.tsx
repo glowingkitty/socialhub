@@ -9,6 +9,7 @@ import { demo, ui, notify, resetDemo } from "#lib/demo";
 import { appearance, appearanceOptions } from "#lib/appearance";
 import { ownPublic, ownShownCity } from "#lib/public-directory";
 import AppearanceSettings from "./AppearanceSettings";
+import LockdownSetting from "../LockdownSetting";
 import { t, tRich } from "#lib/i18n";
 import { demoSettings, populationOptions, setNearbyPeople, setProfileCards } from "#lib/demo-settings";
 import CallRelaySetting from "./CallRelaySetting";
@@ -146,6 +147,7 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
       </> : <>
         {/* Owner, 23 Dec 2026: one line per setting, grouped by what people look for; the long
             explanations sit behind "More about these settings" in each section. */}
+        <LockdownSetting />
         <SettingsSection icon="chat" title={t("settings.psReach")} testId="privacy-reach" more={[
           { label: t("settings.psMessageRequests"), text: t("requests.mrAllowNote") },
           { label: t("settings.psHideFromPeople"), text: t("requests.mrHideNote") },

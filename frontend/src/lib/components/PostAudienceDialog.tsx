@@ -1,3 +1,4 @@
+import { refusedInLockdown } from "#lib/lockdown";
 import { useState } from "react";
 import AudienceIcon from "./AudienceIcon";
 import Modal from "#lib/Modal";
@@ -45,7 +46,9 @@ export default function PostAudienceDialog({ post, onChange, onClose }: Props) {
     <Modal className="report-dialog" aria-label={t("posts.audienceDialogLabel")} onClose={onClose} data-component="ReportDialog">
       <form method="dialog" data-component="PostAudienceDialog" onSubmit={async (event) => {
         event.preventDefault();
+        const form = event.currentTarget;
         if (!changed || saving) return;
+        if (choice === "public" && refusedInLockdown("post", () => form.requestSubmit())) return;
         setSaving(true);
         setError("");
         try {

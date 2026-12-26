@@ -41,6 +41,7 @@ pub mod invite_links;
 pub mod items;
 pub mod link_preview;
 pub mod links;
+pub mod lockdown;
 pub mod login;
 pub mod media;
 pub mod media_sync;
@@ -1404,6 +1405,11 @@ impl<T: Transport> Client<T> {
             ensure!(schedule_at.is_none(), "invalid_scheduled_post");
             return self.comment(payload, p);
         }
+        // Lockdown (docs/specs/lockdown.md LD-21): a public post shows its author's username.
+        ensure!(
+            audience != "public" || !self.lockdown_now(),
+            "lockdown_public_post"
+        );
         // 2,200 characters per post (owner decision, 29 Nov 2026); the server checks public text,
         // the core checks every post (a private one is encrypted before it leaves).
         ensure!(

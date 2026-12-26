@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { showResults } from '../list-filter';
-import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { account, cliDevice, openAccount, openInPeopleFilter, signUp, type Account } from './backend';
 
 // Interests against the real server and the WASM core (docs/specs/interests.md), three browser
 // contexts: A shares Climbing publicly and an own tag privately. C (not connected) sees only the
@@ -125,9 +125,11 @@ test('public vs private interests between real accounts', async ({ page, browser
   await bPage.goto('/#people');
   // After the reload, wait for the connection to load before filtering.
   await expect(bPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first()).toBeVisible({ timeout: 30_000 });
-  await bPage.getByRole('button', { name: 'Search and filter', exact: true }).click();
   const filter = bPage.getByRole('dialog', { name: 'Filter people', exact: true });
-  await filter.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Climbing/ }).check();
+  const climbing = filter.getByRole('group', { name: 'Interests' }).getByRole('checkbox', { name: /^Climbing/ });
+  // A is also listed before B's session is back (public profiles), and its return rebuilds the page and closes the filter.
+  await openInPeopleFilter(bPage, [], climbing);
+  await climbing.check();
   await showResults(filter).click();
   await expect(bPage.getByRole('button', { name: 'Search and filter', exact: true }).locator('.filter-count')).toHaveText('1');
   await expect(bPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first()).toBeVisible();

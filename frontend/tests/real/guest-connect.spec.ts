@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, logIn, mailCode, opened, signUp, skipProfilePhotos } from "./backend";
+import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, logIn, mailCode, opened, dismissPlanWelcomeWhenShown, fillPrivateName, signUp, skipPublicPhoto, skipRemainingSignupSteps } from "./backend";
 
 test("signup checks the chosen username globally and suggests free ones @phone", async ({ page, browser }) => {
   test.setTimeout(180_000);
@@ -37,9 +37,12 @@ test("signup checks the chosen username globally and suggests free ones @phone",
   await form.getByLabel('Confirm password', { exact: true }).fill(PASSWORD);
   await form.getByRole("button", { name: "Create account" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-signed-in", suggestion, { timeout: 30000 });
-  // The name from the guest phase is kept in step 1.
-  await expect(page.getByRole("dialog", { name: "Introduce yourself" }).getByRole("textbox", { name: "Private name" })).toHaveValue(taken.username);
-  await skipProfilePhotos(page, suggestion);
+  // The name from the guest phase is kept in step 2, after the optional public photo.
+  await dismissPlanWelcomeWhenShown(page);
+  await skipPublicPhoto(page);
+  await expect(page.getByRole("dialog", { name: "Add a photo of your face" }).getByRole("textbox", { name: "Private name" })).toHaveValue(taken.username);
+  await fillPrivateName(page, suggestion);
+  await skipRemainingSignupSteps(page);
   // The same identity carries on; an authenticator login on a fresh browser reaches it.
   const secret = await enrollAuthenticator(page);
   const fresh = await browser.newPage();
