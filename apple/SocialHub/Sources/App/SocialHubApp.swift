@@ -253,9 +253,26 @@ struct RootView: View {
         }
     }
 
+    // The app's modifiers, in this order from the inside out. In parts, because one chain of all of them is more than
+    // the compiler checks in time (Xcode 26.6). The order of the overlays decides what covers what.
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
-        let spotlight = model.spotlightSnapshot
+        links(activity(start(privacy(sheets(search(content, spotlight: model.spotlightSnapshot))))))
+            .environment(\.theme, theme)
+            .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
+            .font(TextRole.body)
+            .foregroundStyle(theme.ink)
+            .tint(theme.accent)
+            .preferredColorScheme(model.settings.appearance == .system ? nil : (dark ? .dark : .light))
+            #if os(macOS)
+            // Text fields render like iOS (no bezel); the shell's wide layout (>= 900pt) fits the
+            // default window and narrows to the phone layout when the window is made small.
+            .textFieldStyle(.plain)
+            .frame(minWidth: 402, minHeight: 600)
+            #endif
+    }
+
+    private var content: some View {
         Group {
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("-SHUITest") && arguments.contains("-SHContactDiscoveryPreview") {
@@ -272,6 +289,11 @@ struct RootView: View {
                 AppShell()
             }
         }
+    }
+
+    /// System search and what the system hands over.
+    private func search(_ content: some View, spotlight: SpotlightSearch.Snapshot) -> some View {
+        content
             // App lock or lockdown on or off: the widgets show nothing personal while it is on.
             .onChange(of: model.appLock.hidesContent) { _, _ in
                 model.scheduleWidgetRefresh(immediately: true)
@@ -323,6 +345,11 @@ struct RootView: View {
             #if os(macOS)
             .modifier(PostViewerOverlayHost())
             #endif
+    }
+
+    /// Sheets over the whole app.
+    private func sheets(_ content: some View) -> some View {
+        content
             // "Share to SocialHub" inside the app (UI tests: -SHShareFixture).
             .overlay {
                 if let incoming = model.inAppShare {
@@ -362,6 +389,11 @@ struct RootView: View {
                 }
             }
             .modifier(DiagnosticTriggers())
+    }
+
+    /// Plans, lockdown and the app lock: the lock and the lockdown cover lie over everything before them.
+    private func privacy(_ content: some View) -> some View {
+        content
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
             // over the whole app; StoreKit's transaction listener from launch.
             // Lockdown mode's code setup (Features/Privacy/Lockdown.swift).
@@ -388,6 +420,11 @@ struct RootView: View {
             // Lockdown: the app switcher shows no content (iPhone and iPad).
             .overlay { LockdownSnapshotCover() }
             .onAppear { model.appLock.launch() }
+    }
+
+    /// What starts with the app.
+    private func start(_ content: some View) -> some View {
+        content
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model); CatchUpScheduler.shared.start(model) }
             // Reminders for joined events, on this device.
@@ -426,6 +463,11 @@ struct RootView: View {
             }
             // The UI language for emails and pushes (LanguageSync.swift), again after sign-in.
             .task(id: "\(model.guest.live != nil)\(model.guest.live?.isSignedIn == true)") { await LanguageSync.shared.sync(model) }
+    }
+
+    /// What follows the app coming and going.
+    private func activity(_ content: some View) -> some View {
+        content
             // Hidden-post notices (a confirmed report): an in-app banner once per notice, a local
             // notification when one is found while the app goes to the background (web
             // moderation-notices.ts and the service worker's push; AppModel+Moderation.swift).
@@ -485,6 +527,11 @@ struct RootView: View {
                 // Widgets (docs/specs/widgets.md): the newest record when the app comes and goes.
                 if phase == .active || phase == .background { model.scheduleWidgetRefresh(immediately: true) }
             }
+    }
+
+    /// Handed-over shares and links.
+    private func links(_ content: some View) -> some View {
+        content
             #if os(macOS)
             .onReceive(DistributedNotificationCenter.default().publisher(for: Notification.Name(ShareContainer.deliveryIdentifier))) { _ in
                 model.takePendingShares()
@@ -523,17 +570,5 @@ struct RootView: View {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { model.openPostURL(url) }
             }
-            .environment(\.theme, theme)
-            .environment(\.reducedMotion, systemReduceMotion || Motion.forcedReduced)
-            .font(TextRole.body)
-            .foregroundStyle(theme.ink)
-            .tint(theme.accent)
-            .preferredColorScheme(model.settings.appearance == .system ? nil : (dark ? .dark : .light))
-            #if os(macOS)
-            // Text fields render like iOS (no bezel); the shell's wide layout (>= 900pt) fits the
-            // default window and narrows to the phone layout when the window is made small.
-            .textFieldStyle(.plain)
-            .frame(minWidth: 402, minHeight: 600)
-            #endif
     }
 }
