@@ -185,6 +185,13 @@
     "userDefaults": 1
    }
   },
+  "apple/SocialHub/Sources/Features/Chats/SpeechBenchmarkRunner.swift": {
+   "class": "non-personal",
+   "reason": "Benchmark report of synthetic sentences (word error rate and speed per engine), written only with the -SHSpeechBenchmark launch argument; no user audio or text.",
+   "kinds": {
+    "fileWrite": 1
+   }
+  },
   "apple/SocialHub/Sources/Features/Chats/SpeechModelStore.swift": {
    "class": "non-personal",
    "reason": "Speech model files and consent; transcripts and notices are in sealed private prefs.",
@@ -385,6 +392,20 @@
     "fileWrite": 2
    }
   },
+  "apple/SocialHub/Sources/Features/Settings/Refined/RefinedAiSettings.swift": {
+   "class": "preference",
+   "reason": "On/off choice without personal data, same key as the earlier settings page (reviewed 26 Dec 2026).",
+   "kinds": {
+    "appStorage": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Settings/Refined/RefinedPrivacyRows.swift": {
+   "class": "preference",
+   "reason": "On/off choice without personal data, same key as the earlier settings page (reviewed 26 Dec 2026).",
+   "kinds": {
+    "appStorage": 1
+   }
+  },
   "apple/SocialHub/Sources/Features/Share/AppModel+Share.swift": {
    "class": "temporary",
    "reason": "Protected temp file for a system API that needs a file URL, removed after use and swept at launch and sign-out (PrivateTemporaryFiles.sweep).",
@@ -575,6 +596,13 @@
     "userDefaults": 1
    }
   },
+  "apple/SocialHubKit/Sources/SocialHubKit/Refined/RefinedDesign.swift": {
+   "class": "preference",
+   "reason": "Design choice (refined or current); no personal data.",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
   "apple/SocialHubKit/Sources/SocialHubKit/ShareInbox.swift": {
    "class": "sealed",
    "reason": "Share inbox: sealed manifests and files under the share key.",
@@ -624,6 +652,14 @@
    "kinds": {
     "fileWrite": 3,
     "userDefaults": 1,
+    "keychain": 1
+   }
+  },
+  "apple/SocialHubWatch/Sources/WatchVoiceOutbox.swift": {
+   "class": "sealed",
+   "reason": "Voice outbox entries (audio, chat id, transcript) are AES-GCM sealed with a this-device-only Keychain key before writing; the only plain file is the protected temp copy queued to the paired iPhone for transcription, removed when that transfer finishes.",
+   "kinds": {
+    "fileWrite": 2,
     "keychain": 1
    }
   },
@@ -1022,21 +1058,6 @@
    "reason": "Legacy minimal client: stores only the core-sealed journal envelope.",
    "kinds": {
     "indexedDB": 1
-   }
-  },
-  "apple/SocialHubWatch/Sources/WatchVoiceOutbox.swift": {
-   "class": "sealed",
-   "reason": "Voice outbox entries (audio, chat id, transcript) are AES-GCM sealed with a this-device-only Keychain key before writing; the only plain file is the protected temp copy queued to the paired iPhone for transcription, removed when that transfer finishes.",
-   "kinds": {
-    "fileWrite": 2,
-    "keychain": 1
-   }
-  },
-  "apple/SocialHub/Sources/Features/Chats/SpeechBenchmarkRunner.swift": {
-   "class": "non-personal",
-   "reason": "Benchmark report of synthetic sentences (word error rate and speed per engine), written only with the -SHSpeechBenchmark launch argument; no user audio or text.",
-   "kinds": {
-    "fileWrite": 1
    }
   }
  }

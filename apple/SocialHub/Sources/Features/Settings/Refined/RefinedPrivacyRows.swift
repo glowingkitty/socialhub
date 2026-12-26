@@ -81,11 +81,16 @@ struct RefinedProfileLinkSettingsView: View {
             .disabled(busy)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("profile-link-settings")
-            .confirmationDialog(ProfileLinks.Settings.resetTitle, isPresented: $confirming, titleVisibility: .visible) {
-                Button(ProfileLinks.Settings.reset, role: .destructive) { Task { await reset() } }
-                Button(L10n.Common.cancel, role: .cancel) {}
-            } message: {
-                Text(ProfileLinks.Settings.resetBody)
+            .refinedSheet(isPresented: $confirming) {
+                RefinedSheet(title: ProfileLinks.Settings.resetTitle, identifier: "profile-link-reset-sheet", close: { confirming = false }) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        RefinedSettingsNote(ProfileLinks.Settings.resetBody)
+                        RefinedSmallButton(title: ProfileLinks.Settings.reset, kind: .danger, identifier: "profile-link-reset-confirm") {
+                            confirming = false
+                            Task { await reset() }
+                        }
+                    }
+                }
             }
         }
     }
