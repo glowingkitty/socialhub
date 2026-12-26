@@ -34,7 +34,10 @@ a[data-component="BottomNav"] span[data-component="BottomNav"] {
   font-weight: var(--weight-semibold);
   line-height: 1.1;
 }
-a[data-component="BottomNav"]:hover,
+/* Only with a real pointer: a phone keeps the hover on the tab under the last tap. */
+@media (hover: hover) {
+  a[data-component="BottomNav"]:hover { background: var(--accent-soft); color: var(--accent); }
+}
 a[aria-current="page"][data-component="BottomNav"] {
   background: var(--accent-soft);
   color: var(--accent);
