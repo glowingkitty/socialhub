@@ -1,3 +1,5 @@
+import { inNewLook } from '../refined';
+import { metPlace } from '../met-place';
 import { test, expect, type Page } from '@playwright/test';
 import { preview, healthy, listen, events } from '../helpers';
 import { mockPlaces } from '../contact-helpers';
@@ -75,9 +77,11 @@ test('contact form states: scanned account, filled, editing', async ({ page }, i
   await expect(page.getByRole('button', { name: 'Add Instagram' })).toBeVisible();
   await preview(page, 'ContactForm', 'filled');
   // A chosen place: a real OSM map with the teardrop pin and the place's name.
-  await expect(page.locator('.place-picker .leaflet-container')).toBeVisible();
-  await expect(page.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
-  await expect(page.locator('.place-picker-chosen')).toContainText('xHain Hack & Makespace');
+  if (!await inNewLook(page)) {
+    await expect(page.locator('.place-picker .leaflet-container')).toBeVisible();
+    await expect(page.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
+  }
+  await expect(await metPlace(page)).toContainText('xHain Hack & Makespace');
   await expect(page.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
   await healthy(page);
   await shot(page, 'form-filled', info.project.name);
@@ -134,6 +138,10 @@ test('scanner screen variants in light and dark', async ({ page }, info) => {
 
 test('meeting date precision preserves the year without inventing a month', async ({ page }) => {
   await preview(page, 'ContactForm', 'monthAndYear');
+  if (await inNewLook(page)) {
+    await page.locator('button.met-card').click();
+    await page.locator('.met-sheet-when').click();
+  }
   const precision = page.getByRole('combobox', { name: 'When you met', exact: true });
   const month = page.getByRole('combobox', { name: 'Month', exact: true });
   await expect(month).toHaveValue('06');

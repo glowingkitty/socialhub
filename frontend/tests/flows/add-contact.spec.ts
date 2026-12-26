@@ -1,3 +1,5 @@
+import { inNewLook } from '../refined';
+import { changeMetDate, metPlace, nearTiles, placeSheet, searchPlace } from '../met-place';
 import { test, expect, type Page } from '@playwright/test';
 import QRCode from 'qrcode';
 import { healthy } from '../helpers';
@@ -42,6 +44,12 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   expect(calls.overpass).toBe(0);
   const before = await geoCalls(page);
   await form.getByRole('button', { name: /Add where you met/ }).click();
+  if (await inNewLook(page)) {
+    await expect(nearTiles(page)).toHaveCount(3);
+    await expect(nearTiles(page).first()).toHaveAccessibleName(/^xHain Hack & Makespace/);
+    await expect(nearTiles(page).filter({ hasText: 'xHain' })).toHaveCount(1);
+    await placeSheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+  } else {
   // The space right here (SocialHub's own) comes first and is preselected; the map's places come
   // below. The space is also on the map (the hackerspace): it is listed once, as the space.
   const social = form.getByTestId('place-picker-socialhub');
@@ -51,13 +59,17 @@ test('manual entry: photo, nearby place, derived home city, phone, then saved vi
   await expect(nearby.getByRole('radio')).toHaveCount(2);
   await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(0);
   await social.getByRole('button', { name: /xHain Hack & Makespace/ }).click();
+  }
   expect(await geoCalls(page)).toBe(before + 1);
   await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
   await form.getByRole('textbox', { name: 'Home address' }).fill('Lisb');
   await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
-  await form.getByRole('combobox', { name: 'When you met', exact: true }).selectOption('month');
-  await form.getByLabel('Year', { exact: true }).fill('2024');
-  await form.getByRole('combobox', { name: 'Month', exact: true }).selectOption('06');
+  await changeMetDate(page, async () => {
+    const dates = await inNewLook(page) ? page.locator('dialog.met-sheet') : form;
+    await dates.getByRole('combobox', { name: 'When you met', exact: true }).selectOption('month');
+    await dates.getByLabel('Year', { exact: true }).fill('2024');
+    await dates.getByRole('combobox', { name: 'Month', exact: true }).selectOption('06');
+  });
   await form.getByLabel('Phone number').fill('+49 151 2345678');
   await healthy(page);
   await form.getByRole('button', { name: 'Save contact' }).click();
@@ -120,6 +132,12 @@ test('nearby places fall back to Photon when Overpass is unavailable', async ({ 
   await page.getByRole('button', { name: 'Add a contact manually' }).click();
   const form = page.getByRole('region', { name: 'Enter a contact' });
   await form.getByRole('button', { name: /Add where you met/ }).click();
+  if (await inNewLook(page)) {
+    await expect(nearTiles(page).first()).toHaveAccessibleName(/Crafting Night|xHain/);
+    await expect(nearTiles(page).filter({ hasText: 'Diva' })).toHaveCount(1);
+    await expect(nearTiles(page).filter({ hasText: 'Warschauer' })).toHaveCount(0);
+    return;
+  }
   const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
   // An event or space right here (at xHain) comes first and is preselected; the map's places follow.
   const social = form.getByTestId('place-picker-socialhub');
@@ -151,6 +169,11 @@ test.describe('without location permission', () => {
     await form.getByRole('button', { name: /Add where you met/ }).click();
     expect(await geoCalls(page)).toBe(1);
     // Denied: no dead end, the place search shows right away (focused) with a real map.
+    if (await inNewLook(page)) {
+      expect(calls.overpass).toBe(0);
+      await searchPlace(page, placeSheet(page), 'Drawing', /Drawing Room Café/);
+      await placeSheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+    } else {
     const place = form.getByRole('textbox', { name: 'Where did you meet?' });
     await expect(place).toBeFocused();
     await expect(form.getByText('Search for the place you met', { exact: false })).toBeVisible();
@@ -159,8 +182,9 @@ test.describe('without location permission', () => {
     expect(calls.overpass).toBe(0);
     await place.fill('Drawing');
     await form.getByRole('list', { name: 'Place suggestions' }).getByRole('button', { name: /Drawing Room Café/ }).click();
-    await expect(form.locator('.place-picker-chosen')).toContainText('Drawing Room Café');
     await expect(form.locator('.place-picker .leaflet-marker-icon.place-pin')).toBeVisible();
+    }
+    await expect(await metPlace(page, form)).toContainText('Drawing Room Café');
     await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
     await form.getByRole('button', { name: 'Save contact' }).click();
     await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('heading', { name: 'Sam', exact: true })).toBeVisible();

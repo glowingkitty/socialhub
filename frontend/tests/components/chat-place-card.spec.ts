@@ -1,4 +1,20 @@
 import { expect, test } from "@playwright/test";
+import { earlierLook, openRefined } from "../refined";
+
+test("refined: picture, name, address and Navigate, without contacting map providers", async ({ page }) => {
+  const mapRequests: string[] = [];
+  page.on("request", (request) => { if (/openstreetmap|maps\.apple|google\.com\/maps/.test(request.url()) && !request.url().includes("/map-icons/")) mapRequests.push(request.url()); });
+  await openRefined(page, "ChatPlaceCard");
+  const card = page.locator(".chat-place-look");
+  await expect(card).toContainText("Canal Repair Café");
+  await expect(card).toContainText("Musterstraße 12, 10115 Berlin");
+  await expect(card.locator(".navigate-round")).toBeVisible();
+  expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(mapRequests).toEqual([]);
+});
+
+test.describe("the earlier card", () => {
+earlierLook(test, "its two map links and their icons; the refined card is tested above");
 
 test("the bare card shows the address, platform links and icons without contacting map providers", async ({ page }) => {
   const mapRequests: string[] = [];
@@ -38,4 +54,5 @@ test("the bare card shows the address, platform links and icons without contacti
   await expect(legacy.locator(".chat-place-address")).toHaveCount(0);
   await expect(legacy.getByRole("link").first()).toHaveAttribute("href", /query=52\.51325%2C13\.45375/);
   expect(mapRequests).toEqual([]);
+});
 });

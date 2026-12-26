@@ -27,11 +27,20 @@ test("Location opens the map sheet and Share sends only the selected place", asy
   await field.fill("Keep this draft");
   await composer.locator(".composer-action-toggle").click();
   await composer.getByRole("button", { name: "Share a place", exact: true }).click();
-  const sheet = page.getByRole("dialog", { name: "Share a place", exact: true });
+  const refined = await isRefined(page);
+  const sheet = page.getByRole("dialog", { name: refined ? /^Share a place/ : "Share a place", exact: !refined });
   await checkSheet(sheet);
   await expect(sheet.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
   // The sheet opens focused on itself, not with a focus ring on the drag handle.
   await expect(sheet).toBeFocused();
+  if (refined) {
+    await sheet.getByRole("button", { name: /^xHain Hack & Makespace/ }).click();
+    await sheet.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole("log", { name: "Messages" }).locator(".chat-place-look").last()).toContainText("xHain Hack & Makespace");
+    await expect(field).toHaveValue("Keep this draft");
+    return;
+  }
   const venue = sheet.getByRole("radio", { name: /xHain Hack & Makespace/ });
   await expect(venue).toBeVisible();
   await venue.click();
