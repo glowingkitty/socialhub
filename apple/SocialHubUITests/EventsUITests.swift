@@ -151,11 +151,11 @@ final class EventsUITests: SocialHubUITestCase {
         title.typeText("\n")
         reveal(next, in: composer)
         next.tap()
-        let eventAddress = app.textFields["event-address"]
-        reveal(eventAddress, in: composer, towardBottom: false)
-        XCTAssertEqual(eventAddress.value as? String ?? "", "")
+        let place = app.textFields["event-space-search"]
+        reveal(place, in: composer, towardBottom: false)
+        XCTAssertEqual(place.value as? String ?? "", "")
         snapshot(app, "\(device)-light-event-composer-location-interests")
-        typeText(into: eventAddress, "Tempelhofer Feld, Berlin")
+        chooseEventSpace(app)
         reveal(next, in: composer)
         next.tap()
         let create = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "event-save", "Create event")).firstMatch

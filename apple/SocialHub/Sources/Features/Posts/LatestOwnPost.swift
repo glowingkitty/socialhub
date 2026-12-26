@@ -15,11 +15,23 @@ import SocialHubKit
 /// The heading of both views, styled like the city heading (web `.group-title`).
 struct LatestOwnHeading: View {
     @Environment(\.shellMetrics) private var metrics
+    /// The list's row: refined, its time stands above the heading.
+    var post: Post? = nil
+
     var body: some View {
-        GroupHeadingView(heading: ListHeading(title: L10n.Posts.latestHeading))
-            .padding(.top, 6)
-            .padding(.bottom, metrics.wide ? 24 : 18)
+        if RefinedDesign.isOn {
+            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                RefinedSectionHeader(icon: .pencil, title: L10n.Posts.yourLatestPost,
+                                     kicker: post.map { PostTime.label($0, now: Date()) })
+            }
+            .padding(.bottom, 12)
             .accessibilityIdentifier("latest-own-heading")
+        } else {
+            GroupHeadingView(heading: ListHeading(title: L10n.Posts.latestHeading))
+                .padding(.top, 6)
+                .padding(.bottom, metrics.wide ? 24 : 18)
+                .accessibilityIdentifier("latest-own-heading")
+        }
     }
 }
 
@@ -55,62 +67,14 @@ struct LatestOwnRow: View {
                 if let clip = post.audioClip {
                     PostAudioPlayer(clip: clip, postID: post.id, covered: covered || viewing != nil)
                 }
-                HStack(spacing: 0) {
-                    Button {
-                        model.openPostAuthor(post.authorId)
-                    } label: {
-                        Avatar(path: author?.avatar, size: Self.avatar, id: author?.id, name: author?.name)
-                            .padding(.leading, 9)
-                            .padding(.vertical, 6)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .frame(maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
-                    .accessibilityHint(L10n.Posts.showsYourPosts)
-                    .accessibilityIdentifier("latest-own-author")
-                    Button {
-                        if media { present(post) } else { openText() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(visibleText.isEmpty && !media && post.audioClip != nil ? L10n.Composer.postAudio : LatestOwnPosts.rowText(excerpt))
-                                    .font(.lexend(14, .medium))
-                                    .lineSpacing(0)
-                                    .foregroundStyle(theme.ink)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                                    .accessibilityIdentifier("latest-own-text")
-                                Text(LatestOwnPosts.meta(post, now: Date()))
-                                    .font(.lexend(11))
-                                    .foregroundStyle(theme.muted)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .accessibilityIdentifier("latest-own-meta")
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            if media { thumbnail }
-                        }
-                        .padding(.leading, 10)
-                        .padding(.trailing, 9)
-                        .padding(.vertical, 6)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(visibleText.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: visibleText))
-                    .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
-                    .accessibilityIdentifier("latest-own-row")
+                if RefinedDesign.isOn {
+                    refinedRow(visibleText, excerpt: excerpt, media: media)
+                } else {
+                    currentRow(visibleText, excerpt: excerpt, media: media, author: author)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: Self.avatar + 14)
-
             }
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-            .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 18))
+            .modifier(LatestOwnSurface())
+            .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: LatestOwnSurface.radius))
         }
         .accessibilityElement(children: .contain)
         .postViewerPresentation(item: $viewing) { item in
@@ -120,6 +84,87 @@ struct LatestOwnRow: View {
                 .environment(\.searchHighlight, query)
                 .environment(\.reducedMotion, reduced)
         }
+    }
+
+    private func currentRow(_ visibleText: String, excerpt: Post, media: Bool, author: Person?) -> some View {
+        HStack(spacing: 0) {
+            Button {
+                model.openPostAuthor(post.authorId)
+            } label: {
+                Avatar(path: author?.avatar, size: Self.avatar, id: author?.id, name: author?.name)
+                    .padding(.leading, 9)
+                    .padding(.vertical, 6)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(L10n.Posts.a11yOpenYourProfile)
+            .accessibilityHint(L10n.Posts.showsYourPosts)
+            .accessibilityIdentifier("latest-own-author")
+            Button {
+                if media { present(post) } else { openText() }
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(visibleText.isEmpty && !media && post.audioClip != nil ? L10n.Composer.postAudio : LatestOwnPosts.rowText(excerpt))
+                            .font(.lexend(14, .medium))
+                            .lineSpacing(0)
+                            .foregroundStyle(theme.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("latest-own-text")
+                        Text(LatestOwnPosts.meta(post, now: Date()))
+                            .font(.lexend(11))
+                            .foregroundStyle(theme.muted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .accessibilityIdentifier("latest-own-meta")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if media { thumbnail }
+                }
+                .padding(.leading, 10)
+                .padding(.trailing, 9)
+                .padding(.vertical, 6)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(visibleText.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: visibleText))
+            .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
+            .accessibilityIdentifier("latest-own-row")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: Self.avatar + 14)
+    }
+
+    /// Refined: the text and the picture flush at the end, one button that opens the post.
+    private func refinedRow(_ text: String, excerpt: Post, media: Bool) -> some View {
+        let audioOnly = text.isEmpty && !media && post.audioClip != nil
+        return Button {
+            if media { present(post) } else { openText() }
+        } label: {
+            HStack(spacing: 12) {
+                Text(audioOnly ? L10n.Composer.postAudio : LatestOwnPosts.rowText(excerpt))
+                    .font(.lexend(15, relativeTo: .subheadline))
+                    .foregroundStyle(theme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("latest-own-text")
+                if media { thumbnail }
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, media ? 0 : 16)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(text.isEmpty ? L10n.Posts.a11yOpenLatest : L10n.Posts.a11yOpenLatestText(text: text))
+        .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
+        .accessibilityIdentifier("latest-own-row")
     }
 
     private var thumbnail: some View {
@@ -139,9 +184,9 @@ struct LatestOwnRow: View {
                 WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square) // i18n-ignore: media path
             }
         }
-        .frame(width: Self.avatar, height: Self.avatar)
+        .frame(width: thumbSize, height: thumbSize)
         .background(theme.surfaceSoft)
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: RefinedDesign.isOn ? 0 : 9, style: .continuous))
         .overlay {
             if video {
                 // The web's triangle (M5 2.5v11l8-5.5z in a 16 box), not an SF Symbol.
@@ -157,10 +202,30 @@ struct LatestOwnRow: View {
         .accessibilityIdentifier("latest-own-thumb")
     }
 
+    private var thumbSize: CGFloat { RefinedDesign.isOn ? 64 : Self.avatar }
+
     private func present(_ next: Post?) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { viewing = next }
+    }
+}
+
+/// The compact row's own surface.
+struct LatestOwnSurface: ViewModifier {
+    @Environment(\.theme) private var theme
+    static var radius: CGFloat { RefinedDesign.isOn ? 22 : 18 }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+        if RefinedDesign.isOn {
+            content.background(theme.surface).clipShape(shape)
+        } else {
+            content
+                .background(shape.fill(theme.surface))
+                .overlay(shape.strokeBorder(theme.line, lineWidth: 1))
+                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+        }
     }
 }
 

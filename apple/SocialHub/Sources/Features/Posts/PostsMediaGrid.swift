@@ -11,7 +11,8 @@ func postsViewTransition(reduced: Bool) -> AnyTransition {
 
 /// The same nearby and date headings frame both the list and the grid.
 struct PostsGroupContent: View {
-    @Environment(\.shellMetrics) private var metrics
+    /// The group's key: its icon in the refined design.
+    var key = ""
     let heading: ListHeading?
     let posts: [Post]
     let first: Bool
@@ -24,11 +25,7 @@ struct PostsGroupContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let heading {
-                GroupHeadingView(heading: heading)
-                    .padding(.top, first ? (metrics.wide ? 30 : 22) : (metrics.wide ? 46 : 34))
-                    .padding(.bottom, metrics.wide ? 24 : 18)
-            }
+            if let heading { PostGroupHeading(key: key, heading: heading, first: first) }
             if let gridColumns {
                 PostsMediaGrid(posts: posts, columns: gridColumns, gallery: gallery, latestID: latestID, revealFocus: revealFocus)
             } else {
@@ -36,6 +33,26 @@ struct PostsGroupContent: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// A group's heading in a list or grid of posts: today two lines, refined with the group's icon.
+struct PostGroupHeading: View {
+    @Environment(\.shellMetrics) private var metrics
+    let key: String
+    let heading: ListHeading
+    let first: Bool
+
+    var body: some View {
+        if RefinedDesign.isOn {
+            RefinedSectionHeader(icon: RefinedIcons.groupIcon(key: key), title: heading.title, kicker: heading.kicker)
+                .padding(.top, metrics.contentWidth >= 700 ? 28 : 24)
+                .padding(.bottom, 14)
+        } else {
+            GroupHeadingView(heading: heading)
+                .padding(.top, first ? (metrics.wide ? 30 : 22) : (metrics.wide ? 46 : 34))
+                .padding(.bottom, metrics.wide ? 24 : 18)
+        }
     }
 }
 
@@ -56,18 +73,29 @@ struct PostsMediaGrid: View {
     /// How the viewer was left, applied once it is gone (the grid lands on the post last viewed).
     @State private var viewerExit: PostViewerExit?
 
+    private static var gap: CGFloat { RefinedDesign.isOn ? 10 : CollectionLayout.gap }
+
+    private static func tracks(_ count: Int) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: count)
+    }
+
+    /// Two beside each other on the phone, three on wider columns (refined: from iPad on).
+    static func columns(for width: CGFloat) -> Int {
+        RefinedDesign.isOn ? (width >= 576 ? 3 : 2) : CollectionLayout.columns(for: width)
+    }
+
     static func hasMedia(_ post: Post) -> Bool {
         post.attachments?.isEmpty == false || post.image != nil || post.video != nil || post.pendingMediaCount > 0
     }
 
     var body: some View {
-        LazyVGrid(columns: CollectionLayout.tracks(columns), spacing: CollectionLayout.gap) {
+        LazyVGrid(columns: Self.tracks(columns), spacing: Self.gap) {
             ForEach(posts.filter { $0.id == latestID || Self.hasMedia($0) }) { post in
                 PostGridTile(post: post, selected: selection?.id == post.id, latest: post.id == latestID) {
                     if Self.hasMedia(post) { present(post) }
                     else { animate(reduced, Motion.page(reduced:)) { model.push(.post(post.id)) } }
                 }
-                    .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 12))
+                    .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: RefinedDesign.isOn ? 22 : 12))
                     .modifier(RevealFocus(focus: revealFocus, id: post.id))
                     .onAppear { prefetch(post.id) }
                     .id(post.id)
@@ -150,9 +178,9 @@ private struct PostGridTile: View {
                             .font(.lexend(13))
                             .foregroundStyle(theme.ink)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .padding(.horizontal, 12)
-                            .padding(.top, 34)
-                            .padding(.bottom, 12)
+                            .padding(.horizontal, RefinedDesign.isOn ? 14 : 12)
+                            .padding(.top, RefinedDesign.isOn ? 38 : 34)
+                            .padding(.bottom, RefinedDesign.isOn ? 14 : 12)
                             .background(theme.surfaceSoft)
                     }
                 }
@@ -180,7 +208,7 @@ private struct PostGridTile: View {
                     }
             }
             .aspectRatio(1, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: RefinedDesign.isOn ? 22 : 12))
         }
         .buttonStyle(.pressable)
         .onPinchOpen {

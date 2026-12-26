@@ -209,6 +209,9 @@ public struct ProfileHeaderCircle: Equatable, Sendable {
 
     public static let phone = ProfileHeaderCircle(width: 587, height: 587, top: -420)
     public static let wide = ProfileHeaderCircle(width: 1967, height: 1566, top: -1223)
+    /// Refined design, measured from the top of the page.
+    public static let refinedPhone = ProfileHeaderCircle(width: 760, height: 760, top: -540)
+    public static let refinedWide = ProfileHeaderCircle(width: 1400, height: 1400, top: -1150)
 
     public init(width: Double, height: Double, top: Double) { self.width = width; self.height = height; self.top = top }
 

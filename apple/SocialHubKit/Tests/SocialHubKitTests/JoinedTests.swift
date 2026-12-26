@@ -25,6 +25,16 @@ final class JoinedTests: XCTestCase {
         XCTAssertEqual(Joined.joinedFirst(events).map(\.id), ["over", "soon", "later", "not"])
     }
 
+    func testTheRefinedListSplitsGoingAndInterested() {
+        var starred = event("starred", "2026-12-18T18:00:00+01:00", going: false)
+        starred.interested = true
+        let groups = Joined.refinedGroups([event("going", "2026-12-17T18:00:00+01:00"), starred])
+        XCTAssertEqual(groups.map(\.key), ["mine", "interested"])
+        XCTAssertEqual(groups.map { $0.items.map(\.id) }, [["going"], ["starred"]])
+        XCTAssertEqual(Joined.refinedGroups([starred]).map(\.key), ["interested"])
+        XCTAssertTrue(Joined.refinedGroups([]).isEmpty)
+    }
+
     func testSavedSpacesArePinnedThenNearestFirst() {
         func space(_ id: String, saved: Bool, _ latitude: Double) -> SpaceItem {
             SpaceItem(city: "Berlin", id: id, title: id, distance: "", rating: "", image: "", description: "", category: "",

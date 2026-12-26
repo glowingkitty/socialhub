@@ -391,6 +391,23 @@ struct AddContactScreen: View {
                 mode = .form
             }
         }
+        if let handoff = AddContactLaunch.shared.handoff {
+            AddContactLaunch.shared.handoff = nil
+            take(handoff)
+        }
+    }
+
+    private func take(_ handoff: AddHandoff) {
+        switch handoff {
+        case .form:
+            draft = ContactDraft()
+            focusName = true
+            mode = .form
+        case .importing: importingSignal = true
+        case .code(let text, let via): scanned(text, via: via)
+        case .account(let parsed, let via): accept(parsed, via: via)
+        case .person(let person): select(person)
+        }
     }
 
     /// A scanned/pasted/typed account: start or extend the draft and show the form.

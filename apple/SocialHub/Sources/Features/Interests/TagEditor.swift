@@ -8,6 +8,8 @@ struct TagEditor: View {
     let title: String
     let description: String
     var gathering = false
+    /// On a page of a refined sheet, which has the heading.
+    var sheet = false
     @State private var expanded = false
     @State private var category = Interests.categories().first?.id ?? ""
     @State private var input = ""
@@ -17,7 +19,7 @@ struct TagEditor: View {
         let suggested = draft.suggested(title: title, description: description)
         let tags = draft.added + suggested
         VStack(alignment: .leading, spacing: 8) {
-            ItemLegend(text: L10n.Interests.tags)
+            if !sheet { ItemLegend(text: L10n.Interests.tags) }
             if !tags.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(tags, id: \.self) { key in
@@ -34,9 +36,8 @@ struct TagEditor: View {
             }
             if !suggested.isEmpty { ItemHint(text: L10n.Interests.tagsSuggested) }
             HStack(alignment: .bottom, spacing: 8) {
-                ItemTextField(label: gathering ? L10n.Interests.searchLabel : L10n.Interests.tagPrompt, identifier: "tag-input", text: $input, limit: 40)
-                    .onSubmit { add(tags) }
-                ItemButton(title: L10n.Interests.addTag, identifier: "tag-add") { add(tags) }
+                entry.onSubmit { add(tags) }
+                button(L10n.Interests.addTag, identifier: "tag-add") { add(tags) }
                     .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if gathering { interestChoices(tags) }
@@ -48,6 +49,23 @@ struct TagEditor: View {
         }
     }
 
+    @ViewBuilder private var entry: some View {
+        let label = gathering ? L10n.Interests.searchLabel : L10n.Interests.tagPrompt
+        if sheet {
+            RefinedFormField(label: label, text: $input, limit: 40, icon: .search, identifier: "tag-input")
+        } else {
+            ItemTextField(label: label, identifier: "tag-input", text: $input, limit: 40)
+        }
+    }
+
+    @ViewBuilder private func button(_ title: String, chosen: Bool = false, identifier: String, action: @escaping () -> Void) -> some View {
+        if sheet {
+            RefinedSmallButton(title: title, kind: chosen ? .primary : .plain, identifier: identifier, action: action)
+        } else {
+            ItemButton(title: title, identifier: identifier, action: action)
+        }
+    }
+
     private func interestChoices(_ tags: [String]) -> some View {
         let query = Interests.normalizeTag(input)
         let choices = !query.isEmpty ? Interests.search(query).map(\.id)
@@ -56,20 +74,20 @@ struct TagEditor: View {
             if expanded && query.isEmpty {
                 FlowLayout(spacing: 6) {
                     ForEach(Interests.categories().map(\.id), id: \.self) { key in
-                        ItemButton(title: Interests.categoryLabel(key), identifier: "tag-category-\(key)") { category = key }
+                        button(Interests.categoryLabel(key), chosen: category == key, identifier: "tag-category-\(key)") { category = key }
                             .accessibilityAddTraits(category == key ? .isSelected : [])
                     }
                 }
             }
             FlowLayout(spacing: 6) {
                 ForEach(choices.filter { !tags.contains($0) }, id: \.self) { key in
-                    ItemButton(title: Interests.label(key), identifier: "tag-suggestion-\(key)") { pick(key, tags: tags) }
+                    button(Interests.label(key), identifier: "tag-suggestion-\(key)") { pick(key, tags: tags) }
                 }
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(L10n.Interests.a11ySuggested)
             if query.isEmpty {
-                ItemButton(title: expanded ? L10n.Common.showLess : L10n.Interests.showAll, identifier: "tag-browse") {
+                button(expanded ? L10n.Common.showLess : L10n.Interests.showAll, identifier: "tag-browse") {
                     expanded.toggle()
                 }
             }

@@ -87,12 +87,24 @@ extension AppModel {
     }
 }
 
+/// What the refined "Post later" sheet shows around the list: the line under the title and the button
+/// that stays at the bottom, both only while the list shows.
+struct RefinedScheduleHead {
+    var title: String
+    var note: String? = nil
+    var footer: AnyView? = nil
+}
+
 struct SchedulePanel: View {
     private enum Mode { case list, create, edit }
 
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let presentation: SchedulePresentation
+    /// The post composer's "Schedule this post" panel above the list (PostScheduleSheet).
+    let top: AnyView?
+    /// Refined design only: draws the panel as a refined sheet.
+    let head: RefinedScheduleHead?
     let close: () -> Void
     @State private var mode: Mode
     @State private var items: [ScheduledItem] = []
@@ -104,25 +116,40 @@ struct SchedulePanel: View {
     @State private var loading = true
     @State private var error: String?
 
-    init(presentation: SchedulePresentation, close: @escaping () -> Void) {
+    init(presentation: SchedulePresentation, top: AnyView? = nil, head: RefinedScheduleHead? = nil, close: @escaping () -> Void) {
         self.presentation = presentation
+        self.top = top
+        self.head = head
         self.close = close
         _mode = State(initialValue: presentation.startsWithPicker ? .create : .list)
     }
 
     private var title: String {
         switch mode {
-        case .list: presentation.listTitle
+        case .list: top != nil ? L10n.Schedule.sheetTitle : presentation.listTitle
         case .create: presentation.newTitle
         case .edit: L10n.Schedule.edit
         }
     }
 
-    var body: some View {
-        BottomSheet(title: title, closeDisabled: busy,
-                    closeIdentifier: "schedule-close", titleIdentifier: "schedule-title", close: close) {
-            VStack(alignment: .leading, spacing: 12) { content }
+    @ViewBuilder private var sheet: some View {
+        if let head, RefinedDesign.isOn {
+            let listing = mode == .list
+            RefinedSheet(title: listing ? head.title : title, note: listing ? head.note : nil, art: .sky,
+                         tint: .hex(0x7d4468), footer: listing ? head.footer : nil, closeDisabled: busy,
+                         closeIdentifier: "schedule-close", close: close) {
+                VStack(alignment: .leading, spacing: 12) { content }
+            }
+        } else {
+            BottomSheet(title: title, closeDisabled: busy,
+                        closeIdentifier: "schedule-close", titleIdentifier: "schedule-title", close: close) {
+                VStack(alignment: .leading, spacing: 12) { content }
+            }
         }
+    }
+
+    var body: some View {
+        sheet
         .accessibilityIdentifier("composer-schedule")
         .task {
             do { try await load() }
@@ -141,6 +168,12 @@ struct SchedulePanel: View {
 
     private var scheduleList: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let top {
+                top
+                Text(L10n.Schedule.upcoming).font(.lexend(15, .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("schedule-upcoming")
+            }
             if loading && items.isEmpty {
                 ProgressView()
             } else if items.isEmpty {
@@ -297,6 +330,9 @@ struct SchedulePanel: View {
             catch {
                 let code = CoreErrors.code(error)
                 switch code {
+                case "scheduled_day_full": self.error = L10n.Schedule.dayFullError
+                case "scheduled_too_fast": self.error = L10n.Schedule.tooFast
+                case "scheduled_waiting_full": self.error = L10n.Schedule.waitingFull
                 case "scheduled_message_limit", "scheduled_post_limit": self.error = L10n.Schedule.rateLimited
                 case "scheduled_post_has_buffer_jobs": self.error = L10n.Schedule.bufferManage
                 case "scheduled_post_not_approved": self.error = L10n.Schedule.postNotApproved

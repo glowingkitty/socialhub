@@ -243,6 +243,26 @@ public enum ChatMentions {
                 rankedEvents.sorted(by: Ranked.before).prefix(limit).map(\.candidate) + projectRows)
     }
 
+    /// The refined bubble shows a mentioned project with its picture on top, so its name isn't repeated
+    /// where the text starts or ends with it. `skipped`: the characters left out at the start.
+    public static func withoutProjectsAtEnds(_ runs: [(text: String, mention: ChatMention?)]) -> (runs: [(text: String, mention: ChatMention?)], skipped: Int) {
+        var rest = runs
+        var skipped = 0
+        func named(_ run: (text: String, mention: ChatMention?)?) -> Bool {
+            guard let run else { return false }
+            if let mention = run.mention { return mention.kind == .project }
+            return run.text.allSatisfy(\.isWhitespace)
+        }
+        while named(rest.first) { skipped += rest.removeFirst().text.count }
+        while named(rest.last) { rest.removeLast() }
+        if let first = rest.first, first.mention == nil {
+            let text = String(first.text.drop(while: \.isWhitespace))
+            skipped += first.text.count - text.count
+            rest[0].text = text
+        }
+        return (rest, skipped)
+    }
+
     /// Message text split into plain runs and "@Name" mentions, for the bubble.
     public static func parts(_ text: String, _ mentions: [ChatMention]) -> [(text: String, mention: ChatMention?)] {
         guard !mentions.isEmpty else { return [(text, nil)] }

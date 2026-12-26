@@ -381,5 +381,13 @@ Simple Icons 16.36.0, CC0), `crosspost/` (5) and `figma/` (5), copies of the fil
 picture. Original vector drawings made for this project's boards (`docs/ui/refined/gen3.py`),
 drawn by code; no files.
 
+`apple/SocialHub/Resources/Assets.xcassets/type-*.imageset/*.svg` (8): the same eight drawings for the Apple app,
+written from that file by `apple/scripts/type-pictures.mjs`.
+
 `frontend/src/lib/components/PlaceKindPicture.tsx`: a coloured piece of map with a Lucide icon for
 places without a photo, original as well (`docs/ui/refined/g10.py`).
+
+The Apple app draws the same Lucide set, plus the app's own `sticker`, from path strings in
+`apple/SocialHubKit/Sources/SocialHubKit/Refined/LucideIcon.generated.swift`. `apple/scripts/refined-design.mjs`
+writes that file from the web's generated one; no image files are added. The licence note in
+`THIRD_PARTY_NOTICES.md` covers it.

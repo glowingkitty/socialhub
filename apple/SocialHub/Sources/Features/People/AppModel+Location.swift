@@ -17,7 +17,9 @@ extension AppModel {
     var shownPlace: String? { OwnLocation.place(ownLocation.current, home: ownHomeCity) ?? state.me.currentCity }
 
     /// Where to draw the circle: the coarse point, else the city's centre.
-    var shownPoint: GeoPoint? { ownLocation.current?.point ?? grouper.knownCity(ownLocation.current?.city ?? ownHomeCity ?? here) }
+    var shownPoint: GeoPoint? { point(of: ownLocation.current) }
+
+    func point(of shown: OwnLocation.Shown?) -> GeoPoint? { shown?.point ?? grouper.knownCity(shown?.city ?? ownHomeCity ?? here) }
 
     /// You as the People order sees you: the saved location wins over the stored current city.
     func locatedMe(_ me: Person) -> Person {
@@ -67,18 +69,35 @@ extension AppModel {
         let point = OwnLocation.coarsen(GeoPoint(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude))
         ownLocation.auto = true
         ownLocation.lastCheck = Date().timeIntervalSince1970
-        let named = await PlaceLookup.area(at: point)
-        guard let city = named?.city ?? OwnLocation.nearestKnownCity(point, grouper: grouper) else {
+        do {
+            let next = try await place(at: point)
+            await applyLocation(next)
+            return next
+        } catch {
             saveOwnLocation()
-            throw LocationLookupError.unknownCity
+            throw error
         }
-        if OwnLocation.isHome(city: city, area: named?.area, home: ownHomeCity) {
-            await applyLocation(nil)
-            return nil
-        }
-        let next = OwnLocation.Shown(city: city, area: named?.area, country: named?.country, source: .device, at: Self.nowMs, point: point)
-        await applyLocation(next)
-        return next
+    }
+
+    /// Nil in your home city.
+    private func place(at point: GeoPoint) async throws -> OwnLocation.Shown? {
+        let named = await PlaceLookup.area(at: point)
+        guard let city = named?.city ?? OwnLocation.nearestKnownCity(point, grouper: grouper) else { throw LocationLookupError.unknownCity }
+        if OwnLocation.isHome(city: city, area: named?.area, home: ownHomeCity) { return nil }
+        return OwnLocation.Shown(city: city, area: named?.area, country: named?.country, source: .device, at: Self.nowMs, point: point)
+    }
+
+    /// Where this device is, without showing or keeping it; nil in your home city.
+    func detectLocation() async throws -> OwnLocation.Shown? {
+        let fix = try await LocationFetcher(coarse: true).current()
+        return try await place(at: OwnLocation.coarsen(GeoPoint(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)))
+    }
+
+    /// Show you where this device is. Turns on "Update when I travel".
+    func showDetected(_ found: OwnLocation.Shown?) async {
+        ownLocation.auto = true
+        ownLocation.lastCheck = Date().timeIntervalSince1970
+        await applyLocation(found)
     }
 
     /// "Update when I travel": at most every 30 minutes, and only when no prompt would appear.

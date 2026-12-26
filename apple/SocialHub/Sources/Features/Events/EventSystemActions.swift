@@ -138,8 +138,14 @@ struct NavigateAction: View {
 
 extension View {
     /// The Apple Maps / Google Maps choice as the shared bottom sheet.
-    func navigateSheet(isPresented: Binding<Bool>, place: MapDestination) -> some View {
-        modifier(NavigateSheet(isPresented: isPresented, place: place))
+    @ViewBuilder func navigateSheet(isPresented: Binding<Bool>, place: MapDestination, distance: String? = nil) -> some View {
+        if RefinedDesign.isOn {
+            refinedSheet(isPresented: isPresented) {
+                RefinedNavigateSheet(place: place, distance: distance) { isPresented.wrappedValue = false }
+            }
+        } else {
+            modifier(NavigateSheet(isPresented: isPresented, place: place))
+        }
     }
 }
 

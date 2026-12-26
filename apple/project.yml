@@ -64,6 +64,7 @@ targets:
     platform: iOS
     sources:
       - path: SocialHub/Sources
+        excludes: ["**/*.md"]
       - path: SocialHub/Resources
         excludes: ["Legal/**", "FaceModels/**", "SocialHub.storekit"]
       # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
@@ -341,6 +342,7 @@ targets:
     platform: macOS
     sources:
       - path: SocialHub/Sources
+        excludes: ["**/*.md"]
       - path: SocialHub/Resources
         excludes: ["Legal/**", "FaceModels/**", "SocialHub.storekit"]
       # Terms of Use and Privacy Policy (copied from docs/legal by scripts/sync-legal.sh),
