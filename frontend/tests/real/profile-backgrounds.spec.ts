@@ -275,7 +275,8 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
 });
 
 test('guests have no background controls', async ({ page }) => {
-  await page.goto('/#people');
+  // On the start page someone new sees "Log in" there; the other sections have the profile button.
+  await page.goto('/#posts');
   await opened(page);
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await acceptProfileSheet(page, guestName('nobg'));

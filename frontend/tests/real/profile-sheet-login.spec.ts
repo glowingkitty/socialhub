@@ -11,7 +11,8 @@ async function veiled(page: Page, dialog: Locator) {
 }
 
 test('the signed-out profile sheet opens login and returns to the profile draft @phone', async ({ page }, info) => {
-  await page.goto('/#people');
+  // On the start page someone new sees "Log in" there; the other sections have the profile button.
+  await page.goto('/#posts');
   await opened(page);
   await page.locator('.header-right .my-profile').click();
 
@@ -50,7 +51,8 @@ test('logging in from the profile sheet finishes without creating a guest profil
   await signUp(existing, user);
   await existing.close();
 
-  await page.goto('/#people');
+  // On the start page someone new sees "Log in" there; the other sections have the profile button.
+  await page.goto('/#posts');
   await opened(page);
   await page.locator('.header-right .my-profile').click();
   await page.getByRole('dialog', { name: 'Your profile' }).getByRole('button', { name: 'Log in', exact: true }).click();
