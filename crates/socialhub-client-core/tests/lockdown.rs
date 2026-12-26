@@ -496,3 +496,23 @@ fn no_comment_on_a_public_post() {
     assert_eq!(refused.to_string(), "lockdown_public_comment");
     assert!(mock.0.borrow().log.iter().all(|r| r.method != "POST"));
 }
+
+/// LD-21: no public post in lockdown, not even when another device switched it on.
+#[test]
+fn no_public_post() {
+    let (mut c, mock) = client();
+    c.set_lockdown(true, "keep").unwrap();
+    // As on a device that hasn't read the encrypted settings since.
+    c.state["lockdown_on"] = json!(false);
+    mock.0.borrow_mut().log.clear();
+    let refused = |r: anyhow::Result<Value>| r.unwrap_err().to_string();
+    assert_eq!(
+        refused(c.post("Hello", "public", None)),
+        "lockdown_public_post"
+    );
+    assert_eq!(
+        refused(c.change_post_audience("sealed", "public")),
+        "lockdown_public_post"
+    );
+    assert!(mock.0.borrow().log.iter().all(|r| r.method == "GET"));
+}
