@@ -96,13 +96,47 @@ export function chance(release, live) {
   return sum / choose(all, red);
 }
 
+/** The error text of every red run in a log: test id -> [text]. */
+export function errorsOf(log) {
+  const errors = new Map();
+  let id = null;
+  for (const raw of log.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '').split('\n')) {
+    const head = raw.match(/^ {2}\d+\) \[([\w-]+)\] › ((?:tests\/)?\S+\.spec\.ts):\d+:\d+ › (.*?)[\s─]*$/u);
+    if (head) { id = `${head[2]} › ${head[3]} [${head[1]}]`; errors.set(id, [...(errors.get(id) ?? []), '']); }
+    else if (/^ {2}\d+ (failed|passed|flaky|skipped|interrupted|did not run)\b|^E2B /.test(raw)) id = null;
+    else if (id) { const all = errors.get(id); all[all.length - 1] += `${raw.trim()} `; }
+  }
+  return errors;
+}
+
+/** Explained red runs of a sensitive test (Marco, 26 Dec 2026, receipt 03adcf7380e4792c): "if something already has been broken on
+ * production and it's still broken on development, that shouldn't block a new release." The entry names the test, words of
+ * its error message, the cause, the fix, an owner and a repair date. It holds only for red runs with that message: any other
+ * red run of the release is unexplained. An overdue entry holds no longer. */
+export function explanation(entries, { id, before, release, live, now = new Date() }) {
+  const entry = entries.find((one) => one.id === id);
+  if (!entry) return null;
+  for (const field of ['cause', 'fix', 'owner']) if (!String(entry[field] ?? '').trim()) throw new Error(`Explained test without ${field}: ${id}`);
+  if (!entry.error?.length || !/^\d{4}-\d\d-\d\d$/.test(entry.due ?? '')) throw new Error(`Explained test without its error message or repair date: ${id}`);
+  const same = (texts) => texts.flatMap((text) => errorsOf(text).get(id) ?? []).filter((text) => entry.error.every((words) => text.includes(words))).length;
+  return { line: `${entry.cause}; fix: ${entry.fix}; owner ${entry.owner}, repair by ${entry.due}`, overdue: entry.due < day(now), before: same(before), release: same(release), live: same(live) };
+}
+
 /** The decision for one red test. `known`: its written cause, if any; `overdue`: it should have been repaired by now. */
-export function decide({ guarded, known, overdue, release, live, repeats = REPEATS }) {
+export function decide({ guarded, known, overdue, release, live, repeats = REPEATS, explained = null, before = 0 }) {
   const says = `release ${release.red} of ${release.total} red, live ${live.total ? `${live.red} of ${live.total} red` : 'does not have this test'}`;
   const same = release.total >= FIRST && live.total >= FIRST && release.red === release.total && live.red === live.total;
   if (release.total < repeats && !same) return { blocks: true, kind: 'no result', why: `the repeats gave no complete result (${says})` };
   const worse = release.red > 0 && (!live.red || chance(release, live) < 0.05);
   if (worse) return { blocks: true, kind: 'worse', why: `worse than live: ${says}` };
+  if (guarded && explained && !(known && live.red)) {
+    const no = explained.overdue ? 'its repair is overdue'
+      : explained.before !== before || explained.release !== release.red ? 'the release is also red with another message'
+        : !explained.live ? 'live is not red with this message'
+          : release.red * live.total > explained.live * release.total ? 'the release is red more often than live' : null;
+    return no ? { blocks: true, kind: 'sensitive', why: `sensitive test, its written cause does not hold here (${no}): ${says}` }
+      : { blocks: false, kind: 'explained', why: `explained, live has it too: ${explained.line}; with this message: release ${release.red} of ${release.total}, live ${explained.live} of ${live.total}` };
+  }
   if (guarded && !(known && live.red)) return { blocks: true, kind: 'sensitive', why: `sensitive test, its cause must be clear first: ${says}` };
   if (live.red) return { blocks: false, kind: 'live too', why: `${known ? `${known}; ` : ''}live is red too: ${says}` };
   if (live.total < repeats && live.total) return { blocks: true, kind: 'no result', why: `live gave no complete result (${says})` };
@@ -112,19 +146,22 @@ export function decide({ guarded, known, overdue, release, live, repeats = REPEA
 
 const add = (into, text) => { for (const [id, { red, total }] of counts(text)) { const entry = into.get(id) ?? { red: 0, total: 0 }; entry.red += red; entry.total += total; into.set(id, entry); } };
 /** Repeats the red tests on both versions and decides each one. `repeat(side, ids, times)` -> list of { text }. */
-export async function judge({ red, repeat, guarded, known, overdue, repeats = REPEATS, first = FIRST }) {
+export async function judge({ red, repeat, guarded, known, overdue, repeats = REPEATS, first = FIRST, explained = [], before = [] }) {
+  const texts = { release: [], live: [] };
   const seen = { release: new Map(), live: new Map() };
   const both = async (ids, times) => {
     if (!ids.length || times < 1) return;
     const [release, live] = await Promise.all([repeat('release', ids, times), repeat('live', ids, times)]);
-    release.forEach(({ text }) => add(seen.release, text));
-    live.forEach(({ text }) => add(seen.live, text));
+    release.forEach(({ text }) => { texts.release.push(text); add(seen.release, text); });
+    live.forEach(({ text }) => { texts.live.push(text); add(seen.live, text); });
   };
   const of = (side, id) => seen[side].get(id) ?? { red: 0, total: 0 };
   const sameState = (id) => ['release', 'live'].every((side) => of(side, id).total >= first && of(side, id).red === of(side, id).total);
   await both(red, first);
   await both(red.filter((id) => !sameState(id)), repeats - first);
-  return red.map((id) => ({ id, ...decide({ guarded: guarded(id), known: known(id), overdue: overdue(id), release: of('release', id), live: of('live', id), repeats }) }));
+  const redBefore = new Map();
+  before.forEach((text) => add(redBefore, text));
+  return red.map((id) => ({ id, ...decide({ explained: explanation(explained, { id, before, ...texts }), before: redBefore.get(id)?.red ?? 0, guarded: guarded(id), known: known(id), overdue: overdue(id), release: of('release', id), live: of('live', id), repeats }) }));
 }
 
 const day = (date) => date.toISOString().slice(0, 10);

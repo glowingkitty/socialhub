@@ -209,6 +209,7 @@ if (web && !verdict.problems.length) {
   // The words of sensitive tests: the same ones the screen check uses. Everything else in `config` is dev's.
   const sensitive = guardedBy(JSON.parse(readFileSync('tests/release-selection.json', 'utf8')).web_fix.guarded);
   const unstable = await repeatWebReds({ verdict, list, sensitive, unstable: readList(), ownerOf: (id) => ownerOfTest({ id }),
+    explained: JSON.parse(readFileSync('tests/web-release-explained.json', 'utf8')).tests, before: runs.slice(rustJobs).map(({ text }) => text),
     repeat: (side, all) => { const ids = side === 'release' ? all : all.filter((id) => !newSpecs.some((name) => id.startsWith(`tests/real/${name}.spec.ts`)));
       return Promise.all((ids.length ? [1, 2, 3] : []).map((n) => (side === 'release' ? run(`release repeat ${n}`, testRelease, ['web-core', ...selection(ids, 2), '--retries=0'])
       : run(`main repeat ${n}`, testMain, ['web-core', ...selection(ids, 2), '--retries=0'])))); } });

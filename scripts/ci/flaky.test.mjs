@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chance, changeList, counts, finished, groups, isOverdue, noted, readList, repaired, report, selection } from './flaky.mjs';
+import { chance, changeList, counts, finished, groups, isOverdue, noted, readList, repaired, report, selection, decide, errorsOf, explanation } from './flaky.mjs';
 
 test('repeats are counted per test and project', () => {
   const text = ['  ✓  1 [phone] › tests/flows/a.spec.ts:3:1 › group › opens (1.0s)', '\x1b[31m  ✘  2 [phone] › tests/flows/a.spec.ts:3:1 › group › opens (30.1s)\x1b[39m', '  ✘  3 [laptop] › tests/flows/a.spec.ts:3:1 › group › opens (1.2m)', '  -  4 [phone] › tests/flows/a.spec.ts:9:1 › skipped'].join('\n');
@@ -53,4 +53,27 @@ test('a red test in two screen sizes is repeated on one machine only', () => {
   const titles = made.map((some) => new Set(some.map((id) => id.replace(/ \[.*/, ''))));
   assert.equal(titles.reduce((sum, set) => sum + set.size, 0), 30, 'no title on two machines');
   assert.deepEqual(groups([]), []);
+});
+
+test('an explained red run of a sensitive test does not block; anything else about it does', () => {
+  const id = 'tests/real/chat-files.spec.ts › a PDF arrives [chromium]';
+  const entry = { id, error: ['toBeHidden() failed'], cause: 'known cause', fix: 'abc', owner: 'chat', due: '2026-12-29' };
+  const block = (n, message) => `  ${n}) [chromium] › tests/real/chat-files.spec.ts:35:1 › a PDF arrives ─────\n\n    Error: expect(locator).${message} failed\n\n`;
+  const log = (...messages) => `${messages.map((message, n) => block(n + 1, message)).join('')}  ${messages.length} failed\n`;
+  assert.equal(errorsOf(log('toBeHidden()', 'toBeVisible()')).get(id).length, 2);
+  const now = new Date('2026-12-26T12:00:00Z');
+  const go = (release, live, { entries = [entry], first = ['toBeHidden()'], at = now } = {}) => decide({ guarded: true, known: undefined, overdue: false, repeats: 6, before: first.length,
+    release: { red: release.length, total: 6 }, live: { red: live.length, total: 6 }, explained: explanation(entries, { id, before: [log(...first)], release: [log(...release)], live: [log(...live)], now: at }) });
+  const hidden = 'toBeHidden()'; const other = 'toBeVisible()';
+  const fine = go([hidden], [hidden, other, other]);
+  assert.deepEqual([fine.blocks, fine.kind], [false, 'explained']);
+  assert.match(fine.why, /known cause; fix: abc; owner chat, repair by 2026-12-29; with this message: release 1 of 6, live 1 of 6/);
+  assert.match(go([other], [hidden, other]).why, /another message/);
+  assert.match(go([], [hidden], { first: [other] }).why, /another message/, 'the first run counts too');
+  assert.match(go([hidden], [other, other]).why, /live is not red with this message/);
+  assert.match(go([hidden, hidden], [hidden, other]).why, /more often than live/);
+  assert.match(go([hidden], [hidden], { at: new Date('2026-12-30T12:00:00Z') }).why, /overdue/);
+  assert.equal(go([hidden], [hidden], { entries: [] }).kind, 'sensitive', 'unexplained');
+  assert.throws(() => go([hidden], [hidden], { entries: [{ ...entry, owner: '' }] }), /without owner/);
+  assert.throws(() => go([hidden], [hidden], { entries: [{ ...entry, error: [] }] }), /without its error message/);
 });
