@@ -40,12 +40,14 @@ final class CheckinActivity {
     func update(_ model: AppModel) {
         self.model = model
         guard enabled else { return }
+        // Lockdown (docs/specs/lockdown.md LD-11): no Live Activities.
+        if model.appLock.quiet { return endAll() }
         let now = Date()
         let settings = model.checkins.settings
         var wanted: [String: (CheckinAttributes, CheckinAttributes.ContentState, Date?)] = [:]
         /// Each wanted event's own end (renewal past the 8-hour limit).
         var eventEnds: [String: Date] = [:]
-        let hideTitle = model.appLock.settings.enabled
+        let hideTitle = model.appLock.hidesContent
         // Navigate opens the default maps app; Google's app only when it is installed.
         let maps = MapsApp.stored()
         let googleApp = URL(string: "comgooglemaps://").map { UIApplication.shared.canOpenURL($0) } ?? false // i18n-ignore: URL scheme

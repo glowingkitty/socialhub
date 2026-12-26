@@ -77,13 +77,13 @@ final class EventReminders {
         CalendarSync.shared.refresh(events)
         guard enabled else { return }
         let now = Date()
-        var next = Joined.reminders(events, now: now, locked: model.appLock.settings.enabled) {
+        var next = Joined.reminders(events, now: now, locked: model.appLock.hidesContent) {
             $0.formatted(date: .omitted, time: .shortened)
         }
         #if os(iOS)
         next = next.filter(LockScreenProof.keep)
         #endif
-        let locked = model.appLock.settings.enabled
+        let locked = model.appLock.hidesContent
         var pictures: [String: PictureSource] = [:]
         if !locked {
             for id in Set(next.map(\.eventId)) {
@@ -185,7 +185,7 @@ final class EventReminders {
             ContactPhotoImaging.thumbnail(raw, maxPixels: side).flatMap(ContactPhotoImaging.jpeg)
         }).value else { return nil }
         // App lock may have come on meanwhile: keep nothing then.
-        guard model?.appLock.settings.enabled != true else { return nil }
+        guard model?.appLock.hidesContent != true else { return nil }
         thumbnails[eventId] = (source.key, small)
         return small
     }

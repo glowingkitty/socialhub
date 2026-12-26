@@ -3,9 +3,9 @@
 // - account: email with its code, the public username (uniqueness check and suggestions) and
 //   the password; "Create account" upgrades the guest identity in place and keeps its data,
 //   including the private name entered as a guest.
+// - publicPhoto: the optional public picture (AI check), first (owner design, 23 Dec 2026).
 // - privateProfile: the private name (prefilled from the guest phase, editable, required) and the
-//   required private photo (face and AI checks).
-// - publicPhoto: the optional public photo (AI check).
+//   required face photo (face and AI checks); both optional with lockdown on (docs/specs/lockdown.md).
 // - background: the optional private and public profile backgrounds (same checks, no face;
 //   ProfileBackgrounds.swift).
 // - interests: optional interests.
@@ -17,8 +17,8 @@ import Foundation
 
 public enum SignupStep: String, CaseIterable, Sendable {
     case account
-    case privateProfile = "private"
     case publicPhoto = "public"
+    case privateProfile = "private"
     case background
     case interests
     case people
@@ -26,13 +26,25 @@ public enum SignupStep: String, CaseIterable, Sendable {
 
 public enum SignupSteps {
     /// The one place that orders the steps.
-    public static let order: [SignupStep] = [.account, .privateProfile, .publicPhoto, .background, .interests, .people]
+    public static let order: [SignupStep] = [.account, .publicPhoto, .privateProfile, .background, .interests, .people]
 
     /// The step after `step`, or nil when signup is finished.
     public static func next(after step: SignupStep) -> SignupStep? {
         guard let index = order.firstIndex(of: step), order.indices.contains(index + 1) else { return nil }
         let next = order[index + 1]
         return next == .account ? nil : next
+    }
+
+    /// The photo step that opens right after "Create account" (nil if another kind of step does).
+    public static var firstPhotoStep: ProfileImageKind? { photoKind(next(after: .account)) }
+
+    /// The photo step a signup step stands for.
+    public static func photoKind(_ step: SignupStep?) -> ProfileImageKind? {
+        switch step {
+        case .publicPhoto: .public
+        case .privateProfile: .private
+        default: nil
+        }
     }
 
     /// "Step n of m" for the steps after the account step.

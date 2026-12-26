@@ -457,7 +457,7 @@ struct RefinedSpotlightSettingView: View {
 
     /// The explanation, or that app lock pauses it.
     @MainActor static func summary(_ model: AppModel) -> String {
-        model.appLock.settings.enabled ? L10n.Settings.spotlightPaused : L10n.Settings.spotlightSummary
+        model.appLock.hidesContent ? L10n.Settings.spotlightPaused : L10n.Settings.spotlightSummary
     }
 
     var body: some View {
@@ -480,7 +480,7 @@ struct RefinedWidgetPreviewSettingView: View {
     @Environment(AppModel.self) private var model
 
     @MainActor static func summary(_ model: AppModel) -> String {
-        model.appLock.settings.enabled ? L10n.Widgets.settingPaused : L10n.Widgets.settingSummary
+        model.appLock.hidesContent ? L10n.Widgets.settingPaused : L10n.Widgets.settingSummary
     }
 
     var body: some View {

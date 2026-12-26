@@ -148,7 +148,7 @@ final class CallKitController: NSObject {
     private func named(_ uuid: UUID, _ view: CallView) {
         let update = CXCallUpdate()
         update.remoteHandle = Self.handle(view)
-        update.localizedCallerName = view.title
+        update.localizedCallerName = Self.callerName(view)
         update.hasVideo = view.media == .video
         Self.capabilities(update)
         provider.reportCall(with: uuid, updated: update)
@@ -172,12 +172,18 @@ final class CallKitController: NSObject {
     /// A call rings in or is answered: a voice message being recorded pauses (AppModel sets it).
     var beforeCall: (() -> Void)?
 
+    /// Lockdown (docs/specs/lockdown.md LD-12): the call stays answerable, but the system screen
+    /// (and Recents) shows only "SocialHub call", never who calls.
+    private static func callerName(_ view: CallView) -> String {
+        AppLockController.quietStored ? L10n.Calls.callKitFallbackTitle : view.title
+    }
+
     private func reportIncoming(_ view: CallView) {
         beforeCall?()
         let uuid = uuid(view.id)
         let update = CXCallUpdate()
         update.remoteHandle = Self.handle(view)
-        update.localizedCallerName = view.title
+        update.localizedCallerName = Self.callerName(view)
         update.hasVideo = view.media == .video
         Self.capabilities(update)
         if reported.contains(view.id) {

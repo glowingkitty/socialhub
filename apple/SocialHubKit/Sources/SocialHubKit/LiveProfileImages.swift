@@ -224,7 +224,7 @@ extension LiveSession: ProfileImageBackend {
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account, original == ownProfileImages else { return }
         var pending = status.pending
         if !status.hasPrivate {
-            if !pending, signupPhotoStep == nil { signupPhotoStep = .private }
+            if !pending, !lockdownOn, signupPhotoStep == nil { signupPhotoStep = .private }
             setOwnImage(.private, nil)
             ownMediaSync.privateKey = nil
         } else if let privateThumb {
@@ -409,7 +409,7 @@ extension LiveSession: ProfileImageBackend {
         verification = nil
     }
 
-    /// The next signup step in `SignupSteps.order`: private photo → public photo → backgrounds
+    /// The next signup step in `SignupSteps.order`: public picture → private name and face → backgrounds
     /// (LiveProfileBackgrounds.swift) → interests (LiveInterests.swift).
     // MARK: Sizes (docs/specs/profile-images.md "Sizes"; web profileImages.sized)
 
@@ -464,7 +464,7 @@ extension LiveSession: ProfileImageBackend {
         let current: SignupStep = signupBackgroundStep ? .background
             : signupPhotoStep == .public ? .publicPhoto : .privateProfile
         let next = SignupSteps.next(after: current)
-        signupPhotoStep = next == .publicPhoto ? .public : next == .privateProfile ? .private : nil
+        signupPhotoStep = SignupSteps.photoKind(next)
         signupBackgroundStep = next == .background
         if next == .interests { signupInterestsStep = true }
     }

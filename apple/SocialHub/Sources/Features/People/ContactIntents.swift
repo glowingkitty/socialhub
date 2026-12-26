@@ -68,15 +68,15 @@ struct CallableContactQuery: EntityStringQuery {
 @MainActor
 enum ContactEntities {
     private static func snapshot() async -> SpotlightSearch.Snapshot? {
-        guard let model = ContactActions.shared.model, model.spotlightEnabled, !model.appLock.settings.enabled,
+        guard let model = ContactActions.shared.model, model.spotlightEnabled, !model.appLock.hidesContent,
               ProtectedData.available, let live = model.guest.live else { return nil }
         await live.start()
-        guard model.guest.live === live, live.isSignedIn, model.spotlightEnabled, !model.appLock.settings.enabled,
+        guard model.guest.live === live, live.isSignedIn, model.spotlightEnabled, !model.appLock.hidesContent,
               ProtectedData.available, let account = live.status?.accountId else { return nil }
         model.restoreFeedCache()
         if model.spotlightContactsAccount != account { await model.loadLiveContacts() }
         guard model.guest.live === live, live.status?.accountId == account, live.isSignedIn,
-              model.spotlightEnabled, !model.appLock.settings.enabled, ProtectedData.available else { return nil }
+              model.spotlightEnabled, !model.appLock.hidesContent, ProtectedData.available else { return nil }
         return model.spotlightSnapshot
     }
 

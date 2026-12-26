@@ -226,6 +226,8 @@ public enum NotificationTexts {
             }
             return NotificationText(title: from, body: text)
         case .like:
+            // Someone in lockdown likes without a name (docs/specs/lockdown.md LD-19): blanks of the same length.
+            guard !from.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return generic(payload) }
             return NotificationText(title: likes(from: from, count: payload.count),
                                     body: preview.post.map { L10n.Notifications.quotedPost(post: $0) } ?? "")
         case .comment:

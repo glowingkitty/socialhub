@@ -67,18 +67,23 @@ final class LocalProfileTests: XCTestCase {
     }
 
     func testSignupStepsAreOrderedInOnePlace() {
-        XCTAssertEqual(SignupSteps.order, [.account, .privateProfile, .publicPhoto, .background, .interests, .people])
-        XCTAssertEqual(SignupSteps.next(after: .account), .privateProfile)
-        XCTAssertEqual(SignupSteps.next(after: .privateProfile), .publicPhoto)
-        XCTAssertEqual(SignupSteps.next(after: .publicPhoto), .background)
+        // Owner design (23 Dec 2026): the public picture first, then the private name and face.
+        XCTAssertEqual(SignupSteps.order, [.account, .publicPhoto, .privateProfile, .background, .interests, .people])
+        XCTAssertEqual(SignupSteps.next(after: .account), .publicPhoto)
+        XCTAssertEqual(SignupSteps.firstPhotoStep, .public)
+        XCTAssertEqual(SignupSteps.next(after: .publicPhoto), .privateProfile)
+        XCTAssertEqual(SignupSteps.next(after: .privateProfile), .background)
         XCTAssertEqual(SignupSteps.next(after: .background), .interests)
+        XCTAssertEqual(SignupSteps.photoKind(.privateProfile), .private)
+        XCTAssertNil(SignupSteps.photoKind(.background))
+        XCTAssertTrue(SignupSteps.progress(.publicPhoto) == (1, 5))
+        XCTAssertTrue(SignupSteps.progress(.privateProfile) == (2, 5))
         XCTAssertTrue(SignupSteps.progress(.background) == (3, 5))
         XCTAssertTrue(SignupSteps.progress(.interests) == (4, 5))
         XCTAssertEqual(SignupSteps.next(after: .interests), .people)
         XCTAssertNil(SignupSteps.next(after: .people))
-        XCTAssertTrue(SignupSteps.progress(.privateProfile) == (1, 5))
-        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 5 · photo required")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 5 · optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 1 of 5 · optional")
+        XCTAssertEqual(PrivateName.stepProgress, "Step 2 of 5 · photo required")
     }
 
     func testStaleVersionAsksAgain() {

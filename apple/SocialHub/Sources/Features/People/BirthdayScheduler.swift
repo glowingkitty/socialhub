@@ -140,6 +140,7 @@ final class BirthdayScheduler {
     static func request(_ reminder: Birthdays.Reminder, calendar: Calendar) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = reminder.title
+        QuietNotifications.apply(content) // lockdown: "New message" only
         content.sound = .default
         content.categoryIdentifier = category
         content.threadIdentifier = reminder.id

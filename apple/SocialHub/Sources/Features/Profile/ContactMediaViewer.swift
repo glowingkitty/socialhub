@@ -40,6 +40,7 @@ struct ReadOnlyProfileMediaViewer: View {
                 singlePicture
             }
         }
+        .showsLockdownNotice()
     }
 
     private var singlePicture: some View {

@@ -19,6 +19,11 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1", count: 4), NotificationPreview(from: "Anna")),
                        NotificationText(title: "Anna and 3 others liked your post", body: ""))
         XCTAssertEqual(NotificationTexts.likes(from: "Anna", count: 2), "Anna and 1 other liked your post")
+        // Someone in lockdown likes without a name (docs/specs/lockdown.md LD-19): blanks of the same length.
+        for name in ["", "     "] {
+            XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1", count: 2), NotificationPreview(from: name, post: "Sunset")),
+                           NotificationText(title: "Someone liked your post", body: ""))
+        }
         // The post's excerpt names which post (web: the same body).
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1"), NotificationPreview(from: "Anna", post: "Sunset at the lake")),
                        NotificationText(title: "Anna liked your post", body: "“Sunset at the lake”"))

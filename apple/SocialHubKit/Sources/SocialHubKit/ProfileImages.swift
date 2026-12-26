@@ -57,10 +57,35 @@ public enum ProfileImageCopy {
     public static var remove: String { L10n.Common.remove }
     public static var guidelinesLink: String { L10n.Profile.guidelinesLink }
 
-    // Signup steps: 1 is the private name (required) with the required private photo
-    // (PrivateName.swift), 2 the optional public photo.
+    // Signup steps (owner design, 23 Dec 2026): 1 the optional public picture, 2 the private name
+    // with the face photo (PrivateName.swift), both built on the real profile header.
     public static func stepTitle(_ kind: ProfileImageKind) -> String {
-        kind == .private ? PrivateName.stepTitle : L10n.Profile.stepTitlePublic
+        kind == .private ? L10n.Profile.stepTitleFace : L10n.Profile.stepTitlePublic
+    }
+
+    /// The one short line under the step (the face step's opens "How we protect it").
+    public static func shortLine(_ kind: ProfileImageKind) -> String {
+        kind == .private ? L10n.Profile.faceShortLine : L10n.Profile.publicShortLine
+    }
+
+    public static var protectLink: String { L10n.Profile.faceProtectLink }
+
+    /// "How we protect it": iPhone says "phone", iPad and Mac "device" (web `deviceWord`).
+    public static func protectBody(phone: Bool) -> String {
+        phone ? L10n.Profile.faceProtectBodyPhone : L10n.Profile.faceProtectBodyDevice
+    }
+
+    public static var ratherNot: String { L10n.Profile.faceRatherNot }
+    public static var lockdownNote: String { L10n.Profile.faceLockdownNote }
+    /// The photo button: "Choose a photo", "Checking your photo…", then "Change photo".
+    public static func photoButton(_ state: ProfileImagePickerState) -> String {
+        if state.step == "checking" { return L10n.Profile.checkingPhoto }
+        return state.isDone ? L10n.Profile.changePhoto : L10n.Profile.choosePhoto
+    }
+
+    /// The hidden file input's label (web `choosePrivatePhotoShort` / `choosePublicPhotoShort`).
+    public static func chooseShort(_ kind: ProfileImageKind) -> String {
+        kind == .private ? L10n.Profile.choosePrivatePhotoShort : L10n.Profile.choosePublicPhotoShort
     }
 
     public static func stepLead(_ kind: ProfileImageKind) -> String {
@@ -68,7 +93,7 @@ public enum ProfileImageCopy {
             : L10n.Profile.stepLeadPublic
     }
 
-    /// Photos are steps 1 and 2; the interests step follows (ProfileInterestsStep). Numbered
+    /// The picture steps are 1 and 2; the interests step follows (ProfileInterestsStep). Numbered
     /// from `SignupSteps.order`.
     public static func stepProgress(_ kind: ProfileImageKind) -> String {
         if kind == .private { return PrivateName.stepProgress }

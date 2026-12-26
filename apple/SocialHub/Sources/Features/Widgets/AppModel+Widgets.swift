@@ -73,7 +73,7 @@ extension AppModel {
 
     private func widgetSnapshot() async -> WidgetSnapshot {
         let palette = settings.palette
-        if appLock.settings.enabled { return .empty(.locked, palette: palette) }
+        if appLock.hidesContent { return .empty(.locked, palette: palette) }
         if guest.isLive, guest.live?.isSignedIn != true { return .empty(.signedOut, palette: palette) }
         let now = Date()
         let previews = widgetPreviews
@@ -224,7 +224,7 @@ struct WidgetPreviewSettingView: View {
             .buttonStyle(.pressableFlat)
             .accessibilityValue(model.widgetPreviews ? L10n.Common.on : L10n.Common.off)
             .accessibilityIdentifier("widget-previews-setting")
-            Text(model.appLock.settings.enabled ? L10n.Widgets.settingPaused : L10n.Widgets.settingSummary)
+            Text(model.appLock.hidesContent ? L10n.Widgets.settingPaused : L10n.Widgets.settingSummary)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("widget-previews-summary")

@@ -93,6 +93,29 @@ enum NotificationKeychain {
         return code
     }
 
+    // MARK: Lockdown (docs/specs/lockdown.md LD-11; shared with the Notification Service Extension)
+
+    static let quietService = "dev.socialhub.notification-style"
+
+    /// While on, every notification says only "New message". A neutral item, this device only.
+    static func setQuiet(_ on: Bool) {
+        let item = query(group: accessGroup, service: quietService, account: "generic")
+        SecItemDelete(item as CFDictionary)
+        guard on else { return }
+        var add = item
+        add[kSecValueData as String] = Data([1])
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        _ = SecItemAdd(add as CFDictionary, nil)
+    }
+
+    static func quiet() -> Bool {
+        var request = query(group: accessGroup, service: quietService, account: "generic")
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        return SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess
+    }
+
     /// This device's public key (b64url), making the key pair the first time.
     static func publicKey() -> String? {
         if let raw = load(), let key = NotificationSeal.publicKey(of: raw) { return WebAuthnJSON.base64URL(key) }
@@ -109,6 +132,7 @@ enum NotificationKeychain {
 
     /// The text for a push: the opened preview's, else the generic one (nil: keep what came).
     static func text(for payload: NotificationPayload) -> NotificationText? {
-        NotificationTexts.resolve(payload, open: open)
+        if quiet() { return QuietNotifications.generic }
+        return NotificationTexts.resolve(payload, open: open)
     }
 }

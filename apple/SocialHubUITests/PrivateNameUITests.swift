@@ -1,4 +1,4 @@
-// The private name (how you introduce yourself, end-to-end encrypted): signup step 1 with the
+// The private name (how you introduce yourself, end-to-end encrypted): signup step 2 with the
 // private photo (`-SHProfilePhotosStepPreview privateNamed|privateNameMissing|privateSaving`) and
 // Edit profile with the username next to it (`-SHProfileNamesPreview default|noPrivateName|guest|failing`).
 // Named screenshots match the web reference states in frontend/scripts/apple-reference.mjs
@@ -39,7 +39,7 @@ final class PrivateNameUITests: SocialHubUITestCase {
             XCTAssertTrue(field.exists)
             XCTAssertEqual(field.placeholderValue, "e.g. Christopher")
             XCTAssertTrue(text(app, containing: "How you introduce yourself. People you meet see it instead of your username. End-to-end encrypted.").exists)
-            XCTAssertTrue(app.buttons["Choose a private photo"].exists || element(app, "profile-image-choose-private").exists)
+            XCTAssertEqual(app.buttons["pps-choose"].label, "Choose a photo")
             field.tap()
             field.typeText("C")
             XCTAssertEqual(element(app, "preview-action").label, "name:C")
@@ -51,7 +51,7 @@ final class PrivateNameUITests: SocialHubUITestCase {
         // Signing up after the guest phase: the name entered then is kept (30 Nov 2026).
         screens("-SHProfilePhotosStepPreview", "privateFromGuest", ready: "profile-image-preview", name: "profile-photos-step") { app in
             XCTAssertEqual(app.textFields["signup-private-name"].value as? String, "Marco")
-            XCTAssertTrue(text(app, containing: "Step 1 of 5 · photo required").exists)
+            XCTAssertTrue(text(app, containing: "Step 2 of 5 · photo required").exists)
         }
         screens("-SHProfilePhotosStepPreview", "privateNameMissing", ready: "profile-image-preview", name: "profile-photos-step") { app in
             XCTAssertEqual(element(app, "signup-private-name-help").label, "Add the name you introduce yourself with.")

@@ -448,6 +448,7 @@ struct PostComposer: View {
         }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
         .onChange(of: model.guest.live?.status?.accountId) { _, _ in composer.refreshAudienceDefault(); composer.refreshAudioChoice() }
+        .onChange(of: model.lockdownOn) { _, _ in composer.refreshAudienceDefault() }
         .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
         // A strike or an appeal elsewhere (a blocked edit or comment): the standing again.
         .onChange(of: model.standingRevision) { _, _ in Task { await composer.loadStanding() } }

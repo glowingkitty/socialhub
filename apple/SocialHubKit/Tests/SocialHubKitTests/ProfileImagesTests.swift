@@ -167,12 +167,21 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageCopy.chooseAccessibility(.public), "Choose a public photo")
         XCTAssertEqual(ProfileImageCopy.note(.private), "Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.")
         XCTAssertEqual(ProfileImageCopy.note(.public), "Checked once when you upload it. Anyone can see it.")
-        // Step 1 asks for the private name with the private photo (web ProfilePhotosStep.tsx).
-        XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Introduce yourself")
+        // Step 1 is the public picture, step 2 the private name with the face photo (web ProfilePhotosStep.tsx).
+        XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Add a photo of your face")
         XCTAssertEqual(ProfileImageCopy.stepTitle(.public), "Add a public photo")
         XCTAssertEqual(ProfileImageCopy.stepLead(.private), "Add your private name and a clear photo of yourself to continue. People you’ve met will see both.")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 5 · photo required")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 5 · optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 1 of 5 · optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 2 of 5 · photo required")
+        XCTAssertEqual(ProfileImageCopy.shortLine(.private), "Only people you've met see it, encrypted.")
+        XCTAssertEqual(ProfileImageCopy.shortLine(.public), "Everyone sees this. Any picture that feels like you.")
+        XCTAssertEqual(ProfileImageCopy.protectLink, "How we protect it")
+        XCTAssertTrue(ProfileImageCopy.protectBody(phone: true).hasPrefix("Your phone checks"))
+        XCTAssertTrue(ProfileImageCopy.protectBody(phone: false).hasPrefix("Your device checks"))
+        XCTAssertFalse(ProfileImageCopy.protectBody(phone: true).localizedCaseInsensitiveContains("never goes to the cloud"))
+        XCTAssertEqual(ProfileImageCopy.ratherNot, "I'd rather not")
+        XCTAssertEqual(ProfileImageCopy.photoButton(.empty), "Choose a photo")
+        XCTAssertEqual(ProfileImageCopy.photoButton(.done(preview: "p", ai: false)), "Change photo")
         XCTAssertEqual(ProfileImageCopy.skip, "Skip for now")
         XCTAssertEqual(ProfileImageCopy.next(.private), "Continue")
         XCTAssertEqual(ProfileImageCopy.next(.public), "Continue")
@@ -394,12 +403,13 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(live.person("acct:p3")).pictureAi)
     }
 
-    func testANewSignupOpensThePhotoStepsPrivateThenPublic() async throws {
+    func testANewSignupOpensThePhotoStepsPublicThenPrivate() async throws {
         let live = session()
         try await live.signUp(email: "ari@example.org", username: "ari", password: "a long password!", verificationId: "ver1", code: "123456")
-        XCTAssertEqual(live.signupPhotoStep, .private)
-        live.nextSignupPhotoStep()
+        // Owner design (23 Dec 2026): the public picture first, then the private name and face.
         XCTAssertEqual(live.signupPhotoStep, .public)
+        live.nextSignupPhotoStep()
+        XCTAssertEqual(live.signupPhotoStep, .private)
         live.nextSignupPhotoStep()
         XCTAssertNil(live.signupPhotoStep)
         XCTAssertTrue(live.signupBackgroundStep, "the backgrounds step follows the photos")
@@ -423,6 +433,16 @@ final class ProfileImagesTests: XCTestCase {
         try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         await waitUntil { live.signupPhotoStep == .private }
         XCTAssertEqual(live.signupPhotoStep, .private)
+    }
+
+    func testLoggingInWithoutAPrivatePhotoInLockdownDoesNotAskForIt() async throws {
+        // docs/specs/lockdown.md LD-2: existing users without a face photo are not locked out.
+        bridge.imageStatus["me"] = ["private": false]
+        let live = session()
+        live.lockdownOn = true
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await live.refreshOwnProfileImages()
+        XCTAssertNil(live.signupPhotoStep)
     }
 
     func testLoggingInWithAPendingPrivatePhotoWaitsForIt() async throws {

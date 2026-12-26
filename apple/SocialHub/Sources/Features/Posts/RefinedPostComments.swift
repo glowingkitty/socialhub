@@ -79,6 +79,25 @@ enum RefinedCommentText {
     static let body = Font.lexend(15, relativeTo: .subheadline)
 }
 
+/// No public comments in lockdown (docs/specs/lockdown.md LD-18): the field says why.
+struct LockdownCommentField: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.refinedField) private var field
+    let postID: String
+
+    var body: some View {
+        Button { _ = model.refusedInLockdown(.comment) } label: {
+            Text(L10n.Posts.addComment).font(RefinedText.body).foregroundStyle(theme.muted)
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .background(field ?? theme.surfaceStrong, in: Capsule())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityIdentifier("comment-off-\(postID)")
+    }
+}
+
 /// The field: emoji in it, the round button beside it sends, or records while the field is empty.
 struct RefinedCommentField: View {
     @Environment(AppModel.self) private var model

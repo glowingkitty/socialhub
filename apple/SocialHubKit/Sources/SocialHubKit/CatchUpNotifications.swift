@@ -16,6 +16,7 @@ extension CatchUp {
         let content = UNMutableNotificationContent()
         content.title = planned.title
         content.body = planned.body
+        QuietNotifications.apply(content) // lockdown (Lockdown.swift): "New message" only
         content.sound = .default
         content.categoryIdentifier = categoryId
         content.threadIdentifier = planned.id

@@ -39,6 +39,11 @@ public enum CoreErrors {
 
     /// Computed: the sentences follow the UI language (`errors.*`, the same keys as web `errors.ts`).
     static var friendly: [(String, String)] { [
+        // Lockdown (docs/specs/lockdown.md LD-18 to LD-21): refused on this device.
+        ("lockdown_public_comment", L10n.Privacy.lockdownNoComment),
+        ("lockdown_public_like", L10n.Privacy.lockdownNoLike),
+        ("lockdown_picture_like", L10n.Privacy.lockdownNoPictureLike),
+        ("lockdown_public_post", L10n.Privacy.lockdownNoPost),
         // Group chats (docs/specs/group-chats.md); before the generic "rate_limited".
         ("community_cloud_acknowledgment_required", L10n.Groups.communityReviewCloudWarning),
         ("community_cloud_unavailable", L10n.Groups.communityReviewUnavailable),

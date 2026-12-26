@@ -27,14 +27,14 @@ extension AppModel {
                 startChat(with: id)
             case .call(let id, let video):
                 // App lock first: a call never starts behind the lock screen.
-                if appLock.settings.enabled { startChat(with: id) } else { callContact(id, video: video) }
+                if appLock.hidesContent { startChat(with: id) } else { callContact(id, video: video) }
             }
         }
     }
 
     /// Revalidate the account and kind when executing a cached system action.
     func performIndexedContactAction(_ identifier: String, call: Bool) async throws {
-        guard spotlightEnabled, !appLock.settings.enabled, ProtectedData.available, let live = guest.live else {
+        guard spotlightEnabled, !appLock.hidesContent, ProtectedData.available, let live = guest.live else {
             throw CancellationError()
         }
         await live.start()
@@ -46,7 +46,7 @@ extension AppModel {
             else { try? await live.refreshConnections() }
         }
         guard !Task.isCancelled, ContactActions.shared.model === self, spotlightEnabled,
-              !appLock.settings.enabled, ProtectedData.available, guest.live === live, live.isSignedIn, live.status?.accountId == account,
+              !appLock.hidesContent, ProtectedData.available, guest.live === live, live.isSignedIn, live.status?.accountId == account,
               let entry = spotlightSnapshot.entries[unscoped] else { throw CancellationError() }
         if call {
             guard entry.canCallInSocialHub else { throw CancellationError() }
@@ -82,7 +82,7 @@ extension AppModel {
     /// exactly like tapping that icon on their profile (including the SocialHub invite copy that
     /// icon does); without a messenger, or for Open and Call, their saved profile opens.
     private func performImportedContactAction(_ action: ContactShortcuts.Action, _ contact: SavedContact) async {
-        guard !appLock.settings.enabled else { return }
+        guard !appLock.hidesContent else { return }
         if case .message = action,
            let target = ContactReach.messageTarget(for: contact, order: messengerOrder(for: contact)) {
             await openContactMessenger(target.href, contact: contact)
@@ -112,7 +112,7 @@ extension AppModel {
                 do {
                     let id = try await live.createChat(with: personId)
                     guard guest.live === live, live.status?.accountId == account, live.isSignedIn,
-                          !appLock.settings.enabled, !isBlocked(personId) else { return }
+                          !appLock.hidesContent, !isBlocked(personId) else { return }
                     mirrorLive()
                     openChat(id)
                     startCall(id, media: media)
@@ -144,7 +144,7 @@ extension AppModel {
     /// Spotlight" is on and app lock is off; never the message text.
     func donateContactInteraction(chatId: String, call: CallMediaKind? = nil) {
         #if os(iOS)
-        guard spotlightEnabled, !appLock.settings.enabled, !AppLockController.testing,
+        guard spotlightEnabled, !appLock.hidesContent, !AppLockController.testing,
               guest.isLive, guest.live?.isSignedIn == true, let account = guest.live?.status?.accountId,
               let chat = state.conversations.first(where: { $0.id == chatId }), !GroupChats.isGroup(chat),
               let personId = chat.personIds.first, !isBlocked(personId),
@@ -161,7 +161,7 @@ extension AppModel {
     /// (same conditions as contacts; ContactDonations.donateGroup).
     func donateGroupInteraction(chatId: String) {
         #if os(iOS)
-        guard spotlightEnabled, !appLock.settings.enabled, !AppLockController.testing,
+        guard spotlightEnabled, !appLock.hidesContent, !AppLockController.testing,
               guest.isLive, guest.live?.isSignedIn == true,
               let chat = state.conversations.first(where: { $0.id == chatId }),
               GroupChats.isGroup(chat) || chat.community != nil else { return }

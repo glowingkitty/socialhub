@@ -60,6 +60,8 @@ final class CalendarSync {
 
     /// `answer == nil` removes the entry (the person left or cleared the star).
     func sync(_ event: EventItem, answer: Answer?, link: URL) async {
+        // Lockdown (docs/specs/lockdown.md LD-11): no calendar entries.
+        guard !AppLockController.quietStored else { return }
         var current = Self.mode
         if current == nil {
             guard answer != nil else { return }
@@ -98,7 +100,7 @@ final class CalendarSync {
     /// Writes changes of the event (title, time, place) to the entries this app added, in the
     /// full mode only. Only entries it created are looked up, by their stored identifier.
     func refresh(_ events: [EventItem]) {
-        guard !Self.testRun, let mode = Self.mode,
+        guard !Self.testRun, !AppLockController.quietStored, let mode = Self.mode,
               CalendarSyncPlan.refreshes(mode: mode, access: Self.access) else { return }
         for event in events {
             guard let id = CalendarAdded.entry(event), let found = store.event(withIdentifier: id) else { continue }
@@ -112,6 +114,17 @@ final class CalendarSync {
                 changed = true
             }
             if changed { try? store.save(found, span: .thisEvent, commit: true) }
+        }
+    }
+
+    /// Lockdown turned on: the entries this app added go (they can only be found again with full
+    /// access; write-only entries stay where the person can delete them).
+    func removeAll(_ events: [EventItem]) {
+        guard !Self.testRun, Self.access == .full else { return }
+        for event in events {
+            guard let id = CalendarAdded.entry(event) else { continue }
+            if let found = store.event(withIdentifier: id) { try? store.remove(found, span: .thisEvent, commit: true) }
+            CalendarAdded.remember(entry: nil, for: event)
         }
     }
 

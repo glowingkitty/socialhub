@@ -370,13 +370,16 @@ public final class LiveSession {
     @ObservationIgnored public var groupPhotoEvidence: ((PreparedProfilePhoto) async throws -> JSONValue?)?
     /// Called after a private picture upload with what happened to the badge.
     @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
-    /// After a new signup: the required private photo, then the optional public photo (nil: none open).
+    /// After a new signup: the optional public picture, then the private name and face photo (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
     /// After the photo steps of a new signup: the optional backgrounds step (step 3 of 4).
     public var signupBackgroundStep = false
     /// After the backgrounds step of a new signup: the optional interests step (step 4 of 4).
     public var signupInterestsStep = false
     public var signupPeopleStep = false
+    /// Lockdown is on (set by the app from the account's encrypted switch; docs/specs/lockdown.md
+    /// LD-2): a missing face photo then doesn't reopen the face photo step.
+    public var lockdownOn = false
     /// Own profile backgrounds on this device (accounts only; LiveProfileBackgrounds.swift).
     public internal(set) var ownBackgrounds: [ProfileImageKind: ProfileBackground] = [:]
     /// The own private picture exists but is still on its way to this device (replaced on another
@@ -2490,8 +2493,8 @@ public final class LiveSession {
             "verification_id": .string(verificationId), "code": .string(code.trimmingCharacters(in: .whitespaces)),
             "contact_discovery": .bool(contactDiscovery),
         ]))
-        // A new account: the steps after "Create account" (SignupSteps), private photo first.
-        if next.signedIn, !next.anonymous, SignupSteps.next(after: .account) == .privateProfile { signupPhotoStep = .private }
+        // A new account: the steps after "Create account" (SignupSteps), public picture first.
+        if next.signedIn, !next.anonymous, let first = SignupSteps.firstPhotoStep { signupPhotoStep = first }
         adopt(next)
         setUsername(name)
     }

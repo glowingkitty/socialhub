@@ -975,6 +975,10 @@ private struct ShellProfileLayers: View {
             if let variant = PhotoConfirmationPreview.launch {
                 PhotoConfirmationPreview.view(variant).zIndex(35)
             }
+            if let preview = LockdownPreviews.launch {
+                LockdownPreviewLayer(component: preview.component, variant: preview.variant)
+                    .zIndex(35)
+            }
             if let variant = ProfileNamesPreviews.launch {
                 ProfileNamesPreviewLayer(variant: variant)
                     .zIndex(35)

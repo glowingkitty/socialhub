@@ -205,7 +205,7 @@ final class SpotlightSearch: NSObject, CSSearchableIndexDelegate {
 
 extension AppModel {
     var spotlightSnapshot: SpotlightSearch.Snapshot {
-        guard spotlightEnabled, !appLock.settings.enabled, let live = guest.live,
+        guard spotlightEnabled, !appLock.hidesContent, let live = guest.live,
               live.isSignedIn, let account = live.status?.accountId else { return .init(account: nil) }
         var snapshot = SpotlightSearch.Snapshot(account: account)
         // Observe photo loads that keep the same key.
@@ -263,7 +263,7 @@ extension AppModel {
     /// Avoid interpreting a locked device or a session still opening as a sign-out.
     func updateSpotlightIndex(reindex: Bool = false) -> Task<Bool, Never>? {
         guard !AppLockController.testing, ContactActions.shared.model === self else { return nil }
-        if !spotlightEnabled || appLock.settings.enabled {
+        if !spotlightEnabled || appLock.hidesContent {
             return SpotlightSearch.shared.update(.init(account: nil))
         }
         guard ProtectedData.available, let live = guest.live, live.phase != .starting, live.phase != .failed else { return nil }
@@ -271,7 +271,7 @@ extension AppModel {
     }
 
     func refreshSpotlightIndex() async -> Bool {
-        if !spotlightEnabled || appLock.settings.enabled {
+        if !spotlightEnabled || appLock.hidesContent {
             return await updateSpotlightIndex()?.value ?? true
         }
         guard ContactActions.shared.model === self, ProtectedData.available,
@@ -298,14 +298,14 @@ extension AppModel {
         case .profile:
             guard route.id.hasPrefix(LiveMirror.personPrefix), !isBlocked(route.id),
                   let entry = try? await live.directoryPerson(route.id),
-                  !Task.isCancelled, spotlightEnabled, !appLock.settings.enabled,
+                  !Task.isCancelled, spotlightEnabled, !appLock.hidesContent,
                   live.isSignedIn, live.status?.accountId == account, !isBlocked(route.id) else { return false }
             rememberDirectoryPerson(entry)
             openScannedProfile(route.id)
             return true
         case .post:
             guard let post = try? await live.referencedPost(route.id),
-                  !Task.isCancelled, spotlightEnabled, !appLock.settings.enabled,
+                  !Task.isCancelled, spotlightEnabled, !appLock.hidesContent,
                   live.isSignedIn, live.status?.accountId == account, !isBlocked(post.authorId) else { return false }
             referencedPosts[post.id] = post
             if section != .posts { select(.posts) }
@@ -324,7 +324,7 @@ extension AppModel {
     }
 
     func openSpotlightResult(_ identifier: String, snapshot: SpotlightSearch.Snapshot) -> Bool {
-        guard ContactActions.shared.model === self, spotlightEnabled, !appLock.settings.enabled, ProtectedData.available,
+        guard ContactActions.shared.model === self, spotlightEnabled, !appLock.hidesContent, ProtectedData.available,
               snapshot.account == guest.live?.status?.accountId,
               let unscoped = snapshot.resolve(identifier), let entry = snapshot.entries[unscoped] else { return false }
         let destination: (AppSection, Route)
@@ -371,7 +371,7 @@ struct SpotlightSettingView: View {
             .buttonStyle(.pressableFlat)
             .accessibilityValue(model.spotlightEnabled ? L10n.Common.on : L10n.Common.off)
             .accessibilityIdentifier("spotlight-search-setting")
-            Text(model.appLock.settings.enabled
+            Text(model.appLock.hidesContent
                  ? L10n.Settings.spotlightPaused
                  : L10n.Settings.spotlightSummary)
                 .font(.lexend(10.4)).foregroundStyle(theme.muted)
