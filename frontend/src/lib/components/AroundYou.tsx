@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import type { EventItem, Person, SpaceItem } from "#lib/types";
+import type { EventItem, GeoPoint, Person, SpaceItem } from "#lib/types";
 import { NEARBY_KM, placementOf } from "#lib/circle-order";
 import { distanceKm } from "#lib/list-groups";
 import { gatheringPoint } from "#lib/gathering-geo";
@@ -64,17 +64,17 @@ function rotate<T>(items: T[], block: number, count: number): T[] {
 
 /** Nearby picks for the break after block `block` (each break shows the next few). */
 export function aroundYouPicks(
-  { me, people, events, spaces, city }: { me: Person; people: Person[]; events: EventItem[]; spaces: SpaceItem[]; city: string },
+  { me, people, events, spaces, city, point }: { me: Person; people: Person[]; events: EventItem[]; spaces: SpaceItem[]; city: string; point?: GeoPoint },
   block: number,
 ): AroundYouPicks {
-  const centre = knownCity(city);
+  const centre = knownCity(city) ?? point;
   const near = (item: EventItem | SpaceItem) => {
     if (!centre) return true;
     return distanceKm(gatheringPoint(item), centre) <= NEARBY_KM;
   };
   const nearbyPeople = people
-    .filter((person) => person.id !== me.id && placementOf(person, city).nearby)
-    .sort((a, b) => placementOf(a, city).circle - placementOf(b, city).circle || a.id.localeCompare(b.id));
+    .filter((person) => person.id !== me.id && placementOf(person, city, point).nearby)
+    .sort((a, b) => placementOf(a, city, point).circle - placementOf(b, city, point).circle || a.id.localeCompare(b.id));
   return {
     people: rotate(nearbyPeople, block, 4),
     events: rotate(events.filter(near), block, 2),

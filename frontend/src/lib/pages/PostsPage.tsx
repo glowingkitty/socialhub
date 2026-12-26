@@ -33,6 +33,7 @@ import { usePage } from "#lib/router";
 import { demo, ui, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
 import { me as sampleMe } from "#lib/fixtures";
+import { shownAround } from "#lib/shown-around";
 import type { Person, Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
@@ -136,6 +137,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
   // The filler follows the real feed only once it is complete (no older real posts left to load).
   const filler = guestPreview || (FILLER_MIXED && !backend().posts.hasOlder?.()) ? fillerPosts : [];
   const me = guestPreview ? sampleMe : demo.me;
+  const around = guestPreview ? { city: circleContext(me).city, point: undefined } : shownAround();
   const dateOfPost = (post: Post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, now);
   const ownPosts = source.filter((post) => !guestPreview && post.authorId === me.id).sort((a, b) =>
     (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
@@ -177,9 +179,9 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
       ? [...groupByNewest(realEntries, (post) => dateOfPost(post), now),
         ...fillerGroups(groupByNewest(keptFiller, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, DEMO_TODAY), DEMO_TODAY))]
       : [...(guestPreview
-        ? groupByPlace("posts", realEntries, (post) => post.location ? { city: post.location.label, point: post.location } : null, circleContext(me).city)
-        : groupByCircles("posts", realEntries, authorOf, circleContext(me).city)),
-        ...fillerGroups(groupByCircles("posts", keptFiller, authorOf, circleContext(me).city))];
+        ? groupByPlace("posts", realEntries, (post) => post.location ? { city: post.location.label, point: post.location } : null, around.city, undefined, undefined, around.point)
+        : groupByCircles("posts", realEntries, authorOf, around.city, around.point)),
+        ...fillerGroups(groupByCircles("posts", keptFiller, authorOf, around.city, around.point))];
 
   const openPosts = state.openPosts.map((id) => [...source, ...publicPosts, ...filler].find((post) => post.id === id)).filter((post) => !!post);
 

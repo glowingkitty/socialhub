@@ -55,6 +55,7 @@ import { DEMO_TODAY, distanceKm, eventDate, flatList, groupByPlace, groupByUpcom
 import { knownCity } from "#lib/places";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
+import { shownAround } from "#lib/shown-around";
 import type { EventItem } from "#lib/types";
 import { REFINED } from "#lib/refined";
 import { EventFilterSheet } from "#lib/components/GatheringFilterSheet";
@@ -183,7 +184,8 @@ export default function EventsPage({
     ? { latitude: item.latitude, longitude: item.longitude } : undefined;
   const today = REAL_BACKEND ? new Date() : DEMO_TODAY;
   const narrowed = eventNarrowingCount(state.narrowing) > 0;
-  const cityHere = knownCity(circleContext(sample ? sampleMe : demo.me).city);
+  const around = sample ? { city: circleContext(sampleMe).city, point: knownCity(circleContext(sampleMe).city) } : shownAround();
+  const cityHere = around.point;
   const listed = allItems.filter(
     (item) =>
       (!narrowed || (matchesWhen(state.narrowing.when, itemEventDate(item)?.getTime() ?? NaN, item.endsAt ? Date.parse(item.endsAt) : undefined, today) &&
@@ -202,13 +204,13 @@ export default function EventsPage({
   // Sessions of a conference are never pins: the conference is one.
   const mapItems = items.filter((item) => !item.parentEventId && (!item.body || item.latitude !== undefined));
   const sort = profileView?.sort ?? sortOf("events");
-  const here = circleContext(sample ? sampleMe : demo.me).city;
+  const here = around.city;
   const group = (list: EventItem[], filler: boolean): ListGroup<EventItem>[] =>
     sort === "upcoming"
       ? groupByUpcoming(list, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !filler ? new Date() : DEMO_TODAY)
       : sort === "name"
         ? flatList(list, (a, b) => a.title.localeCompare(b.title))
-        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here);
+        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here, undefined, undefined, around.point);
   const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
   const byDate = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
   // "My upcoming events" tops the unfiltered Events tab, whatever city they are in.
