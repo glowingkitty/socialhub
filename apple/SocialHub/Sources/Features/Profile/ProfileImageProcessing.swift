@@ -52,6 +52,9 @@ enum ProfileImageProcessing {
     }
 
     static func suggestFaceCrop(_ data: Data) async -> CropPoint {
+        #if DEBUG
+        if SignupTestCore.active { return .center }
+        #endif
         do {
             let (_, size) = try open(data)
             guard let box = try await PrivatePhotoChecks.shared.face(in: data) else { return .center }
