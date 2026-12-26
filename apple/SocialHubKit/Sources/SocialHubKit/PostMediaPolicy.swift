@@ -54,6 +54,13 @@ public enum PostTextLimit {
 
     public static func isOver(_ text: String) -> Bool { characters(text) > limit }
 
+    /// UTF-16 offset where the post's own limit is passed; nil within it.
+    public static func overflowStart(_ text: String) -> Int? {
+        let scalars = text.unicodeScalars
+        guard let end = scalars.index(scalars.startIndex, offsetBy: limit, limitedBy: scalars.endIndex), end < scalars.endIndex else { return nil }
+        return text.utf16.distance(from: text.utf16.startIndex, to: end)
+    }
+
     /// "2,000 / 2,200" from 2,000 characters; above the limit "5 characters over the limit of
     /// 2,200. Shorten your post to share it."; nil below 2,000.
     public static func counter(_ text: String) -> String? {

@@ -293,7 +293,7 @@ final class ModerationTests: XCTestCase {
         let rows: [JSONValue] = [
             ["id": "c2", "author": "rowan", "author_id": "u2", "text": "Two", "body_access": "available", "met_author": false],
             ["id": "c1", "author": "lena", "author_id": "u1", "text": "One", "body_access": "available", "met_author": true,
-             "edited_at": "2026-11-30T09:12:00Z"],
+             "edited_at": "2026-11-30T09:12:00Z", "created_at": "2026-11-30T09:10:00Z"],
             ["id": "c0", "author": "x", "body_access": "sealed"],
         ]
         let comments = LivePosts.comments(rows) { "acct:" + $0 }
@@ -301,6 +301,8 @@ final class ModerationTests: XCTestCase {
         XCTAssertEqual(comments[0].authorId, "acct:u1")
         XCTAssertEqual(comments[0].metAuthor, true)
         XCTAssertNotNil(comments[0].editedAt)
+        XCTAssertEqual(comments[0].createdAt, LivePosts.date("2026-11-30T09:10:00Z"))
+        XCTAssertNil(comments[1].createdAt)
         XCTAssertEqual(comments[1].metAuthor, false)
         // A comment inherits the post's audience.
         XCTAssertEqual(LivePosts.replyArgs(parent: "p", audience: "close", text: "Hi")["audience"], "close")

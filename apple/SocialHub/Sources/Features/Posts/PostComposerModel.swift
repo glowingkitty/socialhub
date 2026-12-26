@@ -86,10 +86,16 @@ private final class ProgressThrottle: @unchecked Sendable {
     }
 }
 
+struct PostPlacePicture: Equatable {
+    let path: String
+    let key: String
+}
+
 @MainActor
 @Observable
 final class PostComposerModel {
-    enum Picker: Equatable { case audience, location, camera, audio, project, poll, scheduled, publicAudio }
+    /// `add` and `event` belong to the refined post box.
+    enum Picker: Equatable { case audience, location, camera, audio, project, poll, scheduled, publicAudio, add, event }
 
     /// A tile still being prepared (a video being transcoded).
     struct PreparingTile: Identifiable, Equatable {
@@ -292,6 +298,10 @@ final class PostComposerModel {
     private var paidScheduleAt: Date?
     var answeringPaid = false
     var held = false
+    /// Refined post box: the time set for this post; Post then reads "Schedule".
+    var scheduleAt: Date?
+    /// Refined post box: the picture of the chosen event or space, on the place button.
+    var placePicture: PostPlacePicture?
     var restored = false
     /// Items the check flagged in this draft, by content hash: never sent again.
     var flagged: [FlaggedMedia] = []
@@ -779,6 +789,8 @@ final class PostComposerModel {
         paidQuestion = nil
         paidScheduleTargets = nil
         paidScheduleAt = nil
+        scheduleAt = nil
+        placePicture = nil
         restored = false
         error = ""
         draftId = nil
@@ -1063,9 +1075,55 @@ final class PostComposerModel {
     func removeLocation() {
         locationRequest += 1
         place = nil
+        placePicture = nil
         location = nil
         locating = ""
         picker = nil
+    }
+
+    /// One tap in the shared place picker (web `pickPlace`). An event or space without a public spot
+    /// is linked instead.
+    func pickPlace(_ choice: PlaceChoice, picture: PostPlacePicture?) {
+        placePicture = picture
+        switch choice {
+        case .country(let only):
+            if let spot = PostPlacePick.countryLocation(only.name) { chooseCountry(spot) }
+        case .city(let city):
+            pickCity(city)
+        case .place(let spot):
+            choosePlace(spot)
+        case .event(let mention, let venue, let isPublic), .space(let mention, let venue, let isPublic):
+            guard var spot = venue, spot.point != nil else {
+                placePicture = nil
+                projectReference = mention
+                return
+            }
+            // A private event's name stays out of the post: only its venue shows.
+            if isPublic { spot.name = mention.name }
+            choosePlace(spot)
+        }
+    }
+
+    private func pickCity(_ city: MeetingPlace) {
+        // The country stays that of the picked place, not the profile's.
+        if place?.city != city.name { place = nil }
+        guard let centre = city.point else {
+            Task { await chooseCity() }
+            return
+        }
+        locationRequest += 1
+        locating = ""
+        error = ""
+        location = PostPlacePick.cityLocation(city.name, centre: centre)
+    }
+
+    /// Where the text gets too long, for the post itself or a chosen network (UTF-16 offset).
+    var overflowStart: Int? {
+        let own = PostTextLimit.overflowStart(text)
+        guard crossPublic, let other = TextOverflow.of(channels: crossChannels, selected: crossSelected, problems: crossProblems) else { return own }
+        // The networks get the text without the spaces around it.
+        let lead = text.prefix { $0.isWhitespace }.utf16.count
+        return min(own ?? .max, other.from + lead)
     }
 
     // MARK: Photo edits

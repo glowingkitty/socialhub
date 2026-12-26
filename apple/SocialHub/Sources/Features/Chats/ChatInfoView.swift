@@ -460,6 +460,7 @@ struct ChatBlockedNote: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
+        .frame(maxWidth: RefinedDesign.isOn ? 672 : .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-blocked")
     }

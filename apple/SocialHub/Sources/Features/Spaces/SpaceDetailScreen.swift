@@ -6,7 +6,8 @@
 // Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (selected / panel-only), SpacesPage.css, frontend/src/lib/components/InterestChips.tsx,
 // frontend/src/lib/components/CommunityMap.tsx (single place), frontend/src/lib/demo.ts (toggleSpace)
 // Web counterparts: frontend/src/lib/pages/SpacesPage.tsx (space detail, tabs About, Events,
-// Communities, People met here), SpaceCommunities.tsx, GatheringShare.tsx (share sheet).
+// Communities, People met here), SpaceCommunities.tsx, GatheringShare.tsx (share sheet); refined:
+// SpaceOpen.tsx (RefinedSpacePage.swift).
 import SwiftUI
 import SocialHubKit
 
@@ -34,11 +35,19 @@ struct SpaceDetailScreen: View {
     @State private var tab: Tab = .about
 
     var body: some View {
-        GatheringDetailPage(identifier: "space-detail") {
-            if let space = model.space(spaceId) { content(space) }
-            else { GatheringUnavailable(kind: .space) }
-        }
+        page
         .overlay { CatalogRemovalView(presentation: $removal) }
+    }
+
+    @ViewBuilder private var page: some View {
+        if RefinedDesign.isOn, let space = model.space(spaceId) {
+            RefinedSpacePage(space: space, query: query, removal: $removal).id(spaceId)
+        } else {
+            GatheringDetailPage(identifier: "space-detail") {
+                if let space = model.space(spaceId) { content(space) }
+                else { GatheringUnavailable(kind: .space) }
+            }
+        }
     }
 
     private func content(_ space: SpaceItem) -> some View {
@@ -258,21 +267,27 @@ private struct SpaceExplainer<Action: View>: View {
 
 /// "People met here": everyone you met at this space, read from this device's encrypted contacts
 /// and meeting records and filtered here; only you see it and nothing is sent anywhere.
-private struct SpacePeopleMetView: View {
+struct SpacePeopleMetView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let space: String
+    /// Inside a section of the refined page.
+    var opened = false
 
     var body: some View {
         let eventSpaces = Dictionary(model.catalogEvents.map { ($0.id, $0.spaceId) }, uniquingKeysWith: { first, _ in first })
         let met = PeopleMetHere.entries(space: space, eventSpaces: eventSpaces,
                                         people: model.shownPeople, contacts: model.state.contacts)
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                IconView(.people, size: 20).foregroundStyle(theme.ink).accessibilityHidden(true)
-                Text(L10n.Spaces.metTitle).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
+            if opened {
+                RefinedSectionHeader(icon: .mapPinned, title: L10n.Spaces.metTitle)
+            } else {
+                HStack(spacing: 8) {
+                    IconView(.people, size: 20).foregroundStyle(theme.ink).accessibilityHidden(true)
+                    Text(L10n.Spaces.metTitle).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
             }
             if met.isEmpty {
                 Text(L10n.Spaces.metEmpty).font(.lexend(14.4)).foregroundStyle(theme.muted)
@@ -287,7 +302,7 @@ private struct SpacePeopleMetView: View {
                 }
             }
         }
-        .padding(16)
+        .padding(opened ? 0 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("space-met")
@@ -309,7 +324,7 @@ private struct SpacePeopleMetView: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
+            .background(RoundedRectangle(cornerRadius: opened ? 30 : 14, style: .continuous).fill(theme.surfaceSoft))
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

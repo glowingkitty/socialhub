@@ -185,7 +185,7 @@ struct PostsScreen: View {
         let shownPosts = PostPaging.posts(of: page.rows)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let available = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
-        let columns = CollectionLayout.columns(for: available)
+        let columns = PostsMediaGrid.columns(for: available)
         let ownRow = grid ? model.latestOwnMediaRow(filter: filter, audience: visibility, columns: columns) : []
         let gallery = (grid ? ownRow : pinned.map { [$0] } ?? []) + ordered
         let columnWidth = min(available, grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth)
@@ -216,7 +216,7 @@ struct PostsScreen: View {
                 }
                 if !grid, let pinned {
                     VStack(alignment: .leading, spacing: 0) {
-                        LatestOwnHeading()
+                        LatestOwnHeading(post: pinned)
                         // The AI filter collapses (never hides) it, with "Show post" (web `pinnedCollapsed`).
                         if AiMediaFilter.collapsesPinned(pinned, hide: model.hideAiMedia) && showPinned != pinned.id {
                             LatestOwnCollapsed { showPinned = pinned.id }
@@ -258,7 +258,7 @@ struct PostsScreen: View {
                                 // Posts in a row keep the list's gap between cards (web `.post-list` gap).
                                 let afterPost = !grid && entry.offset > 0 && page.rows[entry.offset - 1].isItems && entry.element.isItems
                                 feedRow(entry.element, grid: grid, columns: columns, gallery: gallery, width: columnWidth, more: more)
-                                    .padding(.top, afterPost ? (metrics.wide ? 26 : 21) : 0)
+                                    .padding(.top, afterPost ? PostFeedGap.value(wide: metrics.wide) : 0)
                             }
                         }
                     }
@@ -352,10 +352,8 @@ struct PostsScreen: View {
     private func feedRow(_ row: PostPaging.FeedRow<Post>, grid: Bool, columns: Int, gallery: [Post], width: CGFloat,
                          more: ShowMorePostsButton) -> some View {
         switch row {
-        case .heading(_, let heading, let first):
-            GroupHeadingView(heading: heading)
-                .padding(.top, first ? (metrics.wide ? 30 : 22) : (metrics.wide ? 46 : 34))
-                .padding(.bottom, metrics.wide ? 24 : 18)
+        case .heading(let key, let heading, let first):
+            PostGroupHeading(key: key, heading: heading, first: first)
         case .items(let posts, _, _):
             if grid {
                 PostsMediaGrid(posts: posts, columns: columns, gallery: gallery, revealFocus: $revealFocus)
@@ -376,22 +374,9 @@ struct PostsScreen: View {
         BottomSheet(close: closeCreatePostSheet) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text(L10n.A11y.createPost)
-                            .font(.lexend(20, .bold))
-                            .accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        Button(action: closeCreatePostSheet) {
-                            Text(verbatim: "×")
-                                .font(.lexend(20.8))
-                                .frame(width: 34, height: 34)
-                                .background(Circle().fill(theme.surfaceSoft))
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(L10n.A11y.closeNewItem)
-                        .accessibilityIdentifier("post-create-close")
-                    }
-                    PostComposer(sharedComposer: composer, onSent: closeCreatePostSheet)
+                    // Refined design: the box brings its own ×.
+                    if !RefinedDesign.isOn { createPostHeader }
+                    PostComposer(sharedComposer: composer, onClose: closeCreatePostSheet, onSent: closeCreatePostSheet)
                 }
                 .padding(16)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { createSheetHeight = $0 }
@@ -404,6 +389,24 @@ struct PostsScreen: View {
             .accessibilityIdentifier("post-create-sheet")
         }
         .holdsSectionModal()
+    }
+
+    private var createPostHeader: some View {
+        HStack {
+            Text(L10n.A11y.createPost)
+                .font(.lexend(20, .bold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Button(action: closeCreatePostSheet) {
+                Text(verbatim: "×")
+                    .font(.lexend(20.8))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(theme.surfaceSoft))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(L10n.A11y.closeNewItem)
+            .accessibilityIdentifier("post-create-close")
+        }
     }
 
     private func closeCreatePostSheet() {

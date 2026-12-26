@@ -252,12 +252,22 @@ struct Breadcrumb: View {
     /// (web bars-offset.css); reduced motion only fades.
     private var tucked: Bool { chrome.backAtTop && chrome.hidden }
     var body: some View {
-        button
+        look
             .opacity(tucked ? 0 : 1)
             .offset(y: tucked && !reduced ? -80 : 0)
             .allowsHitTesting(!tucked)
             .accessibilityHidden(tucked)
             .animation(reduced ? .easeInOut(duration: 0.2) : Motion.chrome, value: tucked)
+    }
+
+    @ViewBuilder private var look: some View {
+        if RefinedDesign.isOn {
+            RefinedBackPill(title: title, action: action)
+                .accessibilityLabel(L10n.A11y.backTo(label: title))
+                .accessibilityIdentifier(identifier)
+        } else {
+            button
+        }
     }
 
     private var button: some View {

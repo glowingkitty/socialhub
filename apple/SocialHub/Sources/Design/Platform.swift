@@ -131,7 +131,7 @@ struct PostViewerOverlayHost: ViewModifier {
     func body(content: Content) -> some View {
         ZStack {
             content
-                .blur(radius: presentation.entry == nil ? 0 : 7)
+                .blur(radius: presentation.entry == nil || RefinedDesign.isOn ? 0 : 7)
                 .allowsHitTesting(presentation.entry == nil)
                 .accessibilityHidden(presentation.entry != nil)
             if let entry = presentation.entry {

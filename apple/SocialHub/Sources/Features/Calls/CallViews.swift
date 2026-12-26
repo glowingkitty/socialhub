@@ -702,12 +702,19 @@ struct ChatCallButton: View {
             // voice call, press and hold starts a video call at once with a haptic tick. The camera
             // can still be switched on inside a voice call. On the Mac a right-click offers it too.
             let busy = model.calls?.current.map { $0.phase != .ended } ?? false
-            Image(systemName: held ? "video.fill" : "phone.fill").font(.system(size: 17))
-                .foregroundStyle(held ? theme.inverse : theme.accent)
+            let refined = RefinedDesign.isOn
+            Group {
+                if refined {
+                    RefinedIcon(held ? .video : .phone, size: 20)
+                } else {
+                    Image(systemName: held ? "video.fill" : "phone.fill").font(.system(size: 17))
+                }
+            }
+                .foregroundStyle(held ? theme.inverse : refined ? theme.ink : theme.accent)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(held ? theme.accent : theme.surface))
-                .overlay(Circle().strokeBorder(theme.line))
-                .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                .background(Circle().fill(held ? theme.accent : refined ? theme.surfaceStrong : theme.surface))
+                .overlay(Circle().strokeBorder(refined ? .clear : theme.line))
+                .shadow(color: refined ? .clear : .black.opacity(0.12), radius: 4, y: 2)
                 .scaleEffect(held ? 1.08 : 1)
                 .animation(.easeOut(duration: 0.14), value: held)
                 .contentShape(Circle())
@@ -752,13 +759,15 @@ struct LockedChatCallButton: View {
             withAnimation(Motion.fade) { hint = true }
             AccessibilityNotification.Announcement(reason).post()
         } label: {
-            Image(systemName: "phone.fill").font(.system(size: 17))
-                .foregroundStyle(theme.accent)
+            Group {
+                if RefinedDesign.isOn { RefinedIcon(.phone, size: 20) } else { Image(systemName: "phone.fill").font(.system(size: 17)) }
+            }
+                .foregroundStyle(RefinedDesign.isOn ? theme.ink : theme.accent)
                 .opacity(0.45)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(theme.surfaceStrong))
-                .overlay(Circle().strokeBorder(theme.line))
-                .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                .overlay(Circle().strokeBorder(RefinedDesign.isOn ? .clear : theme.line))
+                .shadow(color: RefinedDesign.isOn ? .clear : .black.opacity(0.12), radius: 4, y: 2)
         }
         .buttonStyle(.pressable)
         .overlay(alignment: .topTrailing) {

@@ -139,12 +139,21 @@ public struct CrosspostProblem: Hashable, Sendable {
     public var text: String
     public var constraint: String?
     public var attachment: Int?
+    /// Text too long (`constraint == "text"`): the platform's limit, how far over, and the UTF-16
+    /// offset where it stops counting (the core's `overflow_start`).
+    public var limit: Int?
+    public var overBy: Int?
+    public var overFrom: Int?
 
-    public init(blocks: Bool, text: String, constraint: String? = nil, attachment: Int? = nil) {
+    public init(blocks: Bool, text: String, constraint: String? = nil, attachment: Int? = nil,
+                limit: Int? = nil, overBy: Int? = nil, overFrom: Int? = nil) {
         self.blocks = blocks
         self.text = text
         self.constraint = constraint
         self.attachment = attachment
+        self.limit = limit
+        self.overBy = overBy
+        self.overFrom = overFrom
     }
 
     /// The core's `crosspost_check` answer: `{channel id: [{level, text}]}`.
@@ -153,7 +162,8 @@ public struct CrosspostProblem: Hashable, Sendable {
         for (id, list) in json.object ?? [:] {
             out[id] = (list.array ?? []).compactMap { item in
                 item["text"].text.map { CrosspostProblem(blocks: item["level"].string == "block", text: $0,
-                                                         constraint: item["constraint"].text, attachment: item["attachment"].int) }
+                                                         constraint: item["constraint"].text, attachment: item["attachment"].int,
+                                                         limit: item["limit"].int, overBy: item["over_by"].int, overFrom: item["over_from"].int) }
             }
         }
         return out

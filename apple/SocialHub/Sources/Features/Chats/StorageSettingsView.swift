@@ -281,7 +281,7 @@ struct StorageSettingsView: View {
 }
 
 /// A stored file's picture: the stored thumb of a photo or video, else an icon for the type.
-private struct StoredMediaThumb: View {
+struct StoredMediaThumb: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let item: MediaSyncLogic.UsageItem
