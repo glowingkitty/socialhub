@@ -64,7 +64,7 @@ final class WideShellControlsUITests: XCTestCase {
 
     func testVoiceSummaryReportsLoadingGenerationAndFailure() {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHAppearance", "light",
                                "-SHSection", "chats", "-SHTestTranscriber", "-SHTestVoiceSummary",
                                "-SHTestSummaryProgress", "-SHTestSummaryError", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
@@ -85,7 +85,7 @@ final class WideShellControlsUITests: XCTestCase {
 
     func testPrivacyPolicyExplainsPublicHashMatching() {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"]
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHAppearance", "light"]
         app.launch()
         let menu = app.buttons["open-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10))
@@ -153,7 +153,7 @@ final class WideShellControlsUITests: XCTestCase {
 
     func testChatHeaderOpensTheProfile() {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats",
                                "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
@@ -217,7 +217,7 @@ final class WideShellControlsUITests: XCTestCase {
     func testGroupChatPinnedHistoryAndMessageFocus() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "chats",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()
@@ -254,7 +254,7 @@ final class WideShellControlsUITests: XCTestCase {
     func testStandaloneChatLinkCard() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "chats",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()
@@ -279,7 +279,7 @@ final class WideShellControlsUITests: XCTestCase {
     func testWideShellLayoutHoverAndKeyboard() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
-            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                    "-SHAppearance", appearance, "-SHSection", "posts",
                                    "-ApplePersistenceIgnoreState", "YES"]
             app.launch()

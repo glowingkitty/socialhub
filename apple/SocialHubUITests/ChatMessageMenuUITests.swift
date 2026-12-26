@@ -176,7 +176,7 @@ final class ChatMessageMenuUITests: XCTestCase {
 
     private func launchChat() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHAppearance", "light", "-SHSection", "chats", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let chat = app.buttons["chat-christopher"]
