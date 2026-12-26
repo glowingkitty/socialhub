@@ -105,6 +105,8 @@ struct PeopleFilterSetupSheet: View {
     @State private var drafts: [InterestVisibility: Draft] = [:]
     @State private var edited: Set<InterestVisibility> = []
     @State private var busy = false
+    /// Saving replaces the stored details, so nothing can be typed or saved before they are here.
+    @State private var ready = false
     @State private var error: String?
     @FocusState private var focused: Bool
 
@@ -137,7 +139,7 @@ struct PeopleFilterSetupSheet: View {
                 .background(Capsule().fill(theme.accent))
         }
         .buttonStyle(.pressable)
-        .disabled(busy)
+        .disabled(busy || !ready)
         .accessibilityIdentifier("people-setup-save")
     }
 
@@ -156,27 +158,48 @@ struct PeopleFilterSetupSheet: View {
                                 hint(audience == .public ? L10n.People.setupPublicHint : L10n.People.setupPrivateHint)
                                 if audience == .private {
                                     FilterChip(title: L10n.People.setupCopy, selected: false, identifier: "people-setup-copy", action: copy)
+                                        .disabled(busy || !ready)
                                 }
                             }
                             if readOnly {
                                 hint(L10n.People.setupPublicAccount)
                             } else {
-                                editField
+                                editField.disabled(busy || !ready)
                             }
                             if let error {
                                 Text(error).font(.lexend(13)).foregroundStyle(theme.accent)
                                     .accessibilityIdentifier("people-setup-error")
+                            } else if !ready {
+                                hint(L10n.Common.loading)
+                                    .accessibilityIdentifier("people-setup-loading")
                             }
             }
         }
         .onAppear {
             audience = field == .birthYear ? .private : .public
-            interests = Interests.ownInterests(model.ownPerson)
-            drafts = [
-                .public: Draft(field, profile: model.ownPerson.filterProfile),
-                .private: Draft(field, profile: model.ownPerson.privateFilterProfile),
-            ]
+            showStored()
+            // The demo has everything on the device.
+            ready = !model.guest.isLive
         }
+        .task {
+            guard model.guest.isLive else { return }
+            do {
+                try await model.loadPeopleFilterDetails()
+                showStored()
+                ready = true
+            } catch {
+                guard !Task.isCancelled else { return }
+                self.error = Interests.errorText(error, fallback: L10n.Common.errorGeneric)
+            }
+        }
+    }
+
+    private func showStored() {
+        interests = Interests.ownInterests(model.ownPerson)
+        drafts = [
+            .public: Draft(field, profile: model.ownPerson.filterProfile),
+            .private: Draft(field, profile: model.ownPerson.privateFilterProfile),
+        ]
     }
 
     @ViewBuilder private var editField: some View {
@@ -258,7 +281,7 @@ struct PeopleFilterSetupSheet: View {
         FilterChip(title: label, selected: audience == scope, identifier: "people-setup-\(scope.rawValue)") {
             focused = false
             audience = scope
-            error = nil
+            if ready { error = nil }
         }
         .disabled(busy)
     }
