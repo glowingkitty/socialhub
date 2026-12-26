@@ -84592,6 +84592,24 @@
       },
       "comment": "Title of the sheet while lockdown mode is on"
     },
+    "privacy.lockdownOpen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still changing your settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Einstellungen werden noch geändert"
+          }
+        }
+      },
+      "comment": "Line under Lockdown mode in Settings while some of its settings haven't been changed yet"
+    },
     "privacy.lockdownPlacesBlur": {
       "extractionState": "manual",
       "localizations": {

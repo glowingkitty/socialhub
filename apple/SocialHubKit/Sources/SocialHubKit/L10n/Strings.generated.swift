@@ -9556,6 +9556,8 @@ extension L10n {
         public static var lockdownOffTitle: String { L10n.string("privacy.lockdownOffTitle", "Turn off lockdown?") }
         /// Lockdown is on
         public static var lockdownOnTitle: String { L10n.string("privacy.lockdownOnTitle", "Lockdown is on") }
+        /// Still changing your settings
+        public static var lockdownOpen: String { L10n.string("privacy.lockdownOpen", "Still changing your settings") }
         /// City only
         public static var lockdownPlacesBlur: String { L10n.string("privacy.lockdownPlacesBlur", "City only") }
         /// Delete
