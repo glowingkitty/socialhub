@@ -101,6 +101,9 @@ extension AppModel {
         NameCorrections.shared.clear()
         clearChatListCache()
         peopleDiscovery.forget()
+        // The People list in memory; its files and the remembered city go with DeviceWipe below.
+        resetDirectory()
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
         guest.live?.clearOwnPhotoCache()
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
         ContactPhotoStore.shared.clearMemory()
@@ -121,9 +124,9 @@ extension AppModel {
         ChatMediaCache.shared.forgetAll()
         PrivateTemporaryFiles.sweep()
         if let support = Self.applicationSupport {
-            DeviceWipe.wipe(applicationSupport: support, temporary: FileManager.default.temporaryDirectory)
+            DeviceWipe.wipe(applicationSupport: support, caches: caches, temporary: FileManager.default.temporaryDirectory)
         } else {
-            DeviceWipe.wipe(applicationSupport: FileManager.default.temporaryDirectory.appendingPathComponent("none"))
+            DeviceWipe.wipe(applicationSupport: FileManager.default.temporaryDirectory.appendingPathComponent("none"), caches: caches)
         }
         // The keychain item: removed by the core client on `delete_account` / `sign_out`;
         // removed here too for a guest whose core never started.

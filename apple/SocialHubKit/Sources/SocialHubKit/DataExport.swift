@@ -229,10 +229,10 @@ public enum DeviceWipe {
     /// Older builds' defaults keys without the prefix (their values now live in `PrivatePrefs`).
     public static let unprefixedKeys = PrivatePrefs.migratedKeys.filter { !$0.hasPrefix(keyPrefix) }
 
-    /// Removes the folders, temporary files, `socialhub…` defaults and the private settings.
+    /// Removes the folders, the saved People lists, temporary files, `socialhub…` defaults and the private settings.
     /// Returns what was removed.
     @discardableResult
-    public static func wipe(applicationSupport: URL, temporary: URL? = nil, defaults: UserDefaults = .standard) -> (folders: [String], keys: [String]) {
+    public static func wipe(applicationSupport: URL, caches: URL? = nil, temporary: URL? = nil, defaults: UserDefaults = .standard) -> (folders: [String], keys: [String]) {
         var removed: [String] = []
         for name in folders {
             let url = applicationSupport.appendingPathComponent(name)
@@ -241,6 +241,7 @@ public enum DeviceWipe {
                 removed.append(name)
             }
         }
+        if let caches { PublicDirectory.clearCache(in: caches) }
         if let temporary, let items = try? FileManager.default.contentsOfDirectory(at: temporary, includingPropertiesForKeys: nil) {
             for item in items { try? FileManager.default.removeItem(at: item) }
         }
