@@ -64,15 +64,17 @@ test('a guest from before private names keeps the username as the name until edi
 });
 
 test('the signup steps are ordered in one place, with room for a later subscription step', () => {
-  // The optional contact import follows the interests (f2b92855).
-  expect(SIGNUP_STEPS).toEqual(['account', 'private', 'public', 'background', 'interests', 'people']);
-  expect(nextSignupStep('account')).toBe('private');
-  expect(nextSignupStep('private')).toBe('public');
-  expect(nextSignupStep('public')).toBe('background');
+  // The optional contact import follows the interests (f2b92855). Public picture first, then the
+  // private name and face photo (owner decision, 23 Dec 2026).
+  expect(SIGNUP_STEPS).toEqual(['account', 'public', 'private', 'background', 'interests', 'people']);
+  expect(nextSignupStep('account')).toBe('public');
+  expect(nextSignupStep('public')).toBe('private');
+  expect(nextSignupStep('private')).toBe('background');
   expect(nextSignupStep('background')).toBe('interests');
   expect(nextSignupStep('interests')).toBe('people');
   expect(nextSignupStep('people')).toBeNull();
-  expect(signupProgress('private')).toEqual({ index: 1, total: 5 });
+  expect(signupProgress('public')).toEqual({ index: 1, total: 5 });
+  expect(signupProgress('private')).toEqual({ index: 2, total: 5 });
   expect(signupProgress('background')).toEqual({ index: 3, total: 5 });
   expect(signupProgress('interests')).toEqual({ index: 4, total: 5 });
   expect(signupProgress('people')).toEqual({ index: 5, total: 5 });

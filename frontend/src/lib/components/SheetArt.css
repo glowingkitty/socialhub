@@ -1,0 +1,3 @@
+.sheet-art { display: grid; place-items: center; }
+.sheet-art > svg { display: block; }
+.sheet-art > span { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: rgb(16 14 14 / .28); color: #fff3e4; }
