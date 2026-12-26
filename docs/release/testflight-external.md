@@ -43,6 +43,8 @@ France is separate. If distributing on the App Store in France, upload the Frenc
 3. For the Privacy Policy URL, open Distribution → App Privacy → Privacy Policy → Edit. Enter the URL and save. Use the approved policy before inviting testers. The canonical repository copy is marked draft and contains fields for Marco to confirm. [Apple App Privacy instructions](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/)
 4. If the build shows Missing Compliance, click Manage and complete the encryption questions using the section above.
 5. Under External Testing → Friends → Add Builds, pick the processed platform, version and build, click Add, paste What to Test, then choose Submit Review or Start Testing as shown. Select Automatically notify testers if you want eligible testers notified when review clears.
+   Marco's standing rule (26 Dec 2026): submitting to beta review and adding the build to the existing
+   outside group belong to every TestFlight build he orders; don't ask again (AGENTS.md "Batched TestFlight").
 6. Once the group has a build available, open Friends → Testers → Create Public Link → Open to Anyone → Tester Limit → Set Limit. Enter the number of friends invited and click Confirm. Share the link privately after approval.
 
 [Apple test information](https://developer.apple.com/help/app-store-connect/test-a-beta-version/provide-test-information/) · [Apple external testing instructions](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)

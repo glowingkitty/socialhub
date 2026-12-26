@@ -178,6 +178,11 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   since the previous uploaded build, New / Fixed), then clears them, and adds "Worth testing" (features
   of the last 14 days, max 5). Nothing user-facing: add nothing ("Small fixes and improvements"). Each
   build then needs Marco's export-compliance answer in App Store Connect.
+- **Beta review and the outside group belong to it** (owner rule, 26 Dec 2026, standing): "If I say
+  TestFlight must be deployed that means also sent to Apple if needed." For every TestFlight build
+  Marco orders, submit it to Apple's beta review where Apple needs one and give it to the existing
+  outside test group, for iPhone, iPad and Mac, without asking again. Still needs his yes: new or
+  changed descriptions or review texts, a new public link or group, and the App Store release itself.
 - **Needs Marco** (send one `ask` push with the exact step and stop): Mac unreachable, a login or
   password prompt, an expired API key or certificate.
 
@@ -201,6 +206,9 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
   keep it out of the repo.
 
 ## Testing and CI
+
+- **A push or release runs only the tests of what changed plus a few core flows**; full suites (rust-test,
+  web-core, Apple) run overnight, once a day. A check over 20 minutes is a defect: fix it, never raise its limit.
 
 Apple builds and tests run on GitHub-hosted macOS. Use Tier 1 before integration and Tier 2
 for the shared full run. Use the existing targeted Apple rerun only for diagnosis. The nightly
