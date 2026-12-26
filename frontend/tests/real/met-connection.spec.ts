@@ -7,6 +7,7 @@
 import { chooseAudience } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { placeSheet, typePlace } from '../met-place';
 import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
 import { editAbout } from './own-about';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
@@ -91,12 +92,7 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
 
     await acceptProfileSheet(b, scannerName);
     await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible({ timeout: 30_000 });
-    const addPlace = b.getByRole('button', { name: /Add where you met/ });
-    const place = b.getByRole('textbox', { name: 'Where did you meet?' });
-    await expect(addPlace.or(place).first()).toBeVisible({ timeout: 15_000 });
-    if (await addPlace.isVisible()) await addPlace.click();
-    await place.fill('Zebra Loft Testplace');
-    await place.press('Enter');
+    await typePlace(b, placeSheet(b), 'Zebra Loft Testplace');
     await b.getByRole('button', { name: 'Save and share' }).click();
     // The sheet closes once the place is sent. Open gap in the app (seen 25 Dec 2026): reloading while
     // it still says "Sharing…" keeps the place on this device only, and it isn't sent afterwards

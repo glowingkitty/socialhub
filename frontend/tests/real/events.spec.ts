@@ -117,7 +117,8 @@ test('three people: public and private events, RSVP and connections going, notic
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
     event = await openEvent(c, carol, walk);
     await showPeople(event);
-    await expect(event.getByText('1 going')).toBeVisible();
+    // Carol has met Bob: until his sealed card says that he is going she sees the plain count, then "you know".
+    await expect(event.getByText('1 going', { exact: true }).or(event.getByText('1 you know · 0 others', { exact: true }))).toBeVisible();
     // The server no longer lists who is going: people you met show up from their sealed cards
     // (docs/specs/events-projects.md "Interested and who sees it"); strangers never.
     await expect(event.getByRole('link', { name: new RegExp(bob.username) })).toHaveCount(0);

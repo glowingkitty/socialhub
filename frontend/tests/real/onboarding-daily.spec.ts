@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { placeSheet, typePlace } from "../met-place";
 import { acceptProfileSheet, account, guestName, mailCode, opened, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
@@ -78,12 +79,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await connected;
     const where = guest.getByRole("dialog", { name: "Where did you meet?" });
     await expect(where).toBeVisible();
-    const locate = where.getByRole("button", { name: "Add where you met" });
-    if (await locate.isVisible()) await locate.click();
-    const search = where.getByRole("textbox", { name: "Where did you meet?" });
-    await search.fill("Daily makerspace");
-    await search.press("Enter");
-    await expect(where.getByLabel("Selected place")).toContainText("Daily makerspace");
+    await typePlace(guest, placeSheet(guest), "Daily makerspace");
     await where.getByRole("button", { name: "Save and share" }).click();
     await expect(where).toHaveCount(0);
     const profile = guest.getByRole("region", { name: "Profile details" });

@@ -52,7 +52,9 @@ test("the text shows all of itself, and what is over 2,200 characters is marked"
   await field(page).fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n"));
   await expect.poll(async () => (await field(page).boundingBox())!.height).toBeGreaterThan(30 * 20);
   expect(await whole()).toBe(true);
+  // Without the cursor the frame gets smaller, the text doesn't: checked once the box has changed.
   await field(page).blur();
+  await expect(box(page)).not.toHaveAttribute("data-expanded", /.*/);
   expect(await whole()).toBe(true);
   await field(page).fill("a".repeat(2200) + "bcd");
   await expect(box(page).locator(".over-limit-backdrop mark")).toHaveText("bcd");
@@ -125,6 +127,14 @@ test("Post never leaves the row on small phones; the audience becomes one button
 
 test("Met is the bottom bar's filled people icon, and the place button has its filled pin", async ({ page }) => {
   await openRefined(page, "PostComposer", "refinedEmpty");
-  await expect(tools(page).getByRole("button", { name: "Met", exact: true }).locator("[data-component=Icon].artwork")).toBeVisible();
+  // Drawn in the page itself, like the bar (section-glyphs.ts).
+  const people = tools(page).getByRole("button", { name: "Met", exact: true }).locator(".icon > svg");
+  await expect(people).toBeVisible();
+  const drawn = await people.evaluate((svg) => {
+    const box = svg.getBoundingClientRect(), shape = (svg as SVGSVGElement).getBBox(), style = getComputedStyle(svg);
+    return { width: box.width, height: box.height, shape: Math.min(shape.width, shape.height), fill: style.fill, colour: style.color, opacity: style.opacity };
+  });
+  expect(drawn).toMatchObject({ width: 20, height: 20, fill: drawn.colour, opacity: "1" });
+  expect(drawn.shape).toBeGreaterThan(8);
   await expect(tools(page).getByRole("button", { name: "Add location" }).locator("[data-art=place]")).toBeVisible();
 });

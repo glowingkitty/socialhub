@@ -254,7 +254,10 @@ test("a profile's opened map keeps the button that closes it", async ({ page }) 
   const profile = page.getByRole("region", { name: "Profile details" });
   await profile.getByRole("tab", { name: "Events" }).click();
   const controls = profile.getByRole("group", { name: "Profile event views" });
-  await controls.getByRole("button", { name: "Show map" }).click();
+  // The small map above the events opens with a tap; the section has no map button of its own.
+  const map = profile.getByRole("region", { name: "Map of events" });
+  await expect(map.locator(".leaflet-marker-icon").first()).toBeVisible();
+  await map.click({ position: { x: 12, y: 12 } });
   await expect(profile.locator(".section-map-wrap.expanded")).toBeVisible();
   await settled(page);
   await controls.getByRole("button", { name: "Hide map" }).click();

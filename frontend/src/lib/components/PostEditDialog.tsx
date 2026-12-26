@@ -14,6 +14,9 @@ import { nameSpot } from "#lib/post-place-name";
 import { gatheringPlaces } from "#lib/gathering-geo";
 import { demo } from "#lib/demo";
 import PlacePicker from "./PlacePicker";
+import PlaceChooser from "./PlaceChooser";
+import { placeFromChoice } from "#lib/met-place";
+import { REFINED } from "#lib/refined";
 import StatementOfReasons from "./StatementOfReasons";
 import "./ReportDialog.css";
 import "./PostEditDialog.css";
@@ -96,7 +99,7 @@ export default function PostEditDialog({ post, onSave, onAppeal, onClose, outcom
           <button type="button" className="button" disabled={saving} aria-expanded={picking} onClick={() => setPicking(!picking)}>{t(location ? "posts.editChangePlace" : "posts.editAddPlace")}</button>
           {location ? <button type="button" className="button" disabled={saving} onClick={() => { setLocation(null); setPlace(null); setPicking(false); }}>{t("posts.editRemovePlace")}</button> : null}
         </div>
-        {picking ? <PlacePicker purpose="post" value={place} onChange={(next) => void choose(next)}
+        {picking && !REFINED ? <PlacePicker purpose="post" value={place} onChange={(next) => void choose(next)}
           gatherings={gatheringPlaces([...demo.events, ...demo.spaces])}
           fallback={post.location ? { latitude: post.location.latitude, longitude: post.location.longitude } : undefined} /> : null}
         {isPublic ? <p className="report-disclosure">{t("posts.editDisclosurePublic")}</p>
@@ -115,6 +118,8 @@ export default function PostEditDialog({ post, onSave, onAppeal, onClose, outcom
           <button type="submit" className="button primary" disabled={saving || !changed || empty || characters > POST_TEXT_LIMIT}>{saving ? t(isPublic ? "posts.checking" : "posts.saving") : t("common.save")}</button>
         </div>
       </form>
+      {REFINED ? <PlaceChooser open={picking} purpose="post" allow={["event", "space", "place", "map"]} onClose={() => setPicking(false)}
+        onPick={(choice) => void choose(placeFromChoice(choice))} /> : null}
     </Modal>
   );
 }
