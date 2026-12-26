@@ -38,5 +38,13 @@ test('a red test with a written cause does not block only while live is red with
   assert.match(go([one], [one], { entry: undefined }).why, /not written down/);
   assert.match(go([one], [one], { entry: { ...entry, owner: '' } }).why, /not complete/);
   assert.match(go([one], [one], { entry: { ...entry, proof: '' } }).why, /not proven/);
+  const open = { ...entry, cause: 'open', fix: '', proof: '', open: { commit: mine, receipt: '0123456789abcdef' } };
+  assert.equal(go([one], [one], { entry: open, revision: mine }).blocks, false, 'an open cause, allowed by the owner for this commit');
+  assert.equal(go([one], [one], { entry: open, revision: theirs }).blocks, true, 'not for another commit');
+  assert.equal(go([one], [one], { entry: open }).blocks, true);
+  assert.equal(go([one], [one], { entry: { ...open, open: { commit: mine } }, revision: mine }).blocks, true, 'not without a receipt');
+  assert.match(go([one], [none], { entry: open, revision: mine }).why, /live is not red/);
+  assert.match(go([{ red: 2, green: 22 }], [one], { entry: open, revision: mine }).why, /more often/);
+  assert.match(go([{ ...one, words: 'private photo visible' }], [one], { entry: open, revision: mine }).why, /another error/);
   assert.match(go([one], [one], { now: new Date('2026-12-30T00:00:00Z') }).why, /overdue/);
 });

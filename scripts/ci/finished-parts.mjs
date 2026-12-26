@@ -37,8 +37,9 @@ export function realRun(log, revision, name = 'the log') {
  * The verdict on a red test: `here` and `live` are finished runs of the candidate and of the live version, the first runs of both
  * included. Counted per test in all window sizes, alike on both sides. It does not block only if its cause is written down
  * (entry: error, cause, proof, fix, owner, due), every red run has that error, and live is red at least as often.
+ * An open cause passes only for the one commit the owner allowed (entry.open: commit, receipt); every other condition stays.
  */
-export function verdict({ title, here, live, entry, now = new Date(), least = 20 }) {
+export function verdict({ title, here, live, entry, revision, now = new Date(), least = 20 }) {
   const count = (runs) => {
     const all = runs.flatMap(({ found }) => found.filter((one) => one.title === title && one.mark !== '-'));
     const errors = runs.flatMap(({ text }) => [...errorsOf(text)].filter(([id]) => id.replace(/ \[[\w-]+\]$/, '') === title).flatMap(([, texts]) => texts));
@@ -47,16 +48,17 @@ export function verdict({ title, here, live, entry, now = new Date(), least = 20
   };
   const [a, b] = [count(here), count(live)];
   const says = `candidate ${a.red} of ${a.total} red, live ${b.red} of ${b.total} red`;
+  const open = entry?.cause === 'open' && /^[0-9a-f]{40}$/.test(entry.open?.commit ?? '') && entry.open.commit === revision && /^[0-9a-f]{16}$/.test(entry.open.receipt ?? '');
   const no = !entry ? 'its cause is not written down'
-    : ['cause', 'fix', 'owner', 'due'].some((field) => !entry[field]) || !entry.error?.length ? 'its written cause is not complete'
-      : !entry.proof ? 'its written cause is not proven yet'
+    : ['cause', 'owner', 'due', ...(open ? [] : ['fix'])].some((field) => !entry[field]) || !entry.error?.length ? 'its written cause is not complete'
+      : !open && !entry.proof ? 'its written cause is not proven yet'
       : entry.due < now.toISOString().slice(0, 10) ? 'its repair is overdue'
         : Math.min(a.total, b.total) < least ? `too few repeats, at least ${least} on both sides`
           : a.same !== a.red ? 'the candidate is also red with another error'
             : !b.same ? 'live is not red with this error'
               : a.red * b.total > b.same * a.total ? 'the candidate is red more often than live' : null;
   return no ? { blocks: true, why: `${no} (${says})` }
-    : { blocks: false, why: `live has it too, ${says}, all with the written error; cause: ${entry.cause}; fix: ${entry.fix}; owner ${entry.owner}, repair by ${entry.due}` };
+    : { blocks: false, why: `live has it too, ${says}, all with the written error; cause: ${entry.cause}; ${open ? `allowed for this commit only, receipt ${entry.open.receipt}` : `fix: ${entry.fix}`}; owner ${entry.owner}, repair by ${entry.due}` };
 }
 
 /** `files`: comma-separated logs. */

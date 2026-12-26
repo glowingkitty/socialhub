@@ -595,7 +595,7 @@ try {
     }
     const [here, live] = [[first, ...runsIn(repeatsHere, revision)], runsIn(repeatsLive, liveCommit)];
     const explained = JSON.parse(readFileSync(new URL('../../tests/web-release-explained.json', import.meta.url), 'utf8')).tests;
-    const judged = first.red.map((title) => ({ title, ...redVerdict({ title, here, live, entry: explained.find(({ id }) => id.replace(/ \[[\w-]+\]$/, '') === title) }) }));
+    const judged = first.red.map((title) => ({ title, ...redVerdict({ title, here, live, revision, entry: explained.find(({ id }) => id.replace(/ \[[\w-]+\]$/, '') === title) }) }));
     for (const { title, blocks, why } of judged) log(`Tier 1 real backend: ${blocks ? 'BLOCKS' : 'does not block'}: ${title}: ${why}`);
     log(`Tier 1: web and real-server results of the finished round are kept (${finishedLog}); live was ${liveCommit.slice(0, 12)}`);
     record.finished_round = { log: finishedLog, here: repeatsHere, live: repeatsLive, live_commit: liveCommit, judged };
