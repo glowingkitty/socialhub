@@ -45,6 +45,7 @@ struct BottomNav: View {
         .allowsHitTesting(!obscured)
     }
 
+    @ViewBuilder
     private var current: some View {
         let obscured = model.sectionModalOpen || model.section == .addContact || model.communitySheet != nil
         HStack(spacing: 0) {

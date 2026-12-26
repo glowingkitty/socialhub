@@ -24,7 +24,7 @@ struct PostBoxIconView: View {
     var body: some View {
         switch icon {
         case .lucide(let name): RefinedIcon(name, size: size)
-        case .reach("met"): IconView(icon: .people, size: size)
+        case .reach("met"): IconView(.people, size: size)
         case .reach("close"): RefinedIcon(.heart, size: size, filled: true)
         case .reach: RefinedIcon(.globe, size: size)
         }
