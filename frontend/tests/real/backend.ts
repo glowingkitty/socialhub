@@ -125,9 +125,9 @@ export async function signUp(page: Page, a: Account, entry?: Locator) {
   await skipProfilePhotos(page, a.username);
 }
 /**
- * After a signup: step 1 asks for the private name (required; connections see it instead of the
- * username). By default the username is used, so specs that look people up by username still
- * work. A generated private photo completes the required step; the public photo is skipped.
+ * After a signup: step 1 offers the optional public photo, step 2 asks for the private name
+ * (required; connections see it instead of the username). By default the username is used, so
+ * specs that look people up by username still work. A generated private photo completes the required step; the public photo is skipped.
  */
 const planWelcomeHandled = new WeakSet<Page>();
 export async function dismissPlanWelcomeWhenShown(page: Page) {
@@ -141,38 +141,59 @@ export async function dismissPlanWelcomeWhenShown(page: Page) {
 
 export async function skipProfilePhotos(page: Page, privateName: string, { dismissGift = true } = {}) {
   if (dismissGift) await dismissPlanWelcomeWhenShown(page);
+  // Public picture first, then the private name and face photo (owner, 23 Dec 2026).
+  await skipPublicPhoto(page);
   await fillPrivateName(page, privateName);
-  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+  await skipRemainingSignupSteps(page, { dismissGift });
+}
+/** Signup step 1: skip the optional public picture. */
+export async function skipPublicPhoto(page: Page) {
+  const step = page.getByRole('dialog', { name: 'Add a public photo' });
+  await step.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(step).toHaveCount(0);
+}
+/**
+ * After the private step: skip backgrounds, interests and contact import. The plan welcome sheet
+ * that follows signup is dismissed whenever it shows (unless a spec checks it itself).
+ */
+export async function skipRemainingSignupSteps(page: Page, { dismissGift = true } = {}) {
+  if (dismissGift) await dismissPlanWelcomeWhenShown(page);
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
-  await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^(Add a photo of your face|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
 }
-/** Signup step 1: type the private name and save a generated private photo. */
+/** Signup step 2: save a generated private photo (the face check is mocked). */
+export async function addPrivatePhoto(page: Page) {
+  const step = page.getByRole('dialog', { name: 'Add a photo of your face' });
+  await mockPrivatePhotoChecker(page.context());
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 640;
+    const paint = canvas.getContext('2d')!;
+    paint.fillStyle = 'rgb(75,115,175)';
+    paint.fillRect(0, 0, 640, 640);
+    paint.fillStyle = 'rgb(224,172,105)';
+    paint.fillRect(160, 160, 320, 320);
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+  });
+  // The step's own file input (tapping the picture or "Choose a photo" opens it).
+  await step.getByLabel('Add a photo of your face', { exact: true }).setInputFiles({
+    name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64'),
+  });
+  await step.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(step.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 60_000 });
+}
+/** Signup step 2: type the private name and save a generated private photo if none is saved yet. */
 export async function fillPrivateName(page: Page, privateName: string) {
-  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
-  await first.getByRole('textbox', { name: 'Private name' }).fill(privateName);
-  const next = first.getByRole('button', { name: 'Continue' });
-  if (!await next.isEnabled()) {
-    await mockPrivatePhotoChecker(page.context());
-    const data = await page.evaluate(() => {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 640;
-      const paint = canvas.getContext('2d')!;
-      paint.fillStyle = 'rgb(75,115,175)';
-      paint.fillRect(0, 0, 640, 640);
-      paint.fillStyle = 'rgb(224,172,105)';
-      paint.fillRect(160, 160, 320, 320);
-      return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
-    });
-    await first.getByLabel('Choose a private photo').setInputFiles({
-      name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64'),
-    });
-    await first.getByRole('button', { name: 'Use this photo' }).click();
-    await expect(next).toBeEnabled({ timeout: 60_000 });
-  }
-  await first.getByRole('button', { name: 'Continue' }).click();
-  await expect(first).toHaveCount(0, { timeout: 30_000 });
+  const step = page.getByRole('dialog', { name: 'Add a photo of your face' });
+  await step.getByRole('textbox', { name: 'Private name' }).fill(privateName);
+  const next = step.getByRole('button', { name: 'Continue' });
+  // Continue is enabled once a photo is saved (or lockdown waives it).
+  if (!await next.isEnabled()) await addPrivatePhoto(page);
+  await expect(next).toBeEnabled({ timeout: 60_000 });
+  await next.click();
+  await expect(step).toHaveCount(0, { timeout: 30_000 });
 }
 function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';

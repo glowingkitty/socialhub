@@ -997,3 +997,10 @@ button.disappearing-top.sc-chatspage span:where(.sc-chatspage) { color: var(--ac
 .sc-chatspage.bottom-sheet { --bottom-sheet-width: 28rem; }
 
 .chat-page-progress { position: absolute; inset: .5rem auto auto 50%; translate: -50% 0; color: var(--muted); background: var(--surface); padding: .2rem .6rem; border-radius: .5rem; pointer-events: none; }
+/* Community chats: who sees your public username (docs/specs/lockdown.md LD-10). */
+.community-public-notice {
+  margin: 0 12px 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}

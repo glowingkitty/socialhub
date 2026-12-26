@@ -337,6 +337,14 @@ impl<T: Transport + Clone> Session<T> {
         ensure!(self.signed_in, "signed_out");
         Ok(())
     }
+    /// Signed in: like `authed`; otherwise on this device's client (lockdown before sign-in).
+    fn local_or_authed<R>(&mut self, f: impl Fn(&mut Client<T>) -> Result<R>) -> Result<R> {
+        if self.signed_in {
+            self.authed(f)
+        } else {
+            f(&mut self.client)
+        }
+    }
     /// Retry once with a refreshed session when the server token expired.
     fn authed<R>(&mut self, f: impl Fn(&mut Client<T>) -> Result<R>) -> Result<R> {
         self.signed_in()?;
@@ -1805,6 +1813,29 @@ impl<T: Transport + Clone> Session<T> {
             }
             "last_seen_set" => {
                 self.authed(|c| c.set_last_seen(args["on"].as_bool().context("invalid_setting")?))?
+            }
+            // Lockdown mode (docs/specs/lockdown.md). The flag lives only in the encrypted
+            // preferences record (guests: this device); the ordinary settings change through
+            // `lockdown_plan`, whose steps the apps send one by one with their usual commands.
+            "lockdown" => self.local_or_authed(|c| c.lockdown())?,
+            "lockdown_set" => {
+                let on = args["on"].as_bool().context("invalid_setting")?;
+                let places = args["places"].as_str().unwrap_or("keep").to_owned();
+                self.local_or_authed(|c| c.set_lockdown(on, &places))?
+            }
+            "lockdown_plan" => {
+                let on = args["on"].as_bool().context("invalid_setting")?;
+                self.local_or_authed(|c| c.lockdown_plan(on))?
+            }
+            "lockdown_where_met" => {
+                let theirs = args["theirs"].as_bool();
+                self.local_or_authed(|c| c.lockdown_where_met(theirs))?
+            }
+            // The local app lock: the app keeps `state` on the device; nothing is sent.
+            "app_lock_set" => socialhub_client_core::lockdown::app_lock_set(arg(args, "code")?)?,
+            "app_lock_verify" => {
+                let now = args["now"].as_u64().unwrap_or_else(|| (self.clock)());
+                socialhub_client_core::lockdown::app_lock_verify(&args["state"], arg(args, "code")?, now)?
             }
             "read_receipts_set" => self.authed(|c| {
                 c.set_read_receipts(arg(args, "scope")?, args["id"].as_str(), args["on"].as_bool())

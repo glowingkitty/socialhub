@@ -34,5 +34,7 @@
   "repliedTo": "Replied to {name}’s profile picture",
   "replying": "Replying to {name}’s profile picture",
   "removeQuote": "Remove picture quote",
-  "someone": "Someone"
+  "someone": "Someone",
+  "onlyYouSeeWho": "Only you see who",
+  "otherLikers": "Others"
 }

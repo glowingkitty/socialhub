@@ -1,3 +1,4 @@
+import { refusedInLockdown } from "#lib/lockdown";
 import PostPoll from "./PostPoll";
 import PostAudioPlayer from "./PostAudioPlayer";
 import { postAudio } from "#lib/demo-post-store";
@@ -167,6 +168,8 @@ export default function PostCard(props: Props) {
     }
   }
   function like() {
+    // Taking a like back always works.
+    if (!post.liked && post.audience === "public" && refusedInLockdown("like", like)) return;
     const remote = dummy ? undefined : backend().posts.like;
     if (remote) {
       if (liking) return;

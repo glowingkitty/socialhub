@@ -2,6 +2,9 @@
  * The pictures on top of the refined design's sheets (docs/ui/refined, `S4`): simple original
  * drawings made by this project's own code (docs/reports/media-inventory.md). Decoration only.
  */
+import Lucide, { type LucideName } from "./Lucide";
+import "./SheetArt.css";
+
 const frame = { viewBox: "0 0 640 320", preserveAspectRatio: "xMidYMid slice", "aria-hidden": true } as const;
 
 /** Post later: an evening sky. */
@@ -32,6 +35,24 @@ export function StripesArt() {
     <rect width="640" height="320" fill="#177a80" />
     <g stroke="#2b979c" strokeWidth="34">{Array.from({ length: 12 }, (_, i) => <path key={i} d={`M${i * 90 - 320} 340L${i * 90 + 20} -20`} />)}</g>
   </svg>;
+}
+
+/** The colour of the lockdown sheets. */
+export const LOCKDOWN_TINT = "#24505c";
+
+/** Lockdown mode: a shield with a closed eye. */
+export function ShieldArt({ height = 150 }: { height?: number }) {
+  return <div className="sheet-art" style={{ height, background: LOCKDOWN_TINT }} aria-hidden="true" data-art="shield">
+    <svg viewBox="0 0 96 104" width="104" height="112">
+      <path d="M48 4C60 13 74 17 88 18v32c0 26-17 41-40 50C25 91 8 76 8 50V18C22 17 36 13 48 4Z" fill="#16303a" stroke="#fff3e4" strokeWidth="5" strokeLinejoin="round" />
+      <path d="M26 46c12 15 32 15 44 0M32 54l-6 8M48 58v10M64 54l6 8" fill="none" stroke="#f6b18e" strokeWidth="6" strokeLinecap="round" />
+    </svg>
+  </div>;
+}
+
+/** One large icon in a round field on the sheet's colour. */
+export function IconArt({ name, height = 150, colour = LOCKDOWN_TINT }: { name: LucideName; height?: number; colour?: string }) {
+  return <div className="sheet-art" style={{ height, background: colour }} aria-hidden="true" data-art={name}><span><Lucide name={name} size={50} /></span></div>;
 }
 
 /** The small map with its filled pin on the place button. */

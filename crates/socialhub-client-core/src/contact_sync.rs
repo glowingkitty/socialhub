@@ -712,6 +712,10 @@ impl<T: Transport> Client<T> {
     /// Fill a missing date on an existing private place from the connection metadata.
     /// The new value follows the same encrypted journal and record upload as any contact edit.
     fn backfill_meeting_dates(&mut self) -> Result<()> {
+        // Lockdown: no automatic place or time (docs/specs/lockdown.md LD-5).
+        if self.lockdown_cached() {
+            return Ok(());
+        }
         for id in self.visible_ids() {
             let Some(doc) = self.contact_doc(&id)? else {
                 continue;
