@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { realRun, verdict, webPassed } from './finished-parts.mjs';
+import { realRun, repaired, verdict, webPassed } from './finished-parts.mjs';
 
 const [mine, theirs] = ['a'.repeat(40), 'b'.repeat(40)];
 const line = (mark, project, title, n = 1) => `  ${mark}  ${n} [${project}] › tests/real/x.spec.ts:9:1 › ${title} (1.2m)\n`;
@@ -47,4 +47,16 @@ test('a red test with a written cause does not block only while live is red with
   assert.match(go([{ red: 2, green: 22 }], [one], { entry: open, revision: mine }).why, /more often/);
   assert.match(go([{ ...one, words: 'private photo visible' }], [one], { entry: open, revision: mine }).why, /another error/);
   assert.match(go([one], [one], { now: new Date('2026-12-30T00:00:00Z') }).why, /overdue/);
+});
+
+test('after a repair only the repaired file runs again, and only once its test is green in enough repeats', () => {
+  const [red, file] = [['tests/real/x.spec.ts › photo'], 'frontend/tests/real/x.spec.ts'];
+  const go = (one, changed = [file], names = red) => repaired({ red: names, changed, repeats: [realRun(log(mine, one), mine)] });
+  assert.deepEqual(go({ green: 24 }), ['tests/real/x.spec.ts']);
+  assert.throws(() => go({ green: 23, red: 1 }), /1 of 24 red/);
+  assert.throws(() => go({ green: 5 }), /0 of 5 red/);
+  assert.throws(() => go({ green: 24, title: 'renamed' }), /0 of 0 red/);
+  assert.throws(() => go({ green: 24 }, [file, 'frontend/src/lib/share-intake.ts']), /Not only .*share-intake/);
+  assert.throws(() => go({ green: 24 }, []), /nothing changed/);
+  assert.throws(() => go({ green: 24 }, [file], []), /Not only/);
 });

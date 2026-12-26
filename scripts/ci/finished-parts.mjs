@@ -61,5 +61,22 @@ export function verdict({ title, here, live, entry, revision, now = new Date(), 
     : { blocks: false, why: `live has it too, ${says}, all with the written error; cause: ${entry.cause}; ${open ? `allowed for this commit only, receipt ${entry.open.receipt}` : `fix: ${entry.fix}`}; owner ${entry.owner}, repair by ${entry.due}` };
 }
 
+/**
+ * The candidate is the finished round's commit plus the repair of its red real-server tests, and nothing else: the files that
+ * have to run again. `changed`: every file that differs. `repeats`: finished runs of the candidate itself, in which each
+ * formerly red test, under its old name, was green at least `least` times and never red. Throws otherwise.
+ */
+export function repaired({ red, changed, repeats, least = 20 }) {
+  const files = [...new Set(red.map((title) => title.split(' › ')[0]))];
+  const other = changed.filter((file) => !files.includes(file.replace(/^frontend\//, '')));
+  if (!red.length || !changed.length || other.length) throw new Error(`Not only the red tests were repaired: ${other.join(', ') || 'nothing changed'}`);
+  for (const title of red) {
+    const all = repeats.flatMap(({ found }) => found.filter((one) => one.title === title && one.mark !== '-'));
+    const bad = all.filter(({ mark }) => mark !== '✓').length;
+    if (bad || all.length < least) throw new Error(`The repaired test needs ${least} green repeats and no red one: ${title}: ${bad} of ${all.length} red`);
+  }
+  return files;
+}
+
 /** `files`: comma-separated logs. */
 export const runsIn = (files, revision) => files.split(',').filter(Boolean).map((file) => realRun(readFileSync(file, 'utf8'), revision, file));

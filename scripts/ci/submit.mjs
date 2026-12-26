@@ -13,7 +13,7 @@ import { runPart } from './flaky.mjs';
 import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
 import { realGroups } from './release-tests.mjs';
-import { realRun as realRunOf, runsIn, verdict as redVerdict, webPassed } from './finished-parts.mjs';
+import { realRun as realRunOf, repaired, runsIn, verdict as redVerdict, webPassed } from './finished-parts.mjs';
 import { rerun } from './ui-rerun.mjs';
 import { baseAnswers, baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
@@ -27,11 +27,16 @@ const nativeRun = args.find((arg) => arg.startsWith('--native-run='))?.split('='
 // repeats here and on the live version (finished-parts.mjs).
 const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const [finishedLog, repeatsHere, repeatsLive] = [option('finished'), option('repeats-here'), option('repeats-live')];
-if ([finishedLog, repeatsHere, repeatsLive].some(Boolean) && ![finishedLog, repeatsHere, repeatsLive].every(Boolean)) throw new Error('--finished, --repeats-here and --repeats-live go together');
+// With --finished-on the finished round is of an earlier commit and this one only repairs its red tests: they run again, the rest is kept.
+const finishedOn = option('finished-on');
+const together = finishedOn ? [finishedLog, repeatsHere, !repeatsLive] : [finishedLog, repeatsHere, repeatsLive];
+if ([finishedLog, finishedOn, repeatsHere, repeatsLive].some(Boolean) && !together.every(Boolean)) {
+  throw new Error('--finished and --repeats-here go with --repeats-live, or with --finished-on for a repaired test');
+}
 const workflowTagOption = /^--workflow-tag=(ci-candidate\/[0-9a-f]{40}-[a-z0-9-]+)$/;
 const workflowTag = args.map((arg) => arg.match(workflowTagOption)).find(Boolean)?.[1];
 if (workflowTag && !bootstrap) throw new Error('A retained workflow tag is only used during cutover');
-if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !/^--(finished|repeats-here|repeats-live|live)=./.test(arg) && !workflowTagOption.test(arg))) {
+if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !/^--(finished|finished-on|repeats-here|repeats-live|live)=./.test(arg) && !workflowTagOption.test(arg))) {
   throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
 }
 const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
@@ -584,10 +589,18 @@ try {
   };
   const finished = finishedLog && (() => {
     const log1 = readFileSync(finishedLog, 'utf8');
-    if (!webPassed(log1, { revision, specs: webSpecs.length, shards })) throw new Error(`${finishedLog}: not every web part of ${revision.slice(0, 12)} passed there`);
-    const first = realRunOf(log1, revision, finishedLog);
+    const on = finishedOn ? sha(finishedOn) : revision;
+    if (!webPassed(log1, { revision: on, specs: webSpecs.length, shards })) throw new Error(`${finishedLog}: not every web part of ${on.slice(0, 12)} passed there`);
+    const first = realRunOf(log1, on, finishedLog);
     const missing = selected('real').filter((spec) => !first.found.some(({ file }) => file === spec));
     if (missing.length) throw new Error(`${finishedLog}: these real-server tests did not run there: ${missing.join(', ')}`);
+    if (finishedOn) {
+      if (on === revision || !ancestor(on, revision)) throw new Error(`${on.slice(0, 12)} is not an earlier commit of this candidate`);
+      const files = repaired({ red: first.red, changed: git('diff', '--no-renames', '--name-only', on, revision).split('\n').filter(Boolean), repeats: runsIn(repeatsHere, revision) });
+      log(`Tier 1: the results of ${on.slice(0, 12)} are kept (${finishedLog}); only the repaired file runs again: ${files.join(', ')}`);
+      record.finished_round = { log: finishedLog, on, here: repeatsHere, again: files };
+      return part('Tier 1 real backend, repaired test', () => realRun(revision, files)).then((run) => judge('real backend', 'real_red_on_dev', [run], files, (specs) => realRun(base, specs)));
+    }
     // The live version the repeats ran on: main, or an earlier one that main contains when a web fix went live meanwhile.
     const liveCommit = option('live') ? sha(option('live')) : main;
     if (!ancestor(liveCommit, main) || first.red.some((title) => git('diff', '--name-only', liveCommit, main, '--', `frontend/${title.split(' › ')[0]}`))) {
