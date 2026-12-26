@@ -988,6 +988,15 @@ private struct ShellDialogLayers: View {
     @Environment(\.reducedMotion) private var reduced
     var keyboardTop: CGFloat?
 
+    /// The forms presented over the window; the report dialog stays a layer (its legal texts lie above it).
+    private var itemForm: Binding<ItemSheet?> {
+        Binding(get: {
+            guard RefinedMapPage.presentsSheets, let sheet = model.itemSheet else { return nil }
+            if case .report = sheet { return nil }
+            return sheet
+        }, set: { if $0 == nil { model.itemSheet = nil } })
+    }
+
     var body: some View {
         Group {
             if let scan = model.connectionScan {
@@ -1014,7 +1023,11 @@ private struct ShellDialogLayers: View {
                     .zIndex(19)
             }
             // Event and project composers and their report dialog (Features/Events).
-            if let sheet = model.itemSheet {
+            if RefinedMapPage.presentsSheets {
+                Color.clear.frame(width: 0, height: 0)
+                    .refinedSheet(item: itemForm) { ItemSheetLayer(sheet: $0) }
+            }
+            if let sheet = model.itemSheet, itemForm.wrappedValue == nil {
                 ItemSheetLayer(sheet: sheet)
                     .id(sheet.id)
                     .transition(.opacity)
