@@ -1,7 +1,7 @@
 # Open-source preparation checklist
 
 Status: **not public, not scheduled.** Marco decides when SocialHub goes public. Until then,
-do not change the repo's visibility, publish a copy, or add a LICENSE file. Decisions from
+do not change the repo's visibility or publish a copy. `LICENSE` (AGPL-3.0-only) was added on 23 Dec 2026. Decisions from
 23 Nov 2026: AGPL-3.0 (not Apache-2.0) and no third-party, licensed or AI-generated media.
 
 Use this checklist to prepare the publication candidate. Keep audit reports, backup mirrors
@@ -19,8 +19,8 @@ and rescue bundles in private storage outside Git.
       `aea0f012`. This check covered the files in that revision's tree.
 
 ## 1. Licence
-- [ ] Marco picks `AGPL-3.0-only` or `AGPL-3.0-or-later` ([licence report](reports/licence-agpl.md)).
-- [ ] Add `LICENSE` with the full AGPL-3.0 text. Set `license = "AGPL-3.0-…"` in every workspace
+- [x] Marco picks `AGPL-3.0-only` or `AGPL-3.0-or-later` (23 Dec 2026: `-only`) ([licence report](reports/licence-agpl.md)).
+- [x] Add `LICENSE` with the full AGPL-3.0 text (done 23 Dec 2026, no per-file headers). Set `license = "AGPL-3.0-…"` in every workspace
       `Cargo.toml` and in `frontend/package.json`. Decide on SPDX headers per file.
 - [ ] Re-run the dependency audit (`docs/reports/licence-audit.json`) and resolve anything new.
       Ship a third-party notices file covering Rust crates, web runtime deps (including the
