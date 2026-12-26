@@ -76,6 +76,7 @@ struct ProfileCardFace: View {
     var compact = false
 
     private static let shadeColor = Color.hex(0x171717, alpha: 0xaa)
+    private var radius: CGFloat { RefinedDesign.isOn ? (compact ? 16 : RefinedTokens.radius) : 14 }
 
     var body: some View {
         Color.clear
@@ -86,8 +87,8 @@ struct ProfileCardFace: View {
                 }
             }
             .background(theme.surfaceStrong)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: RefinedDesign.isOn ? .clear : theme.shadow, radius: 9, x: 0, y: 5)
             .animation(reduced ? nil : CollectionLayout.hover, value: revealed)
     }
 
@@ -104,29 +105,56 @@ struct ProfileCardFace: View {
                     .clipped()
                     .opacity(revealed ? 0 : 1)
             }
-            shade(from: 0.25)
+            if !RefinedDesign.isOn { shade(from: 0.25) }
             portrait(side: side)
-            if showsLargePortrait {
+            if showsLargePortrait && !RefinedDesign.isOn {
                 shade(from: 0.35).opacity(revealed ? 0 : 1)
             }
-            let inset: CGFloat = large ? 14 : 10
-            VStack(alignment: .leading, spacing: 3) {
-                Text(SearchHighlight.text(firstNameOnly ? ProfileInfo.firstName(person.name) : person.name, query: query, theme: theme))
-                    .font(.lexend(nameSize(side: side), .bold))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .shadow(color: .black, radius: 1.5, x: 0, y: 1)
-                if person.guest == true {
-                    Text(L10n.Profile.guestTag).font(.lexend(12)).foregroundStyle(.white)
-                        .shadow(color: .black, radius: 1.5, x: 0, y: 1)
-                }
-            }
-            .padding(inset)
-            .frame(maxWidth: .infinity, alignment: .bottomLeading)
-            .accessibilityHidden(true)
+            if RefinedDesign.isOn { refinedCaption(side: side) } else { caption(large: large, side: side) }
         }
         .frame(width: side, height: side)
+    }
+
+    private func caption(large: Bool, side: CGFloat) -> some View {
+        let inset: CGFloat = large ? 14 : 10
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(SearchHighlight.text(firstNameOnly ? ProfileInfo.firstName(person.name) : person.name, query: query, theme: theme))
+                .font(.lexend(nameSize(side: side), .bold))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .shadow(color: .black, radius: 1.5, x: 0, y: 1)
+            if person.guest == true {
+                Text(L10n.Profile.guestTag).font(.lexend(12)).foregroundStyle(.white)
+                    .shadow(color: .black, radius: 1.5, x: 0, y: 1)
+            }
+        }
+        .padding(inset)
+        .frame(maxWidth: .infinity, alignment: .bottomLeading)
+        .accessibilityHidden(true)
+    }
+
+    /// Name on a dark fade; the sizes follow the card (web container queries).
+    private func refinedCaption(side: CGFloat) -> some View {
+        let step = side < 230 ? 0 : side < 340 ? 1 : 2
+        let name: CGFloat = compact ? min(17, max(12.8, side * 0.13)) : [17, 20, 24][step]
+        let edge = compact ? EdgeInsets(top: 16, leading: 8, bottom: 7, trailing: 8)
+            : step == 0 ? EdgeInsets(top: 28, leading: 14, bottom: 12, trailing: 14) : EdgeInsets(top: 48, leading: 20, bottom: 18, trailing: 20)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(SearchHighlight.text(firstNameOnly ? ProfileInfo.firstName(person.name) : person.name, query: query, theme: theme))
+                .font(.lexend(name, .semibold))
+                .lineLimit(compact ? 1 : 2)
+                .multilineTextAlignment(.leading)
+            if person.guest == true {
+                Text(L10n.Profile.guestTag).font(.lexend([13, 14, 16][step])).lineLimit(1)
+            }
+        }
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(.white)
+        .padding(edge)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { LinearGradient(colors: [.black.opacity(0), .black.opacity(0.62)], startPoint: .top, endPoint: .bottom) }
+        .accessibilityHidden(true)
     }
 
     private func nameSize(side: CGFloat) -> CGFloat {

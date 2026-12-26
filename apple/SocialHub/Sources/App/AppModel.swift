@@ -190,8 +190,12 @@ final class AppModel: DemoStateHolder {
         set { peopleFilterPreferences.relation = newValue }
     }
     var peopleSetupField: PeopleProfileField?
+    /// The map "Where are you" of the refined design (PeopleWhereView).
+    var peopleWhereOpen = false
     var sectionInterests: [AppSection: [String]] = [:]
     var onlyMine: Set<AppSection> = []
+    /// The refined design's further filters of Events and Spaces (RefinedGatheringFilters.swift).
+    var narrowing = GatheringNarrowing()
     /// The fixture demo's optional interests step (web ProfilePage demo signup, "Optional");
     /// opened in UI tests with `-SHSignupInterests`. Live signups get it as step 3 of 3.
     var signupImportOpen = false
@@ -1092,6 +1096,7 @@ final class AppModel: DemoStateHolder {
         peopleFilterPreferences = PeopleFilterPreferences()
         sectionInterests = [:]
         onlyMine = []
+        narrowing = GatheringNarrowing()
         notify(L10n.Settings.resetDone)
     }
 }

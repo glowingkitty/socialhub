@@ -18,6 +18,8 @@ struct EventsScreen: View {
     /// Going only and the selected interests live in the model (the filter button counts them).
     private var goingOnly: Bool { model.onlyMine.contains(.events) }
     @State private var interestedOnly = false
+    /// Always empty in today's design, which has no control for it.
+    private var narrowing: EventNarrowing { model.narrowing.events }
     @State private var allUpcoming = false
     private var sort: ListSort { model.listSort(for: .events) }
 
@@ -36,6 +38,9 @@ struct EventsScreen: View {
         /// Starred sessions (shown under "My upcoming events") and the server's search results.
         let sessions: [EventItem]
         let found: [EventItem]
+        let narrowing: EventNarrowing
+        /// Who goes, for "Friends are going".
+        let familiar: [String: [String]]
     }
 
     private struct Derived {
@@ -44,6 +49,8 @@ struct EventsScreen: View {
         let upcoming: Int
         let places: [MapPlace]
         let interestOptions: [String]
+        /// How many events the filters leave.
+        let count: Int
     }
 
     @State private var locationFilter: MapLocationFilter?
@@ -58,17 +65,20 @@ struct EventsScreen: View {
         let inputs = Inputs(events: topLevel, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                             interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
                             here: model.here, mine: model.myInterestKeys, locationFilter: locationFilter,
-                            allUpcoming: allUpcoming, sessions: starred, found: searching ? model.searchedSessions : [])
+                            allUpcoming: allUpcoming, sessions: starred,
+                            found: searching && narrowing.count == 0 ? model.searchedSessions : [], narrowing: narrowing,
+                            familiar: narrowing.friends ? familiar(topLevel) : [:])
         return cache.value(for: inputs) {
             let events = Gatherings.filterEvents(inputs.events, search: inputs.search, goingOnly: goingOnly,
                                                  interests: inputs.interests, hostName: { model.person($0)?.name })
                 .filter { !interestedOnly || $0.rsvp?.mine == .interested }
+                .filter { inputs.narrowing.count == 0 || model.passes($0, inputs.narrowing) }
                 // Demo filler has no answers of yours: only under All events (web EventsPage).
-                .filter { !(goingOnly || interestedOnly) || !model.isFiller(event: $0) }
+                .filter { !(goingOnly || interestedOnly || inputs.narrowing.interested) || !model.isFiller(event: $0) }
             // Demo filler after every real group (web EventsPage `fillerGroups`).
             // "My upcoming events" tops the unfiltered tab, whatever city they are in.
             let unfiltered = inputs.locationFilter == nil && inputs.search.isEmpty && !inputs.goingOnly
-                && !inputs.interestedOnly && inputs.interests.isEmpty
+                && !inputs.interestedOnly && inputs.interests.isEmpty && inputs.narrowing.count == 0
             let upcoming = unfiltered ? Joined.upcoming((events + inputs.sessions).filter { !model.isFiller(event: $0) }) : []
             let shown = inputs.allUpcoming ? upcoming : Array(upcoming.prefix(Joined.upcomingShown))
             let mine = Set(shown.map(\.id))
@@ -78,7 +88,9 @@ struct EventsScreen: View {
                 Gatherings.eventGroups(inputs.sort == .nearby ? Joined.joinedFirst(list) : list, sort: inputs.sort,
                                        grouper: model.grouper, here: inputs.here, pointOf: { model.point(of: $0) })
             }
-            if !shown.isEmpty {
+            if RefinedDesign.isOn {
+                groups = Joined.refinedGroups(shown) + groups
+            } else if !shown.isEmpty {
                 groups.insert(ListGroup(key: "mine", heading: ListHeading(title: L10n.Events.myUpcoming), items: shown), at: 0)
             }
             // Sessions the server's search found (never on the map or in the plain lists).
@@ -88,27 +100,45 @@ struct EventsScreen: View {
                 groups.append(ListGroup(key: "sessions", heading: ListHeading(title: ConferenceText.sessions), items: sessions))
             }
             return Derived(groups: groups, upcoming: upcoming.count, places: model.mapPlaces(events),
-                           interestOptions: Interests.options(inputs.events.map(\.interests), mine: inputs.mine))
+                           interestOptions: Interests.options(inputs.events.map(\.interests), mine: inputs.mine),
+                           count: inputs.locationFilter.map { filter in events.filter { filter.ids.contains($0.id) }.count } ?? events.count)
         }
+    }
+
+    private func familiar(_ events: [EventItem]) -> [String: [String]] {
+        Dictionary(events.map { ($0.id, EventMarks.going($0, marks: model.peerEventMarks)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func closeFilters() { model.overlay = .none }
+
+    /// The refined filter sheet; nil keeps today's panel.
+    private func filters(_ list: Derived) -> (() -> AnyView)? {
+        guard RefinedDesign.isOn else { return nil }
+        @Bindable var model = model
+        let state = model.gatheringFilters(.events, options: list.interestOptions, close: closeFilters)
+        let sheet = EventFilterSheet(state: state, count: list.count, narrowing: $model.narrowing.events)
+        return { AnyView(sheet) }
     }
 
     var body: some View {
         let list = derived
+        // "Show all" stands under the last group of your own events.
+        let lastMine = list.groups.last { ["mine", "interested"].contains($0.key) }?.key
         GatheringOverview(section: .events, kind: .event, places: list.places,
                           groups: makeGatheringGroups(list.groups, card: { model.gatheringCard($0) }).map { group in
-                              guard group.id == "mine", list.upcoming > Joined.upcomingShown else { return group }
+                              guard group.id == lastMine, list.upcoming > Joined.upcomingShown else { return group }
                               var group = group
                               group.more = (allUpcoming ? L10n.Events.showFewer : L10n.Events.showAll(count: list.upcoming),
                                             { allUpcoming.toggle() })
                               return group
                           },
                           emptyText: GatheringEmpty.text(.event, search: model.searches[.events] ?? "",
-                                                         filter: goingOnly ? .going : interestedOnly ? .interested : .all,
+                                                         filter: goingOnly ? .going : interestedOnly || narrowing.count > 0 ? .interested : .all,
                                                          interests: model.sectionInterests[.events] ?? []),
                           filterLabels: (all: L10n.Events.allEvents, mine: L10n.Events.filterGoing),
                           onlyMine: model.onlyMineBinding(for: .events), sort: model.listSortBinding(for: .events),
                           interestOptions: list.interestOptions,
-                          interests: model.interestsBinding(for: .events), interested: $interestedOnly,
+                          interests: model.interestsBinding(for: .events), interested: $interestedOnly, filters: filters(list),
                           banner: model.itemNotices.isEmpty || locationFilter != nil ? nil : AnyView(ItemNoticesView()),
                           locationFilter: $locationFilter)
             .offlineBanner(model.offlineFeedNotice)

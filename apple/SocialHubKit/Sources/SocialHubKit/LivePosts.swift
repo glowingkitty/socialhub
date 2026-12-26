@@ -327,7 +327,7 @@ public enum LivePosts {
                   let id = entry["id"].text else { return nil }
             return Comment(id: id, author: entry["author"].text ?? "", text: text,
                            authorId: entry["author_id"].text.map(personId), metAuthor: entry["met_author"].bool == true,
-                           editedAt: entry["edited_at"].string.flatMap(date))
+                           editedAt: entry["edited_at"].string.flatMap(date), createdAt: entry["created_at"].string.flatMap(date))
         }.reversed()
     }
 

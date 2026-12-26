@@ -1,28 +1,36 @@
+// The refined look: RefinedSpaceSheet.swift.
+//
 // Web counterpart: frontend/src/lib/components/SpaceComposer.tsx
 import SwiftUI
 import SocialHubKit
 
 struct SpaceComposer: View {
-    @Environment(AppModel.self) private var model
+    @Environment(AppModel.self) var model
     let space: SpaceItem?
     let close: () -> Void
     /// Creating a space for an event: its address must be confirmed on the map (a real place).
     var requirePoint = false
     var onCreated: ((SpaceItem) -> Void)? = nil
-    @State private var title: String
-    @State private var address: String
-    @State private var city: String
-    @State private var category: String
-    @State private var hours: String
-    @State private var description: String
-    @State private var point: GeoPoint?
-    @State private var interests: [OwnInterest]
-    @State private var draftID = UUID().uuidString.lowercased()
-    @State private var otherPlaces = ""
-    @State private var found: [MeetingPlace]?
-    @State private var searching = false
-    @State private var saving = false
-    @State private var error = ""
+    @State var title: String
+    @State var address: String
+    @State var city: String
+    @State var category: String
+    @State var hours: String
+    @State var description: String
+    @State var point: GeoPoint?
+    @State var interests: [OwnInterest]
+    @State var draftID = UUID().uuidString.lowercased()
+    @State var otherPlaces = ""
+    @State var found: [MeetingPlace]?
+    @State var searching = false
+    @State var saving = false
+    @State var error = ""
+
+    /// Refined only: the page of its sheet, and the sheet sliding away.
+    @State var page = Page.main
+    @State var phase = RefinedSheetPhase()
+
+    enum Page { case main, address, tags, places }
 
     init(space: SpaceItem?, close: @escaping () -> Void, requirePoint: Bool = false, onCreated: ((SpaceItem) -> Void)? = nil) {
         self.space = space
@@ -42,9 +50,13 @@ struct SpaceComposer: View {
     }
 
     private var heading: String { space == nil ? L10n.Shell.addSpace : L10n.Spaces.editSpace }
-    private var canSave: Bool { !trimmed(title).isEmpty && !trimmed(address).isEmpty && !saving && (!requirePoint || point != nil) }
+    var canSave: Bool { !trimmed(title).isEmpty && !trimmed(address).isEmpty && !saving && (!requirePoint || point != nil) }
 
     var body: some View {
+        if RefinedDesign.isOn { refinedSheet } else { card }
+    }
+
+    private var card: some View {
         ItemComposerCard(label: heading, identifier: "space-composer", close: { if !saving { close() } },
                          bottomSheet: true, sheetWidth: 560) {
             ItemHeading(text: heading)
@@ -86,26 +98,34 @@ struct SpaceComposer: View {
                 if found.isEmpty { ItemHint(text: L10n.Events.nothingFound) }
                 ForEach(Array(found.prefix(5).enumerated()), id: \.offset) { entry in
                     let place = entry.element
-                    let parts = [place.name, place.address ?? "", place.city ?? ""]
-                    let label = parts.enumerated().filter { index, part in
-                        !part.isEmpty && !parts.prefix(index).contains(part)
-                    }.map(\.element).joined(separator: ", ")
+                    let label = self.label(place)
                     ItemButton(title: label, kind: .outline, identifier: "space-place-\(entry.offset)") {
-                        address = label
-                        if let selectedCity = place.city { city = selectedCity }
-                        if let lat = place.latitude, let lon = place.longitude {
-                            point = GeoPoint(latitude: lat, longitude: lon)
-                        } else { point = nil }
-                        self.found = nil
+                        choose(place)
                     }
                 }
             }
         }
     }
 
-    private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+    func label(_ place: MeetingPlace) -> String {
+        let parts = [place.name, place.address ?? "", place.city ?? ""]
+        return parts.enumerated().filter { index, part in
+            !part.isEmpty && !parts.prefix(index).contains(part)
+        }.map(\.element).joined(separator: ", ")
+    }
 
-    private func find() {
+    func choose(_ place: MeetingPlace) {
+        address = label(place)
+        if let selectedCity = place.city { city = selectedCity }
+        if let lat = place.latitude, let lon = place.longitude {
+            point = GeoPoint(latitude: lat, longitude: lon)
+        } else { point = nil }
+        found = nil
+    }
+
+    func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    func find() {
         let query = trimmed(address)
         guard !searching, query.count >= 3 else { return }
         found = nil
@@ -117,7 +137,7 @@ struct SpaceComposer: View {
         }
     }
 
-    private func save() {
+    func save() {
         guard canSave else { return }
         var draft: JSONValue = ["title": .string(trimmed(title)), "address": .string(trimmed(address)),
                                 "city": .string(trimmed(city)), "category": .string(trimmed(category)),
@@ -142,7 +162,7 @@ struct SpaceComposer: View {
                 let saved = try await model.writeSpace(draft, editing: space?.id)
                 if space == nil { onCreated?(saved) }
                 model.notify(space == nil ? L10n.Shell.spaceAdded : L10n.Spaces.spaceUpdated)
-                close()
+                if RefinedDesign.isOn { leave() } else { close() }
             } catch {
                 self.error = CoreErrors.message(error)
             }

@@ -180,10 +180,12 @@ public struct Comment: Codable, Hashable, Identifiable, Sendable {
     public var metAuthor: Bool? = nil
     /// When an edit applied (web `editedAt`).
     public var editedAt: Date? = nil
+    /// When it was written (accounts; the demo's older samples have none). Web `createdAt`.
+    public var createdAt: Date? = nil
     public init(id: String, author: String, text: String, authorId: String? = nil, metAuthor: Bool? = nil,
-                editedAt: Date? = nil) {
+                editedAt: Date? = nil, createdAt: Date? = nil) {
         self.id = id; self.author = author; self.text = text
-        self.authorId = authorId; self.metAuthor = metAuthor; self.editedAt = editedAt
+        self.authorId = authorId; self.metAuthor = metAuthor; self.editedAt = editedAt; self.createdAt = createdAt
     }
 }
 

@@ -391,6 +391,9 @@ struct GroupInfoView: View {
                     GroupInviteLinkView(conversationId: chat.id, groupName: chat.title, members: chat.personIds.count + 1,
                                         initial: initialLink)
                 }
+            } else if view == "add", RefinedDesign.isOn, let chat {
+                RefinedGroupInviteSheet(conversationId: chat.id, groupName: chat.title, members: chat.personIds.count + 1,
+                                        back: { view = "info" }, added: { view = "info" }, close: close)
             } else {
                 GroupDialog(title: title, back: backAction, close: close, identifier: "group-info") {
                     if let chat {

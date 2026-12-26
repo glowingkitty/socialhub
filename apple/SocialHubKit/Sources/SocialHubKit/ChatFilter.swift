@@ -64,7 +64,7 @@ public struct ChatFilter: Equatable, Sendable {
 
     /// "Close friends · Unread", for the "Filtered: … · Clear" hint; empty when nothing is on.
     public var label: String {
-        [who != .all ? who.label : "", unread ? "Unread" : "", unanswered ? "Unanswered" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        [who != .all ? who.label : "", unread ? L10n.Chats.filterUnread : "", unanswered ? L10n.Chats.filterUnanswered : ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Back to All (the hint's Clear and the panel's Reset filters).

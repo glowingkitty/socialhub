@@ -86,8 +86,13 @@ struct PeopleScreen: View {
     /// Web ≥ 900px: larger heading margins.
     private var largeScreen: Bool { metrics.wide || paneOpen }
 
+    private var refinedGutter: CGFloat? {
+        guard RefinedDesign.isOn else { return nil }
+        return largeScreen || metrics.contentWidth >= 700 ? 24 : 16
+    }
+
     private var columns: [GridItem] {
-        let inset = paneOpen ? CollectionLayout.splitGutter : CollectionLayout.gutter
+        let inset = refinedGutter ?? (paneOpen ? CollectionLayout.splitGutter : CollectionLayout.gutter)
         let width = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
         return CollectionLayout.tracks(CollectionLayout.columns(for: width) * (compactCards ? 2 : 1))
     }
@@ -98,7 +103,8 @@ struct PeopleScreen: View {
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header,
                              pullChanged: showsIntro ? nil : { pull = $0 },
-                             onPull: showsIntro ? nil : { locationOpen = true }) {
+                             onPull: showsIntro ? nil : { if RefinedDesign.isOn { model.peopleWhereOpen = true } else { locationOpen = true } },
+                             pullThreshold: RefinedDesign.isOn ? 136 : 72, gutter: refinedGutter) {
             VStack(alignment: .leading, spacing: 0) {
                 // Where you are shown: the very top, above requests and captions (people-location.md).
                 if let locationFilter {
@@ -110,7 +116,7 @@ struct PeopleScreen: View {
                     PeopleCheckinsView(columns: columns, open: open)
                 }
                 if locationFilter == nil && !showsIntro && (model.searches[.people] ?? "").isEmpty && model.peopleFilter != .discover {
-                    PeopleLocationView(open: $locationOpen, pull: pull)
+                    if RefinedDesign.isOn { PeopleWherePill() } else { PeopleLocationView(open: $locationOpen, pull: pull) }
                 }
                 // One request stack (docs/specs/message-requests.md "One request stack"): "Wants to
                 // message you" (never for guests) and "Says you've met" (docs/specs/invite-links.md),
@@ -147,21 +153,47 @@ struct PeopleScreen: View {
 
     }
 
-    private func groupView(_ group: ListGroup<PeopleEntry>, first: Bool) -> some View {
+    @ViewBuilder private func groupView(_ group: ListGroup<PeopleEntry>, first: Bool) -> some View {
+        if RefinedDesign.isOn { refinedGroup(group, first: first) } else { currentGroup(group, first: first) }
+    }
+
+    /// Icon, kicker and name above the cards; what a search finds is one group of its own.
+    private func refinedGroup(_ group: ListGroup<PeopleEntry>, first: Bool) -> some View {
+        let query = (model.searches[.people] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let results = group.key == "discover" && !query.isEmpty
+        let large = metrics.contentWidth >= 700
+        let gap: CGFloat = large ? 14 : CollectionLayout.gap
+        let grid = columns.map { _ in GridItem(.flexible(), spacing: gap, alignment: .top) }
+        return VStack(alignment: .leading, spacing: 0) {
+            if let heading = group.heading {
+                RefinedSectionHeader(icon: RefinedIcons.groupIcon(key: results ? "results" : group.key),
+                                     title: results ? L10n.People.resultsQuery(query: query) : heading.title,
+                                     kicker: results ? L10n.People.resultsFor : heading.kicker)
+                    .padding(.bottom, large ? 14 : 12)
+            }
+            LazyVGrid(columns: grid, alignment: .leading, spacing: gap) { cards(group) }
+        }
+        .padding(.top, first ? 0 : large ? 30 : 24)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func cards(_ group: ListGroup<PeopleEntry>) -> some View {
+        ForEach(group.items) { entry in
+            ProfileCardButton(person: entry.person, portraitReveal: model.settings.profileCards == .portrait, firstNameOnly: true,
+                              compact: compactCards) { open(entry.person.id) }
+        }
+    }
+
+    private func currentGroup(_ group: ListGroup<PeopleEntry>, first: Bool) -> some View {
         let top: CGFloat = largeScreen ? (first ? 30 : 46) : (first ? 22 : 34)
         let bottom: CGFloat = largeScreen ? 24 : 18
-        let portrait = model.settings.profileCards == .portrait
         return VStack(alignment: .leading, spacing: 0) {
             if let heading = group.heading {
                 GroupHeadingView(heading: heading)
                     .padding(.top, top)
                     .padding(.bottom, bottom)
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) {
-                ForEach(group.items) { entry in
-                    ProfileCardButton(person: entry.person, portraitReveal: portrait, firstNameOnly: true, compact: compactCards) { open(entry.person.id) }
-                }
-            }
+            LazyVGrid(columns: columns, alignment: .leading, spacing: CollectionLayout.gap) { cards(group) }
         }
         .accessibilityElement(children: .contain)
     }

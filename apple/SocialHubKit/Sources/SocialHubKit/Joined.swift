@@ -31,6 +31,15 @@ public enum Joined {
         }.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : soonest(a, b, startOf) }
     }
 
+    /// The refined list's first groups: what you go to, then what you starred (web EventsPage `mineGroup`).
+    public static func refinedGroups(_ shown: [EventItem]) -> [ListGroup<EventItem>] {
+        let going = shown.filter(\.going), starred = shown.filter { !$0.going }
+        return [
+            ListGroup(key: "mine", heading: ListHeading(title: L10n.Events.youreGoing), items: going),
+            ListGroup(key: "interested", heading: ListHeading(title: L10n.Events.rsvpInterested), items: starred),
+        ].filter { !$0.items.isEmpty }
+    }
+
     public static func joinedFirst(_ events: [EventItem], startOf: (EventItem) -> Date? = { Joined.start($0) }) -> [EventItem] {
         events.sorted { a, b in rank(a) != rank(b) ? rank(a) < rank(b) : soonest(a, b, startOf) }
     }

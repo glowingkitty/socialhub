@@ -27,6 +27,8 @@ import SocialHubKit
 
 enum ProfilePageSheet: Equatable {
     case meet, pendingMeeting, remove, share, block
+    /// Refined design: where you met.
+    case met
 }
 
 /// Kept while a post, event or project detail covers the profile.
@@ -41,6 +43,9 @@ struct ProfileViews {
     var eventsSearch = ""
     var eventsSort: ListSort = .nearby
     var eventsGoing = false
+    /// Only set by the refined filter sheet.
+    var eventsInterests: [String] = []
+    var eventsNarrowing = EventNarrowing()
 }
 
 struct ProfilePage: View {
@@ -131,6 +136,7 @@ struct ProfilePage: View {
             let topOffset: CGFloat = (own || inPane || model.section == .profile) ? 0 : TopBar.height
             if let person = model.person(personId) {
                 page(person, size: proxy.size, wide: wide, inPane: inPane, topOffset: topOffset, safeBottom: proxy.safeAreaInsets.bottom)
+                    .background(theme.profileGround(beside: inPane))
             } else {
                 missing(topOffset: topOffset)
             }
@@ -161,21 +167,21 @@ struct ProfilePage: View {
     // MARK: Page
 
     private func page(_ person: Person, size: CGSize, wide: Bool, inPane: Bool, topOffset: CGFloat, safeBottom: CGFloat) -> some View {
-        let tabs = ProfileTab.order(contact: false, wide: wide, hasMutuals: hasMutuals)
-        let contentWidth = min(size.width - 28, 700)
+        let tabs = ProfileTab.order(contact: false, wide: wide && !RefinedDesign.isOn, hasMutuals: hasMutuals)
+        let contentWidth = !RefinedDesign.isOn ? min(size.width - 28, 700) : size.width >= 700 ? min(size.width - 48, 640) : size.width - 32
         let postsWidth = CollectionLayout.width(in: size.width, inset: CollectionLayout.gutter)
-        let columns = CollectionLayout.columns(for: postsWidth)
+        let columns = PostsMediaGrid.columns(for: postsWidth)
         // Shared floating offset (ScrollChrome.floatingBottom): above the tab bar, or at the edge.
         let besideNav = !inPane && BottomNav.fitsButtonsBeside(size)
         // Beside the tab bar: level with its middle, like the sections' buttons (AppShell `bottomChrome`).
-        let besideBottom = max(0, (wide ? 14 : 10) - safeBottom) + (BottomNav.height - SectionViewButtons.buttonSize) / 2
+        let besideBottom = max(0, (RefinedDesign.isOn ? (wide ? 20 : 16) : (wide ? 14 : 10)) - safeBottom) + (BottomNav.height - SectionViewButtons.buttonSize) / 2
         let controlBottom: CGFloat = besideNav ? besideBottom : own || chrome.navShown ? BottomNav.height + 22 : ScrollChrome.edgeBottom
-        let controlsHeight = tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
+        let controlsHeight: CGFloat = RefinedDesign.isOn ? RefinedTokens.addButton : tab == .posts ? SectionViewButtons.threeButtons : SectionViewButtons.twoButtons
         let scrollBottom = hasViewButtons && !besideNav ? controlBottom + controlsHeight + 12 : (inPane ? 30 : metrics.bottomInset)
         return ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
-                    header(person, wide: wide, topOffset: topOffset)
+                    header(person, wide: RefinedDesign.isOn ? inPane || size.width >= 700 : wide, topOffset: topOffset, ground: theme.profileGround(beside: inPane))
                         .overlay(alignment: .topLeading) {
                             if own && model.topRoute?.isOwnProfile != true { ownBack.padding(.leading, 20).padding(.top, 19) }
                         }
@@ -191,11 +197,13 @@ struct ProfilePage: View {
                     if !guestPerson(person) {
                         ProfileSections(tabs: tabs, selected: tab, barWidth: contentWidth,
                                         width: size.width, fitTabs: !own,
-                                        title: { $0.label }, identifier: { "profile-tab-" + $0.rawValue }, select: select) { section, active in
+                                        icon: RefinedDesign.isOn ? { RefinedIcons.section[$0.rawValue] ?? .sparkles } : nil,
+                                        title: { $0 == .bothMet && RefinedDesign.isOn ? L10n.People.bothMet : $0.label }, identifier: { "profile-tab-" + $0.rawValue }, select: select) { section, active in
                             let sectionWidth = section == .posts
                                 ? (views.postsGrid || views.postsMap ? postsWidth : min(postsWidth, CollectionLayout.postsListMaxWidth))
                                 : contentWidth
                             VStack(spacing: 0) {
+                                if RefinedDesign.isOn && section == .aboutMe { Color.clear.frame(height: 12) }
                                 if own && section == .posts {
                                     PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
                                         if !hasAttachments { preferences.postsGrid.wrappedValue = false }
@@ -300,7 +308,7 @@ struct ProfilePage: View {
                     .animation(reduced ? nil : Motion.chrome, value: chrome.hidden)
             } else if chrome.hidden {
                 ShowControlsButton(action: chrome.restore)
-                    .padding(.leading, 10)
+                    .padding(.leading, ViewControlsDock.leading)
                     .padding(.bottom, ScrollChrome.edgeBottom)
             }
         }
@@ -314,11 +322,13 @@ struct ProfilePage: View {
                         model.itemSheet = tab == .events ? .event(nil) : .project(nil)
                     }
                 }
-                .padding(.trailing, besideNav && wide ? 24 : 12).padding(.bottom, besideNav ? controlBottom - 9.5 : controlBottom)
+                .padding(.trailing, besideNav && wide ? 24 : RefinedDesign.isOn ? RefinedTokens.gutter : 12)
+                .padding(.bottom, besideNav ? controlBottom - (RefinedDesign.isOn ? 4 : 9.5) : controlBottom)
             }
         }
         .overlay(alignment: .topTrailing) {
-            if own && model.topRoute?.isOwnProfile == true {
+            // Refined: the row under your name has Share.
+            if own && model.topRoute?.isOwnProfile == true && (!RefinedDesign.isOn || model.guest.active) {
                 Button { model.guest.require(.share) { model.push(.shareProfile) } } label: {
                     Label(L10n.Common.share, systemImage: "square.and.arrow.up")
                         .font(.lexend(13, .medium))
@@ -346,12 +356,17 @@ struct ProfilePage: View {
         }
         .overlayPreferenceValue(ProfileRelationAnchorKey.self) { anchor in
             GeometryReader { proxy in
-                if menuOpen, let anchor {
+                if menuOpen, !RefinedDesign.isOn, let anchor {
                     relationMenu(person, trigger: proxy[anchor], size: proxy.size)
                 }
             }
         }
         .overlay { dialogs(person) }
+        .refinedSheet(isPresented: Binding(get: { RefinedDesign.isOn && menuOpen }, set: { menuOpen = $0 })) { relationSheet(person) }
+        .refinedSheet(isPresented: Binding(get: { sheet == .met }, set: { if !$0, sheet == .met { sheet = nil } })) {
+            MetSheet(name: first(person), place: model.metPlace(of: person), save: { model.saveMetPlace($0, for: person) }) { sheet = nil }
+        }
+        .coverPresentation(isPresented: Binding(get: { RefinedDesign.isOn && reporting }, set: { reporting = $0 })) { reportDialog(person) }
     }
 
     private var collapseControls: (() -> Void)? {
@@ -364,7 +379,8 @@ struct ProfilePage: View {
     private func profileViewButtons(horizontal: Bool) -> some View {
         let posts = tab == .posts
         let active = posts ? (!views.postsSearch.isEmpty || views.postsSort != .nearby || views.postsAudience != .all || model.hideAiMedia)
-                           : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing)
+                           : (!views.eventsSearch.isEmpty || views.eventsSort != .nearby || views.eventsGoing
+                              || !views.eventsInterests.isEmpty || views.eventsNarrowing.count > 0)
         return SectionViewButtons(
             collapsed: controlsCollapsed || chrome.hidden, horizontal: horizontal, expand: {
                 controlsCollapsed = false
@@ -395,11 +411,33 @@ struct ProfilePage: View {
         )
     }
 
+    private var eventFilters: some View {
+        let items = model.person(personId).map { model.profileEvents(of: $0, own: own) } ?? []
+        let state = GatheringFilterState(label: L10n.Shell.filterEvents, searchLabel: L10n.Shell.searchEvents, search: preferences.eventsSearch, profile: true,
+                                         sort: preferences.eventsSort, sorts: Sorts.options(for: .events), mine: preferences.eventsGoing,
+                                         interests: preferences.eventsInterests,
+                                         options: Interests.options(items.map(\.interests), mine: model.myInterestKeys),
+                                         reset: resetEventFilters, close: { filterOpen = false })
+        return EventFilterSheet(state: state, count: model.profileEvents(items, passing: views).count, narrowing: preferences.eventsNarrowing)
+    }
+
+    private func resetEventFilters() {
+        var next = preferences.wrappedValue
+        next.eventsSearch = ""
+        next.eventsSort = .nearby
+        next.eventsGoing = false
+        next.eventsInterests = []
+        next.eventsNarrowing = EventNarrowing()
+        preferences.wrappedValue = next
+    }
+
     @ViewBuilder private func profileFilters() -> some View {
         if tab == .posts {
             PostsFilterPanel(filter: .constant(.all), visibility: preferences.postsAudience, sort: preferences.postsSort,
                              searchText: model.searchBinding(.profile(personId, .posts)), showsRelationship: false,
                              onClose: { filterOpen = false })
+        } else if tab == .events && RefinedDesign.isOn {
+            eventFilters.holdsSectionModal()
         } else if tab == .events {
             GatheringFilterPanel(section: .events, labels: (all: L10n.Profile.filterAllEvents, mine: L10n.Profile.filterGoing),
                                  onlyMine: preferences.eventsGoing, sort: preferences.eventsSort,
@@ -418,7 +456,7 @@ struct ProfilePage: View {
         withTransaction(transaction) { postsAtLocation = ids.map(PostsModal.posts) }
     }
 
-    private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
+    private func header(_ person: Person, wide: Bool, topOffset: CGFloat, ground: Color) -> some View {
         // Own profile: the private name large, @username small below (web ProfileHeader, display-name.ts).
         let name = own ? DisplayName.privateName(person) : person.name
         let background = ProfileBackgrounds.shown(for: person) ?? externalBackground
@@ -442,8 +480,9 @@ struct ProfilePage: View {
                           photoConfirmed: photoConfirmation?.state == .verified,
                           photoAi: person.avatarAi == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
+                          metPlace: own || !CircleOrder.isMet(person) ? nil : model.metPlace(of: person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
-                          onMetAt: { openMet(person.meetingPlace) },
+                          onMetAt: { if RefinedDesign.isOn { sheet = .met } else { openMet(person.meetingPlace) } },
                           background: background,
                           mediaEditable: ownMediaEditable,
                           onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
@@ -458,8 +497,10 @@ struct ProfilePage: View {
                             },
                           badges: own && ownMediaEditable,
                           onEditName: own ? { editName() } : nil,
-                          onShare: CircleOrder.isMet(person) && canShare(person) ? { sharePerson() } : nil,
-                          cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
+                          // Refined: someone you met is shared from the sheet "How do you know…".
+                          onShare: CircleOrder.isMet(person) != RefinedDesign.isOn && canShare(person) ? { sharePerson() } : nil,
+                          cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72),
+                          ground: ground) {
             VStack(spacing: 10) {
                 actions(person)
                 // Opened through their profile link without SocialHub (web `.get-socialhub-hint`):
@@ -528,7 +569,9 @@ struct ProfilePage: View {
 
     @ViewBuilder
     private func actions(_ person: Person) -> some View {
-        if own {
+        if RefinedDesign.isOn && (own || !model.isFiller(person: person)) {
+            refinedActions(person)
+        } else if own {
             // No Edit profile button: everything is edited in place (owner request, 5 Dec 2026).
             EmptyView()
         } else if model.isFiller(person: person) {
@@ -580,6 +623,94 @@ struct ProfilePage: View {
             .frame(maxWidth: canShare(person) ? 400 : 360)
         }
     }
+
+    // MARK: Refined actions
+
+    /// Message (or Edit) between two round buttons (web ProfileHeader `refinedActions`).
+    @ViewBuilder
+    private func refinedActions(_ person: Person) -> some View {
+        let first = ProfileInfo.firstName(person.name)
+        let met = CircleOrder.isMet(person)
+        if own {
+            let share = { model.guest.require(.share) { model.push(.shareProfile) } }
+            RefinedActionRow(leading: model.guest.active ? nil : RefinedAction(icon: .qrCode, label: L10n.Profile.shareMyCode, identifier: "profile-my-code", action: share),
+                             trailing: model.guest.active ? nil : RefinedAction(icon: .share2, label: L10n.Common.share, identifier: "share-profile", action: share)) {
+                RefinedMainButton(title: L10n.Common.edit, icon: .pencil, identifier: "profile-edit") { editName() }
+            }
+        } else {
+            ProfileActionRow {
+                if met {
+                    RefinedRoundButton(icon: .phone, label: L10n.Profile.callPerson, tone: .soft, size: RefinedTokens.actionButton, iconSize: 28,
+                                       filled: true, identifier: "profile-call") { model.profileCall(person) }
+                } else if !guestPerson(person) && canShare(person) {
+                    RefinedRoundButton(icon: person.following ? .userCheck : .userPlus,
+                                       label: person.following ? L10n.Profile.following : L10n.Profile.follow,
+                                       tone: .soft, size: RefinedTokens.actionButton, iconSize: 28, identifier: "profile-follow") {
+                        Haptics.tap()
+                        model.profileToggleFollow(person.id)
+                    }
+                    .accessibilityAddTraits(person.following ? .isSelected : [])
+                }
+            } main: {
+                if met || person.connected || person.messageRequests != false || model.linkFor(person.id) != nil {
+                    refinedMessage(person, name: first)
+                }
+            } trailing: {
+                if met {
+                    let relation = ProfileInfo.relation(person)
+                    ProfileRelationButton(relation: relation) { menuOpen = true }
+                } else if refinedCanMeet(person) {
+                    RefinedRoundButton(icon: .users, label: L10n.Profile.weMet, tone: .soft, size: RefinedTokens.actionButton, iconSize: 28,
+                                       identifier: "profile-we-met") {
+                        model.guest.require(.connect) { sheet = .meet }
+                    }
+                }
+            }
+            if !met && !refinedCanMeet(person) { connection(person) }
+        }
+    }
+
+    private func refinedMessage(_ person: Person, name: String) -> some View {
+        let request = model.messageRequestApplies(to: person) && !model.messagesViaProfileLink(person)
+        let waiting = request && model.sentMessageRequest(to: person.id)?.isPending == true
+        return RefinedMainButton(title: waiting ? L10n.Profile.requestSent : L10n.Profile.message, icon: .messageCircle, iconFilled: true,
+                                 name: waiting ? nil : L10n.Profile.a11yMessage(name: name), minWidth: 120, identifier: "profile-message") {
+            Haptics.tap()
+            model.messagePerson(person, reduced: reduced)
+        }
+    }
+
+    /// Nothing is waiting between you, so "We've met" can be sent; the same conditions as in `connection`.
+    private func refinedCanMeet(_ person: Person) -> Bool {
+        !model.guest.requests.contains { $0.personId == person.id } && !model.profileRequestPending(person.id)
+            && (!model.guest.active || model.state.conversations.contains { $0.link != nil && $0.personIds.first == person.id })
+    }
+
+    private func setRelation(_ person: Person, _ value: ProfileRelation) {
+        guard value != ProfileInfo.relation(person) else { return }
+        Haptics.tap()
+        model.profileSetRelation(person.id, value)
+        AccessibilityNotification.Announcement(ProfileInfo.relationNote(person, relation: value)).post()
+    }
+
+    /// "How do you know Lena?" with the quiet actions below.
+    private func relationSheet(_ person: Person) -> some View {
+        let first = ProfileInfo.firstName(person.name)
+        let never = CatchUpScheduler.shared.isNever(person.id)
+        var actions = [RefinedAction(icon: .userMinus, label: L10n.Common.remove, identifier: "relation-remove") { sheet = .remove }]
+        if otherPerson(person) {
+            actions.append(RefinedAction(icon: .flag, label: L10n.Profile.report, identifier: "relation-report") { reporting = true })
+        }
+        if canShare(person) {
+            actions.append(RefinedAction(icon: .share2, label: L10n.Common.share, identifier: "profile-share-open") { sharePerson() })
+        }
+        actions.append(RefinedAction(icon: .bell, label: never ? L10n.Notifications.catchUpResumeName(name: first) : L10n.Notifications.catchUpStopName(name: first),
+                                     identifier: "relation-catch-up") { CatchUpScheduler.shared.setNever(person.id, !never) })
+        return ProfileRelationSheet(portrait: AnyView(PersonPhoto(person: person, size: 104)), name: first, relation: ProfileInfo.relation(person), actions: actions,
+                                    choose: { setRelation(person, $0) }, close: { menuOpen = false })
+    }
+
+    private func first(_ person: Person) -> String { ProfileInfo.firstName(person.name) }
 
     private func sharePerson() {
         Haptics.tap()
@@ -820,16 +951,18 @@ struct ProfilePage: View {
         .padding(.top, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile-safety")
-        .coverPresentation(isPresented: $reporting) {
-            ReportPostDialog(kind: .profile, encrypted: false, close: { reporting = false }) { reason, note in
-                try await model.reportProfile(person.id, reason: reason, note: note)
-                model.notify(GroupProfiles.reported)
-            }
-            .environment(model)
-            .environment(\.theme, theme)
-            .environment(\.reducedMotion, reduced)
-            .presentationBackground(.clear)
+        .coverPresentation(isPresented: Binding(get: { !RefinedDesign.isOn && reporting }, set: { reporting = $0 })) { reportDialog(person) }
+    }
+
+    private func reportDialog(_ person: Person) -> some View {
+        ReportPostDialog(kind: .profile, encrypted: false, close: { reporting = false }) { reason, note in
+            try await model.reportProfile(person.id, reason: reason, note: note)
+            model.notify(GroupProfiles.reported)
         }
+        .environment(model)
+        .environment(\.theme, theme)
+        .environment(\.reducedMotion, reduced)
+        .presentationBackground(.clear)
     }
 
     private func block(_ person: Person) {

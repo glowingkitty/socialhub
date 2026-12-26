@@ -4520,10 +4520,55 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Refined post box (25 Dec 2026, behind `-SHLook refined`): text field with the mark for too much text, lines for
+  place, time and linked items, network row, tool row, and the sheets "Add to your post", "Who can see it?", "Post
+  later" and the place picker (`Features/Posts/PostBox*.swift`, `PostLaterSheet.swift`, `Common/PlaceChooser.swift`).
+  Written, never compiled as an app; `RefinedPostBoxUITests` is unrun. Allowed differences: MapKit and Apple's place
+  lookups, the system's photo, file and camera pickers, the system's date and time controls. Defects until followed
+  up: the poll and project sheets still have today's look, attachments keep today's size, and the exact place of a
+  network's limit in the text comes with the core change that web waits for too.
+- Refined Posts page (25 Dec 2026, behind `-SHLook refined`): post cards, comments, headings, latest post, picture
+  grid, "Around you" and the full-screen viewer (`Features/Posts/RefinedPostCardParts.swift`,
+  `RefinedPostComments.swift`, `RefinedViewerParts.swift`). Written, never compiled as an app; `RefinedPostsUITests`
+  is unrun. Defects until followed up: beside the open comments of a wide window the picture is fitted (web fills the
+  room), the picture is centred (web a little higher), and an emoji goes to the end of a comment (web at the cursor).
+- Refined People (25 Dec 2026, behind `-SHLook refined`): list, filter, "Where are you", request cards, the person's
+  page and a saved contact's page, where you met, Share my profile with scanning and "Add someone"
+  (`Features/People/`, `Features/Profile/RefinedProfileParts.swift`, `MetSheet.swift`, `ShareLook.swift`). Written, never
+  compiled as an app; `RefinedRequestCardsUITests`, `RefinedPersonPageUITests`, `RefinedContactPageUITests` and
+  `RefinedShareUITests` are unrun. Known differences:
+  - Allowed (native): while scanning, "Read a contact via NFC" stands beside "From a photo" on iPhones that can read
+    tags (its icon is a phone, the icon set has none for NFC).
+  - Allowed (native): "Share link" opens the system's share sheet, which copies too, so there is no copy button.
+  - Defect: "Add someone" searches only people this device knows and always shows the username field. The web asks the
+    server by username, and only for signed-in accounts on a paid plan with a validated profile; everyone else gets
+    no username field there. Today's add-contact screen has the same gap. Follow-up: the `people` search exists
+    in the web core only, so the Apple core needs it first; then the same condition in both screens.
+  - Defect: the map does not follow the finger while People is pulled down, it opens on release. Follow-up: move it
+    with the pull.
+  - Defect: "How do you know …" takes no colour from the portrait. Follow-up: tint the sheet from the picture.
+  - Defect: on their own page guests see today's wide Share button at the top right; the web has Share in its refined
+    top bar. Neither shows guests "My code" and Share under their name. Follow-up: the refined round button there.
+  - Defect: a contact imported without a meeting has no menu for catch-up reminders on its page; the web shows one.
+    Follow-up: the same menu.
 - Refined settings (25 Dec 2026, TASK-9595, web only so far, behind the design switch): menu order and
   names, one colour per group, own profile on top, list and page side by side from 900 px
   (`refined-settings/RefinedSettings.tsx`, docs/specs/settings-design.md). iPhone, iPad, Mac and Apple
   Watch follow once the shared Apple parts of the refined design exist. Defect until then.
+  Known difference: on iPad and Mac the Apple settings list has no tab bar below it; the web keeps it.
+- Refined events, spaces, projects and chats (25 Dec 2026, behind the design switch; compiled and seen on
+  no device yet). Known differences:
+  - Defects: on iPad and Mac the emoji panel opens below the message field, the web floats it above; in the
+    space form an address without a map point shows a pin icon, the web a drawn map; swiping on the distance
+    slider of a filter moves it instead of scrolling; the project form opens its picture area before the
+    system picker, and a new photo doesn't colour the form.
+  - Kept on purpose: "Open <place>" under where you met in a chat's start (the web has no such link); save
+    errors of the forms stand above their button, where they are always in view.
+  - Same on both: chat info, the group page and the event sign-up form have no refined version yet.
+  - To check with a real account: the invite list of an event and "People met here" leave out sample people.
+- Refined event form (web, after the release): the end's date of an evening past midnight follows from the
+  times (`event-days.ts`). Apple's `EventDays` does this already.
+
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
   Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.
 

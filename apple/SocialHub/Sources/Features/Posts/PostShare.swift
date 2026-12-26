@@ -345,11 +345,20 @@ struct GatheringShareButton: View {
     var authorId: String?
     var own = false
     var round = false
+    /// The refined design's row of three buttons: only the icon.
+    var inRow = false
+    /// The refined design's wide main button, where sharing is the main thing to do.
+    var asMain = false
     @State private var open = false
 
     var body: some View {
         Group {
-            if round {
+            if asMain {
+                RefinedMainButton(title: L10n.Common.share, icon: .share2, identifier: "share-\(kind)") { open = true }
+            } else if inRow {
+                RefinedRoundButton(icon: .share2, label: L10n.Common.share, tone: .soft, size: RefinedTokens.actionButton, iconSize: 26,
+                                   identifier: "share-\(kind)") { open = true }
+            } else if round {
                 GatheringRoundAction(title: L10n.Common.share, symbol: "share", identifier: "share-\(kind)") { open = true }
             } else {
                 ItemButton(title: L10n.Common.share, identifier: "share-\(kind)") { open = true }
