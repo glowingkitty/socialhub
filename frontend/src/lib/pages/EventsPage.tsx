@@ -585,8 +585,8 @@ export default function EventsPage({
           </>
         ) : (
           <>
-            {REFINED && profileView ? allItems.length >= FILTER_FROM || mapExpanded ?
-              <SectionFilter filterId={filterId} query={query} label={t("events.profileViews")} map={{ on: mapExpanded, close: () => expandMap(false) }} /> : null
+            {REFINED && profileView ? allItems.length > 0 ?
+              <SectionFilter filterId={filterId} query={query} label={t("events.profileViews")} few={allItems.length < FILTER_FROM} map={{ on: mapExpanded, set: expandMap }} /> : null
             : profileView && allItems.length > 0 ? (
               <div className="profile-view-controls" role="group" aria-label={t("events.profileViews")}>
                 <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
@@ -627,7 +627,8 @@ export default function EventsPage({
               {REFINED && (!inProfile || allItems.length > 0) ? <EventFilterSheet count={listItems.length} filter={filters.filter} onFilter={(value) => { filters.filter = value; }}
                 interests={state.interests} onInterests={(value) => { state.interests = value; }} options={interestOptions(allItems.map((item) => item.interests), mine)} mine={mine}
                 value={state.narrowing} onChange={(value) => { state.narrowing = value; }}
-                local={profileView ? { id: filterId, query, onSearch: (value) => { profileView.query = value; }, sort, onSort: (value) => { profileView.sort = value; } } : undefined} /> : null}
+                local={profileView ? { id: filterId, query, onSearch: (value) => { profileView.query = value; }, sort, onSort: (value) => { profileView.sort = value; } } : undefined}
+                onMap={() => expandMap(true)} /> : null}
               {!REFINED && (!inProfile || allItems.length > 0) && <FilterPanel
                 section="events"
                 count={listItems.length}

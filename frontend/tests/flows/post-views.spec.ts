@@ -134,7 +134,7 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(eventControls.locator('.grid-fab')).toHaveCount(0);
   await eventControls.getByRole('button', { name: 'Hide map' }).click();
   await expect(profile.locator('.section-map-wrap.expanded')).toHaveCount(0);
-  if (await inNewLook(page) && scoped.length < 5) { await expect(eventControls).toHaveCount(0); return; }
+  if (await inNewLook(page) && scoped.length < 5) { await expect(eventControls.getByRole('button', { name: 'Search and filter' })).toHaveCount(0); return; }
   await eventControls.getByRole('button', { name: 'Search and filter' }).click();
   const eventFilter = page.getByRole('dialog', { name: 'Filter events' });
   await eventFilter.getByLabel('Search events', { exact: true }).fill(scoped[0].title);

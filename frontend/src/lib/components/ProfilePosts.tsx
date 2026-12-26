@@ -103,8 +103,9 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
             aria-label={t("posts.a11yCreatePost")} onClick={() => { view.map = false; focusPostComposer(composer.current); }}><AddGlyph /></button>
         </>
       ) : null}
-      {REFINED && (map || !few) ? <SectionFilter filterId={id} query={query} label={t("posts.a11yProfileViews")} map={{ on: map, close: () => { view.map = false; } }} /> : null}
-      {posts.length > 0 && !(few && !map) && <>
+      {REFINED && posts.length > 0 ? <SectionFilter filterId={id} query={query} label={t("posts.a11yProfileViews")} few={few}
+        map={{ on: map, set: (on) => { if (on && target) clearOwnPostTarget(); view.map = on; } }} /> : null}
+      {posts.length > 0 && <>
       {REFINED ? null : <div className="profile-view-controls" role="group" aria-label={t("posts.a11yProfileViews")}>
         <ViewControls
           filterId={id}
