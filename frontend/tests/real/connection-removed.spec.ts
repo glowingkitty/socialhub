@@ -111,6 +111,12 @@ async function twoWhoMet(viewer: Page, browser: Browser, listed: boolean) {
   mine.run(['follow', friendId]);
   theirs.run(['post', 'A public note', '--audience', 'public']);
   const chat = (theirs.run(['chat-create', id(me.username)]) as { id: string }).id;
+  // A new chat gets one device of each person, whichever the server picks. The viewer's browser has to be in it: only
+  // a device in the chat can add another, and here the friend's command line device is the only one that surely is.
+  const web = sql(`SELECT mls_device_id FROM account_devices WHERE account_id='${id(me.username)}' AND platform LIKE 'web%'`);
+  const inChat = () => sql(`SELECT count(*) FROM device_packages WHERE device_id='${web}' AND claimed_by='${chat}'`);
+  if (inChat() === '0') theirs.run(['chat-add', chat, id(me.username), '--device-id', web]);
+  expect(inChat(), "the viewer's browser is in the chat").toBe('1');
   theirs.run(['chat-send', chat, 'Hello from before']);
 
   const profile = `?panel=profile:acct:${friendId}#people`;
