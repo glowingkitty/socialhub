@@ -221,10 +221,24 @@ impl<T: Transport> Client<T> {
     ) -> Value {
         let plaintext =
             socialhub_crypto::notify::preview(&self.notification_name(), group, text, post);
+        self.seal_for_devices(scope, id, &plaintext)
+    }
+
+    /// The previews of a like. In lockdown they hold no name (docs/specs/lockdown.md LD-19).
+    pub(crate) fn like_previews(&mut self, post_id: &str, excerpt: Option<&str>) -> Result<Value> {
+        let mut plaintext =
+            socialhub_crypto::notify::preview(&self.notification_name(), None, None, excerpt);
+        if self.lockdown_cached() {
+            plaintext = crate::lockdown::without_name(&plaintext)?;
+        }
+        Ok(self.seal_for_devices("post", post_id, &plaintext))
+    }
+
+    fn seal_for_devices(&mut self, scope: &str, id: &str, plaintext: &[u8]) -> Value {
         let devices = self.recipient_keys(scope, id).unwrap_or_default();
         let mut out = Map::new();
         for (device, key) in devices {
-            if let Ok(sealed) = socialhub_crypto::notify::seal(&key, &plaintext) {
+            if let Ok(sealed) = socialhub_crypto::notify::seal(&key, plaintext) {
                 out.insert(device, json!(sealed));
             }
         }

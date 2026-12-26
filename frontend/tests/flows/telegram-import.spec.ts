@@ -8,6 +8,10 @@ const signalPath = path.resolve("src/lib/signal-import/sample.jsonl");
 test("imports Telegram offline and adds links to a matching Signal contact", async ({ page, context }) => {
   await page.goto("/?import=signal#add_contact");
   await page.waitForLoadState("networkidle");
+  // The page is shown and its own fonts are here before the connection goes: "networkidle" alone can
+  // come before the first text asks for them.
+  await expect(page.getByRole("button", { name: "Try with a sample file" })).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; await Promise.all([400, 500, 600, 700].map((weight) => document.fonts.load(`${weight} 16px "Lexend Deca"`))); });
   const requests: string[] = [];
   const record = (request: Request) => { if (/^https?:/.test(request.url())) requests.push(request.url()); };
   context.on("request", record);

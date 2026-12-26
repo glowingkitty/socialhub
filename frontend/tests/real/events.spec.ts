@@ -113,8 +113,12 @@ test('three people: public and private events, RSVP and connections going, notic
     captions.endStep('Alice creates a public event that lives on an external platform; the link is shown, never fetched.');
 
     let event = await openEvent(b, bob, walk);
+    // The button says Going at once: only the server's answer means that others can see it.
+    const answered = () => b.waitForResponse((res) => /\/events\/[^/]+\/rsvp$/.test(new URL(res.url()).pathname) && res.request().method() !== 'OPTIONS');
+    const saved = answered();
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect((await saved).ok()).toBe(true);
     event = await openEvent(c, carol, walk);
     await showPeople(event);
     await expect(event.getByText('1 going')).toBeVisible();
@@ -141,8 +145,10 @@ test('three people: public and private events, RSVP and connections going, notic
     event = await openEvent(b, bob, dinner);
     await expect(event.getByText('People you’ve met', { exact: true })).toBeVisible();
     // Going reaches the host (who then sends change notices); Interested stays private to Bob and his audience.
+    const told = answered();
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect((await told).ok()).toBe(true);
     const listed = c.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
     await go(c, '/#events', carol);
     expect(await (await listed).text()).not.toContain(dinner);
