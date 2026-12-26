@@ -26,16 +26,21 @@ import { appleRelevant } from './apple-relevant.mjs';
 import { releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
 import { archivePath, prebuiltWasm } from './prebuilt-wasm.mjs';
-import { generated, serverIsMain, webRelease } from './web-release.mjs';
+import { fixesIn, generated, guardedBy, serverIsMain, webRelease } from './web-release.mjs';
+import { changeList, isOverdue, judge as judgeRed, noted, readList, runPart, selection } from './flaky.mjs';
+import { ownerOfTest } from './revert.mjs';
 import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, validate } from './release-red.mjs';
 
 const [revision, mode = '', ...extra] = process.argv.slice(2);
 if (!isSha(revision ?? '') || !['', '--check', '--release'].includes(mode) || extra.length) throw new Error('usage: promote-server.mjs FULL_SHA [--check | --release]');
 fetchBranches();
 const main = sha('origin/main');
-if (!ancestor(revision, sha('origin/dev'))) throw new Error('The revision is not on dev');
+// One web fix goes from the live version straight back to it and reaches dev afterwards (Marco, 26 Dec 2026). Its
+// screen tests run beside this check, so their result is only needed for the release itself. webRelease checks it below.
+const singleFix = Boolean(fixesIn(git('log', '-1', '--format=%B', revision)));
+if (!singleFix && !ancestor(revision, sha('origin/dev'))) throw new Error('The revision is not on dev');
 if (!ancestor(main, revision) || main === revision) throw new Error('Main is already at or past this revision');
-if (checkStatus(revision, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${revision}`);
+if (!(singleFix && mode === '--check') && checkStatus(revision, tier1) !== 'success') throw new Error(`Missing Tier 1 success for ${revision}`);
 const changed = git('diff', '--name-only', main, revision).split('\n').filter(Boolean);
 const crateToml = (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } };
 const lockAt = (commit) => { try { return git('show', `${commit}:Cargo.lock`); } catch { return ''; } };
@@ -67,6 +72,7 @@ const release = (record) => {
   if (!ancestor(revision, sha('origin/main'))) throw new Error('Promotion was not visible on origin/main');
   writeFileSync(recordFile, JSON.stringify({ ...record, status: 'promoted', promoted: new Date().toISOString() }, null, 2), { mode: 0o600 });
   log(`Promoted ${revision} to main (${kind}, ${record.seconds}s)`);
+  if (singleFix) lockedGit(join(state, 'integration.lock'), 'push', '--quiet', 'origin', `:refs/tags/ci-candidate/${revision}`);
   if (web) log('The server stays as it is. The web app is live only after its own deploy.');
   else execFileSync('scripts/production-deploy.sh', ['request', revision], { stdio: 'inherit' });
 };
@@ -85,7 +91,7 @@ const limit = String(config.limit_minutes * 60);
 const names = (folder, ending) => git('ls-tree', '--name-only', revision, folder).split('\n').filter((file) => file.endsWith(ending)).map((file) => file.slice(folder.length, -ending.length));
 const tier1Record = (() => { try { return JSON.parse(readFileSync(join(state, 'candidates', `${revision}.json`), 'utf8')); } catch { return {}; } })();
 const tests = releaseTests({
-  always: web ? config.web_release.web : [],
+  always: web && !singleFix ? config.web_release.web : [],
   config, changed, rust: names('crates/socialhub-server/tests/', '.rs'), web: names('frontend/tests/real/', '.spec.ts'),
   green: tier1Record.state === 'success' && tier1Record.backend === 0 && !tier1Record.real_red_on_dev?.length
     ? (tier1Record.real_specs ?? []).map((spec) => spec.replace(/^.*\/|\.spec\.ts$/g, '')) : [],
@@ -180,13 +186,39 @@ const run = (name, commit, args) => new Promise((resolve, reject) => {
   });
 });
 // main runs the same web tests beside the release: the comparison is of the same day and setup.
+// A web machine that breaks down is replaced for its own part only; a finished red part is never run again as a whole.
+let tries = 0;
+const webRun = (name, commit, args) => runPart(() => run(tries++ < webParts.length * 2 ? name : `${name} again ${tries}`, commit, args),
+  { name, done: (one) => readRun(one).complete });
 const [runs, mainRuns] = await Promise.all([
-  Promise.all(jobs.map(([name, ...args]) => run(`release ${name}`, testRelease, args))),
-  Promise.all(webParts.map((part, n) => run(`main web-core ${n + 1}/${webParts.length}`, testMain, webArgs(part)))),
+  Promise.all(jobs.map(([name, suite, ...args]) => (web ? webRun : run)(`release ${name}`, testRelease, [suite, ...args]))),
+  Promise.all(webParts.map((part, n) => (web ? webRun : run)(`main web-core ${n + 1}/${webParts.length}`, testMain, webArgs(part)))),
 ]);
 const codes = runs.map(({ code }) => code);
 const facts = { release: runs.slice(rustParts.length).map(readRun), main: mainRuns.map(readRun), list, core: loadCore(), contains: (commit) => ancestor(commit, revision) || Boolean(web && ancestor(commit, web)), exception };
 let verdict = judge(facts);
+// A web release (Marco, 26 Dec 2026, receipt 343c2c2cb5b42e99): only the red tests are repeated, on three machines of
+// each version, and flaky.mjs decides. What always blocks (sign-in, privacy, payments, core flows) stays as it is.
+if (web && !verdict.problems.length) {
+  const open = verdict.blocked.filter((entry) => entry.new || entry.why.startsWith('not on '));
+  const id = (entry) => `tests/real/${entry.id}`;
+  const sensitive = guardedBy(config.web_fix.guarded);
+  const unstable = readList();
+  const cause = (test) => { const entry = list.tests.find((one) => `tests/real/${one.id}` === test); return entry && entry.cause !== 'unknown' ? `${entry.cause}, owner ${entry.owner}` : undefined; };
+  const decided = open.length ? await judgeRed({
+    red: open.map(id), repeats: 6, first: 6, guarded: sensitive, known: cause, overdue: (test) => isOverdue(unstable, test),
+    repeat: (side, ids) => Promise.all([1, 2, 3].map((n) => run(`${side === 'release' ? 'release' : 'main'} repeat ${n}`, side === 'release' ? testRelease : testMain, ['web-core', ...selection(ids, 2), '--retries=0']))),
+  }) : [];
+  for (const [n, entry] of open.entries()) {
+    entry.why = decided[n].why;
+    entry.new = false;
+    if (decided[n].blocks) continue;
+    verdict.blocked.splice(verdict.blocked.indexOf(entry), 1);
+    verdict.excused.push({ id: entry.id, area: 'web release', cause: decided[n].why, status: 'open', owner: ownerOfTest({ id: entry.id }) });
+    if (decided[n].kind === 'unstable') await changeList((all) => noted(all, { id: id(entry), why: decided[n].why, release: revision, owner: ownerOfTest({ id: entry.id }) }));
+  }
+  verdict.ok = !verdict.blocked.length;
+}
 const fresh = verdict.blocked.filter((entry) => entry.new);
 const files = [...new Set(fresh.map(({ id }) => `tests/real/${id.split(' › ')[0]}`))];
 const repeat = (name, commit, ...more) => run(name, commit, ['web-core', ...files, ...more, '--retries=0']);
