@@ -64,10 +64,13 @@ for (const [name, url] of SCREENS) {
     for (const control of shown) expect(control.bottom, `${control.name} clears the tab bar`).toBeLessThanOrEqual(bar - 4);
     await hideBars(page);
     const hidden = await settledControls(page);
-    expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const height = page.viewportSize()!.height;
+    // Only one's own profile has a floating button (add) on an opened refined page.
+    const none = await isRefined(page) && url.includes('panel=') && !url.includes('profile:me');
+    if (none) expect(hidden).toEqual([]);
+    else expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const lowest = Math.max(...hidden.map((control) => control.bottom));
-    expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
+    if (!none) expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
     for (const control of hidden) expect(control.bottom, `${control.name} stays on screen`).toBeLessThanOrEqual(height);
     if (url.includes('panel=')) {
       const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();
@@ -75,8 +78,6 @@ for (const [name, url] of SCREENS) {
     }
     await expect.poll(scrolled(page)).toBeGreaterThan(1);
     await page.evaluate(() => document.dispatchEvent(new TouchEvent("touchend", { touches: [] })));
-    // In the refined lists the bars wait until the list moves back (R2Scroll); an opened page brings them back at rest.
-    if (await isRefined(page) && !url.includes('panel=')) await page.evaluate(() => window.scrollBy(0, -60));
     await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
     const again = await settledControls(page);
     const barAgain = await navTop(page);

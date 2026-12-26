@@ -16,7 +16,7 @@ import PlaceChooser from "./PlaceChooser";
 import "./MetSheet.css";
 
 interface Props {
-  /** First name of the person. */
+  /** First name of the person; empty while they have none yet. */
   name: string;
   value?: MeetingPlace | null;
   onSave: (place: MeetingPlace) => Promise<void> | void;
@@ -60,7 +60,7 @@ export default function MetSheet({ name, value, onSave, onClose }: Props) {
 
   return <>
     <BottomSheet className="met-sheet" heading={place?.name ?? t("people.metPlaceNone")} onClose={onClose} tint={tint}
-      note={place && !photo && place.address ? t("people.metWhereAddress", { name, address: place.address }) : t("people.metWhere", { name })}
+      note={!name ? place?.address : place && !photo && place.address ? t("people.metWhereAddress", { name, address: place.address }) : t("people.metWhere", { name })}
       picture={place ? <div className="met-sheet-picture" data-map={mapped || undefined}><MetPicture place={place} disc={72} map /></div> : undefined}
       footer={<MainButton icon="check" label={t("common.save")} disabled={!place || busy} onClick={() => void save()} />} data-component="MetSheet">
       <div className="met-sheet-body">

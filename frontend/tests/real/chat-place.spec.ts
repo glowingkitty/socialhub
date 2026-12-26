@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockPlaces } from "../contact-helpers";
+import { placeSheet, searchPlace } from "../met-place";
 import { acceptProfileSheet, account, guestName, signUp } from "./backend";
 
 test("the selected place reaches the other device without plaintext or map requests", async ({ page, browser }) => {
@@ -24,9 +25,8 @@ test("the selected place reaches the other device without plaintext or map reque
 
     await guest.locator(".composer-action-toggle").click();
     await guest.getByRole("button", { name: "Share a place", exact: true }).click();
-    const picker = guest.getByRole("dialog", { name: "Share a place", exact: true });
-    await picker.getByRole("textbox").fill("Drawing Room");
-    await picker.getByRole("button", { name: /^Drawing Room Café/ }).click();
+    const picker = placeSheet(guest);
+    await searchPlace(guest, picker, "Drawing Room", /^Drawing Room Café/);
     const written = guest.waitForRequest((request) =>
       request.method() === "POST" && /\/chats\/[^/]+\/messages$/.test(request.url()));
     await picker.getByRole("button", { name: "Share", exact: true }).click();
@@ -42,19 +42,17 @@ test("the selected place reaches the other device without plaintext or map reque
     });
     await page.goto("/#chats");
     await page.getByRole("button", { name: `Open conversation with ${sender}` }).first().click();
-    const card = page.getByRole("log", { name: "Messages" }).locator(".chat-place-card").last();
+    const card = page.getByRole("log", { name: "Messages" }).locator(".chat-place-look").last();
     await expect(card).toContainText("Drawing Room Café");
-    await expect(card).toContainText("cafe");
-    await expect(card).toContainText("Oranienstraße 7");
-    await expect(card).toContainText("10997 Berlin");
-    await expect(card.getByRole("link", { name: "Google Maps" })).toHaveAttribute("href", /query=52\.5%2C13\.42/);
+    await expect(card).toContainText("Oranienstraße 7, 10997 Berlin");
+    await expect(card.locator(".navigate-round")).toBeVisible();
     expect(requests).toEqual([]);
 
     const legacy = "Old garden\nhttps://www.openstreetmap.org/?mlat=52.48&mlon=13.45";
     await guest.getByRole("textbox", { name: "Message", exact: true }).fill(legacy);
     await guest.getByRole("button", { name: "Send", exact: true }).click();
-    const old = page.locator(".chat-place-card").filter({ hasText: "Old garden" });
-    await expect(old.getByRole("link", { name: "Google Maps" })).toHaveAttribute("href", /query=52\.48%2C13\.45/);
+    const old = page.locator(".chat-place-look").filter({ hasText: "Old garden" });
+    await expect(old.locator(".navigate-round")).toBeVisible();
     expect(requests).toEqual([]);
   } finally {
     await context.close();

@@ -18,7 +18,7 @@
 import { isDemoFiller } from "./demo-filler";
 import { distanceKm, type ListGroup } from "./list-groups";
 import { knownCity } from "./places";
-import type { Person } from "./types";
+import type { GeoPoint, Person } from "./types";
 
 /** "Nearby": the current city and anything within this distance of it (Berlin ↔ Potsdam). */
 export const NEARBY_KM = 50;
@@ -55,10 +55,10 @@ export interface Placement {
   nearby: boolean;
 }
 
-export function placementOf(person: Person, here: string): Placement {
+export function placementOf(person: Person, here: string, from?: GeoPoint): Placement {
   const relation = relationOf(person);
   const city = cityOf(person);
-  const origin = knownCity(here);
+  const origin = knownCity(here) ?? from;
   const centre = city ? knownCity(city) : undefined;
   const distance = !city ? undefined
     : key(city) === key(here) ? 0
@@ -110,12 +110,12 @@ interface Section<T> extends ListGroup<T> {
  * Group items (people, or posts by their author) into the circles a–e, one section per city.
  * Inside a circle: nearby sections first, then by distance (unknown last), then A–Z.
  */
-export function groupByCircles<T>(noun: Noun, items: T[], personOf: (item: T) => Person | undefined, here: string): ListGroup<T>[] {
+export function groupByCircles<T>(noun: Noun, items: T[], personOf: (item: T) => Person | undefined, here: string, from?: GeoPoint): ListGroup<T>[] {
   const sections = new Map<string, Section<T>>();
   for (const item of items) {
     const person = personOf(item);
     if (!person) continue;
-    const place = placementOf(person, here);
+    const place = placementOf(person, here, from);
     const id = `circle-${"abcde"[place.circle]}:${place.city ? `city:${key(place.city)}` : "unplaced"}`;
     let section = sections.get(id);
     if (!section) {

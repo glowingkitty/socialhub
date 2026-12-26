@@ -32,6 +32,7 @@ dialog.people-where::after {
 .where-screen { position: relative; height: 100vh; height: 100dvh; }
 .where-map { position: absolute; inset: 0; overflow: hidden; touch-action: none; translate: 0 calc((1 - var(--where-p, 0)) * -210px); scale: calc(1.16 - var(--where-p, 0) * .16); }
 .where-map .map-preview { position: absolute; inset-inline: 0; top: calc(2 * var(--where-centre) - 100dvh); height: calc(2 * (100dvh - var(--where-centre))); border-radius: 0; background-color: var(--map); }
+.where-map[data-nowhere] .map-area { display: none; }
 .where-here { position: absolute; z-index: 2; top: var(--where-centre); left: 50%; translate: -50% -50%; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 48px); height: 44px; padding: 0 18px 0 12px; border-radius: 22px; background: var(--accent); color: var(--inverse); font-size: 1.0625rem; font-weight: var(--weight-semibold); white-space: nowrap; pointer-events: none; }
 .where-here > svg { flex: none; }
 .where-here > span { overflow: hidden; text-overflow: ellipsis; }
@@ -53,7 +54,7 @@ dialog.people-where::after {
 .where-about { display: grid; gap: 10px; padding: 16px 18px; color: var(--muted); font-size: .875rem; line-height: 1.5; }
 .where-about p { margin: 0; }
 .where-about a { color: var(--accent); }
-.where-locate.round-button { position: absolute; inset-inline-end: 0; top: calc(100dvh - 312px - 56px - 16px); color: var(--accent); }
+.where-locate.round-button { position: absolute; inset-inline-end: 0; top: calc(100dvh - 312px - 56px - 32px); color: var(--accent); }
 .where-card { position: absolute; z-index: 1; inset: auto 16px 24px; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 16px; border-radius: 32px; background: var(--surface); box-shadow: var(--float-shadow); }
 .where-card h2 { margin: 0; text-align: center; font-size: 1.75rem; line-height: 1.25; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 .where-card h2 > small { display: block; color: var(--muted); font-size: .875rem; line-height: 1.4; font-weight: 400; }
@@ -91,6 +92,8 @@ dialog.people-where::after {
 
 /* The page moves down with the finger, the bar and its buttons leave first. */
 html[data-where] { overscroll-behavior-y: none; }
+/* Also before the pull starts: Safari's own pull to refresh would take the touch and reload the page. */
+html[data-design="refined"]:has(.people-location) { overscroll-behavior-y: none; }
 html[data-where] .app-shell > :is(.shell-stage, .top-bar) { translate: 0 var(--where-y); }
 html[data-where] .app-shell > :is(.nav-position, .view-pill, .add-fab) { translate: 0 min(180px, calc(var(--where-p) * 450px)); transition: none; }
 html[data-where="moving"] .app-shell > :is(.shell-stage, .top-bar, .nav-position, .view-pill, .add-fab) { transition: translate 420ms cubic-bezier(.32, .72, 0, 1); }

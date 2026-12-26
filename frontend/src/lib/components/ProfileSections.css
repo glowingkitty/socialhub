@@ -93,15 +93,15 @@
   color: color-mix(in srgb, var(--accent) var(--profile-tab-accent), var(--ink));
 }
 
-/* Refined (docs/ui/refined, `sections`): icon above the title, the open one centred with a line. */
+/* Refined (docs/ui/refined, `sections`): icon above the title, the open one centred with a line. The heights hold one line of text (1.75rem, 28px) and grow with it. */
 [data-design="refined"] .tabs.profile-sections-bar {
   width: 100%;
-  height: 56px;
+  height: calc(28px + 1.75rem);
   margin: 0 auto 12px;
   padding: 0;
   mask-image: linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent);
 }
-[data-design="refined"] .tabs.profile-sections-bar[data-icons] { height: 80px; }
+[data-design="refined"] .tabs.profile-sections-bar[data-icons] { height: calc(52px + 1.75rem); }
 [data-design="refined"] .profile-sections-track { gap: 0; }
 [data-design="refined"] .profile-sections-track::after { width: 100vw; }
 [data-design="refined"] .profile-sections-bar .profile-sections-track button {
@@ -110,13 +110,13 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 46px;
+  height: calc(18px + 1.75rem);
   padding: 0 24px;
   font-size: var(--font-button);
   font-weight: var(--weight-semibold);
-  line-height: 19px;
+  line-height: 1.1875;
 }
-[data-design="refined"] .profile-sections-bar[data-icons] .profile-sections-track button { height: 70px; }
+[data-design="refined"] .profile-sections-bar[data-icons] .profile-sections-track button { height: calc(42px + 1.75rem); }
 .profile-section-icon { display: flex; color: var(--ink); }
 .profile-section-icon[data-on] { color: var(--accent); }
 .profile-section-title { background-clip: text; -webkit-background-clip: text; color: transparent; }

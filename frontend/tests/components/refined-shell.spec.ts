@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { beginScrollGesture, endScrollGesture } from "../scroll-gesture";
 import { openRefined } from "../refined";
 
 const wide = (page: import("@playwright/test").Page) => page.viewportSize()!.width >= 700;
@@ -58,20 +59,20 @@ test("the shell's bars sit where the boards draw them", async ({ page }) => {
   expect(pill.y + pill.height / 2).toBe(add.y + add.height / 2);
 });
 
-test("moving on through a list makes the view buttons small, moving back brings the bars back", async ({ page }) => {
+test("moving a list makes the view buttons small, whichever way, and standing still brings them back", async ({ page }) => {
   test.skip(wide(page), "phone layout");
   await page.goto("/events?design=refined&theme=dark");
   const pill = page.locator(".view-pill");
   await expect(page.locator(".item-card").first()).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 300));
+  await beginScrollGesture(page, 300);
   await expect(pill).toHaveAttribute("data-collapsed", "true");
   await expect.poll(async () => (await pill.boundingBox())!.width).toBe(44);
   expect((await pill.boundingBox())!.x).toBe(0);
   const restore = page.getByRole("button", { name: "Show controls" });
   await expect(restore).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 200));
+  await endScrollGesture(page);
   await expect(pill).not.toHaveAttribute("data-collapsed");
-  await page.evaluate(() => window.scrollTo(0, 400));
+  await beginScrollGesture(page, -100);
   await expect(pill).toHaveAttribute("data-collapsed", "true");
   await restore.focus();
   await page.keyboard.press("Enter");
@@ -183,25 +184,27 @@ test("the list fades into the page behind the bar, and is clear once the bar has
   // Ends in the page's own colour (dark: #15100d), so nothing shows a second edge.
   expect(await fade()).toEqual({ height: wide(page) ? "140px" : "176px", bottom: "0px",
     image: "linear-gradient(rgba(0, 0, 0, 0), rgb(21, 16, 13) 72%)", opacity: "1", taps: "none" });
-  await page.evaluate(() => window.scrollTo(0, 400));
+  await beginScrollGesture(page, 400);
   await expect(page.locator(".app-shell")).toHaveAttribute("data-chrome-hidden", "true");
   await expect.poll(async () => (await fade()).opacity).toBe("0");
 });
 
-test("an opened profile: its view buttons get small while it moves, back is there again at rest", async ({ page }) => {
+test("an opened profile: its one filter button moves with the page, back is there again at rest", async ({ page }) => {
   test.skip(wide(page), "phone layout");
   await page.goto("/?design=refined&panel=profile:lena&person=lena#people");
   const pane = page.locator("#context-pane");
   const back = pane.getByRole("button", { name: "Back to people" });
   await expect(back).toBeVisible();
   await expect(pane.getByRole("button", { name: "Search and filter" })).toBeVisible();
-  await pane.evaluate((element) => element.scrollTo(0, 500));
-  await expect(pane.locator(".view-pill")).toHaveAttribute("data-collapsed", "true");
+  await beginScrollGesture(page, 500, pane);
+  await expect(page.locator(".app-shell")).toHaveAttribute("data-chrome-hidden", "true");
+  await expect(pane.locator(".view-pill")).toHaveCount(0);
+  await endScrollGesture(page);
   await expect(back).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".app-shell")).not.toHaveAttribute("data-chrome-hidden");
 });
 
-test("an opened profile keeps the shell's margins: view buttons on the left, add button on the bar's middle line", async ({ page }) => {
+test("an opened profile keeps the shell's margins: no view buttons over the page, add button on the bar's middle line", async ({ page }) => {
   await page.goto("/?design=refined#posts");
   await page.getByRole("button", { name: "Your profile", exact: true }).click();
   const pane = page.locator("#context-pane");
@@ -213,7 +216,7 @@ test("an opened profile keeps the shell's margins: view buttons on the left, add
     const nav = page.getByRole("navigation", { name: "Main navigation" });
     await expect.poll(async () => Math.abs(await middle(add) - await middle(nav))).toBeLessThan(1);
   } else {
-    await expect.poll(async () => (await pane.locator(".view-pill").boundingBox())!.x).toBe(16);
+    await expect(pane.locator(".view-pill")).toHaveCount(0);
     await expect.poll(async () => { const box = (await add.boundingBox())!; return width - box.x - box.width; }).toBe(16);
   }
 });

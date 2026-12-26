@@ -59,3 +59,26 @@ for (const tab of tabs) {
     expect(geometry.label).toBe(label);
   });
 }
+
+const eventsPill = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Events', exact: true });
+const pillColour = (page: import('@playwright/test').Page) => eventsPill(page).evaluate((link) => getComputedStyle(link).backgroundColor);
+
+test('a tab under the pointer is tinted', async ({ page }) => {
+  await page.goto('/#chats');
+  test.skip(!await page.evaluate(() => matchMedia('(hover: hover)').matches), 'needs a pointer that can hover');
+  await page.mouse.move(0, 0);
+  await expect.poll(() => pillColour(page)).toBe('rgba(0, 0, 0, 0)');
+  await eventsPill(page).hover();
+  await expect.poll(() => pillColour(page)).not.toBe('rgba(0, 0, 0, 0)');
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 664 } });
+  test('a tab under the last tap is not tinted', async ({ page }) => {
+    await page.goto('/#chats');
+    test.skip(await page.evaluate(() => matchMedia('(hover: hover)').matches), 'this browser does not emulate a touch screen');
+    await eventsPill(page).hover();
+    await settled(page);
+    expect(await pillColour(page)).toBe('rgba(0, 0, 0, 0)');
+  });
+});

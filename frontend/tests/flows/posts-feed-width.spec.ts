@@ -1,6 +1,6 @@
 import { expect, test } from '../motion';
 import { settled } from '../settle';
-import { viewControl } from '../post-views';
+import { profileView, viewControl } from '../post-views';
 import { inNewLook } from '../refined';
 
 for (const profile of [false, true]) {
@@ -9,15 +9,16 @@ for (const profile of [false, true]) {
     await page.goto(profile ? '/?panel=profile:lena#people' : '/#posts');
     const feed = page.getByRole('region', { name: profile ? 'Profile posts' : 'Posts by city' });
     const scope = profile ? page.getByRole('group', { name: 'Profile post views' }) : page.locator('.app-shell');
-    const toggle = profile ? viewControl(scope, 'grid') : viewControl(page, 'grid');
+    const toggle = profile ? await inNewLook(page) ? scope.getByRole('button', { name: 'Search and filter' }) : viewControl(scope, 'grid') : viewControl(page, 'grid');
     if (profile && await inNewLook(page)) {
       // An opened refined profile has one column of 640px; list and grid share it, so nothing moves.
       await expect(feed).toHaveCSS('width', '640px');
       await settled(page);
       const before = await toggle.boundingBox();
-      await toggle.click();
+      await profileView(scope, 'Show list');
       await expect(feed).toHaveCSS('width', '640px');
-      expect(await toggle.boundingBox()).toEqual(before);
+      // Pressed buttons shrink a little for a moment.
+      await expect.poll(() => toggle.boundingBox()).toEqual(before);
       return;
     }
     const from = profile ? 1280 : 720;

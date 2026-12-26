@@ -1,0 +1,6 @@
+.section-filter { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 12px; }
+/* Seen once the keyboard is on it, heard by a screen reader always. */
+.section-filter[data-hidden]:not(:has(:focus-visible)) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.section-filter .round-button[data-component="RoundButton"][data-active] { background: var(--accent-soft); color: var(--accent); }
+.section-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px; }
+.section-views > .button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; }

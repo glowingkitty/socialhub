@@ -1,4 +1,5 @@
 import { REFINED } from "#lib/refined";
+import type { MetOpening } from "#lib/met-opening";
 import Lucide from "./Lucide";
 import MetCard from "./MetCard";
 import MapPreview from "./MapPreview";
@@ -16,8 +17,10 @@ interface Props {
   profileHref: string;
   onProfile?: (event: React.MouseEvent) => void;
   meeting?: ChatStartMeeting | null;
-  /** Refined: the place opens where you can change it (their profile). */
-  onMeeting?: () => void;
+  /** Refined: what the "You met here" card opens. */
+  metOpening?: MetOpening;
+  /** Refined: its pencil, change where you met. */
+  onEditMeeting?: () => void;
   /** Demo chats have no encryption to report. */
   encryption?: { postQuantum?: boolean; hint?: React.ReactNode } | null;
   demoNote?: string;
@@ -33,7 +36,7 @@ const BELL = "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5Zm4 4h4";
 const BELL_OFF = `${BELL}M4 4l16 16`;
 
 /** The start of a one-to-one chat: who this is, how you met, and how the chat is set up. */
-export default function ChatStart({ name, avatar, profileHref, onProfile, meeting, onMeeting, encryption, demoNote, settings }: Props) {
+export default function ChatStart({ name, avatar, profileHref, onProfile, meeting, metOpening, onEditMeeting, encryption, demoNote, settings }: Props) {
   const place = meeting?.name?.trim() || meeting?.city?.trim() || "";
   const city = meeting?.city?.trim();
   const when = meeting?.date && meeting.date.length >= 4 ? meetingDetail(meeting.date) : "";
@@ -42,7 +45,7 @@ export default function ChatStart({ name, avatar, profileHref, onProfile, meetin
   // The refined start: where you met and how the chat is encrypted. The name stands in the header,
   // the settings behind "…"; a disappearing chat still says so here.
   if (REFINED) return <section className="chat-start refined" data-testid="chat-start" data-component="ChatStart">
-    {place ? <div className="chat-start-meeting" data-system="meeting"><MetCard place={{ name: place, date: meeting?.date }} onEdit={onMeeting}
+    {place ? <div className="chat-start-meeting" data-system="meeting"><MetCard place={{ name: place, date: meeting?.date }} opening={metOpening} onEdit={onEditMeeting}
       picture={point ? <MapPreview {...point} zoom={15} small passive description={t("places.mapOfMeetingPlace")} /> : undefined} />
       {point ? <NavigateAction round={44} place={{ name: place, address: city ?? "", ...point }} /> : null}</div> : null}
     {encryption ? <p className="chat-start-lock device-note">

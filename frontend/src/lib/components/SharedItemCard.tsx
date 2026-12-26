@@ -1,6 +1,10 @@
 import { demo } from "#lib/demo";
 import { itemProjects } from "#lib/gatherings";
-import type { MessageMention, SharedItem } from "#lib/types";
+import type { EventItem, MessageMention, SharedItem, SpaceItem } from "#lib/types";
+import { REFINED } from "#lib/refined";
+import { mentionDetail } from "#lib/chat-mentions";
+import { t } from "#lib/i18n";
+import ChatPlaceLook from "./ChatPlaceLook";
 import MentionCard from "./MentionCard";
 import SharedPostCard from "./SharedPostCard";
 import ChatLinkCard from "./ChatLinkCard";
@@ -29,5 +33,14 @@ export default function SharedItemCard({ item, text, onOpen }: Props) {
   if (item.kind === "post") return <SharedPostCard item={item} onOpen={() => onOpen?.(item)} />;
   const mention = gatheringMention(item);
   if (!mention) return <ChatLinkCard text={text} />;
+  if (REFINED && item.kind !== "project") {
+    const known: EventItem | SpaceItem | undefined = (item.kind === "event" ? demo.events : demo.spaces).find(({ id }) => id === item.id);
+    const address = known?.address && !("addressHidden" in known && known.addressHidden) ? known.address : "";
+    return <ChatPlaceLook place={{ name: mention.name, source: "nearby", ...(item.kind === "event" ? { eventId: item.id } : { spaceId: item.id }) }}
+      detail={item.kind === "space" && address ? address : mentionDetail(mention)}
+      destination={known && address ? { name: mention.name, address, latitude: known.latitude, longitude: known.longitude } : undefined}
+      openLabel={t(item.kind === "space" ? "chats.a11yOpenSpace" : "chats.a11yOpenEvent", { name: mention.name })}
+      onOpen={onOpen ? () => onOpen(item) : undefined} />;
+  }
   return <MentionCard mention={mention} onOpen={onOpen ? () => onOpen(item) : undefined} />;
 }
