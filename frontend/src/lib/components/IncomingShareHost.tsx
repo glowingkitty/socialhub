@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { chatActivity } from "#lib/chat-actions";
 import { groupAvatar } from "#lib/group-chats";
 import { demo, notify } from "#lib/demo";
 import { t } from "#lib/i18n";
 import { useGuestAccount } from "#lib/backend/guest";
+import { backend } from "#lib/backend";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { session } from "#lib/backend/real";
-import { createShareDelivery } from "#lib/share-delivery";
+import { createShareDelivery, deliverToChats } from "#lib/share-delivery";
 import { usePage } from "#lib/router";
 import { useStore } from "#lib/store";
 import { needsUpgrade } from "#lib/upgrade";
@@ -63,10 +64,13 @@ export default function IncomingShareHost() {
   // Computed on every render (cheap): a chat changes in place when its other device finishes
   // setting up (`enrolling` clears), so a memo on the list would keep it out of an open sheet.
   // Apple reads `AppModel.shareTargets` live the same way.
-  const targets = shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar });
+  // One already offered stays: right after a load it isn't known yet which chats wait for this device.
+  const offered = useRef(new Set<string>());
+  const targets = shareTargets(demo.conversations, { activity: chatActivity, groupPicture: groupAvatar, offered: offered.current });
+  if (share) for (const target of targets) offered.current.add(target.id);
   const delivery = useMemo(() => share && createShareDelivery(share), [share]);
   if (!share || !delivery) return null;
-  const close = () => setShare(undefined);
+  const close = () => { offered.current.clear(); setShare(undefined); };
   const text = composedText(share);
 
   if (step === "post") return (
@@ -86,17 +90,14 @@ export default function IncomingShareHost() {
     <ShareIncomingSheet share={share} targets={targets} onClose={close}
       onPost={() => { if (!needsUpgrade("post")) setStep("post"); }} onEvent={() => setStep("event")}
       guest={guest} onChat={async (chatIds, message, voice) => {
-        const failed: string[] = [];
-        for (const chatId of chatIds) {
-          const chat = demo.conversations.find(({ id }) => id === chatId);
-          try {
-            if (!chat) throw new Error("chat_unavailable");
+        const failed = await deliverToChats(chatIds, {
+          find: (chatId) => demo.conversations.find(({ id }) => id === chatId),
+          ready: async (chat) => await backend().chats?.ready?.(chat.id) ?? true,
+          deliver: async (chat) => {
             await delivery(chat, message, voice, guest);
             notify(t("shareIn.sentTo", { name: chat.title }));
-          } catch {
-            failed.push(chatId);
-          }
-        }
+          },
+        });
         if (!failed.length) close();
         return failed;
       }} />

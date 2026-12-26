@@ -1541,10 +1541,12 @@ async function enrolPending(ids: string[]) {
   lastEnrolPass = Date.now();
   const result = await core<{ pending?: string[] }>("chats_enrol", { ids }).catch(() => null);
   if (!result) return;
-  const pending = new Set(result.pending ?? []);
+  markEnrolling(ids, result.pending);
+}
+function markEnrolling(ids: string[], pending: string[] = []) {
   for (const chat of demo.conversations) {
     if (!ids.includes(chat.id)) continue;
-    const waiting = pending.has(chat.id) || undefined;
+    const waiting = pending.includes(chat.id) || undefined;
     if (chat.enrolling !== waiting) chat.enrolling = waiting;
   }
 }
@@ -3476,6 +3478,11 @@ const realBackend: Backend = {
   },
   chats: {
     refresh: () => refreshChats().then(() => {}),
+    async ready(id) {
+      const result = await core<{ pending?: string[] }>("chats_enrol", { ids: [id] });
+      markEnrolling([id], result.pending);
+      return !result.pending?.includes(id);
+    },
     async create(id) {
       // One-to-one only: a group with just this person in it is not their chat.
       const existing = demo.conversations.find((chat) => !chat.group && chat.personIds.length === 1 && chat.personIds[0] === id);

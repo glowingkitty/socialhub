@@ -65,3 +65,39 @@ export function createShareDelivery(share: IncomingShare) {
     }
   };
 }
+
+interface DeliveryRound {
+  find: (id: string) => Conversation | undefined;
+  /** Whether this device can send there now (backend `chats.ready`); it may take a moment after a load. */
+  ready: (chat: Conversation) => Promise<boolean>;
+  deliver: (chat: Conversation) => Promise<void>;
+  waitMs?: number;
+  everyMs?: number;
+}
+/**
+ * Deliver to each chosen chat once. Sharing opens the app anew, so a chat may turn out to be still
+ * waiting for this device: the others go first, and it gets a few seconds before it counts as failed.
+ * `deliver` keeps its own refusal. Returns the chats that failed, in the chosen order.
+ */
+export async function deliverToChats(ids: string[], { find, ready, deliver, waitMs = 10_000, everyMs = 2_000 }: DeliveryRound): Promise<string[]> {
+  const failed = new Set<string>();
+  // Counted from the end of the first round: the others may upload for a while.
+  let until: number | undefined;
+  let waiting = ids;
+  for (;;) {
+    const later: string[] = [];
+    for (const id of waiting) {
+      const chat = find(id);
+      if (!chat) { failed.add(id); continue; }
+      // Couldn't be asked (offline): the delivery itself decides.
+      if (!await ready(chat).catch(() => true)) { later.push(id); continue; }
+      try { await deliver(chat); } catch { failed.add(id); }
+    }
+    if (!later.length) break;
+    until ??= Date.now() + waitMs;
+    if (Date.now() + everyMs > until) { later.forEach((id) => failed.add(id)); break; }
+    await new Promise((resolve) => setTimeout(resolve, everyMs));
+    waiting = later;
+  }
+  return ids.filter((id) => failed.has(id));
+}
