@@ -444,7 +444,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.status()
             }
             // The name peers see (end-to-end encrypted peer cards).
-            // `{"username","shared":{…},"shared_version","shared_published","home_address"}`; the
+            // `{"username","shared":{…},"shared_version","shared_published","shared_loaded","home_address"}`; the
             // shared fields form the end-to-end encrypted private profile
             // (docs/specs/private-profile.md). `home_address` is `{"address","visibility"}` as
             // from the `home_address` op; it is not a shared field (`shared.home_address` mirrors
@@ -494,6 +494,17 @@ impl<T: Transport + Clone> Session<T> {
                     self.client.set_private_filter_field(field, value)?;
                 } else {
                     self.authed(|c| c.set_private_filter_field(field, value))?;
+                }
+                self.call("profile", &json!({}), None)?
+            }
+            // Only the private interests (`{"interests":{ids,custom}|null}`). Same result as `profile`.
+            "profile_private_interests_set" => {
+                self.signed_in()?;
+                let interests = &args["interests"];
+                if self.client.token.is_null() {
+                    self.client.set_private_interests(interests)?;
+                } else {
+                    self.authed(|c| c.set_private_interests(interests))?;
                 }
                 self.call("profile", &json!({}), None)?
             }

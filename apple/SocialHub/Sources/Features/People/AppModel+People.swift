@@ -29,6 +29,11 @@ extension AppModel {
         return languages.filter { seen.insert(Interests.fold($0)).inserted }.sorted { $0.localizedCompare($1) == .orderedAscending }
     }
 
+    /// The stored details, before PeopleFilterSetupSheet lets you change them.
+    func loadPeopleFilterDetails() async throws {
+        if let fields = try await guest.live?.loadFilterDetails() { ownPublicProfile = fields }
+    }
+
     func savePeopleFilterField(_ field: PeopleProfileField, profile: PeopleFilterProfile, audience: InterestVisibility) async throws {
         if let live = guest.live {
             if audience == .public {

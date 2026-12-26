@@ -109,6 +109,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// The private profile `private_profile_fetch` decrypts, and what you share (`profile`).
     var privateProfile: JSONValue = ["owner_id": "p9", "version": 1, "shared": ["name": "Noa", "home_city": ["name": "Berlin"]]]
     var ownShared: JSONValue = [:]
+    /// `shared_loaded` of the core: false while the private profile was never read on this device.
+    var sharedLoaded = true
     /// `profile_image_status` per person ("me" or a core id); none: no images.
     var imageStatus: [String: JSONValue] = [:]
     var imageSetResult: JSONValue = ["kind": "public", "version": 1]
@@ -214,7 +216,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if let name = args["name"].string { ownShared = ["name": .string(name)] }
                 return status
             case "guest_connect": guestOnline = true; return status
-            case "profile": return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
+            case "profile":
+                return ["username": profileName.map(JSONValue.string) ?? .null,
+                        "shared": sharedLoaded ? ownShared : [:], "shared_loaded": .bool(sharedLoaded)]
+            case "profile_private_interests_set":
+                var shared = ownShared.object ?? [:]
+                shared["interests"] = args["interests"].isNull ? nil : args["interests"]
+                ownShared = .object(shared)
+                return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
             case "profile_shared_set":
                 ownShared = args["shared"]
                 return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]

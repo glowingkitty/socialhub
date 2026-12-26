@@ -460,6 +460,42 @@ fn private_interests_stay_inside_the_encrypted_private_profile() {
 }
 
 #[test]
+fn private_interests_are_set_alone_and_an_unread_profile_says_so() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    assert_eq!(
+        alice.private_profile_view()["shared_loaded"],
+        false,
+        "never read: unknown, not empty"
+    );
+    alice.sync_private_profile(true).unwrap();
+    assert_eq!(
+        alice.private_profile_view()["shared_loaded"],
+        true,
+        "the server has none"
+    );
+    alice
+        .set_private_profile(&json!({"name":"Alice","note":"Moths","interests":{"ids":["chess"]}}))
+        .unwrap();
+    let view = alice
+        .set_private_interests(&json!({"ids":["yoga"],"custom":["Night swimming"]}))
+        .unwrap();
+    assert_eq!(view["shared_loaded"], true);
+    assert_eq!(
+        view["shared"]["interests"],
+        json!({"ids":["yoga"],"custom":["Night swimming"]})
+    );
+    assert_eq!(view["shared"]["name"], "Alice");
+    assert_eq!(view["shared"]["note"], "Moths");
+    assert!(alice
+        .set_private_interests(&json!({"ids":["Not valid"]}))
+        .is_err());
+    let view = alice.set_private_interests(&Value::Null).unwrap();
+    assert!(view["shared"]["interests"].is_null());
+    assert_eq!(view["shared"]["name"], "Alice");
+}
+
+#[test]
 fn events_and_spaces_carry_curated_interests() {
     let s = system();
     s.seed_space();
