@@ -36,7 +36,7 @@ test('a chat starts with the person, how you met, encryption and the chat settin
   await row(page, /^Open conversation with Christopher/).click();
   const start = page.getByRole('log', { name: 'Messages' }).getByTestId('chat-start');
   if (await inNewLook(page)) {
-    // The header has the name; the start says where you met and leads to the profile, with the way there.
+    // The header has the name; the start says where you met and leads to the space, with the way there.
     await expect(start).not.toContainText('Christopher');
     await expect(start).toContainText(/You met here.*xHain Hack & Makespace/);
     await expect(start.locator('.map-preview')).toBeVisible();
@@ -46,7 +46,7 @@ test('a chat starts with the person, how you met, encryption and the chat settin
     await expect(page.getByTestId('chat-disappearing')).toContainText('Off');
     await page.getByRole('button', { name: /^Back to the chat/ }).click();
     await start.getByRole('button', { name: /You met here/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Christopher' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'xHain Hack & Makespace' }).first()).toBeVisible();
     return;
   }
   await expect(start.getByRole('link', { name: 'Christopher' })).toBeVisible();
