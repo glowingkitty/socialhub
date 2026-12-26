@@ -59,7 +59,7 @@ extension AppModel {
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"), let live = guest.live,
               live.isSignedIn || live.status?.guestOnline == true, let account = live.status?.accountId,
               let inbox = ShareContainer.inbox(creatingKey: true) else { return }
-        if appLock.settings.enabled {
+        if appLock.hidesContent {
             try? inbox.writeAccess(nil)
             try? inbox.writeTransferIdentity(nil)
             try? inbox.writeTargets([])
@@ -79,7 +79,7 @@ extension AppModel {
         Task {
             defer { runner.refreshingIdentity = false }
             guard let identity = try? await live.shareUploadIdentity(chats: targets.map(\.id)),
-                  live.isSignedIn, live.status?.accountId == account, !appLock.settings.enabled,
+                  live.isSignedIn, live.status?.accountId == account, !appLock.hidesContent,
                   ShareContainer.inbox() != nil else { return }
             try? inbox.writeTransferIdentity(identity)
         }

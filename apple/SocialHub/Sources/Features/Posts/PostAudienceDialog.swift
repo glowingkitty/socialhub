@@ -8,6 +8,7 @@ import SwiftUI
 import SocialHubKit
 
 struct PostAudienceDialog: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let current: String
     let close: () -> Void
@@ -61,6 +62,7 @@ struct PostAudienceDialog: View {
 
     private func submit() {
         guard changed, !saving else { return }
+        if choice == "public", model.refusedInLockdown(.post) { return }
         saving = true
         error = ""
         let next = choice

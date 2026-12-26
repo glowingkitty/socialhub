@@ -16,6 +16,7 @@ struct RefinedPrivacyPage: View {
     private var signedIn: Bool { model.guest.live?.isSignedIn == true }
 
     var body: some View {
+        LockdownSettingView()
         reach
         seen
         RefinedSettingsBlock(title: L10n.Settings.refinedMore, more: [

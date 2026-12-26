@@ -105,6 +105,14 @@ struct SocialHubApp: App {
         if testing, !arguments.contains("-SHKeepAppLock") {
             UserDefaults.standard.removeObject(forKey: AppLockSettings.storageKey)
         }
+        // UI tests: lockdown starts off unless a test starts with it on (`-SHLockdownOn`).
+        if testing {
+            if arguments.contains("-SHLockdownOn") { PrivatePrefs.shared.set(true, forKey: AppLockController.quietKey) }
+            else { PrivatePrefs.shared.removeObject(forKey: AppLockController.quietKey) }
+            PrivatePrefs.shared.removeObject(forKey: LockdownLogic.demoKey)
+        }
+        // Lockdown (docs/specs/lockdown.md LD-11): local reminders say only "New message".
+        QuietNotifications.isOn = { AppLockController.quietStored }
         let fixtures: DemoFixtures
         do {
             fixtures = try DemoFixtures.load(from: .main)
@@ -264,15 +272,15 @@ struct RootView: View {
                 AppShell()
             }
         }
-            // App lock on or off: the widgets show nothing personal while it is on.
-            .onChange(of: model.appLock.settings.enabled) { _, _ in
+            // App lock or lockdown on or off: the widgets show nothing personal while it is on.
+            .onChange(of: model.appLock.hidesContent) { _, _ in
                 model.scheduleWidgetRefresh(immediately: true)
                 _ = model.updateSpotlightIndex()
             }
             // Private system search (SpotlightSearch.swift), iPhone, iPad and Mac.
             .onChange(of: spotlight, initial: true) { _, snapshot in
                 _ = model.updateSpotlightIndex()
-                if !model.spotlightEnabled || model.appLock.settings.enabled { spotlightResult = nil }
+                if !model.spotlightEnabled || model.appLock.hidesContent { spotlightResult = nil }
                 if let result = spotlightResult, model.openSpotlightResult(result, snapshot: snapshot) {
                     spotlightResult = nil
                 }
@@ -280,7 +288,7 @@ struct RootView: View {
             .task(id: spotlightResult) {
                 guard let identifier = spotlightResult, let live = model.guest.live else { return }
                 await live.start()
-                guard !Task.isCancelled, live.isSignedIn, model.spotlightEnabled, !model.appLock.settings.enabled else { return }
+                guard !Task.isCancelled, live.isSignedIn, model.spotlightEnabled, !model.appLock.hidesContent else { return }
                 model.restoreFeedCache()
                 if model.openSpotlightResult(identifier, snapshot: model.spotlightSnapshot) {
                     spotlightResult = nil
@@ -289,14 +297,14 @@ struct RootView: View {
                 if await model.loadSpotlightDestination(identifier, live: live) { spotlightResult = nil }
             }
             .onContinueUserActivity(CSSearchableItemActionType) { activity in
-                guard model.spotlightEnabled, !model.appLock.settings.enabled,
+                guard model.spotlightEnabled, !model.appLock.hidesContent,
                       let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
                 if !model.openSpotlightResult(identifier, snapshot: spotlight) { spotlightResult = identifier }
             }
             #if os(iOS)
             // A message suggestion for a contact (ContactDonations.swift) opens that chat.
             .onContinueUserActivity("INSendMessageIntent") { activity in
-                guard model.spotlightEnabled, !model.appLock.settings.enabled,
+                guard model.spotlightEnabled, !model.appLock.hidesContent,
                       let intent = activity.interaction?.intent as? INSendMessageIntent,
                       let chatId = intent.conversationIdentifier else { return }
                 model.openSuggestedChat(chatId)
@@ -307,7 +315,7 @@ struct RootView: View {
                 if let identifier = activity.userInfo?[SocialHubStartCallHandler.activityContactKey] as? String {
                     Task { try? await ContactEntities.perform(identifier, call: true) }
                 } else if let recipient = intent.contacts?.first, let handle = recipient.personHandle?.value {
-                    if recipient.customIdentifier != nil && (!model.spotlightEnabled || model.appLock.settings.enabled) { return }
+                    if recipient.customIdentifier != nil && (!model.spotlightEnabled || model.appLock.hidesContent) { return }
                     CallKitController.shared.startFromRecents(handle: handle, video: intent.callCapability == .videoCall)
                 }
             }
@@ -356,6 +364,9 @@ struct RootView: View {
             .modifier(DiagnosticTriggers())
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
             // over the whole app; StoreKit's transaction listener from launch.
+            // Lockdown mode's code setup (Features/Privacy/Lockdown.swift).
+            .overlay { LockdownHost() }
+            .showsLockdownNotice()
             .overlay {
                 let live = model.guest.live
                 PlanSheetsLayer(
@@ -374,6 +385,8 @@ struct RootView: View {
                 }
             }
             .animation(Motion.fade, value: model.appLock.locked)
+            // Lockdown: the app switcher shows no content (iPhone and iPad).
+            .overlay { LockdownSnapshotCover() }
             .onAppear { model.appLock.launch() }
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model); CatchUpScheduler.shared.start(model) }

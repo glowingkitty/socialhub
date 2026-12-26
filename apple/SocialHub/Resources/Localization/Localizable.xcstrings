@@ -84346,13 +84346,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide your IP address from our server"
+            "value": "Hide your IP address and settings from our server"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine IP-Adresse vor unserem Server verbergen"
+            "value": "Deine IP-Adresse und Einstellungen vor unserem Server verbergen"
           }
         }
       },
@@ -84465,6 +84465,24 @@
         }
       },
       "comment": "Why liking a profile picture isn't possible in lockdown mode"
+    },
+    "privacy.lockdownNoPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts show your username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Beiträge zeigen deinen Benutzernamen"
+          }
+        }
+      },
+      "comment": "Why posting publicly isn't possible in lockdown mode"
     },
     "privacy.lockdownNoProject": {
       "extractionState": "manual",
@@ -84742,17 +84760,17 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hidden at events"
+            "value": "Hidden from other guests"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unsichtbar bei Events"
+            "value": "Für andere Gäste unsichtbar"
           }
         }
       },
-      "comment": "Tile: other guests don't see that you're going"
+      "comment": "Tile: other guests don't see that you're going; the host still sees a sign-up"
     },
     "privacy.lockdownTileLikes": {
       "extractionState": "manual",
@@ -84879,6 +84897,24 @@
         }
       },
       "comment": "Main button: turn lockdown mode on"
+    },
+    "privacy.lockdownUpdateApps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the app on all your devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiere die App auf all deinen Geräten"
+          }
+        }
+      },
+      "comment": "Line above the button that turns lockdown mode on: older app versions don't know it"
     },
     "privacy.methodAuthenticator": {
       "extractionState": "manual",

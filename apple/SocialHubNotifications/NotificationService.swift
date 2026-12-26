@@ -39,6 +39,14 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         if let language = NotificationKeychain.loadLanguage() { L10n.override(language) }
         let payload = NotificationPayload(userInfo: request.content.userInfo)
+        // Lockdown (docs/specs/lockdown.md LD-11): "New message" only. Nothing is opened, cached,
+        // donated to Siri or shown in widgets.
+        if NotificationKeychain.quiet() {
+            QuietNotifications.apply(content, quiet: true)
+            lock.withLock { if delivery?.id == id { delivery?.fallback = content } }
+            finish(id: id)
+            return
+        }
         #if os(iOS)
         // A message with a booked catch-up person (from any device) cancels their nudge; the next
         // candidate takes the slot (docs/specs/catch-up-nudges.md).

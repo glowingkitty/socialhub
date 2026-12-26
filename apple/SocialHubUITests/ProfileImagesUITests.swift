@@ -160,18 +160,62 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         }
     }
 
-    func testSignupPhotoStepsPrivateThenPublic() {
+    /// Owner design (23 Dec 2026): both steps on the real profile header, the public picture
+    /// first ("Step 1 of 5 · optional"), then the private name and face ("Step 2 of 5 · photo
+    /// required") with one short line, "How we protect it" behind a tap and a quiet "I'd rather not".
+    func testSignupPhotoStepsPublicThenPrivateOnTheProfileHeader() {
+        step("public") { app in
+            XCTAssertTrue(element(app, "profile-photos-header").exists, "the real profile header")
+            XCTAssertEqual(element(app, "profile-name").label, "alex.rivers", "the public step shows the username")
+            XCTAssertFalse(element(app, "profile-handle").exists)
+            XCTAssertTrue(text(app, containing: "Step 1 of 5 · optional").exists)
+            XCTAssertEqual(element(app, "profile-photos-title").label, "Add a public photo")
+            XCTAssertTrue(text(app, containing: "Everyone sees this. Any picture that feels like you.").exists)
+            XCTAssertEqual(app.buttons["pps-choose"].label, "Choose a photo")
+            XCTAssertTrue(app.buttons["profile-change-pictures"].exists, "tapping the picture opens the photo picker")
+            XCTAssertFalse(app.buttons["face-rather-not"].exists)
+            let skip = app.buttons["profile-photos-skip"]
+            XCTAssertEqual(skip.label, "Skip for now")
+            skip.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "skip")
+        }
+        step("publicChecking") { app in
+            XCTAssertEqual(app.buttons["pps-choose"].label, "Checking your photo…")
+            XCTAssertFalse(app.buttons["pps-choose"].isEnabled)
+        }
+        step("publicDone") { app in
+            XCTAssertEqual(app.buttons["pps-choose"].label, "Change photo")
+            XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Continue")
+            XCTAssertFalse(element(app, "media-ai-label").exists)
+        }
         step("default") { app in
-            XCTAssertTrue(text(app, containing: "Step 1 of 5 · photo required").exists)
-            XCTAssertEqual(element(app, "profile-photos-title").label, "Introduce yourself")
-            XCTAssertTrue(text(app, containing: "Add your private name and a clear photo of yourself to continue. People you’ve met will see both.").exists)
-            XCTAssertTrue(text(app, containing: "You can change both any time in Edit profile.").exists)
+            XCTAssertTrue(text(app, containing: "Step 2 of 5 · photo required").exists)
+            XCTAssertEqual(element(app, "profile-photos-title").label, "Add a photo of your face")
+            XCTAssertEqual(element(app, "profile-name").label, "alex.rivers", "no private name typed yet")
             // The private name sits in the same step; no skipping it.
             XCTAssertTrue(element(app, "signup-private-name").exists)
             XCTAssertFalse(app.buttons["profile-photos-skip"].exists)
+            XCTAssertFalse(text(app, containing: "never goes to the cloud").exists)
             let next = app.buttons["profile-photos-continue"]
             XCTAssertEqual(next.label, "Continue")
-            XCTAssertFalse(next.isEnabled)
+            XCTAssertFalse(next.isEnabled, "the face photo is required without lockdown")
+            // One short line; the details open on tap.
+            let protect = app.buttons["face-protect-link"]
+            XCTAssertTrue(protect.label.contains("Only people you've met see it, encrypted."))
+            XCTAssertTrue(protect.label.contains("How we protect it"))
+            XCTAssertFalse(element(app, "face-protect-body").exists)
+            protect.tap()
+            waitFor(element(app, "face-protect-body"))
+            let word = UIDevice.current.userInterfaceIdiom == .phone ? "Your phone checks" : "Your device checks"
+            XCTAssertTrue(element(app, "face-protect-body").label.hasPrefix(word))
+            let ratherNot = app.buttons["face-rather-not"]
+            XCTAssertEqual(ratherNot.label, "I'd rather not")
+            ratherNot.tap()
+            XCTAssertEqual(element(app, "preview-action").label, "rather-not")
+        }
+        step("privateNamed") { app in
+            XCTAssertEqual(element(app, "profile-name").label, "Christopher", "the header shows the typed private name")
+            XCTAssertEqual(element(app, "profile-handle").label, "@alex.rivers")
         }
         step("privateCropping") { app in
             XCTAssertTrue(element(app, "profile-crop-editor-picture").exists)
@@ -190,21 +234,11 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             next.tap()
             XCTAssertEqual(element(app, "preview-action").label, "continue")
         }
-        step("public") { app in
-            XCTAssertTrue(text(app, containing: "Step 2 of 5 · optional").exists)
-            XCTAssertEqual(element(app, "profile-photos-title").label, "Add a public photo")
-            XCTAssertTrue(text(app, containing: "Your public photo is what everyone sees. It can be anything that feels like you.").exists)
-            let skip = app.buttons["profile-photos-skip"]
-            XCTAssertEqual(skip.label, "Skip for now", "the interests step follows")
-            skip.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "skip")
-        }
-        step("publicChecking") { app in
-            XCTAssertTrue(text(app, containing: "Checking your photo…").exists)
-        }
-        step("publicDone") { app in
-            XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Continue")
-            XCTAssertFalse(element(app, "media-ai-label").exists)
+        // Lockdown on (docs/specs/lockdown.md LD-2): name and photo optional, no "rather not".
+        step("privateLockdown") { app in
+            XCTAssertTrue(app.buttons["profile-photos-continue"].isEnabled)
+            XCTAssertFalse(app.buttons["face-rather-not"].exists)
+            XCTAssertTrue(element(app, "face-lockdown-note").label.hasPrefix("Lockdown is on, so a name and photo are optional."))
         }
     }
 

@@ -333,8 +333,9 @@ final class InterestsTests: XCTestCase {
         XCTAssertEqual(live.ownPrivateInterests, ["climbing"])
         // The own private name comes with the same `profile` read (web real.ts signedIn).
         XCTAssertEqual(live.ownPrivateName, "Ari Lindqvist")
-        XCTAssertEqual(live.signupPhotoStep, .private)
+        XCTAssertEqual(live.signupPhotoStep, .public)
         live.nextSignupPhotoStep()
+        XCTAssertEqual(live.signupPhotoStep, .private)
         XCTAssertFalse(live.signupInterestsStep)
         live.nextSignupPhotoStep()
         XCTAssertNil(live.signupPhotoStep)

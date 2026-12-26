@@ -108,6 +108,6 @@ extension AppModel {
         guard result.seen != conferenceSeen else { return }
         conferenceSeen = result.seen
         ConferenceChanges.save(result.seen)
-        if !result.notices.isEmpty { EventReminders.shared.announce(result.notices, locked: appLock.settings.enabled) }
+        if !result.notices.isEmpty { EventReminders.shared.announce(result.notices, locked: appLock.hidesContent) }
     }
 }

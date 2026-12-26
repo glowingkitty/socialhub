@@ -282,6 +282,13 @@ final class AppModel: DemoStateHolder {
     var mediaCapGB = MediaCacheCap.load()
     /// The app lock (Features/Security/AppLock.swift): off by default, this device only.
     let appLock = AppLockController()
+    /// Lockdown mode (Features/Privacy/Lockdown.swift). Choosing the lockdown code (Features/Security/AppCodeLock.swift).
+    var codeSetupOpen = false
+    /// Why something isn't possible in lockdown, shown by the topmost of the hosts (`showsLockdownNotice`).
+    var lockdownNotice: LockdownRefusal?
+    var lockdownNoticeHosts: [UUID] = []
+    /// The ordinary settings still being sent one by one after a lockdown switch.
+    @ObservationIgnored var lockdownPlanTask: Task<Void, Never>?
     /// Hidden-post notices announced this launch (each once; AppModel+Moderation.swift).
     var announcedNotices: Set<String> = []
     /// Live guests without an account: public profiles and posts from the server (web
@@ -556,6 +563,8 @@ final class AppModel: DemoStateHolder {
         guard let live = guest.live else { return }
         await restoreChatListCache()
         await live.start()
+        // Lockdown is in the encrypted preferences (docs/specs/lockdown.md): this device follows it.
+        Task { await loadLockdown() }
         checkChatListAccount()
         if let notice = live.notice {
             live.notice = nil
