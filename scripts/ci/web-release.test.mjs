@@ -157,6 +157,12 @@ test('a broken machine: only its part runs again, and one that stays broken bloc
   assert.deepEqual([repeats.ok, repeats.tests[0].kind], [false, 'no result'], 'no repeats, no excuse');
 });
 
+test('two machines that stop in the same check found a fault: no third one', async () => {
+  let ran = 0;
+  const result = await screenCheck({ parts: parts.slice(0, 1), machine: async () => { ran++; return { code: 1, text: '=== web lint and type checks ===\nerror TS2322' }; }, guarded: () => false, causes: () => undefined, note: () => {} });
+  assert.deepEqual([result.ok, ran], [false, 2]);
+});
+
 test('a bundle is refused unless its changes need each other', () => {
   assert.throws(() => oneChange(['a', 'b']), /2 changes in one release/);
   assert.throws(() => oneChange(['a', 'b'], ' '), /2 changes/);

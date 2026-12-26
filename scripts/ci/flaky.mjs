@@ -54,12 +54,17 @@ const unitRed = (text) => redTests(text).filter((id) => id.startsWith('tests/uni
  */
 export async function runPart(run, { done = finished, note = log, name = 'part' } = {}) {
   const red = new Map();
+  let last;
   for (let attempt = 1; ; attempt++) {
     const one = await run();
     for (const [id, entry] of counts(one.text)) if (entry.red) red.set(id, entry.at);
     const complete = done(one);
-    if (complete || unitRed(one.text).length || attempt === (one.code === 124 ? 2 : 3)) return { ...one, complete, red, attempts: attempt };
-    note(`${name}: the test machine broke down (exit ${one.code}); repeating only this part`);
+    // Two machines that stop in the same check (types, unit tests, build) found a fault, not a broken machine.
+    const step = [...one.text.matchAll(/=== (web lint and type checks|tsc|unit specs|web unit specs|production build|web model policy)/g)].at(-1)?.[1];
+    const fault = step && step === last;
+    last = step;
+    if (complete || fault || unitRed(one.text).length || attempt === (one.code === 124 ? 2 : 3)) return { ...one, complete, red, attempts: attempt };
+    note(`${name}: no complete result from this machine (exit ${one.code}); repeating only this part on a new one`);
   }
 }
 

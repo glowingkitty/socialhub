@@ -119,8 +119,40 @@ that fix, and `promote-server.mjs FULL_SHA --check` / `--release` go on as for e
 When main's real-backend web tests are outdated, commit dev's versions of those files (`frontend/tests/real/*.ts`,
 byte for byte) on top of the fix. They then have to pass on the release; no exception is needed.
 
+## A web fix: one at a time, straight from the live version
+
+Marco, 26 Dec 2026 (receipt 343c2c2cb5b42e99). This is the normal way for every web fix. It needs no dev revision, no Apple
+run and no agreement with the TestFlight version, and it never holds them up. All from a clean checkout of `origin/dev`:
+
+1. Commit the fix on `origin/main` (one commit, with its test).
+2. `node scripts/ci/web-release.mjs fix COMMIT` prints the release commit R. App, docs and script files of the commit stay
+   behind for dev; server files stop it. Several commits need `--together "REASON"`: changes that need each other.
+3. `node scripts/ci/web-release.mjs check R` and, at the same time, `.local/ci/web-release-kit/build.sh R`. The check runs types, unit
+   tests, build, the start of the page, the specs of what the fix touches, the short core set (`web_fix` in
+   `tests/release-selection.json`) and the real-server tests of the changed areas plus `core.web`.
+4. `node scripts/ci/promote-server.mjs R --release`, backup, `deploy-web.sh R RECEIPT`. Way back: `deploy-web.sh return R RECEIPT`.
+5. Merge `origin/main` into dev and land it as usual. Until then dev may lack the fix; landing on dev is not blocked by it. If both
+   changed a file, the Apple version takes the fix over with its next merge of main.
+
+Finished fixes are checked side by side. If another one went live first and touches other files, `web-release.mjs refresh R`
+puts the fix on the new main and keeps its results; the check then only repeats build and start. `web-release.mjs times` lists finished, check started
+and live per fix; the target is 60 minutes.
+
+**Red tests** (`scripts/ci/flaky.mjs`). Only the red test is repeated, 20 times on the release and on live (real server: 6 times), the
+complete check never runs again for it. Red on live too and not clearly more often on the release: does not block. Green in all
+repeats: does not block and goes on the repair list. Anything else blocks. Sensitive tests (`web_fix.guarded`: privacy, encryption,
+sign-in and sign-up, sending, payments, data loss) never go on the list: a red one blocks until its cause is written in
+`frontend/tests/web-release-known.json` and live is red too, or until it is fixed.
+
+**Repair list**: `node scripts/ci/flaky.mjs report`; it is also part of every release report. Each entry has an owner, a task and three days. It
+skips nothing: the tests keep running in every check and overnight. An overdue entry no longer excuses a red run.
+`flaky.mjs repaired "ID" COMMIT` closes it after the repair landed; entries are never deleted.
+
+**Broken test machine**: a machine without a complete result is replaced for its own part, at most twice.
+
 ## The web app alone, while dev holds server or app changes
 
+Only when the changes need each other; `prepare` refuses more than one change without `--together "REASON"`.
 From a clean checkout of `origin/dev`: `node scripts/ci/web-release.mjs prepare [DEV_SHA]` puts dev's web app (`frontend/`,
 its boards in `docs/ui/` and `THIRD_PARTY_NOTICES.md`) on main as one commit and prints it. Files the server embeds (its texts and emails, story prompts, interests) stay
 main's, because dev's emails belong to dev's server. Merge it into dev with `git merge -s ours RELEASE_SHA` and land
