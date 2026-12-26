@@ -208,8 +208,14 @@ final class ComposerSurfaceUITests: XCTestCase {
         let notificationPrompt = app.buttons["notification-ask-not-now"]
         if notificationPrompt.exists { activate(notificationPrompt) }
         let field = app.descendants(matching: .any)["message-field"].firstMatch
+        #if os(macOS)
         XCTAssertTrue(field.waitForHittable(timeout: 10))
         activate(field)
+        #else
+        // Like the + actions, the field is drawn and takes taps but isn't reported hittable; the focus proves the tap.
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tapWhereShown(in: app)
+        #endif
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
         field.typeText("See you at the garden")
@@ -335,5 +341,42 @@ extension XCUIApplication {
         }
         control.tapWhereShown(in: self)
         #endif
+    }
+}
+
+extension XCUIApplication {
+    /// Scrolls the page until the element is built and its middle stands clear of the top and bottom bars.
+    /// The lists build a card only when it comes near the screen; joining or saving moves it to the top,
+    /// so a search can start upwards.
+    @discardableResult
+    func reveal(_ element: XCUIElement, startingUp: Bool = false) -> Bool {
+        _ = element.waitForExistence(timeout: 3)
+        for step in 0..<28 {
+            if element.exists {
+                let middle = element.frame.midY / max(frame.height, 1)
+                if middle > 0.16, middle < 0.8 { return element.isHittable }
+                scrollPage(down: middle >= 0.8)
+            } else {
+                scrollPage(down: (step < 9) != startingUp)
+            }
+        }
+        return false
+    }
+
+    /// A slow half page, without the tap a fling would leave behind.
+    private func scrollPage(down: Bool) {
+        #if os(macOS)
+        scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: down ? -300 : 300)
+        #else
+        let from = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.65 : 0.35))
+        let to = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.35 : 0.65))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.15)
+        #endif
+    }
+
+    /// The first card of the list: something of the section is on screen.
+    func firstCard(of section: String) -> XCUIElement {
+        let start = section == "events" ? "event-card-join-" : "space-card-save-"
+        return buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", start)).firstMatch
     }
 }

@@ -51,14 +51,22 @@ final class RefinedChatsUITests: SocialHubUITestCase {
         open(app, "christopher")
         XCTAssertEqual(app.buttons["view-profile"].label, "Christopher")
         XCTAssertTrue(app.buttons["chat-call"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["chat-day"].firstMatch.exists)
         snapshot(app, "\(device)-light-refined-chat")
         app.buttons["chat-info-open"].tap()
-        waitFor(app.buttons["breadcrumb"])
-        app.buttons["breadcrumb"].firstMatch.tap()
+        waitFor(app.buttons["chat-info-back"])
+        app.buttons["chat-info-back"].firstMatch.tap()
         waitFor(app.buttons["view-profile"])
         app.buttons["breadcrumb"].firstMatch.tap()
         waitFor(app.staticTexts["Your turn"])
+    }
+
+    /// Christopher's example messages have only a time of day, Lena's say "Yesterday" (web: refined-chats.spec.ts).
+    func testMessagesStandUnderTheirDay() {
+        let app = chats()
+        open(app, "lena")
+        let day = app.descendants(matching: .any)["chat-day"].firstMatch
+        waitFor(day)
+        XCTAssertEqual(day.label, "Yesterday")
     }
 
     func testWritingAndSending() {
@@ -102,8 +110,10 @@ final class RefinedChatsUITests: SocialHubUITestCase {
         waitFor(group)
         group.tap()
         let entry = app.buttons["group-chat-invite"]
+        // At the top of the history, which is built when it comes near the screen.
+        waitFor(app.descendants(matching: .any)["chat-messages"].firstMatch)
+        for _ in 0..<8 where !(entry.exists && entry.isHittable) { app.swipeDown(velocity: .slow) }
         waitFor(entry)
-        for _ in 0..<8 where !entry.isHittable { app.swipeDown(velocity: .slow) }
         entry.tap()
         waitFor(app.textFields["group-search"])
         XCTAssertFalse(app.buttons["group-add-confirm"].isEnabled)
