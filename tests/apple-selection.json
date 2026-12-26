@@ -44,7 +44,14 @@
       "name": "local storage",
       "sources": ["/Core/(PrivateFileSealer|SecureStore|CoreStores)\\.swift$", "/SocialHubKit/PrivateFiles\\w*\\.swift$", "/SocialHubKit/DataSource\\.swift$", "/App/SocialHubApp\\.swift$"],
       "tests": {
-        "ios": ["PostsDiscoveryUITests/testSystemPhotoPickerAttachesAndPublishesAPhoto", "LatestOwnPostUITests/testMediaRowShowsThumbnailAndOpensViewer", "PostsDiscoveryUITests/testLocalPhotoPreviewGridViewerAndReset"]
+        "ios": ["PostsDiscoveryUITests/testSystemPhotoPickerAttachesAndPublishesAPhoto", "LatestOwnPostUITests/testMediaRowShowsThumbnailAndOpensViewer", "LatestOwnPostUITests/testMediaRowShowsThumbnailAndOpensViewerInDark", "PostsDiscoveryUITests/testLocalPhotoPreviewGridViewerAndReset"]
+      }
+    },
+    {
+      "name": "sign-up",
+      "sources": ["/(GuestIntro|LiveAccountForms|SignupProfileStepView|ProfileBackgroundViews|InterestViews|SignalImportView|LockdownSheet|Lockdown)\\.swift$", "/SocialHubKit/(SignupSteps|PrivateName|LiveProfileImages|LiveProfileBackgrounds|LiveInterests)\\.swift$", "/Core/SignupTestCore\\.swift$"],
+      "tests": {
+        "ios": ["SignupFlowUITests/testANewAccountWithAFacePhotoReachesTheStartScreen", "SignupFlowUITests/testANewAccountInLockdownReachesTheStartScreenWithoutAPhoto"]
       }
     }
   ]
