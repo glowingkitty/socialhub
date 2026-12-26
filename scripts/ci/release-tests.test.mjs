@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { realShards, releaseTests, split } from './release-tests.mjs';
+import { newSpecParts, realShards, releaseTests, split } from './release-tests.mjs';
 
 const config = JSON.parse(readFileSync('tests/release-selection.json', 'utf8'));
 const rust = ['login', 'contacts_sync', 'chat_sync', 'posting', 'billing', 'quotas', 'schema_upgrade', 'privacy', 'legal_kit', 'group_calls', 'calls'];
@@ -48,4 +48,14 @@ test("Tier 1's real-backend specs are spread over machines, each exactly once", 
   assert.deepEqual(realShards(specs.slice(0, 3), config).length, 1);
   assert.deepEqual(realShards([], config), []);
   assert.throws(() => realShards(['tests/real/a.spec.ts', 'tests/other/a.spec.ts'], config), /share a file name/);
+});
+
+test('a test file the live version lacks is split test by test, and never over more machines than it has tests', () => {
+  const spec = (count) => `import { test } from 'x';\n${"test('a', async () => {});\n".repeat(count)}`;
+  assert.deepEqual(newSpecParts('removed', spec(1)), [['new web-core removed 1/1', ['tests/real/removed.spec.ts']]]);
+  const parts = newSpecParts('removed', spec(7));
+  assert.equal(parts.length, 4);
+  assert.deepEqual(parts[3], ['new web-core removed 4/4', ['tests/real/removed.spec.ts', '--fully-parallel', '--shard=4/4']]);
+  // promote-server.mjs reads old logs by this name: one share must never count as the whole file.
+  for (const [label] of parts) assert.doesNotMatch(`release-${label.replace(/\W+/g, '-')}.log`, /^release-(rust-test|web-core)-/);
 });

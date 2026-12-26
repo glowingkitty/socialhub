@@ -54,6 +54,17 @@ export function split(names, seconds, count) {
   return parts.map((part) => part.names);
 }
 
+/** A real-backend spec that the live version does not have runs on the release only, and nobody has measured it yet: it is
+ * split test by test over up to four machines, by the tests written in it. (26 Dec 2026: 20 new tests on one machine ran
+ * into the 20-minute limit, and the live version was asked three times for a file it does not have.)
+ * -> [[label, Playwright arguments]] */
+export function newSpecParts(name, source) {
+  const written = (source.match(/^\s*test(\.only|\.fixme|\.skip)?\(/gm) ?? []).length;
+  const count = Math.min(4, Math.max(1, Math.ceil(written / 2)));
+  return Array.from({ length: count }, (_, n) => [`new web-core ${name} ${n + 1}/${count}`,
+    [`tests/real/${name}.spec.ts`, ...(count > 1 ? ['--fully-parallel', `--shard=${n + 1}/${count}`] : [])]]);
+}
+
 /** Tier 1's real-backend specs (paths) in groups of about equal time: one per eight specs, at most as many
  * machines as a web release uses. Together they are exactly the given specs. */
 export function realShards(specs, config) {

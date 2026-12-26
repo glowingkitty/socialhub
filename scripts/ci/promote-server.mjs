@@ -23,7 +23,7 @@ import {
   ancestor, checkStatus, fetchBranches, git, isSha, lockedGit, log, promotion, sha, state, status, tier1,
 } from './github.mjs';
 import { appleRelevant } from './apple-relevant.mjs';
-import { releaseTests, split } from './release-tests.mjs';
+import { newSpecParts, releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
 import { archivePath, prebuiltWasm } from './prebuilt-wasm.mjs';
 import { fixesIn, generated, guardedBy, serverIsMain, webRelease } from './web-release.mjs';
@@ -157,11 +157,17 @@ log(`Server tests: ${toRun.rust.join(', ') || (web ? 'none, the server is main\'
 log(`Real-backend tests: ${toRun.web.join(', ') || 'none left'}${tests.reused.length ? `; already green on this revision: ${tests.reused.join(', ')}` : ''}`);
 if (tests.uncovered.length) log(`No direct test, core flows only: ${tests.uncovered.join(', ')}`);
 const rustParts = split(toRun.rust, config.seconds.rust, config.sandboxes.rust);
-const webParts = split(toRun.web, config.seconds.web, web ? config.web_release.sandboxes : config.sandboxes.web);
+// The live version cannot run a test file it does not have: such a file runs on the release alone, and a red test in it blocks.
+const liveSpecs = new Set(git('ls-tree', '--name-only', testMain, 'frontend/tests/real/').split('\n').map((file) => file.replace(/^.*\/|\.spec\.ts$/g, '')));
+const newSpecs = web ? toRun.web.filter((name) => !liveSpecs.has(name)) : [];
+const webParts = split(toRun.web.filter((name) => !newSpecs.includes(name)), config.seconds.web, web ? config.web_release.sandboxes : config.sandboxes.web);
 const webArgs = (part) => ['web-core', ...part.map((name) => `tests/real/${name}.spec.ts`), '--retries=0'];
 const jobs = [
   ...rustParts.map((part, n) => [`rust-test ${n + 1}/${rustParts.length}`, 'rust-test', '-p', 'socialhub-server', ...part.flatMap((name) => ['--test', name]), '--no-fail-fast', '--', '--test-threads=4']),
   ...webParts.map((part, n) => [`web-core ${n + 1}/${webParts.length}`, ...webArgs(part)]),
+  // Their log names must not start like a whole part's: one share of a file says nothing about the whole file.
+  ...newSpecs.flatMap((name) => newSpecParts(name, git('show', `${testRelease}:frontend/tests/real/${name}.spec.ts`)))
+    .map(([label, args]) => [label, 'web-core', ...args, '--retries=0']),
 ];
 const suites = jobs.map(([name]) => name);
 const logs = join(state, 'promotions', revision, new Date().toISOString().replace(/\W/g, ''));
@@ -188,7 +194,7 @@ const run = (name, commit, args) => new Promise((resolve, reject) => {
 // main runs the same web tests beside the release: the comparison is of the same day and setup.
 // A web machine that breaks down is replaced for its own part only; a finished red part is never run again as a whole.
 let tries = 0;
-const webRun = (name, commit, args) => runPart(() => run(tries++ < webParts.length * 2 ? name : `${name} again ${tries}`, commit, args),
+const webRun = (name, commit, args) => runPart(() => run(tries++ < jobs.length + webParts.length ? name : `${name} again ${tries}`, commit, args),
   { name, done: (one) => readRun(one).complete });
 const [runs, mainRuns] = await Promise.all([
   Promise.all(jobs.map(([name, suite, ...args]) => (web ? webRun : run)(`release ${name}`, testRelease, [suite, ...args]))),
@@ -203,8 +209,9 @@ if (web && !verdict.problems.length) {
   // The words of sensitive tests: the same ones the screen check uses. Everything else in `config` is dev's.
   const sensitive = guardedBy(JSON.parse(readFileSync('tests/release-selection.json', 'utf8')).web_fix.guarded);
   const unstable = await repeatWebReds({ verdict, list, sensitive, unstable: readList(), ownerOf: (id) => ownerOfTest({ id }),
-    repeat: (side, ids) => Promise.all([1, 2, 3].map((n) => (side === 'release' ? run(`release repeat ${n}`, testRelease, ['web-core', ...selection(ids, 2), '--retries=0'])
-      : run(`main repeat ${n}`, testMain, ['web-core', ...selection(ids, 2), '--retries=0'])))) });
+    repeat: (side, all) => { const ids = side === 'release' ? all : all.filter((id) => !newSpecs.some((name) => id.startsWith(`tests/real/${name}.spec.ts`)));
+      return Promise.all((ids.length ? [1, 2, 3] : []).map((n) => (side === 'release' ? run(`release repeat ${n}`, testRelease, ['web-core', ...selection(ids, 2), '--retries=0'])
+      : run(`main repeat ${n}`, testMain, ['web-core', ...selection(ids, 2), '--retries=0'])))); } });
   for (const { id, why } of unstable) await changeList((all) => noted(all, { id, why, release: revision, owner: ownerOfTest({ id }) }));
 }
 const fresh = verdict.blocked.filter((entry) => entry.new);
