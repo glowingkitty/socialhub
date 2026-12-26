@@ -6,7 +6,7 @@ sheets or cards of its own.
 
 ## The switch
 
-Off by default. It is read once at start; a running app never changes design.
+On by default since 26 Dec 2026 (UI tests start in the earlier design unless they ask). It is read once at start; a running app never changes design.
 
 - Launch argument: `-SHLook refined` or `-SHLook current`. It wins and is not remembered.
 - Stored choice: the switch in the design catalog (`-SHDesign` or `socialhub://design`, section "Refined
