@@ -18,7 +18,7 @@ import GatheringShare from "./GatheringShare";
 import InterestChips from "./InterestChips";
 import Lucide from "./Lucide";
 import NavigateAction from "./NavigateAction";
-import { MapCard, OpenedBlock, OpenedPage, PictureCredits, PictureMosaic } from "./OpenedItem";
+import { MapCard, OpenedBlock, OpenedPage, PictureCredits, PictureMosaic, goToSection } from "./OpenedItem";
 import PersonGrid from "./PersonGrid";
 import ProfileSections from "./ProfileSections";
 import RoundButton from "./RoundButton";
@@ -58,6 +58,8 @@ export default function SpaceOpen({ space, section, onSection, events, communiti
   // What today's page says about it, without a star where nobody rated.
   const facts = [stars ? "" : /^0\b/.test(space.rating) ? "" : space.rating, spaceTypeLabel(space.category), distance ? "" : space.city].filter(Boolean).join(" · ");
 
+  const openPictures = (from: HTMLElement) => goToSection(from, () => onSection("pictures"));
+
   const body: Record<SpaceSection, () => ReactNode> = {
     events: () => events,
     about: () => <>
@@ -93,9 +95,9 @@ export default function SpaceOpen({ space, section, onSection, events, communiti
 
   return <OpenedPage kind="space" tint={tint} backLabel={backLabel} onBack={onBack}>
     <div className="opened-pictures">
-      {photos.length > 1 ? <PictureMosaic photos={photos} title={space.title} limit={3} onOpen={() => onSection("pictures")} />
+      {photos.length > 1 ? <PictureMosaic photos={photos} title={space.title} limit={3} onOpen={openPictures} />
         : picture.src ? <img src={picture.src} alt={picture.map ? t("places.mapOfLocation") : space.title} onError={picture.onError} /> : <TypePicture type={picture.type} />}
-      {photos.length > 1 ? <span className="opened-count"><Lucide name="image" size={16} />{photos.length}</span>
+      {photos.length > 1 ? <button type="button" className="opened-count" aria-label={t("story.itemPhotos", { count: photos.length })} onClick={(event) => openPictures(event.currentTarget)}><Lucide name="image" size={16} />{photos.length}</button>
         : picture.credit ? <span className="gathering-map-credit">{picture.credit}</span> : null}
     </div>
     <header className="opened-head">
