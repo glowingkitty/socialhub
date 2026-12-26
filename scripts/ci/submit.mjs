@@ -478,9 +478,7 @@ try {
   // specs and timed out). A batch of many commits is refused: each fix goes through on its own.
   const webSpecs = selected('web');
   // What is live already was checked one by one and only comes back with the merge of main.
-  // The limit keeps the web checks inside their time, so a commit of iPhone UI test files alone does not count.
-  const commits = git('rev-list', '--no-merges', `${base}..${revision}`, '--not', 'origin/main').split('\n').filter(Boolean)
-    .filter((commit) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit).split('\n').some((file) => file && !uiTest.test(file))).length;
+  const commits = Number(git('rev-list', '--count', '--no-merges', `${base}..${revision}`, '--not', 'origin/main').trim());
   const batchLimit = Number(process.env.SOCIALHUB_TIER1_MAX_COMMITS ?? 25);
   if (commits > batchLimit && webSpecs.length > 120) {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
