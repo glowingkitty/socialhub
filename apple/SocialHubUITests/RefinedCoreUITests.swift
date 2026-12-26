@@ -27,12 +27,14 @@ final class RefinedCoreUITests: SocialHubUITestCase {
         let app = start("people")
         waitFor(app.scrollViews["people-list"], timeout: 30)
         snapshot(app, "\(device)-light-refined-core-people")
-        for (section, landmark) in [("posts", "post-composer"), ("chats", "chat-christopher"), ("spaces", "space-xhain")] {
+        for (section, landmark) in [("posts", "post-composer"), ("chats", "chat-christopher"), ("spaces", "spaces-list")] {
             app.terminate()
             app.launchArguments[app.launchArguments.count - 1] = section
             app.launch()
             waitFor(any(app, landmark), timeout: 30)
+            if section == "spaces" { waitFor(app.firstCard(of: section)) }
             snapshot(app, "\(device)-light-refined-core-\(section)")
+            if section == "spaces" { XCTAssertTrue(app.reveal(app.buttons["space-xhain"]), "Missing space-xhain") }
         }
     }
 

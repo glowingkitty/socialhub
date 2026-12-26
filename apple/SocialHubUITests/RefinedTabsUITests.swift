@@ -5,7 +5,7 @@ import XCTest
 final class RefinedTabsUITests: SocialHubUITestCase {
     func testTheSectionsOfASpaceOpenWithATapAndBackReturns() {
         let app = launch(section: "spaces", extra: ["-SHLook", "refined"])
-        waitFor(app.buttons["space-xhain"])
+        XCTAssertTrue(app.reveal(app.buttons["space-xhain"]))
         app.buttons["space-xhain"].tap()
         let events = app.buttons["space-tab-events"]
         waitFor(events)

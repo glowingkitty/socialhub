@@ -171,6 +171,9 @@ final class AppModel: DemoStateHolder {
     /// opens (chooser → New group) must not drop the successor behind the bars.
     var sectionModals: Set<UUID> = []
     var sectionModalOpen: Bool { !sectionModals.isEmpty }
+    /// Something is drawn over the page: a sheet, the filter, the menu. The map in the list then steps
+    /// aside (Features/Common/MapStepsAside.swift).
+    var pageCovered: Bool { overlay != .none || sectionModalOpen || itemSheet != nil || !chromeHolds.isEmpty }
     var chromeHolds: Set<UUID> = []
     /// Non-default sort per section (filter panel).
     var sorts: [AppSection: ListSort] = [:]

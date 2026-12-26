@@ -101,14 +101,8 @@ public enum ChatDays {
     }
 
     private static func relative(_ days: Int, calendar: Calendar) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = L10n.locale
-        formatter.timeZone = calendar.timeZone
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        formatter.doesRelativeDateFormatting = true
         let date = calendar.date(byAdding: .day, value: -days, to: Date()) ?? Date()
-        let word = formatter.string(from: date)
+        let word = SharedFormatters.string(date, .relativeDate, locale: L10n.locale, timeZone: calendar.timeZone)
         return word.prefix(1).uppercased(with: L10n.locale) + word.dropFirst()
     }
 }
