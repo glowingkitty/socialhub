@@ -193,6 +193,35 @@ final class ComposerSurfaceUITests: XCTestCase {
         }
     }
 
+    /// The new look: the field takes the click, the text and the send, on the Mac as on the phone.
+    func testAMessageIsTypedAndSentInTheNewLook() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHLook", "refined",
+                               "-SHSeed", "apple-reference", "-SHSection", "chats", "-SHAppearance", "light",
+                               "-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        defer { app.terminate() }
+        let chat = app.buttons["chat-christopher"]
+        XCTAssertTrue(chat.waitForExistence(timeout: 30))
+        activate(chat)
+        let notificationPrompt = app.buttons["notification-ask-not-now"]
+        if notificationPrompt.exists { activate(notificationPrompt) }
+        let field = app.descendants(matching: .any)["message-field"].firstMatch
+        XCTAssertTrue(field.waitForHittable(timeout: 10))
+        activate(field)
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 5), .completed)
+        field.typeText("See you at the garden")
+        let send = app.buttons["send-message"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        activate(send)
+        let sent = app.descendants(matching: .any).matching(identifier: "message-text")
+            .matching(NSPredicate(format: "label CONTAINS %@", "See you at the garden")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 5))
+        snapshot(app, "\(device)-light-refined-message-sent")
+    }
+
     private func checkSurface(section: String, fieldID: String, appearance: String) {
         let app = XCUIApplication()
         // "YES": macOS reads "-name value" pairs. After three bare switches a value is left over, counts
