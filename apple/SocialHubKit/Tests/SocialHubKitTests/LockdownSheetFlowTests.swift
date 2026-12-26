@@ -54,7 +54,7 @@ final class LockdownSheetFlowTests: XCTestCase {
 
     func testEveryRefusalSaysWhyInOneLine() {
         XCTAssertEqual(LockdownRefusal.allCases.map(\.why), [
-            "Public comments show your username", "Likes on public posts aren't anonymous",
+            "Public comments show your username", "Likes on public posts aren’t anonymous",
             "The person would see who liked it", "Public posts show your username", L10n.Privacy.lockdownNoProject,
         ])
         // The core's own refusals read the same.

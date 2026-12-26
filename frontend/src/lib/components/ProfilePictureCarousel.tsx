@@ -80,7 +80,7 @@ export default function ProfilePictureCarousel({ personId, own, pictures, alt, o
     const api = backend().profilePictures;
     if (!api || !picture || busy) return;
     // The owner sees who liked a picture.
-    if (!picture.liked && refusedInLockdown("picture")) return;
+    if (!picture.liked && refusedInLockdown("picture", () => void like())) return;
     const liked = !picture.liked;
     const before = picture;
     replace({ ...picture, liked, likes: Math.max(0, picture.likes + (liked ? 1 : -1)) }, picture.id);

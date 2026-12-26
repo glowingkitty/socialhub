@@ -160,6 +160,16 @@ final class LockdownTests: XCTestCase {
         XCTAssertNil(prefs.string(forKey: "socialhub-lockdown-v1"))
     }
 
+    /// A device counts as informed only for the account whose switch it has read.
+    func testTheReadSwitchBelongsToOneAccount() {
+        let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
+        XCTAssertFalse(LockdownLogic.knows("a", prefs))
+        LockdownLogic.setKnown("a", prefs)
+        XCTAssertTrue(LockdownLogic.knows("a", prefs))
+        XCTAssertFalse(LockdownLogic.knows("b", prefs))
+        XCTAssertTrue(LockdownLogic.knownKey.hasPrefix("socialhub-"), "a sign-out wipe forgets it")
+    }
+
     func testLocalDataIsLeftOutOfBackupsAndBackInAfter() throws {
         #if canImport(Darwin)
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("LockdownTests-\(UUID().uuidString)", isDirectory: true)

@@ -5,6 +5,8 @@
  * anyone can change, sent one at a time through their normal calls (`lockdown_plan`).
  * Native: Lockdown.swift (kit) and LockdownSettingsView.swift.
  */
+import { notify } from "./demo";
+import { t } from "#lib/i18n";
 import { observable } from "./store";
 import { REAL_BACKEND } from "./backend/mode";
 import { privatePrefs } from "./secure-store";
@@ -19,12 +21,14 @@ export const lockdownState = observable<{ on: boolean; loaded: boolean }>({ on: 
 
 /** Sealed with the other private values (lib/secure-store.ts): "lockdown on" never sits in the clear. */
 function readSaved(): boolean {
-  return privatePrefs.get(KEY) === "on";
+  return privatePrefs.get(KEY)?.startsWith("on") ?? false;
 }
 
 function saveLocal(on: boolean) {
   lockdownState.on = on;
-  if (on) privatePrefs.set(KEY, "on");
+  // An account's value names the account and is as long for "off" as for "on".
+  if (core) privatePrefs.set(KEY, `${on ? "on " : "off"} ${account()}`);
+  else if (on) privatePrefs.set(KEY, "on");
   else privatePrefs.remove(KEY);
 }
 
@@ -35,11 +39,27 @@ export const lockdownNotice = observable<{ reason: LockdownReason | null }>({ re
 /**
  * True, and the "Not in lockdown mode" sheet opens, while lockdown is on. Decided on this device:
  * nothing is sent, so neither the server nor the other person learns why nothing happened.
+ * A device that has never read the switch reads it first; `again` then does what was asked for.
  */
-export function refusedInLockdown(reason: LockdownReason): boolean {
-  if (!lockdownState.on) return false;
-  lockdownNotice.reason = reason;
+export function refusedInLockdown(reason: LockdownReason, again?: () => void): boolean {
+  if (lockdownState.on) {
+    lockdownNotice.reason = reason;
+    return true;
+  }
+  if (lockdownKnown()) return false;
+  void learnLockdown().then((known) => {
+    if (!known) return;
+    if (lockdownState.on) lockdownNotice.reason = reason;
+    else again?.();
+  });
   return true;
+}
+/** False until this device has read this account's switch once (just after a first sign-in). */
+export const lockdownKnown = () => !core || lockdownState.on || !!privatePrefs.get(KEY)?.endsWith(` ${account()}`);
+let learning: Promise<boolean> | null = null;
+/** Reads the switch; without an answer nothing public goes out, and the person is told to try again. */
+export function learnLockdown(): Promise<boolean> {
+  return learning ??= loadLockdown().then(() => true, () => { notify(t("errors.fallback")); return false; }).finally(() => { learning = null; });
 }
 
 /** "phone" on touch-first small screens, otherwise "device" (web on a computer, Mac). */
@@ -53,8 +73,13 @@ export function deviceWord(): "phone" | "device" {
 
 type Core = <T>(command: string, args: Record<string, unknown>) => Promise<T>;
 let core: Core | null = null;
+let account = () => "guest";
 /** The live backend registers its core call here (real.ts); the demo keeps the switch locally. */
-export function registerLockdownCore(call: Core) { if (REAL_BACKEND) core = call; }
+export function registerLockdownCore(call: Core, signedIn: () => string | undefined) {
+  if (!REAL_BACKEND) return;
+  core = call;
+  account = () => signedIn() ?? "guest";
+}
 
 export async function loadLockdown(): Promise<boolean> {
   if (core) {

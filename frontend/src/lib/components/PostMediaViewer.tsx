@@ -434,7 +434,7 @@ function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor
   const guest = useGuestAccount();
   async function like() {
     if (guestPublic || guest || liking) return;
-    if (!post.liked && post.audience === "public" && refusedInLockdown("like")) return;
+    if (!post.liked && post.audience === "public" && refusedInLockdown("like", () => void like())) return;
     const remote = dummy || post.dummy ? undefined : backend().posts.like;
     setLiking(true);
     try {

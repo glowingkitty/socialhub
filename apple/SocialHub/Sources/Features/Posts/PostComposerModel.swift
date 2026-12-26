@@ -187,7 +187,8 @@ final class PostComposerModel {
 
     func chooseAudience(_ value: String) {
         // The audience sheet closes first (RefinedSheetPhase.duration).
-        if value == "public", app?.refusedInLockdown(.post, after: picker == .audience ? .milliseconds(450) : .zero) == true { return }
+        if value == "public", app?.refusedInLockdown(.post, after: picker == .audience ? .milliseconds(450) : .zero,
+                                                     again: { [weak self] in self?.chooseAudience(value) }) == true { return }
         audience = value
         guard !isPreview else { return }
         audienceChange += 1
@@ -1207,7 +1208,10 @@ final class PostComposerModel {
         }
         guard hasDraft, !overText, !pollBlocked, picker != .audio, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
               let app else { return false }
-        if audience == "public", app.refusedInLockdown(.post) { return false }
+        if audience == "public" {
+            guard await app.learnLockdown() else { return false }
+            if app.refusedInLockdown(.post) { return false }
+        }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return false

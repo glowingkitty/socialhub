@@ -24,15 +24,38 @@ extension AppModel {
     var lockdownOn: Bool { appLock.quiet }
 
     /// True, and "Not in lockdown mode" opens, while lockdown is on (LD-18 to LD-21). Decided on
-    /// this device: nothing is sent.
-    func refusedInLockdown(_ reason: LockdownRefusal, after delay: Duration = .zero) -> Bool {
-        guard lockdownOn else { return false }
+    /// this device: nothing is sent. A device that has never read the switch reads it first; `again`
+    /// then does what was asked for.
+    func refusedInLockdown(_ reason: LockdownRefusal, after delay: Duration = .zero,
+                           again: (@MainActor () -> Void)? = nil) -> Bool {
+        if !lockdownOn, lockdownKnown { return false }
         Task { @MainActor in
+            guard await learnLockdown() else { return }
+            guard lockdownOn else {
+                again?()
+                return
+            }
             // A sheet that is just closing goes first.
             if delay > .zero { try? await Task.sleep(for: delay) }
             lockdownNotice = reason
         }
         return true
+    }
+
+    /// False until this device has read this account's switch once (just after a first sign-in).
+    var lockdownKnown: Bool {
+        guard let live = guest.live, live.isSignedIn, let account = live.status?.accountId, !AppLockController.testing else { return true }
+        return lockdownOn || LockdownLogic.knows(account)
+    }
+
+    /// Reads the switch if needed; without an answer nothing public goes out, and the person is
+    /// told to try again.
+    func learnLockdown() async -> Bool {
+        if lockdownKnown { return true }
+        await loadLockdown()
+        if lockdownKnown { return true }
+        notify(CoreErrors.fallback)
+        return false
     }
 
     /// The core's lockdown commands (nil in fixture mode: the demo keeps the switch here).
@@ -44,7 +67,9 @@ extension AppModel {
         if AppLockController.testing, ProcessInfo.processInfo.arguments.contains("-SHLockdownOn") { return }
         let on: Bool
         if let core = lockdownCore {
-            guard let loaded = try? await core.load() else { return }
+            let account = guest.live?.status?.accountId
+            guard let loaded = try? await core.load(), guest.live?.status?.accountId == account else { return }
+            if let account { LockdownLogic.setKnown(account) }
             on = loaded
         } else {
             on = LockdownLogic.demoOn()

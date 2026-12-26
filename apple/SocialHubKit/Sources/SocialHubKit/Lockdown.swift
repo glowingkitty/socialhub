@@ -61,6 +61,17 @@ public enum LockdownLogic {
         if on { prefs.set("on", forKey: demoKey) } else { prefs.removeObject(forKey: demoKey) } // i18n-ignore: stored value
     }
 
+    /// The account whose switch this device has read; `socialhub-…` so a sign-out wipe forgets it.
+    public static let knownKey = "socialhub-device-quiet-read" // i18n-ignore: storage key
+
+    public static func knows(_ account: String, _ prefs: PrivatePrefs = .shared) -> Bool {
+        prefs.string(forKey: knownKey) == account
+    }
+
+    public static func setKnown(_ account: String, _ prefs: PrivatePrefs = .shared) {
+        prefs.set(account, forKey: knownKey)
+    }
+
     /// The pause before a step for a random number in 0..<1 (1.5 + r × 6 s).
     public static func pause(_ random: Double) -> TimeInterval {
         let r = min(max(random, 0), 1)

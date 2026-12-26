@@ -96,7 +96,7 @@ final class LockdownUITests: SocialHubUITestCase {
     }
 
     func testEveryNoticeSaysWhy() {
-        for (reason, why) in [("comment", "Public comments show your username"), ("like", "Likes on public posts aren't anonymous"),
+        for (reason, why) in [("comment", "Public comments show your username"), ("like", "Likes on public posts aren’t anonymous"),
                               ("picture", "The person would see who liked it"), ("post", "Public posts show your username")] {
             let app = launch(extra: look + ["-SHLockdownNoticePreview", reason])
             waitFor(any(app, "lockdown-notice"), timeout: 30)
@@ -136,6 +136,24 @@ final class LockdownUITests: SocialHubUITestCase {
         waitFor(text(app, "Lockdown is off"))
     }
 
+    /// LD-18: under a public post the comment field only says why.
+    func testAPublicCommentIsRefused() {
+        let app = launch(section: "posts", extra: look + ["-SHLockdownOn"])
+        let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comments-'")).firstMatch
+        waitFor(open, timeout: 30)
+        for button in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comments-'")).allElementsBoundByIndex where button.isHittable {
+            button.tap()
+            let off = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comment-off-'")).firstMatch
+            guard off.waitForExistence(timeout: 3) else { button.tap(); continue }
+            off.tap()
+            waitFor(any(app, "lockdown-notice"))
+            XCTAssertTrue(text(app, "Public comments show your username").exists)
+            shot(app, "lockdown-public-comment")
+            return
+        }
+        XCTFail("no public post with comments on the first screen")
+    }
+
     /// LD-19: a like on a public post opens the notice and stays off.
     func testAPublicLikeIsRefused() {
         let app = launch(section: "posts", extra: look + ["-SHLockdownOn"])
@@ -147,7 +165,7 @@ final class LockdownUITests: SocialHubUITestCase {
         for button in likes where button.isHittable && !button.isSelected {
             button.tap()
             if any(app, "lockdown-notice").waitForExistence(timeout: 2) {
-                XCTAssertTrue(text(app, "Likes on public posts aren't anonymous").exists)
+                XCTAssertTrue(text(app, "Likes on public posts aren’t anonymous").exists)
                 app.buttons["lockdown-notice-ok"].tap()
                 XCTAssertTrue(any(app, "lockdown-notice").waitForNonExistence(timeout: 5))
                 XCTAssertFalse(button.isSelected, "nothing was liked")
