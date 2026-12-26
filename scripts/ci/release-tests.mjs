@@ -73,3 +73,14 @@ export function realShards(specs, config) {
   const count = Math.min(config.web_release.sandboxes, Math.ceil(specs.length / 8));
   return split([...byName.keys()], config.seconds.web, count).map((names) => names.map((name) => byName.get(name)));
 }
+
+/** realShards, but a file that takes more than ten minutes goes over several machines, each with a share of its tests:
+ * the arguments for each machine. Every test of every given file runs exactly once. */
+export function realGroups(specs, config) {
+  const seconds = (spec) => config.seconds.web[basename(spec, '.spec.ts')] ?? 0;
+  const long = specs.filter((spec) => seconds(spec) > 600);
+  return [...realShards(specs.filter((spec) => !long.includes(spec)), config), ...long.flatMap((spec) => {
+    const count = Math.ceil(seconds(spec) / 420);
+    return Array.from({ length: count }, (_, n) => [spec, '--fully-parallel', `--shard=${n + 1}/${count}`]);
+  })];
+}

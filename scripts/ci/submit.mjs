@@ -12,7 +12,7 @@ import { appleRelevant } from './apple-relevant.mjs';
 import { runPart } from './flaky.mjs';
 import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
-import { realShards } from './release-tests.mjs';
+import { realGroups } from './release-tests.mjs';
 import { rerun } from './ui-rerun.mjs';
 import { baseAnswers, baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
@@ -353,6 +353,10 @@ try {
       lock: { before: git('show', `${item.revision}:Cargo.lock`), after: git('show', `${revision}:Cargo.lock`) },
     });
   };
+  const allRedOnBase = (platform, job) => {
+    const names = failingAppleTests(execFileSync('gh', ['api', `repos/${repo}/actions/jobs/${job.id}/logs`], { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 }));
+    return names.length > 0 && baseAnswers(names.map((id) => ({ platform, id })), finishedComparisons(), base).every(({ answer }) => answer === 'red');
+  };
   const adoptResults = () => {
     for (const item of earlierCandidates()) {
       try {
@@ -371,7 +375,11 @@ try {
             const compared = result.state === 'failed' && !unproven && item.base === base && item.apple_base_check
               && item.apple_failures?.length && item.apple_failures.every((failure) => failure.id && failure.platform === platform);
             if (uiTestsOnly && platform !== 'watch') continue;
-            if (proven[platform] || !(result.state === 'passed' || (result.state === 'failed' && (unproven || compared)))) continue;
+            if (proven[platform] || result.state === 'missing') continue;
+            // Its red tests are all red on this very dev version already: another run could only say the same.
+            const answered = result.state === 'failed' && !unproven && !compared && item.base === base && onlyTestsFailed(platform, result.job)
+              && allRedOnBase(platform, result.job);
+            if (!(result.state === 'passed' || unproven || compared || answered)) continue;
             if (compared) joined = item.apple_base_check;
             proven[platform] = { ...result, run: id };
             record.apple_reused = { ...record.apple_reused, [platform]: { run: id, revision: item.revision } };
@@ -551,7 +559,14 @@ try {
   // failing tests run on the base alone; tests that fail there too are reported to their owner and do
   // not block. Any failure the base does not have blocks as before. Web and real backend alike.
   const judge = async (name, field, runs, specs, rerun) => {
-    const { code, red } = await verdict(runs, specs, rerun, (tests) =>
+    // A test file dev does not have gives no answer there, however often it is asked (26 Dec 2026: 45 minutes for nothing).
+    const onBase = async (wanted) => {
+      const absent = wanted.filter((spec) => !existsAt(base, spec));
+      if (!absent.length) return rerun(wanted);
+      log(`Tier 1 ${name}: not on dev ${base.slice(0, 12)}, so nothing to compare with, and the red test blocks: ${absent.join(', ')}`);
+      return { code: 1, text: '' };
+    };
+    const { code, red } = await verdict(runs, specs, onBase, (tests) =>
       log(`Tier 1 ${name}: ${tests.length} failing test(s); checking them on the base ${base.slice(0, 12)} alone`));
     if (red.length) {
       record[field] = red;
@@ -566,7 +581,7 @@ try {
   save();
   // Like the release check: every selected test, each group on its own machine with its own server and
   // database (25 Dec: 63 files one after another took 40 minutes). A lost machine still blocks.
-  const realParts = realShards(real, JSON.parse(readFileSync('tests/release-selection.json', 'utf8')));
+  const realParts = realGroups(real, JSON.parse(readFileSync('tests/release-selection.json', 'utf8')));
   if (realParts.length > 1) log(`Tier 1 real backend runs ${real.length} specs in ${realParts.length} parallel sandboxes`);
   const backend = !real.length ? Promise.resolve(0) : Promise.all(realParts.map((group, n) => part(`Tier 1 real backend ${n + 1}/${realParts.length}`, () => realRun(revision, group))))
     .then((runs) => judge('real backend', 'real_red_on_dev', runs, real, (specs) => realRun(base, specs)));
