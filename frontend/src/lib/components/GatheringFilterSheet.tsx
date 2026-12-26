@@ -26,7 +26,7 @@ interface Common {
   mine: Set<string>;
   onInterests: (interests: string[]) => void;
 }
-interface EventProps extends Common { value: EventNarrowing; onChange: (value: EventNarrowing) => void; local?: ComponentProps<typeof FilterPanel>["local"]; /** Opens the events' map, on an opened person. */ onMap?: () => void }
+interface EventProps extends Common { value: EventNarrowing; onChange: (value: EventNarrowing) => void; local?: ComponentProps<typeof FilterPanel>["local"]; /** Opens the events' map, on an opened person. */ onMap?: () => void; /** All at one place, in the order of time: neither distance nor order to choose. */ samePlace?: boolean }
 interface SpaceProps extends Common { value: SpaceNarrowing; onChange: (value: SpaceNarrowing) => void }
 
 function DistanceRow({ distance, onChange }: { distance: number; onChange: (distance: number) => void }) {
@@ -51,7 +51,7 @@ function usePages(section: "events" | "spaces", { options, interests, mine, onIn
   };
 }
 
-export function EventFilterSheet({ value, onChange, local, onMap, ...common }: EventProps) {
+export function EventFilterSheet({ value, onChange, local, onMap, samePlace, ...common }: EventProps) {
   const { filter, onFilter, interests, onInterests, count } = common;
   const pages = usePages("events", common);
   const active = eventNarrowingCount(value) + Number(filter !== "all") + interests.length;
@@ -59,7 +59,7 @@ export function EventFilterSheet({ value, onChange, local, onMap, ...common }: E
     { id: "week", icon: "calendar-check", label: t("events.whenWeek") }, { id: "today", icon: "sun", label: t("events.whenToday") },
     { id: "tomorrow", icon: "sunrise", label: t("events.whenTomorrow") }, { id: "weekend", icon: "party-popper", label: t("events.whenWeekend") },
   ];
-  return <FilterPanel section="events" count={count} local={local} active={active > 0} activeCount={active} ownSort={!local} showLabel={t("events.showEvents", { count })} {...pages.panel}
+  return <FilterPanel section="events" count={count} local={local} active={active > 0} activeCount={active} ownSort={!local || samePlace} showLabel={t("events.showEvents", { count })} {...pages.panel}
     onReset={() => { onFilter("all"); onInterests([]); onChange(noEventNarrowing); }}>
     {local && onMap ? <SectionViews filterId={local.id} onMap={onMap} /> : null}
     <FilterRow icon="calendar-days" title={t("events.when")}>
@@ -67,7 +67,7 @@ export function EventFilterSheet({ value, onChange, local, onMap, ...common }: E
       <ChoicePills label={t("events.when")} choices={whens} selected={value.when ? [value.when] : []} onChange={(chosen) => onChange({ ...value, when: (chosen.find((id) => id !== value.when) ?? "") as EventWhen })} />
     </FilterRow>
     {pages.tags}
-    <DistanceRow distance={value.distance} onChange={(distance) => onChange({ ...value, distance })} />
+    {samePlace ? null : <DistanceRow distance={value.distance} onChange={(distance) => onChange({ ...value, distance })} />}
     <FilterList>
       <SheetToggle icon="users" checked={value.friends} onChange={(friends) => onChange({ ...value, friends })}>{t("events.filterFriendsGoing")}</SheetToggle>
       <SheetToggle icon="user-check" checked={filter === "going"} onChange={(on) => onFilter(on ? "going" : "all")}>{t("events.filterImGoing")}</SheetToggle>

@@ -20,6 +20,7 @@ import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
+import SpaceEvents from "#lib/components/SpaceEvents";
 import SpaceCommunities from "#lib/components/SpaceCommunities";
 import GatheringAction from "#lib/components/GatheringAction";
 import ProfileSections from "#lib/components/ProfileSections";
@@ -207,7 +208,7 @@ export default function SpacesPage({
                     </button> : undefined}>
                     {t("spaces.eventsExplainer")}
                   </SpaceExplainer>
-                  {linkedEvents.map(event => (
+                  {REFINED ? <SpaceEvents key={selected.id} events={linkedEvents} mine={mine} onOpen={openLinkedEvent} /> : linkedEvents.map(event => (
                     <GatheringCard key={event.id} kind="event" item={event} compact query=""
                       onOpen={() => openLinkedEvent(event)} />
                   ))}

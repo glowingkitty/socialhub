@@ -20,14 +20,15 @@ export default function SectionFilter({ filterId, query, label, few, map }: {
   /** Too few entries to filter. The map then has a button for the keyboard and screen readers alone. */
   few?: boolean;
   /** While the section shows its map: the way back to the list. */
-  map: { on: boolean; set: (on: boolean) => void };
+  map?: { on: boolean; set: (on: boolean) => void };
 }) {
   const filter = floating.filters[filterId];
   // A filter that is on keeps its button, or nobody could take it off again.
   const narrowed = !!filter?.active || !!query?.trim();
   const filters = !few || narrowed;
-  return <div className="section-filter" data-hidden={!filters && !map.on || undefined} role="group" aria-label={label} data-component="SectionFilter">
-    {map.on || !filters ? <RoundButton icon={map.on ? "x" : "map"} label={t(map.on ? "a11y.hideMap" : "a11y.showMap")} aria-pressed={map.on} onClick={() => map.set(!map.on)} /> : null}
+  if (!filters && !map) return null;
+  return <div className="section-filter" data-hidden={!filters && !map?.on || undefined} role="group" aria-label={label} data-component="SectionFilter">
+    {map && (map.on || !filters) ? <RoundButton icon={map.on ? "x" : "map"} label={t(map.on ? "a11y.hideMap" : "a11y.showMap")} aria-pressed={map.on} onClick={() => map.set(!map.on)} /> : null}
     {filters ? <RoundButton icon="funnel" iconSize={21} label={t("a11y.searchAndFilter")} aria-haspopup="dialog" aria-expanded={!!filter?.open} aria-controls={filterId} popoverTarget={filterId}
       data-active={narrowed || undefined} aria-description={filter?.count ? t("a11y.activeFilters", { count: filter.count }) : undefined} /> : null}
   </div>;

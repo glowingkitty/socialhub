@@ -123,3 +123,49 @@ test("with large text the filter button still stands alone and in full", async (
   expect(await button.evaluate((node) => { const box = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); })).toBe(true);
   await shot(page, "person-large-text");
 });
+
+for (const [name, width, height] of [["phone", 390, 664], ["tall phone", 390, 844], ["iPad", 820, 1180], ["laptop", 1440, 900]] as const)
+  test(`${name}: a space with many events has a filter button for them, and only for them`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const seed = structuredClone({ ...fixtures, schemaVersion: 5 });
+    seed.events.slice(0, 7).forEach((event, index) => { event.spaceId = "xhain"; event.title = `Evening ${index + 1}`; event.going = index === 2; });
+    const count = seed.events.filter((event) => event.spaceId === "xhain").length;
+    await page.addInitScript((data) => localStorage.setItem("socialhub-ui-demo-v1", JSON.stringify(data)), seed);
+    await page.goto("/?panel=space:xhain#spaces");
+    const pane = page.locator("#context-pane");
+    const events = pane.locator(".space-linked-events");
+    const cards = events.locator(".gathering, .item-card");
+    await expect(cards).toHaveCount(count);
+    const button = events.getByRole("group", { name: "Events" }).getByRole("button");
+    await expect(button).toHaveCount(1);
+    await button.click();
+    const sheet = page.getByRole("dialog", { name: "Filter events" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByText("Distance", { exact: true })).toHaveCount(0);
+    await expect(sheet.getByText("Sort", { exact: true })).toHaveCount(0);
+    await shot(page, `${name}-space-sheet`);
+    await sheet.getByRole("searchbox").fill("Evening 4");
+    await sheet.getByRole("button", { name: "Show 1 event" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(cards).toHaveCount(1);
+    await expect(button).toHaveAttribute("data-active", "true");
+    await shot(page, `${name}-space-filtered`);
+    await button.click();
+    await sheet.getByRole("button", { name: "Reset" }).click();
+    await sheet.getByText("I’m going").click();
+    await sheet.getByRole("button", { name: /^Show/ }).last().click();
+    await expect(cards).toHaveCount(seed.events.filter((event) => event.spaceId === "xhain" && event.going).length);
+    await expect(cards.filter({ hasText: "Evening 3" })).toHaveCount(1);
+    // The main list is not narrowed by it.
+    await page.locator(".nav-position").getByText("Events", { exact: true }).click();
+    const main = page.locator("#main-content .item-card, #main-content .gathering");
+    await expect(main.filter({ hasText: "Evening 3" }).first()).toBeAttached();
+    await expect(main.filter({ hasText: "Evening 4" }).first()).toBeAttached();
+  });
+
+test("a space with few events has no filter button", async ({ page }) => {
+  await page.goto("/?panel=space:xhain#spaces");
+  const events = page.locator("#context-pane .space-linked-events");
+  await expect(events.locator(".gathering, .item-card").first()).toBeVisible();
+  await expect(events.locator(".section-filter")).toHaveCount(0);
+});
